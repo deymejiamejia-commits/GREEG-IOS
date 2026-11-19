@@ -52,7 +52,9 @@ jobs:
             exit 1
           fi
           git -C source-original archive HEAD | tar -x -C .
-          git add -A -- . ':!source-original'
+          # Añadir exactamente los archivos versionados del origen, incluso si
+          # sus reglas .gitignore excluyen /Tests/, /.github/ u otros recursos.
+          git -C source-original ls-tree -r -z --name-only HEAD | git add -f --pathspec-from-file=- --pathspec-file-nul
           if git diff --staged --quiet; then
             echo "El proyecto Swift ya está importado."
             exit 0
