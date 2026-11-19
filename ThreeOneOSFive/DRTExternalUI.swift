@@ -5,6 +5,7 @@ import AVFoundation
 import Vision
 import CoreImage
 import CoreVideo
+import UniformTypeIdentifiers
 
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
@@ -796,6 +797,7 @@ private struct DRTExternalPanel: View {
     @State private var showingCielosMod = false
     @State private var showingDiagnostics = false
     @State private var showingLogs = false
+    @State private var showingOfflineWorkshop = false
 
     var body: some View {
         GeometryReader { geo in
@@ -822,6 +824,11 @@ private struct DRTExternalPanel: View {
                         .accessibilityLabel("X-TERMINIO EXTERNAL")
                     Spacer(minLength: 0)
                     Menu {
+                        Button {
+                            showingOfflineWorkshop = true
+                        } label: {
+                            Label("Modo Archivos (iOS 27)", systemImage: "folder.badge.plus")
+                        }
                         Button {
                             showingHologramWeapons = true
                         } label: {
@@ -995,6 +1002,10 @@ private struct DRTExternalPanel: View {
             LogView()
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showingOfflineWorkshop) {
+            DRTOfflineWorkshopView()
+                .presentationDragIndicator(.visible)
+        }
         .onChange(of: showingHologramWeapons) { visible in
             guard !visible else { return }
             if let slot = DRTBundledPatchService.confirmedActiveSlot(in: .avatar),
@@ -1036,7 +1047,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Esta versión de X-TERMINIO no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Para preparar una copia sin ese acceso, usa el menu de tres puntos > Modo Archivos (iOS 27)."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -2094,3 +2105,206 @@ struct DRTExternalUIPreviews: PreviewProvider {
     }
 }
 #endif
+
+
+// MARK: - Preparacion local mediante Archivos, sin acceso al sandbox del juego
+
+private struct DRTOfflineExportRequest: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+private struct DRTOfflineFileExporter: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+}
+
+private struct DRTOfflineWorkshopView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedSlotName = DRTBundledPatchSlot.head.rawValue
+    @State private var showingImporter = false
+    @State private var isPreparing = false
+    @State private var prepared: DRTOfflinePreparedFiles?
+    @State private var feedback: String?
+    @State private var exportRequest: DRTOfflineExportRequest?
+
+    private var selectedSlot: DRTBundledPatchSlot {
+        DRTBundledPatchSlot(rawValue: selectedSlotName) ?? .head
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Neon.ink.ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 19) {
+                        Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
+                            .font(.system(size: 18, weight: .black, design: .rounded))
+                            .foregroundStyle(Neon.gold)
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X-TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.88))
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("1 · ELIGE LA OPCION")
+                                .font(.caption.weight(.black))
+                                .foregroundStyle(Neon.gold)
+                            Picker("Efecto", selection: $selectedSlotName) {
+                                Section("HEAD / NECK / CHEST") {
+                                    ForEach([DRTBundledPatchSlot.head, .neck, .chest, .magic, .drag], id: \.rawValue) { slot in
+                                        Text(slot.rawValue).tag(slot.rawValue)
+                                    }
+                                }
+                                Section("HOLOGRAMAS") {
+                                    ForEach([DRTBundledPatchSlot.pablo, .mencho, .neblusa, .cuadros, .tocino], id: \.rawValue) { slot in
+                                        Text(slot.rawValue).tag(slot.rawValue)
+                                    }
+                                }
+                                Section("CIELOS MOD") {
+                                    ForEach([DRTBundledPatchSlot.mia, .scarface, .cartas], id: \.rawValue) { slot in
+                                        Text(slot.rawValue).tag(slot.rawValue)
+                                    }
+                                }
+                            }
+                            .tint(Neon.gold)
+                            .disabled(isPreparing)
+                            .onChange(of: selectedSlotName) { _ in
+                                prepared = nil
+                                feedback = nil
+                            }
+
+                            Text("2 · IMPORTA EL ARCHIVO ORIGINAL")
+                                .font(.caption.weight(.black))
+                                .foregroundStyle(Neon.gold)
+                            Text(expectedFilename)
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.8))
+                            Button {
+                                showingImporter = true
+                            } label: {
+                                Label("Seleccionar desde Archivos", systemImage: "square.and.arrow.down.fill")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Neon.red)
+                            .disabled(isPreparing)
+                        }
+                        .padding(17)
+                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+
+                        if isPreparing {
+                            ProgressView("Preparando copias locales...")
+                                .tint(Neon.gold)
+                                .foregroundStyle(.white)
+                        }
+
+                        if let prepared {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Label("3 · ARCHIVOS PREPARADOS", systemImage: "checkmark.shield.fill")
+                                    .font(.caption.weight(.black))
+                                    .foregroundStyle(Neon.gold)
+                                Text("Original conservado: \(prepared.originalURL.lastPathComponent)")
+                                    .font(.caption)
+                                    .foregroundStyle(.white)
+                                Text("SHA-256 original: \(prepared.originalSHA256)")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .textSelection(.enabled)
+                                    .foregroundStyle(.white.opacity(0.72))
+                                Button {
+                                    exportRequest = DRTOfflineExportRequest(url: prepared.modifiedURL)
+                                } label: {
+                                    Label("Guardar archivo MODIFICADO", systemImage: "square.and.arrow.up")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(Neon.gold)
+                                Button {
+                                    exportRequest = DRTOfflineExportRequest(url: prepared.originalURL)
+                                } label: {
+                                    Label("Guardar copia ORIGINAL", systemImage: "arrow.uturn.backward.circle")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(.white)
+                            }
+                            .padding(17)
+                            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                        }
+                        if let feedback {
+                            Text(feedback)
+                                .font(.footnote)
+                                .foregroundStyle(Neon.pink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Label("IMPORTANTE", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.weight(.black))
+                            .foregroundStyle(Neon.gold)
+                        Text("Esto NO activa efectos dentro de Free Fire ni evita sus protecciones. Solo procesa una copia seleccionada por ti. El juego puede rechazar archivos modificados o de una version distinta. Debes disponer de un metodo autorizado para utilizar cualquier archivo exportado.")
+                            .font(.footnote)
+                            .foregroundStyle(.white.opacity(0.78))
+                    }
+                    .padding(20)
+                }
+            }
+            .navigationTitle("MODO ARCHIVOS")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("LISTO") { dismiss() }
+                        .tint(Neon.gold)
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $showingImporter,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { prepareFile(url) }
+            case .failure(let error):
+                feedback = "No se pudo importar: \(error.localizedDescription)"
+            }
+        }
+        .sheet(item: $exportRequest) { request in
+            DRTOfflineFileExporter(url: request.url)
+        }
+    }
+
+    private var expectedFilename: String {
+        switch selectedSlot.group {
+        case .avatar: return "assetindexer.*"
+        case .hologram: return "shaders.*"
+        case .sky: return "optionalmap_pony.*"
+        }
+    }
+
+    private func prepareFile(_ source: URL) {
+        let slot = selectedSlot
+        prepared = nil
+        feedback = nil
+        isPreparing = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = Result {
+                try DRTBundledPatchService.prepareOfflineExport(for: slot, importing: source)
+            }
+            DispatchQueue.main.async {
+                isPreparing = false
+                guard slot.rawValue == selectedSlotName else { return }
+                switch outcome {
+                case .success(let files):
+                    prepared = files
+                case .failure(let error):
+                    feedback = "No se pudo preparar el archivo: \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+}

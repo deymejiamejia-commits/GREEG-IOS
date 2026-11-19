@@ -234,3 +234,152 @@ enum DRTBundledPatchService {
         return (data, package)
     }
 }
+
+
+// MARK: - Modo Archivos (iOS 16+): trabajo local con documentos elegidos por el usuario
+
+struct DRTOfflinePreparedFiles {
+    let slot: DRTBundledPatchSlot
+    let originalURL: URL
+    let modifiedURL: URL
+    let originalSHA256: String
+    let modifiedSHA256: String
+    let originalSize: Int64
+}
+
+enum DRTOfflinePreparationError: LocalizedError {
+    case unexpectedFilename(String)
+    case invalidSource
+    case sourceTooLarge
+    case emptyReplacement
+    case documentsUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .unexpectedFilename(let prefix):
+            return "Elige el archivo original cuyo nombre comience por \(prefix). No selecciones un paquete .3105."
+        case .invalidSource:
+            return "El archivo seleccionado no es un documento normal y legible."
+        case .sourceTooLarge:
+            return "El archivo supera el limite de 256 MB del modo Archivos."
+        case .emptyReplacement:
+            return "El paquete no contiene un archivo de reemplazo valido."
+        case .documentsUnavailable:
+            return "No se pudo crear la carpeta local de exportacion."
+        }
+    }
+}
+
+extension DRTBundledPatchService {
+    /// No busca ni escribe en contenedores ajenos. El resultado queda en Documents
+    /// y solo sale de la app cuando el usuario lo exporta mediante el selector iOS.
+    static func prepareOfflineExport(
+        for slot: DRTBundledPatchSlot,
+        importing source: URL
+    ) throws -> DRTOfflinePreparedFiles {
+        let expectedPrefix: String
+        switch slot.group {
+        case .avatar: expectedPrefix = "assetindexer."
+        case .hologram: expectedPrefix = "shaders."
+        case .sky: expectedPrefix = "optionalmap_pony."
+        }
+
+        let name = source.lastPathComponent
+        guard name.hasPrefix(expectedPrefix),
+              name.utf8.count <= 255,
+              !name.contains("/") else {
+            throw DRTOfflinePreparationError.unexpectedFilename(expectedPrefix)
+        }
+
+        // Se valida y descifra el mismo recurso .3105 que utiliza el modo normal.
+        let (_, decoded) = try bundledPackage(slot)
+        guard let rule = decoded.project.rules.first,
+              rule.hasReplacement,
+              !rule.replacementData.isEmpty else {
+            throw DRTOfflinePreparationError.emptyReplacement
+        }
+
+        guard let documents = FileManager.default.urls(
+            for: .documentDirectory, in: .userDomainMask
+        ).first else {
+            throw DRTOfflinePreparationError.documentsUnavailable
+        }
+
+        let root = documents
+            .appendingPathComponent("XTerminioOffline", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let originalDirectory = root.appendingPathComponent("Original", isDirectory: true)
+        let modifiedDirectory = root.appendingPathComponent("Modificado", isDirectory: true)
+        let originalURL = originalDirectory.appendingPathComponent(name, isDirectory: false)
+        let modifiedURL = modifiedDirectory.appendingPathComponent(name, isDirectory: false)
+        let manager = FileManager.default
+
+        let hasScopedAccess = source.startAccessingSecurityScopedResource()
+        defer {
+            if hasScopedAccess { source.stopAccessingSecurityScopedResource() }
+        }
+
+        do {
+            try manager.createDirectory(
+                at: originalDirectory, withIntermediateDirectories: true
+            )
+            try manager.createDirectory(
+                at: modifiedDirectory, withIntermediateDirectories: true
+            )
+
+            // La coordinacion permite copiar desde proveedores del selector Archivos,
+            // como iCloud Drive, sin usar rutas privadas de otras aplicaciones.
+            var coordinationError: NSError?
+            var copyError: Error?
+            let coordinator = NSFileCoordinator(filePresenter: nil)
+            coordinator.coordinate(
+                readingItemAt: source, options: .withoutChanges, error: &coordinationError
+            ) { readableURL in
+                do { try manager.copyItem(at: readableURL, to: originalURL) }
+                catch { copyError = error }
+            }
+            if let coordinationError { throw coordinationError }
+            if let copyError { throw copyError }
+
+            let attributes = try originalURL.resourceValues(
+                forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
+            )
+            guard attributes.isRegularFile == true,
+                  attributes.isSymbolicLink != true else {
+                throw DRTOfflinePreparationError.invalidSource
+            }
+            let byteCount = Int64(attributes.fileSize ?? 0)
+            guard byteCount > 0 else {
+                throw DRTOfflinePreparationError.invalidSource
+            }
+            guard byteCount <= 256 * 1_024 * 1_024 else {
+                throw DRTOfflinePreparationError.sourceTooLarge
+            }
+
+            // Es una copia completa, nunca una escritura en el contenedor del juego.
+            try rule.replacementData.write(to: modifiedURL, options: .atomic)
+            return DRTOfflinePreparedFiles(
+                slot: slot,
+                originalURL: originalURL,
+                modifiedURL: modifiedURL,
+                originalSHA256: try offlineSHA256(of: originalURL),
+                modifiedSHA256: SHA256.hash(data: rule.replacementData)
+                    .map { String(format: "%02x", $0) }.joined(),
+                originalSize: byteCount
+            )
+        } catch {
+            try? manager.removeItem(at: root)
+            throw error
+        }
+    }
+
+    private static func offlineSHA256(of url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var digest = SHA256()
+        while let chunk = try handle.read(upToCount: 1_024 * 1_024), !chunk.isEmpty {
+            digest.update(data: chunk)
+        }
+        return digest.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}
