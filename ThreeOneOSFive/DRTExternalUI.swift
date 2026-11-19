@@ -1019,6 +1019,7 @@ private struct DRTExternalPanel: View {
             case .missingFile: return "Falta un recurso protegido del parche en esta IPA."
             case .unexpectedContents: return "El archivo .3105 no coincide con el esperado."
             case .changedTarget: return "El archivo del juego cambió desde la última aplicación."
+            case .targetMissing: return "No se encontró el archivo original del juego en la ruta esperada. Comprueba la versión del juego y sus datos descargados."
             }
         }
         if let packageError = error as? PatchPackageError {
