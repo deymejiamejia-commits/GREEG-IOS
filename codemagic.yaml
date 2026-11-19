@@ -1,0 +1,85 @@
+# X-TERMINIO - Compilar y empaquetar una IPA sin firmar.
+workflows:
+  drt-ios-unsigned:
+    name: "X-TERMINIO - IPA sin firmar"
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
+        XCODE_SCHEME: "3105"
+        IPA_NAME: "X_TERMINIO_IOS27"
+    scripts:
+      - name: "1 - Verificar proyecto y esquema"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          test -d "$XCODE_PROJECT"
+          xcodebuild -list -project "$XCODE_PROJECT"
+
+      - name: "2 - Preparar cielos como recursos protegidos"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          if [ -f "scripts/prepare_gregg_sky_assets.swift" ]; then
+            xcrun swift "scripts/prepare_gregg_sky_assets.swift" "$CM_BUILD_DIR"
+          else
+            echo "Aviso: Script de cielos omitido o en otra ruta."
+          fi
+
+      - name: "2.5 - Aplicar parches de compatibilidad iOS 17/18/27"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
+          if [ -f "$PATCH_PATH" ]; then
+            echo "Aplicando parche de soporte avanzado..."
+            git apply "$PATCH_PATH" || echo "Aviso: El parche ya fue aplicado o requiere integración manual."
+          else
+            echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
+          fi
+
+      - name: "3 - Compilar IPA sin firma"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/_DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: "4 - Empaquetar Payload en IPA"
+        script: |
+          set -euo pipefail
+          APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Info.plist"
+
+          echo "=== Datos reales de la aplicación compilada ==="
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist"
+
+          echo "=== IPA sin firmar: se requiere firma válida para instalar ==="
+
+          OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
+          mkdir -p "$OUTPUT_DIR/Payload"
+          /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
+          (
+            cd "$OUTPUT_DIR"
+            /usr/bin/zip -qry "$IPA_NAME.ipa" Payload
+          )
+
+          /usr/bin/unzip -t "$OUTPUT_DIR/$IPA_NAME.ipa" | tail -1
+          test -s "$OUTPUT_DIR/$IPA_NAME.ipa"
+          echo "IPA creada: $OUTPUT_DIR/$IPA_NAME.ipa"
+
+    artifacts:
+      - build/ios/ipa/*.ipa

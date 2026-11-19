@@ -1,0 +1,444 @@
+import SwiftUI
+import UIKit
+import CoreLocation
+
+@main
+struct ThreeOneOSFiveApp: App {
+    @StateObject private var appState = AppState()
+    // Proveedor inyectable para recursos propios; independiente del motor de parches.
+    private let localFileAccess = FileAccessController(provider: LegacyQueryAdapter())
+    @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
+    @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
+    @StateObject private var patchStore = PatchProjectStore()
+    @StateObject private var repositoryStore = PackageRepositoryStore()
+    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+    @State private var showOnboarding = OnboardingStore.shouldShow()
+    @State private var gateOpened = false
+    @State private var showAttribution = false
+    @State private var updateOffer: AppUpdateChecker.Offer?
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init() {
+        setupLogCapture()
+        log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        log("local-files: \(localFileAccess.diagnostic(for: .applicationSupport("XTerminio/access-check.txt")))")
+    }
+
+    private var language: AppLanguage {
+        AppLanguage(rawValue: languageCode) ?? .english
+    }
+
+    private func checkForUpdate() {
+        Task {
+            guard let offer = await AppUpdateChecker.check() else { return }
+            await MainActor.run { updateOffer = offer }
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            ZStack {
+                DRTExternalRootView(onAuthorized: {
+                    gateOpened = true
+                    if !showOnboarding {
+                        appState.detectSupport()
+                        checkForUpdate()
+                    }
+                })
+                    .environmentObject(appState)
+                    .environmentObject(patchDraftCoordinator)
+                    .environmentObject(fileOperationCoordinator)
+                    .environmentObject(patchStore)
+                    .environmentObject(repositoryStore)
+                    .environment(\.appLanguage, language)
+                    .environment(\.locale, language.locale)
+                    .opacity(showOnboarding && gateOpened ? 0 : 1)
+                    .allowsHitTesting(!(showOnboarding && gateOpened))
+
+                if showOnboarding && gateOpened {
+                    OnboardingView {
+                        OnboardingStore.markCompleted()
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
+                            showOnboarding = false
+                        }
+                        appState.detectSupport()
+                        checkForUpdate()
+                    }
+                    .environment(\.appLanguage, language)
+                    .environment(\.locale, language.locale)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .opacity.combined(with: .scale(scale: 0.98))
+                    )
+                    .zIndex(1)
+                }
+            }
+            .displayIdentityAttribution(isPresented: $showAttribution, enabled: gateOpened && !showOnboarding)
+            .sheet(isPresented: $showAttribution) {
+                DisplayAttributionSheet()
+            }
+            .alert(item: $updateOffer) { offer in
+                Alert(
+                    title: Text(language.text("update.title")),
+                    message: Text(language.text("update.message", offer.version)),
+                    primaryButton: .default(Text(language.text("update.agree"))) {
+                        UIApplication.shared.open(offer.url)
+                    },
+                    secondaryButton: .cancel(Text(language.text("update.dismiss"))) {
+                        AppUpdateChecker.dismiss(version: offer.version)
+                    }
+                )
+            }
+            .onAppear {
+                if gateOpened && !showOnboarding {
+                    appState.detectSupport()
+                    checkForUpdate()
+                }
+            }
+            .onChange(of: scenePhase) { phase in
+                guard phase == .active, gateOpened, !showOnboarding else { return }
+                appState.detectSupport()
+            }
+            .onOpenURL { url in
+                patchDraftCoordinator.presentImport(url)
+            }
+        }
+    }
+}
+
+class AppState: ObservableObject {
+    @Published var exploitStatus: ExploitStatus = .notStarted
+    @Published var unsupportedMessage: String?
+    @Published var kernelExploitRunning = false
+
+    private var autoRunAttempted = false
+
+    var kernelExploitApplicable: Bool {
+        KernelExploit.isApplicable(
+            major: AppInfo.versionTuple.major,
+            minor: AppInfo.versionTuple.minor,
+            patch: AppInfo.versionTuple.patch,
+            build: AppInfo.osBuild
+        )
+    }
+
+    var isSupported: Bool { unsupportedMessage == nil }
+
+    func detectSupport() {
+        let v = AppInfo.versionTuple
+        // La app se puede abrir sin permisos especiales en iOS 16 o posterior.
+        // Los permisos avanzados se comprueban por separado para cada build.
+        let appSupported = ExploitSupportPolicy.supportsApplication(major: v.major)
+        unsupportedMessage = appSupported ? nil : "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild))"
+        if let unsupportedMessage {
+            exploitStatus = .unsupported(unsupportedMessage)
+            return
+        }
+
+#if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--simulate-access") {
+            exploitStatus = .success(method: "Simulator preview")
+            return
+        }
+#endif
+
+        guard kernelExploitApplicable else {
+            let notice = ExploitSupportPolicy.appIOS27Notice(
+                major: v.major,
+                minor: v.minor,
+                patch: v.patch
+            ) ?? "Acceso avanzado no verificado en iOS \(AppInfo.osVersion)"
+            exploitStatus = .unsupported("\(notice) (\(AppInfo.osBuild))")
+            log("app: \(notice) (\(AppInfo.osBuild)); no privileged access has been demonstrated")
+            return
+        }
+
+        refreshKernelExploitStatus()
+        maybeAutoRunKernelExploit()
+    }
+
+    private func maybeAutoRunKernelExploit() {
+        guard !kernelExploitRunning,
+              !exploitStatus.isSuccess,
+              !exploitStatus.isFailed,
+              !autoRunAttempted else { return }
+        autoRunAttempted = true
+        log("app: starting kernel exploit automatically")
+        runKernelExploitIfNeeded()
+    }
+
+    private func refreshKernelExploitStatus() {
+        guard !kernelExploitRunning else { return }
+
+        // iOS < 26: kernel R/W success persists (no sandbox probe)
+        // iOS >= 26: verify full sandbox escape is still active
+        if KernelExploit.requiresSandboxEscape {
+            if KernelExploit.hasSandboxAccess() {
+                if !exploitStatus.isSuccess {
+                    exploitStatus = .success(method: "kexploit")
+                    log("app: existing sandbox access is still active; skipping kernel exploit")
+                }
+            } else if exploitStatus.isSuccess {
+                exploitStatus = .notStarted
+                log("app: sandbox access is no longer active")
+            }
+        }
+    }
+
+    func runKernelExploitIfNeeded() {
+        // No ejecutar rutinas de bajo nivel en builds que no se han probado.
+        guard kernelExploitApplicable else {
+            exploitStatus = .unsupported("Acceso avanzado no verificado en iOS \(AppInfo.osVersion) (\(AppInfo.osBuild))")
+            return
+        }
+        refreshKernelExploitStatus()
+        guard !kernelExploitRunning,
+              !exploitStatus.isSuccess,
+              !exploitStatus.isFailed else { return }
+        kernelExploitRunning = true
+        exploitStatus = .notStarted
+        log("app: running kernel exploit on background...")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ok = KernelExploit.run()
+            DispatchQueue.main.async {
+                self.kernelExploitRunning = false
+                if ok {
+                    self.exploitStatus = .success(method: "kexploit")
+                    if KernelExploit.requiresSandboxEscape {
+                        log("app: kernel exploit success — sandbox access verified")
+                    } else {
+                        log("app: kernel exploit success — kernel access active")
+                    }
+                } else {
+                    self.exploitStatus = .failed(method: "kexploit", code: -1)
+                    log("app: kernel exploit failed — relaunch the app before retrying")
+                }
+            }
+        }
+    }
+}
+
+
+// MARK: - X TERMINIO IOS compass experience
+// Visual navigation control. Coordinates are shown only with location permission.
+final class CompassHeadingObserver: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published private(set) var locationDescription = "Ubicación desactivada"
+    @Published private(set) var coordinatesDescription = "Activa la ubicación para ver tu posición"
+    @Published private(set) var altitudeDescription = ""
+    private let manager = CLLocationManager()
+    private let geocoder = CLGeocoder()
+    private var lastGeocodedLocation: CLLocation?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = 100
+    }
+
+    func start() {
+        switch manager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            manager.startUpdatingLocation()
+        case .notDetermined:
+            manager.requestWhenInUseAuthorization()
+        case .restricted, .denied:
+            locationDescription = "Ubicación no disponible"
+            coordinatesDescription = "Permiso de ubicación desactivado"
+        @unknown default:
+            locationDescription = "Ubicación no disponible"
+        }
+    }
+
+    func stop() { manager.stopUpdatingLocation() }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        if manager.authorizationStatus == .authorizedWhenInUse ||
+            manager.authorizationStatus == .authorizedAlways {
+            manager.startUpdatingLocation()
+        } else if manager.authorizationStatus == .denied ||
+                    manager.authorizationStatus == .restricted {
+            locationDescription = "Ubicación no disponible"
+            coordinatesDescription = "Permiso de ubicación desactivado"
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
+        let latitude = location.coordinate.latitude
+        let longitude = location.coordinate.longitude
+        coordinatesDescription = String(format: "%.5f° %@   %.5f° %@",
+            abs(latitude), latitude >= 0 ? "N" : "S",
+            abs(longitude), longitude >= 0 ? "E" : "O")
+        altitudeDescription = String(format: "%.0f metros de altitud", location.altitude)
+        if let previous = lastGeocodedLocation, location.distance(from: previous) < 500 {
+            return
+        }
+        guard !geocoder.isGeocoding else { return }
+        lastGeocodedLocation = location
+        geocoder.reverseGeocodeLocation(location) { [weak self] placemarks, _ in
+            let place = placemarks?.first
+            let parts = [place?.locality, place?.administrativeArea, place?.country]
+                .compactMap { $0 }
+            DispatchQueue.main.async {
+                self?.locationDescription = parts.isEmpty ? "Ubicación aproximada" : parts.joined(separator: ", ")
+            }
+        }
+    }
+}
+
+struct CompassEntryGate: View {
+    let onUnlocked: () -> Void
+    @StateObject private var location = CompassHeadingObserver()
+    @State private var dial: Double = 0
+    @State private var gestureStart: Double?
+    @State private var alreadyUnlocked = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var degrees: Int {
+        (Int(dial.rounded()) % 360 + 360) % 360
+    }
+    private var direction: String {
+        switch degrees {
+        case 23..<68: return "NE"
+        case 68..<113: return "E"
+        case 113..<158: return "SE"
+        case 158..<203: return "S"
+        case 203..<248: return "SO"
+        case 248..<293: return "O"
+        case 293..<338: return "NO"
+        default: return "N"
+        }
+    }
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    Text("X TERMINIO IOS · BRÚJULA")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .tracking(1.6)
+                        .foregroundStyle(.white.opacity(0.62))
+                        .padding(.top, 22)
+
+                    Spacer(minLength: 35)
+
+                    compassFace
+                        .frame(width: min(geo.size.width - 18, 380),
+                               height: min(geo.size.width - 18, 380))
+
+                    Spacer(minLength: 40)
+
+                    Text("\(degrees)° \(direction)")
+                        .font(.system(size: min(geo.size.width * 0.17, 76),
+                                      weight: .ultraLight, design: .default))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText())
+                        .padding(.bottom, 40)
+
+                    VStack(spacing: 9) {
+                        Text(location.coordinatesDescription)
+                            .font(.system(size: 15, weight: .medium, design: .rounded))
+                        Text(location.locationDescription)
+                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        if !location.altitudeDescription.isEmpty {
+                            Text(location.altitudeDescription)
+                                .font(.system(size: 14, weight: .medium, design: .rounded))
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 45)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .onAppear { location.start() }
+        .onDisappear { location.stop() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { location.start() }
+            else { location.stop() }
+        }
+        .onChange(of: degrees) { value in
+            guard value == 67, !alreadyUnlocked else { return }
+            alreadyUnlocked = true
+            location.stop()
+            onUnlocked()
+        }
+    }
+
+    private var compassFace: some View {
+        GeometryReader { geo in
+            let radius = min(geo.size.width, geo.size.height) / 2
+            ZStack {
+                ForEach(0..<180, id: \.self) { tick in
+                    Rectangle()
+                        .fill(Color.white.opacity(tick % 15 == 0 ? 1 : 0.76))
+                        .frame(width: tick % 15 == 0 ? 2 : 1,
+                               height: tick % 15 == 0 ? 17 : 10)
+                        .offset(y: -(radius - 22))
+                        .rotationEffect(.degrees(Double(tick * 2) - dial))
+                }
+
+                ForEach(0..<12, id: \.self) { number in
+                    Text("\(number * 30)")
+                        .font(.system(size: 14, weight: .regular, design: .rounded))
+                        .foregroundStyle(.white)
+                        .offset(y: -(radius - 2))
+                        .rotationEffect(.degrees(Double(number * 30) - dial))
+                }
+
+                Circle()
+                    .fill(Color(white: 0.13))
+                    .frame(width: radius * 0.68, height: radius * 0.68)
+
+                Rectangle()
+                    .fill(Color.white.opacity(0.6))
+                    .frame(width: 1, height: radius * 1.03)
+
+                Rectangle()
+                    .fill(Color.white.opacity(0.6))
+                    .frame(width: radius * 1.03, height: 1)
+
+                ForEach(0..<4, id: \.self) { number in
+                    Text(["N", "E", "S", "O"][number])
+                        .font(.system(size: 24, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white)
+                        .offset(y: -radius * 0.66)
+                        .rotationEffect(.degrees(Double(number * 90) - dial))
+                }
+
+                Image(systemName: "plus")
+                    .font(.system(size: 25, weight: .ultraLight))
+                    .foregroundStyle(Color.white.opacity(0.72))
+
+                Image(systemName: "triangle.fill")
+                    .font(.system(size: 16))
+                    .rotationEffect(.degrees(90))
+                    .foregroundStyle(.red)
+                    .offset(x: -radius + 5, y: 0)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { value in
+                        if gestureStart == nil { gestureStart = dial }
+                        let next = (gestureStart ?? 0) + Double(value.translation.width) * 0.5
+                        dial = (next.truncatingRemainder(dividingBy: 360) + 360)
+                            .truncatingRemainder(dividingBy: 360)
+                    }
+                    .onEnded { _ in gestureStart = nil }
+            )
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Brújula interactiva de X TERMINIO IOS")
+        .accessibilityValue("\(degrees) grados")
+        .accessibilityHint("Desliza horizontalmente para girar la brújula")
+    }
+}
