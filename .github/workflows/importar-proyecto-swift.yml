@@ -1,0 +1,61 @@
+name: Importar proyecto Swift de main al repositorio decompilado
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: importar-proyecto-original
+  cancel-in-progress: false
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio destino (conservar archivos decompilados)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Comprobar autorización de solo lectura del origen
+        env:
+          SOURCE_REPO_TOKEN: ${{ secrets.ORIGEN_MAIN_READ_TOKEN }}
+        run: |
+          if [ -z "$SOURCE_REPO_TOKEN" ]; then
+            echo "::error::Falta el secreto ORIGEN_MAIN_READ_TOKEN en este repositorio."
+            exit 1
+          fi
+
+      - name: Descargar la rama main del proyecto original privado
+        uses: actions/checkout@v4
+        with:
+          repository: deymejiamejia-commits/EXTERNAL-GREGG
+          ref: main
+          token: ${{ secrets.ORIGEN_MAIN_READ_TOKEN }}
+          path: source-original
+          persist-credentials: false
+
+      - name: Incorporar archivos sin sobrescribir el ZIP decompilado
+        shell: bash
+        run: |
+          set -euo pipefail
+          existing="$(mktemp)"
+          incoming="$(mktemp)"
+          git ls-files | LC_ALL=C sort > "$existing"
+          git -C source-original ls-tree -r --name-only HEAD | LC_ALL=C sort > "$incoming"
+          if comm -12 "$existing" "$incoming" | grep -q .; then
+            echo "::error::Hay nombres de archivos repetidos. Se detuvo la importación para conservarlos."
+            comm -12 "$existing" "$incoming"
+            exit 1
+          fi
+          git -C source-original archive HEAD | tar -x -C .
+          git add -A -- . ':!source-original'
+          if git diff --staged --quiet; then
+            echo "El proyecto Swift ya está importado."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Importar proyecto de Xcode desde EXTERNAL-GREGG/main"
+          git push origin HEAD:main
