@@ -795,6 +795,7 @@ private struct DRTExternalPanel: View {
     @State private var showingHologramWeapons = false
     @State private var showingCielosMod = false
     @State private var showingDiagnostics = false
+    @State private var showingLogs = false
 
     var body: some View {
         GeometryReader { geo in
@@ -835,6 +836,11 @@ private struct DRTExternalPanel: View {
                             showingDiagnostics = true
                         } label: {
                             Label("Diagnóstico iOS y permisos", systemImage: "checkmark.shield")
+                        }
+                        Button {
+                            showingLogs = true
+                        } label: {
+                            Label("Registro técnico (MHA-C2)", systemImage: "doc.text.magnifyingglass")
                         }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -983,6 +989,10 @@ private struct DRTExternalPanel: View {
         .sheet(isPresented: $showingDiagnostics) {
             SettingsView()
                 .environmentObject(appState)
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingLogs) {
+            LogView()
                 .presentationDragIndicator(.visible)
         }
         .onChange(of: showingHologramWeapons) { visible in
