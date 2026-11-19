@@ -1,0 +1,4 @@
+Embedded frameworks, app extensions and companion apps
+======================================================
+
+None. This app links only the system frameworks listed in macho.txt.
