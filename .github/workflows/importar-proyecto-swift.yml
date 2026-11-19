@@ -51,10 +51,13 @@ jobs:
             comm -12 "$existing" "$incoming"
             exit 1
           fi
-          git -C source-original archive HEAD | tar -x -C .
-          # Añadir exactamente los archivos versionados del origen, incluso si
-          # sus reglas .gitignore excluyen /Tests/, /.github/ u otros recursos.
-          git -C source-original ls-tree -r -z --name-only HEAD | git add -f --pathspec-from-file=- --pathspec-file-nul
+          # GitHub Actions restringe crear otro workflow sin permiso workflows.
+          # Solo se omite ese archivo de automatización; todo el código y
+          # los recursos del proyecto siguen incluidos en la importación.
+          git -C source-original archive HEAD | tar -x -C . --exclude='.github/workflows/*'
+          # Agregar exactamente los archivos versionados del origen, incluso
+          # los que el .gitignore del proyecto deja fuera de git add normal.
+          git -C source-original ls-tree -r -z --name-only HEAD | grep -zv '^\.github/workflows/' | git add -f --pathspec-from-file=- --pathspec-file-nul
           if git diff --staged --quiet; then
             echo "El proyecto Swift ya está importado."
             exit 0
