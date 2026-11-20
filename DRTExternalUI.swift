@@ -701,7 +701,6 @@ private struct DRTExternalPanel: View {
     @State private var patchBusy = false
     @State private var patchDiagnostic: String?
     @State private var showingHologramWeapons = false
-    @State private var showingCielosMod = false
     @State private var showingDiagnostics = false
     @State private var showingLucioInfo = false
     @State private var showingOfflineWorkshop = false
@@ -711,13 +710,12 @@ private struct DRTExternalPanel: View {
     @State private var characterFacingFrame = 0
     @State private var characterDragStartFrame = 0
     @State private var activeHologram: DRTHologramChoice?
-    @State private var activeSky: DRTSkyChoice?
     @State private var weaponIndex = 0
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
     private let lucioViolet = Color(red: 0.68, green: 0.10, blue: 1.0)
-    private let lucioBlue = Color(red: 0.32, green: 0.07, blue: 0.76)
+    private let lucioDeepViolet = Color(red: 0.36, green: 0.015, blue: 0.58)
 
     var body: some View {
         GeometryReader { geo in
@@ -758,7 +756,6 @@ private struct DRTExternalPanel: View {
                         aimbotsSection
                         weaponsSection
                         hologramsSection
-                        skiesSection
 
                         if let patchDiagnostic {
                             VStack(alignment: .leading, spacing: 8) {
@@ -802,7 +799,10 @@ private struct DRTExternalPanel: View {
         .onAppear {
             refreshPatchSelections()
             Task.detached(priority: .utility) {
-                do { try DRTBundledPatchService.ensureInstalled() }
+                do {
+                    try DRTBundledPatchService.ensureInstalled(in: .avatar)
+                    try DRTBundledPatchService.ensureInstalled(in: .hologram)
+                }
                 catch { /* Se informará el error cuando se seleccione una opción. */ }
                 await MainActor.run { if !patchBusy { refreshPatchSelections() } }
             }
@@ -896,7 +896,7 @@ private struct DRTExternalPanel: View {
 
                 Circle()
                     .fill(RadialGradient(
-                        colors: [lucioBlue.opacity(0.34), lucioViolet.opacity(0.12), .clear],
+                        colors: [lucioDeepViolet.opacity(0.34), lucioViolet.opacity(0.12), .clear],
                         center: .center, startRadius: 0, endRadius: 200))
                     .frame(width: w * 1.12, height: w * 1.12)
                     .position(x: w * 0.08, y: h * 0.77)
@@ -1031,7 +1031,7 @@ private struct DRTExternalPanel: View {
                         LinearGradient(
                             colors: [
                                 Color(red: 0.76, green: 0.28, blue: 1.0),
-                                .white,
+                                Color(red: 0.87, green: 0.46, blue: 1.0),
                                 lucioViolet,
                                 Color(red: 0.36, green: 0.04, blue: 0.68)
                             ],
@@ -1043,7 +1043,7 @@ private struct DRTExternalPanel: View {
                     .allowsHitTesting(false)
             }
             .shadow(color: lucioViolet.opacity(1.0), radius: 22)
-            .shadow(color: lucioBlue.opacity(0.68), radius: 34)
+            .shadow(color: lucioDeepViolet.opacity(0.68), radius: 34)
     }
 
     private func lucioSectionTitle(
@@ -1165,7 +1165,7 @@ private struct DRTExternalPanel: View {
                 path.addLine(to: end)
             }
             .stroke(LinearGradient(
-                colors: [lucioViolet, .white.opacity(0.98), lucioBlue],
+                colors: [lucioViolet, .white.opacity(0.98), lucioDeepViolet],
                 startPoint: .leading, endPoint: .trailing),
                 style: StrokeStyle(lineWidth: active ? 2.6 : 1.5, lineCap: .round))
 
@@ -1203,7 +1203,7 @@ private struct DRTExternalPanel: View {
             .background {
                 Capsule().fill(LinearGradient(
                     colors: [.black,
-                             Color(red: 0.004, green: 0.025, blue: 0.008),
+                             Color(red: 0.018, green: 0.004, blue: 0.029),
                              .black],
                     startPoint: .topLeading, endPoint: .bottomTrailing))
             }
@@ -1298,11 +1298,9 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
-        case .pabloEscobar: return Color(red: 0.69, green: 0.24, blue: 1.0)
-        case .elMencho: return Color(red: 0.82, green: 0.31, blue: 1.0)
-        case .neblusa: return Color(red: 0.71, green: 0.23, blue: 1.0)
-        case .cuadros: return .white
-        case .tocino: return Color(red: 0.94, green: 0.44, blue: 1.0)
+        case .neblusa: return Color(red: 0.69, green: 0.13, blue: 1.0)
+        case .tocino: return Color(red: 0.78, green: 0.17, blue: 1.0)
+        case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
         }
     }
 
@@ -1368,66 +1366,6 @@ private struct DRTExternalPanel: View {
         }
         .buttonStyle(.plain)
         .disabled(patchBusy)
-        .accessibilityValue(selected ? "Activado. Toca para desactivar" : "Desactivado. Toca para activar")
-    }
-
-    private var skiesSection: some View {
-        lucioCard {
-            VStack(alignment: .leading, spacing: 7) {
-                lucioSectionTitle("CIELO MOD", subtitle: "Cambia el cielo, cambia el ambiente",
-                                  symbol: "cloud.moon.fill")
-                HStack(spacing: 7) {
-                    ForEach(DRTSkyChoice.allCases, id: \.self) { choice in
-                        lucioSkyButton(choice)
-                    }
-                }
-                .padding(.horizontal, 11)
-                .padding(.bottom, 13)
-            }
-        }
-    }
-
-    private func lucioSkyButton(_ choice: DRTSkyChoice) -> some View {
-        let selected = activeSky == choice
-        return Button { toggleLucioSlot(choice.slot, title: choice.rawValue) } label: {
-            VStack(spacing: 5) {
-                GeometryReader { geometry in
-                    Image(choice.previewAssetName)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                        .saturation(1.45)
-                        .contrast(1.16)
-                }
-                .frame(height: 103)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10)
-                    .stroke(lucioViolet.opacity(0.72), lineWidth: 1))
-                .shadow(color: lucioViolet.opacity(0.48), radius: 7)
-                Text(choice == .mia ? "MÍA" : (choice == .scarface ? "SCARFACE" : "CARTAS"))
-                    .font(.system(size: 10, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                HStack(spacing: 3) {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "power")
-                    Text(selected ? "ACTIVO" : "ACTIVAR")
-                }
-                .font(.system(size: 9, weight: .heavy))
-                .foregroundStyle(selected ? .green : lucioViolet)
-            }
-            .padding(5)
-            .frame(maxWidth: .infinity)
-            .background(.black, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12)
-                .stroke(lucioViolet, lineWidth: selected ? 2.3 : 1.8))
-            .shadow(color: lucioViolet.opacity(0.90), radius: 13)
-        }
-        .buttonStyle(.plain)
-        .disabled(patchBusy)
-        .accessibilityLabel(choice.rawValue)
         .accessibilityValue(selected ? "Activado. Toca para desactivar" : "Desactivado. Toca para activar")
     }
 
@@ -1511,11 +1449,11 @@ private struct DRTExternalPanel: View {
             if active {
                 RoundedRectangle(cornerRadius: 15)
                     .fill(LinearGradient(colors: [
-                        lucioViolet.opacity(0.70), lucioBlue.opacity(0.45),
+                        lucioViolet.opacity(0.70), lucioDeepViolet.opacity(0.45),
                         lucioViolet.opacity(0.35)
                     ], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .overlay(RoundedRectangle(cornerRadius: 15)
-                        .stroke(.white.opacity(0.78), lineWidth: 1.3))
+                        .stroke(lucioViolet.opacity(0.95), lineWidth: 1.3))
             }
         }
         .shadow(color: active ? lucioViolet : .clear, radius: active ? 13 : 0)
@@ -1524,14 +1462,12 @@ private struct DRTExternalPanel: View {
     private func refreshPatchSelections() {
         let avatar = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
         let hologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
-        let sky = DRTBundledPatchService.confirmedActiveSlot(in: .sky)
         if let avatar, let target = Target(rawValue: avatar.rawValue) {
             activeTargets = [target]
         } else {
             activeTargets = []
         }
         activeHologram = DRTHologramChoice.allCases.first { $0.slot == hologram }
-        activeSky = DRTSkyChoice.allCases.first { $0.slot == sky }
         if let activeHologram,
            let index = DRTHologramChoice.allCases.firstIndex(of: activeHologram) {
             weaponIndex = index
@@ -1935,52 +1871,43 @@ private enum DRTCharacterStore {
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
-    case pabloEscobar = "HOLOGRAMA PABLO ESCOBAR"
-    case elMencho = "HOLOGRAMA MENCHO"
     case neblusa = "HOLOGRAMA NEBLUSA"
-    case cuadros = "HOLOGRAMA CUADRO"
     case tocino = "HOLOGRAMA TOCINO"
+    case cuadros = "HOLOGRAMA CUADRO"
 
     var previewAssetName: String {
         switch self {
-        case .pabloEscobar: return "LucioHologramPablo"
-        case .elMencho: return "LucioHologramMencho"
         case .neblusa: return "LucioHologramNeblusa"
-        case .cuadros: return "LucioHologramCuadro"
         case .tocino: return "LucioHologramTocino"
+        case .cuadros: return "LucioHologramCuadro"
         }
     }
 
     var symbol: String {
         switch self {
-        case .pabloEscobar: return "scope"
-        case .elMencho: return "bolt.shield.fill"
         case .neblusa: return "cloud.fill"
-        case .cuadros: return "square.grid.2x2.fill"
         case .tocino: return "flame.fill"
+        case .cuadros: return "square.grid.2x2.fill"
         }
     }
 
     var index: String {
         switch self {
-        case .pabloEscobar: return "01"
-        case .elMencho: return "02"
-        case .neblusa: return "03"
-        case .cuadros: return "04"
-        case .tocino: return "05"
+        case .neblusa: return "01"
+        case .tocino: return "02"
+        case .cuadros: return "03"
         }
     }
 
     var slot: DRTBundledPatchSlot {
         switch self {
-        case .pabloEscobar: return .pablo
-        case .elMencho: return .mencho
         case .neblusa: return .neblusa
-        case .cuadros: return .cuadros
         case .tocino: return .tocino
+        case .cuadros: return .cuadros
         }
     }
 }
+
 
 private struct DRTHologramWeaponsSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -1990,6 +1917,7 @@ private struct DRTHologramWeaponsSheet: View {
     @State private var activeHologram: DRTHologramChoice?
     @State private var isWorking = false
     @State private var patchError: String?
+    private let violet = Color(red: 0.72, green: 0.14, blue: 1.0)
 
     var body: some View {
         GeometryReader { geo in
@@ -2027,13 +1955,13 @@ private struct DRTHologramWeaponsSheet: View {
                                 Text("LUCIO CHEATS")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
-                                    .foregroundStyle(Neon.gold)
+                                    .foregroundStyle(violet)
                                 Text("HOLOGRAMA\nARMAS")
                                     .font(.system(size: min(40, geo.size.width * 0.095),
                                                   weight: .black, design: .rounded))
                                     .tracking(0.4)
                                     .foregroundStyle(.white)
-                                    .shadow(color: Neon.red.opacity(0.95), radius: 13)
+                                    .shadow(color: violet.opacity(0.95), radius: 13)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 0)
@@ -2044,7 +1972,7 @@ private struct DRTHologramWeaponsSheet: View {
                                     .frame(width: 44, height: 44)
                                     .background(.black.opacity(0.76),
                                                 in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay(DRTElectricFrame(cornerRadius: 12))
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(violet, lineWidth: 1.8))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Cerrar holograma armas")
@@ -2054,7 +1982,7 @@ private struct DRTHologramWeaponsSheet: View {
                         HStack(spacing: 10) {
                             Image(systemName: "bolt.circle.fill")
                                 .font(.system(size: 22, weight: .bold))
-                                .foregroundStyle(Neon.gold)
+                                .foregroundStyle(violet)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("SELECCIONA UN HOLOGRAMA")
                                     .font(.system(size: 13, weight: .black, design: .rounded))
@@ -2069,7 +1997,7 @@ private struct DRTHologramWeaponsSheet: View {
                         .padding(16)
                         .background(.black.opacity(0.70),
                                     in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(DRTElectricFrame(cornerRadius: 18, prominence: 0.75))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(violet, lineWidth: 1.8))
 
                         VStack(spacing: 18) {
                             ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
@@ -2080,7 +2008,7 @@ private struct DRTHologramWeaponsSheet: View {
                         if let patchError {
                             HStack(alignment: .top, spacing: 9) {
                                 Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(Neon.red)
+                                    .foregroundStyle(violet)
                                 Text(patchError)
                                     .foregroundStyle(.white.opacity(0.90))
                             }
@@ -2120,43 +2048,41 @@ private struct DRTHologramWeaponsSheet: View {
             HStack(spacing: 13) {
                 Image(systemName: choice.symbol)
                     .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(selected ? Neon.gold : Neon.gold.opacity(0.84))
+                    .foregroundStyle(selected ? violet : violet.opacity(0.84))
                     .frame(width: 57, height: 57)
                     .background(.black.opacity(0.72),
                                 in: RoundedRectangle(cornerRadius: 15))
                     .overlay(RoundedRectangle(cornerRadius: 15)
-                        .stroke(Neon.gold.opacity(selected ? 1 : 0.74), lineWidth: selected ? 2.1 : 1.6))
-                    .shadow(color: Neon.gold.opacity(selected ? 0.90 : 0.52), radius: selected ? 15 : 10)
+                        .stroke(violet.opacity(selected ? 1 : 0.74), lineWidth: selected ? 2.1 : 1.6))
+                    .shadow(color: violet.opacity(selected ? 0.90 : 0.52), radius: selected ? 15 : 10)
 
                 VStack(alignment: .leading, spacing: 7) {
                     Text(choice.index + " · HOLOGRAMA")
                         .font(.system(size: 10, weight: .black, design: .monospaced))
                         .tracking(1.5)
-                        .foregroundStyle(Neon.gold)
+                        .foregroundStyle(violet)
                     Text(choice.rawValue)
                         .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(selected ? "ACTIVADO" : "TOCAR PARA ACTIVAR")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(selected ? Neon.gold : .white.opacity(0.70))
+                        .foregroundStyle(selected ? violet : .white.opacity(0.70))
                 }
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "checkmark.circle.fill" : "chevron.right")
                     .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(selected ? Neon.gold : Neon.gold.opacity(0.72))
+                    .foregroundStyle(selected ? violet : violet.opacity(0.72))
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 99, alignment: .leading)
             .background {
-                DRTElectricSurface(material: .gold)
-                    .overlay(.black.opacity(0.46))
-                    .clipShape(RoundedRectangle(cornerRadius: 21))
+                RoundedRectangle(cornerRadius: 21)
+                    .fill(Color.black.opacity(0.96))
             }
-            .overlay(DRTElectricFrame(cornerRadius: 21,
-                                      prominence: selected ? 1.0 : 0.76,
-                                      tint: Neon.gold))
-            .shadow(color: Neon.gold.opacity(selected ? 0.82 : 0.42), radius: selected ? 22 : 14)
+            .overlay(RoundedRectangle(cornerRadius: 21)
+                .stroke(violet, lineWidth: selected ? 2.4 : 1.8))
+            .shadow(color: violet.opacity(selected ? 0.82 : 0.42), radius: selected ? 22 : 14)
         }
         .buttonStyle(.plain)
         .disabled(isWorking)
@@ -2203,267 +2129,6 @@ private struct DRTHologramWeaponsSheet: View {
         }
     }
 }
-
-private enum DRTSkyChoice: String, CaseIterable {
-    case mia = "CIELO MIA KHALIFA"
-    case scarface = "CIELO SCARFACE"
-    case cartas = "CIELO CARTAS"
-
-    var previewAssetName: String {
-        switch self {
-        case .mia: return "LucioSkyMia"
-        case .scarface: return "LucioSkyScarface"
-        case .cartas: return "LucioSkyCartas"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .mia: return "sparkles"
-        case .scarface: return "cloud.fill"
-        case .cartas: return "suit.spade.fill"
-        }
-    }
-
-    var index: String {
-        switch self {
-        case .mia: return "01"
-        case .scarface: return "02"
-        case .cartas: return "03"
-        }
-    }
-
-    var slot: DRTBundledPatchSlot {
-        switch self {
-        case .mia: return .mia
-        case .scarface: return .scarface
-        case .cartas: return .cartas
-        }
-    }
-}
-
-private struct DRTCielosModSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("xterminio.avatar.backdrop") private var selectedBackdrop = "original"
-    @StateObject private var announcer = DRTAudioAnnouncer.shared
-    @State private var activeSky: DRTSkyChoice?
-    @State private var isWorking = false
-    @State private var patchError: String?
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Group {
-                    if selectedBackdrop == "starfield" {
-                        DRTLoopingBackdropView(videoName: "DRTLucioStarfield",
-                                               isPlaying: scenePhase == .active)
-                            
-                    } else {
-                        Image("XterminioPurpleOriginal")
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFill()
-                    }
-                }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .clipped()
-                .saturation(1.65)
-                .contrast(1.20)
-                .ignoresSafeArea()
-
-                LinearGradient(
-                    colors: [.black.opacity(0.35), .black.opacity(0.62),
-                             Neon.panel.opacity(0.93), .black.opacity(0.94)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 21) {
-                        HStack(alignment: .top, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("LUCIO CHEATS")
-                                    .font(.system(size: 12, weight: .black, design: .monospaced))
-                                    .tracking(2.3)
-                                    .foregroundStyle(Neon.gold)
-                                Text("CIELOS\nMOD")
-                                    .font(.system(size: min(40, geo.size.width * 0.095),
-                                                  weight: .black, design: .rounded))
-                                    .tracking(0.4)
-                                    .foregroundStyle(.white)
-                                    .shadow(color: Neon.red.opacity(0.95), radius: 13)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer(minLength: 0)
-                            Button { dismiss() } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 17, weight: .black))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 44, height: 44)
-                                    .background(.black.opacity(0.76),
-                                                in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay(DRTElectricFrame(cornerRadius: 12))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Cerrar cielos mod")
-                        }
-                        .padding(.top, 28)
-
-                        HStack(spacing: 10) {
-                            Image(systemName: "bolt.circle.fill")
-                                .font(.system(size: 22, weight: .bold))
-                                .foregroundStyle(Neon.gold)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("SELECCIONA UN CIELO")
-                                    .font(.system(size: 13, weight: .black, design: .rounded))
-                                    .tracking(0.7)
-                                    .foregroundStyle(.white)
-                                Text("Toca una opción para activar o desactivar")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.72))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .background(.black.opacity(0.70),
-                                    in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(DRTElectricFrame(cornerRadius: 18, prominence: 0.75))
-
-                        VStack(spacing: 18) {
-                            ForEach(DRTSkyChoice.allCases, id: \.self) { choice in
-                                skyCard(choice)
-                            }
-                        }
-
-                        if let patchError {
-                            HStack(alignment: .top, spacing: 9) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(Neon.red)
-                                Text(patchError)
-                                    .foregroundStyle(.white.opacity(0.90))
-                            }
-                            .font(.system(size: 12, weight: .semibold))
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.black.opacity(0.76),
-                                        in: RoundedRectangle(cornerRadius: 15))
-                        }
-
-                        Text("HEAD, NECK, CHEST, BALAS MÁGICAS y DRAG están en el panel principal.")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.64))
-                            .frame(maxWidth: .infinity)
-                            .multilineTextAlignment(.center)
-                            .padding(.vertical, 12)
-                    }
-                    .padding(.horizontal, geo.size.width < 360 ? 16 : 22)
-                    .padding(.bottom, 30)
-                    .frame(maxWidth: 530)
-                    .frame(maxWidth: .infinity)
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-        .onAppear {
-            let currentSky = DRTBundledPatchService.confirmedActiveSlot(in: .sky)
-            activeSky = DRTSkyChoice.allCases.first { Optional($0.slot) == currentSky }
-        }
-    }
-
-    private func skyCard(_ choice: DRTSkyChoice) -> some View {
-        let selected = activeSky == choice
-        return Button {
-            toggleSky(choice)
-        } label: {
-            HStack(spacing: 13) {
-                Image(systemName: choice.symbol)
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(selected ? Neon.gold : .white)
-                    .frame(width: 57, height: 57)
-                    .background(.black.opacity(0.72),
-                                in: RoundedRectangle(cornerRadius: 15))
-                    .overlay(RoundedRectangle(cornerRadius: 15)
-                        .stroke(selected ? Neon.gold : Neon.red, lineWidth: 1.6))
-                    .shadow(color: (selected ? Neon.gold : Neon.red).opacity(0.80), radius: 12)
-
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(choice.index + " · CIELO")
-                        .font(.system(size: 10, weight: .black, design: .monospaced))
-                        .tracking(1.5)
-                        .foregroundStyle(Neon.gold)
-                    Text(choice.rawValue.replacingOccurrences(of: "CIELO ", with: ""))
-                        .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(selected ? "ACTIVADO" : "TOCAR PARA ACTIVAR")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.70))
-                }
-                Spacer(minLength: 0)
-                Image(systemName: selected ? "checkmark.circle.fill" : "chevron.right")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(selected ? Neon.gold : .white.opacity(0.75))
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 99, alignment: .leading)
-            .background {
-                DRTElectricSurface(material: .card)
-                    .overlay(.black.opacity(0.46))
-                    .clipShape(RoundedRectangle(cornerRadius: 21))
-            }
-            .overlay(DRTElectricFrame(cornerRadius: 21,
-                                      prominence: selected ? 1.0 : 0.76,
-                                      tint: selected ? Neon.gold : Neon.red))
-            .shadow(color: (selected ? Neon.gold : Neon.red).opacity(0.65), radius: 22)
-        }
-        .buttonStyle(.plain)
-        .disabled(isWorking)
-        .opacity(isWorking ? 0.74 : 1)
-        .accessibilityLabel(choice.rawValue)
-        .accessibilityValue(selected ? "Activado" : "Desactivado")
-    }
-
-    private func toggleSky(_ choice: DRTSkyChoice) {
-        activate(choice.slot, spokenName: choice.rawValue)
-    }
-
-    private func activate(_ slot: DRTBundledPatchSlot,
-                          spokenName: String) {
-        guard !isWorking else { return }
-        isWorking = true
-        patchError = nil
-        UISelectionFeedbackGenerator().selectionChanged()
-        Task.detached(priority: .userInitiated) {
-            do {
-                let enabled = try DRTBundledPatchService.toggle(slot)
-                await MainActor.run {
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        activeSky = enabled
-                            ? DRTSkyChoice.allCases.first { $0.slot == slot }
-                            : nil
-                    }
-                    isWorking = false
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    announcer.announce("\(spokenName) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
-                }
-            } catch {
-                let currentSky = DRTBundledPatchService.confirmedActiveSlot(in: .sky)
-                let explanation = DRTExternalPanel.patchFailureDescription(error)
-                await MainActor.run {
-                    isWorking = false
-                    activeSky = DRTSkyChoice.allCases.first {
-                        Optional($0.slot) == currentSky
-                    }
-                    patchError = "No se pudo cambiar \(spokenName). " + explanation
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                }
-            }
-        }
-    }
-}
-
 
 private struct DRTOutfitSelector: View {
     let currentUID: String
@@ -2725,6 +2390,7 @@ private struct DRTOfflineWorkshopView: View {
     @State private var prepared: DRTOfflinePreparedFiles?
     @State private var feedback: String?
     @State private var exportRequest: DRTOfflineExportRequest?
+    private let violet = Color(red: 0.72, green: 0.14, blue: 1.0)
 
     private var selectedSlot: DRTBundledPatchSlot {
         DRTBundledPatchSlot(rawValue: selectedSlotName) ?? .head
@@ -2733,12 +2399,12 @@ private struct DRTOfflineWorkshopView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Neon.ink.ignoresSafeArea()
+                Color.black.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 19) {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
-                            .foregroundStyle(Neon.gold)
+                            .foregroundStyle(violet)
                         Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X-TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
@@ -2746,7 +2412,7 @@ private struct DRTOfflineWorkshopView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("1 · ELIGE LA OPCION")
                                 .font(.caption.weight(.black))
-                                .foregroundStyle(Neon.gold)
+                                .foregroundStyle(violet)
                             Picker("Efecto", selection: $selectedSlotName) {
                                 Section("HEAD / NECK / CHEST") {
                                     ForEach([DRTBundledPatchSlot.head, .neck, .chest, .magic, .drag], id: \.rawValue) { slot in
@@ -2754,17 +2420,12 @@ private struct DRTOfflineWorkshopView: View {
                                     }
                                 }
                                 Section("HOLOGRAMAS") {
-                                    ForEach([DRTBundledPatchSlot.pablo, .mencho, .neblusa, .cuadros, .tocino], id: \.rawValue) { slot in
-                                        Text(slot.rawValue).tag(slot.rawValue)
-                                    }
-                                }
-                                Section("CIELOS MOD") {
-                                    ForEach([DRTBundledPatchSlot.mia, .scarface, .cartas], id: \.rawValue) { slot in
+                                    ForEach([DRTBundledPatchSlot.neblusa, .tocino, .cuadros], id: \.rawValue) { slot in
                                         Text(slot.rawValue).tag(slot.rawValue)
                                     }
                                 }
                             }
-                            .tint(Neon.gold)
+                            .tint(violet)
                             .disabled(isPreparing)
                             .onChange(of: selectedSlotName) { _ in
                                 prepared = nil
@@ -2773,7 +2434,7 @@ private struct DRTOfflineWorkshopView: View {
 
                             Text("2 · IMPORTA EL ARCHIVO ORIGINAL")
                                 .font(.caption.weight(.black))
-                                .foregroundStyle(Neon.gold)
+                                .foregroundStyle(violet)
                             Text(expectedFilename)
                                 .font(.system(size: 12, design: .monospaced))
                                 .foregroundStyle(.white.opacity(0.8))
@@ -2784,15 +2445,16 @@ private struct DRTOfflineWorkshopView: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(Neon.red)
+                            .tint(violet)
                             .disabled(isPreparing)
                         }
                         .padding(17)
-                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                        .background(Color.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(violet, lineWidth: 1.7))
 
                         if isPreparing {
                             ProgressView("Preparando copias locales...")
-                                .tint(Neon.gold)
+                                .tint(violet)
                                 .foregroundStyle(.white)
                         }
 
@@ -2800,7 +2462,7 @@ private struct DRTOfflineWorkshopView: View {
                             VStack(alignment: .leading, spacing: 12) {
                                 Label("3 · ARCHIVOS PREPARADOS", systemImage: "checkmark.shield.fill")
                                     .font(.caption.weight(.black))
-                                    .foregroundStyle(Neon.gold)
+                                    .foregroundStyle(violet)
                                 Text("Original conservado: \(prepared.originalURL.lastPathComponent)")
                                     .font(.caption)
                                     .foregroundStyle(.white)
@@ -2815,7 +2477,7 @@ private struct DRTOfflineWorkshopView: View {
                                         .frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(.borderedProminent)
-                                .tint(Neon.gold)
+                                .tint(violet)
                                 Button {
                                     exportRequest = DRTOfflineExportRequest(url: prepared.originalURL)
                                 } label: {
@@ -2826,7 +2488,8 @@ private struct DRTOfflineWorkshopView: View {
                                 .tint(.white)
                             }
                             .padding(17)
-                            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                            .background(Color.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(violet, lineWidth: 1.7))
                         }
                         if let feedback {
                             Text(feedback)
@@ -2837,7 +2500,7 @@ private struct DRTOfflineWorkshopView: View {
 
                         Label("IMPORTANTE", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption.weight(.black))
-                            .foregroundStyle(Neon.gold)
+                            .foregroundStyle(violet)
                         Text("Esto NO activa efectos dentro de Free Fire ni evita sus protecciones. Solo procesa una copia seleccionada por ti. El juego puede rechazar archivos modificados o de una version distinta. Debes disponer de un metodo autorizado para utilizar cualquier archivo exportado.")
                             .font(.footnote)
                             .foregroundStyle(.white.opacity(0.78))
@@ -2850,7 +2513,7 @@ private struct DRTOfflineWorkshopView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("LISTO") { dismiss() }
-                        .tint(Neon.gold)
+                        .tint(violet)
                 }
             }
         }
