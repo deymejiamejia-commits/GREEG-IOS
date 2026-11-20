@@ -378,7 +378,6 @@ struct DRTExternalRootView: View {
     @State private var authorizedKey: String?
     @State private var restoring = true
     @State private var compassUnlocked = false
-    @State private var showingBrandSplash = true
     var body: some View {
         Group {
             if !compassUnlocked {
@@ -403,33 +402,6 @@ struct DRTExternalRootView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .overlay {
-            if showingBrandSplash {
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    VStack(spacing: 14) {
-                        Image("LucioCompassLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 240, height: 240)
-                            .accessibilityLabel("Logo Brújula")
-                        Text("LUCIO CHEATS")
-                            .font(.system(size: 25, weight: .black, design: .rounded))
-                            .tracking(2.0)
-                            .foregroundStyle(.white)
-                        Text("Tu mejor opción")
-                            .foregroundStyle(Color(red: 0.76, green: 0.32, blue: 1.0))
-                    }
-                }
-                .transition(.opacity)
-            }
-        }
-        .task {
-            try? await Task.sleep(nanoseconds: 1_250_000_000)
-            withAnimation(.easeOut(duration: 0.3)) {
-                showingBrandSplash = false
-            }
-        }
         .task { await restore() }
         .onChange(of: authorizedKey) { newKey in
             if newKey != nil { onAuthorized() }
