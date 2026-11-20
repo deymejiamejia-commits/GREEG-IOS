@@ -223,10 +223,12 @@ class AppState: ObservableObject {
 
 // MARK: - X TERMINIO IOS compass experience
 // Visual navigation control. Coordinates are shown only with location permission.
+// Brújula Lucio Cheats: rumbo físico del iPhone; servicios 3105 intactos.
 final class CompassHeadingObserver: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var locationDescription = "Ubicación desactivada"
     @Published private(set) var coordinatesDescription = "Activa la ubicación para ver tu posición"
     @Published private(set) var altitudeDescription = ""
+    @Published private(set) var headingDegrees: Double?
     private let manager = CLLocationManager()
     private let geocoder = CLGeocoder()
     private var lastGeocodedLocation: CLLocation?
@@ -239,6 +241,10 @@ final class CompassHeadingObserver: NSObject, ObservableObject, CLLocationManage
     }
 
     func start() {
+        if CLLocationManager.headingAvailable() {
+            manager.headingFilter = 1
+            manager.startUpdatingHeading()
+        }
         switch manager.authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse:
             manager.startUpdatingLocation()
@@ -252,7 +258,16 @@ final class CompassHeadingObserver: NSObject, ObservableObject, CLLocationManage
         }
     }
 
-    func stop() { manager.stopUpdatingLocation() }
+    func stop() {
+        manager.stopUpdatingLocation()
+        manager.stopUpdatingHeading()
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        guard newHeading.headingAccuracy >= 0 else { return }
+        let next = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        headingDegrees = next
+    }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         if manager.authorizationStatus == .authorizedWhenInUse ||
@@ -317,19 +332,13 @@ struct CompassEntryGate: View {
             ZStack {
                 Color.black.ignoresSafeArea()
                 VStack(spacing: 0) {
-                    Text("X TERMINIO IOS · BRÚJULA")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .tracking(1.6)
-                        .foregroundStyle(.white.opacity(0.62))
-                        .padding(.top, 22)
-
                     Spacer(minLength: 35)
 
                     compassFace
                         .frame(width: min(geo.size.width - 18, 380),
                                height: min(geo.size.width - 18, 380))
 
-                    Spacer(minLength: 40)
+                    Spacer(minLength: 20)
 
                     Text("\(degrees)° \(direction)")
                         .font(.system(size: min(geo.size.width * 0.17, 76),
@@ -364,8 +373,11 @@ struct CompassEntryGate: View {
             if phase == .active { location.start() }
             else { location.stop() }
         }
-        .onChange(of: degrees) { value in
-            guard value == 67, !alreadyUnlocked else { return }
+        .onChange(of: location.headingDegrees) { next in
+            guard let next else { return }
+            dial = next
+            let deviation = abs((next - 67 + 540).truncatingRemainder(dividingBy: 360) - 180)
+            guard deviation <= 5, !alreadyUnlocked else { return }
             alreadyUnlocked = true
             location.stop()
             onUnlocked()
@@ -425,20 +437,12 @@ struct CompassEntryGate: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .contentShape(Circle())
-            .gesture(
-                DragGesture(minimumDistance: 2)
-                    .onChanged { value in
-                        if gestureStart == nil { gestureStart = dial }
-                        let next = (gestureStart ?? 0) + Double(value.translation.width) * 0.5
-                        dial = (next.truncatingRemainder(dividingBy: 360) + 360)
-                            .truncatingRemainder(dividingBy: 360)
-                    }
-                    .onEnded { _ in gestureStart = nil }
-            )
+
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Brújula interactiva de X TERMINIO IOS")
+        .accessibilityLabel("Brújula interactiva")
         .accessibilityValue("\(degrees) grados")
-        .accessibilityHint("Desliza horizontalmente para girar la brújula")
+        .accessibilityHint("Gira físicamente el iPhone para mover la brújula")
     }
 }
+

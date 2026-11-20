@@ -9,16 +9,17 @@ import UniformTypeIdentifiers
 
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
-    static let red = Color(red: 1, green: 0.02, blue: 0.13)
-    static let pink = Color(red: 1, green: 0.23, blue: 0.39)
-    static let cyan = Color(red: 1, green: 0.19, blue: 0.28)
-    static let blue = Color(red: 0.65, green: 0.015, blue: 0.10)
-    static let green = Color(red: 0.05, green: 1, blue: 0.66)
-    static let electricBlue = Color(red: 0.14, green: 0.56, blue: 1.0)
-    static let gold = Color(red: 1.0, green: 0.72, blue: 0.13)
-    static let purple = Color(red: 1, green: 0.26, blue: 0.34)
-    static let ink = Color(red: 0.011, green: 0.006, blue: 0.014)
-    static let panel = Color(red: 0.10, green: 0.015, blue: 0.038)
+    // Lucio Cheats: violeta eléctrico, negro brillante y verde únicamente para ON.
+    static let red = Color(red: 0.69, green: 0.10, blue: 1.00)
+    static let pink = Color(red: 0.88, green: 0.56, blue: 1.00)
+    static let cyan = Color(red: 0.76, green: 0.60, blue: 1.00)
+    static let blue = Color(red: 0.32, green: 0.08, blue: 0.76)
+    static let green = Color(red: 0.13, green: 0.98, blue: 0.55)
+    static let electricBlue = Color(red: 0.61, green: 0.13, blue: 1.00)
+    static let gold = Color(red: 0.90, green: 0.69, blue: 1.00)
+    static let purple = Color(red: 0.64, green: 0.12, blue: 1.00)
+    static let ink = Color(red: 0.008, green: 0.003, blue: 0.018)
+    static let panel = Color(red: 0.018, green: 0.005, blue: 0.035)
 }
 
 /// Plasma rojo continuo en el cuadro entero y electricidad dorada en las acciones.
@@ -46,6 +47,7 @@ private struct DRTElectricSurface: View {
                         .clipped()
                 }
             }
+            .hueRotation(.degrees(110))
             .saturation(material == .gold ? 1.47 : 1.58)
             .contrast(material == .gold ? 1.25 : 1.32)
             .opacity(charged ? 1 : 0.91)
@@ -130,9 +132,11 @@ private final class DRTAudioAnnouncer: NSObject, ObservableObject, AVAudioPlayer
         speaker.stopSpeaking(at: .immediate)
         recordedPlayer?.stop()
         recordedPlayer = nil
+        // Permite oír el aviso incluso si el iPhone está en modo silencio.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default,
                                                          options: [.duckOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
+        // Reproduce solo la grabación de activar/desactivar, sin una segunda voz.
         if let name = recordingName(for: phrase),
            let data = NSDataAsset(name: name)?.data,
            let player = try? AVAudioPlayer(data: data) {
@@ -157,6 +161,7 @@ private final class DRTAudioAnnouncer: NSObject, ObservableObject, AVAudioPlayer
     private func speak(_ phrase: String) {
         let utterance = AVSpeechUtterance(string: phrase)
         utterance.voice = AVSpeechSynthesisVoice(language: "es-MX")
+        // Timbre más grave, con pausas marcadas estilo asistente de ciencia ficción.
         utterance.pitchMultiplier = 0.82
         utterance.rate = 0.47
         utterance.preUtteranceDelay = 0.07
@@ -167,6 +172,7 @@ private final class DRTAudioAnnouncer: NSObject, ObservableObject, AVAudioPlayer
 }
 
 /// Recorta solo el fondo de la foto original usando Vision en el iPhone.
+/// Conserva los píxeles y la apariencia del personaje; no genera otro modelo.
 private enum DRTOriginalCharacterSegmentation {
     static func removeBackground(from image: UIImage) -> UIImage? {
         guard let source = image.cgImage else { return nil }
@@ -179,6 +185,10 @@ private enum DRTOriginalCharacterSegmentation {
             guard let personMask = request.results?.first?.pixelBuffer else { return nil }
 
             let original = CIImage(cgImage: source)
+            // El JPEG original mide solo 597 x 335. Ampliarlo directamente
+            // en SwiftUI agranda los bloques y suaviza las facciones.
+            // Lanczos calcula primero una superficie 3x de mejor calidad;
+            // el enfoque moderado mejora los bordes sin inventar detalles.
             let enhanced = original
                 .applyingFilter("CILanczosScaleTransform", parameters: [
                     kCIInputScaleKey: 3.0,
@@ -252,6 +262,8 @@ private struct DRTOriginalCharacterCutout: View {
 
 private enum AccessKeyStore {
     private static let account = "gregg.hack.external.access-key"
+    // Short offline grace prevents a Render Free cold start from forcing the
+    // login screen; revocation and expiry are still checked with the server.
     private static let validatedAtKey = "gregg.hack.external.last-validation"
     private static let offlineGrace: TimeInterval = 24 * 60 * 60
     static func load() -> String? {
@@ -290,6 +302,8 @@ private enum AccessKeyStore {
     }
 }
 
+/// Identidad aleatoria de esta instalación, protegida por el Keychain del iPhone.
+/// ThisDeviceOnly evita que se migre a otro teléfono mediante una copia de seguridad.
 private enum DeviceIdentityStore {
     private static let service = "gregg.hack.external.device-license"
     private static let account = "device-id-v1"
@@ -312,6 +326,7 @@ private enum DeviceIdentityStore {
 
     static func identifier() -> String {
         if let existing = load() { return existing }
+        // El IDFV sirve de respaldo estable si Keychain falla temporalmente.
         let created = UIDevice.current.identifierForVendor?.uuidString ?? UUID().uuidString
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -323,6 +338,7 @@ private enum DeviceIdentityStore {
         let status = SecItemAdd(query as CFDictionary, nil)
         if status == errSecSuccess { return created }
         if let existing = load() { return existing }
+        // Respaldo si el Keychain está temporalmente indisponible.
         return UIDevice.current.identifierForVendor?.uuidString ?? created
     }
 }
@@ -355,9 +371,16 @@ struct DRTExternalRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorizedKey: String?
     @State private var restoring = true
+    @State private var compassUnlocked = false
     var body: some View {
         Group {
-            if restoring {
+            if !compassUnlocked {
+                CompassEntryGate {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        compassUnlocked = true
+                    }
+                }
+            } else if restoring {
                 ZStack {
                     Neon.ink.ignoresSafeArea()
                     ProgressView("Verificando acceso…").tint(Neon.red)
@@ -386,6 +409,8 @@ struct DRTExternalRootView: View {
     @MainActor private func restore() async {
         if let key = AccessKeyStore.load() {
             if AccessKeyStore.hasRecentValidation() {
+                // Open immediately with a recently checked key. The online
+                // check runs independently and logs out revoked/expired keys.
                 authorizedKey = key
                 restoring = false
                 Task { await revalidate() }
@@ -396,7 +421,7 @@ struct DRTExternalRootView: View {
                     AccessKeyStore.markValidated()
                     authorizedKey = key
                 } else { logout() }
-            } catch { }
+            } catch { /* Do not delete a valid key on a temporary outage. */ }
         }
         restoring = false
     }
@@ -407,7 +432,7 @@ struct DRTExternalRootView: View {
                 AccessKeyStore.markValidated()
             } else { logout() }
         }
-        catch { }
+        catch { /* Un fallo temporal de red no borra la KEY. */ }
     }
     private func logout() {
         AccessKeyStore.remove()
@@ -428,203 +453,90 @@ private struct DRTExternalLogin: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Image("XterminioLoginMoon")
+                // El arte de Lucio Cheats ya contiene el logotipo y el marco VIP.
+                Image("XterminioPurpleLogin")
                     .resizable().interpolation(.high).scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height).clipped()
-                    .contrast(1.33)
-                    .saturation(1.75)
-                    .overlay(LinearGradient(colors: [.black.opacity(0.05), .clear, .black.opacity(0.47)],
-                                            startPoint: .top, endPoint: .bottom))
-                    .ignoresSafeArea()
-                RadialGradient(colors: [Neon.red.opacity(0.26), .clear],
-                               center: .bottom, startRadius: 15, endRadius: 355)
-                    .ignoresSafeArea().allowsHitTesting(false)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped().ignoresSafeArea()
+
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        VStack(spacing: -2) {
-                            Text("X-TERMINIO")
-                                .font(.system(size: min(geo.size.width * 0.116, 47),
-                                              weight: .black, design: .rounded))
-                                .tracking(1.3)
-                                .foregroundStyle(LinearGradient(
-                                    colors: [.white, .orange, Neon.red],
-                                    startPoint: .top, endPoint: .bottom))
-                                .shadow(color: .black, radius: 7, y: 3)
-                                .shadow(color: .orange.opacity(0.72), radius: 17)
-                            Text("EXTERNAL")
-                                .font(.system(size: min(geo.size.width * 0.072, 30),
-                                              weight: .black, design: .rounded))
-                                .tracking(5.5)
-                                .foregroundStyle(.white)
-                                .shadow(color: Neon.red.opacity(0.95), radius: 10)
+                    VStack(spacing: 14) {
+                        Spacer(minLength: 0).frame(height: geo.size.height * 0.595)
+
+                        HStack(spacing: 9) {
+                            Image(systemName: "key.fill")
+                                .foregroundStyle(Neon.red)
+                            Group {
+                                if showKey {
+                                    TextField("KEY DE ACCESO", text: $key)
+                                } else {
+                                    SecureField("KEY DE ACCESO", text: $key)
+                                }
+                            }
+                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .keyboardType(.asciiCapable)
+                            .focused($keyboardFocused)
+                            .submitLabel(.go)
+                            .onSubmit { Task { await checkKey() } }
+                            .foregroundStyle(.white)
+                            .tint(Neon.pink)
+                            Button { showKey.toggle() } label: {
+                                Image(systemName: showKey ? "eye.slash" : "eye")
+                                    .foregroundStyle(Neon.pink)
+                                    .frame(width: 32, height: 42)
+                            }
+                            .accessibilityLabel(showKey ? "Ocultar key" : "Mostrar key")
                         }
-                        .frame(maxWidth: min(geo.size.width - 34, 420))
-                        .frame(height: 90)
-                        .padding(.top, 8)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("X-TERMINIO EXTERNAL")
-                        Spacer(minLength: max(72, geo.size.height * (geo.size.height < 700 ? 0.32 : 0.40)))
-                        glassCard.frame(maxWidth: 395)
-                        Spacer(minLength: 24)
+                        .padding(.horizontal, 14)
+                        .frame(height: 52)
+                        .background(Color.black.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().stroke(Neon.red, lineWidth: 1.6))
+                        .shadow(color: Neon.red.opacity(0.85), radius: 12)
+
+                        Button { Task { await checkKey() } } label: {
+                            HStack(spacing: 12) {
+                                if loading && !granted { ProgressView().tint(.white) }
+                                else { Image(systemName: "rectangle.portrait.and.arrow.right") }
+                                Text(loading && !granted ? "VERIFICANDO..." : "ENTRAR")
+                                    .tracking(3)
+                            }
+                            .font(.system(size: 17, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 56)
+                            .background(LinearGradient(colors: [.black, Neon.blue.opacity(0.70), .black],
+                                                       startPoint: .leading, endPoint: .trailing),
+                                        in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14)
+                                .stroke(Neon.red, lineWidth: 2))
+                            .shadow(color: Neon.red, radius: 15)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        if !message.isEmpty && !granted {
+                            Text(message)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
+                                .padding(8)
+                                .frame(maxWidth: .infinity)
+                                .background(.black.opacity(0.94),
+                                            in: RoundedRectangle(cornerRadius: 9))
+                        }
+                        Spacer(minLength: 20)
                     }
-                    .padding(.horizontal, geo.size.width < 360 ? 14 : 22)
-                    .padding(.top, 12)
-                    .frame(minHeight: geo.size.height)
+                    .padding(.horizontal, max(25, geo.size.width * 0.14))
                     .frame(maxWidth: .infinity)
+                    .frame(minHeight: geo.size.height, alignment: .top)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
+            .background(.black)
         }
-    }
-    private var glassCard: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 15)
-                        .fill(Neon.red.opacity(0.13))
-                        .frame(width: 46, height: 46)
-                    RoundedRectangle(cornerRadius: 15)
-                        .stroke(Neon.red.opacity(0.9), lineWidth: 1)
-                        .frame(width: 46, height: 46)
-                    Image(systemName: "shield.lefthalf.filled")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(Neon.red)
-                        .shadow(color: Neon.red, radius: 8)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ACCESO VIP")
-                        .font(.system(size: 17, weight: .black, design: .rounded).italic())
-                        .tracking(1.1)
-                        .foregroundStyle(.white)
-                    Text("X-TERMINIO · SECURE GATE")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .tracking(1.4)
-                        .foregroundStyle(Neon.pink)
-                }
-                Spacer(minLength: 0)
-                Circle().fill(Neon.green).frame(width: 8, height: 8)
-                    .shadow(color: Neon.green, radius: 7)
-            }
-            .padding(.bottom, 23)
-
-            HStack(spacing: 6) {
-                Image(systemName: "key.fill").foregroundStyle(Neon.red)
-                    .font(.system(size: 17, weight: .black))
-                Text("KEY DE ACCESO")
-            }
-            .font(.system(size: 14, weight: .black, design: .rounded).italic())
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(.white.opacity(0.95))
-            .padding(.top, 6).padding(.bottom, 13)
-
-            HStack(spacing: 5) {
-                Group {
-                    if showKey { TextField("Pega tu key aquí", text: $key) }
-                    else { SecureField("Pega tu key aquí", text: $key) }
-                }
-                .font(.system(size: 14, weight: .medium))
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled().keyboardType(.asciiCapable)
-                .focused($keyboardFocused).submitLabel(.go)
-                .onSubmit { Task { await checkKey() } }
-                .tint(Neon.pink)
-                Button { showKey.toggle() } label: {
-                    Image(systemName: showKey ? "eye.slash" : "eye")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Neon.pink).frame(width: 38, height: 42)
-                }
-                .accessibilityLabel(showKey ? "Ocultar KEY" : "Mostrar KEY")
-            }
-            .padding(.leading, 14).padding(.trailing, 5)
-            .frame(height: 58)
-            .background {
-                DRTElectricSurface(material: .field)
-                    .overlay(Color.black.opacity(0.45))
-                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-            }
-            .overlay(DRTElectricFrame(cornerRadius: 17, prominence: 0.66))
-            .shadow(color: Neon.red.opacity(keyboardFocused ? 0.88 : 0.64),
-                    radius: keyboardFocused ? 21 : 13)
-            .overlay(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(LinearGradient(colors: [.clear, Neon.red.opacity(0.95), .clear],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(height: 1.5)
-                    .padding(.horizontal, 22)
-                    .offset(y: 2)
-            }
-
-            Button { Task { await checkKey() } } label: {
-                HStack(spacing: 8) {
-                    if loading && !granted { ProgressView().tint(.white) }
-                    else {
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 17, weight: .black))
-                        Text("ENTER").tracking(3)
-                    }
-                }
-                .font(.system(size: 15, weight: .black, design: .rounded))
-                .frame(maxWidth: .infinity).frame(height: 59)
-                .background {
-                    DRTElectricSurface(material: .gold)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-                .overlay(DRTElectricFrame(cornerRadius: 20, tint: Neon.gold))
-                .shadow(color: Neon.gold.opacity(0.86), radius: 23, y: 5)
-            }
-            .buttonStyle(.plain)
-            .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .padding(.top, 16)
-
-            if !message.isEmpty && !granted {
-                HStack(spacing: 7) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                    Text(message)
-                }
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(Neon.pink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 13)
-                .transition(.opacity.combined(with: .scale(scale: 0.92)))
-            }
-            HStack(spacing: 8) {
-                Circle().fill(Neon.green).frame(width: 7, height: 7)
-                    .shadow(color: Neon.green, radius: 5)
-                Text("EL PAPÁ DE LOS POLLITOS")
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .minimumScaleFactor(0.75).lineLimit(1)
-            }
-            .padding(.top, 19)
-        }
-        .padding(.horizontal, 23).padding(.vertical, 27)
-        .background {
-            RoundedRectangle(cornerRadius: 27, style: .continuous)
-                .fill(.ultraThinMaterial).opacity(0.68)
-                .overlay(DRTElectricSurface(material: .card).opacity(0.90))
-                .overlay(RoundedRectangle(cornerRadius: 27)
-                    .fill(.black.opacity(0.26)))
-                .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
-        }
-        .overlay {
-            DRTElectricFrame(cornerRadius: 27, prominence: 0.82)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(LinearGradient(colors: [.white.opacity(0.32), .clear, .white.opacity(0.10)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                .padding(3)
-                .allowsHitTesting(false)
-        }
-        .overlay(alignment: .top) {
-            Capsule()
-                .fill(LinearGradient(colors: [.clear, Neon.red, .white.opacity(0.9), Neon.red, .clear],
-                                     startPoint: .leading, endPoint: .trailing))
-                .frame(height: 2.5)
-                .padding(.horizontal, 32)
-                .shadow(color: Neon.red, radius: 12)
-        }
-        .shadow(color: Neon.red.opacity(0.81), radius: 33)
+        .preferredColorScheme(.dark)
     }
 
     @MainActor private func checkKey() async {
@@ -639,10 +551,10 @@ private struct DRTExternalLogin: View {
             if result.valid {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                     granted = true
-                    message = ""
+                    message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("X-Terminio, el mejor external")
+                announcer.announce("Lucio Cheats, tu mejor opción")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned) {
                     granted = false
@@ -687,33 +599,22 @@ private enum Target: String, Hashable {
     }
 }
 
+// Fondo animado elegido por el usuario; no modifica los motores de parches.
 private enum DRTAvatarBackdrop: String, CaseIterable, Identifiable {
-    case original, naruto, onePiece, pokemon, goku
-
+    case original, starfield
     var id: String { rawValue }
-
     var title: String {
         switch self {
-        case .original: return "Original"
-        case .naruto: return "Naruto"
-        case .onePiece: return "One Piece"
-        case .pokemon: return "Pokémon"
-        case .goku: return "Goku"
+        case .original: return "ORIGINAL"
+        case .starfield: return "ESTRELLAS"
         }
     }
-
     var videoName: String? {
-        switch self {
-        case .original: return nil
-        case .naruto: return "DRTBackdropNaruto"
-        case .onePiece: return "DRTBackdropOnePiece"
-        case .pokemon: return "DRTBackdropPokemon"
-        case .goku: return "DRTBackdropGoku"
-        }
+        self == .starfield ? "DRTLucioStarfield" : nil
     }
 }
 
-private final class DRTLoopingBackdropUIView: UIView {
+final class DRTLoopingBackdropUIView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
 
     private var videoName: String?
@@ -765,7 +666,7 @@ private final class DRTLoopingBackdropUIView: UIView {
     }
 }
 
-private struct DRTLoopingBackdropView: UIViewRepresentable {
+struct DRTLoopingBackdropView: UIViewRepresentable {
     let videoName: String
     let isPlaying: Bool
 
@@ -796,223 +697,845 @@ private struct DRTExternalPanel: View {
     @State private var showingHologramWeapons = false
     @State private var showingCielosMod = false
     @State private var showingDiagnostics = false
-    @State private var showingLogs = false
+    @State private var showingLucioInfo = false
     @State private var showingOfflineWorkshop = false
+    @State private var showingLogs = false
+    @State private var showingCompass = false
+    @State private var showingLegacyTools = false
+    @State private var activeHologram: DRTHologramChoice?
+    @State private var activeSky: DRTSkyChoice?
+    @State private var weaponIndex = 0
+
+    // La pantalla reúne las tres familias de parches; el servicio original
+    // sigue decidiendo qué recurso aplica y confirma el estado real.
+    private let lucioViolet = Color(red: 0.68, green: 0.10, blue: 1.0)
+    private let lucioBlue = Color(red: 0.32, green: 0.07, blue: 0.76)
 
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let fullScreenWidth = w + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing
-            let fullScreenHeight = h + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
-            ZStack(alignment: .top) {
-                arena(width: w, height: h)
-
-                HStack(alignment: .top, spacing: 0) {
-                    Color.clear.frame(width: 46, height: 48)
-                    Spacer(minLength: 0)
-                    Text("X-TERMINIO\nEXTERNAL")
-                        .font(.system(size: min(w * 0.065, 28), weight: .black, design: .rounded))
-                        .tracking(1.2)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(LinearGradient(colors: [.white, Neon.red, Neon.pink],
-                                                        startPoint: .top, endPoint: .bottom))
-                        .shadow(color: Neon.red.opacity(0.95), radius: 13)
-                        .frame(width: min(w * 0.64, 300), height: 112)
-                        .accessibilityLabel("X-TERMINIO EXTERNAL")
-                    Spacer(minLength: 0)
-                    Menu {
-                        Button {
-                            showingOfflineWorkshop = true
-                        } label: {
-                            Label("Modo Archivos (iOS 27)", systemImage: "folder.badge.plus")
-                        }
-                        Button {
-                            showingHologramWeapons = true
-                        } label: {
-                            Label("Holograma armas", systemImage: "sparkles.rectangle.stack")
-                        }
-                        Button {
-                            showingCielosMod = true
-                        } label: {
-                            Label("Cielos Mod", systemImage: "cloud.sun.fill")
-                        }
-                        Button {
-                            showingDiagnostics = true
-                        } label: {
-                            Label("Diagnóstico iOS y permisos", systemImage: "checkmark.shield")
-                        }
-                        Button {
-                            showingLogs = true
-                        } label: {
-                            Label("Registro técnico (MHA-C2)", systemImage: "doc.text.magnifyingglass")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 24, weight: .black))
-                            .foregroundStyle(.white)
-                            .frame(width: 48, height: 48)
-                            .background(.black.opacity(0.66),
-                                        in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14)
-                                .stroke(Neon.red.opacity(0.98), lineWidth: 1.7))
-                            .shadow(color: Neon.red.opacity(0.73), radius: 11)
-                    }
-                    .tint(Neon.red)
-                }
-                .padding(.horizontal, max(10, w * 0.025))
-                .padding(.top, 10)
-
-                HStack {
-                    Menu {
-                        ForEach(DRTAvatarBackdrop.allCases) { backdrop in
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.25)) {
-                                    selectedBackdrop = backdrop.rawValue
-                                }
-                            } label: {
-                                Label(
-                                    backdrop.title,
-                                    systemImage: selectedBackdrop == backdrop.rawValue
-                                        ? "checkmark.circle.fill" : "play.rectangle"
-                                )
-                            }
-                        }
-                    } label: {
-                        Label("CAMBIA EL FONDO", systemImage: "film.stack.fill")
-                            .font(.system(size: 11, weight: .black, design: .rounded))
-                            .tracking(0.5)
-                            .foregroundStyle(Neon.gold)
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 9)
-                            .background(.black.opacity(0.79),
-                                        in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12)
-                                .stroke(Neon.gold.opacity(0.90), lineWidth: 1.3))
-                    }
-                    .accessibilityLabel("Cambia el fondo")
-                    Spacer()
-                }
-                .padding(.horizontal, max(12, w * 0.025))
-                .padding(.top, 112)
-
-                if let patchDiagnostic {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("DIAGNÓSTICO DEL PARCHE")
-                            .font(.system(size: 11, weight: .black, design: .monospaced))
-                            .foregroundStyle(Neon.pink)
-                        Text(patchDiagnostic)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("Acceso X-TERMINIO: \(patchAccessDescription)")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.74))
-                        Button {
-                            let details = [
-                                "X-TERMINIO — diagnóstico de parche",
-                                "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild))",
-                                "Dispositivo: \(AppInfo.machineName)",
-                                "Estado: \(patchAccessDescription)",
-                                "Error: \(patchDiagnostic)"
-                            ].joined(separator: "\n")
-                            UIPasteboard.general.string = details
-                        } label: {
-                            Label("Copiar diagnóstico", systemImage: "doc.on.doc")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Neon.gold)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: min(w - 32, 430), alignment: .leading)
-                    .background(.black.opacity(0.86),
-                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14)
-                        .stroke(Neon.red.opacity(0.91), lineWidth: 1.5))
-                    .shadow(color: Neon.red.opacity(0.55), radius: 12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 25)
-                    .transition(.opacity)
-                }
-            }
-            .frame(width: w, height: h)
-            .background(alignment: .topLeading) {
+            ZStack {
                 Group {
-                    if let videoName = DRTAvatarBackdrop(rawValue: selectedBackdrop)?.videoName,
-                       Bundle.main.url(forResource: videoName, withExtension: "mp4") != nil {
+                    if selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue,
+                       Bundle.main.url(forResource: "DRTLucioStarfield", withExtension: "mp4") != nil {
                         DRTLoopingBackdropView(
-                            videoName: videoName,
+                            videoName: "DRTLucioStarfield",
                             isPlaying: scenePhase == .active
                         )
+                        
                     } else {
-                        Image("XterminioPanelBear")
+                        // El fondo original conserva la estética X TERMINIO IOS:
+                        // universo violeta de alta definición y paneles negros nativos.
+                        Image("XterminioPurpleOriginal")
                             .resizable()
                             .interpolation(.high)
                             .scaledToFill()
                     }
                 }
-                .frame(width: fullScreenWidth, height: fullScreenHeight)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .saturation(1.35)
+                .contrast(1.18)
                 .clipped()
-                .overlay {
-                    LinearGradient(
-                        colors: [.black.opacity(0.35), .clear, .black.opacity(0.10)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-                .offset(x: -geo.safeAreaInsets.leading,
-                        y: -geo.safeAreaInsets.top)
+                .ignoresSafeArea()
+                .overlay(Color.black.opacity(0.23).ignoresSafeArea())
                 .allowsHitTesting(false)
-            }
-            .background(Neon.ink.ignoresSafeArea())
-        }
-        .onAppear {
-            Task.detached(priority: .utility) {
-                do { try DRTBundledPatchService.ensureInstalled() }
-                catch { }
-                let activeSlot = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
-                await MainActor.run {
-                    if !patchBusy {
-                        if let name = activeSlot?.rawValue, let target = Target(rawValue: name) {
-                            activeTargets = [target]
-                        } else {
-                            activeTargets = []
+
+                lucioAtmosphere
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 13) {
+                        lucioHeader
+                        compassNavigation
+                        aimbotsSection
+                        weaponsSection
+                        hologramsSection
+                        skiesSection
+
+                        if let patchDiagnostic {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Label("No se pudo completar la operación", systemImage: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(.orange)
+                                Text(patchDiagnostic)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.white)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Button("Copiar diagnóstico") {
+                                    UIPasteboard.general.string = patchDiagnostic
+                                }
+                                .font(.system(size: 12, weight: .bold))
+                                .tint(lucioViolet)
+                            }
+                            .padding(15)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 18))
+                            .overlay(RoundedRectangle(cornerRadius: 18)
+                                .stroke(.orange.opacity(0.7), lineWidth: 1))
                         }
                     }
+                    .padding(.horizontal, 13)
+                    .padding(.top, 10)
+                    .padding(.bottom, 20)
+                    .frame(maxWidth: 540)
+                    .frame(maxWidth: .infinity)
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    lucioNavigation
+                        .padding(.horizontal, 10)
+                        .padding(.top, 5)
+                        .padding(.bottom, 4)
+                        .background(.black.opacity(0.84))
                 }
             }
+            .background(.black)
         }
-        .sheet(isPresented: $showingHologramWeapons) {
-            DRTHologramWeaponsSheet()
-                .presentationDragIndicator(.visible)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            refreshPatchSelections()
+            Task.detached(priority: .utility) {
+                do { try DRTBundledPatchService.ensureInstalled() }
+                catch { /* Se informará el error cuando se seleccione una opción. */ }
+                await MainActor.run { if !patchBusy { refreshPatchSelections() } }
+            }
         }
-        .sheet(isPresented: $showingCielosMod) {
-            DRTCielosModSheet()
-                .presentationDragIndicator(.visible)
+        .onChange(of: scenePhase) { phase in
+            if phase == .active && !patchBusy { refreshPatchSelections() }
         }
         .sheet(isPresented: $showingDiagnostics) {
             SettingsView()
                 .environmentObject(appState)
                 .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $showingLogs) {
-            LogView()
-                .presentationDragIndicator(.visible)
-        }
         .sheet(isPresented: $showingOfflineWorkshop) {
             DRTOfflineWorkshopView()
                 .presentationDragIndicator(.visible)
         }
-        .onChange(of: showingHologramWeapons) { visible in
-            guard !visible else { return }
-            if let slot = DRTBundledPatchService.confirmedActiveSlot(in: .avatar),
-               let target = Target(rawValue: slot.rawValue) {
-                activeTargets = [target]
-            } else {
-                activeTargets = []
+        .sheet(isPresented: $showingLogs) {
+            LogView()
+                .presentationDragIndicator(.visible)
+        }
+        .fullScreenCover(isPresented: $showingLegacyTools) {
+            ZStack(alignment: .topTrailing) {
+                ContentView()
+                Button { showingLegacyTools = false } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 29))
+                        .foregroundStyle(.white)
+                        .padding(16)
+                }
+                .accessibilityLabel("Cerrar herramientas 3105")
+            }
+            .preferredColorScheme(.dark)
+        }
+        .fullScreenCover(isPresented: $showingCompass) {
+            ZStack(alignment: .topTrailing) {
+                CompassEntryGate { showingCompass = false }
+                Button { showingCompass = false } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 29))
+                        .foregroundStyle(.white)
+                        .padding(16)
+                }
+                .accessibilityLabel("Cerrar brújula")
+            }
+            .preferredColorScheme(.dark)
+        }
+        .alert("LUCIO CHEATS", isPresented: $showingLucioInfo) {
+            Button("Cerrar", role: .cancel) {}
+        } message: {
+            Text("Lucio Cheats con el motor de parches 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+        }
+    }
+
+    // Abre la brújula nativa; la lectura del rumbo es del iPhone.
+    private var compassNavigation: some View {
+        Button { showingCompass = true } label: {
+            HStack(spacing: 11) {
+                Image(systemName: "safari.fill")
+                    .font(.system(size: 20, weight: .black))
+                Text("BRÚJULA · NAVEGACIÓN")
+                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .tracking(1.2)
+                Spacer()
+                Image(systemName: "chevron.right")
+            }
+            .foregroundStyle(Neon.gold)
+            .padding(.horizontal, 16)
+            .frame(height: 49)
+            .background(.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15)
+                .stroke(lucioViolet.opacity(0.98), lineWidth: 1.7))
+            .shadow(color: lucioViolet.opacity(0.78), radius: 12)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Abrir brújula interactiva")
+    }
+
+    // Fondo de galaxia: partículas y destellos de bajo coste, sin temporizadores
+    // ni imágenes repetidas en las tarjetas.
+    private var lucioAtmosphere: some View {
+        GeometryReader { geometry in
+            let w = geometry.size.width
+            let h = geometry.size.height
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(
+                        colors: [lucioViolet.opacity(0.48), .purple.opacity(0.15), .clear],
+                        center: .center, startRadius: 0, endRadius: 225))
+                    .frame(width: w * 1.25, height: w * 1.25)
+                    .position(x: w * 0.84, y: h * 0.33)
+
+                Circle()
+                    .fill(RadialGradient(
+                        colors: [lucioBlue.opacity(0.34), lucioViolet.opacity(0.12), .clear],
+                        center: .center, startRadius: 0, endRadius: 200))
+                    .frame(width: w * 1.12, height: w * 1.12)
+                    .position(x: w * 0.08, y: h * 0.77)
+
+                Canvas { context, size in
+                    for i in 0..<96 {
+                        let x = CGFloat((i * 173 + 31) % 997) / 997 * size.width
+                        let y = CGFloat((i * 227 + 71) % 991) / 991 * size.height
+                        let large = i % 13 == 0
+                        let radius: CGFloat = large ? 2.4 : (i % 4 == 0 ? 1.5 : 0.65)
+                        let dot = Path(ellipseIn: CGRect(
+                            x: x - radius, y: y - radius,
+                            width: radius * 2, height: radius * 2))
+                        context.fill(dot, with: .color(.white.opacity(large ? 0.97 : 0.72)))
+                        if large {
+                            var sparkle = Path()
+                            sparkle.move(to: CGPoint(x: x - 9, y: y))
+                            sparkle.addLine(to: CGPoint(x: x + 9, y: y))
+                            sparkle.move(to: CGPoint(x: x, y: y - 9))
+                            sparkle.addLine(to: CGPoint(x: x, y: y + 9))
+                            context.stroke(sparkle, with: .color(lucioViolet.opacity(0.90)),
+                                           lineWidth: 1.1)
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var lucioHeader: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Button { showingDiagnostics = true } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 23, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 15))
+                    .overlay(RoundedRectangle(cornerRadius: 15)
+                        .stroke(lucioViolet, lineWidth: 1.7))
+                    .shadow(color: lucioViolet.opacity(0.95), radius: 10)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ajustes")
+
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 17, weight: .heavy))
+                    .foregroundStyle(Color(red: 0.79, green: 1.0, blue: 0.76))
+                    .shadow(color: lucioViolet, radius: 12)
+                Text("LUCIO")
+                    .font(.system(size: 28, weight: .black, design: .serif))
+                    .tracking(1.2)
+                Text("CHEATS")
+                    .font(.system(size: 36, weight: .black, design: .serif))
+                    .tracking(1.4)
+                    .padding(.top, -9)
+                Text("Tu mejor opción")
+                    .font(.system(size: 16, weight: .semibold, design: .serif))
+                    .italic()
+                    .padding(.top, -4)
+            }
+            .minimumScaleFactor(0.7)
+            .lineLimit(1)
+            .foregroundStyle(LinearGradient(
+                colors: [.white, Color(red: 0.85, green: 0.62, blue: 1.0), lucioViolet],
+                startPoint: .top, endPoint: .bottom
+            ))
+            .shadow(color: lucioViolet, radius: 17)
+            .shadow(color: lucioViolet.opacity(0.85), radius: 26)
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+
+            HStack(spacing: 4) {
+                Circle().fill(Color.green).frame(width: 8, height: 8)
+                VStack(spacing: 0) {
+                    Text("ON").font(.system(size: 12, weight: .heavy))
+                    Text("v1.0").font(.system(size: 9, weight: .bold))
+                }
+            }
+            .foregroundStyle(.green)
+            .frame(width: 53, height: 46)
+            .background(.black.opacity(0.74), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14)
+                .stroke(lucioViolet.opacity(0.85), lineWidth: 1.4))
+            .accessibilityLabel("Interfaz abierta")
+        }
+        .frame(height: 110)
+        .overlay(alignment: .bottom) {
+            Capsule()
+                .fill(LinearGradient(colors: [.clear, lucioViolet, .white, lucioViolet, .clear],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(height: 2)
+                .shadow(color: lucioViolet, radius: 12)
+        }
+    }
+
+    private func lucioCard<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .background {
+                RoundedRectangle(cornerRadius: 23, style: .continuous)
+                    .fill(LinearGradient(
+                        colors: [
+                            Color(red: 0.014, green: 0.006, blue: 0.026),
+                            .black,
+                            Color(red: 0.009, green: 0.003, blue: 0.018),
+                            .black
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 23)
+                            .fill(LinearGradient(
+                                colors: [.white.opacity(0.075), .clear, .clear],
+                                startPoint: .top,
+                                endPoint: .bottom))
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 23)
+                    .stroke(lucioViolet.opacity(0.98), lineWidth: 7)
+                    .blur(radius: 9)
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 23)
+                    .stroke(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.76, green: 0.28, blue: 1.0),
+                                .white,
+                                lucioViolet,
+                                Color(red: 0.36, green: 0.04, blue: 0.68)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 2.2
+                    )
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: lucioViolet.opacity(1.0), radius: 22)
+            .shadow(color: lucioBlue.opacity(0.68), radius: 34)
+    }
+
+    private func lucioSectionTitle(
+        _ title: String, subtitle: String, symbol: String
+    ) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 24, weight: .heavy))
+                .foregroundStyle(lucioViolet)
+                .shadow(color: lucioViolet, radius: 10)
+                .frame(width: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 17, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                Text(subtitle)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.83))
+            }
+            Spacer()
+            Image(systemName: "chevron.right.2")
+                .font(.system(size: 20, weight: .heavy))
+                .foregroundStyle(lucioViolet)
+                .shadow(color: lucioViolet, radius: 8)
+        }
+        .padding(.horizontal, 13)
+        .padding(.top, 12)
+    }
+
+    private var aimbotsSection: some View {
+        lucioCard {
+            VStack(spacing: 0) {
+                lucioSectionTitle("AIMBOTS", subtitle: "Precisión total en cada disparo",
+                                  symbol: "scope")
+                GeometryReader { proxy in
+                    let w = proxy.size.width
+                    let h = proxy.size.height
+                    ZStack {
+                        Circle()
+                            .fill(RadialGradient(
+                                colors: [lucioViolet.opacity(0.10), .purple.opacity(0.035), .clear],
+                                center: .center, startRadius: 0, endRadius: 175))
+                            .frame(width: w * 0.90, height: h * 0.90)
+                            .position(x: w * 0.53, y: h * 0.48)
+
+                        lucioBeam(from: CGPoint(x: w * 0.30, y: h * 0.19),
+                                  to: CGPoint(x: w * 0.52, y: h * 0.23),
+                                  active: activeTargets.contains(.head))
+                        lucioBeam(from: CGPoint(x: w * 0.70, y: h * 0.19),
+                                  to: CGPoint(x: w * 0.52, y: h * 0.31),
+                                  active: activeTargets.contains(.neck))
+                        lucioBeam(from: CGPoint(x: w * 0.30, y: h * 0.49),
+                                  to: CGPoint(x: w * 0.52, y: h * 0.45),
+                                  active: activeTargets.contains(.chest))
+                        lucioBeam(from: CGPoint(x: w * 0.70, y: h * 0.64),
+                                  to: CGPoint(x: w * 0.59, y: h * 0.66),
+                                  active: activeTargets.contains(.drag))
+                        lucioBeam(from: CGPoint(x: w * 0.34, y: h * 0.82),
+                                  to: CGPoint(x: w * 0.48, y: h * 0.72),
+                                  active: activeTargets.contains(.magic))
+
+                        Ellipse()
+                            .stroke(lucioViolet.opacity(0.95), lineWidth: 2.3)
+                            .frame(width: w * 0.74, height: 29)
+                            .shadow(color: lucioViolet, radius: 12)
+                            .position(x: w * 0.50, y: h * 0.91)
+
+                        DRTOriginalCharacterCutout()
+                            .frame(width: w * 0.77, height: h * 0.90)
+                            .position(x: w * 0.52, y: h * 0.48)
+                            .shadow(color: lucioViolet.opacity(0.60), radius: 8)
+
+                        lucioTargetButton(.head, width: w * 0.33)
+                            .position(x: w * 0.19, y: h * 0.19)
+                        lucioTargetButton(.neck, width: w * 0.33)
+                            .position(x: w * 0.81, y: h * 0.19)
+                        lucioTargetButton(.chest, width: w * 0.33)
+                            .position(x: w * 0.19, y: h * 0.49)
+                        lucioTargetButton(.drag, width: w * 0.33)
+                            .position(x: w * 0.81, y: h * 0.64)
+                        lucioTargetButton(.magic, width: w * 0.40)
+                            .position(x: w * 0.22, y: h * 0.82)
+                    }
+                }
+                .frame(height: 342)
+            }
+        }
+    }
+
+    private func lucioBeam(from start: CGPoint, to end: CGPoint, active: Bool) -> some View {
+        ZStack {
+            Path { path in
+                path.move(to: start)
+                path.addLine(to: end)
+            }
+            .stroke(lucioViolet.opacity(active ? 1.0 : 0.86),
+                    style: StrokeStyle(lineWidth: active ? 7 : 4, lineCap: .round))
+            .blur(radius: active ? 7 : 5)
+
+            Path { path in
+                path.move(to: start)
+                path.addLine(to: end)
+            }
+            .stroke(LinearGradient(
+                colors: [lucioViolet, .white.opacity(0.98), lucioBlue],
+                startPoint: .leading, endPoint: .trailing),
+                style: StrokeStyle(lineWidth: active ? 2.6 : 1.5, lineCap: .round))
+
+            Circle()
+                .stroke(lucioViolet, lineWidth: 2)
+                .frame(width: 15, height: 15)
+                .shadow(color: lucioViolet, radius: 6)
+                .position(end)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func lucioTargetButton(_ target: Target, width: CGFloat) -> some View {
+        let active = activeTargets.contains(target)
+        return Button { togglePatch(target) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: target == .magic ? "bolt.fill" :
+                        (target == .head ? "scope" :
+                         (target == .neck ? "person.crop.circle" :
+                          (target == .chest ? "shield.fill" : "hand.draw.fill"))))
+                    .font(.system(size: 13, weight: .black))
+                    .foregroundStyle(active ? .green : lucioViolet)
+                Text(target == .magic ? "Balas Mágicas" : target.rawValue.capitalized)
+                    .font(.system(size: 11, weight: .black))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                Spacer(minLength: 0)
+                Image(systemName: active ? "checkmark.circle.fill" : "chevron.right")
+                    .font(.system(size: 10, weight: .black))
+                    .foregroundStyle(active ? .green : lucioViolet)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .frame(width: width, height: 35)
+            .background {
+                Capsule().fill(LinearGradient(
+                    colors: [.black,
+                             Color(red: 0.004, green: 0.025, blue: 0.008),
+                             .black],
+                    startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+            .overlay(Capsule().stroke(lucioViolet,
+                                      lineWidth: active ? 2.2 : 1.9))
+            .shadow(color: lucioViolet.opacity(0.98), radius: 14)
+        }
+        .buttonStyle(.plain)
+        .disabled(patchBusy)
+        .accessibilityValue(active ? "Activado" : "Desactivado")
+    }
+
+    private var weaponsSection: some View {
+        let all = DRTHologramChoice.allCases
+        let choice = all[min(max(weaponIndex, 0), all.count - 1)]
+        return lucioCard {
+            VStack(spacing: 4) {
+                lucioSectionTitle("ARMAS", subtitle: "El diseño del holograma que seleccionás",
+                                  symbol: "scope")
+                HStack(spacing: 2) {
+                    Button {
+                        weaponIndex = (weaponIndex + all.count - 1) % all.count
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 18, weight: .heavy))
+                            .frame(width: 38, height: 85)
+                    }
+                    .accessibilityLabel("Arma anterior")
+
+                    VStack(spacing: 3) {
+                        Button {
+                            toggleLucioSlot(choice.slot, title: choice.rawValue)
+                        } label: {
+                            lucioWeaponPreview(choice)
+                                .frame(height: 138)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(patchBusy)
+                        Text(choice.rawValue)
+                            .font(.system(size: 11, weight: .black))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(activeHologram == choice ? "HOLOGRAMA ACTIVO · TOCA PARA DESACTIVAR" : "TOCA LA IMAGEN PARA ACTIVAR")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(activeHologram == choice ? .green : lucioViolet)
+                    }
+                    .frame(maxWidth: .infinity)
+                    Button {
+                        weaponIndex = (weaponIndex + 1) % all.count
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 18, weight: .heavy))
+                            .frame(width: 38, height: 85)
+                    }
+                    .accessibilityLabel("Arma siguiente")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 10)
+            }
+        }
+    }
+
+    private func lucioWeaponPreview(_ choice: DRTHologramChoice) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [.black,
+                                 Color(red: 0.020, green: 0.003, blue: 0.035),
+                                 .black],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(RoundedRectangle(cornerRadius: 14)
+                    .stroke(lucioViolet.opacity(0.38), lineWidth: 1))
+
+            Image(choice.previewAssetName)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .saturation(1.62)
+                .contrast(1.20)
+                .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+        }
+        .accessibilityLabel("Vista previa real del diseño \(choice.rawValue)")
+    }
+
+    private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
+        switch choice {
+        case .pabloEscobar: return Color(red: 0.16, green: 1.0, blue: 0.35)
+        case .elMencho: return Color(red: 0.52, green: 1.0, blue: 0.24)
+        case .neblusa: return Color(red: 0.20, green: 1, blue: 0.48)
+        case .cuadros: return .white
+        case .tocino: return Color(red: 0.76, green: 1.0, blue: 0.42)
+        }
+    }
+
+    private var hologramsSection: some View {
+        lucioCard {
+            VStack(alignment: .leading, spacing: 8) {
+                lucioSectionTitle("HOLOGRAMAS", subtitle: "Toca para activar o restaurar",
+                                  symbol: "person.3.fill")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach([DRTHologramChoice.neblusa, .tocino, .cuadros], id: \.self) { choice in
+                            lucioHologramButton(choice)
+                        }
+                    }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 5)
+                }
+                .padding(.bottom, 10)
+            }
+        }
+    }
+
+    private func lucioHologramButton(_ choice: DRTHologramChoice) -> some View {
+        let selected = activeHologram == choice
+        let tint = lucioHologramTint(choice)
+        return Button {
+            toggleLucioSlot(choice.slot, title: choice.rawValue)
+        } label: {
+            VStack(spacing: 5) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color.black)
+                    Image(choice.previewAssetName)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .saturation(1.55)
+                        .contrast(1.18)
+                        .shadow(color: tint.opacity(0.55), radius: 8)
+                        .padding(4)
+                }
+                .frame(height: 88)
+                Text(choice.rawValue)
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.72)
+                    .frame(width: 139, height: 30)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 4) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "power")
+                    Text(selected ? "ACTIVADO" : "ACTIVAR")
+                }
+                .font(.system(size: 10, weight: .heavy))
+                .foregroundStyle(selected ? .green : tint)
+            }
+            .padding(7)
+            .frame(width: 166, height: 168)
+            .background(.black, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16)
+                .stroke(lucioViolet, lineWidth: selected ? 2.5 : 1.9))
+            .shadow(color: lucioViolet.opacity(0.96), radius: 15)
+        }
+        .buttonStyle(.plain)
+        .disabled(patchBusy)
+        .accessibilityValue(selected ? "Activado. Toca para desactivar" : "Desactivado. Toca para activar")
+    }
+
+    private var skiesSection: some View {
+        lucioCard {
+            VStack(alignment: .leading, spacing: 7) {
+                lucioSectionTitle("CIELO MOD", subtitle: "Cambia el cielo, cambia el ambiente",
+                                  symbol: "cloud.moon.fill")
+                HStack(spacing: 7) {
+                    ForEach(DRTSkyChoice.allCases, id: \.self) { choice in
+                        lucioSkyButton(choice)
+                    }
+                }
+                .padding(.horizontal, 11)
+                .padding(.bottom, 13)
+            }
+        }
+    }
+
+    private func lucioSkyButton(_ choice: DRTSkyChoice) -> some View {
+        let selected = activeSky == choice
+        return Button { toggleLucioSlot(choice.slot, title: choice.rawValue) } label: {
+            VStack(spacing: 5) {
+                GeometryReader { geometry in
+                    Image(choice.previewAssetName)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                        .saturation(1.45)
+                        .contrast(1.16)
+                }
+                .frame(height: 103)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10)
+                    .stroke(lucioViolet.opacity(0.72), lineWidth: 1))
+                .shadow(color: lucioViolet.opacity(0.48), radius: 7)
+                Text(choice == .mia ? "MÍA" : (choice == .scarface ? "SCARFACE" : "CARTAS"))
+                    .font(.system(size: 10, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                HStack(spacing: 3) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "power")
+                    Text(selected ? "ACTIVO" : "ACTIVAR")
+                }
+                .font(.system(size: 9, weight: .heavy))
+                .foregroundStyle(selected ? .green : lucioViolet)
+            }
+            .padding(5)
+            .frame(maxWidth: .infinity)
+            .background(.black, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12)
+                .stroke(lucioViolet, lineWidth: selected ? 2.3 : 1.8))
+            .shadow(color: lucioViolet.opacity(0.90), radius: 13)
+        }
+        .buttonStyle(.plain)
+        .disabled(patchBusy)
+        .accessibilityLabel(choice.rawValue)
+        .accessibilityValue(selected ? "Activado. Toca para desactivar" : "Desactivado. Toca para activar")
+    }
+
+    private var lucioNavigation: some View {
+        HStack(spacing: 0) {
+            lucioNavButton("Inicio", icon: "house.fill", active: true) {}
+            Menu {
+                ForEach(DRTAvatarBackdrop.allCases) { backdrop in
+                    Button {
+                        selectedBackdrop = backdrop.rawValue
+                    } label: {
+                        Label(backdrop.title,
+                              systemImage: selectedBackdrop == backdrop.rawValue
+                                  ? "checkmark.circle.fill" : "play.rectangle")
+                    }
+                }
+                Divider()
+                Button { showingLegacyTools = true } label: {
+                    Label("Herramientas originales 3105", systemImage: "folder.fill")
+                }
+                Button { showingOfflineWorkshop = true } label: {
+                    Label("Modo archivos 3105", systemImage: "doc.on.doc")
+                }
+                Button { showingLogs = true } label: {
+                    Label("Registro técnico", systemImage: "text.book.closed.fill")
+                }
+            } label: {
+                lucioNavLabel("Extras", icon: "star.fill", active: false)
+            }
+            .frame(maxWidth: .infinity)
+            lucioNavButton("Info", icon: "chart.bar.fill", active: false) {
+                showingLucioInfo = true
+            }
+            lucioNavButton("Cuenta", icon: "person.crop.circle", active: false) {
+                showingDiagnostics = true
+            }
+            lucioNavButton("Soporte", icon: "headphones", active: false) {
+                showingDiagnostics = true
+            }
+        }
+        .frame(height: 56)
+        .background {
+            RoundedRectangle(cornerRadius: 19)
+                .fill(LinearGradient(colors: [
+                    .black.opacity(0.98),
+                    Color(red: 0.056, green: 0.009, blue: 0.11),
+                    .black.opacity(0.98)
+                ], startPoint: .top, endPoint: .bottom))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 19)
+            .stroke(lucioViolet.opacity(0.68), lineWidth: 5)
+            .blur(radius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 19)
+            .stroke(LinearGradient(colors: [lucioViolet, .white, lucioViolet],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 1.9))
+        .shadow(color: lucioViolet.opacity(0.88), radius: 17)
+    }
+
+    private func lucioNavButton(
+        _ title: String, icon: String, active: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            lucioNavLabel(title, icon: icon, active: active)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func lucioNavLabel(_ title: String, icon: String, active: Bool) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: icon)
+                .font(.system(size: 21, weight: .bold))
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+        }
+        .foregroundStyle(active ? .white : .white.opacity(0.76))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .background {
+            if active {
+                RoundedRectangle(cornerRadius: 15)
+                    .fill(LinearGradient(colors: [
+                        lucioViolet.opacity(0.70), lucioBlue.opacity(0.45),
+                        lucioViolet.opacity(0.35)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(RoundedRectangle(cornerRadius: 15)
+                        .stroke(.white.opacity(0.78), lineWidth: 1.3))
+            }
+        }
+        .shadow(color: active ? lucioViolet : .clear, radius: active ? 13 : 0)
+    }
+
+    private func refreshPatchSelections() {
+        let avatar = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
+        let hologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
+        let sky = DRTBundledPatchService.confirmedActiveSlot(in: .sky)
+        if let avatar, let target = Target(rawValue: avatar.rawValue) {
+            activeTargets = [target]
+        } else {
+            activeTargets = []
+        }
+        activeHologram = DRTHologramChoice.allCases.first { $0.slot == hologram }
+        activeSky = DRTSkyChoice.allCases.first { $0.slot == sky }
+        if let activeHologram,
+           let index = DRTHologramChoice.allCases.firstIndex(of: activeHologram) {
+            weaponIndex = index
+        }
+    }
+
+    private func toggleLucioSlot(_ slot: DRTBundledPatchSlot, title: String) {
+        guard !patchBusy else { return }
+        patchBusy = true
+        patchDiagnostic = nil
+        UISelectionFeedbackGenerator().selectionChanged()
+        Task.detached(priority: .userInitiated) {
+            do {
+                let enabled = try DRTBundledPatchService.toggle(slot)
+                await MainActor.run {
+                    refreshPatchSelections()
+                    patchBusy = false
+                    announcer.announce("\(title) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                }
+            } catch {
+                let explanation = Self.patchFailureDescription(error)
+                await MainActor.run {
+                    refreshPatchSelections()
+                    patchBusy = false
+                    patchDiagnostic = explanation
+                    announcer.announce("No se pudo cambiar \(title). Revisa el diagnóstico")
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                }
             }
         }
     }
@@ -1040,14 +1563,14 @@ private struct DRTExternalPanel: View {
             case .missingFile: return "Falta un recurso protegido del parche en esta IPA."
             case .unexpectedContents: return "El archivo .3105 no coincide con el esperado."
             case .changedTarget: return "El archivo del juego cambió desde la última aplicación."
-            case .targetMissing: return "No se encontró el archivo original del juego en la ruta esperada. Comprueba la versión del juego y sus datos descargados."
+            case .targetMissing: return "No se encontró el archivo real del juego en la ruta esperada. No se aplicó ningún cambio; revisa la versión y los permisos de acceso."
             }
         }
         if let packageError = error as? PatchPackageError {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Para preparar una copia sin ese acceso, usa el menu de tres puntos > Modo Archivos (iOS 27)."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Esta versión de Lucio Cheats no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -1066,6 +1589,7 @@ private struct DRTExternalPanel: View {
         }
         let nsError = error as NSError
         if nsError.domain == NSCocoaErrorDomain || nsError.domain == NSPOSIXErrorDomain {
+            // Conservar el código de error sin mostrar rutas privadas del dispositivo.
             return "No se pudo completar la operación de archivos (\(nsError.domain), código \(nsError.code)). Revisa permisos, espacio libre y el diagnóstico de acceso."
         }
         return "No se pudo completar la operación. Comprueba la compatibilidad y vuelve a intentarlo."
@@ -1074,10 +1598,13 @@ private struct DRTExternalPanel: View {
     private func arena(width w: CGFloat, height h: CGFloat) -> some View {
         let buttonWidth = min(159.0, max(116.0, w * 0.405))
         let extraWidth = min(164.0, max(132.0, w * 0.43))
+        // Anclajes visuales de la fotografía frontal original.
         let headY = h * 0.36
         let neckY = h * 0.43
         let chestY = h * 0.54
         return ZStack {
+            // El personaje conserva sus píxeles originales. Vision elimina
+            // únicamente el fondo gris, sin reemplazarlo por otro personaje.
             DRTOriginalCharacterCutout()
                 .frame(width: w * 1.38, height: h * 0.80)
                 .position(x: w * 0.5, y: h * 0.52)
@@ -1096,11 +1623,14 @@ private struct DRTExternalPanel: View {
             targetButton(.chest, width: buttonWidth)
                 .position(x: w - buttonWidth / 2 - 7, y: chestY)
 
+            // Acciones adicionales en una fila compacta, separada del cuerpo
+            // y de los tres puntos de selección del personaje.
             HStack(spacing: max(14, w * 0.055)) {
                 extraModeButton(.magic, symbol: "bolt.fill", width: extraWidth)
                 extraModeButton(.drag, symbol: "scope", width: extraWidth)
             }
             .position(x: w * 0.50, y: h * 0.85)
+
         }
         .frame(width: w, height: h)
         .clipped()
@@ -1167,7 +1697,7 @@ private struct DRTExternalPanel: View {
             .background(
                 RoundedRectangle(cornerRadius: 17, style: .continuous).fill(LinearGradient(
                     colors: [.black.opacity(0.98),
-                             Color(red: active ? 0.44 : 0.22, green: 0.015, blue: 0.045),
+                             Color(red: active ? 0.025 : 0.01, green: active ? 0.36 : 0.13, blue: active ? 0.045 : 0.019),
                              .black.opacity(0.97)],
                     startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(
@@ -1215,7 +1745,7 @@ private struct DRTExternalPanel: View {
                 RoundedRectangle(cornerRadius: 15)
                     .fill(LinearGradient(
                         colors: [.black.opacity(0.95),
-                                 Color(red: 0.23, green: 0.01, blue: 0.035),
+                                 Color(red: 0.007, green: 0.08, blue: 0.014),
                                  .black.opacity(0.96)],
                         startPoint: .topLeading, endPoint: .bottomTrailing))
             }
@@ -1239,15 +1769,9 @@ private struct DRTExternalPanel: View {
         Task.detached(priority: .userInitiated) {
             do {
                 let enabled = try DRTBundledPatchService.toggle(slot)
-                let confirmed = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
                 await MainActor.run {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.74)) {
-                        if let confirmedName = confirmed?.rawValue,
-                           let confirmedTarget = Target(rawValue: confirmedName) {
-                            activeTargets = [confirmedTarget]
-                        } else {
-                            activeTargets = enabled ? [target] : []
-                        }
+                        activeTargets = enabled ? [target] : []
                     }
                     patchBusy = false
                     patchDiagnostic = nil
@@ -1255,7 +1779,7 @@ private struct DRTExternalPanel: View {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
             } catch {
-                let previous = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
+                let previous = DRTBundledPatchService.confirmedActiveSlot()
                 let explanation = Self.patchFailureDescription(error)
                 log("DRT patch \(target.rawValue) failed: \(String(reflecting: error)); access=\(KernelExploit.requiresSandboxEscape ? "sandbox-required" : "legacy")")
                 await MainActor.run {
@@ -1273,6 +1797,8 @@ private struct DRTExternalPanel: View {
     }
 }
 
+/// Servicio de comunidad, no oficial de Garena. Puede devolver una imagen de
+/// ropa equipada, pero no garantiza un modelo 3D ni disponibilidad permanente.
 private enum DRTOutfitService {
     struct Result {
         let image: UIImage
@@ -1285,6 +1811,8 @@ private enum DRTOutfitService {
               uid.allSatisfy({ "0123456789".contains($0) }) else {
             throw URLError(.badURL)
         }
+        // El usuario introduce únicamente su UID. Probamos las regiones
+        // latinoamericanas documentadas por el proveedor.
         for region in ["SAC", "NA", "US", "BR"] {
             if let result = try? await attempt(uid: uid, region: region) {
                 return result
@@ -1336,6 +1864,7 @@ private enum DRTOutfitService {
     }
 }
 
+/// Caché de la imagen descargada, por UID, para mostrarla al volver a abrir la app.
 private enum DRTCharacterStore {
     private static func file(for uid: String) -> URL? {
         guard (5...15).contains(uid.count),
@@ -1378,12 +1907,24 @@ private enum DRTCharacterStore {
     }
 }
 
+/// Menú de parches. Los indicadores cambian solo cuando el motor 3105
+/// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
-    case pabloEscobar = "HOLOGRAMA NARCOS P"
-    case elMencho = "HOLOGRAMA NARCOS M"
-    case neblusa = "HOLOGRAMA MULTICOLOR"
-    case cuadros = "HOLOGRAMA NEGRO +BLANCO"
-    case tocino = "HOLOGRAMA CARNE RARA"
+    case pabloEscobar = "HOLOGRAMA PABLO ESCOBAR"
+    case elMencho = "HOLOGRAMA MENCHO"
+    case neblusa = "HOLOGRAMA NEBLUSA"
+    case cuadros = "HOLOGRAMA CUADRO"
+    case tocino = "HOLOGRAMA TOCINO"
+
+    var previewAssetName: String {
+        switch self {
+        case .pabloEscobar: return "LucioHologramPablo"
+        case .elMencho: return "LucioHologramMencho"
+        case .neblusa: return "LucioHologramNeblusa"
+        case .cuadros: return "LucioHologramCuadro"
+        case .tocino: return "LucioHologramTocino"
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -1418,6 +1959,8 @@ private enum DRTHologramChoice: String, CaseIterable {
 
 private struct DRTHologramWeaponsSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("xterminio.avatar.backdrop") private var selectedBackdrop = "original"
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeHologram: DRTHologramChoice?
     @State private var isWorking = false
@@ -1426,15 +1969,23 @@ private struct DRTHologramWeaponsSheet: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Image("XterminioHologramRunes")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-                    .saturation(1.86)
-                    .contrast(1.37)
-                    .ignoresSafeArea()
+                Group {
+                    if selectedBackdrop == "starfield" {
+                        DRTLoopingBackdropView(videoName: "DRTLucioStarfield",
+                                               isPlaying: scenePhase == .active)
+                            
+                    } else {
+                        Image("XterminioPurpleOriginal")
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFill()
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
+                .saturation(1.65)
+                .contrast(1.20)
+                .ignoresSafeArea()
 
                 LinearGradient(
                     colors: [.black.opacity(0.35), .black.opacity(0.62),
@@ -1448,7 +1999,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("X-TERMINIO EXTERNAL")
+                                Text("LUCIO CHEATS")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(Neon.gold)
@@ -1602,12 +2153,11 @@ private struct DRTHologramWeaponsSheet: View {
         Task.detached(priority: .userInitiated) {
             do {
                 let enabled = try DRTBundledPatchService.toggle(slot)
-                let confirmedHologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
                 await MainActor.run {
                     withAnimation(.easeOut(duration: 0.22)) {
-                        activeHologram = DRTHologramChoice.allCases.first {
-                            Optional($0.slot) == confirmedHologram
-                        } ?? (enabled ? DRTHologramChoice.allCases.first { $0.slot == slot } : nil)
+                        activeHologram = enabled
+                            ? DRTHologramChoice.allCases.first { $0.slot == slot }
+                            : nil
                     }
                     isWorking = false
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -1622,7 +2172,6 @@ private struct DRTHologramWeaponsSheet: View {
                         Optional($0.slot) == currentHologram
                     }
                     patchError = "No se pudo cambiar \(spokenName). " + explanation
-                    announcer.announce("No se pudo cambiar \(spokenName). Revisa el error en pantalla")
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
                 }
             }
@@ -1634,6 +2183,14 @@ private enum DRTSkyChoice: String, CaseIterable {
     case mia = "CIELO MIA KHALIFA"
     case scarface = "CIELO SCARFACE"
     case cartas = "CIELO CARTAS"
+
+    var previewAssetName: String {
+        switch self {
+        case .mia: return "LucioSkyMia"
+        case .scarface: return "LucioSkyScarface"
+        case .cartas: return "LucioSkyCartas"
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -1662,6 +2219,8 @@ private enum DRTSkyChoice: String, CaseIterable {
 
 private struct DRTCielosModSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("xterminio.avatar.backdrop") private var selectedBackdrop = "original"
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeSky: DRTSkyChoice?
     @State private var isWorking = false
@@ -1670,15 +2229,23 @@ private struct DRTCielosModSheet: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Image("XterminioSkyTwoMen")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-                    .saturation(1.86)
-                    .contrast(1.37)
-                    .ignoresSafeArea()
+                Group {
+                    if selectedBackdrop == "starfield" {
+                        DRTLoopingBackdropView(videoName: "DRTLucioStarfield",
+                                               isPlaying: scenePhase == .active)
+                            
+                    } else {
+                        Image("XterminioPurpleOriginal")
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFill()
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
+                .saturation(1.65)
+                .contrast(1.20)
+                .ignoresSafeArea()
 
                 LinearGradient(
                     colors: [.black.opacity(0.35), .black.opacity(0.62),
@@ -1692,7 +2259,7 @@ private struct DRTCielosModSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("X-TERMINIO EXTERNAL")
+                                Text("LUCIO CHEATS")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(Neon.gold)
@@ -1846,12 +2413,11 @@ private struct DRTCielosModSheet: View {
         Task.detached(priority: .userInitiated) {
             do {
                 let enabled = try DRTBundledPatchService.toggle(slot)
-                let confirmedSky = DRTBundledPatchService.confirmedActiveSlot(in: .sky)
                 await MainActor.run {
                     withAnimation(.easeOut(duration: 0.22)) {
-                        activeSky = DRTSkyChoice.allCases.first {
-                            Optional($0.slot) == confirmedSky
-                        } ?? (enabled ? DRTSkyChoice.allCases.first { $0.slot == slot } : nil)
+                        activeSky = enabled
+                            ? DRTSkyChoice.allCases.first { $0.slot == slot }
+                            : nil
                     }
                     isWorking = false
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -1866,13 +2432,13 @@ private struct DRTCielosModSheet: View {
                         Optional($0.slot) == currentSky
                     }
                     patchError = "No se pudo cambiar \(spokenName). " + explanation
-                    announcer.announce("No se pudo cambiar \(spokenName). Revisa el error en pantalla")
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
                 }
             }
         }
     }
 }
+
 
 private struct DRTOutfitSelector: View {
     let currentUID: String
@@ -1910,6 +2476,7 @@ private struct DRTOutfitSelector: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
+                        // Sin título adicional: toda la atención va a guerrero y al ID.
                         Color.clear.frame(width: 1, height: 14)
                         Spacer()
                         Text("● ONLINE")
@@ -1917,6 +2484,7 @@ private struct DRTOutfitSelector: View {
                             .tracking(1).foregroundStyle(Neon.green)
                     }
 
+                    // El guerrero queda visible sin un segundo encabezado ni tarjeta de título.
                     Color.clear.frame(height: 232)
 
                     VStack(alignment: .leading, spacing: 12) {
@@ -2036,6 +2604,7 @@ private struct DRTOutfitSelector: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 11)
                     .disabled(!validUID || loading)
+
                 }
                 .padding(.horizontal, 21)
                 .padding(.top, 26)
@@ -2058,7 +2627,7 @@ private struct DRTOutfitSelector: View {
                 }
                 .ignoresSafeArea()
             }
-            .navigationTitle("X-TERMINIO · ID")
+            .navigationTitle("LUCIO CHEATS · ID")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -2107,8 +2676,7 @@ struct DRTExternalUIPreviews: PreviewProvider {
 #endif
 
 
-// MARK: - Preparacion local mediante Archivos, sin acceso al sandbox del juego
-
+// Componentes originales del taller 3105 conservados tras migrar la interfaz.
 private struct DRTOfflineExportRequest: Identifiable {
     let id = UUID()
     let url: URL

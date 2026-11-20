@@ -5,20 +5,21 @@ import AVFoundation
 import Vision
 import CoreImage
 import CoreVideo
+import UniformTypeIdentifiers
 
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
-    // Paleta X TERMINIO IOS: verde neón eléctrico y negro brillante.
-    static let red = Color(red: 0.12, green: 1.0, blue: 0.23)
-    static let pink = Color(red: 0.51, green: 1.0, blue: 0.37)
-    static let cyan = Color(red: 0.24, green: 1.0, blue: 0.46)
-    static let blue = Color(red: 0.015, green: 0.66, blue: 0.16)
-    static let green = Color(red: 0.09, green: 1, blue: 0.20)
-    static let electricBlue = Color(red: 0.07, green: 0.99, blue: 0.30)
-    static let gold = Color(red: 0.70, green: 1.0, blue: 0.48)
-    static let purple = Color(red: 0.10, green: 0.86, blue: 0.24)
-    static let ink = Color(red: 0.002, green: 0.016, blue: 0.005)
-    static let panel = Color(red: 0.006, green: 0.035, blue: 0.010)
+    // Lucio Cheats: violeta eléctrico, negro brillante y verde únicamente para ON.
+    static let red = Color(red: 0.69, green: 0.10, blue: 1.00)
+    static let pink = Color(red: 0.88, green: 0.56, blue: 1.00)
+    static let cyan = Color(red: 0.76, green: 0.60, blue: 1.00)
+    static let blue = Color(red: 0.32, green: 0.08, blue: 0.76)
+    static let green = Color(red: 0.13, green: 0.98, blue: 0.55)
+    static let electricBlue = Color(red: 0.61, green: 0.13, blue: 1.00)
+    static let gold = Color(red: 0.90, green: 0.69, blue: 1.00)
+    static let purple = Color(red: 0.64, green: 0.12, blue: 1.00)
+    static let ink = Color(red: 0.008, green: 0.003, blue: 0.018)
+    static let panel = Color(red: 0.018, green: 0.005, blue: 0.035)
 }
 
 /// Plasma rojo continuo en el cuadro entero y electricidad dorada en las acciones.
@@ -452,204 +453,90 @@ private struct DRTExternalLogin: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Image("XterminioLoginMoon")
+                // El arte de Lucio Cheats ya contiene el logotipo y el marco VIP.
+                Image("XterminioPurpleLogin")
                     .resizable().interpolation(.high).scaledToFill()
-                    .hueRotation(.degrees(110))
-                    .frame(width: geo.size.width, height: geo.size.height).clipped()
-                    .contrast(1.33)
-                    .saturation(1.75)
-                    .overlay(LinearGradient(colors: [.black.opacity(0.05), .clear, .black.opacity(0.47)],
-                                            startPoint: .top, endPoint: .bottom))
-                    .ignoresSafeArea()
-                RadialGradient(colors: [Neon.red.opacity(0.26), .clear],
-                               center: .bottom, startRadius: 15, endRadius: 355)
-                    .ignoresSafeArea().allowsHitTesting(false)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped().ignoresSafeArea()
+
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        VStack(spacing: -2) {
-                            Text("X TERMINIO")
-                                .font(.system(size: min(geo.size.width * 0.084, 34),
-                                              weight: .black, design: .rounded))
-                                .tracking(1.3)
-                                .foregroundStyle(LinearGradient(
-                                    colors: [.white, Neon.cyan, Neon.red],
-                                    startPoint: .top, endPoint: .bottom))
-                                .shadow(color: .black, radius: 7, y: 3)
-                                .shadow(color: Neon.cyan.opacity(0.72), radius: 17)
-                            Text("IOS")
-                                .font(.system(size: min(geo.size.width * 0.072, 30),
-                                              weight: .black, design: .rounded))
-                                .tracking(5.5)
-                                .foregroundStyle(.white)
-                                .shadow(color: Neon.red.opacity(0.95), radius: 10)
+                    VStack(spacing: 14) {
+                        Spacer(minLength: 0).frame(height: geo.size.height * 0.595)
+
+                        HStack(spacing: 9) {
+                            Image(systemName: "key.fill")
+                                .foregroundStyle(Neon.red)
+                            Group {
+                                if showKey {
+                                    TextField("KEY DE ACCESO", text: $key)
+                                } else {
+                                    SecureField("KEY DE ACCESO", text: $key)
+                                }
+                            }
+                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .keyboardType(.asciiCapable)
+                            .focused($keyboardFocused)
+                            .submitLabel(.go)
+                            .onSubmit { Task { await checkKey() } }
+                            .foregroundStyle(.white)
+                            .tint(Neon.pink)
+                            Button { showKey.toggle() } label: {
+                                Image(systemName: showKey ? "eye.slash" : "eye")
+                                    .foregroundStyle(Neon.pink)
+                                    .frame(width: 32, height: 42)
+                            }
+                            .accessibilityLabel(showKey ? "Ocultar key" : "Mostrar key")
                         }
-                        .frame(maxWidth: min(geo.size.width - 34, 420))
-                        .frame(height: 90)
-                        .padding(.top, 8)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("X TERMINIO IOS")
-                        Spacer(minLength: max(72, geo.size.height * (geo.size.height < 700 ? 0.32 : 0.40)))
-                        glassCard.frame(maxWidth: 395)
-                        Spacer(minLength: 24)
+                        .padding(.horizontal, 14)
+                        .frame(height: 52)
+                        .background(Color.black.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().stroke(Neon.red, lineWidth: 1.6))
+                        .shadow(color: Neon.red.opacity(0.85), radius: 12)
+
+                        Button { Task { await checkKey() } } label: {
+                            HStack(spacing: 12) {
+                                if loading && !granted { ProgressView().tint(.white) }
+                                else { Image(systemName: "rectangle.portrait.and.arrow.right") }
+                                Text(loading && !granted ? "VERIFICANDO..." : "ENTRAR")
+                                    .tracking(3)
+                            }
+                            .font(.system(size: 17, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 56)
+                            .background(LinearGradient(colors: [.black, Neon.blue.opacity(0.70), .black],
+                                                       startPoint: .leading, endPoint: .trailing),
+                                        in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14)
+                                .stroke(Neon.red, lineWidth: 2))
+                            .shadow(color: Neon.red, radius: 15)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        if !message.isEmpty && !granted {
+                            Text(message)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
+                                .padding(8)
+                                .frame(maxWidth: .infinity)
+                                .background(.black.opacity(0.94),
+                                            in: RoundedRectangle(cornerRadius: 9))
+                        }
+                        Spacer(minLength: 20)
                     }
-                    .padding(.horizontal, geo.size.width < 360 ? 14 : 22)
-                    .padding(.top, 12)
-                    .frame(minHeight: geo.size.height)
+                    .padding(.horizontal, max(25, geo.size.width * 0.14))
                     .frame(maxWidth: .infinity)
+                    .frame(minHeight: geo.size.height, alignment: .top)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
+            .background(.black)
         }
-    }
-    private var glassCard: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 15)
-                        .fill(Neon.red.opacity(0.13))
-                        .frame(width: 46, height: 46)
-                    RoundedRectangle(cornerRadius: 15)
-                        .stroke(Neon.red.opacity(0.9), lineWidth: 1)
-                        .frame(width: 46, height: 46)
-                    Image(systemName: "shield.lefthalf.filled")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(Neon.red)
-                        .shadow(color: Neon.red, radius: 8)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ACCESO VIP")
-                        .font(.system(size: 17, weight: .black, design: .rounded).italic())
-                        .tracking(1.1)
-                        .foregroundStyle(.white)
-                    Text("X TERMINIO IOS · SECURE GATE")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .tracking(1.4)
-                        .foregroundStyle(Neon.pink)
-                }
-                Spacer(minLength: 0)
-                Circle().fill(Neon.green).frame(width: 8, height: 8)
-                    .shadow(color: Neon.green, radius: 7)
-            }
-            .padding(.bottom, 23)
-
-            HStack(spacing: 6) {
-                Image(systemName: "key.fill").foregroundStyle(Neon.red)
-                    .font(.system(size: 17, weight: .black))
-                Text("KEY DE ACCESO")
-            }
-            .font(.system(size: 14, weight: .black, design: .rounded).italic())
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(.white.opacity(0.95))
-            .padding(.top, 6).padding(.bottom, 13)
-
-            HStack(spacing: 5) {
-                Group {
-                    if showKey { TextField("Pega tu key aquí", text: $key) }
-                    else { SecureField("Pega tu key aquí", text: $key) }
-                }
-                .font(.system(size: 14, weight: .medium))
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled().keyboardType(.asciiCapable)
-                .focused($keyboardFocused).submitLabel(.go)
-                .onSubmit { Task { await checkKey() } }
-                .tint(Neon.pink)
-                Button { showKey.toggle() } label: {
-                    Image(systemName: showKey ? "eye.slash" : "eye")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Neon.pink).frame(width: 38, height: 42)
-                }
-                .accessibilityLabel(showKey ? "Ocultar KEY" : "Mostrar KEY")
-            }
-            .padding(.leading, 14).padding(.trailing, 5)
-            .frame(height: 58)
-            .background {
-                DRTElectricSurface(material: .field)
-                    .overlay(Color.black.opacity(0.45))
-                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-            }
-            .overlay(DRTElectricFrame(cornerRadius: 17, prominence: 0.66))
-            .shadow(color: Neon.red.opacity(keyboardFocused ? 0.88 : 0.64),
-                    radius: keyboardFocused ? 21 : 13)
-            .overlay(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(LinearGradient(colors: [.clear, Neon.red.opacity(0.95), .clear],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(height: 1.5)
-                    .padding(.horizontal, 22)
-                    .offset(y: 2)
-            }
-
-            Button { Task { await checkKey() } } label: {
-                HStack(spacing: 8) {
-                    if loading && !granted { ProgressView().tint(.white) }
-                    else {
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 17, weight: .black))
-                        Text("ENTER").tracking(3)
-                    }
-                }
-                .font(.system(size: 15, weight: .black, design: .rounded))
-                .frame(maxWidth: .infinity).frame(height: 59)
-                .background {
-                    DRTElectricSurface(material: .gold)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-                .overlay(DRTElectricFrame(cornerRadius: 20, tint: Neon.gold))
-                .shadow(color: Neon.gold.opacity(0.86), radius: 23, y: 5)
-            }
-            .buttonStyle(.plain)
-            .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .padding(.top, 16)
-
-            if !message.isEmpty && !granted {
-                HStack(spacing: 7) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                    Text(message)
-                }
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(Neon.pink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 13)
-                .transition(.opacity.combined(with: .scale(scale: 0.92)))
-            }
-            HStack(spacing: 8) {
-                Circle().fill(Neon.green).frame(width: 7, height: 7)
-                    .shadow(color: Neon.green, radius: 5)
-                Text("EL PAPÁ DE LOS POLLITOS")
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .minimumScaleFactor(0.75).lineLimit(1)
-            }
-            .padding(.top, 19)
-        }
-        .padding(.horizontal, 23).padding(.vertical, 27)
-        .background {
-            RoundedRectangle(cornerRadius: 27, style: .continuous)
-                .fill(.ultraThinMaterial).opacity(0.68)
-                .overlay(DRTElectricSurface(material: .card).opacity(0.90))
-                .overlay(RoundedRectangle(cornerRadius: 27)
-                    .fill(.black.opacity(0.26)))
-                .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
-        }
-        .overlay {
-            DRTElectricFrame(cornerRadius: 27, prominence: 0.82)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(LinearGradient(colors: [.white.opacity(0.32), .clear, .white.opacity(0.10)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                .padding(3)
-                .allowsHitTesting(false)
-        }
-        .overlay(alignment: .top) {
-            Capsule()
-                .fill(LinearGradient(colors: [.clear, Neon.red, .white.opacity(0.9), Neon.red, .clear],
-                                     startPoint: .leading, endPoint: .trailing))
-                .frame(height: 2.5)
-                .padding(.horizontal, 32)
-                .shadow(color: Neon.red, radius: 12)
-        }
-        .shadow(color: Neon.red.opacity(0.81), radius: 33)
+        .preferredColorScheme(.dark)
     }
 
     @MainActor private func checkKey() async {
@@ -667,7 +554,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("X-Terminio, el mejor external")
+                announcer.announce("Lucio Cheats, tu mejor opción")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned) {
                     granted = false
@@ -718,8 +605,8 @@ private enum DRTAvatarBackdrop: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .original: return "Original · X TERMINIO IOS"
-        case .starfield: return "Estrellas en movimiento"
+        case .original: return "ORIGINAL"
+        case .starfield: return "ESTRELLAS"
         }
     }
     var videoName: String? {
@@ -811,14 +698,18 @@ private struct DRTExternalPanel: View {
     @State private var showingCielosMod = false
     @State private var showingDiagnostics = false
     @State private var showingLucioInfo = false
+    @State private var showingOfflineWorkshop = false
+    @State private var showingLogs = false
+    @State private var showingCompass = false
+    @State private var showingLegacyTools = false
     @State private var activeHologram: DRTHologramChoice?
     @State private var activeSky: DRTSkyChoice?
     @State private var weaponIndex = 0
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
-    private let lucioViolet = Color(red: 0.09, green: 0.98, blue: 0.23)
-    private let lucioBlue = Color(red: 0.47, green: 1.0, blue: 0.38)
+    private let lucioViolet = Color(red: 0.68, green: 0.10, blue: 1.0)
+    private let lucioBlue = Color(red: 0.32, green: 0.07, blue: 0.76)
 
     var body: some View {
         GeometryReader { geo in
@@ -830,11 +721,11 @@ private struct DRTExternalPanel: View {
                             videoName: "DRTLucioStarfield",
                             isPlaying: scenePhase == .active
                         )
-                        .hueRotation(.degrees(-145))
+                        
                     } else {
                         // El fondo original conserva la estética X TERMINIO IOS:
                         // universo violeta de alta definición y paneles negros nativos.
-                        Image("XTerminioGreenNebula")
+                        Image("XterminioPurpleOriginal")
                             .resizable()
                             .interpolation(.high)
                             .scaledToFill()
@@ -855,6 +746,7 @@ private struct DRTExternalPanel: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 13) {
                         lucioHeader
+                        compassNavigation
                         aimbotsSection
                         weaponsSection
                         hologramsSection
@@ -915,11 +807,69 @@ private struct DRTExternalPanel: View {
                 .environmentObject(appState)
                 .presentationDragIndicator(.visible)
         }
-        .alert("X TERMINIO IOS", isPresented: $showingLucioInfo) {
+        .sheet(isPresented: $showingOfflineWorkshop) {
+            DRTOfflineWorkshopView()
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingLogs) {
+            LogView()
+                .presentationDragIndicator(.visible)
+        }
+        .fullScreenCover(isPresented: $showingLegacyTools) {
+            ZStack(alignment: .topTrailing) {
+                ContentView()
+                Button { showingLegacyTools = false } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 29))
+                        .foregroundStyle(.white)
+                        .padding(16)
+                }
+                .accessibilityLabel("Cerrar herramientas 3105")
+            }
+            .preferredColorScheme(.dark)
+        }
+        .fullScreenCover(isPresented: $showingCompass) {
+            ZStack(alignment: .topTrailing) {
+                CompassEntryGate { showingCompass = false }
+                Button { showingCompass = false } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 29))
+                        .foregroundStyle(.white)
+                        .padding(16)
+                }
+                .accessibilityLabel("Cerrar brújula")
+            }
+            .preferredColorScheme(.dark)
+        }
+        .alert("LUCIO CHEATS", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("Interfaz X TERMINIO IOS. Las opciones indican activación únicamente cuando el motor confirma la operación. Versión iOS: \(AppInfo.osVersion).")
+            Text("Lucio Cheats con el motor de parches 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
+    }
+
+    // Abre la brújula nativa; la lectura del rumbo es del iPhone.
+    private var compassNavigation: some View {
+        Button { showingCompass = true } label: {
+            HStack(spacing: 11) {
+                Image(systemName: "safari.fill")
+                    .font(.system(size: 20, weight: .black))
+                Text("BRÚJULA · NAVEGACIÓN")
+                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .tracking(1.2)
+                Spacer()
+                Image(systemName: "chevron.right")
+            }
+            .foregroundStyle(Neon.gold)
+            .padding(.horizontal, 16)
+            .frame(height: 49)
+            .background(.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15)
+                .stroke(lucioViolet.opacity(0.98), lineWidth: 1.7))
+            .shadow(color: lucioViolet.opacity(0.78), radius: 12)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Abrir brújula interactiva")
     }
 
     // Fondo de galaxia: partículas y destellos de bajo coste, sin temporizadores
@@ -931,7 +881,7 @@ private struct DRTExternalPanel: View {
             ZStack {
                 Circle()
                     .fill(RadialGradient(
-                        colors: [lucioViolet.opacity(0.48), .green.opacity(0.15), .clear],
+                        colors: [lucioViolet.opacity(0.48), .purple.opacity(0.15), .clear],
                         center: .center, startRadius: 0, endRadius: 225))
                     .frame(width: w * 1.25, height: w * 1.25)
                     .position(x: w * 0.84, y: h * 0.33)
@@ -990,10 +940,10 @@ private struct DRTExternalPanel: View {
                     .font(.system(size: 17, weight: .heavy))
                     .foregroundStyle(Color(red: 0.79, green: 1.0, blue: 0.76))
                     .shadow(color: lucioViolet, radius: 12)
-                Text("X TERMINIO")
+                Text("LUCIO")
                     .font(.system(size: 28, weight: .black, design: .serif))
                     .tracking(1.2)
-                Text("IOS")
+                Text("CHEATS")
                     .font(.system(size: 36, weight: .black, design: .serif))
                     .tracking(1.4)
                     .padding(.top, -9)
@@ -1005,11 +955,11 @@ private struct DRTExternalPanel: View {
             .minimumScaleFactor(0.7)
             .lineLimit(1)
             .foregroundStyle(LinearGradient(
-                colors: [.white, Color(red: 0.62, green: 1.0, blue: 0.62), lucioViolet],
+                colors: [.white, Color(red: 0.85, green: 0.62, blue: 1.0), lucioViolet],
                 startPoint: .top, endPoint: .bottom
             ))
             .shadow(color: lucioViolet, radius: 17)
-            .shadow(color: .green.opacity(0.84), radius: 26)
+            .shadow(color: lucioViolet.opacity(0.85), radius: 26)
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
 
@@ -1045,9 +995,9 @@ private struct DRTExternalPanel: View {
                 RoundedRectangle(cornerRadius: 23, style: .continuous)
                     .fill(LinearGradient(
                         colors: [
-                            Color(red: 0.007, green: 0.027, blue: 0.010),
+                            Color(red: 0.014, green: 0.006, blue: 0.026),
                             .black,
-                            Color(red: 0.005, green: 0.017, blue: 0.007),
+                            Color(red: 0.009, green: 0.003, blue: 0.018),
                             .black
                         ],
                         startPoint: .topLeading,
@@ -1072,10 +1022,10 @@ private struct DRTExternalPanel: View {
                     .stroke(
                         LinearGradient(
                             colors: [
-                                Color(red: 0.18, green: 1.0, blue: 0.32),
+                                Color(red: 0.76, green: 0.28, blue: 1.0),
                                 .white,
                                 lucioViolet,
-                                Color(red: 0.025, green: 0.74, blue: 0.12)
+                                Color(red: 0.36, green: 0.04, blue: 0.68)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -1126,7 +1076,7 @@ private struct DRTExternalPanel: View {
                     ZStack {
                         Circle()
                             .fill(RadialGradient(
-                                colors: [lucioViolet.opacity(0.10), .green.opacity(0.025), .clear],
+                                colors: [lucioViolet.opacity(0.10), .purple.opacity(0.035), .clear],
                                 center: .center, startRadius: 0, endRadius: 175))
                             .frame(width: w * 0.90, height: h * 0.90)
                             .position(x: w * 0.53, y: h * 0.48)
@@ -1300,7 +1250,7 @@ private struct DRTExternalPanel: View {
                 .fill(
                     LinearGradient(
                         colors: [.black,
-                                 Color(red: 0.003, green: 0.021, blue: 0.007),
+                                 Color(red: 0.020, green: 0.003, blue: 0.035),
                                  .black],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     )
@@ -1338,7 +1288,7 @@ private struct DRTExternalPanel: View {
                                   symbol: "person.3.fill")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
+                        ForEach([DRTHologramChoice.neblusa, .tocino, .cuadros], id: \.self) { choice in
                             lucioHologramButton(choice)
                         }
                     }
@@ -1469,6 +1419,16 @@ private struct DRTExternalPanel: View {
                                   ? "checkmark.circle.fill" : "play.rectangle")
                     }
                 }
+                Divider()
+                Button { showingLegacyTools = true } label: {
+                    Label("Herramientas originales 3105", systemImage: "folder.fill")
+                }
+                Button { showingOfflineWorkshop = true } label: {
+                    Label("Modo archivos 3105", systemImage: "doc.on.doc")
+                }
+                Button { showingLogs = true } label: {
+                    Label("Registro técnico", systemImage: "text.book.closed.fill")
+                }
             } label: {
                 lucioNavLabel("Extras", icon: "star.fill", active: false)
             }
@@ -1488,7 +1448,7 @@ private struct DRTExternalPanel: View {
             RoundedRectangle(cornerRadius: 19)
                 .fill(LinearGradient(colors: [
                     .black.opacity(0.98),
-                    Color(red: 0.006, green: 0.15, blue: 0.029),
+                    Color(red: 0.056, green: 0.009, blue: 0.11),
                     .black.opacity(0.98)
                 ], startPoint: .top, endPoint: .bottom))
         }
@@ -1610,7 +1570,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Esta versión de X TERMINIO IOS no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Esta versión de Lucio Cheats no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -2013,9 +1973,9 @@ private struct DRTHologramWeaponsSheet: View {
                     if selectedBackdrop == "starfield" {
                         DRTLoopingBackdropView(videoName: "DRTLucioStarfield",
                                                isPlaying: scenePhase == .active)
-                            .hueRotation(.degrees(-145))
+                            
                     } else {
-                        Image("XTerminioGreenNebula")
+                        Image("XterminioPurpleOriginal")
                             .resizable()
                             .interpolation(.high)
                             .scaledToFill()
@@ -2039,7 +1999,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("X TERMINIO IOS")
+                                Text("LUCIO CHEATS")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(Neon.gold)
@@ -2273,9 +2233,9 @@ private struct DRTCielosModSheet: View {
                     if selectedBackdrop == "starfield" {
                         DRTLoopingBackdropView(videoName: "DRTLucioStarfield",
                                                isPlaying: scenePhase == .active)
-                            .hueRotation(.degrees(-145))
+                            
                     } else {
-                        Image("XTerminioGreenNebula")
+                        Image("XterminioPurpleOriginal")
                             .resizable()
                             .interpolation(.high)
                             .scaledToFill()
@@ -2299,7 +2259,7 @@ private struct DRTCielosModSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("X TERMINIO IOS")
+                                Text("LUCIO CHEATS")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(Neon.gold)
@@ -2667,7 +2627,7 @@ private struct DRTOutfitSelector: View {
                 }
                 .ignoresSafeArea()
             }
-            .navigationTitle("X TERMINIO IOS · ID")
+            .navigationTitle("LUCIO CHEATS · ID")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -2714,3 +2674,205 @@ struct DRTExternalUIPreviews: PreviewProvider {
     }
 }
 #endif
+
+
+// Componentes originales del taller 3105 conservados tras migrar la interfaz.
+private struct DRTOfflineExportRequest: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+private struct DRTOfflineFileExporter: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+}
+
+private struct DRTOfflineWorkshopView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedSlotName = DRTBundledPatchSlot.head.rawValue
+    @State private var showingImporter = false
+    @State private var isPreparing = false
+    @State private var prepared: DRTOfflinePreparedFiles?
+    @State private var feedback: String?
+    @State private var exportRequest: DRTOfflineExportRequest?
+
+    private var selectedSlot: DRTBundledPatchSlot {
+        DRTBundledPatchSlot(rawValue: selectedSlotName) ?? .head
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Neon.ink.ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 19) {
+                        Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
+                            .font(.system(size: 18, weight: .black, design: .rounded))
+                            .foregroundStyle(Neon.gold)
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X-TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.88))
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("1 · ELIGE LA OPCION")
+                                .font(.caption.weight(.black))
+                                .foregroundStyle(Neon.gold)
+                            Picker("Efecto", selection: $selectedSlotName) {
+                                Section("HEAD / NECK / CHEST") {
+                                    ForEach([DRTBundledPatchSlot.head, .neck, .chest, .magic, .drag], id: \.rawValue) { slot in
+                                        Text(slot.rawValue).tag(slot.rawValue)
+                                    }
+                                }
+                                Section("HOLOGRAMAS") {
+                                    ForEach([DRTBundledPatchSlot.pablo, .mencho, .neblusa, .cuadros, .tocino], id: \.rawValue) { slot in
+                                        Text(slot.rawValue).tag(slot.rawValue)
+                                    }
+                                }
+                                Section("CIELOS MOD") {
+                                    ForEach([DRTBundledPatchSlot.mia, .scarface, .cartas], id: \.rawValue) { slot in
+                                        Text(slot.rawValue).tag(slot.rawValue)
+                                    }
+                                }
+                            }
+                            .tint(Neon.gold)
+                            .disabled(isPreparing)
+                            .onChange(of: selectedSlotName) { _ in
+                                prepared = nil
+                                feedback = nil
+                            }
+
+                            Text("2 · IMPORTA EL ARCHIVO ORIGINAL")
+                                .font(.caption.weight(.black))
+                                .foregroundStyle(Neon.gold)
+                            Text(expectedFilename)
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.8))
+                            Button {
+                                showingImporter = true
+                            } label: {
+                                Label("Seleccionar desde Archivos", systemImage: "square.and.arrow.down.fill")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Neon.red)
+                            .disabled(isPreparing)
+                        }
+                        .padding(17)
+                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+
+                        if isPreparing {
+                            ProgressView("Preparando copias locales...")
+                                .tint(Neon.gold)
+                                .foregroundStyle(.white)
+                        }
+
+                        if let prepared {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Label("3 · ARCHIVOS PREPARADOS", systemImage: "checkmark.shield.fill")
+                                    .font(.caption.weight(.black))
+                                    .foregroundStyle(Neon.gold)
+                                Text("Original conservado: \(prepared.originalURL.lastPathComponent)")
+                                    .font(.caption)
+                                    .foregroundStyle(.white)
+                                Text("SHA-256 original: \(prepared.originalSHA256)")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .textSelection(.enabled)
+                                    .foregroundStyle(.white.opacity(0.72))
+                                Button {
+                                    exportRequest = DRTOfflineExportRequest(url: prepared.modifiedURL)
+                                } label: {
+                                    Label("Guardar archivo MODIFICADO", systemImage: "square.and.arrow.up")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(Neon.gold)
+                                Button {
+                                    exportRequest = DRTOfflineExportRequest(url: prepared.originalURL)
+                                } label: {
+                                    Label("Guardar copia ORIGINAL", systemImage: "arrow.uturn.backward.circle")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(.white)
+                            }
+                            .padding(17)
+                            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                        }
+                        if let feedback {
+                            Text(feedback)
+                                .font(.footnote)
+                                .foregroundStyle(Neon.pink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Label("IMPORTANTE", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.weight(.black))
+                            .foregroundStyle(Neon.gold)
+                        Text("Esto NO activa efectos dentro de Free Fire ni evita sus protecciones. Solo procesa una copia seleccionada por ti. El juego puede rechazar archivos modificados o de una version distinta. Debes disponer de un metodo autorizado para utilizar cualquier archivo exportado.")
+                            .font(.footnote)
+                            .foregroundStyle(.white.opacity(0.78))
+                    }
+                    .padding(20)
+                }
+            }
+            .navigationTitle("MODO ARCHIVOS")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("LISTO") { dismiss() }
+                        .tint(Neon.gold)
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $showingImporter,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { prepareFile(url) }
+            case .failure(let error):
+                feedback = "No se pudo importar: \(error.localizedDescription)"
+            }
+        }
+        .sheet(item: $exportRequest) { request in
+            DRTOfflineFileExporter(url: request.url)
+        }
+    }
+
+    private var expectedFilename: String {
+        switch selectedSlot.group {
+        case .avatar: return "assetindexer.*"
+        case .hologram: return "shaders.*"
+        case .sky: return "optionalmap_pony.*"
+        }
+    }
+
+    private func prepareFile(_ source: URL) {
+        let slot = selectedSlot
+        prepared = nil
+        feedback = nil
+        isPreparing = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = Result {
+                try DRTBundledPatchService.prepareOfflineExport(for: slot, importing: source)
+            }
+            DispatchQueue.main.async {
+                isPreparing = false
+                guard slot.rawValue == selectedSlotName else { return }
+                switch outcome {
+                case .success(let files):
+                    prepared = files
+                case .failure(let error):
+                    feedback = "No se pudo preparar el archivo: \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+}
