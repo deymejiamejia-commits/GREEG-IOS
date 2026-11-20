@@ -346,17 +346,23 @@ private enum DeviceIdentityStore {
 private struct KeyResponse: Decodable {
     let valid: Bool
     let state: String?
+    let error: String?
+    let expires_at: String?
 }
 private enum AccessAPI {
     static func validate(_ key: String) async throws -> KeyResponse {
-        let url = URL(string: "https://gree-hack-keys.onrender.com/api/validate")!
+        let configured = Bundle.main.object(forInfoDictionaryKey: "BRUJULA_LICENSE_URL") as? String
+        guard let url = URL(string: configured ?? "https://lucio-cheats-keys.onrender.com/api/validate") else {
+            throw URLError(.badURL)
+        }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 25
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "key": key,
-            "device_id": DeviceIdentityStore.identifier()
+            "device_id": DeviceIdentityStore.identifier(),
+            "app_id": "3105"
         ])
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
@@ -567,7 +573,7 @@ private struct DRTExternalLogin: View {
                 case "expired": message = "Esta KEY ha vencido."
                 case "device_mismatch": message = "Esta KEY ya está vinculada a otro iPhone."
                 case "device_required": message = "Actualiza la app para verificar este dispositivo."
-                default: message = "La KEY no es válida."
+                default: message = result.error ?? "La KEY no es válida."
                 }
             }
         } catch { message = "No se pudo contactar al servidor. Comprueba tu conexión." }
