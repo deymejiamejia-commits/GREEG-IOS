@@ -1,4 +1,5 @@
 import SwiftUI
+import SceneKit
 import UIKit
 import Security
 import AVFoundation
@@ -625,7 +626,7 @@ private enum DRTAvatarBackdrop: String, CaseIterable, Identifiable {
         }
     }
     var videoName: String? {
-        self == .starfield ? "DRTLucioStarfield" : nil
+        self == .starfield ? "DRTBackdropEstrellas" : nil
     }
 }
 
@@ -641,7 +642,19 @@ final class DRTLoopingBackdropUIView: UIView {
         if videoName != newName {
             stop()
             videoName = newName
-            guard let url = Bundle.main.url(forResource: newName, withExtension: "mp4") else {
+            // El video Estrellas de 3106 vive en Assets.xcassets como NSDataAsset.
+            let url: URL
+            if let bundled = Bundle.main.url(forResource: newName, withExtension: "mp4") {
+                url = bundled
+            } else if let video = NSDataAsset(name: newName)?.data {
+                let cached = FileManager.default.temporaryDirectory
+                    .appendingPathComponent(newName + ".mp4")
+                if !FileManager.default.fileExists(atPath: cached.path) {
+                    try? video.write(to: cached, options: .atomic)
+                }
+                guard FileManager.default.fileExists(atPath: cached.path) else { return }
+                url = cached
+            } else {
                 return
             }
             let queue = AVQueuePlayer()
@@ -701,9 +714,118 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
     }
 }
 
+
+private struct LucioRotatableCharacter: UIViewRepresentable {
+    func makeUIView(context: Context) -> SCNView {
+        let view = SCNView(frame: .zero)
+        view.backgroundColor = .clear
+        view.isOpaque = false
+        view.antialiasingMode = .multisampling4X
+        view.autoenablesDefaultLighting = true
+        view.allowsCameraControl = true
+
+        let scene = SCNScene()
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LucioCharacter3D", isDirectory: true)
+        let modelURL = folder.appendingPathComponent("model.obj")
+        var modelData = Data()
+        for number in 1...18 {
+            guard let part = NSDataAsset(name: "XTerminioCharacterModelPart\(number)")?.data else {
+                modelData.removeAll()
+                break
+            }
+            modelData.append(part)
+        }
+
+        var modelLoaded = false
+        if modelData.count == 4_543_397 {
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try modelData.write(to: modelURL, options: .atomic)
+
+                if let material = NSDataAsset(name: "XTerminioCharacterMaterial") {
+                    try material.data.write(
+                        to: folder.appendingPathComponent("model.mtl"), options: .atomic
+                    )
+                }
+                let textureFiles = [
+                    "1ad89bc7-5135-4a6b-a76f-ebb61da71c14.png",
+                    "bca60fc9-309e-4ff5-812b-9dcdf4598933.png",
+                    "2538eda4-0d95-41d5-8d5c-7d43bf3670e5.png",
+                    "9eebecb0-e3c0-42cb-92ba-ef697483a410.png",
+                    "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png"
+                ]
+                for (index, filename) in textureFiles.enumerated() {
+                    if let texture = NSDataAsset(name: "XTerminioCharacterTexture\(index + 1)") {
+                        try texture.data.write(
+                            to: folder.appendingPathComponent(filename), options: .atomic
+                        )
+                    }
+                }
+                if let imported = try? SCNScene(url: modelURL, options: nil),
+                   !imported.rootNode.childNodes.isEmpty {
+                    let character = SCNNode()
+                    for child in imported.rootNode.childNodes {
+                        character.addChildNode(child.clone())
+                    }
+                    let (minimum, maximum) = character.boundingBox
+                    let center = SCNVector3(
+                        (minimum.x + maximum.x) / 2,
+                        (minimum.y + maximum.y) / 2,
+                        (minimum.z + maximum.z) / 2
+                    )
+                    let dimensions = SCNVector3(
+                        maximum.x - minimum.x,
+                        maximum.y - minimum.y,
+                        maximum.z - minimum.z
+                    )
+                    let longest = max(dimensions.x, max(dimensions.y, dimensions.z))
+                    if longest > 0 {
+                        let scale = Float(3.0) / longest
+                        character.scale = SCNVector3(scale, scale, scale)
+                        character.pivot = SCNMatrix4MakeTranslation(center.x, center.y, center.z)
+                    }
+                    character.enumerateChildNodes { node, _ in
+                        node.geometry?.materials.forEach { material in
+                            if material.diffuse.contents == nil {
+                                material.diffuse.contents = UIColor(white: 0.8, alpha: 1)
+                            }
+                            material.isDoubleSided = true
+                        }
+                    }
+                    scene.rootNode.addChildNode(character)
+                    modelLoaded = true
+                }
+            } catch {
+                modelLoaded = false
+            }
+        }
+
+        if !modelLoaded {
+            // Respaldo visible: la interfaz nunca debe quedar sin personaje.
+            let plane = SCNPlane(width: 1.9, height: 3.0)
+            plane.firstMaterial?.diffuse.contents = UIImage(named: "DRTTurn0")
+            plane.firstMaterial?.isDoubleSided = true
+            let fallback = SCNNode(geometry: plane)
+            scene.rootNode.addChildNode(fallback)
+        }
+
+        let cameraNode = SCNNode()
+        cameraNode.camera = SCNCamera()
+        cameraNode.camera?.fieldOfView = 38
+        cameraNode.position = SCNVector3(0, 0, 5.5)
+        scene.rootNode.addChildNode(cameraNode)
+        view.scene = scene
+        view.pointOfView = cameraNode
+        return view
+    }
+
+    func updateUIView(_ view: SCNView, context: Context) {}
+}
+
 private struct DRTExternalPanel: View {
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("xterminio.avatar.backdrop") private var selectedBackdrop = DRTAvatarBackdrop.original.rawValue
+    @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
     @EnvironmentObject private var appState: AppState
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeTargets: Set<Target> = []
@@ -731,9 +853,9 @@ private struct DRTExternalPanel: View {
             ZStack {
                 Group {
                     if selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue,
-                       Bundle.main.url(forResource: "DRTLucioStarfield", withExtension: "mp4") != nil {
+                       NSDataAsset(name: "DRTBackdropEstrellas") != nil {
                         DRTLoopingBackdropView(
-                            videoName: "DRTLucioStarfield",
+                            videoName: "DRTBackdropEstrellas",
                             isPlaying: scenePhase == .active
                         )
                         
@@ -1086,77 +1208,66 @@ private struct DRTExternalPanel: View {
     private var aimbotsSection: some View {
         lucioCard {
             VStack(spacing: 0) {
-                lucioSectionTitle("AIMBOTS", subtitle: "Precisión total en cada disparo",
+                lucioSectionTitle("AIMBOTS", subtitle: "Precisión y controles del personaje",
                                   symbol: "scope")
                 GeometryReader { proxy in
                     let w = proxy.size.width
                     let h = proxy.size.height
+                    let buttonWidth = min(w * 0.40, 175)
+                    let headY = h * 0.30
+                    let neckY = h * 0.43
+                    let chestY = h * 0.59
+
                     ZStack {
                         Circle()
                             .fill(RadialGradient(
-                                colors: [lucioViolet.opacity(0.10), .purple.opacity(0.035), .clear],
-                                center: .center, startRadius: 0, endRadius: 175))
-                            .frame(width: w * 0.90, height: h * 0.90)
-                            .position(x: w * 0.53, y: h * 0.48)
+                                colors: [lucioViolet.opacity(0.15), .black.opacity(0.02), .clear],
+                                center: .center, startRadius: 0, endRadius: 180))
+                            .frame(width: w * 0.85, height: h * 0.83)
+                            .position(x: w * 0.50, y: h * 0.48)
+                            .allowsHitTesting(false)
 
-                        lucioBeam(from: CGPoint(x: w * 0.30, y: h * 0.19),
-                                  to: CGPoint(x: w * 0.52, y: h * 0.23),
-                                  active: activeTargets.contains(.head))
-                        lucioBeam(from: CGPoint(x: w * 0.70, y: h * 0.19),
-                                  to: CGPoint(x: w * 0.52, y: h * 0.31),
-                                  active: activeTargets.contains(.neck))
-                        lucioBeam(from: CGPoint(x: w * 0.30, y: h * 0.49),
-                                  to: CGPoint(x: w * 0.52, y: h * 0.45),
-                                  active: activeTargets.contains(.chest))
-                        lucioBeam(from: CGPoint(x: w * 0.70, y: h * 0.64),
-                                  to: CGPoint(x: w * 0.59, y: h * 0.66),
-                                  active: activeTargets.contains(.drag))
-                        lucioBeam(from: CGPoint(x: w * 0.34, y: h * 0.82),
-                                  to: CGPoint(x: w * 0.48, y: h * 0.72),
-                                  active: activeTargets.contains(.magic))
+                        LucioRotatableCharacter()
+                            .frame(width: w * 0.62, height: h * 0.69)
+                            .position(x: w * 0.50, y: h * 0.48)
+                            .shadow(color: lucioViolet.opacity(0.55), radius: 12)
+                            .accessibilityLabel("Modelo 3D giratorio de Lucio Cheats")
+                            .accessibilityHint("Arrastra el personaje para girarlo a los lados")
 
-                        Ellipse()
-                            .stroke(lucioViolet.opacity(0.95), lineWidth: 2.3)
-                            .frame(width: w * 0.74, height: 29)
-                            .shadow(color: lucioViolet, radius: 12)
-                            .position(x: w * 0.50, y: h * 0.91)
+                        lucioBeam(
+                            from: CGPoint(x: w - buttonWidth - 8, y: headY),
+                            to: CGPoint(x: w * 0.49, y: h * 0.28),
+                            active: activeTargets.contains(.head)
+                        )
+                        lucioBeam(
+                            from: CGPoint(x: buttonWidth + 8, y: neckY),
+                            to: CGPoint(x: w * 0.49, y: h * 0.38),
+                            active: activeTargets.contains(.neck)
+                        )
+                        lucioBeam(
+                            from: CGPoint(x: w - buttonWidth - 8, y: chestY),
+                            to: CGPoint(x: w * 0.51, y: h * 0.50),
+                            active: activeTargets.contains(.chest)
+                        )
 
-                        Image("DRTTurn\(characterFacingFrame)")
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .frame(width: w * 0.77, height: h * 0.90)
-                            .contentShape(Rectangle())
-                            .position(x: w * 0.52, y: h * 0.48)
-                            .shadow(color: lucioViolet.opacity(0.60), radius: 8)
-                            .gesture(
-                                DragGesture(minimumDistance: 8)
-                                    .onChanged { value in
-                                        let steps = Int((value.translation.width / 26).rounded(.towardZero))
-                                        let next = (characterDragStartFrame + steps) % 8
-                                        characterFacingFrame = next < 0 ? next + 8 : next
-                                    }
-                                    .onEnded { _ in
-                                        characterDragStartFrame = characterFacingFrame
-                                    }
-                            )
-                            .accessibilityLabel("Personaje giratorio")
-                            .accessibilityHint("Desliza hacia los lados para girar al personaje")
+                        lucioTargetButton(.head, width: buttonWidth)
+                            .position(x: w - buttonWidth / 2 - 6, y: headY)
+                        lucioTargetButton(.neck, width: buttonWidth)
+                            .position(x: buttonWidth / 2 + 6, y: neckY)
+                        lucioTargetButton(.chest, width: buttonWidth)
+                            .position(x: w - buttonWidth / 2 - 6, y: chestY)
 
-                        lucioTargetButton(.head, width: w * 0.33)
-                            .position(x: w * 0.19, y: h * 0.19)
-                        lucioTargetButton(.neck, width: w * 0.33)
-                            .position(x: w * 0.81, y: h * 0.19)
-                        lucioTargetButton(.chest, width: w * 0.33)
-                            .position(x: w * 0.19, y: h * 0.49)
-                        lucioTargetButton(.drag, width: w * 0.33)
-                            .position(x: w * 0.81, y: h * 0.64)
-                        lucioTargetButton(.magic, width: w * 0.40)
-                            .position(x: w * 0.22, y: h * 0.82)
+                        HStack(spacing: 12) {
+                            lucioTargetButton(.magic, width: (w - 35) / 2)
+                            lucioTargetButton(.drag, width: (w - 35) / 2)
+                        }
+                        .position(x: w / 2, y: h * 0.87)
                     }
+                    .frame(width: w, height: h)
                 }
-                .frame(height: 342)
+                .frame(height: 460)
             }
+            .padding(.bottom, 10)
         }
     }
 
@@ -1191,35 +1302,35 @@ private struct DRTExternalPanel: View {
     private func lucioTargetButton(_ target: Target, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
         return Button { togglePatch(target) } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 8) {
                 Image(systemName: target == .magic ? "bolt.fill" :
                         (target == .head ? "scope" :
-                         (target == .neck ? "person.crop.circle" :
+                         (target == .neck ? "scope" :
                           (target == .chest ? "shield.fill" : "hand.draw.fill"))))
-                    .font(.system(size: 13, weight: .black))
-                    .foregroundStyle(active ? .green : lucioViolet)
-                Text(target == .magic ? "Balas Mágicas" : target.rawValue.capitalized)
-                    .font(.system(size: 11, weight: .black))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+                    .font(.system(size: 17, weight: .black))
+                    .foregroundStyle(active ? .green : .white)
+                    .frame(width: 24)
+                Text(target == .magic ? "BALAS MÁGICAS" : target.rawValue.uppercased())
+                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
-                Image(systemName: active ? "checkmark.circle.fill" : "chevron.right")
-                    .font(.system(size: 10, weight: .black))
-                    .foregroundStyle(active ? .green : lucioViolet)
+                Circle()
+                    .fill(active ? .green : .white.opacity(0.55))
+                    .frame(width: 7, height: 7)
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 7)
-            .frame(width: width, height: 35)
+            .padding(.horizontal, 10)
+            .frame(width: width, height: 58)
             .background {
-                Capsule().fill(LinearGradient(
-                    colors: [.black,
-                             Color(red: 0.018, green: 0.004, blue: 0.029),
-                             .black],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(LinearGradient(colors: [
+                        .black, Color(red: 0.065, green: 0.012, blue: 0.105), .black
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
             }
-            .overlay(Capsule().stroke(lucioViolet,
-                                      lineWidth: active ? 2.2 : 1.9))
-            .shadow(color: lucioViolet.opacity(0.98), radius: 14)
+            .overlay(RoundedRectangle(cornerRadius: 16)
+                .stroke(active ? .green : lucioViolet, lineWidth: active ? 2.3 : 1.8))
+            .shadow(color: (active ? Color.green : lucioViolet).opacity(0.88), radius: 12)
         }
         .buttonStyle(.plain)
         .disabled(patchBusy)
@@ -1229,52 +1340,67 @@ private struct DRTExternalPanel: View {
     private var weaponsSection: some View {
         let all = DRTHologramChoice.allCases
         let choice = all[min(max(weaponIndex, 0), all.count - 1)]
+        let active = activeHologram == choice
         return lucioCard {
-            VStack(spacing: 4) {
-                lucioSectionTitle("ARMAS", subtitle: "El diseño del holograma que seleccionás",
+            VStack(spacing: 10) {
+                lucioSectionTitle("ARMAS", subtitle: "Fotos de los tres efectos",
                                   symbol: "scope")
-                HStack(spacing: 2) {
+                HStack(spacing: 7) {
                     Button {
                         weaponIndex = (weaponIndex + all.count - 1) % all.count
                     } label: {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 18, weight: .heavy))
-                            .frame(width: 38, height: 85)
+                            .font(.system(size: 23, weight: .black))
+                            .frame(width: 39, height: 46)
+                            .foregroundStyle(.black)
+                            .background(lucioViolet, in: Circle())
                     }
                     .accessibilityLabel("Arma anterior")
 
-                    VStack(spacing: 3) {
-                        Button {
-                            toggleLucioSlot(choice.slot, title: choice.rawValue)
-                        } label: {
-                            lucioWeaponPreview(choice)
-                                .frame(height: 138)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(patchBusy)
-                        Text(choice.rawValue)
-                            .font(.system(size: 11, weight: .black))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text(activeHologram == choice ? "HOLOGRAMA ACTIVO · TOCA PARA DESACTIVAR" : "TOCA LA IMAGEN PARA ACTIVAR")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(activeHologram == choice ? .green : lucioViolet)
-                    }
-                    .frame(maxWidth: .infinity)
+                    lucioWeaponPreview(choice)
+                        .frame(height: 166)
+                        .frame(maxWidth: .infinity)
+                        .overlay(RoundedRectangle(cornerRadius: 14)
+                            .stroke(lucioViolet, lineWidth: 1.8))
+                        .shadow(color: lucioViolet.opacity(0.85), radius: 14)
+
                     Button {
                         weaponIndex = (weaponIndex + 1) % all.count
                     } label: {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 18, weight: .heavy))
-                            .frame(width: 38, height: 85)
+                            .font(.system(size: 23, weight: .black))
+                            .frame(width: 39, height: 46)
+                            .foregroundStyle(.black)
+                            .background(lucioViolet, in: Circle())
                     }
                     .accessibilityLabel("Arma siguiente")
                 }
+                .padding(.horizontal, 9)
+
+                Text(choice.rawValue)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.vertical, 2)
+
+                Button {
+                    toggleLucioSlot(choice.slot, title: choice.rawValue)
+                } label: {
+                    Label(active ? "DESACTIVAR EFECTO" : "SELECCIONAR EFECTO",
+                          systemImage: active ? "checkmark.circle.fill" : "sparkles")
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 45)
+                        .background(Color(red: 0.10, green: 0.01, blue: 0.16),
+                                    in: Capsule())
+                        .overlay(Capsule().stroke(lucioViolet.opacity(0.75), lineWidth: 1.3))
+                }
                 .buttonStyle(.plain)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 8)
-                .padding(.bottom, 10)
+                .disabled(patchBusy)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 15)
             }
         }
     }
@@ -1362,7 +1488,7 @@ private struct DRTExternalPanel: View {
                     .multilineTextAlignment(.center)
                 HStack(spacing: 4) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "power")
-                    Text(selected ? "ACTIVADO" : "ACTIVAR")
+                    Text(selected ? "ACTIVO" : "ELEGIR")
                 }
                 .font(.system(size: 10, weight: .heavy))
                 .foregroundStyle(selected ? .green : tint)
@@ -1922,7 +2048,7 @@ private enum DRTHologramChoice: String, CaseIterable {
 private struct DRTHologramWeaponsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("xterminio.avatar.backdrop") private var selectedBackdrop = "original"
+    @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = "starfield"
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeHologram: DRTHologramChoice?
     @State private var isWorking = false
@@ -1934,7 +2060,7 @@ private struct DRTHologramWeaponsSheet: View {
             ZStack {
                 Group {
                     if selectedBackdrop == "starfield" {
-                        DRTLoopingBackdropView(videoName: "DRTLucioStarfield",
+                        DRTLoopingBackdropView(videoName: "DRTBackdropEstrellas",
                                                isPlaying: scenePhase == .active)
                             
                     } else {
