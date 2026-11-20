@@ -702,6 +702,8 @@ private struct DRTExternalPanel: View {
     @State private var showingLogs = false
     @State private var showingCompass = false
     @State private var showingLegacyTools = false
+    @State private var characterFacingFrame = 0
+    @State private var characterDragStartFrame = 0
     @State private var activeHologram: DRTHologramChoice?
     @State private var activeSky: DRTSkyChoice?
     @State private var weaponIndex = 0
@@ -1103,10 +1105,27 @@ private struct DRTExternalPanel: View {
                             .shadow(color: lucioViolet, radius: 12)
                             .position(x: w * 0.50, y: h * 0.91)
 
-                        DRTOriginalCharacterCutout()
+                        Image("DRTTurn\(characterFacingFrame)")
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFit()
                             .frame(width: w * 0.77, height: h * 0.90)
+                            .contentShape(Rectangle())
                             .position(x: w * 0.52, y: h * 0.48)
                             .shadow(color: lucioViolet.opacity(0.60), radius: 8)
+                            .gesture(
+                                DragGesture(minimumDistance: 8)
+                                    .onChanged { value in
+                                        let steps = Int((value.translation.width / 26).rounded(.towardZero))
+                                        let next = (characterDragStartFrame + steps) % 8
+                                        characterFacingFrame = next < 0 ? next + 8 : next
+                                    }
+                                    .onEnded { _ in
+                                        characterDragStartFrame = characterFacingFrame
+                                    }
+                            )
+                            .accessibilityLabel("Personaje giratorio")
+                            .accessibilityHint("Desliza hacia los lados para girar al personaje")
 
                         lucioTargetButton(.head, width: w * 0.33)
                             .position(x: w * 0.19, y: h * 0.19)
