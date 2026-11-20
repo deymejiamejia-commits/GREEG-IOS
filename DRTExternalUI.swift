@@ -47,7 +47,7 @@ private struct DRTElectricSurface: View {
                         .clipped()
                 }
             }
-            .hueRotation(.degrees(110))
+            .hueRotation(.degrees(275))
             .saturation(material == .gold ? 1.47 : 1.58)
             .contrast(material == .gold ? 1.25 : 1.32)
             .opacity(charged ? 1 : 0.91)
@@ -938,7 +938,7 @@ private struct DRTExternalPanel: View {
             VStack(spacing: 0) {
                 Image(systemName: "crown.fill")
                     .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(Color(red: 0.79, green: 1.0, blue: 0.76))
+                    .foregroundStyle(Color(red: 0.92, green: 0.76, blue: 1.0))
                     .shadow(color: lucioViolet, radius: 12)
                 Text("LUCIO")
                     .font(.system(size: 28, weight: .black, design: .serif))
@@ -1273,11 +1273,11 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
-        case .pabloEscobar: return Color(red: 0.16, green: 1.0, blue: 0.35)
-        case .elMencho: return Color(red: 0.52, green: 1.0, blue: 0.24)
-        case .neblusa: return Color(red: 0.20, green: 1, blue: 0.48)
+        case .pabloEscobar: return Color(red: 0.69, green: 0.24, blue: 1.0)
+        case .elMencho: return Color(red: 0.82, green: 0.31, blue: 1.0)
+        case .neblusa: return Color(red: 0.71, green: 0.23, blue: 1.0)
         case .cuadros: return .white
-        case .tocino: return Color(red: 0.76, green: 1.0, blue: 0.42)
+        case .tocino: return Color(red: 0.94, green: 0.44, blue: 1.0)
         }
     }
 
