@@ -366,6 +366,15 @@ struct CompassEntryGate: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .overlay(alignment: .topTrailing) {
+            Image("LucioCompassLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 55, height: 55)
+                .padding(.top, 5)
+                .padding(.trailing, 9)
+                .accessibilityLabel("Logo Brújula")
+        }
         .preferredColorScheme(.dark)
         .onAppear { location.start() }
         .onDisappear { location.stop() }

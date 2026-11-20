@@ -378,6 +378,7 @@ struct DRTExternalRootView: View {
     @State private var authorizedKey: String?
     @State private var restoring = true
     @State private var compassUnlocked = false
+    @State private var showingBrandSplash = true
     var body: some View {
         Group {
             if !compassUnlocked {
@@ -402,6 +403,33 @@ struct DRTExternalRootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .overlay {
+            if showingBrandSplash {
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    VStack(spacing: 14) {
+                        Image("LucioCompassLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 240, height: 240)
+                            .accessibilityLabel("Logo Brújula")
+                        Text("LUCIO CHEATS")
+                            .font(.system(size: 25, weight: .black, design: .rounded))
+                            .tracking(2.0)
+                            .foregroundStyle(.white)
+                        Text("Tu mejor opción")
+                            .foregroundStyle(Color(red: 0.76, green: 0.32, blue: 1.0))
+                    }
+                }
+                .transition(.opacity)
+            }
+        }
+        .task {
+            try? await Task.sleep(nanoseconds: 1_250_000_000)
+            withAnimation(.easeOut(duration: 0.3)) {
+                showingBrandSplash = false
+            }
+        }
         .task { await restore() }
         .onChange(of: authorizedKey) { newKey in
             if newKey != nil { onAuthorized() }
@@ -464,6 +492,15 @@ private struct DRTExternalLogin: View {
                     .resizable().interpolation(.high).scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped().ignoresSafeArea()
+                    .overlay(alignment: .topTrailing) {
+                        Image("LucioCompassLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 69, height: 69)
+                            .padding(.top, max(68, geo.safeAreaInsets.top + 14))
+                            .padding(.trailing, 17)
+                            .accessibilityLabel("Logo Brújula")
+                    }
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
@@ -944,9 +981,10 @@ private struct DRTExternalPanel: View {
 
             Spacer(minLength: 0)
             VStack(spacing: 0) {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(Color(red: 0.92, green: 0.76, blue: 1.0))
+                Image("LucioCompassLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 33, height: 33)
                     .shadow(color: lucioViolet, radius: 12)
                 Text("LUCIO")
                     .font(.system(size: 28, weight: .black, design: .serif))
@@ -2405,7 +2443,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X-TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en LUCIO CHEATS y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 
