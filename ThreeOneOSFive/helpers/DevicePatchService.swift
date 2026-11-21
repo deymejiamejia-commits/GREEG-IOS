@@ -32,6 +32,25 @@ enum DevicePatchService {
         }
     }
 
+    /// Reconciliación solo de metadatos cuando ya se recuperó exactamente
+    /// la copia original. Nunca fuerza una restauración incompatible.
+    static func acknowledgeAlreadyRestored(
+        receipt: PatchTransactionReceipt
+    ) throws -> Bool {
+        let bundleIDs = try PatchTransaction.requiredBundleIdentifiers(for: receipt)
+        return try withResolvedContainers(bundleIDs: bundleIDs) { roots in
+            try PatchTransaction.acknowledgeAlreadyRestored(
+                receipt: receipt,
+                containerResolver: { bundleID in
+                    guard let root = roots[bundleID] else {
+                        throw PatchPackageError.targetAppUnavailable(bundleID)
+                    }
+                    return root
+                }
+            )
+        }
+    }
+
     static func restore(
         receipt: PatchTransactionReceipt,
         allowChangedTargets: Bool = false
