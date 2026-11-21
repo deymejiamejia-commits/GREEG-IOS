@@ -147,7 +147,14 @@ enum DRTBundledPatchService {
             else { throw DRTBundledPatchError.unexpectedContents }
             let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
             guard inspection.changedTargets.isEmpty else {
-                // No sobrescribir cambios posteriores de la app objetivo.
+                // Si el juego YA recuperó el respaldo original, solo cerramos
+                // el diario. No escribimos ni reactivamos nada automáticamente.
+                // El usuario podrá seleccionar de nuevo el efecto si desea.
+                if try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) {
+                    return false
+                }
+                // Si el archivo no coincide con el parche NI con el respaldo,
+                // bloquear para no sobrescribir una versión distinta.
                 throw DRTBundledPatchError.changedTarget
             }
             try DevicePatchService.restore(receipt: receipt)
