@@ -1,0 +1,88 @@
+name: Compilar IPA 3105 sin firmar
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    name: Compilar y verificar IPA
+    runs-on: macos-latest
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Verificar proyecto de Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d ThreeOneOSFive.xcodeproj
+          xcodebuild -list -project ThreeOneOSFive.xcodeproj
+
+      - name: Compilar para iPhone sin firmar
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -scheme 3105 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Crear IPA con Payload en la raiz
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/3105.app"
+          test -d "$APP_PATH"
+          test -s "$APP_PATH/Info.plist"
+          mkdir -p "$RUNNER_TEMP/IPA/Payload" dist
+          /usr/bin/ditto "$APP_PATH" "$RUNNER_TEMP/IPA/Payload/3105.app"
+          (
+            cd "$RUNNER_TEMP/IPA"
+            /usr/bin/ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/dist/LUCIO-CHEATS-3105.ipa"
+          )
+
+      - name: Validar integridad y estructura de IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/unzip -tq dist/LUCIO-CHEATS-3105.ipa
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import plistlib
+          import hashlib
+          ipa = Path("dist/LUCIO-CHEATS-3105.ipa")
+          assert ipa.stat().st_size > 0, "La IPA esta vacia"
+          with ZipFile(ipa) as z:
+              bad = z.testzip()
+              assert bad is None, f"Archivo ZIP corrupto: {bad}"
+              names = set(z.namelist())
+              plist_path = "Payload/3105.app/Info.plist"
+              assert plist_path in names, f"Falta {plist_path}"
+              info = plistlib.loads(z.read(plist_path))
+              exe = info.get("CFBundleExecutable", "3105")
+              assert "Payload/3105.app/" + exe in names, f"Falta el ejecutable: {exe}"
+              assert not any(n.startswith("../") or n.startswith("/") for n in names), "Rutas invalidas"
+              print("IPA_VALIDADA: ", ipa.name)
+              print("Bundle ID: ", info.get("CFBundleIdentifier"))
+              print("Tamano: ", ipa.stat().st_size, "bytes")
+              print("SHA256: ", hashlib.sha256(ipa.read_bytes()).hexdigest())
+          PY
+
+      - name: Publicar IPA en Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LUCIO-CHEATS-3105-IPA
+          path: dist/*.ipa
+          if-no-files-found: error
+          compression-level: 0
