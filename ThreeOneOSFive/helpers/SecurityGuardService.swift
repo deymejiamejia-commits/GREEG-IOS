@@ -48,8 +48,9 @@ class SecurityGuardService {
                             // ¡Garena actualizó o modificó el archivo! El hash no coincide.
                             print("¡Alerta! El hash local no coincide. Garena actualizó el juego.")
                             
-                            // Opcional: Mandar POST automático a Render para apagar el sistema globalmente
-                            self.triggerRemoteKillswitch()
+                            // No realizar acciones administrativas desde la IPA.
+                            // Registrar el incidente en el servidor mediante un endpoint
+                            // autenticado para clientes, sin claves maestras embebidas.
                             
                             completion(false, "Free Fire se ha actualizado. Parches bloqueados automáticamente.")
                             return
@@ -66,18 +67,6 @@ class SecurityGuardService {
         }.resume()
     }
     
-    // Petición automática POST para poner DRT_PATCHES_ENABLED en false en el servidor
-    private func triggerRemoteKillswitch() {
-        guard let url = URL(string: "https://drt-telegram-bot.onrender.com/api/admin/set-status") else { return }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        // Aquí puedes enviar tu ADMIN_TOKEN para autorizar el cambio automático en el servidor
-        request.setValue("9218314103:AAF0uUl_7DMLPTdT4_222f-0HYHmqw6JwS4", forHTTPHeaderField: "x-killswitch-secret")
-        
-        let body: [String: Any] = ["disable": true]
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [])
-        
-        URLSession.shared.dataTask(with: request).resume()
-    }
+    // La revocación global es una decisión del backend. No colocar tokens
+    // administrativos dentro del ejecutable ni del código fuente.
 }
