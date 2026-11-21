@@ -1,36 +1,39 @@
-# Cliente de recursos privados — brújula 3105
+# Protección de paquetes privados en 3105
 
-Se incorporó `DRTRemoteProtectedResources.fetch(assetID:license:deviceID:appID:)`
-en `ThreeOneOSFive/DRTBundledPatchService.swift`. El código compila en 3105; 3106 necesita compilación en macOS.
+## Estado del código
 
-## Estado: preparado, NO activado en producción
+- Hologramas: Morado, Celeste, Cuadros, Neblusa, Tocino y Pablo Escobar.
+- Aimbots/controles: Head, Neck, Chest, Balas Mágicas y Drag.
+- Cielos: Mia Khalifa, Scarface y Cartas.
+- Todos estos paquetes se solicitan por `DRTRemoteProtectedResources.fetch` y pasan por validación de licencia, firma Ed25519 y SHA-256.
+- Los recursos binarios heredados de estas funciones, incluidas las vistas previas de hologramas/cielos, se retiraron de los Assets de la rama actual.
+- La clave AES original y el cargador `bundledPackage` fueron retirados del código actual, junto con la exportación offline de los paquetes protegidos.
+- La restauración de un parche activo se permite sin descargar otro paquete.
 
-Hasta desplegar la API, NO retirar los recursos antiguos ni activar rutas remotas.
-El cliente aún no sustituye automáticamente el cargador `DRTBundledPatchService`.
-Se dejó así intencionalmente para no romper el inicio de sesión ni el panel.
+## Configuración
 
-## Configurar en Info.plist cuando la API esté desplegada
+Las tres opciones públicas de `Info.plist` ya están configuradas:
+`BRUJULA_SECURE_ASSETS_BASE_URL`, `BRUJULA_SECURE_ASSETS_HOST`,
+`BRUJULA_SECURE_ASSETS_PUBLIC_KEY_B64`. No introducir las claves secretas de Render en el repositorio.
 
-Agregar tres claves sin secretos:
+En el servidor Render debe cargarse `ASSET_CATALOG_JSON` con las **23 entradas por app**.
+Subir antes al bucket privado los 11 recursos adicionales del ZIP
+`recursos_aimbots_y_cielos.zip` dentro de `ARCHIVOS_PARA_SUBIR/`.
+Los 12 anteriores ya se comprobaron en Supabase. Las 23 rutas deben existir
+antes de considerar lista la nueva versión.
 
-- `BRUJULA_SECURE_ASSETS_BASE_URL`: HTTPS del nuevo servicio Render de recursos privados (sin barra final), por ejemplo `https://MI-SERVICIO.onrender.com`.
-- `BRUJULA_SECURE_ASSETS_HOST`: hostname EXACTO de Supabase (por ejemplo `abc.supabase.co`).
-- `BRUJULA_SECURE_ASSETS_PUBLIC_KEY_B64`: clave **pública** Ed25519 de 32 bytes codificados en Base64.
+El despliegue del backend y la prueba `/health` solo prueban arranque. Se deben
+hacer pruebas reales con licencias válidas y revocadas, un archivo con hash
+incorrecto y activación/restauración en iPhone para verificar el sistema.
 
-Estos datos no son secretos. Jamás incluir `ASSET_SIGNING_SEED_B64`,
-`ASSET_SESSION_SECRET_B64` o `SUPABASE_SERVICE_ROLE_KEY` en la app.
+En 3105 los recursos de cielos están autorizados por el motor remoto, aunque el menú público actual sigue centrado en controles y hologramas.
 
-## Migración segura por etapas
+## Advertencias
 
-1. Desplegar el microservicio `secure_assets_api.py` del repo privado DRT-IOS-KEYS.
-2. Configurar el mismo servidor de licencias que usa actualmente esta IPA, preservando el formato `key`/`device_id`/`app_id`.
-3. Crear bucket Supabase privado y subir los archivos autorizados de hologramas e imágenes. No usar bucket público.
-4. Generar hashes SHA-256 y declarar IDs de recursos por aplicación en `ASSET_CATALOG_JSON`, sin nombres/rutas dentro de Swift.
-5. Conectar la carga real de imágenes/paquetes al método `fetch`. Configurar la misma identidad de instalación utilizada en el login.
-6. Probar licencias válidas, caducadas, revocadas, reuso entre apps, archivos alterados y red desconectada.
-7. SOLO después retirar las copias antiguas `NSDataAsset`, el `vaultKey` embebido, exportaciones locales sensibles y los textos de rutas antiguas. Sin este paso, la IPA antigua se puede extraer como antes.
-8. Recompilar, firmar e instalar el nuevo binario; no puede revocarse lo que ya se distribuyó.
-
-**No confundir seguridad de contenido con autenticación de app:** una clave de licencia y un `app_id` enviado por el cliente se pueden falsificar si falta un sistema de atestación confiable. Verificar la compatibilidad de App Attest con el certificado/perfil real antes de exigirlo.
-
-La UI Swift/SceneKit seguirá incluida en la IPA. Una persona con el ejecutable y los recursos descargados puede estudiar sus componentes. No existe un anticrack del 100 %.
+No hay anticrack absoluto: los binarios de iOS son analizables y los recursos
+ya descargados/escritos pueden recuperarse en dispositivos comprometidos.
+Las claves y archivos antiguos continúan en versiones anteriores de Git y
+en IPAs ya distribuidas. Para protección de identidad de app contra copias,
+se requiere firma legítima y atestación compatible (por ejemplo App Attest).
+La autenticación solo por `device_id` y `app_id` suministrados por el cliente
+no confirma que el cliente sea una IPA original.
