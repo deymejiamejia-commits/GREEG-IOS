@@ -12,6 +12,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case chest = "CHEST"
     case magic = "MAGIC"
     case drag = "DRAG"
+    case neckAntenna = "NECK_ANTENA"
+    case chestAntenna = "BODY_ANTENA"
+    case dragAntenna = "DRAG_ANTENA"
     case pablo = "PABLO"
     case mencho = "MENCHO"
     case neblusa = "NEBLUSA"
@@ -54,6 +57,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var assetName: String {
         if hasUpdatedPackage, let updatedAssetName { return updatedAssetName }
         switch self {
+        case .neckAntenna: return "DRTAntennaNeck"
+        case .chestAntenna: return "DRTAntennaBody"
+        case .dragAntenna: return "DRTAntennaDrag"
         case .mia, .scarface, .cartas: return "CieloMod\(rawValue.capitalized)"
         case .morado, .celeste: return "DRTLocal\(rawValue.capitalized)"
         default: return "DRTVault\(rawValue.capitalized)"
@@ -62,7 +68,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
 
     var group: DRTBundledPatchGroup {
         switch self {
-        case .head, .neck, .chest, .magic, .drag: return .avatar
+        case .head, .neck, .chest, .magic, .drag, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste: return .hologram
         case .mia, .scarface, .cartas: return .sky
         }
@@ -82,6 +88,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .head: return UUID(uuidString: "999A6A8D-CDC9-4261-87BB-8D8BC98B5B8D")!
         case .neck: return UUID(uuidString: "9E4CE8DB-9373-45CA-8943-3D68F6E7CBD5")!
         case .chest: return UUID(uuidString: "98CBA4C2-0F07-4009-ADC4-94A86B8E2F48")!
+        case .neckAntenna: return UUID(uuidString: "5884D38A-0F4C-469A-9ABF-4B17CE4D54F4")!
+        case .chestAntenna: return UUID(uuidString: "514F4AF1-48DC-4C69-B2C3-0B894F94FDEE")!
+        case .dragAntenna: return UUID(uuidString: "28E4623E-4A50-410C-9C7A-5E7DD7395B1E")!
         case .magic: return UUID(uuidString: "BFEA6C04-015F-4800-B692-74017F8B17D0")!
         case .drag: return UUID(uuidString: "0B96A6A5-407C-4C34-88AC-B21ED9CB22CE")!
         case .pablo: return UUID(uuidString: "19BE4484-7071-4C75-BD13-3E77D2D50006")!
@@ -111,6 +120,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .head: return "00da0c6314c914b94f870ec99731776c6283bebb0beb0c47ec37fddeb4ed7204"
         case .neck: return "e2527dfceb2ac7e5edfdce1d0e27bece7961555d2a7f4d578d10d26caf68087c"
         case .chest: return "649fb189846e4a47e35c52ac96dec12e8c0649a710c9e582c5db936a1530f160"
+        case .neckAntenna: return "30b9b9db158da86639f931c22482a42ef00a8cc964dc31ce775ca15397e107eb"
+        case .chestAntenna: return "c9c51e882694587c9aafca543bdd9563693194275ae6ca06a72615adf9e459ff"
+        case .dragAntenna: return "81d0e139abbe8df427741d5b1c7d603f558b21663fa8ea8ee0d77538c93b67e3"
         case .magic: return "2d2fdde8465ceb483bba14ac1bfcfcbbaaf173eb87611d68546c2a1e24b78cc0"
         case .drag: return "955e32d69131bd727a87412ed2f1521dfd9fffbf18d84e705f509fed2650ad1d"
         case .pablo: return "89ea297e3556fcbf37e170472a0fd839113de19f3a615d2acfeee8efd7ac62ed"
@@ -155,7 +167,7 @@ enum DRTBundledPatchService {
             (group == nil || slot.group == group) && !installedIDs.contains(slot.packageID) {
             // Permitir que los módulos existentes funcionen aunque aún no
             // se haya incorporado alguno de los dos nuevos datos al catálogo.
-            if (slot == .morado || slot == .celeste),
+            if (slot == .morado || slot == .celeste || slot == .neckAntenna || slot == .chestAntenna || slot == .dragAntenna),
                NSDataAsset(name: slot.assetName) == nil { continue }
             let (data, decoded) = try bundledPackage(slot)
             _ = try PatchProjectLibrary.save(
@@ -284,7 +296,7 @@ enum DRTBundledPatchService {
     ) throws -> (Data, DecodedPatchPackage) {
         let vault = try encryptedVaultData(for: slot)
         let data: Data
-        if slot == .morado || slot == .celeste || slot.hasUpdatedPackage {
+        if slot == .morado || slot == .celeste || slot.hasUpdatedPackage || slot == .neckAntenna || slot == .chestAntenna || slot == .dragAntenna {
             // Ambos archivos .3105 originales se incluyen en NSDataAsset
             // y tienen su propio SHA-256 y packageID. No usan el vault AES.
             data = vault
