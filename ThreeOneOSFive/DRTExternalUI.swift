@@ -591,7 +591,7 @@ private struct DRTExternalLogin: View {
 }
 
 private enum Target: String, Hashable {
-    case head = "HEAD", neck = "NECK", chest = "CHEST"
+    case head = "HEAD", neck = "NECK", chest = "BODY"
     case magic = "MAGIC", drag = "DRAG"
     var iconName: String {
         switch self {
@@ -2171,7 +2171,7 @@ private struct DRTHologramWeaponsSheet: View {
                                         in: RoundedRectangle(cornerRadius: 15))
                         }
 
-                        Text("HEAD, NECK, CHEST, BALAS MÁGICAS y DRAG están en el panel principal.")
+                        Text("HEAD, NECK, BODY, BALAS MÁGICAS y DRAG están en el panel principal.")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.64))
                             .frame(maxWidth: .infinity)
@@ -2566,7 +2566,7 @@ private struct DRTOfflineWorkshopView: View {
                                 .font(.caption.weight(.black))
                                 .foregroundStyle(violet)
                             Picker("Efecto", selection: $selectedSlotName) {
-                                Section("HEAD / NECK / CHEST") {
+                                Section("HEAD / NECK / BODY") {
                                     ForEach([DRTBundledPatchSlot.head, .neck, .chest, .magic, .drag], id: \.rawValue) { slot in
                                         Text(slot.rawValue).tag(slot.rawValue)
                                     }
