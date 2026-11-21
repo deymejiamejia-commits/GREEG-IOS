@@ -383,3 +383,173 @@ extension DRTBundledPatchService {
         return digest.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }
+
+
+// MARK: - Entrega privada de recursos (protocolo v1)
+// Esta capa no contiene claves maestras. El backend usa una licencia activa
+// para entregar manifests Ed25519 y enlaces breves de Supabase Storage.
+// Fail-closed: nunca cargar un recurso sin firma y SHA-256 validos.
+// IMPORTANTE: no garantiza App Attest y no convierte datos ejecutados
+// en el iPhone en secretos imposibles de extraer.
+enum DRTRemoteProtectedResources {
+    enum ResourceError: LocalizedError {
+        case notConfigured, invalidResponse, notAuthorized, invalidSignature
+        case invalidManifest, insecureURL, integrityMismatch
+
+        var errorDescription: String? {
+            switch self {
+            case .notConfigured: return "Servidor de recursos privados no configurado."
+            case .invalidResponse: return "Respuesta del servidor de recursos incorrecta."
+            case .notAuthorized: return "El servidor no autorizo la descarga."
+            case .invalidSignature: return "Firma del recurso no valida."
+            case .invalidManifest: return "El manifiesto del recurso no coincide."
+            case .insecureURL: return "Direccion de descarga no autorizada."
+            case .integrityMismatch: return "El recurso no supera la verificacion SHA-256."
+            }
+        }
+    }
+
+    private struct Ticket: Decodable {
+        let session: String
+        let expires_at: Int
+    }
+
+    private struct Envelope: Decodable {
+        let payload: String
+        let signature: String
+    }
+
+    private struct Manifest: Decodable {
+        let app_id: String
+        let asset_id: String
+        let sha256: String
+        let url: String
+        let expires_at: Int
+    }
+
+    private static func configuration() throws -> (URL, String, Curve25519.Signing.PublicKey) {
+        guard let base = Bundle.main.object(
+            forInfoDictionaryKey: "BRUJULA_SECURE_ASSETS_BASE_URL"
+        ) as? String,
+            let url = URL(string: base),
+            url.scheme == "https",
+            url.host != nil,
+            url.user == nil,
+            url.password == nil,
+            let trustedHost = Bundle.main.object(
+                forInfoDictionaryKey: "BRUJULA_SECURE_ASSETS_HOST"
+            ) as? String,
+            !trustedHost.isEmpty,
+            let publicKeyString = Bundle.main.object(
+                forInfoDictionaryKey: "BRUJULA_SECURE_ASSETS_PUBLIC_KEY_B64"
+            ) as? String,
+            let publicKeyData = Data(base64Encoded: publicKeyString),
+            let publicKey = try? Curve25519.Signing.PublicKey(
+                rawRepresentation: publicKeyData
+            ) else {
+            throw ResourceError.notConfigured
+        }
+        return (url, trustedHost.lowercased(), publicKey)
+    }
+
+    private static func post<T: Decodable>(
+        _ route: String, to base: URL, json: [String: String],
+        using session: URLSession
+    ) async throws -> T {
+        let endpoint = base.appendingPathComponent(route)
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 18
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        request.httpBody = try JSONSerialization.data(withJSONObject: json)
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse,
+              http.url?.scheme == "https",
+              http.url?.host == base.host else {
+            throw ResourceError.insecureURL
+        }
+        guard http.statusCode == 200 else {
+            throw ResourceError.notAuthorized
+        }
+        guard data.count < 32768,
+              let decoded = try? JSONDecoder().decode(T.self, from: data)
+        else {
+            throw ResourceError.invalidResponse
+        }
+        return decoded
+    }
+
+    /// Descarga y verifica un recurso autorizado. No guarda URLs ni tokens.
+    /// Se debe invocar con la MISMA identidad usada en el login.
+    static func fetch(
+        assetID: String,
+        license: String,
+        deviceID: String,
+        appID: String
+    ) async throws -> Data {
+        let (base, expectedHost, publicKey) = try configuration()
+        guard appID == "3105" || appID == "3106",
+              !license.isEmpty,
+              !deviceID.isEmpty else {
+            throw ResourceError.notAuthorized
+        }
+
+        let config = URLSessionConfiguration.ephemeral
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.urlCache = nil
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+
+        let ticket: Ticket = try await post(
+            "v1/session", to: base,
+            json: ["app_id": appID, "key": license, "device_id": deviceID],
+            using: session
+        )
+        guard ticket.expires_at > Int(Date().timeIntervalSince1970) else {
+            throw ResourceError.notAuthorized
+        }
+
+        let envelope: Envelope = try await post(
+            "v1/assets", to: base,
+            json: ["session": ticket.session, "asset_id": assetID],
+            using: session
+        )
+        guard let payload = Data(base64Encoded: envelope.payload),
+              let signature = Data(base64Encoded: envelope.signature),
+              publicKey.isValidSignature(signature, for: payload)
+        else {
+            throw ResourceError.invalidSignature
+        }
+        guard let manifest = try? JSONDecoder().decode(
+            Manifest.self, from: payload
+        ),
+              manifest.app_id == appID,
+              manifest.asset_id == assetID,
+              manifest.expires_at > Int(Date().timeIntervalSince1970),
+              manifest.expires_at <= ticket.expires_at,
+              let resourceURL = URL(string: manifest.url),
+              resourceURL.scheme == "https",
+              resourceURL.host?.lowercased() == expectedHost,
+              resourceURL.user == nil,
+              resourceURL.password == nil else {
+            throw ResourceError.invalidManifest
+        }
+
+        let (data, response) = try await session.data(from: resourceURL)
+        guard let http = response as? HTTPURLResponse,
+              http.statusCode == 200,
+              http.url?.scheme == "https",
+              http.url?.host?.lowercased() == expectedHost,
+              data.count <= 256 * 1024 * 1024 else {
+            throw ResourceError.insecureURL
+        }
+        let actualHash = SHA256.hash(data: data)
+            .map { String(format: "%02x", $0) }.joined()
+        guard actualHash == manifest.sha256.lowercased() else {
+            throw ResourceError.integrityMismatch
+        }
+        return data
+    }
+}
