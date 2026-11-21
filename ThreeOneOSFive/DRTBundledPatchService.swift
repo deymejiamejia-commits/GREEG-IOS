@@ -376,8 +376,9 @@ enum DRTOfflinePreparationError: LocalizedError {
 }
 
 extension DRTBundledPatchService {
-    /// No busca ni escribe en contenedores ajenos. El resultado queda en Documents
-    /// y solo sale de la app cuando el usuario lo exporta mediante el selector iOS.
+    /// No busca ni escribe en contenedores ajenos. Las copias se preparan
+    /// en el directorio temporal privado, no en Documents ni en Archivos.
+    /// Solo se exportan cuando el usuario pulsa Guardar de forma explícita.
     static func prepareOfflineExport(
         for slot: DRTBundledPatchSlot,
         importing source: URL
@@ -404,14 +405,10 @@ extension DRTBundledPatchService {
             throw DRTOfflinePreparationError.emptyReplacement
         }
 
-        guard let documents = FileManager.default.urls(
-            for: .documentDirectory, in: .userDomainMask
-        ).first else {
-            throw DRTOfflinePreparationError.documentsUnavailable
-        }
-
-        let root = documents
-            .appendingPathComponent("XTerminioOffline", isDirectory: true)
+        // El sistema puede limpiar estas copias temporales. No usar Documents:
+        // eso provoca que los archivos del juego aparezcan en la app Archivos.
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DRTOfflineExport", isDirectory: true)
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         let originalDirectory = root.appendingPathComponent("Original", isDirectory: true)
         let modifiedDirectory = root.appendingPathComponent("Modificado", isDirectory: true)
