@@ -1624,13 +1624,9 @@ private struct DRTExternalPanel: View {
         Task.detached(priority: .userInitiated) {
             do {
                 let enabled: Bool
-                if slot.remoteAssetID != nil {
-                    enabled = try await DRTBundledPatchService.toggleRemote(
-                        slot, license: activeLicense, deviceID: installation, appID: "3105"
-                    )
-                } else {
-                    enabled = try DRTBundledPatchService.toggle(slot)
-                }
+                enabled = try await DRTBundledPatchService.toggleRemote(
+                    slot, license: activeLicense, deviceID: installation, appID: "3105"
+                )
                 await MainActor.run {
                     refreshPatchSelections()
                     patchBusy = false
@@ -1876,9 +1872,13 @@ private struct DRTExternalPanel: View {
         patchBusy = true
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
+        let activeLicense = license
+        let installation = DeviceIdentityStore.identifier()
         Task.detached(priority: .userInitiated) {
             do {
-                let enabled = try DRTBundledPatchService.toggle(slot)
+                let enabled = try await DRTBundledPatchService.toggleRemote(
+                    slot, license: activeLicense, deviceID: installation, appID: "3105"
+                )
                 await MainActor.run {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.74)) {
                         activeTargets = enabled ? [target] : []
@@ -2263,9 +2263,13 @@ private struct DRTHologramWeaponsSheet: View {
         isWorking = true
         patchError = nil
         UISelectionFeedbackGenerator().selectionChanged()
+        let license = AccessKeyStore.load() ?? ""
+        let deviceID = DeviceIdentityStore.identifier()
         Task.detached(priority: .userInitiated) {
             do {
-                let enabled = try DRTBundledPatchService.toggle(slot)
+                let enabled = try await DRTBundledPatchService.toggleRemote(
+                    slot, license: license, deviceID: deviceID, appID: "3105"
+                )
                 await MainActor.run {
                     withAnimation(.easeOut(duration: 0.22)) {
                         activeHologram = enabled
