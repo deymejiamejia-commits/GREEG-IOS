@@ -829,6 +829,7 @@ private struct DRTExternalPanel: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeTargets: Set<Target> = []
+    @State private var antennaMenuTarget: Target?
     @State private var patchBusy = false
     @State private var patchDiagnostic: String?
     @State private var showingHologramWeapons = false
@@ -927,6 +928,30 @@ private struct DRTExternalPanel: View {
             .background(.black)
         }
         .preferredColorScheme(.dark)
+        .confirmationDialog(
+            "SELECCIONAR MODO",
+            isPresented: Binding(
+                get: { antennaMenuTarget != nil },
+                set: { if !$0 { antennaMenuTarget = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("SIN ANTENA") {
+                if let target = antennaMenuTarget {
+                    antennaMenuTarget = nil
+                    togglePatch(target, useAntenna: false)
+                }
+            }
+            Button("CON ANTENA") {
+                if let target = antennaMenuTarget {
+                    antennaMenuTarget = nil
+                    togglePatch(target, useAntenna: true)
+                }
+            }
+            Button("CANCELAR", role: .cancel) { antennaMenuTarget = nil }
+        } message: {
+            Text("Selecciona la versión de \(antennaMenuTarget?.rawValue ?? "la opción"). Solo se activa una por grupo.")
+        }
         .onAppear {
             refreshPatchSelections()
             Task.detached(priority: .utility) {
@@ -1301,7 +1326,7 @@ private struct DRTExternalPanel: View {
 
     private func lucioTargetButton(_ target: Target, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
-        return Button { togglePatch(target) } label: {
+        return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
                 Image(systemName: target == .magic ? "bolt.fill" :
                         (target == .head ? "scope" :
@@ -1601,7 +1626,7 @@ private struct DRTExternalPanel: View {
     private func refreshPatchSelections() {
         let avatar = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
         let hologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
-        if let avatar, let target = Target(rawValue: avatar.rawValue) {
+        if let avatar, let target = visibleTarget(for: avatar) {
             activeTargets = [target]
         } else {
             activeTargets = []
@@ -1772,7 +1797,7 @@ private struct DRTExternalPanel: View {
     private func targetButton(_ target: Target, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
         return Button {
-            togglePatch(target)
+            pressTarget(target)
         } label: {
             HStack(spacing: 7) {
                 Image(target.iconName)
@@ -1822,7 +1847,7 @@ private struct DRTExternalPanel: View {
 
     private func extraModeButton(_ target: Target, symbol: String, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
-        return Button { togglePatch(target) } label: {
+        return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol)
                     .font(.system(size: 19, weight: .heavy))
@@ -1860,9 +1885,39 @@ private struct DRTExternalPanel: View {
         .accessibilityValue(active ? "Activado" : "Desactivado")
     }
 
-    private func togglePatch(_ target: Target) {
-        guard !patchBusy,
-              let slot = DRTBundledPatchSlot(rawValue: target.rawValue) else { return }
+    private func visibleTarget(for slot: DRTBundledPatchSlot) -> Target? {
+        switch slot {
+        case .head: return .head
+        case .neck, .neckAntenna: return .neck
+        case .chest, .chestAntenna: return .chest
+        case .drag, .dragAntenna: return .drag
+        case .magic: return .magic
+        default: return nil
+        }
+    }
+
+    private func pressTarget(_ target: Target) {
+        guard !patchBusy else { return }
+        if target == .magic {
+            togglePatch(target)
+        } else {
+            antennaMenuTarget = target
+        }
+    }
+
+    private func slotForTarget(_ target: Target, useAntenna: Bool) -> DRTBundledPatchSlot {
+        switch target {
+        case .head: return .head // El archivo Head nuevo es idéntico al anterior.
+        case .neck: return useAntenna ? .neckAntenna : .neck
+        case .chest: return useAntenna ? .chestAntenna : .chest
+        case .drag: return useAntenna ? .dragAntenna : .drag
+        case .magic: return .magic
+        }
+    }
+
+    private func togglePatch(_ target: Target, useAntenna: Bool = false) {
+        guard !patchBusy else { return }
+        let slot = slotForTarget(target, useAntenna: useAntenna)
         patchBusy = true
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
@@ -1883,7 +1938,7 @@ private struct DRTExternalPanel: View {
                 let explanation = Self.patchFailureDescription(error)
                 log("DRT patch \(target.rawValue) failed: \(String(reflecting: error)); access=\(KernelExploit.requiresSandboxEscape ? "sandbox-required" : "legacy")")
                 await MainActor.run {
-                    activeTargets = previous.flatMap { Target(rawValue: $0.rawValue) }
+                    activeTargets = previous.flatMap { visibleTarget(for: $0) }
                         .map { Set([$0]) } ?? []
                     patchBusy = false
                     withAnimation(.easeInOut(duration: 0.2)) {
