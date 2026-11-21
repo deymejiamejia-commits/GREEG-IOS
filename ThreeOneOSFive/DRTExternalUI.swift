@@ -2635,7 +2635,7 @@ private struct DRTOfflineWorkshopView: View {
                             .tint(violet)
                             .disabled(isPreparing)
                             .onChange(of: selectedSlotName) { _ in
-                                prepared = nil
+                                discardTemporaryCopies()
                                 feedback = nil
                             }
 
@@ -2739,6 +2739,21 @@ private struct DRTOfflineWorkshopView: View {
         .sheet(item: $exportRequest) { request in
             DRTOfflineFileExporter(url: request.url)
         }
+        .onDisappear {
+            // No tocar el documento elegido en Archivos por el usuario.
+            // Solo retirar las copias que generó la propia aplicación.
+            if exportRequest == nil { discardTemporaryCopies() }
+        }
+    }
+
+    private func discardTemporaryCopies() {
+        guard let item = prepared else { return }
+        let directory = item.originalURL.deletingLastPathComponent()
+            .deletingLastPathComponent()
+        if directory.deletingLastPathComponent().lastPathComponent == "DRTOfflineExport" {
+            try? FileManager.default.removeItem(at: directory)
+        }
+        prepared = nil
     }
 
     private var expectedFilename: String {
@@ -2751,7 +2766,7 @@ private struct DRTOfflineWorkshopView: View {
 
     private func prepareFile(_ source: URL) {
         let slot = selectedSlot
-        prepared = nil
+        discardTemporaryCopies()
         feedback = nil
         isPreparing = true
         DispatchQueue.global(qos: .userInitiated).async {
