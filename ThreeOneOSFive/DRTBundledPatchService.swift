@@ -294,12 +294,16 @@ enum DRTRemoteProtectedResources {
     enum ResourceError: LocalizedError {
         case notConfigured, invalidResponse, notAuthorized, invalidSignature
         case invalidManifest, insecureURL, integrityMismatch
+        case resourceMissing, rateLimited, serverUnavailable
 
         var errorDescription: String? {
             switch self {
             case .notConfigured: return "Servidor de recursos privados no configurado."
             case .invalidResponse: return "Respuesta del servidor de recursos incorrecta."
-            case .notAuthorized: return "El servidor no autorizo la descarga."
+            case .notAuthorized: return "La API de recursos rechazo la licencia o el dispositivo (HTTP 403). Verifica la validacion de la key en Render."
+            case .resourceMissing: return "Recurso no disponible en el catalogo privado (HTTP 404)."
+            case .rateLimited: return "Demasiadas solicitudes al servidor. Espera un momento antes de reintentar (HTTP 429)."
+            case .serverUnavailable: return "Servidor de recursos o servicio de licencias temporalmente no disponible (HTTP 5xx)."
             case .invalidSignature: return "Firma del recurso no valida."
             case .invalidManifest: return "El manifiesto del recurso no coincide."
             case .insecureURL: return "Direccion de descarga no autorizada."
@@ -370,7 +374,13 @@ enum DRTRemoteProtectedResources {
             throw ResourceError.insecureURL
         }
         guard http.statusCode == 200 else {
-            throw ResourceError.notAuthorized
+            switch http.statusCode {
+            case 401, 403: throw ResourceError.notAuthorized
+            case 404: throw ResourceError.resourceMissing
+            case 429: throw ResourceError.rateLimited
+            case 500...599: throw ResourceError.serverUnavailable
+            default: throw ResourceError.invalidResponse
+            }
         }
         guard data.count < 32768,
               let decoded = try? JSONDecoder().decode(T.self, from: data)
