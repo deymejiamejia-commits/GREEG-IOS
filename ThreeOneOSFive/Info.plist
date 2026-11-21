@@ -102,12 +102,5 @@
 	</array>
 	<key>MinimumOSVersion</key>
 	<string>16.0</string>
-	<!-- Configuracion publica: NO poner secretos de Render ni Supabase en la IPA. -->
-	<key>BRUJULA_SECURE_ASSETS_BASE_URL</key>
-	<string>https://brujula-recursos-privados.onrender.com</string>
-	<key>BRUJULA_SECURE_ASSETS_HOST</key>
-	<string>ywwmurvtzqhrlqdwlaup.supabase.co</string>
-	<key>BRUJULA_SECURE_ASSETS_PUBLIC_KEY_B64</key>
-	<string>yYx/49/9v7MQyBvrjgHVG3kMkcxnaCw+4GEAwhgdniw=</string>
 </dict>
 </plist>
