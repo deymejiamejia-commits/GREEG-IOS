@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import UIKit
+import SwiftUI
 
 /// Los parches de un mismo grupo comparten un archivo de destino. Mantener
 /// una sola opción activa por grupo protege las copias de restauración.
@@ -17,9 +18,30 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case neblusa = "NEBLUSA"
     case cuadros = "CUADROS"
     case tocino = "TOCINO"
+    case morado = "MORADO"
+    case celeste = "CELESTE"
     case mia = "MIA"
     case scarface = "SCARFACE"
     case cartas = "CARTAS"
+
+    var remoteAssetID: String? {
+        switch self {
+        case .morado: return "patch_morado"
+        case .celeste: return "patch_celeste"
+        default: return nil
+        }
+    }
+    var previewResourceID: String? {
+        switch self {
+        case .morado: return "preview_morado"
+        case .celeste: return "preview_celeste"
+        case .pablo: return "preview_pablo"
+        case .neblusa: return "preview_neblusa"
+        case .cuadros: return "preview_cuadros"
+        case .tocino: return "preview_tocino"
+        default: return nil
+        }
+    }
 
     var assetName: String {
         switch self {
@@ -31,7 +53,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .neck, .chest, .magic, .drag: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste: return .hologram
         case .mia, .scarface, .cartas: return .sky
         }
     }
@@ -48,6 +70,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .neblusa: return UUID(uuidString: "A6B7BBFF-7A59-4054-9347-80C411AEEC33")!
         case .cuadros: return UUID(uuidString: "FFFF2ED4-00D8-4C05-8BB2-98DEACEBF0E9")!
         case .tocino: return UUID(uuidString: "D240147A-98C5-4EF7-8277-C7295AA8F709")!
+        case .morado: return UUID(uuidString: "5AE30DE0-F476-4D55-9768-9C1013BD56DE")!
+        case .celeste: return UUID(uuidString: "A54B9EA1-7196-45A2-8887-23617DEDA05B")!
         case .mia: return UUID(uuidString: "0638D8C4-0A6B-4543-A0C4-375619ABD315")!
         case .scarface: return UUID(uuidString: "7DE3A93C-60A1-4E33-9427-E6A98EF4A2C6")!
         case .cartas: return UUID(uuidString: "4901A4EE-7AF5-40BF-9210-499FE683DF4B")!
@@ -66,6 +90,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .neblusa: return "57c13e4b9335782089aa702c5925292e6ab5750e8d07f713935bb147469a0416"
         case .cuadros: return "b3df8a3c740835fb2b71efa8eea426299d6a6549a38a460221d36fe34a323a6c"
         case .tocino: return "7ebdf3116399f27905193b4ac5f8975b6a7cb9249986d8a54c43767f00f1cad9"
+        case .morado, .celeste: return "" // no se empaqueta localmente
         case .mia: return "0e1cab4dd853b0365e9ecee54b70492e3e7edfd6e7d7af410ea41fade4250d56"
         case .scarface: return "cfe32f2242e9f789ad836eaad763b65f31d1b47a517ba548117a0736d9eec938"
         case .cartas: return "33b150daaf7bf7577298a76bad6802f29625ba9928b68bc6127176b8f8a39afe"
@@ -98,7 +123,7 @@ enum DRTBundledPatchService {
     static func ensureInstalled(in group: DRTBundledPatchGroup? = nil) throws {
         let installedIDs = Set(PatchProjectLibrary.load().map(\.id))
         for slot in DRTBundledPatchSlot.allCases where
-            (group == nil || slot.group == group) && !installedIDs.contains(slot.packageID) {
+            (group == nil || slot.group == group) && slot.remoteAssetID == nil && !installedIDs.contains(slot.packageID) {
             let (data, decoded) = try bundledPackage(slot)
             _ = try PatchProjectLibrary.save(
                 data: data,
@@ -128,6 +153,9 @@ enum DRTBundledPatchService {
     /// Devuelve true si quedó aplicado; false si se restauró el original.
     /// La restauración usa la copia de seguridad del motor original 3105.
     static func toggle(_ slot: DRTBundledPatchSlot) throws -> Bool {
+        guard slot.remoteAssetID == nil else {
+            throw DRTRemoteProtectedResources.ResourceError.notAuthorized
+        }
         try ensureInstalled(in: slot.group)
         // No crear un destino nuevo si el recurso original del juego no existe.
         try requireExistingGameTarget(for: slot.group)
@@ -145,6 +173,48 @@ enum DRTBundledPatchService {
 
         let (_, package) = try bundledPackage(slot)
         _ = try DevicePatchService.apply(project: package.project)
+        return true
+    }
+
+    /// Descarga los paquetes Morado/Celeste bajo licencia. Nunca almacena
+    /// sus bytes en la biblioteca local, Documents ni en caches persistentes.
+    static func toggleRemote(
+        _ slot: DRTBundledPatchSlot, license: String, deviceID: String, appID: String
+    ) async throws -> Bool {
+        guard let assetID = slot.remoteAssetID, slot.group == .hologram
+        else { throw DRTRemoteProtectedResources.ResourceError.notAuthorized }
+        // Restaurar puede hacerse sin conexión para no abandonar el juego modificado.
+        if activeSlot(in: .hologram) == slot {
+            guard let receipt = DevicePatchService.latestReceipt(projectID: slot.packageID)
+            else { throw DRTBundledPatchError.unexpectedContents }
+            let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
+            guard inspection.changedTargets.isEmpty else { throw DRTBundledPatchError.changedTarget }
+            try DevicePatchService.restore(receipt: receipt)
+            return false
+        }
+        let bytes = try await DRTRemoteProtectedResources.fetch(
+            assetID: assetID, license: license, deviceID: deviceID, appID: appID
+        )
+        let summary = try PatchPackageCodec.inspect(bytes)
+        guard summary.packageID == slot.packageID, !summary.isPasswordProtected
+        else { throw DRTBundledPatchError.unexpectedContents }
+        let project = try PatchPackageCodec.decode(bytes, password: nil).project
+        guard !project.isPrivate, project.id == slot.packageID,
+              project.rules.count == 1,
+              project.rules[0].bundleID == freeFireBundleID,
+              project.rules[0].relativePath == hologramPath,
+              project.rules[0].hasReplacement,
+              !project.rules[0].replacementData.isEmpty
+        else { throw DRTBundledPatchError.unexpectedContents }
+        try requireExistingGameTarget(for: .hologram)
+        if let previous = activeSlot(in: .hologram) {
+            guard let receipt = DevicePatchService.latestReceipt(projectID: previous.packageID)
+            else { throw DRTBundledPatchError.unexpectedContents }
+            let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
+            guard inspection.changedTargets.isEmpty else { throw DRTBundledPatchError.changedTarget }
+            try DevicePatchService.restore(receipt: receipt)
+        }
+        _ = try DevicePatchService.apply(project: project)
         return true
     }
 
@@ -551,5 +621,50 @@ enum DRTRemoteProtectedResources {
             throw ResourceError.integrityMismatch
         }
         return data
+    }
+}
+
+
+// Vistas previas obtenidas desde Storage privado, nunca desde Assets.car.
+// Solo aparecen después de comprobar firma Ed25519 y hash SHA-256.
+struct DRTProtectedHologramPreview: View {
+    let assetID: String
+    let license: String
+    let deviceID: String
+    let appID: String
+    @State private var image: UIImage?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().interpolation(.high).scaledToFit()
+            } else {
+                ZStack {
+                    Color.black
+                    VStack(spacing: 4) {
+                        Image(systemName: failed ? "lock.shield.fill" : "arrow.down.shield.fill")
+                        Text(failed ? "VISTA PROTEGIDA" : "CARGANDO...")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .foregroundColor(.gray)
+                }
+            }
+        }
+        .task(id: appID + "/" + assetID + "/" + license) {
+            image = nil
+            failed = false
+            guard !license.isEmpty, !deviceID.isEmpty else { failed = true; return }
+            do {
+                let data = try await DRTRemoteProtectedResources.fetch(
+                    assetID: assetID, license: license, deviceID: deviceID, appID: appID
+                )
+                guard !Task.isCancelled else { return }
+                guard let picture = UIImage(data: data) else { failed = true; return }
+                image = picture
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
     }
 }
