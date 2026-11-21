@@ -114,8 +114,10 @@ enum DRTBundledPatchService {
     private static let freeFireBundleID = "com.dts.freefireth"
     private static let avatarPath =
         "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
-    private static let hologramPath =
-        "Documents/contentcache/Optional/ios/gameassetbundles/shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D"
+    // No incluir la ruta completa de hologramas en el ejecutable.
+    // El paquete autorizado contiene el destino; comparar hash antes de aplicarlo.
+    private static let hologramPathSHA256 =
+        "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d"
     private static let skyPath =
         "Documents/contentcache/Optional/ios/optionalmapponyres/gameassetbundles/optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"
     // Capa de protección para que un ZIP de la IPA no contenga archivos .3105
@@ -221,11 +223,12 @@ enum DRTBundledPatchService {
         guard !project.isPrivate, project.id == slot.packageID,
               project.rules.count == 1,
               project.rules[0].bundleID == freeFireBundleID,
-              project.rules[0].relativePath == hologramPath,
+              SHA256.hash(data: Data(project.rules[0].relativePath.utf8))
+                  .map { String(format: "%02x", $0) }.joined() == hologramPathSHA256,
               project.rules[0].hasReplacement,
               !project.rules[0].replacementData.isEmpty
         else { throw DRTBundledPatchError.unexpectedContents }
-        try requireExistingGameTarget(for: .hologram)
+        try requireExistingGameTarget(for: .hologram, remoteRelativePath: project.rules[0].relativePath)
         if let previous = activeSlot(in: .hologram) {
             guard let receipt = DevicePatchService.latestReceipt(projectID: previous.packageID)
             else { throw DRTBundledPatchError.unexpectedContents }
@@ -241,7 +244,9 @@ enum DRTBundledPatchService {
     /// El archivo se debe encontrar en el contenedor real antes de empezar.
     /// De lo contrario un paquete podría escribirse en una carpeta vacía
     /// y dar la impresión de haber activado un efecto que el juego no utiliza.
-    private static func requireExistingGameTarget(for group: DRTBundledPatchGroup) throws {
+    private static func requireExistingGameTarget(
+        for group: DRTBundledPatchGroup, remoteRelativePath: String? = nil
+    ) throws {
         guard let containerPath = ContainerStore.resolveAppContainerPath(bundleID: freeFireBundleID),
               ContainerStore.isApplicationContainerPath(containerPath)
         else {
@@ -250,7 +255,11 @@ enum DRTBundledPatchService {
         let relativePath: String
         switch group {
         case .avatar: relativePath = avatarPath
-        case .hologram: relativePath = hologramPath
+        case .hologram:
+            guard let supplied = remoteRelativePath else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            relativePath = supplied
         case .sky: relativePath = skyPath
         }
         let root = URL(fileURLWithPath: containerPath, isDirectory: true)
@@ -312,7 +321,8 @@ enum DRTBundledPatchService {
         let expectedPath: String
         switch slot.group {
         case .avatar: expectedPath = avatarPath
-        case .hologram: expectedPath = hologramPath
+        case .hologram:
+            throw DRTBundledPatchError.unexpectedContents
         case .sky: expectedPath = skyPath
         }
         guard !project.isPrivate,
