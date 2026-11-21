@@ -28,16 +28,6 @@ workflows:
           /usr/bin/sips -g pixelWidth "$TARGET_ICON" | /usr/bin/grep -q "1024"
           echo "Logo Brújula instalado en el AppIcon real"
 
-      - name: "2 - Preparar cielos como recursos protegidos"
-        script: |
-          set -euo pipefail
-          cd "$CM_BUILD_DIR"
-          if [ -f "scripts/prepare_gregg_sky_assets.swift" ]; then
-            xcrun swift "scripts/prepare_gregg_sky_assets.swift" "$CM_BUILD_DIR"
-          else
-            echo "Aviso: Script de cielos omitido o en otra ruta."
-          fi
-
       - name: "2.5 - Aplicar parches de compatibilidad iOS 17/18/27"
         script: |
           set -euo pipefail
