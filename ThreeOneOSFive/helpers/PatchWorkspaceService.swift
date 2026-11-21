@@ -19,9 +19,57 @@ enum PatchWorkspaceService {
         )
     }
 
+    /// Los datos internos se guardan en Application Support, fuera de la
+    /// carpeta Documents que puede mostrarse en Archivos.
+    /// Migramos las carpetas antiguas sin sobreescribir los proyectos existentes.
+    private static let workspaceMigrationLock = NSLock()
+
     static func patchesRootURL(fileManager: FileManager = .default) throws -> URL {
-        let documents = try documentsRootURL(fileManager: fileManager)
-        let root = documents.appendingPathComponent("Patches", isDirectory: true)
+        workspaceMigrationLock.lock()
+        defer { workspaceMigrationLock.unlock() }
+
+        let support = try fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let root = support.appendingPathComponent("Patches", isDirectory: true)
+        let legacy = try documentsRootURL(fileManager: fileManager)
+            .appendingPathComponent("Patches", isDirectory: true)
+
+        if fileManager.fileExists(atPath: legacy.path),
+           let values = try? legacy.resourceValues(
+                forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+           ), values.isDirectory == true, values.isSymbolicLink != true {
+            if !fileManager.fileExists(atPath: root.path) {
+                // Mover toda la carpeta conserva cualquier edición del usuario.
+                try fileManager.moveItem(at: legacy, to: root)
+            } else if let entries = try? fileManager.contentsOfDirectory(
+                at: legacy,
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+            ) {
+                // Una migración anterior puede haber creado ya el destino.
+                // Nunca reemplazar ni descartar un proyecto con el mismo nombre.
+                for entry in entries {
+                    let destination = root.appendingPathComponent(
+                        entry.lastPathComponent, isDirectory: true
+                    )
+                    guard !fileManager.fileExists(atPath: destination.path),
+                          let info = try? entry.resourceValues(
+                            forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+                          ),
+                          info.isDirectory == true, info.isSymbolicLink != true
+                    else { continue }
+                    try? fileManager.moveItem(at: entry, to: destination)
+                }
+                if let remaining = try? fileManager.contentsOfDirectory(atPath: legacy.path),
+                   remaining.isEmpty {
+                    try? fileManager.removeItem(at: legacy)
+                }
+            }
+        }
+
         try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
