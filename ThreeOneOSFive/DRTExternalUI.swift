@@ -1343,7 +1343,7 @@ private struct DRTExternalPanel: View {
         let active = activeHologram == choice
         return lucioCard {
             VStack(spacing: 10) {
-                lucioSectionTitle("ARMAS", subtitle: "Fotos de los tres efectos",
+                lucioSectionTitle("ARMAS", subtitle: "Fotos de los seis efectos",
                                   symbol: "scope")
                 HStack(spacing: 7) {
                     Button {
@@ -1437,6 +1437,9 @@ private struct DRTExternalPanel: View {
         case .neblusa: return Color(red: 0.69, green: 0.13, blue: 1.0)
         case .tocino: return Color(red: 0.78, green: 0.17, blue: 1.0)
         case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
+        case .morado: return Color(red: 0.72, green: 0.14, blue: 1.0)
+        case .celeste: return Color(red: 0.13, green: 0.82, blue: 1.0)
+        case .pablo: return Color(red: 0.82, green: 0.18, blue: 0.95)
         }
     }
 
@@ -1447,7 +1450,7 @@ private struct DRTExternalPanel: View {
                                   symbol: "person.3.fill")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach([DRTHologramChoice.neblusa, .tocino, .cuadros], id: \.self) { choice in
+                        ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
                             lucioHologramButton(choice)
                         }
                     }
@@ -2007,43 +2010,56 @@ private enum DRTCharacterStore {
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
+    case morado = "HOLOGRAMA MORADO"
+    case celeste = "HOLOGRAMA CELESTE"
+    case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
     case tocino = "HOLOGRAMA TOCINO"
-    case cuadros = "HOLOGRAMA CUADRO"
+    case pablo = "HOLOGRAMA PABLO ESCOBAR"
 
     var previewAssetName: String {
         switch self {
+        case .morado: return "LucioHologramMorado"
+        case .celeste: return "LucioHologramCeleste"
+        case .cuadros: return "LucioHologramCuadro"
         case .neblusa: return "LucioHologramNeblusa"
         case .tocino: return "LucioHologramTocino"
-        case .cuadros: return "LucioHologramCuadro"
+        case .pablo: return "LucioHologramPablo"
         }
     }
 
     var symbol: String {
         switch self {
+        case .morado, .celeste: return "sparkles"
+        case .cuadros: return "square.grid.2x2.fill"
         case .neblusa: return "cloud.fill"
         case .tocino: return "flame.fill"
-        case .cuadros: return "square.grid.2x2.fill"
+        case .pablo: return "person.2.fill"
         }
     }
 
     var index: String {
         switch self {
-        case .neblusa: return "01"
-        case .tocino: return "02"
+        case .morado: return "01"
+        case .celeste: return "02"
         case .cuadros: return "03"
+        case .neblusa: return "04"
+        case .tocino: return "05"
+        case .pablo: return "06"
         }
     }
 
     var slot: DRTBundledPatchSlot {
         switch self {
+        case .morado: return .morado
+        case .celeste: return .celeste
+        case .cuadros: return .cuadros
         case .neblusa: return .neblusa
         case .tocino: return .tocino
-        case .cuadros: return .cuadros
+        case .pablo: return .pablo
         }
     }
 }
-
 
 private struct DRTHologramWeaponsSheet: View {
     @Environment(\.dismiss) private var dismiss
