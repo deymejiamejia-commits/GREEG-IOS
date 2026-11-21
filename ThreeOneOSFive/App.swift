@@ -12,7 +12,7 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var patchStore = PatchProjectStore()
     @StateObject private var repositoryStore = PackageRepositoryStore()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
-    @State private var showOnboarding = OnboardingStore.shouldShow()
+    // Inicio directo: no mostrar asistente de versiones ni datos técnicos.
     @State private var gateOpened = false
     @State private var showAttribution = false
     @State private var updateOffer: AppUpdateChecker.Offer?
@@ -41,10 +41,8 @@ struct ThreeOneOSFiveApp: App {
             ZStack {
                 DRTExternalRootView(onAuthorized: {
                     gateOpened = true
-                    if !showOnboarding {
-                        appState.detectSupport()
-                        checkForUpdate()
-                    }
+                    appState.detectSupport()
+                    checkForUpdate()
                 })
                     .environmentObject(appState)
                     .environmentObject(patchDraftCoordinator)
@@ -53,29 +51,8 @@ struct ThreeOneOSFiveApp: App {
                     .environmentObject(repositoryStore)
                     .environment(\.appLanguage, language)
                     .environment(\.locale, language.locale)
-                    .opacity(showOnboarding && gateOpened ? 0 : 1)
-                    .allowsHitTesting(!(showOnboarding && gateOpened))
-
-                if showOnboarding && gateOpened {
-                    OnboardingView {
-                        OnboardingStore.markCompleted()
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
-                            showOnboarding = false
-                        }
-                        appState.detectSupport()
-                        checkForUpdate()
-                    }
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .opacity.combined(with: .scale(scale: 0.98))
-                    )
-                    .zIndex(1)
-                }
             }
-            .displayIdentityAttribution(isPresented: $showAttribution, enabled: gateOpened && !showOnboarding)
+            .displayIdentityAttribution(isPresented: $showAttribution, enabled: gateOpened)
             .sheet(isPresented: $showAttribution) {
                 DisplayAttributionSheet()
             }
@@ -92,13 +69,13 @@ struct ThreeOneOSFiveApp: App {
                 )
             }
             .onAppear {
-                if gateOpened && !showOnboarding {
+                if gateOpened {
                     appState.detectSupport()
                     checkForUpdate()
                 }
             }
             .onChange(of: scenePhase) { phase in
-                guard phase == .active, gateOpened, !showOnboarding else { return }
+                guard phase == .active, gateOpened else { return }
                 appState.detectSupport()
             }
             .onOpenURL { url in
