@@ -32,7 +32,15 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .neblusa: return "patch_neblusa"
         case .cuadros: return "patch_cuadros"
         case .tocino: return "patch_tocino"
-        case .mencho: return "not_enabled_mencho"
+        case .head: return "patch_head"
+        case .neck: return "patch_neck"
+        case .chest: return "patch_chest"
+        case .magic: return "patch_magic"
+        case .drag: return "patch_drag"
+        case .mia: return "patch_mia"
+        case .scarface: return "patch_scarface"
+        case .cartas: return "patch_cartas"
+        case .mencho: return nil
         default: return nil
         }
     }
@@ -44,14 +52,10 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .neblusa: return "preview_neblusa"
         case .cuadros: return "preview_cuadros"
         case .tocino: return "preview_tocino"
+        case .mia: return "preview_sky_mia"
+        case .scarface: return "preview_sky_scarface"
+        case .cartas: return "preview_sky_cartas"
         default: return nil
-        }
-    }
-
-    var assetName: String {
-        switch self {
-        case .mia, .scarface, .cartas: return "CieloMod\(rawValue.capitalized)"
-        default: return "DRTVault\(rawValue.capitalized)"
         }
     }
 
@@ -83,24 +87,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
 
-    var bundledSHA256: String {
-        switch self {
-        case .head: return "00da0c6314c914b94f870ec99731776c6283bebb0beb0c47ec37fddeb4ed7204"
-        case .neck: return "e2527dfceb2ac7e5edfdce1d0e27bece7961555d2a7f4d578d10d26caf68087c"
-        case .chest: return "649fb189846e4a47e35c52ac96dec12e8c0649a710c9e582c5db936a1530f160"
-        case .magic: return "2d2fdde8465ceb483bba14ac1bfcfcbbaaf173eb87611d68546c2a1e24b78cc0"
-        case .drag: return "955e32d69131bd727a87412ed2f1521dfd9fffbf18d84e705f509fed2650ad1d"
-        case .pablo: return "89ea297e3556fcbf37e170472a0fd839113de19f3a615d2acfeee8efd7ac62ed"
-        case .mencho: return "de2a736b58e77b93d9b005d5b164ac38093fde64837f7a43860cacb63528e3cd"
-        case .neblusa: return "57c13e4b9335782089aa702c5925292e6ab5750e8d07f713935bb147469a0416"
-        case .cuadros: return "b3df8a3c740835fb2b71efa8eea426299d6a6549a38a460221d36fe34a323a6c"
-        case .tocino: return "7ebdf3116399f27905193b4ac5f8975b6a7cb9249986d8a54c43767f00f1cad9"
-        case .morado, .celeste: return "" // no se empaqueta localmente
-        case .mia: return "0e1cab4dd853b0365e9ecee54b70492e3e7edfd6e7d7af410ea41fade4250d56"
-        case .scarface: return "cfe32f2242e9f789ad836eaad763b65f31d1b47a517ba548117a0736d9eec938"
-        case .cartas: return "33b150daaf7bf7577298a76bad6802f29625ba9928b68bc6127176b8f8a39afe"
-        }
-    }
+
 }
 
 enum DRTBundledPatchError: Error {
@@ -112,43 +99,33 @@ enum DRTBundledPatchError: Error {
 
 enum DRTBundledPatchService {
     private static let freeFireBundleID = "com.dts.freefireth"
-    private static let avatarPath =
-        "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
-    // No incluir la ruta completa de hologramas en el ejecutable.
-    // El paquete autorizado contiene el destino; comparar hash antes de aplicarlo.
-    private static let hologramPathSHA256 =
-        "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d"
-    private static let skyPath =
-        "Documents/contentcache/Optional/ios/optionalmapponyres/gameassetbundles/optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"
-    // Capa de protección para que un ZIP de la IPA no contenga archivos .3105
-    // visibles. La clave está en el ejecutable: no sustituye un servidor de
-    // licencias ni evita la extracción por ingeniería inversa.
-    private static let vaultKey = Data(base64Encoded: "LyCj47IHO2GDEtMIhDi2nDBOHzSrD0+bJkUU5KHysYk=")!
 
-    /// Instala copias en la biblioteca de Parches que trae 3105, sin aplicar
-    /// ningún reemplazo a Free Fire al iniciar la app.
-    static func ensureInstalled(in group: DRTBundledPatchGroup? = nil) throws {
-        if group == nil || group == .hologram {
-            purgeLegacyHologramCopies()
-        }
-        let installedIDs = Set(PatchProjectLibrary.load().map(\.id))
-        for slot in DRTBundledPatchSlot.allCases where
-            (group == nil || slot.group == group) && slot.remoteAssetID == nil && !installedIDs.contains(slot.packageID) {
-            let (data, decoded) = try bundledPackage(slot)
-            _ = try PatchProjectLibrary.save(
-                data: data,
-                projectName: decoded.project.name
-            )
+    // Solo hashes de destinos esperados: los nombres originales no están en la IPA.
+    private static let destinationHashes: [String] = [
+        "8a0657044130f6eab06845ba3ae3013571285bc54826c2560f31fb274ee9573f",
+        "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d",
+        "73de97992ff8abe7a60e9c0ef9935898fd390f2f4c0e103d2563b515663ecb92"
+    ]
+    private static func groupIndex(_ group: DRTBundledPatchGroup) -> Int {
+        switch group {
+        case .avatar: return 0
+        case .hologram: return 1
+        case .sky: return 2
         }
     }
 
-    /// Limpia copias antiguas de hologramas en Documents si no están activas.
-    /// No elimina copias de restauración ni paquetes con recibo activo.
-    static func purgeLegacyHologramCopies() {
-        let legacyIDs = Set([
-            DRTBundledPatchSlot.pablo, .mencho, .neblusa, .cuadros, .tocino
-        ].map(\.packageID))
-        for item in PatchProjectLibrary.load() where legacyIDs.contains(item.id) {
+    /// No se incluye ningún .3105 ni ninguna clave AES en la IPA nueva.
+    /// Se eliminan de Documents las copias previas que no estén activas.
+    static func ensureInstalled(in group: DRTBundledPatchGroup? = nil) throws {
+        purgeLegacyCopies(in: group)
+    }
+
+    static func purgeLegacyCopies(in group: DRTBundledPatchGroup? = nil) {
+        let protectedIDs = Set(DRTBundledPatchSlot.allCases
+            .filter { group == nil || $0.group == group }
+            .map(\.packageID))
+        for item in PatchProjectLibrary.load() where protectedIDs.contains(item.id) {
+            // La biblioteca prohíbe borrar un paquete con restauración pendiente.
             try? PatchProjectLibrary.delete(item)
         }
     }
@@ -159,8 +136,6 @@ enum DRTBundledPatchService {
         }
     }
 
-    /// Estado confirmado para mostrar en pantalla. Los diarios "prepared"
-    /// se conservan para restauración, pero no son una activación exitosa.
     static func confirmedActiveSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
         DRTBundledPatchSlot.allCases.first { slot in
             guard slot.group == group,
@@ -171,170 +146,86 @@ enum DRTBundledPatchService {
         }
     }
 
-    /// Devuelve true si quedó aplicado; false si se restauró el original.
-    /// La restauración usa la copia de seguridad del motor original 3105.
+    /// Compatibilidad con pantallas legadas: no permite eludir la licencia.
     static func toggle(_ slot: DRTBundledPatchSlot) throws -> Bool {
-        guard slot.remoteAssetID == nil else {
-            throw DRTRemoteProtectedResources.ResourceError.notAuthorized
-        }
-        try ensureInstalled(in: slot.group)
-        // No crear un destino nuevo si el recurso original del juego no existe.
-        try requireExistingGameTarget(for: slot.group)
-        if let previouslyActive = activeSlot(in: slot.group) {
-            guard let receipt = DevicePatchService.latestReceipt(projectID: previouslyActive.packageID)
-            else { throw DRTBundledPatchError.unexpectedContents }
-            let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
-            guard inspection.changedTargets.isEmpty else {
-                // No sobrescribir cambios posteriores de la app objetivo.
-                throw DRTBundledPatchError.changedTarget
-            }
-            try DevicePatchService.restore(receipt: receipt)
-            if previouslyActive == slot { return false }
-        }
-
-        let (_, package) = try bundledPackage(slot)
-        _ = try DevicePatchService.apply(project: package.project)
-        return true
+        throw DRTRemoteProtectedResources.ResourceError.notAuthorized
     }
 
-    /// Descarga los paquetes Morado/Celeste bajo licencia. Nunca almacena
-    /// sus bytes en la biblioteca local, Documents ni en caches persistentes.
+    /// Todas las familias obtienen sus paquetes desde Render/Supabase.
+    /// La desactivación permite restaurar sin conexión.
     static func toggleRemote(
-        _ slot: DRTBundledPatchSlot, license: String, deviceID: String, appID: String
+        _ slot: DRTBundledPatchSlot,
+        license: String,
+        deviceID: String,
+        appID: String
     ) async throws -> Bool {
-        guard let assetID = slot.remoteAssetID, slot.group == .hologram
+        guard appID == "3105",
+              slot != .mencho,
+              let assetID = slot.remoteAssetID,
+              !license.isEmpty, !deviceID.isEmpty
         else { throw DRTRemoteProtectedResources.ResourceError.notAuthorized }
-        // Restaurar puede hacerse sin conexión para no abandonar el juego modificado.
-        if activeSlot(in: .hologram) == slot {
+
+        if activeSlot(in: slot.group) == slot {
             guard let receipt = DevicePatchService.latestReceipt(projectID: slot.packageID)
             else { throw DRTBundledPatchError.unexpectedContents }
             let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
             guard inspection.changedTargets.isEmpty else { throw DRTBundledPatchError.changedTarget }
             try DevicePatchService.restore(receipt: receipt)
+            purgeLegacyCopies(in: slot.group)
             return false
         }
-        let bytes = try await DRTRemoteProtectedResources.fetch(
-            assetID: assetID, license: license, deviceID: deviceID, appID: appID
+
+        // Descargar primero. Si falla autorización, integridad o red,
+        // no se altera el archivo de destino ni se restaura el parche previo.
+        let data = try await DRTRemoteProtectedResources.fetch(
+            assetID: assetID,
+            license: license, deviceID: deviceID, appID: appID
         )
-        let summary = try PatchPackageCodec.inspect(bytes)
-        guard summary.packageID == slot.packageID, !summary.isPasswordProtected
+        let summary = try PatchPackageCodec.inspect(data)
+        guard !summary.isPasswordProtected, summary.packageID == slot.packageID
         else { throw DRTBundledPatchError.unexpectedContents }
-        let project = try PatchPackageCodec.decode(bytes, password: nil).project
-        guard !project.isPrivate, project.id == slot.packageID,
+        let project = try PatchPackageCodec.decode(data, password: nil).project
+        guard !project.isPrivate,
+              project.id == slot.packageID,
               project.rules.count == 1,
               project.rules[0].bundleID == freeFireBundleID,
-              SHA256.hash(data: Data(project.rules[0].relativePath.utf8))
-                  .map { String(format: "%02x", $0) }.joined() == hologramPathSHA256,
               project.rules[0].hasReplacement,
               !project.rules[0].replacementData.isEmpty
         else { throw DRTBundledPatchError.unexpectedContents }
-        try requireExistingGameTarget(for: .hologram, remoteRelativePath: project.rules[0].relativePath)
-        if let previous = activeSlot(in: .hologram) {
+
+        let targetPath = project.rules[0].relativePath
+        let pathDigest = SHA256.hash(data: Data(targetPath.utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        guard pathDigest == destinationHashes[groupIndex(slot.group)]
+        else { throw DRTBundledPatchError.unexpectedContents }
+        try requireExistingGameTarget(relativePath: targetPath)
+
+        // Mismo destino por grupo: restaurar antes de aplicar otro recurso.
+        if let previous = activeSlot(in: slot.group) {
             guard let receipt = DevicePatchService.latestReceipt(projectID: previous.packageID)
             else { throw DRTBundledPatchError.unexpectedContents }
             let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
             guard inspection.changedTargets.isEmpty else { throw DRTBundledPatchError.changedTarget }
             try DevicePatchService.restore(receipt: receipt)
         }
-        purgeLegacyHologramCopies()
+
+        purgeLegacyCopies(in: slot.group)
         _ = try DevicePatchService.apply(project: project)
         return true
     }
 
-    /// El archivo se debe encontrar en el contenedor real antes de empezar.
-    /// De lo contrario un paquete podría escribirse en una carpeta vacía
-    /// y dar la impresión de haber activado un efecto que el juego no utiliza.
-    private static func requireExistingGameTarget(
-        for group: DRTBundledPatchGroup, remoteRelativePath: String? = nil
-    ) throws {
+    private static func requireExistingGameTarget(relativePath: String) throws {
         guard let containerPath = ContainerStore.resolveAppContainerPath(bundleID: freeFireBundleID),
               ContainerStore.isApplicationContainerPath(containerPath)
-        else {
-            throw PatchPackageError.targetAppUnavailable(freeFireBundleID)
-        }
-        let relativePath: String
-        switch group {
-        case .avatar: relativePath = avatarPath
-        case .hologram:
-            guard let supplied = remoteRelativePath else {
-                throw DRTBundledPatchError.unexpectedContents
-            }
-            relativePath = supplied
-        case .sky: relativePath = skyPath
-        }
+        else { throw PatchPackageError.targetAppUnavailable(freeFireBundleID) }
         let root = URL(fileURLWithPath: containerPath, isDirectory: true)
         let target = try PatchPathValidator.resolveContainedTargetURL(
             relativePath: relativePath, containerRoot: root
         )
-        guard FileManager.default.fileExists(atPath: target.path) else {
-            throw DRTBundledPatchError.targetMissing
-        }
-    }
-
-    private static func encryptedVaultData(for slot: DRTBundledPatchSlot) throws -> Data {
-        switch slot {
-        case .neblusa, .cuadros, .tocino:
-            var result = Data()
-            for index in 1...7 {
-                let name = "DRTVault\(slot.rawValue.capitalized)Part\(index)"
-                guard let part = NSDataAsset(name: name)?.data else {
-                    throw DRTBundledPatchError.missingFile
-                }
-                result.append(part)
-            }
-            return result
-        default:
-            guard let data = NSDataAsset(name: slot.assetName)?.data else {
-                throw DRTBundledPatchError.missingFile
-            }
-            return data
-        }
-    }
-
-    private static func bundledPackage(
-        _ slot: DRTBundledPatchSlot
-    ) throws -> (Data, DecodedPatchPackage) {
-        let vault = try encryptedVaultData(for: slot)
-        let data: Data
-        do {
-            let sealed = try AES.GCM.SealedBox(combined: vault)
-            data = try AES.GCM.open(
-                sealed,
-                using: SymmetricKey(data: vaultKey),
-                authenticating: Data((slot.group == .sky
-                    ? "DRTAssetSky/\(slot.rawValue)"
-                    : "DRTAssetVault/\(slot.rawValue)").utf8)
-            )
-        } catch {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        guard digest == slot.bundledSHA256 else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        let summary = try PatchPackageCodec.inspect(data)
-        guard summary.packageID == slot.packageID, !summary.isPasswordProtected else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        let package = try PatchPackageCodec.decode(data, password: nil)
-        let project = package.project
-        let expectedPath: String
-        switch slot.group {
-        case .avatar: expectedPath = avatarPath
-        case .hologram:
-            throw DRTBundledPatchError.unexpectedContents
-        case .sky: expectedPath = skyPath
-        }
-        guard !project.isPrivate,
-              project.rules.count == 1,
-              project.rules[0].bundleID == freeFireBundleID,
-              project.rules[0].relativePath == expectedPath else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        return (data, package)
+        guard FileManager.default.fileExists(atPath: target.path)
+        else { throw DRTBundledPatchError.targetMissing }
     }
 }
-
 
 // MARK: - Modo Archivos (iOS 16+): trabajo local con documentos elegidos por el usuario
 
@@ -377,104 +268,8 @@ extension DRTBundledPatchService {
         for slot: DRTBundledPatchSlot,
         importing source: URL
     ) throws -> DRTOfflinePreparedFiles {
-        // Los hologramas solo se sirven desde Storage privado con licencia.
-        guard slot.group != .hologram else {
-            throw DRTRemoteProtectedResources.ResourceError.notAuthorized
-        }
-        let expectedPrefix: String
-        switch slot.group {
-        case .avatar: expectedPrefix = "assetindexer."
-        case .hologram: expectedPrefix = "shaders."
-        case .sky: expectedPrefix = "optionalmap_pony."
-        }
-
-        let name = source.lastPathComponent
-        guard name.hasPrefix(expectedPrefix),
-              name.utf8.count <= 255,
-              !name.contains("/") else {
-            throw DRTOfflinePreparationError.unexpectedFilename(expectedPrefix)
-        }
-
-        // Se valida y descifra el mismo recurso .3105 que utiliza el modo normal.
-        let (_, decoded) = try bundledPackage(slot)
-        guard let rule = decoded.project.rules.first,
-              rule.hasReplacement,
-              !rule.replacementData.isEmpty else {
-            throw DRTOfflinePreparationError.emptyReplacement
-        }
-
-        guard let documents = FileManager.default.urls(
-            for: .documentDirectory, in: .userDomainMask
-        ).first else {
-            throw DRTOfflinePreparationError.documentsUnavailable
-        }
-
-        let root = documents
-            .appendingPathComponent("XTerminioOffline", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let originalDirectory = root.appendingPathComponent("Original", isDirectory: true)
-        let modifiedDirectory = root.appendingPathComponent("Modificado", isDirectory: true)
-        let originalURL = originalDirectory.appendingPathComponent(name, isDirectory: false)
-        let modifiedURL = modifiedDirectory.appendingPathComponent(name, isDirectory: false)
-        let manager = FileManager.default
-
-        let hasScopedAccess = source.startAccessingSecurityScopedResource()
-        defer {
-            if hasScopedAccess { source.stopAccessingSecurityScopedResource() }
-        }
-
-        do {
-            try manager.createDirectory(
-                at: originalDirectory, withIntermediateDirectories: true
-            )
-            try manager.createDirectory(
-                at: modifiedDirectory, withIntermediateDirectories: true
-            )
-
-            // La coordinacion permite copiar desde proveedores del selector Archivos,
-            // como iCloud Drive, sin usar rutas privadas de otras aplicaciones.
-            var coordinationError: NSError?
-            var copyError: Error?
-            let coordinator = NSFileCoordinator(filePresenter: nil)
-            coordinator.coordinate(
-                readingItemAt: source, options: .withoutChanges, error: &coordinationError
-            ) { readableURL in
-                do { try manager.copyItem(at: readableURL, to: originalURL) }
-                catch { copyError = error }
-            }
-            if let coordinationError { throw coordinationError }
-            if let copyError { throw copyError }
-
-            let attributes = try originalURL.resourceValues(
-                forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
-            )
-            guard attributes.isRegularFile == true,
-                  attributes.isSymbolicLink != true else {
-                throw DRTOfflinePreparationError.invalidSource
-            }
-            let byteCount = Int64(attributes.fileSize ?? 0)
-            guard byteCount > 0 else {
-                throw DRTOfflinePreparationError.invalidSource
-            }
-            guard byteCount <= 256 * 1_024 * 1_024 else {
-                throw DRTOfflinePreparationError.sourceTooLarge
-            }
-
-            // Es una copia completa, nunca una escritura en el contenedor del juego.
-            try rule.replacementData.write(to: modifiedURL, options: .atomic)
-            return DRTOfflinePreparedFiles(
-                slot: slot,
-                originalURL: originalURL,
-                modifiedURL: modifiedURL,
-                originalSHA256: try offlineSHA256(of: originalURL),
-                modifiedSHA256: SHA256.hash(data: rule.replacementData)
-                    .map { String(format: "%02x", $0) }.joined(),
-                originalSize: byteCount
-            )
-        } catch {
-            try? manager.removeItem(at: root)
-            throw error
-        }
+        // Los paquetes protegidos no pueden exportarse ni reconstruirse offline.
+        throw DRTRemoteProtectedResources.ResourceError.notAuthorized
     }
 
     private static func offlineSHA256(of url: URL) throws -> String {
