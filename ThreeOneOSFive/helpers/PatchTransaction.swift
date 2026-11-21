@@ -350,6 +350,50 @@ enum PatchTransaction {
         }
     }
 
+    /// Detecta una restauración que ya hizo la aplicación original.
+    /// Solo actualiza el diario si TODOS los archivos siguen siendo idénticos
+    /// (SHA-256) a sus copias originales, y las copias están intactas.
+    /// Nunca escribe ni modifica archivos del juego.
+    static func acknowledgeAlreadyRestored(
+        receipt: PatchTransactionReceipt,
+        containerResolver: (String) throws -> URL,
+        fileManager: FileManager = .default
+    ) throws -> Bool {
+        do {
+            var journal = try activeJournal(for: receipt)
+            guard journal.status == .applied,
+                  !journal.records.isEmpty,
+                  (journal.createdDirectories ?? []).isEmpty else { return false }
+
+            let roots = try resolvedRoots(
+                journal: journal, containerResolver: containerResolver
+            )
+            let resolved = try resolvedRecords(
+                journal.records,
+                transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
+                roots: roots,
+                fileManager: fileManager
+            )
+            // Si otro instalador actualizó el archivo, faltan respaldos o
+            // su contenido no coincide, conservar el registro sin alterar nada.
+            for item in resolved {
+                guard item.record.originalExisted,
+                      let digest = item.record.originalDigest,
+                      fileManager.fileExists(atPath: item.target.path),
+                      try digestFile(item.target) == digest else {
+                    return false
+                }
+            }
+            journal.status = .restored
+            try writeJournal(journal, to: receipt.journalURL)
+            return true
+        } catch let error as PatchPackageError {
+            throw error
+        } catch {
+            throw PatchPackageError.restoreFailed
+        }
+    }
+
     static func restore(
         receipt: PatchTransactionReceipt,
         allowChangedTargets: Bool = false,
