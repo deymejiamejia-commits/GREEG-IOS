@@ -28,6 +28,11 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         switch self {
         case .morado: return "patch_morado"
         case .celeste: return "patch_celeste"
+        case .pablo: return "patch_pablo"
+        case .neblusa: return "patch_neblusa"
+        case .cuadros: return "patch_cuadros"
+        case .tocino: return "patch_tocino"
+        case .mencho: return "not_enabled_mencho"
         default: return nil
         }
     }
@@ -121,6 +126,9 @@ enum DRTBundledPatchService {
     /// Instala copias en la biblioteca de Parches que trae 3105, sin aplicar
     /// ningún reemplazo a Free Fire al iniciar la app.
     static func ensureInstalled(in group: DRTBundledPatchGroup? = nil) throws {
+        if group == nil || group == .hologram {
+            purgeLegacyHologramCopies()
+        }
         let installedIDs = Set(PatchProjectLibrary.load().map(\.id))
         for slot in DRTBundledPatchSlot.allCases where
             (group == nil || slot.group == group) && slot.remoteAssetID == nil && !installedIDs.contains(slot.packageID) {
@@ -129,6 +137,17 @@ enum DRTBundledPatchService {
                 data: data,
                 projectName: decoded.project.name
             )
+        }
+    }
+
+    /// Limpia copias antiguas de hologramas en Documents si no están activas.
+    /// No elimina copias de restauración ni paquetes con recibo activo.
+    static func purgeLegacyHologramCopies() {
+        let legacyIDs = Set([
+            DRTBundledPatchSlot.pablo, .mencho, .neblusa, .cuadros, .tocino
+        ].map(\.packageID))
+        for item in PatchProjectLibrary.load() where legacyIDs.contains(item.id) {
+            try? PatchProjectLibrary.delete(item)
         }
     }
 
@@ -214,6 +233,7 @@ enum DRTBundledPatchService {
             guard inspection.changedTargets.isEmpty else { throw DRTBundledPatchError.changedTarget }
             try DevicePatchService.restore(receipt: receipt)
         }
+        purgeLegacyHologramCopies()
         _ = try DevicePatchService.apply(project: project)
         return true
     }
@@ -347,6 +367,10 @@ extension DRTBundledPatchService {
         for slot: DRTBundledPatchSlot,
         importing source: URL
     ) throws -> DRTOfflinePreparedFiles {
+        // Los hologramas solo se sirven desde Storage privado con licencia.
+        guard slot.group != .hologram else {
+            throw DRTRemoteProtectedResources.ResourceError.notAuthorized
+        }
         let expectedPrefix: String
         switch slot.group {
         case .avatar: expectedPrefix = "assetindexer."
