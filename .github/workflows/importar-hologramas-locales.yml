@@ -1,0 +1,78 @@
+name: Importar recursos locales de hologramas
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/importar-hologramas-locales.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  import-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Descargar archivos exactos desde Storage privado
+        env:
+          SUPABASE_ThreeOneOSFive: ywwmurvtzqhrlqdwlaup
+          OIDC_AUDIENCE: brujula-assets-one-time-import-2026
+          ThreeOneOSFive_DIRECTORY: ThreeOneOSFive
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.parse,urllib.request
+          expected = {
+            "patch_morado": ("DRTLocalMorado.dataset", "contents.bin", "f0c08be7e45b9f5878db5404fe6b4a0b0004794522aec4a826f53c21292d128c"),
+            "patch_celeste": ("DRTLocalCeleste.dataset", "contents.bin", "3da5c11510546d6211bb1127ed467380a200d158f22d43291b4965be41be6525"),
+            "preview_morado": ("LucioHologramMorado.imageset", "preview.png", "b2c9a5d36d37b7517de0d5c5f9ff9e5527c7aea5d85320a62c5789a3abe33e41"),
+            "preview_celeste": ("LucioHologramCeleste.imageset", "preview.png", "637839b72b5215dd0b6c15ece9f7819740df8453301335786d62d41fc44f18e5"),
+            "preview_cuadros": ("LucioHologramCuadro.imageset", "preview.png", "b4877f6d7df56904ce619afc867ac5d06dc03900fe23bfeef422c021b9148d1a"),
+            "preview_neblusa": ("LucioHologramNeblusa.imageset", "preview.png", "05fcfac26ee4ff5a2f339d0a56f98f95f43a2d640b68f60db9901102f92496f7"),
+            "preview_tocino": ("LucioHologramTocino.imageset", "preview.png", "18712c1e7dd30fd9e15263d2370f5eda9a45378b6d6b8942772fcd44d6c907b5"),
+            "preview_pablo": ("LucioHologramPablo.imageset", "preview.png", "00458f40a1694efadc7fa01d04822c4b2a70874298aa5ce37483bfaef23fec5e"),
+          }
+          id_url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          sep = "&" if "?" in id_url else "?"
+          req = urllib.request.Request(
+            id_url + sep + urllib.parse.urlencode({"audience": os.environ["OIDC_AUDIENCE"]}),
+            headers={"Authorization": "Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          with urllib.request.urlopen(req, timeout=15) as r:
+              token=json.load(r)["value"]
+          assets=pathlib.Path(os.environ["ThreeOneOSFive_DIRECTORY"])/"Assets.xcassets"
+          for item,(directory,filename,digest) in expected.items():
+              url=("https://"+os.environ["SUPABASE_ThreeOneOSFive"]
+                +".supabase.co/functions/v1/importar-recursos-locales?"
+                +urllib.parse.urlencode({"id":item}))
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer "+token})
+              with urllib.request.urlopen(req, timeout=35) as r:
+                  data=r.read()
+              found=hashlib.sha256(data).hexdigest()
+              if found != digest:
+                  raise RuntimeError(f"{item}: SHA256 distinto")
+              dest=assets/directory
+              dest.mkdir(parents=True,exist_ok=True)
+              (dest/filename).write_bytes(data)
+              field="data" if directory.endswith(".dataset") else "images"
+              (dest/"Contents.json").write_text(json.dumps({
+                  field: [{"filename":filename,"idiom":"universal"}],
+                  "info":{"author":"xcode","version":1}
+              },indent=2)+"\n")
+              print(f"Importado: {item}, {len(data)} bytes")
+          PY
+      - name: Confirmar archivos en rama actual
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ThreeOneOSFive/Assets.xcassets/
+          if git diff --cached --quiet; then
+            echo "Los recursos ya estaban presentes"
+          else
+            git commit -m "assets: incluir Morado Celeste y seis vistas previas originales"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
