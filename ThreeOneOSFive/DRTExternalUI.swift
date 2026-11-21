@@ -392,8 +392,8 @@ struct DRTExternalRootView: View {
                     Neon.ink.ignoresSafeArea()
                     ProgressView("Verificando acceso…").tint(Neon.red)
                 }
-            } else if authorizedKey != nil {
-                DRTExternalPanel()
+            } else if let authorizedKey {
+                DRTExternalPanel(license: authorizedKey)
             } else {
                 DRTExternalLogin(onAccepted: { key in
                     guard AccessKeyStore.save(key) else { return false }
@@ -824,6 +824,7 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
 }
 
 private struct DRTExternalPanel: View {
+    let license: String
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
     @EnvironmentObject private var appState: AppState
@@ -1343,7 +1344,7 @@ private struct DRTExternalPanel: View {
         let active = activeHologram == choice
         return lucioCard {
             VStack(spacing: 10) {
-                lucioSectionTitle("ARMAS", subtitle: "Fotos de los tres efectos",
+                lucioSectionTitle("ARMAS", subtitle: "Fotos de los seis hologramas",
                                   symbol: "scope")
                 HStack(spacing: 7) {
                     Button {
@@ -1419,10 +1420,10 @@ private struct DRTExternalPanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 14)
                     .stroke(lucioViolet.opacity(0.38), lineWidth: 1))
 
-            Image(choice.previewAssetName)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
+            DRTProtectedHologramPreview(
+                assetID: choice.previewID, license: license,
+                deviceID: DeviceIdentityStore.identifier(), appID: "3105"
+            )
                 .saturation(1.62)
                 .contrast(1.20)
                 .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
@@ -1437,6 +1438,9 @@ private struct DRTExternalPanel: View {
         case .neblusa: return Color(red: 0.69, green: 0.13, blue: 1.0)
         case .tocino: return Color(red: 0.78, green: 0.17, blue: 1.0)
         case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
+        case .morado: return .purple
+        case .celeste: return .cyan
+        case .pablo: return Color(red: 0.85, green: 0.21, blue: 1.0)
         }
     }
 
@@ -1447,7 +1451,7 @@ private struct DRTExternalPanel: View {
                                   symbol: "person.3.fill")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach([DRTHologramChoice.neblusa, .tocino, .cuadros], id: \.self) { choice in
+                        ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
                             lucioHologramButton(choice)
                         }
                     }
@@ -1469,10 +1473,10 @@ private struct DRTExternalPanel: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12)
                         .fill(Color.black)
-                    Image(choice.previewAssetName)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
+                    DRTProtectedHologramPreview(
+                        assetID: choice.previewID, license: license,
+                        deviceID: DeviceIdentityStore.identifier(), appID: "3105"
+                    )
                         .saturation(1.55)
                         .contrast(1.18)
                         .shadow(color: tint.opacity(0.55), radius: 8)
@@ -1615,9 +1619,18 @@ private struct DRTExternalPanel: View {
         patchBusy = true
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
+        let activeLicense = license
+        let installation = DeviceIdentityStore.identifier()
         Task.detached(priority: .userInitiated) {
             do {
-                let enabled = try DRTBundledPatchService.toggle(slot)
+                let enabled: Bool
+                if slot.remoteAssetID != nil {
+                    enabled = try await DRTBundledPatchService.toggleRemote(
+                        slot, license: activeLicense, deviceID: installation, appID: "3105"
+                    )
+                } else {
+                    enabled = try DRTBundledPatchService.toggle(slot)
+                }
                 await MainActor.run {
                     refreshPatchSelections()
                     patchBusy = false
@@ -2007,43 +2020,56 @@ private enum DRTCharacterStore {
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
+    case morado = "HOLOGRAMA MORADO"
+    case celeste = "HOLOGRAMA CELESTE"
+    case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
     case tocino = "HOLOGRAMA TOCINO"
-    case cuadros = "HOLOGRAMA CUADRO"
+    case pablo = "HOLOGRAMA PABLO ESCOBAR"
 
-    var previewAssetName: String {
+    var previewID: String {
         switch self {
-        case .neblusa: return "LucioHologramNeblusa"
-        case .tocino: return "LucioHologramTocino"
-        case .cuadros: return "LucioHologramCuadro"
+        case .morado: return "preview_morado"
+        case .celeste: return "preview_celeste"
+        case .cuadros: return "preview_cuadros"
+        case .neblusa: return "preview_neblusa"
+        case .tocino: return "preview_tocino"
+        case .pablo: return "preview_pablo"
         }
     }
 
     var symbol: String {
         switch self {
+        case .morado, .celeste: return "sparkles"
+        case .cuadros: return "square.grid.2x2.fill"
         case .neblusa: return "cloud.fill"
         case .tocino: return "flame.fill"
-        case .cuadros: return "square.grid.2x2.fill"
+        case .pablo: return "person.2.fill"
         }
     }
 
     var index: String {
         switch self {
-        case .neblusa: return "01"
-        case .tocino: return "02"
+        case .morado: return "01"
+        case .celeste: return "02"
         case .cuadros: return "03"
+        case .neblusa: return "04"
+        case .tocino: return "05"
+        case .pablo: return "06"
         }
     }
 
     var slot: DRTBundledPatchSlot {
         switch self {
+        case .morado: return .morado
+        case .celeste: return .celeste
+        case .cuadros: return .cuadros
         case .neblusa: return .neblusa
         case .tocino: return .tocino
-        case .cuadros: return .cuadros
+        case .pablo: return .pablo
         }
     }
 }
-
 
 private struct DRTHologramWeaponsSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -2494,7 +2520,7 @@ struct DRTExternalUIPreviews: PreviewProvider {
         Group {
             DRTExternalLogin(onAccepted: { _ in true })
                 .previewDevice("iPhone SE (3rd generation)")
-            DRTExternalPanel()
+            DRTExternalPanel(license: "")
                 .previewDevice("iPhone 15 Pro Max")
         }
     }
