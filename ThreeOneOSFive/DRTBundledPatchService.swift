@@ -23,7 +23,36 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case scarface = "SCARFACE"
     case cartas = "CARTAS"
 
+    /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
+    /// Hasta que estén presentes se conserva el comportamiento local anterior.
+    var updatedAssetName: String? {
+        switch self {
+        case .head: return "DRTUpdatedHead"
+        case .neck: return "DRTUpdatedNeck"
+        case .chest: return "DRTUpdatedBody"
+        case .drag: return "DRTUpdatedDrag"
+        default: return nil
+        }
+    }
+
+    var hasUpdatedPackage: Bool {
+        guard let updatedAssetName else { return false }
+        return NSDataAsset(name: updatedAssetName) != nil
+    }
+
+    var legacyPackageID: UUID? {
+        guard hasUpdatedPackage else { return nil }
+        switch self {
+        case .head: return UUID(uuidString: "999A6A8D-CDC9-4261-87BB-8D8BC98B5B8D")!
+        case .neck: return UUID(uuidString: "9E4CE8DB-9373-45CA-8943-3D68F6E7CBD5")!
+        case .chest: return UUID(uuidString: "98CBA4C2-0F07-4009-ADC4-94A86B8E2F48")!
+        case .drag: return UUID(uuidString: "0B96A6A5-407C-4C34-88AC-B21ED9CB22CE")!
+        default: return nil
+        }
+    }
+
     var assetName: String {
+        if hasUpdatedPackage, let updatedAssetName { return updatedAssetName }
         switch self {
         case .mia, .scarface, .cartas: return "CieloMod\(rawValue.capitalized)"
         case .morado, .celeste: return "DRTLocal\(rawValue.capitalized)"
@@ -40,6 +69,15 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     }
 
     var packageID: UUID {
+        if hasUpdatedPackage {
+            switch self {
+            case .head: return UUID(uuidString: "9A5645AE-097B-466E-B1BF-9EE91A840D92")!
+            case .neck: return UUID(uuidString: "9A49F34D-FA2D-4B7C-B940-6F090CFA4587")!
+            case .chest: return UUID(uuidString: "57738A73-2BAD-4EFE-A24E-668DAD8D06BE")!
+            case .drag: return UUID(uuidString: "FA58AF1D-A8FA-4752-A51E-2271A3268013")!
+            default: break
+            }
+        }
         switch self {
         case .head: return UUID(uuidString: "999A6A8D-CDC9-4261-87BB-8D8BC98B5B8D")!
         case .neck: return UUID(uuidString: "9E4CE8DB-9373-45CA-8943-3D68F6E7CBD5")!
@@ -60,6 +98,15 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     }
 
     var bundledSHA256: String {
+        if hasUpdatedPackage {
+            switch self {
+            case .head: return "a2ea9abe9af190fcd89dba4ea987bdb3f34c89abcc82d101dfa8db9c9319ffe8"
+            case .neck: return "0ed999d2ad7e19ec65d6426eda293f9bf5120d2eb4447f094c9f4aa8342c80c4"
+            case .chest: return "703bbd92891a92cefb225aa88c92189496d76729adecda413444fe41847e4071"
+            case .drag: return "53d0a6fa084690fece74cf810ec819642c2396a4f15397ec1dd49b5c6d9db621"
+            default: break
+            }
+        }
         switch self {
         case .head: return "00da0c6314c914b94f870ec99731776c6283bebb0beb0c47ec37fddeb4ed7204"
         case .neck: return "e2527dfceb2ac7e5edfdce1d0e27bece7961555d2a7f4d578d10d26caf68087c"
@@ -119,8 +166,8 @@ enum DRTBundledPatchService {
     }
 
     static func activeSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
-        DRTBundledPatchSlot.allCases.first {
-            $0.group == group && DevicePatchService.latestReceipt(projectID: $0.packageID) != nil
+        DRTBundledPatchSlot.allCases.first { slot in
+            slot.group == group && latestReceipt(for: slot) != nil
         }
     }
 
@@ -129,11 +176,33 @@ enum DRTBundledPatchService {
     static func confirmedActiveSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
         DRTBundledPatchSlot.allCases.first { slot in
             guard slot.group == group,
-                  let receipt = DevicePatchService.confirmedAppliedReceipt(projectID: slot.packageID),
+                  let receipt = confirmedReceipt(for: slot),
                   let inspection = try? DevicePatchService.inspectRestore(receipt: receipt)
             else { return false }
             return inspection.changedTargets.isEmpty
         }
+    }
+
+    /// Identificar registros de la versión anterior permite restaurarlos con
+    /// sus respaldos verificados al instalar una actualización del paquete.
+    private static func latestReceipt(for slot: DRTBundledPatchSlot) -> PatchTransactionReceipt? {
+        if let current = DevicePatchService.latestReceipt(projectID: slot.packageID) {
+            return current
+        }
+        if let oldID = slot.legacyPackageID {
+            return DevicePatchService.latestReceipt(projectID: oldID)
+        }
+        return nil
+    }
+
+    private static func confirmedReceipt(for slot: DRTBundledPatchSlot) -> PatchTransactionReceipt? {
+        if let current = DevicePatchService.confirmedAppliedReceipt(projectID: slot.packageID) {
+            return current
+        }
+        if let oldID = slot.legacyPackageID {
+            return DevicePatchService.confirmedAppliedReceipt(projectID: oldID)
+        }
+        return nil
     }
 
     /// Devuelve true si quedó aplicado; false si se restauró el original.
@@ -143,7 +212,7 @@ enum DRTBundledPatchService {
         // No crear un destino nuevo si el recurso original del juego no existe.
         try requireExistingGameTarget(for: slot.group)
         if let previouslyActive = activeSlot(in: slot.group) {
-            guard let receipt = DevicePatchService.latestReceipt(projectID: previouslyActive.packageID)
+            guard let receipt = latestReceipt(for: previouslyActive)
             else { throw DRTBundledPatchError.unexpectedContents }
             let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
             guard inspection.changedTargets.isEmpty else {
@@ -215,7 +284,7 @@ enum DRTBundledPatchService {
     ) throws -> (Data, DecodedPatchPackage) {
         let vault = try encryptedVaultData(for: slot)
         let data: Data
-        if slot == .morado || slot == .celeste {
+        if slot == .morado || slot == .celeste || slot.hasUpdatedPackage {
             // Ambos archivos .3105 originales se incluyen en NSDataAsset
             // y tienen su propio SHA-256 y packageID. No usan el vault AES.
             data = vault
