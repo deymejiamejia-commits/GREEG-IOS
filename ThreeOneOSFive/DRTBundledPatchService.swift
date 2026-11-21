@@ -17,6 +17,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case neblusa = "NEBLUSA"
     case cuadros = "CUADROS"
     case tocino = "TOCINO"
+    case morado = "MORADO"
+    case celeste = "CELESTE"
     case mia = "MIA"
     case scarface = "SCARFACE"
     case cartas = "CARTAS"
@@ -24,6 +26,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var assetName: String {
         switch self {
         case .mia, .scarface, .cartas: return "CieloMod\(rawValue.capitalized)"
+        case .morado, .celeste: return "DRTLocal\(rawValue.capitalized)"
         default: return "DRTVault\(rawValue.capitalized)"
         }
     }
@@ -31,7 +34,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .neck, .chest, .magic, .drag: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste: return .hologram
         case .mia, .scarface, .cartas: return .sky
         }
     }
@@ -48,6 +51,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .neblusa: return UUID(uuidString: "A6B7BBFF-7A59-4054-9347-80C411AEEC33")!
         case .cuadros: return UUID(uuidString: "FFFF2ED4-00D8-4C05-8BB2-98DEACEBF0E9")!
         case .tocino: return UUID(uuidString: "D240147A-98C5-4EF7-8277-C7295AA8F709")!
+        case .morado: return UUID(uuidString: "5AE30DE0-F476-4D55-9768-9C1013BD56DE")!
+        case .celeste: return UUID(uuidString: "A54B9EA1-7196-45A2-8887-23617DEDA05B")!
         case .mia: return UUID(uuidString: "0638D8C4-0A6B-4543-A0C4-375619ABD315")!
         case .scarface: return UUID(uuidString: "7DE3A93C-60A1-4E33-9427-E6A98EF4A2C6")!
         case .cartas: return UUID(uuidString: "4901A4EE-7AF5-40BF-9210-499FE683DF4B")!
@@ -66,6 +71,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .neblusa: return "57c13e4b9335782089aa702c5925292e6ab5750e8d07f713935bb147469a0416"
         case .cuadros: return "b3df8a3c740835fb2b71efa8eea426299d6a6549a38a460221d36fe34a323a6c"
         case .tocino: return "7ebdf3116399f27905193b4ac5f8975b6a7cb9249986d8a54c43767f00f1cad9"
+        case .morado: return "f0c08be7e45b9f5878db5404fe6b4a0b0004794522aec4a826f53c21292d128c"
+        case .celeste: return "3da5c11510546d6211bb1127ed467380a200d158f22d43291b4965be41be6525"
         case .mia: return "0e1cab4dd853b0365e9ecee54b70492e3e7edfd6e7d7af410ea41fade4250d56"
         case .scarface: return "cfe32f2242e9f789ad836eaad763b65f31d1b47a517ba548117a0736d9eec938"
         case .cartas: return "33b150daaf7bf7577298a76bad6802f29625ba9928b68bc6127176b8f8a39afe"
@@ -99,6 +106,10 @@ enum DRTBundledPatchService {
         let installedIDs = Set(PatchProjectLibrary.load().map(\.id))
         for slot in DRTBundledPatchSlot.allCases where
             (group == nil || slot.group == group) && !installedIDs.contains(slot.packageID) {
+            // Permitir que los módulos existentes funcionen aunque aún no
+            // se haya incorporado alguno de los dos nuevos datos al catálogo.
+            if (slot == .morado || slot == .celeste),
+               NSDataAsset(name: slot.assetName) == nil { continue }
             let (data, decoded) = try bundledPackage(slot)
             _ = try PatchProjectLibrary.save(
                 data: data,
@@ -197,17 +208,23 @@ enum DRTBundledPatchService {
     ) throws -> (Data, DecodedPatchPackage) {
         let vault = try encryptedVaultData(for: slot)
         let data: Data
-        do {
-            let sealed = try AES.GCM.SealedBox(combined: vault)
-            data = try AES.GCM.open(
-                sealed,
-                using: SymmetricKey(data: vaultKey),
-                authenticating: Data((slot.group == .sky
-                    ? "DRTAssetSky/\(slot.rawValue)"
-                    : "DRTAssetVault/\(slot.rawValue)").utf8)
-            )
-        } catch {
-            throw DRTBundledPatchError.unexpectedContents
+        if slot == .morado || slot == .celeste {
+            // Ambos archivos .3105 originales se incluyen en NSDataAsset
+            // y tienen su propio SHA-256 y packageID. No usan el vault AES.
+            data = vault
+        } else {
+            do {
+                let sealed = try AES.GCM.SealedBox(combined: vault)
+                data = try AES.GCM.open(
+                    sealed,
+                    using: SymmetricKey(data: vaultKey),
+                    authenticating: Data((slot.group == .sky
+                        ? "DRTAssetSky/\(slot.rawValue)"
+                        : "DRTAssetVault/\(slot.rawValue)").utf8)
+                )
+            } catch {
+                throw DRTBundledPatchError.unexpectedContents
+            }
         }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else {
