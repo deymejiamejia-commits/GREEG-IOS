@@ -80,10 +80,12 @@ private struct VMWardrobeSnapshot: Codable {
 }
 
 private enum VMWardrobeCache {
-    private static let key = "vmexternal.wardrobe.lastSnapshot.v1"
+    private static func key(for uid: String) -> String {
+        "vmexternal.wardrobe.cachedUID.v1." + uid
+    }
 
     static func load(uid: String) -> VMWardrobeSnapshot? {
-        guard let data = UserDefaults.standard.data(forKey: key),
+        guard let data = UserDefaults.standard.data(forKey: key(for: uid)),
               let saved = try? JSONDecoder().decode(VMWardrobeSnapshot.self, from: data),
               saved.uid == uid
         else { return nil }
@@ -92,7 +94,7 @@ private enum VMWardrobeCache {
 
     static func save(_ snapshot: VMWardrobeSnapshot) {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        UserDefaults.standard.set(data, forKey: key)
+        UserDefaults.standard.set(data, forKey: key(for: snapshot.uid))
     }
 }
 
@@ -340,9 +342,10 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
         }
         .onChange(of: scenePhase) { phase in
             guard phase == .active, validUID, !loading else { return }
-            if snapshot == nil || Date().timeIntervalSince(snapshot!.fetchedAt) > 120 {
-                Task { await loadWardrobe(force: true) }
+            if let snapshot {
+                guard Date().timeIntervalSince(snapshot.fetchedAt) > 120 else { return }
             }
+            Task { await loadWardrobe(force: true) }
         }
     }
 
