@@ -63,6 +63,22 @@ def main() -> None:
     check("VMVerifiedOutfitSlots.slot(for: id)" in screen
           and "enum VMVerifiedOutfitSlots" in swift,
           "Falta mapa exacto de IDs a ranuras")
+    # Un ID de ropa ahora cambia los materiales de la malla Alok existente.
+    # La solución no genera geometría ficticia y restaura el aspecto anterior
+    # cuando el UID o los slots cambian.
+    check("VMAlokMaterialVariants.apply(" in swift
+          and "private enum VMAlokMaterialVariants" in swift
+          and "var appliedSlots = Set<VMClothingSlot>()" in swift,
+          "Falta la integración de variantes visuales por UID")
+    check("material.multiply.contents = color" in swift
+          and "material.emission.contents = color" in swift
+          and "VMClothingSlot.allCases.compactMap" in swift,
+          "El color del Alok no depende de los IDs/slots recibidos")
+    check("coordinator.originalGeometries[node] = original" in swift
+          and "for (node, original) in coordinator.originalGeometries" in swift,
+          "El visor no restaura las superficies originales al cambiar UID")
+    check("Alok aplica variantes de color" in screen,
+          "La interfaz debe distinguir materiales visuales de prendas originales")
     check("view.allowsCameraControl = false" in screen
           and "view.isUserInteractionEnabled = false" in screen,
           "No se bloquearon los gestos del visor Alok")
@@ -115,7 +131,7 @@ def main() -> None:
         )
         check(parse.returncode == 0, "Swift parse falló:\n" + parse.stderr[-6000:])
     print(f"OK {target}: Render único, UID 8-12, timeout 12s, "
-          f"{len(items)} ítems locales, Alok bloqueado + giro 360")
+          f"{len(items)} ítems locales, Alok 360 bloqueado y variantes por UID")
 
 
 if __name__ == "__main__":
