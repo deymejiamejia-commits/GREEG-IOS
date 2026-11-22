@@ -586,7 +586,7 @@ private struct VMWardrobePanel: View {
             if result.clothes.isEmpty {
                 statusMessage = "Cuenta encontrada, pero el servidor no entregó los IDs de sus prendas equipadas."
             } else {
-                statusMessage = "Cuenta \(result.nickname) · \(result.region): \(result.clothes.count) IDs de prendas equipadas verificados. El visor conserva el Alok original; los IDs no contienen mallas 3D."
+                statusMessage = "Cuenta \(result.nickname) · \(result.region): \(result.clothes.count) IDs de prendas equipadas verificados. Alok aplica variantes de color sobre sus materiales según los IDs; no son mallas originales de ropa."
             }
         } catch {
             guard uid == query else { return }
@@ -1712,8 +1712,8 @@ private struct VMAlokModelView: UIViewRepresentable {
         }
         view.isPlaying = animate
 
-        // UID results identify clothing ITEM IDs only. Until compatible
-        // garment meshes are available, do not fake an outfit on the avatar.
+        // Los IDs y las ranuras actualizan los materiales existentes de Alok
+        // cuando no hay una malla real de ropa. Sin geometría demo ni gestos.
         VMOutfitSceneRenderer.update(
             view, coordinator: context.coordinator, uid: uid,
             clothingIDs: clothingIDs, explicitSlots: slotIDs)
@@ -3381,7 +3381,7 @@ private struct DRTOutfitSelector: View {
             let result = try await DRTOutfitService.fetch(uid: uid)
             resultNickname = result.nickname
             feedback = "✓ \(result.clothes.count) IDs de ropa encontrados · " +
-                result.region + ". Alok permanece sin cambios; no hay mallas 3D."
+                result.region + ". El visor cambia materiales del modelo según los IDs; sin mallas de ropa nuevas."
         } catch {
             feedback = "No se pudo consultar la ropa por UID. " + error.localizedDescription
         }
