@@ -77,6 +77,15 @@ def main() -> None:
 
     interface = (folder / ("DRTExternalUI.swift" if source == "ThreeOneOSFive"
                           else "ContentView.swift")).read_text(encoding="utf-8")
+    require("(snapshot.slotIDs ?? [:]).sorted(by:" in interface,
+            "slotIDs opcional sin desempaquetar en resolver UID")
+    require("snapshot.slotIDs.sorted(by:" not in interface,
+            "iteración insegura sobre slotIDs opcional")
+    require("private struct VMWardrobeExactSlotCard: View" in interface,
+            "tarjeta de vestuario debe estar extraída del Grid para reducir type-checking")
+    require("private var slotCards: some View" in interface
+            and "private var itemTitle: some View" in interface,
+            "faltan subvistas SwiftUI ligeras")
     require("VMWardrobeExactSlotGrid" in interface, "falta cuadrícula UID")
     require("vmstore.wardrobe.exact-slot-grid" in interface,
             "falta identificador accesible de cuadrícula")
