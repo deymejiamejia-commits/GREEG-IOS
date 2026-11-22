@@ -1,4 +1,4 @@
-name: Compilar IPA 3105 sin firmar
+name: VM EXTERNAL · Compilar 3105
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-ipa:
-    name: Compilar y verificar IPA
+    name: Compilar y verificar VM EXTERNAL
     runs-on: macos-latest
     steps:
       - name: Descargar codigo
@@ -23,7 +23,7 @@ jobs:
           test -d ThreeOneOSFive.xcodeproj
           xcodebuild -list -project ThreeOneOSFive.xcodeproj
 
-      - name: Compilar para iPhone sin firmar
+      - name: Compilar VM EXTERNAL para iPhone
         shell: bash
         run: |
           set -euo pipefail
@@ -48,20 +48,20 @@ jobs:
           /usr/bin/ditto "$APP_PATH" "$RUNNER_TEMP/IPA/Payload/3105.app"
           (
             cd "$RUNNER_TEMP/IPA"
-            /usr/bin/ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/dist/LUCIO-CHEATS-3105.ipa"
+            /usr/bin/ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/dist/VM-EXTERNAL-3105.ipa"
           )
 
       - name: Validar integridad y estructura de IPA
         shell: bash
         run: |
           set -euo pipefail
-          /usr/bin/unzip -tq dist/LUCIO-CHEATS-3105.ipa
+          /usr/bin/unzip -tq dist/VM-EXTERNAL-3105.ipa
           python3 - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
           import plistlib
           import hashlib
-          ipa = Path("dist/LUCIO-CHEATS-3105.ipa")
+          ipa = Path("dist/VM-EXTERNAL-3105.ipa")
           assert ipa.stat().st_size > 0, "La IPA esta vacia"
           with ZipFile(ipa) as z:
               bad = z.testzip()
@@ -70,6 +70,7 @@ jobs:
               plist_path = "Payload/3105.app/Info.plist"
               assert plist_path in names, f"Falta {plist_path}"
               info = plistlib.loads(z.read(plist_path))
+              assert info.get("CFBundleDisplayName") == "VM EXTERNAL", f"Nombre visible incorrecto: {info.get('CFBundleDisplayName')}"
               exe = info.get("CFBundleExecutable", "3105")
               assert "Payload/3105.app/" + exe in names, f"Falta el ejecutable: {exe}"
               assert not any(n.startswith("../") or n.startswith("/") for n in names), "Rutas invalidas"
@@ -82,7 +83,7 @@ jobs:
       - name: Publicar IPA en Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LUCIO-CHEATS-3105-IPA
+          name: VM-EXTERNAL-3105-IPA
           path: dist/*.ipa
           if-no-files-found: error
           compression-level: 0
