@@ -4,7 +4,9 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
-	<key>CFBundleDisplayName</key>
+	<key>VM_STORE_LICENSE_URL</key>
+    <string>https://vm-store-keys.onrender.com/api/validate</string>
+    <key>CFBundleDisplayName</key>
 	<string>VM EXTERNAL</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
