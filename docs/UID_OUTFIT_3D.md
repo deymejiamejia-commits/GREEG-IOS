@@ -111,3 +111,40 @@ xcodebuild -project ThreeOneOSSix.xcodeproj -scheme 3106 -configuration Release 
 ```
 
 Después de compilar, comprobar dentro de la .app que existen AlokModel/Alok.obj, AlokModel/catalogo_ropa.json y los archivos Outfits agregados. Se verificaron estáticamente referencias en el .pbxproj, archivos del catálogo y equilibrio de bloques Swift; esto NO constituye una compilación Xcode ni una prueba de iPhone.
+
+
+
+## Actualización visual inmediata (prueba sin API)
+
+Se incorporó el botón secundario **PROBAR ROPA 3D · DEMO** al panel de UID existente. Cada pulsación alterna entre dos conjuntos de IDs reales catalogados, pero usa el UID ficticio 123456789 y una respuesta local con región LOCAL. No se atribuyen estas prendas a una cuenta real ni se guardan en la caché. El botón **CONSULTAR ID** sigue consultando los proveedores reales.
+
+**Demo A:**
+- Head: 211044041 — Crown Academy Band.
+- Mask: 211047043 — Naruto Headwear.
+- Top: 203047031 — Naruto Top.
+- Pants: 204047026 — Naruto Bottom.
+- Shoes: 205047025 — Naruto Shoes.
+- Backpack: 904041001 — Unlawful Backpack.
+
+**Demo B:**
+- Head: 211000538 — Kitsune's Revenge (Head).
+- Mask: 211000926 — Cursed Beast Tamer (Mask).
+- Top: 203001360 — White Turtleneck.
+- Pants: 204000100 — Grey Techwear Pants.
+- Shoes: 205035014 — Infernal Carnizard (Shoes).
+- Backpack: 904037009 — Backpack - Venom Rush.
+
+Las 47 asignaciones de IDs y nombres en catalogo_ropa.json se comprobaron en el catálogo público https://github.com/Duenss/clothers (ROPA/TXT). **Las formas, materiales y colores 3D son aproximaciones originales** generadas en Swift mediante SCNBox, SCNCapsule y SCNSphere, no assets 3D de Garena. Para un ID desconocido con ranura explícita, el sistema genera una variante determinista (hash FNV-1a). Para listas sin ranuras: prefijos 203/204/205/904/214 proporcionan categorías probables; el prefijo 211 puede designar HEAD o MASK y su clasificación es solo heurística visual. No se inventa ropa si el servicio no entregó ningún ID.
+
+Los nodos de ropa se agregan directamente al nodo giratorio de Alok (como hermanos de vm-alok-base, bajo vm-alok-turntable), medidos a partir de los límites reales de las submallas originales. De ese modo giran con el avatar sin cambiar su transform, SCNSkinner, SCNAction, pointOfView o luces. En cada actualización se retiran los nodos con prefijo vm-outfit-slot- y se vuelven a crear únicamente los correspondientes a los IDs devueltos.
+
+## Verificación añadida a Codemagic
+
+En ambos codemagic.yaml, después de generar Alok.obj y antes de llamar a xcodebuild:
+
+```bash
+test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json" # 3105
+python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
+```
+
+Para 3106 sustituir ThreeOneOSFive por ThreeOneOSSix. El script valida 47 IDs, fallback por ranura, catálogo, SceneKit y referencias de Copy Bundle Resources. La compilación Xcode y ejecución en iPhone solo pueden declararse exitosas después de observar un build de Codemagic real. La disponibilidad de los proveedores públicos no está garantizada: documentan campos de ropa, pero no se pudo verificar una respuesta HTTP de cuenta en vivo desde este entorno.
