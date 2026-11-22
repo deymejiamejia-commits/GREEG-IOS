@@ -133,7 +133,7 @@ private enum VMWardrobeCache {
 
 private enum VMWardrobeAPI {
     private enum Provider: CaseIterable {
-        case primary, alternate, secondary
+        case primary, alternate, secondary, cached
     }
 
     private struct Response {
@@ -197,11 +197,16 @@ private enum VMWardrobeAPI {
             "https://freefirefwx-beta.squareweb.app/api/nick", uid: uid)
         async let uidRegion = regionFrom(
             "https://freefirefwx-beta.squareweb.app/api/region", uid: uid)
+        // Independent nickname endpoint can still discover the player's
+        // region when the primary discovery server is unavailable.
+        async let mirrorNick = regionFrom(
+            "https://hostfreefire-api.squareweb.app/api/nick", uid: uid)
         let nicknameHint = await nickRegion
         let uidHint = await uidRegion
+        let mirrorHint = await mirrorNick
 
         var regionOrder: [String] = []
-        for candidate in [nicknameHint, uidHint, preferredRegion,
+        for candidate in [nicknameHint, uidHint, mirrorHint, preferredRegion,
                           "SAC", "BR", "NA", "US", "SG", "IND",
                           "EU", "VN", "ID", "BD", "TH"] {
             guard let region = candidate?.uppercased(),
@@ -326,6 +331,16 @@ private enum VMWardrobeAPI {
                 URLQueryItem(name: "uid", value: uid),
                 URLQueryItem(name: "region", value: region.lowercased()),
                 URLQueryItem(name: "clothes", value: "false")
+            ]
+        case .cached:
+            // Documented endpoint: reuses a valid cached player profile
+            // when the live backend is temporarily offline.
+            urlString = "https://hostfreefire-api.squareweb.app/api/info_player_cached"
+            items = [
+                URLQueryItem(name: "uid", value: uid),
+                URLQueryItem(name: "region", value: region.lowercased()),
+                URLQueryItem(name: "clothes", value: "false"),
+                URLQueryItem(name: "refresh", value: "false")
             ]
         }
 
