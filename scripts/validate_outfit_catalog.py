@@ -71,7 +71,7 @@ def main():
             and "VMWardrobeExactSlotGrid" not in screen,
             "Persisten componentes demo o cuadrícula")
     require("LookupError.unavailable(diagnostics)" in screen
-            and "HTTP 200 sin IDs equipados" in screen
+            and "sin IDs equipados" in screen
             and 'result["equipedItems"]' in screen,
             "Falta diagnóstico o normalización de proveedores")
     # Contratos públicos actualizados y no reutilización de rutas 404 muertas.
@@ -92,6 +92,32 @@ def main():
             "Falta manejo de 404 de ruta versus player_not_found")
     require('let errorInfo = errorDetails(parsed)' in screen,
             "Se pierden error/message/solution de la API")
+    # Evitar mostrar un error gigante, y ofrecer reintento/region manual.
+    require('private struct VMWardrobeRegionControls: View' in screen
+            and 'vmstore.uid.region-and-retry' in screen
+            and 'Label("REINTENTAR"' in screen,
+            "No hay control de región/reintento en la interfaz")
+    require('DisclosureGroup(' in screen
+            and 'VER DETALLES DE LOS SERVICIOS' in screen
+            and 'providerDetails = lookupError?.technicalDetails' in screen,
+            "Falta detalle expandible para HTTP/stock")
+    # Fuentes gratuitas documentadas con ropa en el propio JSON.
+    require('urlString = "https://api2.nftoken.info/player-info"' in screen
+            and 'urlString = "https://api2.nftoken.info/get"' in screen,
+            "Faltan rutas NFToken con región automática/manual")
+    require('urlString = "https://free-ff-api-src-5plp.onrender.com/api/v1/account"' in screen,
+            "Falta ruta FreeFF account")
+    require('profile["EquippedOutfit"]' in screen
+            and 'result["AccountProfileInfo"]' in screen
+            and 'result["AccountInfo"]' in screen,
+            "Falta parseo de NFToken EquippedOutfit")
+    require('let noStock = errorCode == "ACCOUNTS_EMPTY"' in screen
+            and 'routeHealth.isStockEmpty(stockKey)' in screen
+            and 'routeHealth.markStockEmpty(stockKey)' in screen,
+            "ACCOUNTS_EMPTY debe activar failover/cooldown por región")
+    require('URLQueryItem(name: "region",' in screen
+            and 'region == "EU" ? "EUROPE" : region' in screen,
+            "Falta compatibilidad de regiones NFT")
     require('(result["basicinfo"] as? [String: Any])' in screen
             and '(result["profileinfo"] as? [String: Any])' in screen,
             "Falta parseo del proveedor de JSON en minúsculas")
