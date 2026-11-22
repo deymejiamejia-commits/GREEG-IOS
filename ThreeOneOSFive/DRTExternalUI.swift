@@ -715,7 +715,10 @@ private struct VMWardrobeCachedIcon: View {
         .frame(maxWidth: .infinity)
         .frame(height: 49)
         .clipped()
-        .task(id: id) { await load() }
+        // También recargar cuando el índice termina de identificar un ID.
+        .task(id: (id ?? "") + (enabled ? ":known" : ":unknown")) {
+            await load()
+        }
     }
 
     @MainActor private func load() async {
