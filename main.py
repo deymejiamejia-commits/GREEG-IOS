@@ -10,7 +10,6 @@ import asyncio
 import json
 import os
 import re
-from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -24,97 +23,30 @@ class UTF8JSONResponse(JSONResponse):
 
 app = FastAPI(
     title="Free Fire Player API",
-    version="1.0.1",
+    version="1.1.0",
     default_response_class=UTF8JSONResponse,
 )
 
 # Diagnóstico TEMPORAL: limitado a un UID hasta el 25 de noviembre UTC.
-DEBUG_UID = "2033719139"
-DEBUG_EXPIRES_UTC = datetime(2026, 11, 25, tzinfo=timezone.utc)
-
-
-GAMESKINBO_ENDPOINT = "https://api.gameskinbo.com/ff-info/get"
-# Games Kinbo ya hace detección regional interna cuando no enviamos region.
-# Evitar 4 solicitudes paralelas por UID (consume innecesariamente la cuota).
-SUPPORTED_REGIONS = {"AUTO", "LAT", "SAC", "BR", "US", "NA", "IND", "BD", "SG", "ID", "TH", "PK"}
-SLOT_NAMES = ("head", "mask", "top", "pants", "shoes", "backpack", "facepaint", "accessory")
-SLOT_ALIASES = {
-    "head": "head", "hair": "head", "helmet": "head", "hat": "head",
-    "mask": "mask", "facemask": "mask",
-    "top": "top", "shirt": "top", "body": "top", "upper": "top", "jacket": "top",
-    "pants": "pants", "bottom": "pants", "trousers": "pants",
-    "shoes": "shoes", "boots": "shoes", "foot": "shoes",
-    "backpack": "backpack", "bag": "backpack",
-    "facepaint": "facepaint", "makeup": "facepaint",
-    "accessory": "accessory", "glasses": "accessory", "eyewear": "accessory",
+# Los prefijos 211 y 214 no identifican por sí solos una ranura única.
+# Se mantienen overrides para los IDs cuya categoría fue verificada.
+EXACT_ITEM_SLOTS = {
+    211000754: "head",       # Alas Negras (Cabeza)
+    211000168: "mask",       # Azul Ártico (Máscara)
+    214035012: "facepaint",  # Ojos Ultrasónicos (maquillaje)
+}
+PREFIX_ITEM_SLOTS = {
+    "203": "top",
+    "204": "pants",
+    "205": "shoes",
+    "208": "mask",
+    # 211: head o mask, requiere ID exacto / metadatos
+    # 214: facepaint o accessory, requiere ID exacto / metadatos
 }
 
 
-def repair_mojibake(value: str) -> str:
-    """Convertir únicamente tramos UTF-8 doblemente codificados válidos."""
-    if not any(token in value for token in ("Ã", "Â", "â", "à", "á")):
-        return value
-    for codec in ("latin-1", "cp1252"):
-        try:
-            decoded = value.encode(codec).decode("utf-8", errors="strict")
-            if decoded and decoded != value:
-                return decoded
-        except UnicodeError:
-            pass
-
-    # Secuencias UTF-8 mal leídas como latin-1, sin reparar bytes incompletos.
-    pattern = re.compile(
-        r"(?:[\u00c2-\u00df][\u0080-\u00bf]|"
-        r"[\u00e0-\u00ef][\u0080-\u00bf]{2}|"
-        r"[\u00f0-\u00f4][\u0080-\u00bf]{3})+"
-    )
-
-    def restore(match: re.Match[str]) -> str:
-        try:
-            return match.group(0).encode("latin-1").decode("utf-8")
-        except UnicodeError:
-            return match.group(0)
-
-    return pattern.sub(restore, value)
-
-
-def json_key_paths(value: Any, limit: int = 1500) -> list[str]:
-    """Listar las rutas exactas de claves anidadas (incluidos arrays)."""
-    found: list[str] = []
-
-    def walk(node: Any, prefix: str, depth: int) -> None:
-        if depth > 16 or len(found) >= limit:
-            return
-        if isinstance(node, dict):
-            for key, item in node.items():
-                label = f"{prefix}.{key}" if prefix else str(key)
-                found.append(label)
-                walk(item, label, depth + 1)
-                if len(found) >= limit:
-                    break
-        elif isinstance(node, list):
-            for index, item in enumerate(node[:30]):
-                walk(item, f"{prefix}[{index}]", depth + 1)
-                if len(found) >= limit:
-                    break
-
-    walk(value, "", 0)
-    return found
-
-
-def with_debug(result: dict[str, Any], raw: dict[str, Any], enabled: bool) -> dict[str, Any]:
-    if enabled:
-        paths = json_key_paths(raw)
-        result["raw_response"] = raw
-        result["found_keys"] = paths
-        result["possible_wardrobe_paths"] = [
-            key for key in paths
-            if any(word in key.lower() for word in (
-                "cloth", "outfit", "equip", "avatar", "skin",
-                "dress", "costume", "wear", "wardrobe"
-            ))
-        ]
-    return result
+def verified_item_slot(item: int) -> str | None:
+    return EXACT_ITEM_SLOTS.get(item) or PREFIX_ITEM_SLOTS.get(str(item)[:3])
 
 
 def empty_result(uid: str, region: str, error: str) -> dict[str, Any]:
@@ -164,9 +96,12 @@ def first_dict(obj: dict[str, Any], *names: str) -> dict[str, Any]:
 
 
 def extract_wardrobe(raw: dict[str, Any], requested_uid: str, attempted_region: str) -> dict[str, Any]:
-    """No deduce ranuras según la posición del array ni el prefijo del ID."""
+    """Extrae prendas reales, priorizando EquippedItemsInfo.EquippedOutfit.
+
+    Nunca interpreta EquippedSkills, avatarId, skins de armas ni el orden
+    de un array como datos de ropa.
+    """
     data = raw
-    # Hasta tres envolturas comunes sin perder las secciones originales.
     for _ in range(3):
         nested = first_dict(data, "data", "result", "response", "player")
         if not nested:
@@ -175,9 +110,7 @@ def extract_wardrobe(raw: dict[str, Any], requested_uid: str, attempted_region: 
 
     basic = first_dict(data, "basicInfo", "basicinfo", "basic_info", "AccountInfo", "accountBasicInfo")
     profile = first_dict(data, "profileInfo", "profileinfo", "profile_info", "AccountProfileInfo")
-    inventory = first_dict(data, "inventory", "Inventory")
 
-    # Una identidad explícita de otra cuenta invalida toda la respuesta.
     returned = None
     for obj in (basic, data, raw):
         for key in ("accountId", "accountid", "account_id", "AccountID", "AccountId", "AccountUID", "uid", "UID"):
@@ -195,61 +128,109 @@ def extract_wardrobe(raw: dict[str, Any], requested_uid: str, attempted_region: 
     clothes: list[int] = []
     seen: set[int] = set()
 
-    def add(value: Any, slot: str | None = None) -> None:
+    def add(value: Any, explicit_slot: str | None = None) -> None:
         number = item_id(value)
         if number is None:
             return
         if number not in seen:
             seen.add(number)
             clothes.append(number)
-        if slot and slots[slot] is None:
-            slots[slot] = number
+        if explicit_slot in slots and slots[explicit_slot] is None:
+            slots[explicit_slot] = number
 
-    def walk(value: Any, depth: int = 0, slot: str | None = None) -> None:
-        if depth > 6:
+    def parse_outfit(value: Any, depth: int = 0, explicit_slot: str | None = None) -> None:
+        if depth > 12:
             return
         if isinstance(value, list):
-            for entry in value:
-                walk(entry, depth + 1, slot)
+            for element in value[:200]:
+                parse_outfit(element, depth + 1, explicit_slot)
         elif isinstance(value, dict):
-            explicit = normalize_slot(value.get("slot") or value.get("category") or value.get("part") or value.get("type"))
-            identifier = next((value[key] for key in ("itemId", "item_id", "itemID", "id") if key in value), None)
-            if identifier is not None:
-                add(identifier, explicit or slot)
-            for key, item in value.items():
-                mapped_slot = normalize_slot(key)
-                if mapped_slot:
-                    walk(item, depth + 1, mapped_slot)
-                elif key.lower() in {"ids", "items", "equipped", "clothes", "outfit", "equippedoutfit", "equipeditems", "equippeditems", "equipment", "slots", "wardrobe"}:
-                    walk(item, depth + 1, slot)
+            named_slot = normalize_slot(
+                value.get("slot") or value.get("category") or value.get("part") or value.get("type")
+            )
+            for id_key in ("itemId", "item_id", "itemID", "id"):
+                if id_key in value:
+                    add(value[id_key], named_slot or explicit_slot)
+                    break
+            for field, child in value.items():
+                field_slot = normalize_slot(field)
+                if field_slot:
+                    parse_outfit(child, depth + 1, field_slot)
+                elif field.lower() in {
+                    "ids", "items", "equipped", "clothes", "outfit",
+                    "equippedoutfit", "equipedoutfit", "equipeditems",
+                    "equippeditems", "equippedclothes", "slots", "equipment",
+                    "wardrobe", "outfititems",
+                }:
+                    parse_outfit(child, depth + 1, named_slot or explicit_slot)
         else:
-            add(value, slot)
+            add(value, explicit_slot)
 
-    # Recorrer EXCLUSIVAMENTE campos de prendas, ignorando skills, mascotas,
-    # emblemas, avatarId y datos de cuentas ajenas.
-    sections = (profile, inventory, data)
-    garment_fields = {
-        "clothes", "equipeditems", "equippeditems", "outfit",
-        "equippedoutfit", "equipedoutfit", "outfititems",
-        "equippedclothes", "equipedclothes", "slots", "equipment", "wardrobe",
-    }
-    outfit_field_seen = False
-    for section in sections:
-        for field, value in section.items():
-            lower = field.lower()
-            slot = normalize_slot(field)
-            if lower in garment_fields:
+    # Ruta exacta observada en el JSON real de Games Kinbo.
+    parent = raw.get("EquippedItemsInfo")
+    primary = parent.get("EquippedOutfit") if isinstance(parent, dict) else None
+    outfit_field_seen = primary is not None
+    if primary is not None:
+        parse_outfit(primary)
+
+    # Respaldo recursivo: bloques EquipedItemsInfo bajo data/result/player
+    # o campos clothes/EquippedOutfit en cualquier objeto anidado.
+    if not clothes:
+        candidates: list[dict[str, Any]] = []
+        stack: list[tuple[Any, int]] = [(raw, 0)]
+        count = 0
+        while stack and count < 2500:
+            node, depth = stack.pop()
+            count += 1
+            if depth > 14:
+                continue
+            if isinstance(node, list):
+                stack.extend((item, depth + 1) for item in reversed(node[:100]))
+                continue
+            if not isinstance(node, dict):
+                continue
+            candidates.append(node)
+            for child in reversed(list(node.values())):
+                if isinstance(child, (dict, list)):
+                    stack.append((child, depth + 1))
+
+        # Primero buscar el mismo bloque con envolturas diferentes.
+        for node in candidates:
+            nested_items = node.get("EquippedItemsInfo")
+            if isinstance(nested_items, dict) and "EquippedOutfit" in nested_items:
                 outfit_field_seen = True
-                walk(value)
-            elif slot:
-                outfit_field_seen = True
-                walk(value, slot=slot)
+                parse_outfit(nested_items["EquippedOutfit"])
+                if clothes:
+                    break
+
+        # Solo si no se encontró la ruta principal.
+        if not clothes:
+            fallback_fields = {
+                "equippedoutfit", "equipedoutfit", "clothes", "outfit",
+                "equipeditems", "equippeditems", "equippedclothes",
+                "wardrobe", "outfititems",
+            }
+            for node in candidates:
+                for field, value in node.items():
+                    if field.lower() in fallback_fields:
+                        outfit_field_seen = True
+                        parse_outfit(value)
+                if clothes:
+                    break
+
+    # Primero respetar ranuras explícitas presentes en objetos de atuendo.
+    # Después usar IDs documentados o prefijos sin ambigüedad. No se pierden
+    # IDs del arreglo clothes aunque su ranura no se pueda determinar.
+    for number in clothes:
+        slot = verified_item_slot(number)
+        if slot and slots[slot] is None:
+            slots[slot] = number
 
     profile_found = bool(basic or profile)
     if clothes:
         error = None
     elif outfit_field_seen:
-        error = "Games Kinbo devolvió campos de ropa, pero sin IDs numéricos válidos"
+        error = "Games Kinbo incluyó campos de ropa, pero sin IDs numéricos válidos"
     elif profile_found:
         error = "Perfil encontrado; Games Kinbo no incluyó clothes ni EquippedOutfit"
     else:
@@ -275,7 +256,7 @@ def regions_for(query: str) -> list[str]:
     return ["SAC" if query == "LAT" else query]
 
 
-async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: str, debug: bool = False) -> tuple[dict[str, Any] | None, str, bool]:
+async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: str) -> tuple[dict[str, Any] | None, str, bool]:
     """Retorna (perfil, diagnóstico, error definitivo de autenticación/cuota)."""
     try:
         response = await client.get(
@@ -296,13 +277,11 @@ async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: st
             return None, f"{region}: respuesta JSON inesperada", False
         if data.get("success") is False:
             message = str(data.get("message") or data.get("error") or "sin perfil disponible")[:150]
-            failed = empty_result(uid, region, f"{region}: {message}")
-            return with_debug(failed, data, debug) if debug else None, f"{region}: {message}", False
+            return None, f"{region}: {message}", False
         try:
             profile = extract_wardrobe(data, uid, region)
         except ValueError as exc:
             return None, f"{region}: {exc}", False
-        profile = with_debug(profile, data, debug)
         if profile["success"]:
             return profile, "", False
         # Conservar el perfil real y la respuesta cruda cuando no hay ropa.
@@ -319,19 +298,12 @@ async def health() -> dict[str, str]:
 
 
 @app.get("/api/player")
-async def player(uid: str = Query(...), region: str = Query("AUTO"), debug: int = Query(0, ge=0, le=1)):
+async def player(uid: str = Query(...), region: str = Query("AUTO")):
     region = region.strip().upper()
     if not re.fullmatch(r"[0-9]{8,12}", uid):
         return UTF8JSONResponse(status_code=400, content=empty_result(uid, region, "El UID debe tener entre 8 y 12 dígitos numéricos"))
     if region not in SUPPORTED_REGIONS:
         return UTF8JSONResponse(status_code=400, content=empty_result(uid, region, "Región no admitida"))
-    if debug == 1 and (
-        uid != DEBUG_UID or datetime.now(timezone.utc) >= DEBUG_EXPIRES_UTC
-    ):
-        return UTF8JSONResponse(
-            status_code=403,
-            content=empty_result(uid, region, "El modo debug temporal está deshabilitado para este UID"),
-        )
 
     key = os.getenv("GAMESKINBO_API_KEY", "").strip()
     if not key:
@@ -343,7 +315,7 @@ async def player(uid: str = Query(...), region: str = Query("AUTO"), debug: int 
     errors: list[str] = []
     timeout = httpx.Timeout(8.0, connect=3.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-        tasks = [asyncio.create_task(fetch_region(client, uid, item, key, debug=(debug == 1))) for item in regions]
+        tasks = [asyncio.create_task(fetch_region(client, uid, item, key)) for item in regions]
         try:
             async with asyncio.timeout(9.0):
                 for future in asyncio.as_completed(tasks):
