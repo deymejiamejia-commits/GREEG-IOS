@@ -148,3 +148,39 @@ python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
 ```
 
 Para 3106 sustituir ThreeOneOSFive por ThreeOneOSSix. El script valida 47 IDs, fallback por ranura, catálogo, SceneKit y referencias de Copy Bundle Resources. La compilación Xcode y ejecución en iPhone solo pueden declararse exitosas después de observar un build de Codemagic real. La disponibilidad de los proveedores públicos no está garantizada: documentan campos de ropa, pero no se pudo verificar una respuesta HTTP de cuenta en vivo desde este entorno.
+
+
+## Íconos exactos por ranura (noviembre de 2026)
+
+Ambas apps mantienen la interfaz, el botón CONSULTAR ID y el visor VMAlokModelView existente. Debajo del visor 3D se agregó una cuadrícula de ocho ranuras: HEAD, MASK, TOP, PANTS, SHOES, FACEPAINT, ACCESSORY y BACKPACK.
+
+Cada tarjeta muestra el ícono 2D del ítem del catálogo público, el nombre y el ID que la API realmente devuelve. Esto NO corresponde a las mallas 3D originales de Free Fire; la ropa renderizada sobre Alok sigue siendo una representación estilizada.
+
+**Identificación:** se prioriza el campo TIPO del catálogo comunitario ROPA/TXT/_TODOS.txt y de sus archivos individuales, o la ranura del JSON local de 47 ítems verificados. Los campos explícitos del proveedor pueden rellenar ranuras sin identificar, pero nunca contradicen metadatos conocidos. Los IDs desconocidos se indican como «sin ranura verificada», sin inferir HEAD y MASK por prefijo.
+
+**Fuente de nombres, tipos e íconos:** https://github.com/Duenss/clothers — ROPA/TXT/ para metadatos y ROPA/imagenes/<ID>.png para los íconos. Hay artículos sin imagen publicada; en ese caso se muestra un estado limpio con el nombre y el ID, si se conocen.
+
+**Caché:** VMExactOutfitIconStore en VMOutfit3DSystem.swift utiliza NSCache (100 imágenes / 30 MiB como límites), deduplicación de descargas y FileManager en Caches/VMWardrobeItemIcons/<ID>.img. Comprueba RAM y disco antes de solicitar CDN y espejo GitHub. Decodifica con UIKit o ImageIO (también admite WebP en versiones modernas del sistema). Reintenta errores tras 20 minutos.
+
+**Metadatos:** VMWardrobeLocalCatalog ya descarga los metadatos de 17.624 artículos de ropa al índice local de Application Support/VMWardrobe/ropa.tsv. Nuevos IDs se consultan individualmente y se cachean en extras.json. La miniatura de cada tarjeta se recarga cuando llega la identificación asíncrona del ítem.
+
+### Cómo probar con un UID real
+
+1. Compilar la rama indicada con codemagic.yaml, firmar la IPA de forma válida e instalarla.
+2. Abrir la pantalla de UID, escribir el UID real numérico de entre 5 y 15 dígitos y pulsar CONSULTAR ID.
+3. Desplazarse bajo la escena de Alok para encontrar las ocho tarjetas. La identidad, nombre e icono se muestran conforme a los datos del proveedor y el catálogo.
+4. Cambiar la ropa en Free Fire y volver a la aplicación: se solicita automáticamente un perfil actualizado, sin el bloqueo previo de 60 segundos. También funciona pulsando CONSULTAR ID otra vez.
+5. Si falla la API, se indica el error o que son datos guardados. Si falta el icono, el espacio permanece vacío sin inventar una prenda.
+6. Para probar el layout sin API, pulsar PROBAR ROPA 3D · DEMO: sus IDs son demostrativos y no prueban la conexión a un UID real.
+
+### Compilación y limitaciones
+
+El catálogo de 47 IDs está dentro del folder reference AlokModel, incluido en Copy Bundle Resources de ambos proyectos. Las clases Swift se insertaron en archivos ya presentes en Compile Sources: no se añadieron referencias rotas en project.pbxproj. Los miles de iconos se descargan bajo demanda, no aumentan la IPA.
+
+El preflight de Codemagic incluye:
+```bash
+python3 scripts/validate_outfit_catalog.py ThreeOneOSFive  # 3105
+python3 scripts/validate_outfit_catalog.py ThreeOneOSSix    # 3106
+```
+
+El test comprueba catálogo, correspondencias, caché y enlace con SceneKit. Para certificar compilación real, los jobs existentes deben ejecutar xcodebuild y terminar correctamente. No hay un build Mac ejecutado ni una respuesta HTTP real de la API desde esta sesión, de modo que no se garantiza que cualquier UID pueda consultarse si el proveedor está desconectado.
