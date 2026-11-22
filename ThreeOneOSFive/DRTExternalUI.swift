@@ -331,87 +331,186 @@ private enum VMWardrobeAPI {
  Ningún archivo del juego ni clave privada se modifica o consulta.
  Los nombres/tipos proceden de un archivo comunitario de terceros.
  */
-private struct VMWardrobeCatalogEntry {
+private struct VMWardrobeCatalogEntry: Codable {
     let name: String
     let type: String
     let rarity: String
 }
 
 @MainActor
+@MainActor
 private final class VMWardrobeLocalCatalog: ObservableObject {
     @Published private(set) var entries: [String: VMWardrobeCatalogEntry] = [:]
-    @Published private(set) var status = "Catálogo sin descargar"
-    private var attempted = false
+    @Published private(set) var status = "Catálogo local"
+    private var refreshing = false
+    private var resolving = false
 
-    private static let source = URL(string:
-        "https://raw.githubusercontent.com/Duenss/clothers/main/ROPA/TXT/_TODOS.txt")!
+    // Fuente pública: al actualizarse en GitHub, ambas IPA reciben los IDs
+    // nuevos sin instalar otra versión. Un espejo aporta disponibilidad.
+    private static let sources = [
+        URL(string: "https://raw.githubusercontent.com/Duenss/clothers/main/ROPA/TXT/_TODOS.txt")!,
+        URL(string: "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/TXT/_TODOS.txt")!
+    ]
+    private static let catalogueInterval: TimeInterval = 12 * 60 * 60
+    private static let unknownRetryInterval: TimeInterval = 24 * 60 * 60
+    private static let lastDownloadKey = "vmstore.wardrobe.catalog.lastSuccessfulDownload"
+    private static let missedKey = "vmstore.wardrobe.catalog.unknownRetries"
 
-    private static var storedFile: URL? {
+    private static var folder: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("VMWardrobe", isDirectory: true)
-            .appendingPathComponent("ropa.tsv")
+    }
+
+    private static var indexFile: URL? {
+        folder?.appendingPathComponent("ropa.tsv")
+    }
+    private static var additionsFile: URL? {
+        folder?.appendingPathComponent("extras.json")
     }
 
     init() {
-        if let file = Self.storedFile,
+        if let file = Self.indexFile,
            let data = try? Data(contentsOf: file),
+           data.count < 12_000_000,
            let text = String(data: data, encoding: .utf8) {
-            let parsed = Self.parse(text)
-            if parsed.count > 5_000 {
-                entries = parsed
-                status = "Catálogo guardado: \(parsed.count) prendas"
-            }
+            entries = Self.parseTSV(text)
         }
+        if let file = Self.additionsFile,
+           let data = try? Data(contentsOf: file),
+           let saved = try? JSONDecoder().decode([String: VMWardrobeCatalogEntry].self, from: data) {
+            entries.merge(saved) { _, newer in newer }
+        }
+        status = "Catálogo guardado: \(entries.count) prendas"
     }
 
-    func loadIfNeeded() async {
-        guard !attempted, entries.isEmpty else { return }
-        attempted = true
-        status = "Descargando catálogo de prendas…"
+    func loadIfNeeded(force: Bool = false) async {
+        guard !refreshing else { return }
+        let latest = UserDefaults.standard.double(forKey: Self.lastDownloadKey)
+        let elapsed = Date().timeIntervalSince1970 - latest
+        guard force || entries.isEmpty || elapsed >= Self.catalogueInterval else { return }
 
-        var request = URLRequest(url: Self.source, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 25
-        request.setValue("text/plain", forHTTPHeaderField: "Accept")
+        refreshing = true
+        defer { refreshing = false }
+        status = "Actualizando catálogo de prendas…"
 
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse,
+        for url in Self.sources {
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+            request.timeoutInterval = 25
+            request.setValue("text/plain", forHTTPHeaderField: "Accept")
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
+                  let http = response as? HTTPURLResponse,
                   http.statusCode == 200,
-                  data.count > 100_000, data.count < 6_000_000,
+                  data.count > 100_000, data.count < 12_000_000,
                   let text = String(data: data, encoding: .utf8) else {
-                status = "No se pudo descargar el catálogo; los IDs siguen disponibles"
-                return
+                continue
             }
-            let parsed = Self.parse(text)
-            guard parsed.count > 5_000 else {
-                status = "El catálogo descargado no tiene el formato esperado"
-                return
+            let downloaded = Self.parseTSV(text)
+            guard downloaded.count >= 5_000 else { continue }
+            var merged = downloaded
+            if let extras = Self.loadAdditions() {
+                merged.merge(extras) { _, newer in newer }
             }
-            entries = parsed
-            status = "Catálogo guardado: \(parsed.count) prendas"
-            if let file = Self.storedFile {
+            entries = merged
+            status = "Catálogo actualizado: \(entries.count) prendas"
+            UserDefaults.standard.set(Date().timeIntervalSince1970,
+                                      forKey: Self.lastDownloadKey)
+            if let file = Self.indexFile {
                 try? FileManager.default.createDirectory(
                     at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? data.write(to: file, options: .atomic)
             }
-        } catch {
-            status = "Sin catálogo local: se muestran los IDs del jugador"
+            return
         }
+        status = entries.isEmpty
+            ? "Catálogo remoto no disponible; se conserva el UID"
+            : "Sin conexión al catálogo; usando \(entries.count) prendas guardadas"
     }
 
-    private static func parse(_ text: String) -> [String: VMWardrobeCatalogEntry] {
-        var parsed: [String: VMWardrobeCatalogEntry] = [:]
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
-            let cells = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard cells.count >= 5 else { continue }
-            let id = String(cells[0]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard (5...15).contains(id.count), id.allSatisfy({ $0.isNumber }) else { continue }
-            let name = String(cells[2]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let type = String(cells[3]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let rarity = String(cells[4]).trimmingCharacters(in: .whitespacesAndNewlines)
-            parsed[id] = VMWardrobeCatalogEntry(name: name, type: type, rarity: rarity)
+    // El índice puede no incluir ropa nueva o exclusiva. Preguntamos por el
+    // archivo individual que mantiene la fuente pública, una vez por día.
+    // Nunca inventamos un nombre cuando el ID no existe en el servidor.
+    func resolveMissing(ids: [String]) async {
+        guard !resolving else { return }
+        let unknown = Array(Set(ids.filter {
+            (5...15).contains($0.count) && $0.allSatisfy({ $0.isNumber }) &&
+                entries[$0] == nil
+        })).sorted().prefix(20)
+        guard !unknown.isEmpty else { return }
+
+        resolving = true
+        defer { resolving = false }
+        var attempts = UserDefaults.standard.dictionary(forKey: Self.missedKey)
+            as? [String: Double] ?? [:]
+        var additions = Self.loadAdditions() ?? [:]
+        let now = Date().timeIntervalSince1970
+        var changed = false
+
+        for id in unknown {
+            if Task.isCancelled { return }
+            if let last = attempts[id], now - last < Self.unknownRetryInterval { continue }
+            attempts[id] = now
+            var request = URLRequest(url: URL(string:
+                "https://raw.githubusercontent.com/Duenss/clothers/main/ROPA/TXT/\(id).txt")!,
+                cachePolicy: .reloadIgnoringLocalCacheData)
+            request.timeoutInterval = 8
+            request.setValue("text/plain", forHTTPHeaderField: "Accept")
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
+                  let http = response as? HTTPURLResponse,
+                  http.statusCode == 200, data.count < 15_000,
+                  let content = String(data: data, encoding: .utf8),
+                  let entry = Self.parseItem(content, matching: id) else { continue }
+            additions[id] = entry
+            entries[id] = entry
+            changed = true
         }
-        return parsed
+
+        // Acotar el registro local de errores de búsqueda para que no crezca.
+        attempts = attempts.filter { now - $0.value < 7 * 24 * 60 * 60 }
+        UserDefaults.standard.set(attempts, forKey: Self.missedKey)
+        if changed, let file = Self.additionsFile,
+           let data = try? JSONEncoder().encode(additions) {
+            try? FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: file, options: .atomic)
+        }
+        status = "Catálogo disponible: \(entries.count) prendas"
+    }
+
+    private static func loadAdditions() -> [String: VMWardrobeCatalogEntry]? {
+        guard let file = additionsFile, let data = try? Data(contentsOf: file),
+              data.count < 2_000_000 else { return nil }
+        return try? JSONDecoder().decode([String: VMWardrobeCatalogEntry].self, from: data)
+    }
+
+    private static func parseItem(_ text: String, matching id: String)
+        -> VMWardrobeCatalogEntry? {
+        var fields: [String: String] = [:]
+        for line in text.split(separator: "\n") {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            let key = String(line[..<colon]).trimmingCharacters(in: .whitespaces)
+            let value = String(line[line.index(after: colon)...])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            fields[key] = value
+        }
+        guard fields["ITEM ID"] == id,
+              let name = fields["NOMBRE"], !name.isEmpty else { return nil }
+        return VMWardrobeCatalogEntry(name: name, type: fields["TIPO"] ?? "",
+                                      rarity: fields["RAREZA"] ?? "")
+    }
+
+    private static func parseTSV(_ text: String) -> [String: VMWardrobeCatalogEntry] {
+        var result: [String: VMWardrobeCatalogEntry] = [:]
+        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            let columns = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard columns.count >= 5 else { continue }
+            let id = String(columns[0]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard (5...15).contains(id.count), id.allSatisfy({ $0.isNumber }) else { continue }
+            let name = String(columns[2]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let type = String(columns[3]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let rarity = String(columns[4]).trimmingCharacters(in: .whitespacesAndNewlines)
+            result[id] = VMWardrobeCatalogEntry(name: name, type: type, rarity: rarity)
+        }
+        return result
     }
 
     static func iconURL(for id: String) -> URL? {
@@ -496,7 +595,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
         .task {
             if uid.isEmpty { uid = savedUID }
             if validUID { restoreCache(for: uid) }
-            // No descargar el catálogo de imágenes si solo se muestra el ID.
+            await localCatalog.loadIfNeeded()
         }
         .task(id: uid) {
             guard validUID else { return }
@@ -509,7 +608,10 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
             guard phase == .active, validUID else { return }
             if let snapshot,
                Date().timeIntervalSince(snapshot.fetchedAt) < 120 { return }
-            Task { await refresh(force: true) }
+            Task {
+                await localCatalog.loadIfNeeded()
+                await refresh(force: true)
+            }
         }
     }
 
@@ -529,6 +631,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
             let result = response.snapshot
             let currentImage = response.image ?? VMWardrobeCache.image(for: result)
             snapshot = result
+            await localCatalog.resolveMissing(ids: result.clothes)
             outfit = currentImage
             VMWardrobeCache.save(result)
             if let image = response.image {
