@@ -227,8 +227,8 @@ private enum VMWardrobeAPI {
             try Task.checkCancellation()
             let end = min(start + 4, candidates.count)
             let batch = Array(candidates[start..<end])
-            let responses = await withTaskGroup(of: Response?.self,
-                                               returning: [Response].self) { group in
+            let found = await withTaskGroup(of: Response?.self,
+                                            returning: (Response?, Response?).self) { group in
                 for (provider, region) in batch {
                     group.addTask {
                         try? await fetch(uid: uid, region: region,
@@ -236,21 +236,26 @@ private enum VMWardrobeAPI {
                                          forceRefresh: forceRefresh)
                     }
                 }
-                var results: [Response] = []
+                var empty: Response?
                 for await response in group {
-                    if let response { results.append(response) }
+                    guard let response else { continue }
+                    if !response.snapshot.clothes.isEmpty {
+                        // Cancel unnecessary parallel requests as soon as
+                        // the first verified equipped-clothing list arrives.
+                        group.cancelAll()
+                        return (response, empty)
+                    }
+                    if empty == nil { empty = response }
                 }
-                return results
+                return (nil, empty)
             }
 
-            for response in responses {
-                if !response.snapshot.clothes.isEmpty {
-                    return VMWardrobeResult(
-                        snapshot: response.snapshot,
-                        image: VMWardrobeCache.image(for: response.snapshot))
-                }
-                if firstEmpty == nil { firstEmpty = response.snapshot }
+            if let response = found.0 {
+                return VMWardrobeResult(
+                    snapshot: response.snapshot,
+                    image: VMWardrobeCache.image(for: response.snapshot))
             }
+            if firstEmpty == nil { firstEmpty = found.1 }
         }
 
         if let firstEmpty {
@@ -755,8 +760,8 @@ private struct VMWardrobePanel: View {
             restoreCache(for: query)
             let message = (error as? VMWardrobeAPI.LookupError)?.errorDescription
                 ?? "No se pudo conectar con el servidor de perfiles."
-            statusMessage = snapshot != nil
-                ? "Consulta fallida. Conservamos los datos anteriores. " + message
+            statusMessage = (snapshot?.clothes.isEmpty == false)
+                ? "Consulta fallida. Conservamos las prendas previamente verificadas. " + message
                 : message
             show3D = false
         }
