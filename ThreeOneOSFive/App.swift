@@ -468,8 +468,8 @@ private struct VMStoreStartupView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .white.opacity(0.4), radius: 13)
 
-                Text("VM STORE")
-                    .font(.system(size: 45, weight: .black, design: .rounded))
+                Text("VM EXTERNAL")
+                    .font(.system(size: 36, weight: .black, design: .rounded))
                     .tracking(2.6)
                     .foregroundStyle(
                         LinearGradient(
@@ -502,7 +502,7 @@ private struct VMStoreStartupView: View {
                 }
                 .animation(.easeInOut(duration: 2.15), value: animating)
                 Spacer()
-                Text("VM STORE  •  iOS")
+                Text("VM EXTERNAL  •  iOS")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.40))
@@ -510,6 +510,6 @@ private struct VMStoreStartupView: View {
             }
         }
         .onAppear { animating = true }
-        .accessibilityLabel("VM STORE iniciando")
+        .accessibilityLabel("VM EXTERNAL iniciando")
     }
 }
