@@ -1,49 +1,42 @@
-# UID / Ropa equipada — 22 noviembre 2026
+# Perfil y ropa por UID — proveedores principales (22/11/2026)
 
-## ACCOUNTS_EMPTY y HTTP 404
+## Prioridad de consulta
 
-El error ACCOUNTS_EMPTY de FreeFireAPIs indica que el proveedor no tiene cuentas disponibles en la región consultada. No prueba que el UID sea inválido y no puede solucionarse siempre desde la IPA. La app deja de consultar durante 90 segundos esa pareja de proveedor y región, pero sigue probando otros proveedores y regiones. El selector manual permite volver a consultar.
+Las consultas por UID ahora usan tres proveedores principales, con failover por respuesta vacía, error HTTP, JSON inválido o timeout:
 
-Los 404 de FWX/HostFreeFire se diferencian entre player_not_found y ruta genérica inexistente. Un 404 HTML, código genérico o cuerpo JSON vacío desactiva esa ruta durante la ejecución; player_not_found no la desactiva. Las rutas que dieron 404 se relegan al final.
+1. **Paulafredo:** GET https://glob-info2.vercel.app/info?uid=UID — región automática (no usa parámetro regional). JSON: basicInfo.accountId y profileInfo.clothes.
+2. **PRINCE-LKTEAM:** GET https://freefireinfo-zy9l.onrender.com/api/v1/player-profile?uid=UID&server=REGION&need_gallery_info=false. JSON: basicinfo.accountid / profileinfo.clothes; también admite data anidada.
+3. **0xMe:** GET https://freefire-api-six.vercel.app/get_player_personal_show?server=region_en_minusculas&uid=UID&need_gallery_info=false. JSON del perfil, incluidos profileinfo/clothes cuando están presentes.
 
-## Endpoints activos en orden de prioridad
+**Timeout:** cada consulta de perfil tiene 8 segundos. Las solicitudes se ejecutan en lotes de hasta seis simultáneas; si una entrega IDs de ropa verificables, se cancelan las restantes.
 
-La compatibilidad se deduce de documentación pública; no existe prueba HTTP en vivo para el UID indicado.
+**Regiones:** la región seleccionada en el menú se intenta primero. Se consideran SAC/LAT, BR, US, NA, IND, SG, BD, ID, EU, VN y otras compatibles. Los proveedores PRINCE y 0xMe documentan códigos como US, BR, IND, SG; SAC/NA se traducen al alias US, sin afirmar que la cuenta pertenezca a esa región. Se evita repetir la misma consulta duplicada.
 
-1. NFToken AUTO: https://api2.nftoken.info/player-info?uid=UID — sin clave, devuelve AccountInfo y AccountProfileInfo.EquippedOutfit.
-2. NFToken manual: https://api2.nftoken.info/get?uid=UID&region=REGION — admite SAC y EUROPE.
-3. FreeFF: https://free-ff-api-src-5plp.onrender.com/api/v1/account?uid=UID&region=REGION — basicInfo y profileInfo.clothes.
-4. FreeFireAPIs: https://freefireapis.lat/GetPlayer — uid, region, formatar=false, images=false, forceRefresh.
-5. PerfilPublico: https://freefireinfo-zy9l.onrender.com/api/v1/player-profile — uid, server, need_gallery_info=false.
-6. FWX: https://freefirefwx-beta.squareweb.app/api/info_player — uid, region (latam, sac, br...), clothes=false.
-7. HostFreeFire y HostFreeFire-cache: https://hostfreefire-api.squareweb.app/api/info_player y /api/info_player_cached — últimos respaldos.
+**Respaldo:** NFToken automático/manual, FreeFF y FreeFireAPIs quedan como alternativas posteriores. FWX y HostFreeFire no se consultan en el recorrido normal, porque devolvían HTTP 404 repetidamente.
 
-Las llamadas se agrupan en hasta 6 tareas concurrentes. Se cancela el resto cuando hay ropa equipada. La región manual tiene prioridad; modo AUTO combina región guardada, detección y alternativas.
+## Extracción y validación
 
-Regiones candidatas: LAT/LATAM=SAC, BR, US, NA, IND, SG, BD, ID, EU, VN, TH, ME, PK, RU, CIS, TW. El código evalúa las siete primeras según la preferencia y omite proveedores sin soporte para una región determinada. NFToken convierte EU en EUROPE.
+El parser admite basicInfo/basicinfo/basic_info, profileInfo/profileinfo/profile_info, data/result, inventory.clothes, clothes, outfit, equipedItems/equippedItems, avatar y objetos por ranura. Los IDs de prendas deben ser numéricos con 5-15 dígitos y estar presentes en campos de vestuario; no se confunden equipedSkills, datos del gremio ni imágenes con prendas.
 
-## Qué ID de prenda se extrae
+Para Paulafredo, PRINCE y 0xMe se exige que la respuesta incluya un UID de cuenta explícito igual al solicitado. Si falta o es diferente, se descarta sin mostrar ropa de otra persona. NFToken conserva su manejo específico, documentado previamente. Los IDs reconocidos por el catálogo local se asignan a la ranura exacta por metadatos, **sin inferir categorías por el prefijo ni inventar geometría**.
 
-- NFToken: AccountProfileInfo.EquippedOutfit, nunca EquippedSkills.
-- FreeFF: basicInfo.accountId y profileInfo.clothes.
-- FreeFireAPIs: result.basicInfo.accountId y result.inventory.clothes.
-- Otros: clothes, outfit, equippedItems/equipedItems, avatar, slots y equipment.
+En caso de error la UI muestra un mensaje corto, el selector de región, botón REINTENTAR y diagnóstico técnico expandible. Los datos guardados no se atribuyen a un UID distinto.
 
-Los IDs deben ser numéricos. Si la respuesta entrega un ID de cuenta explícito distinto, siempre se descarta. El ejemplo de NFToken no incluye ID de cuenta: solo para ese proveedor, si no hay ID explícito, se acepta la lista devuelta por el endpoint HTTPS solicitado para ese UID si contiene AccountInfo y AccountProfileInfo.EquippedOutfit. Esto no es una verificación independiente del UID del contenido.
+## Visor 3D
 
-## Experiencia de error
+Sin cambios: Alok y la base comparten pivote fijo y giran 360° automáticamente sobre Y. allowsCameraControl=false e isUserInteractionEnabled=false impiden manipular cámara/base/personaje. No se restauran demos ni bloques geométricos. La obtención de IDs reales no incluye las mallas 3D originales del juego.
 
-La interfaz conserva el visor de Alok y añade selector REGIÓN AUTO / LAT / SAC / BR / US / NA / IND / SG / BD / ID / EU / VN, botón REINTENTAR, y VER DETALLES DE LOS SERVICIOS desplegable. Un error ACCOUNTS_EMPTY genera texto corto de falta de disponibilidad y sugerencia de otra región. Otros errores/404 muestran un aviso corto. Los detalles técnicos se pueden expandir. Un perfil en caché solo puede pertenecer al mismo UID y se marca como anterior, nunca como recién obtenido.
+## Comprobación
 
-El SCNView conserva cámara y plataforma fijas; únicamente giran el Alok y la base sobre Y. Sin modo demo, sin bloques inventados ni cuadrícula de íconos.
+1. Compilar `3105` desde `main` y `3106` desde `feature/x-terminio-ui` en Codemagic.
+2. Ejecutar el preflight de `scripts/validate_outfit_catalog.py` (ya incluido en codemagic.yaml) y comprobar la salida de xcodebuild.
+3. En la IPA consultar el UID `2033719139`: primero REGIÓN AUTO, después BR / US / IND si la fuente no entrega datos. Abrir VER DETALLES DE LOS SERVICIOS para ver errores HTTP sin listas largas.
+4. Si todos los proveedores fallan, la app mostrará el problema sin inventar IDs. La disponibilidad externa no está garantizada.
 
-## Validación y límites
+**Estado:** cambios subidos a GitHub y verificaciones estáticas. No se ha ejecutado aquí un build macOS/Xcode ni se ha confirmado una respuesta HTTP válida para este UID.
 
-El script scripts/validate_outfit_catalog.py revisa rutas, caché de stock, parser y control de reintento; sigue integrado en Codemagic antes de xcodebuild. No hay una compilación Xcode/Codemagic verificada para estos commits, ni una prueba HTTP en vivo del UID 2033719139. Si todas las APIs públicas fallan o carecen de cuentas, ninguna modificación local puede garantizar datos reales.
+## Documentación de proveedores
 
-Documentación:
-- https://github.com/ravi252/Freefireapi
-- https://github.com/jinix6/free-ff-api
-- https://github.com/HubsGGx/FreeFire-Apis
-- https://github.com/Biel-x/Free-Fire-Apis
+- https://github.com/paulafredo/free-fire-info-api
 - https://github.com/PRINCE-LKTEAM/Free-Fire-API
+- https://github.com/0xMe/FreeFire-Api
