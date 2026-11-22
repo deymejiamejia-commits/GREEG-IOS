@@ -578,23 +578,39 @@ private enum VMWardrobeAPI {
         let result = (outer["result"] as? [String: Any]) ?? outer
         let info = (result["basicInfo"] as? [String: Any])
             ?? (result["basicinfo"] as? [String: Any])
-            ?? (result["accountBasicInfo"] as? [String: Any]) ?? [:]
+            ?? (result["accountBasicInfo"] as? [String: Any])
+            ?? (result["AccountInfo"] as? [String: Any]) ?? [:]
         let inventory = result["inventory"] as? [String: Any] ?? [:]
         let profile = (result["profileInfo"] as? [String: Any])
-            ?? (result["profileinfo"] as? [String: Any]) ?? [:]
+            ?? (result["profileinfo"] as? [String: Any])
+            ?? (result["AccountProfileInfo"] as? [String: Any]) ?? [:]
 
         // A valid accountId is mandatory. It prevents displaying the
         // clothing of an unrelated player if an upstream gateway misroutes.
         let returned = info["accountId"] ?? info["accountid"]
-            ?? info["account_id"] ?? result["accountId"]
+            ?? info["account_id"] ?? info["AccountID"]
+            ?? info["AccountId"] ?? info["AccountUid"]
+            ?? info["AccountUID"] ?? result["accountId"]
             ?? result["accountid"] ?? result["uid"]
+            ?? result["UID"] ?? root["uid"]
         let returnedUID = (returned as? String)
             ?? (returned as? NSNumber)?.stringValue ?? ""
-        guard returnedUID == uid else {
+        // El ejemplo público de NFToken omite accountId en AccountInfo.
+        // En ese caso solo se admite su respuesta para el UID solicitado
+        // si incluye el esquema AccountInfo + EquippedOutfit. Si devuelve
+        // otra identidad explícita, se rechaza siempre.
+        let nftProvider = provider == .nftAuto || provider == .nftRegion
+        let nftProfile = result["AccountProfileInfo"] as? [String: Any]
+        let nftBoundToRequest = nftProvider && returnedUID.isEmpty &&
+            result["AccountInfo"] is [String: Any] &&
+            nftProfile?["EquippedOutfit"] is [Any]
+        guard returnedUID == uid || nftBoundToRequest else {
             throw failure("HTTP 200, UID ausente o diferente del consultado")
         }
 
         let options: [Any?] = [
+            profile["EquippedOutfit"], profile["equippedOutfit"],
+            profile["equippedoutfit"], result["EquippedOutfit"],
             inventory["clothes"], profile["clothes"], result["clothes"],
             inventory["outfit"], profile["outfit"], result["outfit"],
             result["equippedItems"], result["equipedItems"],
@@ -631,9 +647,12 @@ private enum VMWardrobeAPI {
         }
 
         let nickname = (info["nickname"] as? String)
-            ?? (info["accountName"] as? String) ?? "Jugador de Free Fire"
+            ?? (info["accountName"] as? String)
+            ?? (info["AccountName"] as? String) ?? "Jugador de Free Fire"
         let actualRegion = (info["region"] as? String)
-            ?? (result["region"] as? String) ?? region
+            ?? (info["AccountRegion"] as? String)
+            ?? (result["region"] as? String)
+            ?? (region == "AUTO" ? "SIN REGIÓN" : region)
         let snapshot = VMWardrobeSnapshot(
             uid: uid, nickname: nickname, region: actualRegion.uppercased(),
             clothes: clothes, slotIDs: slotIDs, fetchedAt: Date()
