@@ -248,6 +248,54 @@ enum DRTBundledPatchService {
         return true
     }
 
+
+    /// Restaura TODOS los grupos que tengan un comprobante pendiente,
+    /// aunque la selección visual haya cambiado o se haya reiniciado la app.
+    /// Usa los respaldos originales; no necesita que el paquete modificado
+    /// continúe disponible en Assets ni fuerza restauraciones incompatibles.
+    static func deactivateAll() throws -> Int {
+        let groups: [(group: DRTBundledPatchGroup, name: String)] = [
+            (.hologram, "Holograma"),
+            (.avatar, "Aim"),
+            (.sky, "Textura")
+        ]
+        var restored = 0
+        var failures: [String] = []
+
+        // Se continúa con los otros grupos aunque uno falle. Nunca declarar
+        // éxito total si queda una opción activa o una restauración pendiente.
+        for entry in groups {
+            guard let slot = activeSlot(in: entry.group) else { continue }
+            do {
+                guard let receipt = latestReceipt(for: slot) else {
+                    throw DRTBundledPatchError.unexpectedContents
+                }
+                let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
+                if inspection.changedTargets.isEmpty {
+                    try DevicePatchService.restore(receipt: receipt)
+                } else {
+                    // Puede que el juego ya haya restaurado el original por
+                    // su cuenta. Conciliar el diario solo cuando sea idéntico.
+                    guard try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) else {
+                        throw DRTBundledPatchError.changedTarget
+                    }
+                }
+                guard activeSlot(in: entry.group) == nil else {
+                    throw DRTBundledPatchError.unexpectedContents
+                }
+                restored += 1
+            } catch {
+                failures.append(entry.name + ": " + error.localizedDescription)
+            }
+        }
+        if !failures.isEmpty {
+            throw DRTCombinedSelectionError.deactivationFailed(
+                failures.joined(separator: "\n")
+            )
+        }
+        return restored
+    }
+
     /// El archivo se debe encontrar en el contenedor real antes de empezar.
     /// De lo contrario un paquete podría escribirse en una carpeta vacía
     /// y dar la impresión de haber activado un efecto que el juego no utiliza.
@@ -504,6 +552,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
     case unsupportedAntenna
     case unexpectedState
     case restorationFailed(String)
+    case deactivationFailed(String)
 
     var errorDescription: String? {
         switch self {
@@ -515,6 +564,8 @@ private enum DRTCombinedSelectionError: LocalizedError {
             return "No se pudo confirmar la activación de una de las tres opciones."
         case .restorationFailed(let message):
             return "Una opción falló y no se pudo restaurar completamente el estado anterior: " + message
+        case .deactivationFailed(let message):
+            return "No se pudieron desactivar todas las opciones. Verifica lo siguiente:\n" + message
         }
     }
 }
@@ -693,6 +744,33 @@ struct DRTSelectionWorkflow: View {
             }
             .disabled(!complete || busy)
             .accessibilityIdentifier("drt.apply.selection")
+
+            Button(action: deactivateSelection) {
+                HStack(spacing: 12) {
+                    if busy {
+                        ProgressView().tint(DRTPatchUX.cyan)
+                    } else {
+                        Image(systemName: "power")
+                            .font(.title3.weight(.bold))
+                    }
+                    Text("DESACTIVAR TODO")
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .tracking(1.1)
+                    Spacer()
+                    Image(systemName: "arrow.uturn.backward")
+                }
+                .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.50))
+                .padding(.horizontal, 20)
+                .frame(height: 57)
+                .background(DRTPatchUX.card, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(Color(red: 0.95, green: 0.26, blue: 0.40), lineWidth: 1.5)
+                )
+            }
+            .disabled(busy)
+            .opacity(busy ? 0.45 : 1.0)
+            .accessibilityIdentifier("drt.deactivate.all")
 
             Text("Las tres opciones se preparan juntas. Si alguna falla, se intenta recuperar la selección anterior.")
                 .font(.system(size: 11))
@@ -929,6 +1007,39 @@ struct DRTSelectionWorkflow: View {
         case .hologram: return slot == .celeste ? DRTPatchUX.cyan : DRTPatchUX.violet
         case .avatar: return .orange
         case .sky: return DRTPatchUX.cyan
+        }
+    }
+
+
+    private func deactivateSelection() {
+        guard !busy else { return }
+        busy = true
+        success = false
+        Task.detached(priority: .userInitiated) {
+            let result: Result<Int, Error> = Result {
+                try DRTBundledPatchService.deactivateAll()
+            }
+            await MainActor.run {
+                busy = false
+                switch result {
+                case .success(let count):
+                    // Ninguna selección de la pantalla puede fingir estar
+                    // aplicada después de recuperar los archivos originales.
+                    hologram = nil
+                    aim = nil
+                    texture = nil
+                    withAntenna = nil
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    feedback = count == 0
+                        ? "No había hologramas, aims ni texturas activas."
+                        : "Desactivación completada. Se restauraron los archivos originales de \(count) grupo(s)."
+                case .failure(let error):
+                    // Conservar las tarjetas para permitir un reintento; no
+                    // ocultar restauraciones fallidas ni anunciar éxito.
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                    feedback = error.localizedDescription
+                }
+            }
         }
     }
 
