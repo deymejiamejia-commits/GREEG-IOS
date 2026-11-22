@@ -1,46 +1,41 @@
-# Visor Alok fijo + UID real (3105 / 3106)
+# Consulta UID — proveedores y diagnóstico de Free Fire (noviembre 2026)
 
-## Estado actualizado
+## Corrección del error HTTP 404 y success=false
 
-- Se mantiene la interfaz existente, el control de UID, CONSULTAR ID, acceso/keys, Alok OBJ y el pedestal giratorio.
-- El SCNView no permite movimientos: allowsCameraControl = false e isUserInteractionEnabled = false. Cámara y pivote fijos.
-- Alok y la base giran juntos en Y mediante SCNAction.rotateBy y repeatForever, velocidad uniforme, solo cuando la aplicación está activa y no se ha solicitado Reducir movimiento.
-- No existe el botón PROBAR ROPA 3D DEMO, ni el mensaje DEMO LOCAL, ni la cuadrícula inferior ROPA EQUIPADA, ni la fábrica de figuras geométricas falsas.
-- Los IDs obtenidos de la API se validan contra el UID consultado y pueden mantenerse como información de perfil. No se fabrica ropa 3D.
+Los diagnósticos indicaron HTTP 404 de FWX/HostFreeFire y HTTP 200 con success=false de FreeFireAPIs para un UID concreto. **No se ha verificado en vivo que el UID se resuelva correctamente**: una respuesta 404 puede significar jugador no encontrado en esa región o ruta inexistente. Por eso se inspecciona el cuerpo JSON antes de clasificar el error. No se cambian rutas documentadas por nombres inventados.
 
-## URLs existentes y prioridad
+### Proveedores, rutas y parámetros
 
-La solicitud recibida contenía un marcador de posición, no URLs nuevas. Se usan los proveedores presentes en el proyecto; su orden se fundamenta en documentación, no en pruebas en vivo.
+| Proveedor | URL | Parámetros de consulta |
+| --- | --- | --- |
+| FreeFireAPIs | https://freefireapis.lat/GetPlayer | uid, region (SAC, BR, NA, US...), formatar=false, images=false, forceRefresh=true/false |
+| PerfilPublico (alternativo nuevo) | https://freefireinfo-zy9l.onrender.com/api/v1/player-profile | uid, server (US/BR/IND etc.), need_gallery_info=false |
+| FWX | https://freefirefwx-beta.squareweb.app/api/info_player | uid, region=latam o region=sac para LATAM, clothes=false |
+| HostFreeFire, degradado | https://hostfreefire-api.squareweb.app/api/info_player | uid, region=sac/br/us..., clothes=false |
+| HostFreeFire-cache, último recurso | https://hostfreefire-api.squareweb.app/api/info_player_cached | uid, region, clothes=false, refresh=true/false |
 
-1. FWX: https://freefirefwx-beta.squareweb.app/api/info_player (uid, region, clothes=false).
-2. HostFreeFire: https://hostfreefire-api.squareweb.app/api/info_player (uid, region, clothes=false).
-3. FreeFireAPIs: https://freefireapis.lat/GetPlayer (uid, region, images=false).
-4. Último recurso: https://hostfreefire-api.squareweb.app/api/info_player_cached.
+**Fuentes consultadas:**
+- https://github.com/HubsGGx/FreeFire-Apis — README, GET /GetPlayer e inventario en result.inventory.clothes.
+- https://github.com/Biel-x/Free-Fire-Apis — README, GET /api/info_player; las regiones br, sac, us, na y latam están documentadas. HTTP 404 puede ser player_not_found.
+- https://github.com/PRINCE-LKTEAM/Free-Fire-API — README, GET /api/v1/player-profile con los campos basicinfo, profileinfo y parámetro server.
+- https://github.com/Biel-x/Free-Fire-Info-Apis — rutas HostFreeFire documentadas, sin garantías de que continúen disponibles.
 
-Detección automática de región desde /api/region?id=UID y /api/nick?id=UID. LAT/LATAM se normaliza como SAC, con el alias latam para FWX. Luego se prueban otras regiones compatibles (BR, NA, US, SG, IND, EU, VN, ID). Hay lotes de hasta seis consultas en paralelo y un timeout de 4 s por petición de perfil; las solicitudes de región tienen timeout de 3,5 s. Se cancela el lote cuando llega un perfil con IDs de ropa verificados.
+### Prioridad y cortes de fallo
 
-Se analizan clothes, outfit, equippedItems, equipedItems, avatar, inventory, profileInfo, equipment y slots, además de arrays de IDs y objetos con itemId/id. Se comprueba que el accountId corresponda EXACTAMENTE al UID solicitado. No se aceptan perfiles ajenos, respuestas sin datos o IDs inventados.
+Las solicitudes de perfil se hacen por lotes concurrentes de hasta seis. Se priorizan FreeFireAPIs y PerfilPublico, luego FWX; HostFreeFire se prueba solo al final para no bloquear ante los 404 previamente observados. Las variantes LAT/LATAM se normalizan a SAC para FreeFireAPIs; FWX prueba explícitamente latam y sac cuando corresponde, y PerfilPublico usa US para el grupo SAC/NA de acuerdo con sus códigos de servidor documentados. Si ningún servicio reconoce la región, se prueban BR, US, NA, SG, IND, EU, ID, VN. La detección de región utiliza endpoints ya incluidos en el proyecto.
 
-Al fallar los proveedores, la app informa qué proveedor y región devolvieron HTTP 400/404/500, timeout, JSON inválido, UID distinto o HTTP 200 sin IDs. Si existen IDs anteriores para el mismo UID, se identifican como datos guardados.
+El error HTTP incluye, cuando existen, los campos error, message, solution, detail y type. Ejemplos:
+- HTTP 200 success=false; error=PLAYER_NOT_FOUND; message=... — la API respondió, pero no entregó perfil/ropa.
+- HTTP 404; error=player_not_found — ruta existente; el UID no apareció en esa consulta.
+- HTTP 404 con HTML o detalle genérico Not Found — posiblemente ruta inexistente; se deja de consultar esa ruta hasta reiniciar la app.
+- Timeout/errores de conectividad — se pasa al siguiente proveedor, mostrando nombre y región.
 
-## Sobre la ropa exacta en SceneKit
+La respuesta debe incluir un accountId que **coincida con el UID solicitado**. Se admiten FreeFireAPIs result.basicInfo.accountId e inventario result.inventory.clothes, FWX basicInfo y profileInfo.clothes.ids, y el fallback con basicinfo.accountid y profileinfo.clothes en minúsculas. No se inventan IDs cuando faltan. El visor de Alok sigue fijo, sin controles táctiles, y sin mallas demo ni cuadrícula inferior.
 
-Un UID no incluye geometría 3D. Algunos proveedores publican imágenes 2D del outfit, pero una imagen no sustituye mallas, materiales, esqueleto ni skinning de Alok. Por eso se eliminó la representación sintética y se conserva Alok original sin prendas falsificadas. Mostrar ropa 3D exacta requiere mallas compatibles y con uso autorizado; esta parte NO está implementada solo a partir de UID.
+## Prueba y compilación
 
-## Archivos
+Los cambios están en el SwiftUI principal de cada rama y el script scripts/validate_outfit_catalog.py (ejecutado en Codemagic) verifica que la petición y el parser mantengan los contratos nuevos. El proyecto Xcode no necesita incorporar recursos adicionales.
 
-- 3105: ThreeOneOSFive/DRTExternalUI.swift, ThreeOneOSFive/VMOutfit3DSystem.swift, ThreeOneOSFive/AlokModel/catalogo_ropa.json
-- 3106: ThreeOneOSSix/ContentView.swift, ThreeOneOSSix/VMOutfit3DSystem.swift, ThreeOneOSSix/AlokModel/catalogo_ropa.json
-- Ambas ramas: scripts/validate_outfit_catalog.py y codemagic.yaml
+Compilar en Codemagic y consultar el UID en el iPhone. Si FreeFireAPIs vuelve a devolver success=false, la pantalla debe incluir los códigos y explicaciones aportadas por el servidor. Esas respuestas nuevas son las que permitirán distinguir UID/región incorrectos, indisponibilidad o un fallo de autenticación en el proveedor.
 
-AlokModel sigue como folder reference en Copy Bundle Resources y VMOutfit3DSystem.swift sigue en Compile Sources.
-
-## Cómo probar
-
-1. Compilar la rama 3105/main o 3106/feature/x-terminio-ui con Codemagic y verificar xcodebuild SUCCESS (preflight de Python NO sustituye compilación real).
-2. Instalar en iPhone; comprobar que ni arrastrar ni tocar mueven Alok, el pedestal o la cámara, pero sigue el giro 360° sobre Y.
-3. Consultar un UID real con CONSULTAR ID. El mensaje debe mostrar datos de la cuenta realmente consultada, o un error específico con proveedor/HTTP.
-4. Si el UID real tiene ropa y la API entrega IDs, se guardan los IDs verificables. Cambiar ropa en Free Fire y volver a la app fuerza la actualización del perfil sin esperar 60 segundos.
-5. La ausencia de ropa en el modelo 3D no indica un error de consulta: sin geometría 3D compatible no es posible representar exactamente las prendas.
-
-Nota: Se hizo una revisión estática del código y los recursos. Todavía no se dispone de una compilación de Xcode/Codemagic ni de un test HTTP en vivo confirmado para los commits nuevos.
+**No se ha ejecutado aún un build Xcode/Codemagic del último commit ni se ha confirmado una respuesta HTTP real para este UID desde esta sesión.** Las verificaciones estáticas y una prueba aislada de concurrencia Swift no sustituyen la compilación iOS completa.
