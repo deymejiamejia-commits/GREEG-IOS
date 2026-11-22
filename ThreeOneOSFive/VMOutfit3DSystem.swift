@@ -1,6 +1,7 @@
 import Foundation
 import SceneKit
 import UIKit
+import ImageIO
 
 // MARK: - 1. Normalización de ranuras del perfil
 
@@ -287,6 +288,8 @@ private struct VMOutfitAsset: Decodable {
     let material: String?       // Nombre opcional del SCNMaterial a reemplazar
     let procedural: Bool?       // true: geometría 3D original generada en la app
     let style: Int?             // índice de paleta/formato 0...5
+    let iconName: String?       // identificador del icono documentado
+    let iconURL: String?        // solo proveedor de imágenes autorizado
 }
 
 private struct VMOutfitManifest: Decodable {
@@ -342,7 +345,7 @@ private enum VMOutfitLocalCatalog {
             slot: slot, name: "Previsualización 3D aproximada",
             scene: nil, node: nil, baseNode: nil,
             texture: nil, material: nil, procedural: true,
-            style: Int(hash % 6)
+            style: Int(hash % 6), iconName: nil, iconURL: nil
         )
     }
 
@@ -859,5 +862,131 @@ private enum VMStylizedGarmentFactory {
                 scale: SCNVector3(1, 1.4, .6), material: trim)
         }
         return group
+    }
+}
+
+
+// MARK: - 6. Iconos auténticos de prendas: metadatos del catálogo empaquetado
+
+struct VMExactItemInfo {
+    let name: String
+    let slot: VMClothingSlot
+    let iconName: String?
+    let iconURL: URL?
+}
+
+enum VMExactOutfitCatalog {
+    // La correspondencia de nombre/ranura está verificada por ID en JSON.
+    // Los iconos son ilustraciones de ítems; no sustituyen las mallas 3D.
+    static func info(for id: String) -> VMExactItemInfo? {
+        guard let item = VMOutfitLocalCatalog.current.items[id],
+              let name = item.name, !name.isEmpty else { return nil }
+        let iconURL: URL?
+        if let candidate = item.iconURL,
+           let url = URL(string: candidate),
+           url.scheme == "https", url.host == "cdn.jsdelivr.net",
+           url.lastPathComponent == id + ".png" {
+            iconURL = url
+        } else {
+            iconURL = nil
+        }
+        return VMExactItemInfo(
+            name: name, slot: item.slot,
+            iconName: item.iconName, iconURL: iconURL)
+    }
+}
+
+// MARK: - 7. NSCache + FileManager: iconos por item ID, sin descargas repetidas
+
+@MainActor
+final class VMExactOutfitIconStore {
+    static let shared = VMExactOutfitIconStore()
+
+    private let images = NSCache<NSString, UIImage>()
+    private var inflight: [String: Task<UIImage?, Never>] = [:]
+    private var failedAt: [String: Date] = [:]
+    private let folder: URL
+    private let retryInterval: TimeInterval = 20 * 60
+
+    private init() {
+        images.countLimit = 100
+        images.totalCostLimit = 30 * 1024 * 1024
+        folder = FileManager.default.urls(
+            for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("VMWardrobeItemIcons", isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true)
+    }
+
+    private func valid(_ id: String) -> Bool {
+        (5...15).contains(id.count) && id.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    private func file(for id: String) -> URL {
+        folder.appendingPathComponent(id + ".img", isDirectory: false)
+    }
+
+    private func decode(_ data: Data) -> UIImage? {
+        if let image = UIImage(data: data) { return image }
+        // Algunos servidores entregan un formato diferente de la extensión.
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            return nil
+        }
+        return UIImage(cgImage: cgImage)
+    }
+
+    func image(for id: String) async -> UIImage? {
+        guard valid(id) else { return nil }
+        let key = id as NSString
+        if let inMemory = images.object(forKey: key) { return inMemory }
+        if let bytes = try? Data(contentsOf: file(for: id)),
+           bytes.count <= 3_000_000, let cached = decode(bytes) {
+            images.setObject(cached, forKey: key, cost: bytes.count)
+            return cached
+        }
+        if let recent = failedAt[id],
+           Date().timeIntervalSince(recent) < retryInterval {
+            return nil
+        }
+        if let existing = inflight[id] { return await existing.value }
+
+        // Dedupe: todas las tarjetas del mismo artículo comparten una descarga.
+        let task = Task { [weak self] () -> UIImage? in
+            guard let self else { return nil }
+            return await self.downloadAndSave(id: id)
+        }
+        inflight[id] = task
+        let result = await task.value
+        inflight[id] = nil
+        if result == nil { failedAt[id] = Date() }
+        else { failedAt.removeValue(forKey: id) }
+        return result
+    }
+
+    private func downloadAndSave(id: String) async -> UIImage? {
+        // Rutas de iconos pertenecientes a un catálogo público de ítems.
+        // Nunca se construyen URLs con UID del jugador ni rutas arbitrarias.
+        let urls = [
+            "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/\(id).png",
+            "https://raw.githubusercontent.com/Duenss/clothers/main/ROPA/imagenes/\(id).png"
+        ]
+        for string in urls {
+            guard !Task.isCancelled, let url = URL(string: string) else { return nil }
+            var request = URLRequest(
+                url: url, cachePolicy: .returnCacheDataElseLoad)
+            request.timeoutInterval = 9
+            request.setValue("image/*", forHTTPHeaderField: "Accept")
+            guard let (bytes, response) = try? await URLSession.shared.data(for: request),
+                  let http = response as? HTTPURLResponse,
+                  http.statusCode == 200, !bytes.isEmpty,
+                  bytes.count <= 3_000_000,
+                  let decoded = decode(bytes) else { continue }
+            images.setObject(decoded, forKey: id as NSString,
+                             cost: bytes.count)
+            try? bytes.write(to: file(for: id), options: .atomic)
+            return decoded
+        }
+        return nil
     }
 }
