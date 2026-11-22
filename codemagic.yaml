@@ -25,9 +25,16 @@ workflows:
           if [ -f "VM_STORE_icono_y_7_fondos.zip" ]; then
             /usr/bin/unzip -oq "VM_STORE_icono_y_7_fondos.zip" "Assets.xcassets/*" -d "$CM_BUILD_DIR/ThreeOneOSFive"
             test -s "$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
-            echo "VM STORE: icono de 1024px y 7 fondos instalados"
+            test -s "$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/VMStoreBrand.imageset/VMStoreBrand.jpg"
+            for i in 1 2 3 4 5 6 7; do
+              test -s "$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/VMStoreFondo${i}.imageset/VMStoreFondo${i}.jpg" || {
+                echo "ERROR: falta VMStoreFondo${i}"; exit 1;
+              }
+            done
+            echo "VM STORE: icono, marca y siete fondos instalados y verificados"
           else
-            echo "AVISO: sube VM_STORE_icono_y_7_fondos.zip a la raiz de GitHub para activar el icono y fondos VM STORE"
+            echo "ERROR: no se encontro VM_STORE_icono_y_7_fondos.zip en la raiz del repositorio"
+            exit 1
           fi
 
       - name: "2 - Preparar cielos como recursos protegidos"
