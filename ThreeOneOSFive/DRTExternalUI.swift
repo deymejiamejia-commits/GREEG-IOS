@@ -1278,16 +1278,20 @@ struct DRTExternalRootView: View {
                 }
             } else if let authorizedKey {
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 18) {
-                        DRTSelectionWorkflow()
+                    LazyVStack(spacing: 16) {
+                        // Reveal the gold VM STORE logo and violet lightning
+                        // on the reused VIP backdrop before the UID/Alok panel.
+                        Color.clear.frame(height: 132)
                         VMWardrobePanel()
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, 11)
+                        DRTSelectionWorkflow()
                     }
-                    .frame(maxWidth: 680)
+                    .frame(maxWidth: 620)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
+                    .padding(.top, 8)
+                    .padding(.bottom, 30)
                 }
-                .background(Color.black.ignoresSafeArea())
+                .background { VMStoreMainBackdrop() }
             } else {
                 DRTExternalLogin(onAccepted: { key in
                     guard AccessKeyStore.save(key) else { return false }
