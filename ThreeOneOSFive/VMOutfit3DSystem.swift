@@ -96,14 +96,194 @@ enum VMOutfitProfileNormalizer {
     }
 }
 
-// MARK: - 2. Catálogo local empaquetado dentro de Assets.xcassets
+// MARK: - 2. Consulta Codable por UID, sin alterar los proveedores existentes
+
+/// Admite JSON de perfil normalizado o las estructuras anidadas de las APIs
+/// actuales. Se usa como normalizador adicional del URLSession ya existente.
+/// Si se configura un endpoint propio, fetch() permite consultarlo directamente.
+enum VMOutfitUIDService {
+    struct Profile: Codable {
+        let uid: String
+        let nickname: String
+        let region: String
+        let clothingIDs: [String]
+        let slotIDs: [String: String]
+    }
+
+    enum ServiceError: Error {
+        case invalidUID, invalidResponse, mismatchedUID, httpStatus(Int)
+    }
+
+    private indirect enum JSONValue: Decodable {
+        case object([String: JSONValue])
+        case array([JSONValue])
+        case string(String)
+        case null
+
+        init(from decoder: Decoder) throws {
+            let single = try decoder.singleValueContainer()
+            if single.decodeNil() {
+                self = .null
+            } else if let object = try? single.decode([String: JSONValue].self) {
+                self = .object(object)
+            } else if let array = try? single.decode([JSONValue].self) {
+                self = .array(array)
+            } else if let string = try? single.decode(String.self) {
+                self = .string(string)
+            } else if let integer = try? single.decode(Int64.self) {
+                self = .string(String(integer))
+            } else if let number = try? single.decode(Double.self) {
+                self = .string(String(number))
+            } else if let boolean = try? single.decode(Bool.self) {
+                self = .string(String(boolean))
+            } else {
+                throw DecodingError.dataCorruptedError(
+                    in: single, debugDescription: "Tipo JSON no reconocido")
+            }
+        }
+
+        var object: [String: JSONValue]? {
+            guard case let .object(value) = self else { return nil }
+            return value
+        }
+
+        var string: String? {
+            guard case let .string(value) = self else { return nil }
+            return value
+        }
+
+        var foundationValue: Any {
+            switch self {
+            case .object(let value):
+                return value.mapValues { $0.foundationValue }
+            case .array(let value):
+                return value.map { $0.foundationValue }
+            case .string(let value):
+                return value
+            case .null:
+                return NSNull()
+            }
+        }
+    }
+
+    private static func validatedID(_ value: JSONValue?) -> String? {
+        guard let id = value?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              (5...15).contains(id.count),
+              id.allSatisfy({ $0.isNumber }) else { return nil }
+        return id
+    }
+
+    private static func itemIDs(in value: JSONValue?) -> [String] {
+        guard let value else { return [] }
+        switch value {
+        case .array(let array):
+            return array.flatMap { itemIDs(in: $0) }
+        case .object(let object):
+            if let direct = object["itemId"] ?? object["item_id"]
+                ?? object["itemID"] ?? object["id"] {
+                return itemIDs(in: direct)
+            }
+            for name in ["ids", "items", "equipped", "clothes"] {
+                if let nested = object[name] {
+                    let values = itemIDs(in: nested)
+                    if !values.isEmpty { return values }
+                }
+            }
+            return []
+        case .string:
+            return validatedID(value).map { [$0] } ?? []
+        case .null:
+            return []
+        }
+    }
+
+    static func decode(_ data: Data, expectedUID: String) throws -> Profile {
+        let tree = try JSONDecoder().decode(JSONValue.self, from: data)
+        guard let root = tree.object else { throw ServiceError.invalidResponse }
+        let outer = root["result"]?.object ?? root["data"]?.object ?? root
+        let result = outer["result"]?.object ?? outer
+        let info = result["basicInfo"]?.object
+            ?? result["accountBasicInfo"]?.object ?? [:]
+        let accountID = validatedID(info["accountId"] ?? info["account_id"]
+            ?? result["accountId"] ?? result["uid"])
+        guard let accountID else { throw ServiceError.invalidResponse }
+        guard accountID == expectedUID else { throw ServiceError.mismatchedUID }
+
+        let inventory = result["inventory"]?.object ?? [:]
+        let playerProfile = result["profileInfo"]?.object ?? [:]
+        let candidates: [JSONValue?] = [
+            inventory["clothes"], playerProfile["clothes"], result["clothes"],
+            result["slots"], result["equipment"]
+        ]
+        var clothes: [String] = []
+        var slots: [String: String] = [:]
+        for value in candidates {
+            if let value {
+                for (slot, id) in VMOutfitProfileNormalizer.slots(
+                    from: value.foundationValue) where slots[slot] == nil {
+                    slots[slot] = id
+                }
+            }
+            if clothes.isEmpty { clothes = itemIDs(in: value) }
+        }
+        if clothes.isEmpty {
+            clothes = VMClothingSlot.allCases.compactMap { slots[$0.rawValue] }
+        }
+        var seen = Set<String>()
+        clothes = clothes.filter { seen.insert($0).inserted }
+        return Profile(
+            uid: accountID,
+            nickname: info["nickname"]?.string ?? info["accountName"]?.string
+                ?? "Jugador de Free Fire",
+            region: info["region"]?.string ?? result["region"]?.string ?? "",
+            clothingIDs: clothes,
+            slotIDs: slots
+        )
+    }
+
+    /// Para una API propia: GET endpoint?uid=123456789
+    /// No sustituir ni publicar aquí claves privadas de proveedores.
+    static func fetch(uid: String, endpoint: URL,
+                      session: URLSession = .shared) async throws -> Profile {
+        guard (5...15).contains(uid.count),
+              uid.allSatisfy({ $0.isNumber }) else {
+            throw ServiceError.invalidUID
+        }
+        guard var components = URLComponents(url: endpoint,
+                                             resolvingAgainstBaseURL: false)
+        else { throw ServiceError.invalidResponse }
+        var params = components.queryItems ?? []
+        params.removeAll { $0.name == "uid" }
+        params.append(URLQueryItem(name: "uid", value: uid))
+        components.queryItems = params
+        guard let url = components.url else { throw ServiceError.invalidResponse }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.timeoutInterval = 10
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw ServiceError.invalidResponse
+        }
+        guard http.statusCode == 200 else {
+            throw ServiceError.httpStatus(http.statusCode)
+        }
+        guard !data.isEmpty, data.count < 3_000_000 else {
+            throw ServiceError.invalidResponse
+        }
+        return try decode(data, expectedUID: uid)
+    }
+}
+
+// MARK: - 3. Catálogo local de ID numérico -> recurso SceneKit
 
 private struct VMOutfitAsset: Decodable {
     let slot: VMClothingSlot
-    let scene: String?          // AlokModel/Outfits/nombre.scn o .dae
-    let node: String?           // Nodo de atuendo incluido en el modelo
-    let baseNode: String?       // Nodo base a ocultar solo si existe la pieza
-    let texture: String?        // Imagen opcional en Assets.xcassets
+    let name: String?
+    let scene: String?          // AlokModel/Outfits/archivo.scn, .dae, .obj o .usdz
+    let node: String?           // Nodo de prenda ya presente en vm-alok-base
+    let baseNode: String?       // Parte base que se oculta solo al cargar otra malla
+    let texture: String?        // Assets.xcassets o AlokModel/Outfits/imagen.png
+    let material: String?       // Nombre opcional del SCNMaterial a reemplazar
 }
 
 private struct VMOutfitManifest: Decodable {
@@ -114,56 +294,75 @@ private struct VMOutfitManifest: Decodable {
 
 private enum VMOutfitLocalCatalog {
     static let current: VMOutfitManifest = {
-        guard let bytes = NSDataAsset(name: "VMOutfitCatalog")?.data,
-              let catalog = try? JSONDecoder().decode(
-                  VMOutfitManifest.self, from: bytes),
-              catalog.version == 1 else {
+        // AlokModel es un folder reference incluido en Copy Bundle Resources.
+        // El asset de datos anterior permanece como respaldo de compatibilidad.
+        let direct = Bundle.main.url(forResource: "catalogo_ropa",
+                                     withExtension: "json",
+                                     subdirectory: "AlokModel")
+        let bytes = direct.flatMap { try? Data(contentsOf: $0) }
+            ?? NSDataAsset(name: "VMOutfitCatalog")?.data
+        guard let data = bytes,
+              let manifest = try? JSONDecoder().decode(VMOutfitManifest.self,
+                                                       from: data),
+              manifest.version == 1 else {
             return VMOutfitManifest(version: 1, items: [:], defaults: [:])
         }
-        return catalog
+        return manifest
     }()
 
     static func outfit(for slot: VMClothingSlot, ids: [String],
                        explicit: [String: String]) -> VMOutfitAsset? {
-        if let id = explicit[slot.rawValue],
-           let match = current.items[id], match.slot == slot {
-            return match
+        if let id = explicit[slot.rawValue] {
+            if let found = current.items[id], found.slot == slot {
+                return found
+            }
+            return current.defaults[slot.rawValue]
         }
-        // Cuando la respuesta solo incluye IDs, buscar la ranura por catálogo.
-        if explicit[slot.rawValue] == nil {
-            for id in ids {
-                if let match = current.items[id], match.slot == slot {
-                    return match
-                }
+        for id in ids {
+            if let found = current.items[id], found.slot == slot {
+                return found
             }
         }
-        // ID desconocido: mantener la ropa base de Alok, o pieza de
-        // respaldo configurada en el manifiesto para esta ranura.
-        guard let fallback = current.defaults[slot.rawValue],
-              fallback.slot == slot else { return nil }
-        return fallback
+        return current.defaults[slot.rawValue]
     }
 
     static func sceneURL(named file: String) -> URL? {
         let name = file as NSString
         let ext = name.pathExtension.lowercased()
         let stem = name.deletingPathExtension
-        guard ["scn", "dae"].contains(ext), !stem.isEmpty,
+        guard ["scn", "dae", "obj", "usdz"].contains(ext), !stem.isEmpty,
               stem.allSatisfy({
-                  $0.isASCII && ($0.isLetter || $0.isNumber ||
-                                 $0 == "_" || $0 == "-")
+                  $0.isASCII && ($0.isLetter || $0.isNumber
+                                || $0 == "_" || $0 == "-")
               }) else { return nil }
         return Bundle.main.url(forResource: stem, withExtension: ext,
                                subdirectory: "AlokModel/Outfits")
     }
+
+    static func texture(named value: String) -> UIImage? {
+        if let asset = UIImage(named: value) { return asset }
+        let name = value as NSString
+        let ext = name.pathExtension.isEmpty ? "png" : name.pathExtension.lowercased()
+        let stem = name.pathExtension.isEmpty ? value : name.deletingPathExtension
+        guard ["png", "jpg", "jpeg"].contains(ext), !stem.isEmpty,
+              stem.allSatisfy({
+                  $0.isASCII && ($0.isLetter || $0.isNumber
+                                || $0 == "_" || $0 == "-")
+              }),
+              let url = Bundle.main.url(forResource: stem, withExtension: ext,
+                                        subdirectory: "AlokModel/Outfits")
+        else { return nil }
+        return UIImage(contentsOfFile: url.path)
+    }
 }
 
-// MARK: - 3. Aplicador SceneKit: no reinicia cámara, pose ni plataforma
+// MARK: - 4. Aplicador SceneKit: ranuras excluyentes, cámara y rig intactos
 
 final class VMOutfit3DCoordinator {
     var appliedSignature = ""
     var sceneIdentity: ObjectIdentifier?
     var previouslyHidden: [SCNNode: Bool] = [:]
+    var originalGeometries: [SCNNode: SCNGeometry] = [:]
 }
 
 enum VMOutfitSceneRenderer {
@@ -172,97 +371,121 @@ enum VMOutfitSceneRenderer {
                        uid: String,
                        clothingIDs: [String],
                        explicitSlots: [String: String]) {
+        // SwiftUI realiza updateUIView en main. El guard protege llamadas
+        // adicionales realizadas desde código de aplicación.
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak view] in
+                guard let view else { return }
+                update(view, coordinator: coordinator, uid: uid,
+                       clothingIDs: clothingIDs, explicitSlots: explicitSlots)
+            }
+            return
+        }
         guard let scene = view.scene,
               let turntable = scene.rootNode.childNode(
                   withName: "vm-alok-turntable", recursively: false),
               let character = turntable.childNode(
                   withName: "vm-alok-base", recursively: false) else { return }
 
-        let cleanSlots = explicitSlots.keys.sorted()
-            .map { "\($0)=\(explicitSlots[$0] ?? "")" }.joined(separator: ",")
-        let signature = uid + "|" + clothingIDs.joined(separator: ",") +
-            "|" + cleanSlots
+        let orderedSlots = explicitSlots.keys.sorted()
+            .map { $0 + "=" + (explicitSlots[$0] ?? "") }
+            .joined(separator: ",")
+        let signature = uid + "|" + clothingIDs.joined(separator: ",")
+            + "|" + orderedSlots
         let sceneID = ObjectIdentifier(scene)
-        guard coordinator.appliedSignature != signature ||
-              coordinator.sceneIdentity != sceneID else { return }
+        guard coordinator.sceneIdentity != sceneID
+            || coordinator.appliedSignature != signature else { return }
 
         if coordinator.sceneIdentity != sceneID {
             coordinator.previouslyHidden.removeAll()
+            coordinator.originalGeometries.removeAll()
         }
         coordinator.sceneIdentity = sceneID
         coordinator.appliedSignature = signature
 
-        // Restaurar visibilidad original de partes retocadas por el refresh
-        // anterior. No se toca el esqueleto ni el nodo giratorio.
         SCNTransaction.begin()
         SCNTransaction.animationDuration = 0
-        for (node, previous) in coordinator.previouslyHidden {
-            node.isHidden = previous
+        // Restaurar el estado exacto que tenía la escena antes del atuendo.
+        for (node, original) in coordinator.originalGeometries {
+            node.geometry = original
+        }
+        coordinator.originalGeometries.removeAll()
+        for (node, wasHidden) in coordinator.previouslyHidden {
+            node.isHidden = wasHidden
         }
         coordinator.previouslyHidden.removeAll()
-        for node in Array(character.childNodes)
-            where node.name?.hasPrefix("vm-outfit-slot-") == true {
-            node.removeFromParentNode()
+
+        for child in Array(character.childNodes)
+            where child.name?.hasPrefix("vm-outfit-slot-") == true {
+            child.removeFromParentNode()
         }
 
         let catalog = VMOutfitLocalCatalog.current
-        // Solo se ocultan subobjetos *explícitamente* catalogados como
-        // prendas intercambiables. Las partes originales no registradas
-        // permanecen intactas.
-        let templateNames = Set(catalog.items.values.compactMap(\.node))
-        for nodeName in templateNames {
-            if let source = character.childNode(withName: nodeName,
-                                                recursively: true) {
-                remember(source, in: coordinator)
-                source.isHidden = true
+        let templateNames = Set(
+            catalog.items.values.compactMap { $0.node }
+            + catalog.defaults.values.compactMap { $0.node })
+        // Nunca se oculta el personaje ni el pedestal, solo mallas
+        // catalogadas expresamente como prendas alternativas.
+        for name in templateNames {
+            if let template = character.childNode(withName: name,
+                                                  recursively: true) {
+                remember(template, coordinator: coordinator)
+                template.isHidden = true
             }
         }
 
         for slot in VMClothingSlot.allCases {
             guard let asset = VMOutfitLocalCatalog.outfit(
-                for: slot, ids: clothingIDs, explicit: explicitSlots) else {
-                continue
-            }
-            var wasApplied = false
+                for: slot, ids: clothingIDs, explicit: explicitSlots)
+            else { continue }
+
+            var applied = false
+            var selectedNode: SCNNode?
             if let nodeName = asset.node,
                let node = character.childNode(withName: nodeName,
                                                recursively: true) {
-                remember(node, in: coordinator)
+                remember(node, coordinator: coordinator)
                 node.isHidden = false
-                wasApplied = true
-            } else if let file = asset.scene,
-                      let url = VMOutfitLocalCatalog.sceneURL(named: file),
-                      let garment = try? SCNScene(url: url, options: nil),
-                      !garment.rootNode.childNodes.isEmpty {
+                selectedNode = node
+                applied = true
+                if let texture = asset.texture {
+                    _ = paint(texture: texture, material: asset.material,
+                              in: node, coordinator: coordinator)
+                }
+            } else if let filename = asset.scene,
+                      let url = VMOutfitLocalCatalog.sceneURL(named: filename),
+                      let imported = try? SCNScene(url: url, options: nil),
+                      !imported.rootNode.childNodes.isEmpty {
+                // Los recursos nuevos deben estar alineados al mismo
+                // espacio de coordenadas que el Alok OBJ. No se toca el rig.
                 let overlay = SCNNode()
                 overlay.name = "vm-outfit-slot-" + slot.rawValue
-                for child in garment.rootNode.childNodes {
+                for child in imported.rootNode.childNodes {
                     overlay.addChildNode(child.clone())
                 }
-                if let textureName = asset.texture,
-                   let image = UIImage(named: textureName) {
-                    overlay.enumerateChildNodes { node, _ in
-                        guard let original = node.geometry,
-                              let geometry = original.copy() as? SCNGeometry else {
-                            return
-                        }
-                        geometry.materials = original.materials.map { material in
-                            let copy = material.copy() as? SCNMaterial ?? SCNMaterial()
-                            copy.diffuse.contents = image
-                            return copy
-                        }
-                        node.geometry = geometry
-                    }
+                if let texture = asset.texture {
+                    _ = paint(texture: texture, material: asset.material,
+                              in: overlay, coordinator: coordinator)
                 }
                 character.addChildNode(overlay)
-                wasApplied = true
+                selectedNode = overlay
+                applied = true
+            } else if let texture = asset.texture,
+                      let baseName = asset.baseNode,
+                      let target = character.childNode(withName: baseName,
+                                                       recursively: true) {
+                // Modo textura únicamente: se modifica una copia de la
+                // geometría, sin ocultar ni desprender la parte original.
+                applied = paint(texture: texture, material: asset.material,
+                                in: target, coordinator: coordinator)
+                selectedNode = target
             }
 
-            // Nunca ocultar el cuerpo base si la malla falta o falla al cargar.
-            if wasApplied, let baseName = asset.baseNode,
+            if applied, let baseName = asset.baseNode,
                let base = character.childNode(withName: baseName,
-                                              recursively: true) {
-                remember(base, in: coordinator)
+                                              recursively: true),
+               base !== selectedNode {
+                remember(base, coordinator: coordinator)
                 base.isHidden = true
             }
         }
@@ -270,9 +493,49 @@ enum VMOutfitSceneRenderer {
     }
 
     private static func remember(_ node: SCNNode,
-                                 in coordinator: VMOutfit3DCoordinator) {
+                                 coordinator: VMOutfit3DCoordinator) {
         if coordinator.previouslyHidden[node] == nil {
             coordinator.previouslyHidden[node] = node.isHidden
         }
+    }
+
+    @discardableResult
+    private static func paint(texture name: String, material filter: String?,
+                              in root: SCNNode,
+                              coordinator: VMOutfit3DCoordinator) -> Bool {
+        guard let image = VMOutfitLocalCatalog.texture(named: name) else {
+            return false
+        }
+        var wasChanged = false
+
+        func replaceGeometry(on node: SCNNode) {
+            // No reconfigurar SCNSkinner/baseGeometry: las mallas animadas
+            // deben estar previamente adaptadas a su esqueleto en el asset.
+            guard node.skinner == nil, let geometry = node.geometry,
+                  let modified = geometry.copy() as? SCNGeometry else { return }
+            var changedHere = false
+            modified.materials = geometry.materials.map { original in
+                guard filter == nil || original.name == filter else {
+                    return original
+                }
+                let copy = original.copy() as? SCNMaterial ?? SCNMaterial()
+                copy.diffuse.contents = image
+                changedHere = true
+                return copy
+            }
+            if changedHere {
+                if coordinator.originalGeometries[node] == nil {
+                    coordinator.originalGeometries[node] = geometry
+                }
+                node.geometry = modified
+                wasChanged = true
+            }
+        }
+
+        replaceGeometry(on: root)
+        root.enumerateChildNodes { node, _ in
+            replaceGeometry(on: node)
+        }
+        return wasChanged
     }
 }
