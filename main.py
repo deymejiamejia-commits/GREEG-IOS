@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 from typing import Any
@@ -23,11 +24,32 @@ class UTF8JSONResponse(JSONResponse):
 
 app = FastAPI(
     title="Free Fire Player API",
-    version="1.1.0",
+    version="1.1.1",
     default_response_class=UTF8JSONResponse,
 )
+logger = logging.getLogger("gameskinbo.player")
 
-# Diagnóstico TEMPORAL: limitado a un UID hasta el 25 de noviembre UTC.
+# Constantes requeridas por el endpoint y el normalizador.
+GAMESKINBO_ENDPOINT = "https://api.gameskinbo.com/ff-info/get"
+SUPPORTED_REGIONS = {
+    "AUTO", "LAT", "SAC", "BR", "US", "NA", "IND", "BD",
+    "SG", "ID", "TH", "PK",
+}
+SLOT_NAMES = (
+    "head", "mask", "top", "pants", "shoes",
+    "backpack", "facepaint", "accessory",
+)
+SLOT_ALIASES = {
+    "head": "head", "hair": "head", "helmet": "head", "hat": "head",
+    "mask": "mask", "facemask": "mask",
+    "top": "top", "shirt": "top", "body": "top", "upper": "top", "jacket": "top",
+    "pants": "pants", "bottom": "pants", "trousers": "pants",
+    "shoes": "shoes", "boots": "shoes", "foot": "shoes",
+    "backpack": "backpack", "bag": "backpack",
+    "facepaint": "facepaint", "makeup": "facepaint",
+    "accessory": "accessory", "glasses": "accessory", "eyewear": "accessory",
+}
+
 # Los prefijos 211 y 214 no identifican por sí solos una ranura única.
 # Se mantienen overrides para los IDs cuya categoría fue verificada.
 EXACT_ITEM_SLOTS = {
@@ -46,7 +68,37 @@ PREFIX_ITEM_SLOTS = {
 
 
 def verified_item_slot(item: int) -> str | None:
+    """Mapeo no ambiguo: primero ID exacto, luego prefijos confirmados."""
+    if isinstance(item, bool) or not isinstance(item, int):
+        return None
     return EXACT_ITEM_SLOTS.get(item) or PREFIX_ITEM_SLOTS.get(str(item)[:3])
+
+
+def repair_mojibake(value: str) -> str:
+    """Intenta recuperar UTF-8 solo si la conversión es reversible."""
+    if not isinstance(value, str):
+        return ""
+    if not any(token in value for token in ("Ã", "Â", "â", "à", "á")):
+        return value
+    for codec in ("latin-1", "cp1252"):
+        try:
+            repaired = value.encode(codec).decode("utf-8", errors="strict")
+        except (UnicodeError, LookupError):
+            continue
+        if repaired and repaired != value:
+            return repaired
+    return value
+
+
+def safe_error_detail(exc: Exception) -> str:
+    """Diagnóstico sin exponer API keys, headers ni respuestas del proveedor."""
+    name = type(exc).__name__
+    if isinstance(exc, (KeyError, NameError, TypeError, AttributeError, ValueError)):
+        detail = str(exc).replace("\n", " ")[:160]
+        if "key" in detail.lower() and "api" in detail.lower():
+            detail = "dato de configuración o respuesta inválido"
+        return f"Error interno ({name}): {detail}"
+    return f"Error interno ({name}). Revisa los registros de Render."
 
 
 def empty_result(uid: str, region: str, error: str) -> dict[str, Any]:
@@ -166,8 +218,8 @@ def extract_wardrobe(raw: dict[str, Any], requested_uid: str, attempted_region: 
         else:
             add(value, explicit_slot)
 
-    # Ruta exacta observada en el JSON real de Games Kinbo.
-    parent = raw.get("EquippedItemsInfo")
+    # Ruta exacta observada en Games Kinbo. Evitar AttributeError con null/list.
+    parent = raw.get("EquippedItemsInfo") if isinstance(raw, dict) else None
     primary = parent.get("EquippedOutfit") if isinstance(parent, dict) else None
     outfit_field_seen = primary is not None
     if primary is not None:
@@ -290,6 +342,9 @@ async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: st
         return None, f"{region}: timeout de Games Kinbo", False
     except httpx.HTTPError:
         return None, f"{region}: no se pudo conectar con Games Kinbo", False
+    except (KeyError, TypeError, AttributeError, NameError) as exc:
+        logger.exception("Error normalizando respuesta de Games Kinbo")
+        return None, f"{region}: {safe_error_detail(exc)}", False
 
 
 @app.get("/health")
@@ -297,8 +352,7 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/player")
-async def player(uid: str = Query(...), region: str = Query("AUTO")):
+async def _player_impl(uid: str, region: str):
     region = region.strip().upper()
     if not re.fullmatch(r"[0-9]{8,12}", uid):
         return UTF8JSONResponse(status_code=400, content=empty_result(uid, region, "El UID debe tener entre 8 y 12 dígitos numéricos"))
@@ -334,3 +388,16 @@ async def player(uid: str = Query(...), region: str = Query("AUTO")):
 
     message = "; ".join(errors[:5]) if errors else "Games Kinbo no devolvió datos"
     return UTF8JSONResponse(status_code=502, content=empty_result(uid, region, message))
+@app.get("/api/player")
+async def player(uid: str = Query(...), region: str = Query("AUTO")):
+    """Ruta pública: toda excepción inesperada se convierte en JSON UTF-8."""
+    try:
+        return await _player_impl(uid, region)
+    except Exception as exc:
+        logger.exception("Error interno consultando /api/player")
+        safe_uid = uid if isinstance(uid, str) else ""
+        safe_region = region if isinstance(region, str) else "AUTO"
+        return UTF8JSONResponse(
+            status_code=500,
+            content=empty_result(safe_uid, safe_region, safe_error_detail(exc)),
+        )
