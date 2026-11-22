@@ -945,6 +945,19 @@ struct DRTSelectionWorkflow: View {
                 .font(.system(size: 11))
                 .foregroundStyle(DRTPatchUX.muted)
 
+            // Cada sección presenta su fotografía completa y sin recortes.
+            Image(index == "01" ? "XterminioHologramRunes"
+                  : (index == "02" ? "XterminioPanelBear" : "XterminioSkyTwoMen"))
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity)
+                .frame(height: 164)
+                .background(.black, in: RoundedRectangle(cornerRadius: 15))
+                .clipShape(RoundedRectangle(cornerRadius: 15))
+                .overlay(RoundedRectangle(cornerRadius: 15)
+                    .stroke(DRTPatchUX.violet.opacity(0.55), lineWidth: 1))
+                .accessibilityLabel("Imagen de fondo de " + title)
+
             LazyVGrid(columns: [
                 GridItem(.flexible(), spacing: 10),
                 GridItem(.flexible(), spacing: 10)
