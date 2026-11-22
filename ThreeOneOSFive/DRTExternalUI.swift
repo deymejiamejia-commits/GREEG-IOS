@@ -287,48 +287,49 @@ private enum VMWardrobeAPI {
             throw LookupError.invalidUID
         }
 
-        async let regionHint = regionFrom(
-            "https://freefirefwx-beta.squareweb.app/api/region", uid: uid)
-        async let nickHint = regionFrom(
-            "https://freefirefwx-beta.squareweb.app/api/nick", uid: uid)
-        let discovered = await [regionHint, nickHint]
-
-        // No inferir la región real por el lugar donde vive el usuario.
-        // El selector manual tiene prioridad; LAT es alias de SAC.
+        // La región manual se consulta antes. Se evita esperar los
+        // descubridores FWX que ya regresaban 404 para el UID reportado.
         var regionOrder: [String] = []
-        for candidate in [preferredRegion] + discovered +
-            ["SAC", "BR", "US", "NA", "IND", "SG", "BD", "ID",
-             "EU", "VN", "TH", "ME", "PK", "RU", "CIS", "TW"] {
+        for candidate in [preferredRegion,
+                          "SAC", "BR", "US", "NA", "IND", "SG", "BD",
+                          "ID", "EU", "VN", "TH", "ME", "PK", "RU", "CIS", "TW"] {
             guard let raw = candidate?.uppercased() else { continue }
-            let region = (raw == "LAT" || raw == "LATAM") ? "SAC" : raw
-            guard regions.contains(region),
-                  !regionOrder.contains(region) else { continue }
-            regionOrder.append(region)
+            let canonical = (raw == "LAT" || raw == "LATAM") ? "SAC" : raw
+            guard regions.contains(canonical),
+                  !regionOrder.contains(canonical) else { continue }
+            regionOrder.append(canonical)
         }
 
-        // Endpoints que pueden entregar directamente ropa equipada.
-        // NFToken /player-info descubre la región sin parámetro adicional.
-        var candidates: [(Provider, String)] = [(.nftAuto, "AUTO")]
-        let freeFFRegions: Set<String> = [
-            "IND", "BR", "SG", "RU", "ID", "TW", "US",
-            "VN", "TH", "ME", "PK", "CIS", "BD"
+        // Estas APIs usan servidores US/BR/IND/etc., no SAC o NA.
+        // SAC/NA se prueban vía US como alias, sin afirmar que la cuenta
+        // pertenezca a US; una respuesta se valida contra el UID real.
+        let supportedServers: Set<String> = [
+            "IND", "SG", "RU", "ID", "TW", "US",
+            "VN", "TH", "ME", "PK", "CIS", "BR", "BD"
         ]
-        for region in regionOrder.prefix(7) {
+        var candidates: [(Provider, String)] = [(.paulafredo, "AUTO")]
+        var triedServers = Set<String>()
+        for region in regionOrder {
+            let server = (region == "SAC" || region == "NA") ? "US" : region
+            guard supportedServers.contains(server),
+                  triedServers.insert(server).inserted else { continue }
+            // Ambos endpoints son principales. PRINCE responde a /player-profile,
+            // 0xMe a /get_player_personal_show.
+            candidates.append((.publicProfile, server))
+            candidates.append((.zeroXMe, server))
+            if triedServers.count >= 7 { break }
+        }
+
+        // Respaldo únicamente cuando ninguno de los tres proveedores
+        // principales entrega ropa. Sin nuevas llamadas a FWX/HostFreeFire,
+        // que repetían 404 en todas las regiones probadas.
+        candidates.append((.nftAuto, "AUTO"))
+        for region in regionOrder.prefix(3) {
             candidates.append((.nftRegion, region))
-            if freeFFRegions.contains(region) {
+            if supportedServers.contains(region) {
                 candidates.append((.freeFF, region))
             }
             candidates.append((.primary, region))
-            if freeFFRegions.contains(region) {
-                candidates.append((.publicProfile, region))
-            }
-        }
-        // Los gateways que ya devolvieron 404 se usan como respaldo.
-        for region in regionOrder.prefix(2) {
-            candidates.append((.alternate, region))
-            if region == "SAC" { candidates.append((.alternateSAC, region)) }
-            candidates.append((.secondary, region))
-            candidates.append((.cached, region))
         }
 
         var diagnostics: [String] = []
@@ -344,10 +345,10 @@ private enum VMWardrobeAPI {
                         let label = provider.label + " [" + region + "]"
                         let stockKey = provider.routeKey + "|" + region
                         if await routeHealth.isDead(provider.routeKey) {
-                            return (nil, label + ": ruta deshabilitada (404)")
+                            return (nil, label + ": ruta no disponible (404)")
                         }
                         if await routeHealth.isStockEmpty(stockKey) {
-                            return (nil, label + ": sin cuentas disponibles temporalmente")
+                            return (nil, label + ": sin stock temporalmente")
                         }
                         do {
                             guard let response = try await fetch(
