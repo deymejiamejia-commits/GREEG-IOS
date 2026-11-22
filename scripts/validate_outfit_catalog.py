@@ -131,6 +131,25 @@ def main() -> None:
         check("private enum DRTOutfitService" in screen
               and "VMWardrobeAPI.load(" in screen,
               "La pantalla secundaria de 3105 no consulta Render")
+    # Los atlas JPEG convertidos desde los PNG/JPEG aportados se empaquetan
+    # a través del folder reference AlokModel, sin descargas en el dispositivo.
+    textures = folder / "AlokModel" / "Textures"
+    for filename in ("rambut.jpg", "20210528_115100.jpg",
+                     "kacamata.jpg", "kulit.jpg", "celana.jpg"):
+        path = textures / filename
+        check(path.is_file() and path.stat().st_size > 1000,
+              "Atlas UV faltante: " + str(path))
+        check(path.read_bytes().startswith(bytes.fromhex("ffd8ff")),
+              "El atlas UV no es un JPEG válido: " + filename)
+    check('subdirectory: "AlokModel/Textures"' in swift
+          and "UIImage(contentsOfFile: url.path)" in swift
+          and "atlasName(for slot:" in swift,
+          "El visor no carga los atlas UV locales")
+    check("material.name = \"uv-\"" in swift
+          and "UIColor(hue:" not in swift
+          and "VMAlokMaterialVariants" not in swift,
+          "Permanecen tintes generativos para la ropa")
+
     xcrun = shutil.which("xcrun")
     if xcrun:
         parse = subprocess.run(
@@ -139,7 +158,7 @@ def main() -> None:
         )
         check(parse.returncode == 0, "Swift parse falló:\n" + parse.stderr[-6000:])
     print(f"OK {target}: Render único, UID 8-12, timeout 12s, "
-          f"{len(items)} ítems locales, giro 360 bloqueado y mallas UV por ID")
+          f"{len(items)} ítems locales, atlas UV empaquetados y 360 bloqueado")
 
 
 if __name__ == "__main__":

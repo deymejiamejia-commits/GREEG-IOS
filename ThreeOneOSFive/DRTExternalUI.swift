@@ -586,7 +586,7 @@ private struct VMWardrobePanel: View {
             if result.clothes.isEmpty {
                 statusMessage = "Cuenta encontrada, pero el servidor no entregó los IDs de sus prendas equipadas."
             } else {
-                statusMessage = "Cuenta \(result.nickname) · \(result.region): \(result.clothes.count) IDs de prendas equipadas verificados. Personaje 3D modular: seis piezas de geometría y texturas procedurales según los IDs; no son prendas originales de Free Fire."
+                statusMessage = "Cuenta \(result.nickname) · \(result.region): \(result.clothes.count) IDs de prendas equipadas verificados. Visor 3D modular: texturas UV locales aplicadas a cada ranura e ID; su apariencia puede diferir de la ropa original de Free Fire."
             }
         } catch {
             guard uid == query else { return }

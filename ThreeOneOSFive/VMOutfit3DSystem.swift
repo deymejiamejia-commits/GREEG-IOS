@@ -512,7 +512,7 @@ private enum VMModularWardrobeFactory {
     }
 
     /// Superficie cilíndrica entallada real con malla triangular y UV.
-    /// Las caras exteriores toman la textura procedimental, no un tinte.
+    /// Las caras exteriores usan una textura UV local de la prenda, nunca un tinte.
     private static func tailoredMesh(top: Float, bottom: Float,
                                      height: Float) -> SCNGeometry {
         let sides = 32
@@ -553,7 +553,7 @@ private enum VMModularWardrobeFactory {
     private static func textile(_ id: String, _ slot: VMClothingSlot,
                                 _ layer: Int = 0) -> SCNMaterial {
         let material = SCNMaterial()
-        material.name = "procedural-" + slot.rawValue + "-" + id
+        material.name = "uv-" + slot.rawValue + "-" + id
         material.lightingModel = .physicallyBased
         material.diffuse.contents = VMModularTextiles.image(
             id: id, slot: slot, layer: layer)
@@ -679,14 +679,19 @@ private enum VMModularWardrobeFactory {
             }
 
         case .mask:
-            box(variant == 1 ? 0.48 : 0.422, 0.183, 0.074, 0.058,
-                fabric, "mask-contoured", 0, 0.997, 0.241, into: node)
-            box(0.151, 0.105, 0.029, 0.024, hardware,
-                "mask-filter", 0, 0.992, 0.289, into: node)
+            // El atlas suministrado es de lentes (kacamata), no de una
+            // máscara de boca: representar gafas texturizadas y su montura.
             for sign: Float in [-1, 1] {
-                box(0.10, 0.026, 0.030, 0.009, trim,
-                    "mask-band", sign * 0.241, 1.012, 0.201, into: node)
+                let x = sign * 0.125
+                box(0.235, 0.149, 0.052, 0.031, fabric,
+                    "glasses-lens", x, 1.119, 0.245, into: node)
+                box(0.253, 0.018, 0.051, 0.008, trim,
+                    "glasses-frame-top", x, 1.198, 0.240, into: node)
+                box(0.097, 0.024, 0.024, 0.007, hardware,
+                    "glasses-temple", sign * 0.245, 1.126, 0.171, into: node)
             }
+            box(0.074, 0.025, 0.047, 0.008, trim,
+                "glasses-bridge", 0, 1.132, 0.265, into: node)
 
         case .facepaint:
             // Placas mínimas con textura UV delante de las mejillas.
@@ -735,146 +740,128 @@ private struct VMModularSeed {
 
 /// El ID determina relieves, paneles, trama, costuras y paleta impresa.
 /// Cada textura se aplica a mallas con UV, nunca por multiply/emission/tint.
+/// Texturas UV facilitadas por el usuario. Ningún material de ropa se pinta
+/// con multiply, emission ni generadores de colores/estampados aleatorios.
+/// El mapa de cada ID selecciona su propio recorte UV de la atlas disponible;
+/// sin la malla original no puede representar fielmente prendas distintas.
 private enum VMModularTextiles {
-    private static let images = NSCache<NSString, UIImage>()
+    private static let imageCache = NSCache<NSString, UIImage>()
+    private static let atlasCache = NSCache<NSString, UIImage>()
 
-    static func image(id: String, slot: VMClothingSlot, layer: Int) -> UIImage {
-        let key = (slot.rawValue + "/" + id + "/" + String(layer)) as NSString
-        if let cached = images.object(forKey: key) { return cached }
-
-        var random = VMModularSeed(key as String)
-        let hue = random.unit()
-        let base = UIColor(hue: hue, saturation: 0.28 + random.unit() * 0.44,
-                           brightness: layer == 2 ? 0.32 : 0.47,
-                           alpha: 1)
-        let light = UIColor(hue: hue, saturation: 0.29,
-                            brightness: 0.84, alpha: 1)
-        let accent = UIColor(hue: (hue + 0.24).truncatingRemainder(dividingBy: 1),
-                             saturation: 0.62, brightness: 0.75, alpha: 1)
-
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let side = 256
-        let image = UIGraphicsImageRenderer(
-            size: CGSize(width: side, height: side), format: format
-        ).image { renderer in
-            let cg = renderer.cgContext
-            cg.setFillColor(base.cgColor)
-            cg.fill(CGRect(x: 0, y: 0, width: side, height: side))
-            let pattern = random.integer(5)
-            switch pattern {
-            case 0:
-                // Tejido cruzado, con franjas diagonales y remaches.
-                cg.setStrokeColor(accent.withAlphaComponent(0.64).cgColor)
-                cg.setLineWidth(9)
-                for pos in stride(from: -256, through: 512, by: 29) {
-                    cg.move(to: CGPoint(x: pos, y: 0))
-                    cg.addLine(to: CGPoint(x: pos + 256, y: 256))
-                }
-                cg.strokePath()
-            case 1:
-                // Textura táctica en celdas de dos capas.
-                for row in 0..<12 {
-                    for col in 0..<12 where (row + col) % 3 != 0 {
-                        cg.setFillColor(accent.withAlphaComponent(0.32).cgColor)
-                        cg.fill(CGRect(x: CGFloat(col * 22),
-                                     y: CGFloat(row * 22),
-                                     width: 13, height: 17))
-                    }
-                }
-            case 2:
-                // Paneles de fabricación técnica.
-                cg.setStrokeColor(light.withAlphaComponent(0.55).cgColor)
-                cg.setLineWidth(2)
-                for i in 0..<15 {
-                    let offset = CGFloat(i * 19)
-                    cg.move(to: CGPoint(x: offset, y: 0))
-                    cg.addLine(to: CGPoint(x: offset + 64, y: 256))
-                }
-                cg.strokePath()
-                for i in 0..<10 {
-                    cg.setFillColor(accent.withAlphaComponent(0.6).cgColor)
-                    cg.fill(CGRect(x: CGFloat((i * 47) % 256),
-                                     y: CGFloat((i * 71) % 256),
-                                     width: 32, height: 7))
-                }
-            case 3:
-                // Piezas geométricas superpuestas; mismo ID, mismo estampado.
-                for i in 0..<54 {
-                    let x = random.unit() * 256
-                    let y = random.unit() * 256
-                    let w = 8 + random.unit() * 39
-                    cg.setFillColor((i % 2 == 0 ? accent : light)
-                        .withAlphaComponent(0.21).cgColor)
-                    cg.fill(CGRect(x: x, y: y, width: w, height: w * 0.45))
-                }
-            default:
-                // Pespunte tipo sarga en V y ribetes alternados.
-                cg.setStrokeColor(accent.withAlphaComponent(0.58).cgColor)
-                cg.setLineWidth(3)
-                for i in 0..<22 {
-                    let y = CGFloat(i * 12)
-                    cg.move(to: CGPoint(x: 0, y: y))
-                    cg.addLine(to: CGPoint(x: 128, y: y + 52))
-                    cg.addLine(to: CGPoint(x: 256, y: y))
-                }
-                cg.strokePath()
+    private static func atlasName(for slot: VMClothingSlot) -> String {
+        switch slot {
+        case .head:
+            return "rambut"
+        case .mask, .accessory:
+            // kacamata es un atlas de gafas, no una máscara facial del juego.
+            return "kacamata"
+        case .top:
+            return "20210528_115100"
+        case .pants:
+            return "celana"
+        case .facepaint:
+            // Solo hay piel, no una textura separada de maquillaje.
+            return "kulit"
+        case .shoes:
+            // sepatu.jpg no se recibió. Preparado para reemplazo automático
+            // si se añade el archivo dentro de AlokModel/Textures.
+            if Bundle.main.url(forResource: "sepatu", withExtension: "jpg",
+                               subdirectory: "AlokModel/Textures") != nil {
+                return "sepatu"
             }
-
-            // Microtrama textil visible a corta distancia, sin color plano.
-            cg.setStrokeColor(light.withAlphaComponent(0.20).cgColor)
-            cg.setLineWidth(0.8)
-            for i in stride(from: 0, through: side, by: 7) {
-                cg.move(to: CGPoint(x: i, y: 0))
-                cg.addLine(to: CGPoint(x: i, y: side))
-            }
-            cg.strokePath()
-            cg.setFillColor(light.withAlphaComponent(0.16).cgColor)
-            for _ in 0..<340 {
-                cg.fill(CGRect(x: random.unit() * 256,
-                               y: random.unit() * 256,
-                               width: 1.4, height: 1.4))
-            }
-            // Costuras cruzadas sobre el borde de cada panel UV.
-            cg.setStrokeColor(light.withAlphaComponent(0.86).cgColor)
-            cg.setLineWidth(2)
-            cg.stroke(CGRect(x: 7, y: 7, width: 242, height: 242))
-            for i in stride(from: 10, through: 240, by: 11) {
-                cg.move(to: CGPoint(x: i, y: 7))
-                cg.addLine(to: CGPoint(x: i + 5, y: 13))
-                cg.move(to: CGPoint(x: i, y: 243))
-                cg.addLine(to: CGPoint(x: i + 5, y: 249))
-            }
-            cg.strokePath()
+            return "celana"
+        case .backpack:
+            return "celana"
         }
-        images.setObject(image, forKey: key)
+    }
+
+    private static func loadAtlas(_ name: String) -> UIImage? {
+        let key = name as NSString
+        if let cached = atlasCache.object(forKey: key) { return cached }
+        guard let url = Bundle.main.url(forResource: name,
+                                        withExtension: "jpg",
+                                        subdirectory: "AlokModel/Textures"),
+              let image = UIImage(contentsOfFile: url.path),
+              image.cgImage != nil else { return nil }
+        atlasCache.setObject(image, forKey: key)
         return image
+    }
+
+    // Coordenadas normalizadas sobre los atlas enviados. No son las UV
+    // originales del modelo de Free Fire, que no se adjuntó.
+    private static func region(for slot: VMClothingSlot,
+                               layer: Int) -> CGRect {
+        switch slot {
+        case .head:
+            return layer == 0
+                ? CGRect(x: 0.02, y: 0.02, width: 0.96, height: 0.96)
+                : CGRect(x: 0.14, y: 0.04, width: 0.70, height: 0.87)
+        case .mask, .accessory:
+            return layer == 0
+                ? CGRect(x: 0.05, y: 0.04, width: 0.66, height: 0.73)
+                : CGRect(x: 0.25, y: 0.16, width: 0.67, height: 0.71)
+        case .top:
+            if layer == 0 {
+                return CGRect(x: 0.045, y: 0.03,
+                              width: 0.615, height: 0.74)
+            }
+            return layer == 1
+                ? CGRect(x: 0.20, y: 0.31, width: 0.51, height: 0.62)
+                : CGRect(x: 0.62, y: 0.04, width: 0.33, height: 0.77)
+        case .pants:
+            return layer == 0
+                ? CGRect(x: 0.04, y: 0.05, width: 0.46, height: 0.87)
+                : CGRect(x: 0.46, y: 0.09, width: 0.47, height: 0.80)
+        case .shoes:
+            return CGRect(x: 0.16, y: 0.62, width: 0.68, height: 0.31)
+        case .facepaint:
+            return layer == 0
+                ? CGRect(x: 0.04, y: 0.52, width: 0.89, height: 0.43)
+                : CGRect(x: 0.25, y: 0.10, width: 0.48, height: 0.34)
+        case .backpack:
+            return CGRect(x: 0.08, y: 0.12, width: 0.75, height: 0.75)
+        }
+    }
+
+    static func image(id: String, slot: VMClothingSlot,
+                      layer: Int) -> UIImage? {
+        let atlasFile = atlasName(for: slot)
+        let key = (atlasFile + "/" + slot.rawValue + "/" + id
+                   + "/" + String(layer)) as NSString
+        if let cached = imageCache.object(forKey: key) { return cached }
+        guard let atlas = loadAtlas(atlasFile),
+              let cgImage = atlas.cgImage else { return nil }
+
+        // Los IDs determinan una pequeña ventana de muestreo y el motor
+        // geométrico determina la variante de la pieza. No se generan tintes.
+        var seed = VMModularSeed(key as String)
+        let shiftX = CGFloat(seed.integer(5) - 2) * 0.0035
+        let shiftY = CGFloat(seed.integer(5) - 2) * 0.0035
+        let base = region(for: slot, layer: layer)
+        let fraction = CGRect(
+            x: max(0, min(1 - base.width, base.minX + shiftX)),
+            y: max(0, min(1 - base.height, base.minY + shiftY)),
+            width: base.width, height: base.height)
+        let pixels = CGRect(
+            x: fraction.minX * CGFloat(cgImage.width),
+            y: fraction.minY * CGFloat(cgImage.height),
+            width: fraction.width * CGFloat(cgImage.width),
+            height: fraction.height * CGFloat(cgImage.height)).integral
+        let bounds = CGRect(x: 0, y: 0,
+                            width: cgImage.width, height: cgImage.height)
+        guard let clipped = cgImage.cropping(to: pixels.intersection(bounds))
+        else { return nil }
+        let result = UIImage(cgImage: clipped, scale: 1, orientation: .up)
+        imageCache.setObject(result, forKey: key)
+        return result
     }
 
     static func skinMaterial() -> SCNMaterial {
         let material = SCNMaterial()
+        material.name = "uv-kulit-skin"
         material.lightingModel = .physicallyBased
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let image = UIGraphicsImageRenderer(
-            size: CGSize(width: 128, height: 128), format: format
-        ).image { renderer in
-            let cg = renderer.cgContext
-            cg.setFillColor(UIColor(red: 0.62, green: 0.40,
-                                    blue: 0.30, alpha: 1).cgColor)
-            cg.fill(CGRect(x: 0, y: 0, width: 128, height: 128))
-            var random = VMModularSeed("natural-skin-texture")
-            cg.setFillColor(UIColor(white: 1, alpha: 0.075).cgColor)
-            for _ in 0..<850 {
-                cg.fill(CGRect(x: random.unit() * 128,
-                               y: random.unit() * 128,
-                               width: 1.4, height: 1.4))
-            }
-        }
-        material.diffuse.contents = image
-        material.roughness.contents = NSNumber(value: 0.92)
+        material.diffuse.contents = image(id: "skin", slot: .facepaint, layer: 1)
+        material.roughness.contents = NSNumber(value: 0.9)
         return material
     }
 
