@@ -1,41 +1,49 @@
-# Consulta UID — proveedores y diagnóstico de Free Fire (noviembre 2026)
+# UID / Ropa equipada — 22 noviembre 2026
 
-## Corrección del error HTTP 404 y success=false
+## ACCOUNTS_EMPTY y HTTP 404
 
-Los diagnósticos indicaron HTTP 404 de FWX/HostFreeFire y HTTP 200 con success=false de FreeFireAPIs para un UID concreto. **No se ha verificado en vivo que el UID se resuelva correctamente**: una respuesta 404 puede significar jugador no encontrado en esa región o ruta inexistente. Por eso se inspecciona el cuerpo JSON antes de clasificar el error. No se cambian rutas documentadas por nombres inventados.
+El error ACCOUNTS_EMPTY de FreeFireAPIs indica que el proveedor no tiene cuentas disponibles en la región consultada. No prueba que el UID sea inválido y no puede solucionarse siempre desde la IPA. La app deja de consultar durante 90 segundos esa pareja de proveedor y región, pero sigue probando otros proveedores y regiones. El selector manual permite volver a consultar.
 
-### Proveedores, rutas y parámetros
+Los 404 de FWX/HostFreeFire se diferencian entre player_not_found y ruta genérica inexistente. Un 404 HTML, código genérico o cuerpo JSON vacío desactiva esa ruta durante la ejecución; player_not_found no la desactiva. Las rutas que dieron 404 se relegan al final.
 
-| Proveedor | URL | Parámetros de consulta |
-| --- | --- | --- |
-| FreeFireAPIs | https://freefireapis.lat/GetPlayer | uid, region (SAC, BR, NA, US...), formatar=false, images=false, forceRefresh=true/false |
-| PerfilPublico (alternativo nuevo) | https://freefireinfo-zy9l.onrender.com/api/v1/player-profile | uid, server (US/BR/IND etc.), need_gallery_info=false |
-| FWX | https://freefirefwx-beta.squareweb.app/api/info_player | uid, region=latam o region=sac para LATAM, clothes=false |
-| HostFreeFire, degradado | https://hostfreefire-api.squareweb.app/api/info_player | uid, region=sac/br/us..., clothes=false |
-| HostFreeFire-cache, último recurso | https://hostfreefire-api.squareweb.app/api/info_player_cached | uid, region, clothes=false, refresh=true/false |
+## Endpoints activos en orden de prioridad
 
-**Fuentes consultadas:**
-- https://github.com/HubsGGx/FreeFire-Apis — README, GET /GetPlayer e inventario en result.inventory.clothes.
-- https://github.com/Biel-x/Free-Fire-Apis — README, GET /api/info_player; las regiones br, sac, us, na y latam están documentadas. HTTP 404 puede ser player_not_found.
-- https://github.com/PRINCE-LKTEAM/Free-Fire-API — README, GET /api/v1/player-profile con los campos basicinfo, profileinfo y parámetro server.
-- https://github.com/Biel-x/Free-Fire-Info-Apis — rutas HostFreeFire documentadas, sin garantías de que continúen disponibles.
+La compatibilidad se deduce de documentación pública; no existe prueba HTTP en vivo para el UID indicado.
 
-### Prioridad y cortes de fallo
+1. NFToken AUTO: https://api2.nftoken.info/player-info?uid=UID — sin clave, devuelve AccountInfo y AccountProfileInfo.EquippedOutfit.
+2. NFToken manual: https://api2.nftoken.info/get?uid=UID&region=REGION — admite SAC y EUROPE.
+3. FreeFF: https://free-ff-api-src-5plp.onrender.com/api/v1/account?uid=UID&region=REGION — basicInfo y profileInfo.clothes.
+4. FreeFireAPIs: https://freefireapis.lat/GetPlayer — uid, region, formatar=false, images=false, forceRefresh.
+5. PerfilPublico: https://freefireinfo-zy9l.onrender.com/api/v1/player-profile — uid, server, need_gallery_info=false.
+6. FWX: https://freefirefwx-beta.squareweb.app/api/info_player — uid, region (latam, sac, br...), clothes=false.
+7. HostFreeFire y HostFreeFire-cache: https://hostfreefire-api.squareweb.app/api/info_player y /api/info_player_cached — últimos respaldos.
 
-Las solicitudes de perfil se hacen por lotes concurrentes de hasta seis. Se priorizan FreeFireAPIs y PerfilPublico, luego FWX; HostFreeFire se prueba solo al final para no bloquear ante los 404 previamente observados. Las variantes LAT/LATAM se normalizan a SAC para FreeFireAPIs; FWX prueba explícitamente latam y sac cuando corresponde, y PerfilPublico usa US para el grupo SAC/NA de acuerdo con sus códigos de servidor documentados. Si ningún servicio reconoce la región, se prueban BR, US, NA, SG, IND, EU, ID, VN. La detección de región utiliza endpoints ya incluidos en el proyecto.
+Las llamadas se agrupan en hasta 6 tareas concurrentes. Se cancela el resto cuando hay ropa equipada. La región manual tiene prioridad; modo AUTO combina región guardada, detección y alternativas.
 
-El error HTTP incluye, cuando existen, los campos error, message, solution, detail y type. Ejemplos:
-- HTTP 200 success=false; error=PLAYER_NOT_FOUND; message=... — la API respondió, pero no entregó perfil/ropa.
-- HTTP 404; error=player_not_found — ruta existente; el UID no apareció en esa consulta.
-- HTTP 404 con HTML o detalle genérico Not Found — posiblemente ruta inexistente; se deja de consultar esa ruta hasta reiniciar la app.
-- Timeout/errores de conectividad — se pasa al siguiente proveedor, mostrando nombre y región.
+Regiones candidatas: LAT/LATAM=SAC, BR, US, NA, IND, SG, BD, ID, EU, VN, TH, ME, PK, RU, CIS, TW. El código evalúa las siete primeras según la preferencia y omite proveedores sin soporte para una región determinada. NFToken convierte EU en EUROPE.
 
-La respuesta debe incluir un accountId que **coincida con el UID solicitado**. Se admiten FreeFireAPIs result.basicInfo.accountId e inventario result.inventory.clothes, FWX basicInfo y profileInfo.clothes.ids, y el fallback con basicinfo.accountid y profileinfo.clothes en minúsculas. No se inventan IDs cuando faltan. El visor de Alok sigue fijo, sin controles táctiles, y sin mallas demo ni cuadrícula inferior.
+## Qué ID de prenda se extrae
 
-## Prueba y compilación
+- NFToken: AccountProfileInfo.EquippedOutfit, nunca EquippedSkills.
+- FreeFF: basicInfo.accountId y profileInfo.clothes.
+- FreeFireAPIs: result.basicInfo.accountId y result.inventory.clothes.
+- Otros: clothes, outfit, equippedItems/equipedItems, avatar, slots y equipment.
 
-Los cambios están en el SwiftUI principal de cada rama y el script scripts/validate_outfit_catalog.py (ejecutado en Codemagic) verifica que la petición y el parser mantengan los contratos nuevos. El proyecto Xcode no necesita incorporar recursos adicionales.
+Los IDs deben ser numéricos. Si la respuesta entrega un ID de cuenta explícito distinto, siempre se descarta. El ejemplo de NFToken no incluye ID de cuenta: solo para ese proveedor, si no hay ID explícito, se acepta la lista devuelta por el endpoint HTTPS solicitado para ese UID si contiene AccountInfo y AccountProfileInfo.EquippedOutfit. Esto no es una verificación independiente del UID del contenido.
 
-Compilar en Codemagic y consultar el UID en el iPhone. Si FreeFireAPIs vuelve a devolver success=false, la pantalla debe incluir los códigos y explicaciones aportadas por el servidor. Esas respuestas nuevas son las que permitirán distinguir UID/región incorrectos, indisponibilidad o un fallo de autenticación en el proveedor.
+## Experiencia de error
 
-**No se ha ejecutado aún un build Xcode/Codemagic del último commit ni se ha confirmado una respuesta HTTP real para este UID desde esta sesión.** Las verificaciones estáticas y una prueba aislada de concurrencia Swift no sustituyen la compilación iOS completa.
+La interfaz conserva el visor de Alok y añade selector REGIÓN AUTO / LAT / SAC / BR / US / NA / IND / SG / BD / ID / EU / VN, botón REINTENTAR, y VER DETALLES DE LOS SERVICIOS desplegable. Un error ACCOUNTS_EMPTY genera texto corto de falta de disponibilidad y sugerencia de otra región. Otros errores/404 muestran un aviso corto. Los detalles técnicos se pueden expandir. Un perfil en caché solo puede pertenecer al mismo UID y se marca como anterior, nunca como recién obtenido.
+
+El SCNView conserva cámara y plataforma fijas; únicamente giran el Alok y la base sobre Y. Sin modo demo, sin bloques inventados ni cuadrícula de íconos.
+
+## Validación y límites
+
+El script scripts/validate_outfit_catalog.py revisa rutas, caché de stock, parser y control de reintento; sigue integrado en Codemagic antes de xcodebuild. No hay una compilación Xcode/Codemagic verificada para estos commits, ni una prueba HTTP en vivo del UID 2033719139. Si todas las APIs públicas fallan o carecen de cuentas, ninguna modificación local puede garantizar datos reales.
+
+Documentación:
+- https://github.com/ravi252/Freefireapi
+- https://github.com/jinix6/free-ff-api
+- https://github.com/HubsGGx/FreeFire-Apis
+- https://github.com/Biel-x/Free-Fire-Apis
+- https://github.com/PRINCE-LKTEAM/Free-Fire-API
