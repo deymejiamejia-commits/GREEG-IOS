@@ -2,6 +2,9 @@
 """Validación estática del vestuario 3D (no sustituye xcodebuild)."""
 import json
 import pathlib
+import re
+import shutil
+import subprocess
 import sys
 
 
@@ -53,6 +56,12 @@ def main() -> None:
             .issubset(seen_slots), "faltan prendas 3D para ranuras principales")
 
     swift = (folder / "VMOutfit3DSystem.swift").read_text(encoding="utf-8")
+    # Capturar decimales inválidos Swift como -.55, .25 y * .30
+    # ANTES de ejecutar el costoso xcodebuild.
+    invalid_floats = re.findall(r"(?<![\\w.])\\.\\d+", swift)
+    require(not invalid_floats,
+            "Literales Swift sin cero inicial: " +
+            ", ".join(invalid_floats[:12]))
     require("enum VMStylizedGarmentFactory" in swift, "fábrica de mallas ausente")
     require("VMOutfitUIDService" in swift, "normalizador Codable ausente")
     require("VMOutfitLocalCatalog" in swift, "catálogo local ausente")
@@ -80,6 +89,22 @@ def main() -> None:
     require('onChange(of: scenePhase)' in interface,
             "se eliminó el refresco al regresar a la app")
 
+
+    # El parser de Swift detecta errores de sintaxis sin firmar ni enlazar.
+    # En Codemagic se utiliza el swiftc instalado con Xcode.
+    xcrun = shutil.which("xcrun")
+    swiftc = shutil.which("swiftc")
+    command = (["xcrun", "swiftc"] if xcrun
+               else [swiftc] if swiftc else None)
+    if command:
+        files = [folder / "VMOutfit3DSystem.swift",
+                 folder / ("DRTExternalUI.swift"
+                           if source == "ThreeOneOSFive" else "ContentView.swift")]
+        result = subprocess.run(
+            command + ["-frontend", "-parse"] + [str(p) for p in files],
+            capture_output=True, text=True, timeout=90)
+        require(result.returncode == 0,
+                "Swift parse falló en UID/SceneKit:\\n" + result.stderr[-5000:])
 
     pbx = (project / "project.pbxproj").read_text(encoding="utf-8")
     require("VMOutfit3DSystem.swift in Sources" in pbx,
