@@ -82,6 +82,10 @@ jobs:
               assert "Payload/3105.app/" + exe in names, f"Falta el ejecutable: {exe}"
               # El catálogo UID se empaqueta; las mallas se generan en Swift.
               assert "Payload/3105.app/AlokModel/catalogo_ropa.json" in names, "Falta catálogo UID en IPA"
+              for filename in ("rambut.jpg", "20210528_115100.jpg",
+                               "kacamata.jpg", "kulit.jpg", "celana.jpg"):
+                  texture = f"Payload/3105.app/AlokModel/Textures/{filename}"
+                  assert texture in names, f"Falta textura UV en IPA: {texture}"
               assert not any(n.startswith("../") or n.startswith("/") for n in names), "Rutas invalidas"
               print("IPA_VALIDADA: ", ipa.name)
               print("Bundle ID: ", info.get("CFBundleIdentifier"))
