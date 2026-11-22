@@ -703,24 +703,6 @@ private enum VMStoreTheme {
 /// Fondo y marca VM STORE dibujados por SwiftUI. Los controles del login
 /// quedan encima y siguen siendo editables y accesibles en cualquier iPhone.
 
-private struct VMExternalArtworkCrop: View {
-    let rect: CGRect
-
-    var body: some View {
-        GeometryReader { geometry in
-            let fullWidth = geometry.size.width / rect.width
-            let fullHeight = fullWidth / 2.0
-            Image("VMExternalLoginArtwork")
-                .resizable()
-                .interpolation(.high)
-                .frame(width: fullWidth, height: fullHeight, alignment: .topLeading)
-                .offset(x: -fullWidth * rect.minX, y: -fullHeight * rect.minY)
-        }
-        .clipped()
-        .accessibilityHidden(true)
-    }
-}
-
 /// Pantalla VIP basada en la fotografía aprobada por el usuario.
 /// El JPG es un recurso de 750 px optimizado; texto y decoración proceden
 /// exclusivamente del diseño. Los controles sobrepuestos sí son nativos.
