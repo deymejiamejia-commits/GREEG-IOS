@@ -637,6 +637,7 @@ private struct VMWardrobePanel: View {
     @State private var usingCachedImage = false
     @State private var statusMessage: String?
     @State private var show3D = false
+    @State private var demoSet = 0
     @State private var lastForegroundRefresh = Date.distantPast
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
@@ -716,6 +717,47 @@ private struct VMWardrobePanel: View {
             .opacity(validUID && !loading ? 1 : 0.55)
             .accessibilityIdentifier("vmstore.uid.submit")
 
+            // Vista previa de geometría REAL de SceneKit sin depender de API.
+            // Los IDs son públicos/verificados, pero el UID es ficticio;
+            // los meshes son originales y NO equivalen a las prendas Garena.
+            Button {
+                guard !loading else { return }
+                uidFocused = false
+                let demoUID = "123456789"
+                let sets: [[String]] = [
+                    ["211044041", "211047043", "203047031",
+                     "204047026", "205047025", "904041001"],
+                    ["211000538", "211000926", "203001360",
+                     "204000100", "205035014", "904037009"]
+                ]
+                let ids = sets[demoSet % sets.count]
+                demoSet += 1
+                let keys = ["head", "mask", "top", "pants", "shoes", "backpack"]
+                let slots = Dictionary(uniqueKeysWithValues: zip(keys, ids))
+                snapshot = VMWardrobeSnapshot(
+                    uid: demoUID, nickname: "DEMO - Alok 3D",
+                    region: "LOCAL", clothes: ids,
+                    slotIDs: slots, fetchedAt: Date())
+                outfit = nil
+                uid = demoUID
+                statusMessage = "DEMO LOCAL: geometría 3D original, NO son las mallas exactas de Free Fire. Vuelve a tocar para cambiar de atuendo."
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "cube.transparent.fill")
+                    Text("PROBAR ROPA 3D · DEMO")
+                }
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundColor(VMStoreTheme.gold)
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
+                .overlay(RoundedRectangle(cornerRadius: 8)
+                    .stroke(VMStoreTheme.gold.opacity(0.55), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(loading)
+            .accessibilityIdentifier("vmstore.uid.3d-demo")
+
+
             if let statusMessage, !statusMessage.isEmpty {
                 Text(statusMessage)
                     .font(.system(size: 11, weight: .medium))
@@ -756,6 +798,7 @@ private struct VMWardrobePanel: View {
         .onChange(of: scenePhase) { phase in
             // Refrescar cuando se vuelve a la app, con intervalo mínimo.
             guard phase == .active, validUID, !loading,
+                  snapshot?.region != "LOCAL",
                   Date().timeIntervalSince(lastForegroundRefresh) >= 60 else {
                 return
             }
@@ -800,7 +843,7 @@ private struct VMWardrobePanel: View {
             if result.clothes.isEmpty {
                 statusMessage = "Cuenta encontrada, pero el servidor no entregó los IDs de sus prendas equipadas."
             } else {
-                statusMessage = "Cuenta encontrada: \(result.clothes.count) prendas identificadas. El visor 3D necesita modelos compatibles para mostrarlas puestas."
+                statusMessage = "Cuenta encontrada: \(result.clothes.count) IDs de ropa. Se muestra una representación 3D estilizada, no las mallas exactas del juego."
             }
         } catch {
             guard uid == query else { return }
