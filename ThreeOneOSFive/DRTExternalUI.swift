@@ -134,7 +134,7 @@ private enum VMWardrobeCache {
 
 private enum VMWardrobeAPI {
     private enum Provider {
-        case primary, alternate
+        case primary, alternate, secondary
     }
 
     private struct Response {
@@ -165,10 +165,12 @@ private enum VMWardrobeAPI {
         var requests: [(Provider, String)] = [
             (.primary, region),
             (.alternate, "br"),
+            (.secondary, "br"),
             (.primary, "SAC"),
             (.primary, "BR"),
             (.primary, "NA"),
             (.alternate, "sg"),
+            (.secondary, "sg"),
             (.alternate, "ind")
         ]
         var attempted = Set<String>()
@@ -216,6 +218,9 @@ private enum VMWardrobeAPI {
         case .alternate:
             isPrimary = false
             endpoint = "https://freefirefwx-beta.squareweb.app/api/info_player"
+        case .secondary:
+            isPrimary = false
+            endpoint = "https://hostfreefire-api.squareweb.app/api/info_player"
         }
         guard var parts = URLComponents(string: endpoint) else { return nil }
         parts.queryItems = isPrimary ? [
