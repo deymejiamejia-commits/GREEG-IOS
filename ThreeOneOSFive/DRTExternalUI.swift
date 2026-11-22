@@ -135,7 +135,16 @@ private enum VMWardrobeCache {
 
 private enum VMWardrobeAPI {
     private enum Provider: CaseIterable {
-        case primary, alternate, secondary, cached
+        case alternate, secondary, primary, cached
+
+        var label: String {
+            switch self {
+            case .alternate: return "FWX"
+            case .secondary: return "HostFreeFire"
+            case .primary: return "FreeFireAPIs"
+            case .cached: return "HostFreeFire-cache"
+            }
+        }
     }
 
     private struct Response {
@@ -144,14 +153,15 @@ private enum VMWardrobeAPI {
 
     enum LookupError: LocalizedError {
         case invalidUID
-        case unavailable
+        case unavailable([String])
 
         var errorDescription: String? {
             switch self {
             case .invalidUID:
                 return "El UID debe contener entre 5 y 15 números."
-            case .unavailable:
-                return "Los proveedores no devolvieron datos verificables de esta cuenta. Puede ser un fallo temporal del servicio o de su región."
+            case .unavailable(let attempts):
+                return "No se obtuvieron IDs equipados verificables. " +
+                    attempts.prefix(9).joined(separator: " | ")
             }
         }
     }
@@ -168,7 +178,7 @@ private enum VMWardrobeAPI {
         components.queryItems = [URLQueryItem(name: "id", value: uid)]
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 5
+        request.timeoutInterval = 3.5
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               let http = response as? HTTPURLResponse, http.statusCode == 200,
@@ -194,82 +204,80 @@ private enum VMWardrobeAPI {
             throw LookupError.invalidUID
         }
 
-        // Documented nickname and UID-region discovery are automatic.
-        async let nickRegion = regionFrom(
-            "https://freefirefwx-beta.squareweb.app/api/nick", uid: uid)
-        async let uidRegion = regionFrom(
+        async let firstRegion = regionFrom(
             "https://freefirefwx-beta.squareweb.app/api/region", uid: uid)
-        // Independent nickname endpoint can still discover the player's
-        // region when the primary discovery server is unavailable.
-        async let mirrorNick = regionFrom(
+        async let secondRegion = regionFrom(
+            "https://freefirefwx-beta.squareweb.app/api/nick", uid: uid)
+        async let thirdRegion = regionFrom(
             "https://hostfreefire-api.squareweb.app/api/nick", uid: uid)
-        let nicknameHint = await nickRegion
-        let uidHint = await uidRegion
-        let mirrorHint = await mirrorNick
+        let discovered = await [firstRegion, secondRegion, thirdRegion]
 
         var regionOrder: [String] = []
-        for candidate in [nicknameHint, uidHint, mirrorHint, preferredRegion,
-                          "SAC", "BR", "NA", "US", "SG", "IND",
-                          "EU", "VN", "ID", "BD", "TH"] {
-            guard let region = candidate?.uppercased(),
-                  regions.contains(region),
-                  !regionOrder.contains(region) else { continue }
-            regionOrder.append(region)
+        for candidate in discovered + [preferredRegion, "SAC", "BR",
+                                        "NA", "US", "SG", "IND", "EU", "VN", "ID"] {
+            guard let raw = candidate?.uppercased() else { continue }
+            let canonical = (raw == "LAT" || raw == "LATAM") ? "SAC" : raw
+            guard regions.contains(canonical),
+                  !regionOrder.contains(canonical) else { continue }
+            regionOrder.append(canonical)
         }
 
-        // Up to four small requests at a time. Previously the application
-        // awaited 15 gateways sequentially, potentially taking two minutes.
-        var candidates: [(Provider, String)] = []
-        for region in regionOrder {
-            for provider in Provider.allCases {
-                candidates.append((provider, region))
+        // Nunca consultar el endpoint de caché antes de intentar los vivos.
+        var checks: [(Provider, String)] = []
+        for region in regionOrder.prefix(5) {
+            for provider in [Provider.alternate, .secondary, .primary] {
+                checks.append((provider, region))
             }
         }
+        for region in regionOrder.prefix(2) {
+            checks.append((.cached, region))
+        }
 
-        // Bound total attempts to avoid 1-2 minute waits on failed APIs.
-        // Automatic region discovery is always first when it is available.
-        candidates = Array(candidates.prefix(18))
-        var firstEmpty: VMWardrobeSnapshot?
-        for start in stride(from: 0, to: candidates.count, by: 4) {
+        var failures: [String] = []
+        for offset in stride(from: 0, to: checks.count, by: 3) {
             try Task.checkCancellation()
-            let end = min(start + 4, candidates.count)
-            let batch = Array(candidates[start..<end])
-            let found = await withTaskGroup(of: Response?.self,
-                                            returning: (Response?, Response?).self) { group in
+            let batch = Array(checks[offset..<min(offset + 3, checks.count)])
+            let outcome = await withTaskGroup(
+                of: (Response?, String).self,
+                returning: (Response?, [String]).self
+            ) { group in
                 for (provider, region) in batch {
                     group.addTask {
-                        try? await fetch(uid: uid, region: region,
-                                         provider: provider,
-                                         forceRefresh: forceRefresh)
+                        let label = provider.label + " [" + region + "]"
+                        do {
+                            let response = try await fetch(
+                                uid: uid, region: region, provider: provider,
+                                forceRefresh: forceRefresh)
+                            guard let response else {
+                                return (nil, label + ": respuesta vacía")
+                            }
+                            guard !response.snapshot.clothes.isEmpty else {
+                                return (nil, label + ": HTTP 200 sin IDs de ropa")
+                            }
+                            return (response, "")
+                        } catch {
+                            return (nil, label + ": " + error.localizedDescription)
+                        }
                     }
                 }
-                var empty: Response?
-                for await response in group {
-                    guard let response else { continue }
-                    if !response.snapshot.clothes.isEmpty {
-                        // Cancel unnecessary parallel requests as soon as
-                        // the first verified equipped-clothing list arrives.
+                var batchFailures: [String] = []
+                for await (response, message) in group {
+                    if let response {
                         group.cancelAll()
-                        return (response, empty)
+                        return (response, batchFailures)
                     }
-                    if empty == nil { empty = response }
+                    if !message.isEmpty { batchFailures.append(message) }
                 }
-                return (nil, empty)
+                return (nil, batchFailures)
             }
-
-            if let response = found.0 {
+            if let response = outcome.0 {
                 return VMWardrobeResult(
                     snapshot: response.snapshot,
                     image: VMWardrobeCache.image(for: response.snapshot))
             }
-            if firstEmpty == nil { firstEmpty = found.1?.snapshot }
+            failures.append(contentsOf: outcome.1)
         }
-
-        if let firstEmpty {
-            return VMWardrobeResult(snapshot: firstEmpty,
-                                    image: VMWardrobeCache.image(for: firstEmpty))
-        }
-        throw LookupError.unavailable
+        throw LookupError.unavailable(failures)
     }
 
     // Profiles can contain an array, an {ids:[...]} object, or an array
