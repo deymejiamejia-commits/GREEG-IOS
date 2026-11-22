@@ -69,6 +69,46 @@ private struct VMActivationLightning: View {
 
 // VM STORE: consulta no oficial de atuendos públicos por UID.
 // Una tarjeta de ropa 2D NO es una malla 3D ni modifica el avatar original.
+// Equipamiento por ID: solo las prendas con una escena 3D real pueden montarse.
+// El catálogo usa NSDataAsset "VMOutfit3D_<ID>" con malla SceneKit
+// alineada a la misma pose y coordenadas del modelo OBJ base.
+private enum VMOutfit3DAssets {
+    static func valid(_ id: String) -> Bool {
+        (5...15).contains(id.count) && id.allSatisfy { $0.isNumber }
+    }
+
+    static func availableCount(for IDs: [String]) -> Int {
+        Set(IDs).filter { valid($0) && NSDataAsset(name: "VMOutfit3D_\($0)") != nil }.count
+    }
+
+    static func equip(_ IDs: [String], on view: SCNView) {
+        guard let avatar = view.scene?.rootNode.childNode(
+            withName: "vm-external-avatar", recursively: false
+        ) else { return }
+
+        let identifiers = Array(Set(IDs.filter(valid))).sorted()
+        let signature = identifiers.joined(separator: "|")
+        let old = avatar.childNode(withName: "vm-external-outfit", recursively: false)
+        if (old?.userData?["signature"] as? String) == signature { return }
+        old?.removeFromParentNode()
+
+        let outfitRoot = SCNNode()
+        outfitRoot.name = "vm-external-outfit"
+        outfitRoot.userData = NSMutableDictionary(dictionary: ["signature": signature])
+        for id in identifiers.prefix(12) {
+            guard let data = NSDataAsset(name: "VMOutfit3D_\(id)")?.data,
+                  let outfit = SCNSceneSource(data: data, options: nil)?.scene(options: nil)
+            else { continue }
+            // Las mallas deben estar alineadas con el modelo base. No se
+            // inventan prendas ni se transforma una imagen PNG en geometría.
+            for node in outfit.rootNode.childNodes {
+                outfitRoot.addChildNode(node.clone())
+            }
+        }
+        avatar.addChildNode(outfitRoot)
+    }
+}
+
 private struct VMWardrobeSnapshot {
     let uid: String
     let nickname: String
@@ -163,14 +203,14 @@ private enum VMWardrobeAPI {
     }
 }
 
-/// Vista compartida en 3105 y 3106. La ropa descargada se muestra como imagen;
-/// el modelo existente sigue siendo un objeto SceneKit 3D giratorio independiente.
+/// Al cambiar el UID, los IDs equipados se transmiten al modelo SceneKit.
 private struct VMWardrobePanel<OriginalModel: View>: View {
-    @ViewBuilder let originalModel: OriginalModel
+    let originalModel: ([String]) -> OriginalModel
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
     @State private var uid = ""
     @State private var snapshot: VMWardrobeSnapshot?
     @State private var loading = false
+    @State private var requestedUID = ""
     @State private var errorMessage: String?
     @State private var showOriginal3D = true
     @State private var photoAngle = 0.0
@@ -178,8 +218,8 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
-    init(@ViewBuilder originalModel: () -> OriginalModel) {
-        self.originalModel = originalModel()
+    init(originalModel: @escaping ([String]) -> OriginalModel) {
+        self.originalModel = originalModel
     }
 
     private var validUID: Bool {
@@ -269,12 +309,15 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                 .pickerStyle(.segmented)
 
                 if showOriginal3D {
-                    originalModel
-                        .frame(height: 270)
+                    originalModel(snapshot.clothes)
+                        .frame(height: 300)
                         .frame(maxWidth: .infinity)
                         .background(Color.black.opacity(0.6),
                                     in: RoundedRectangle(cornerRadius: 14))
-                    Text("Modelo 3D original giratorio: desliza con el dedo. La ropa descargada todavía no está adaptada a este modelo.")
+                    let equippedCount = VMOutfit3DAssets.availableCount(for: snapshot.clothes)
+                    Text(equippedCount == 0
+                        ? "UID consultado: \(snapshot.clothes.count) prendas identificadas. No hay mallas 3D de esos IDs; se conserva el personaje base."
+                        : "Prendas con archivo 3D: \(equippedCount)/\(snapshot.clothes.count). Se equipan automáticamente al actualizar el UID.")
                         .font(.caption2)
                         .foregroundColor(.white.opacity(0.82))
                         .multilineTextAlignment(.center)
@@ -342,7 +385,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                 }
             } else {
                 // El modelo real de SceneKit se muestra sin requerir una consulta de UID.
-                originalModel
+                originalModel([])
                     .frame(maxWidth: .infinity)
                     .frame(height: 310)
                     .background(Color.black.opacity(0.55),
@@ -376,6 +419,13 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
             if uid.isEmpty { uid = savedUID }
             if validUID && snapshot == nil { await loadWardrobe(force: false) }
         }
+        .task(id: uid) {
+            guard validUID, snapshot?.uid != uid else { return }
+            do { try await Task.sleep(nanoseconds: 750_000_000) }
+            catch { return }
+            guard !Task.isCancelled else { return }
+            await loadWardrobe(force: false)
+        }
         .onChange(of: scenePhase) { phase in
             guard phase == .active, snapshot != nil, !loading else { return }
             if let snapshot, Date().timeIntervalSince(snapshot.fetchedAt) > 120 {
@@ -385,17 +435,22 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     }
 
     @MainActor private func loadWardrobe(force: Bool) async {
-        guard validUID, !loading else { return }
+        guard validUID else { return }
+        let requestUID = uid
+        guard !loading || requestedUID != requestUID else { return }
         loading = true
-        savedUID = uid
+        requestedUID = requestUID
+        savedUID = requestUID
         errorMessage = nil
-        defer { loading = false }
+        defer { if requestedUID == requestUID { loading = false } }
         do {
-            let result = try await VMWardrobeAPI.load(uid: uid, forceRefresh: force)
+            let result = try await VMWardrobeAPI.load(uid: requestUID, forceRefresh: force)
+            guard uid == requestUID else { return }
             snapshot = result
             photoAngle = 0
             photoBaseAngle = 0
         } catch {
+            guard uid == requestUID else { return }
             errorMessage = "No se pudo consultar la ropa ahora. Comprueba el UID, la conexión y la disponibilidad de la API."
         }
     }
@@ -1000,7 +1055,7 @@ struct DRTExternalRootView: View {
             } else if let authorizedKey {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 18) {
-                        VMWardrobePanel { LucioRotatableCharacter() }
+                        VMWardrobePanel { IDs in LucioRotatableCharacter(outfitItemIDs: IDs) }
                             .padding(.horizontal, 16)
                         DRTSelectionWorkflow()
                     }
@@ -1411,7 +1466,7 @@ private struct DRTExternalPanel: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 13) {
                         lucioHeader
-                        VMWardrobePanel { LucioRotatableCharacter() }
+                        VMWardrobePanel { IDs in LucioRotatableCharacter(outfitItemIDs: IDs) }
                         aimbotsSection
                         weaponsSection
                         hologramsSection
