@@ -775,7 +775,7 @@ struct DRTSelectionWorkflow: View {
         let selectedTexture = texture.map(title(for:)) ?? "Sin elegir"
         let mode = withAntenna.map { $0 ? "Con antena" : "Sin antena" } ?? "Sin elegir"
         return "HOLO: " + holo + "\nAIM: " + selectedAim
-            + " · " + mode + "\nTEXTURA: " + selectedTexture
+            + " · " + mode + "\nCIELO MOD: " + selectedTexture
     }
 
     var body: some View {
@@ -857,8 +857,8 @@ struct DRTSelectionWorkflow: View {
             }
 
             selectionSection(
-                index: "03", title: "TEXTURAS",
-                subtitle: "Selecciona una textura",
+                index: "03", title: "CIELOS MOD",
+                subtitle: "Selecciona un cielo mod",
                 icon: "square.3.layers.3d",
                 slots: textures, selected: texture,
                 enabled: hologram != nil && chosenAim != nil && !busy
@@ -993,7 +993,7 @@ struct DRTSelectionWorkflow: View {
             }
             .foregroundStyle(.white)
 
-            Text("ELIGE TUS 3 OPCIONES Y PULSA APLICAR")
+            Text("HOLOGRAMAS · AIM · CIELOS MOD")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(DRTPatchUX.muted)
         }
@@ -1173,9 +1173,9 @@ struct DRTSelectionWorkflow: View {
         case .chest, .chestAntenna: return "BODY"
         case .drag, .dragAntenna: return "DRAG"
         case .magic: return "BALAS MÁGICAS"
-        case .mia: return "TEXTURA MIA"
-        case .scarface: return "TEXTURA SCARFACE"
-        case .cartas: return "TEXTURA CARTAS"
+        case .mia: return "CIELO MOD MIA"
+        case .scarface: return "CIELO MOD SCARFACE"
+        case .cartas: return "CIELO MOD CARTAS"
         default: return slot.rawValue
         }
     }
