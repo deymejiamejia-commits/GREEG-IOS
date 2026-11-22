@@ -127,6 +127,8 @@ def quota_exhausted(response: httpx.Response) -> bool:
 def limited_response(uid: str, region: str, wait: int, reason: str):
     detail = ("Cuota de Games Kinbo agotada; espera la renovación de tu plan."
               if reason == "quota" else
+              "Pausa preventiva del servidor para proteger la cuota de consultas."
+              if reason == "pace" else
               "Games Kinbo limitó las consultas. Conserva las prendas verificadas.")
     return UTF8JSONResponse(
         status_code=429,
@@ -461,7 +463,7 @@ async def _query_provider_once(uid: str, region: str, cache_key: tuple[str, str]
         if now < _next_provider_request_at:
             return limited_response(
                 uid, region, math.ceil(_next_provider_request_at - now),
-                "rate")
+                "pace")
         _next_provider_request_at = now + MIN_PROVIDER_INTERVAL_SECONDS
 
     timeout = httpx.Timeout(8.0, connect=3.0)
