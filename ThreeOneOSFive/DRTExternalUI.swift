@@ -392,8 +392,11 @@ struct DRTExternalRootView: View {
                     Neon.ink.ignoresSafeArea()
                     ProgressView("Verificando acceso…").tint(Neon.red)
                 }
-            } else if authorizedKey != nil {
-                DRTExternalPanel()
+            } else if let authorizedKey {
+                ScrollView(showsIndicators: false) {
+                    DRTSelectionWorkflow()
+                }
+                .background(Color(red: 0.040, green: 0.025, blue: 0.075).ignoresSafeArea())
             } else {
                 DRTExternalLogin(onAccepted: { key in
                     guard AccessKeyStore.save(key) else { return false }
