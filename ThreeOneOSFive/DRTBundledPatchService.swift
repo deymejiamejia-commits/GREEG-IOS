@@ -640,8 +640,26 @@ struct DRTSelectionWorkflow: View {
     @State private var automaticBackgroundIndex = 1
     @State private var showBackgroundChooser = false
 
+    // Solo existen tres fondos en el catálogo: oso, runas y dos personajes.
     private var currentBackground: Int {
-        backgroundSelection == "auto" ? automaticBackgroundIndex : (Int(backgroundSelection) ?? 1)
+        backgroundSelection == "auto" ? automaticBackgroundIndex
+            : min(3, max(1, Int(backgroundSelection) ?? 1))
+    }
+
+    private func backgroundName(for index: Int) -> String {
+        switch index {
+        case 2: return "XterminioHologramRunes"
+        case 3: return "XterminioSkyTwoMen"
+        default: return "XterminioPanelBear"
+        }
+    }
+
+    private func backgroundTitle(for index: Int) -> String {
+        switch index {
+        case 2: return "HOLOGRAMAS"
+        case 3: return "CIELOS"
+        default: return "PERSONAJE"
+        }
     }
 
     private let holograms: [DRTBundledPatchSlot] = [
@@ -686,23 +704,57 @@ struct DRTSelectionWorkflow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
-            HStack {
-                Spacer()
-                Button {
-                    showBackgroundChooser = true
-                } label: {
-                    Label(backgroundSelection == "auto" ? "FONDOS · AUTO 10 S" : "CAMBIAR FONDO",
-                          systemImage: "photo.on.rectangle.angled")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Color(red: 1, green: 0.80, blue: 0.37))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .background(.black.opacity(0.50), in: Capsule())
-                        .overlay(Capsule().stroke(.purple.opacity(0.65), lineWidth: 1))
+            // Previsualizaciones reales: antes se referenciaban imágenes
+            // VMStoreFondo1...7 que no existen en Assets.xcassets.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("FONDOS DISPONIBLES")
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button {
+                        backgroundSelection = "auto"
+                        automaticBackgroundIndex = 1
+                    } label: {
+                        Label("AUTO 10 S", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.yellow)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("vmstore.backgrounds")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 11) {
+                        ForEach(1...3, id: \.self) { index in
+                            Button {
+                                backgroundSelection = String(index)
+                            } label: {
+                                VStack(spacing: 6) {
+                                    Image(backgroundName(for: index))
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 133, height: 90)
+                                        .background(.black)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    Text(backgroundTitle(for: index))
+                                        .font(.system(size: 10, weight: .heavy))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                }
+                                .frame(width: 139)
+                                .padding(6)
+                                .background(.black.opacity(0.78),
+                                            in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14)
+                                    .stroke(currentBackground == index
+                                            ? Color.yellow : Color.purple.opacity(0.6),
+                                            lineWidth: currentBackground == index ? 2.5 : 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
+            .accessibilityIdentifier("vmexternal.background.preview")
 
             selectionSection(
                 index: "01", title: "HOLOGRAMAS", subtitle: "Selecciona un holograma",
@@ -816,24 +868,11 @@ struct DRTSelectionWorkflow: View {
                 catch { return }
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeInOut(duration: 0.65)) {
-                    automaticBackgroundIndex = (automaticBackgroundIndex % 7) + 1
+                    automaticBackgroundIndex = (automaticBackgroundIndex % 3) + 1
                 }
             }
         }
-        .confirmationDialog("FONDOS VM EXTERNAL", isPresented: $showBackgroundChooser,
-                            titleVisibility: .visible) {
-            Button("AUTOMÁTICO · CAMBIAR CADA 10 SEGUNDOS") {
-                backgroundSelection = "auto"
-            }
-            ForEach(1...7, id: \.self) { index in
-                Button("FONDO \(index)") {
-                    backgroundSelection = String(index)
-                }
-            }
-            Button("CANCELAR", role: .cancel) {}
-        } message: {
-            Text("Selecciona uno para dejarlo fijo, o automático para rotarlos.")
-        }
+
         .alert("RESULTADO", isPresented: Binding(
             get: { feedback != nil },
             set: { if !$0 { feedback = nil } }
@@ -1133,26 +1172,38 @@ struct DRTSelectionWorkflow: View {
 }
 
 
-/// Alterna los siete fondos de VM STORE sin modificar los recursos del juego.
+/// Presenta únicamente los tres fondos realmente incluidos en el catálogo.
 private struct VMStoreBackdrop: View {
     let index: Int
+
+    private var assetName: String {
+        switch index {
+        case 2: return "XterminioHologramRunes"
+        case 3: return "XterminioSkyTwoMen"
+        default: return "XterminioPanelBear"
+        }
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 Color.black
-                if UIImage(named: "VMStoreFondo\(index)") != nil {
-                    Image("VMStoreFondo\(index)")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                        .transition(.opacity)
-                } else {
-                    LinearGradient(colors: [Color(red: 0.11, green: 0.05, blue: 0.21),
-                                            Color.black],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
-                Color.black.opacity(0.62)
+                Image(assetName)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .blur(radius: 10)
+                    .clipped()
+
+                // Evita recortar la fotografía completa: se conserva al centro.
+                Image(assetName)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: geometry.size.width, height: geometry.size.height,
+                           alignment: .top)
+                    .clipped()
+
+                Color.black.opacity(0.65)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
