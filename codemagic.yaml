@@ -1,7 +1,7 @@
-# LUCIO CHEATS - Compilar y empaquetar una IPA sin firmar.
+# VM STORE - Compilar y empaquetar una IPA sin firmar.
 workflows:
   drt-ios-unsigned:
-    name: "LUCIO CHEATS - IPA sin firmar"
+    name: "VM STORE - IPA sin firmar"
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
@@ -9,7 +9,7 @@ workflows:
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
-        IPA_NAME: "LUCIO-CHEATS"
+        IPA_NAME: "VM-STORE"
     scripts:
       - name: "1 - Verificar proyecto y esquema"
         script: |
@@ -18,15 +18,17 @@ workflows:
           test -d "$XCODE_PROJECT"
           xcodebuild -list -project "$XCODE_PROJECT"
 
-      - name: "1.5 - Configurar ícono Brújula para iOS"
+      - name: "1.5 - Instalar icono y fondos VM STORE"
         script: |
           set -euo pipefail
-          SOURCE_ICON="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/LucioCompassLogo.imageset/LucioCompassLogo.png"
-          TARGET_ICON="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
-          test -s "$SOURCE_ICON"
-          /usr/bin/sips -s format png -z 1024 1024 "$SOURCE_ICON" --out "$TARGET_ICON" >/dev/null
-          /usr/bin/sips -g pixelWidth "$TARGET_ICON" | /usr/bin/grep -q "1024"
-          echo "Logo Brújula instalado en el AppIcon real"
+          cd "$CM_BUILD_DIR"
+          if [ -f "VM_STORE_icono_y_7_fondos.zip" ]; then
+            /usr/bin/unzip -oq "VM_STORE_icono_y_7_fondos.zip" "Assets.xcassets/*" -d "$CM_BUILD_DIR/ThreeOneOSFive"
+            test -s "$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+            echo "VM STORE: icono de 1024px y 7 fondos instalados"
+          else
+            echo "AVISO: sube VM_STORE_icono_y_7_fondos.zip a la raiz de GitHub para activar el icono y fondos VM STORE"
+          fi
 
       - name: "2 - Preparar cielos como recursos protegidos"
         script: |
