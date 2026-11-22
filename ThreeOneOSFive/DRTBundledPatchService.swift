@@ -67,6 +67,22 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
 
+    // La versión anterior de 3105 empaquetaba los tres Cielos como archivos
+    // .3105 en Resources. Conservar ese formato como respaldo compatible.
+    private var legacySkyResourceName: String? {
+        switch self {
+        case .mia: return "Cielo Mod Mia Khalifa"
+        case .scarface: return "Cielo Mod Scarface"
+        case .cartas: return "CIELO MOD CARTAS"
+        default: return nil
+        }
+    }
+
+    var legacySkyResourceURL: URL? {
+        guard let name = legacySkyResourceName else { return nil }
+        return Bundle.main.url(forResource: name, withExtension: "3105")
+    }
+
     // Verificar también los paquetes divididos en siete recursos. Una opción
     // sin datos reales nunca se anuncia como disponible.
     var hasBundledAsset: Bool {
@@ -75,6 +91,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
             return (1...7).allSatisfy { index in
                 NSDataAsset(name: "DRTVault\(rawValue.capitalized)Part\(index)") != nil
             }
+        case .mia, .scarface, .cartas:
+            return NSDataAsset(name: assetName) != nil
+                || legacySkyResourceURL != nil
         default:
             return NSDataAsset(name: assetName) != nil
         }
@@ -358,10 +377,15 @@ enum DRTBundledPatchService {
             }
             return result
         default:
-            guard let data = NSDataAsset(name: slot.assetName)?.data else {
-                throw DRTBundledPatchError.missingFile
+            if let data = NSDataAsset(name: slot.assetName)?.data {
+                return data
             }
-            return data
+            // Los originales de Cielos Mod se guardaban directamente como
+            // .3105. Su SHA-256 y packageID se validan antes de usarlos.
+            if let url = slot.legacySkyResourceURL {
+                return try Data(contentsOf: url, options: .mappedIfSafe)
+            }
+            throw DRTBundledPatchError.missingFile
         }
     }
 
@@ -370,7 +394,10 @@ enum DRTBundledPatchService {
     ) throws -> (Data, DecodedPatchPackage) {
         let vault = try encryptedVaultData(for: slot)
         let data: Data
-        if slot == .morado || slot == .celeste || slot.hasUpdatedPackage || slot == .neckAntenna || slot == .chestAntenna || slot == .dragAntenna {
+        if slot == .morado || slot == .celeste || slot.hasUpdatedPackage
+            || slot == .neckAntenna || slot == .chestAntenna
+            || slot == .dragAntenna
+            || (slot.group == .sky && NSDataAsset(name: slot.assetName) == nil) {
             // Ambos archivos .3105 originales se incluyen en NSDataAsset
             // y tienen su propio SHA-256 y packageID. No usan el vault AES.
             data = vault
