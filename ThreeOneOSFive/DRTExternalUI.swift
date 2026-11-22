@@ -138,6 +138,33 @@ private enum VMWardrobeCache {
     }
 }
 
+@MainActor
+private enum VMWardrobeRateGate {
+    // Compartido entre instancias del visor para reducir las consultas.
+    private static var lastAttempt: [String: Date] = [:]
+    private static var providerCooldownUntil: Date = .distantPast
+
+    static func remaining(uid: String, region: String, automatic: Bool) -> Int {
+        let lookup = uid + "|" + region.uppercased()
+        let minimum: TimeInterval = automatic ? 900 : 90
+        let nextAttempt = lastAttempt[lookup]?.addingTimeInterval(minimum)
+            ?? .distantPast
+        let until = max(providerCooldownUntil, nextAttempt)
+        return Int(max(0, until.timeIntervalSinceNow).rounded(.up))
+    }
+
+    static func markAttempt(uid: String, region: String) {
+        lastAttempt[uid + "|" + region.uppercased()] = Date()
+    }
+
+    static func pauseProvider(seconds: Int) {
+        let safeSeconds = min(86_400, max(60, seconds))
+        providerCooldownUntil = max(
+            providerCooldownUntil,
+            Date().addingTimeInterval(TimeInterval(safeSeconds)))
+    }
+}
+
 private enum VMWardrobeAPI {
     // Esta app solo consulta el backend propio de Render.
     // GAMESKINBO_API_KEY nunca se incorpora al código del iPhone.
@@ -146,6 +173,7 @@ private enum VMWardrobeAPI {
         case notConfigured
         case invalidResponse(String)
         case server(String)
+        case rateLimited(Int)
 
         var errorDescription: String? {
             switch self {
@@ -153,6 +181,8 @@ private enum VMWardrobeAPI {
                 return "El UID debe tener entre 8 y 12 dígitos numéricos."
             case .notConfigured:
                 return "Configura RENDER_BASE_URL con la URL de tu servicio Render."
+            case .rateLimited(let seconds):
+                return "Games Kinbo limitó las consultas. Reintenta en \(seconds) segundos."
             case .invalidResponse(let message), .server(let message):
                 return message
             }
@@ -160,7 +190,7 @@ private enum VMWardrobeAPI {
 
         var technicalDetails: String? {
             switch self {
-            case .invalidUID, .notConfigured:
+            case .invalidUID, .notConfigured, .rateLimited(_):
                 return nil
             case .invalidResponse(let message), .server(let message):
                 return message
@@ -194,6 +224,14 @@ private enum VMWardrobeAPI {
               uid.allSatisfy({ $0.isASCII && $0.isNumber }) else {
             throw LookupError.invalidUID
         }
+        // Usar ropa verificada en disco si la actualización es automática.
+        if !forceRefresh,
+           let saved = VMWardrobeCache.load(uid: uid),
+           !saved.clothes.isEmpty,
+           Date().timeIntervalSince(saved.fetchedAt) < 900 {
+            return VMWardrobeResult(
+                snapshot: saved, image: VMWardrobeCache.image(for: saved))
+        }
         let candidate = (preferredRegion ?? "AUTO").uppercased()
         let supported: Set<String> = [
             "AUTO", "LAT", "SAC", "BR", "US", "NA",
@@ -223,6 +261,12 @@ private enum VMWardrobeAPI {
                 "Render HTTP \(http.statusCode): respuesta JSON inválida.")
         }
         let detail = (object["error"] as? String) ?? ""
+        // Nuevo backend: 429 con Retry-After; compatibilidad con 502 antiguo.
+        if http.statusCode == 429 ||
+           (http.statusCode == 502 && detail.contains("HTTP 429")) {
+            let rawRetry = Int(http.value(forHTTPHeaderField: "Retry-After") ?? "")
+            throw LookupError.rateLimited(min(86_400, max(60, rawRetry ?? 180)))
+        }
         guard (200...299).contains(http.statusCode) else {
             throw LookupError.server(
                 "Render HTTP \(http.statusCode): " +
@@ -534,11 +578,11 @@ private struct VMWardrobePanel: View {
             await localCatalog.loadIfNeeded()
         }
         .onChange(of: scenePhase) { phase in
-            // Al volver de Free Fire, solicitar ropa actualizada sin
-            // retraso de 60 s. Una consulta en curso no se duplica.
+            // Al volver a la app, comprobar caché antes de consultar.
+            // El intervalo automático es 15 min; no forzar una red nueva.
             guard phase == .active, validUID, !loading,
                   snapshot?.uid == uid else { return }
-            Task { await refresh(force: true) }
+            Task { await refresh(force: false) }
         }
     }
 
@@ -546,6 +590,17 @@ private struct VMWardrobePanel: View {
         guard validUID else { return }
         let query = uid
         guard !loading || requestedUID != query else { return }
+        let effectiveRegion = regionChoice == "AUTO"
+            ? (snapshot?.region ?? "AUTO") : regionChoice
+        let wait = VMWardrobeRateGate.remaining(
+            uid: query, region: effectiveRegion, automatic: !force)
+        if wait > 0 {
+            restoreCache(for: query)
+            statusMessage = "Consulta aplazada para proteger la cuota. "
+                + "Se conservan las prendas verificadas. Reintenta en \(wait) segundos."
+            return
+        }
+        VMWardrobeRateGate.markAttempt(uid: query, region: effectiveRegion)
         loading = true
         requestedUID = query
         savedUID = query
@@ -592,6 +647,14 @@ private struct VMWardrobePanel: View {
             guard uid == query else { return }
             restoreCache(for: query)
             let lookupError = error as? VMWardrobeAPI.LookupError
+            if let lookupError {
+                switch lookupError {
+                case .rateLimited(let seconds):
+                    VMWardrobeRateGate.pauseProvider(seconds: seconds)
+                default:
+                    break
+                }
+            }
             providerDetails = lookupError?.technicalDetails
             showProviderDetails = false
             let message = lookupError?.errorDescription
