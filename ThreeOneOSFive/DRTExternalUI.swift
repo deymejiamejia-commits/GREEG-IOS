@@ -455,212 +455,48 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 13) {
-            HStack(spacing: 9) {
-                Image(systemName: "person.crop.rectangle.stack.fill")
-                    .foregroundColor(VMStoreTheme.gold)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("VISOR DEL PERSONAJE · UID")
-                        .font(.system(size: 16, weight: .black))
-                        .foregroundStyle(VMStoreTheme.goldLight)
-                    Text("Vestimenta automática del jugador")
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.78))
-                }
-                Spacer(minLength: 0)
-            }
+        // Diseño solicitado: solo el campo para escribir el ID.
+        // El catálogo, el modelo 3D y el botón de actualización no se dibujan.
+        HStack(spacing: 12) {
+            Image(systemName: "number")
+                .font(.system(size: 19, weight: .bold))
+                .foregroundColor(VMStoreTheme.gold)
 
-            HStack(spacing: 9) {
-                Image(systemName: "number").foregroundColor(VMStoreTheme.gold)
-                TextField("INGRESA UID DE FREE FIRE", text: $uid)
-                    .keyboardType(.numberPad)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($uidFocused)
-                    .font(.system(size: 14, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white)
-                    .onChange(of: uid) { newValue in
-                        let cleaned = String(newValue.filter { $0.isNumber }.prefix(15))
-                        if uid != cleaned { uid = cleaned }
-                        if snapshot?.uid != cleaned {
-                            restoreCache(for: cleaned)
-                            statusMessage = snapshot == nil ? nil :
-                                "Datos guardados: comprobando cambios en el atuendo."
-                        }
-                    }
-            }
-            .padding(12)
-            .background(.black, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12)
-                .stroke(VMStoreTheme.purple.opacity(0.95), lineWidth: 1.6))
-
-            Button {
-                uidFocused = false
-                Task { await refresh(force: true) }
-            } label: {
-                HStack(spacing: 8) {
-                    if loading { ProgressView().tint(.black) }
-                    else { Image(systemName: "arrow.clockwise") }
-                    Text(loading ? "ACTUALIZANDO VESTIMENTA…" : "ACTUALIZAR VESTIMENTA")
-                        .font(.system(size: 13, weight: .black))
-                    Spacer(minLength: 0)
-                    Image(systemName: "tshirt.fill")
-                }
-                .foregroundColor(.black)
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity)
-                .frame(height: 46)
-                .background(VMStoreTheme.goldGradient, in: RoundedRectangle(cornerRadius: 13))
-            }
-            .disabled(!validUID || loading)
-            .opacity(!validUID || loading ? 0.5 : 1)
-
-            if let snapshot {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(snapshot.nickname).font(.subheadline.bold())
-                        Text("UID \(snapshot.uid) · \(snapshot.region)")
-                            .font(.caption2)
-                            .foregroundColor(.white.opacity(0.75))
-                    }
-                    Spacer()
-                    Text(usingCachedIDs ? "GUARDADO" : "ACTUALIZADO")
-                        .font(.caption2.bold())
-                        .foregroundColor(usingCachedIDs ? .orange : .green)
-                }
-                .foregroundColor(.white)
-            }
-
-            // No inicializar SceneKit al abrir sesión ni cuando una API
-            // carezca de la imagen. El usuario activa el visor por separado.
-            Picker("Modo visor", selection: $show3D) {
-                Text("ROPA EQUIPADA").tag(false)
-                Text("MODELO 3D").tag(true)
-            }
-            .pickerStyle(.segmented)
-
-            if show3D {
-                originalModel
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 315)
-                    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 13))
-                    .accessibilityLabel("Modelo base 3D giratorio")
-                Text("Modelo base 3D. La ropa identificada por UID se muestra en las tarjetas; las mallas 3D de prendas todavía no están disponibles.")
-                    .font(.caption2)
-                    .foregroundColor(.white.opacity(0.78))
-            } else if let outfit {
-                Image(uiImage: outfit)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 345)
-                    .background(.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 13))
-                    .accessibilityLabel("Imagen del atuendo equipado devuelta por la API del jugador")
-                Text(usingCachedImage
-                    ? "Atuendo guardado. Puede no reflejar cambios recientes."
-                    : "Imagen 2D del atuendo consultado para este UID.")
-                    .font(.caption2)
-                    .foregroundColor(.white.opacity(0.78))
-            } else {
-                VStack(spacing: 12) {
-                    Image(systemName: "tshirt.fill")
-                        .font(.system(size: 42))
-                        .foregroundColor(VMStoreTheme.gold)
-                    Text(snapshot == nil
-                        ? "Introduce un UID para consultar su vestimenta."
-                        : "Prendas identificadas por UID. Consulta sus imágenes y nombres debajo.")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.white)
-                    Text("No se ha recibido una imagen completa del atuendo. El modelo 3D se abre únicamente si lo seleccionas.")
-                        .font(.caption2)
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(.white.opacity(0.75))
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 220)
-                .background(.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 13))
-            }
-
-            if let snapshot, !snapshot.clothes.isEmpty {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("PRENDAS EQUIPADAS · \(snapshot.clothes.count) IDs")
-                        .font(.caption.bold())
-                        .foregroundStyle(VMStoreTheme.gold)
-                    Text(localCatalog.status)
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.72))
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 9) {
-                            ForEach(Array(snapshot.clothes.enumerated()), id: \.offset) { _, id in
-                                VStack(spacing: 4) {
-                                    // El catálogo puede carecer de algunos iconos.
-                                    // Si falla su CDN, probar el endpoint de ítems.
-                                    AsyncImage(url: VMWardrobeLocalCatalog.iconURL(for: id)) { phase in
-                                        if let image = phase.image {
-                                            image.resizable().scaledToFit()
-                                        } else if case .failure = phase {
-                                            AsyncImage(url: VMWardrobeAPI.itemURL(for: id)) { fallback in
-                                                if let fallbackImage = fallback.image {
-                                                    fallbackImage.resizable().scaledToFit()
-                                                } else {
-                                                    Image(systemName: "tshirt.fill")
-                                                        .foregroundColor(.white.opacity(0.55))
-                                                }
-                                            }
-                                        } else {
-                                            ProgressView().tint(VMStoreTheme.gold)
-                                        }
-                                    }
-                                    .frame(width: 68, height: 68)
-                                    Text(id)
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .foregroundColor(.white)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.6)
-                                    if let item = localCatalog.entries[id] {
-                                        Text(item.name)
-                                            .font(.system(size: 10, weight: .semibold))
-                                            .foregroundColor(.white)
-                                            .multilineTextAlignment(.center)
-                                            .lineLimit(2)
-                                        Text(item.type)
-                                            .font(.system(size: 9))
-                                            .foregroundColor(VMStoreTheme.goldLight)
-                                            .lineLimit(1)
-                                    }
-                                }
-                                .frame(width: 120)
-                                .padding(6)
-                                .background(.black, in: RoundedRectangle(cornerRadius: 9))
-                            }
-                        }
+            TextField("Ingresa tu ID", text: $uid)
+                .keyboardType(.numberPad)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($uidFocused)
+                .font(.system(size: 17, weight: .bold, design: .monospaced))
+                .foregroundStyle(.white)
+                .onChange(of: uid) { newValue in
+                    let cleaned = String(newValue.filter { $0.isNumber }.prefix(15))
+                    if uid != cleaned { uid = cleaned }
+                    if snapshot?.uid != cleaned {
+                        restoreCache(for: cleaned)
+                        statusMessage = snapshot == nil ? nil :
+                            "Datos guardados: comprobando cambios en el atuendo."
                     }
                 }
-            }
 
-            if let statusMessage {
-                Label(statusMessage, systemImage: usingCachedIDs
-                      ? "clock.arrow.circlepath" : "info.circle")
-                    .font(.caption2)
-                    .foregroundColor(.white.opacity(0.75))
-                    .multilineTextAlignment(.leading)
+            if loading {
+                ProgressView()
+                    .tint(VMStoreTheme.gold)
             }
         }
-        .padding(15)
+        .padding(.horizontal, 16)
+        .frame(height: 60)
         .frame(maxWidth: .infinity)
-        .background(
-            LinearGradient(colors: [.black, VMStoreTheme.dark, .black],
-                           startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 20)
-        )
-        .overlay(RoundedRectangle(cornerRadius: 20)
-            .stroke(VMStoreTheme.purple, lineWidth: 1.6))
-        .shadow(color: VMStoreTheme.purple.opacity(0.5), radius: 15)
+        .background(.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(VMStoreTheme.purple.opacity(0.95), lineWidth: 1.8)
+        }
+        .shadow(color: VMStoreTheme.purple.opacity(0.4), radius: 10)
         .task {
             if uid.isEmpty { uid = savedUID }
             if validUID { restoreCache(for: uid) }
-            await localCatalog.loadIfNeeded()
+            // No descargar el catálogo de imágenes si solo se muestra el ID.
         }
         .task(id: uid) {
             guard validUID else { return }
