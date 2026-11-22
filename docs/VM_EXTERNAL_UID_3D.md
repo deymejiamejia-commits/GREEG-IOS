@@ -1,66 +1,55 @@
-# VM EXTERNAL · Vestimenta del visor 3D por UID
+# VM EXTERNAL · Atuendo automático por UID
 
-## Estado
+## Funcionamiento
 
-La pantalla principal presenta los componentes en el orden
-**Visor 3D + UID → Hologramas → AIM → Cielos Mod**.
+La pantalla presenta el **visor → Hologramas → AIM → Cielos Mod**.
 
-El usuario introduce su UID y la app consulta la API pública de Free Fire
-con detección de región de la lista configurada. La respuesta proporciona
-identificadores de prendas y, cuando está disponible, una tarjeta PNG/JPG.
-Se actualiza al introducir un UID, pulsar «ACTUALIZAR ROPA» o regresar a la
-app después de un intervalo.
+Cuando se introduce un UID válido, VM EXTERNAL consulta el proveedor
+`https://freefireapis.lat/GetPlayer` con `images=true`. Lee los IDs de
+vestimenta entregados por `inventory.clothes`,
+`profileInfo.clothes` o `profileInfo.clothes.ids`, según el formato
+de la respuesta.
 
-El visor SceneKit recibe los identificadores obtenidos y equipa
-automáticamente todas las **mallas 3D reales instaladas** que correspondan.
-Al cambiar de UID, retira las prendas anteriores antes de aplicar las nuevas.
+La primera vista muestra el **atuendo completo del personaje** si la API
+generó `clothesCard` o una URL de la imagen del outfit. Esta imagen del
+conjunto ya incorpora, cuando el proveedor dispone de los recursos, las
+prendas equipadas por el jugador según sus IDs, como camiseta, pantalón,
+calzado y accesorios.
 
-## Cómo añadir recursos 3D compatibles (sin modificar el código Swift)
+El usuario **no tiene que elegir fotos, pasar IDs de prendas individuales
+ni proporcionar mallas 3D**. Basta con introducir el UID. Los iconos de
+cada ítem también se muestran debajo como referencia.
 
-Por cada identificador numérico del atuendo, añadir un **Data Set** al
-catálogo `Assets.xcassets` con el nombre exacto
-`VMOutfit3D_<ID>` (p. ej. `VMOutfit3D_205047025`) y una escena
-binaria **SceneKit** `.scn` autocontenida (geometría + materiales + texturas
-integradas). Un dataset típico:
+Cuando la API devuelve IDs sin la imagen completa, la app informa que
+el proveedor no ha podido generar el render. **No coloca iconos de ropa
+sobre el avatar base ni simula que este lleva prendas que no se ven**.
+Se conserva el modelo 3D original y giratorio en el selector opcional
+`MODELO BASE 3D`. Ese modelo es independiente del render 2D del outfit.
 
-```text
-ThreeOneOSFive/Assets.xcassets/
-  VMOutfit3D_205047025.dataset/
-    Contents.json
-    outfit.scn
-```
+El botón `ACTUALIZAR ROPA` solicita un refresh del perfil y la imagen
+actual. La app vuelve a consultar al abrirse después de cierto tiempo.
 
-`Contents.json`:
+## Límite técnico
 
-```json
-{
-  "data": [{"filename": "outfit.scn", "idiom": "universal"}],
-  "info": {"author": "xcode", "version": 1}
-}
-```
+Los IDs son identificadores, no geometría, imágenes ni texturas de ropa.
+Para visualizar las prendas **sin recursos 3D locales** se utiliza
+`clothesCard`, que el proveedor genera a partir de los IDs y de su
+catálogo de recursos. Si el proveedor no genera la tarjeta de vestimenta
+o deja de funcionar, no existe información visual suficiente para
+reproducir la ropa exacta únicamente a partir de los números.
 
-**Requisitos técnicos:**
+La API es pública/no oficial y su disponibilidad y cobertura pueden cambiar.
+No se modifica la ropa de una cuenta de Free Fire: únicamente se muestra su
+apariencia consultada en el visor de VM EXTERNAL.
 
-- La escena debe poseer nodos de geometría y compartir el origen, la pose,
-  la escala y la orientación del OBJ incluido como modelo base.
-- El código coloca las mallas como hijos del nodo `vm-external-avatar`,
-  por lo que heredan el mismo centrado, pivote y escala del personaje.
-- Cada malla debe estar ya adaptada a la pose/esqueleto del avatar. No
-  realizamos autorigging ni convertimos iconos 2D en ropa 3D.
-- El sistema busca por ID y no necesita que el usuario seleccione un modelo
-  ni una foto manualmente.
-- Solo añadir recursos cuya utilización y distribución esté autorizada.
+## Verificación necesaria
 
-## Límite actual
+Comprobar en un iPhone real con un UID propio:
+1. Resultado de `inventory.clothes` y/o `profileInfo.clothes.ids`.
+2. Render `clothesCard` correcto.
+3. Cambiar la ropa dentro del juego, pulsar `ACTUALIZAR ROPA` y comprobar
+   que la imagen refleja el cambio.
+4. Confirmar que el selector `MODELO BASE 3D` sigue girando normalmente.
 
-En este repositorio existe el OBJ del personaje base, **pero todavía no hay
-escenas 3D `VMOutfit3D_<ID>` de ninguna prenda**. Por eso el visor seguirá
-mostrando el personaje original y, en paralelo, la imagen 2D de ropa o
-los identificadores devueltos por la API. No se afirma que esa imagen sea
-3D ni que el modelo luzca la ropa exacta hasta incorporar mallas reales.
-
-La API utilizada es no oficial, puede cambiar o dejar de responder, y no
-garantiza obtener el perfil de todas las regiones. El sistema de mallas 3D
-está preparado, pero todavía falta poblar el catálogo y comprobarlo en un
-iPhone real. Los archivos de Free Fire del dispositivo no se modifican por
-consultar un UID ni por mostrar prendas.
+Estos pasos requieren una compilación iOS exitosa; guardarlos en GitHub
+no equivale a una prueba realizada.
