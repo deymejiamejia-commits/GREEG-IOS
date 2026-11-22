@@ -135,16 +135,45 @@ private enum VMWardrobeCache {
 
 private enum VMWardrobeAPI {
     private enum Provider: CaseIterable {
-        case alternate, secondary, primary, cached
+        case primary, publicProfile, alternate, alternateSAC, secondary, cached
 
         var label: String {
             switch self {
-            case .alternate: return "FWX"
-            case .secondary: return "HostFreeFire"
             case .primary: return "FreeFireAPIs"
+            case .publicProfile: return "PerfilPublico"
+            case .alternate: return "FWX-LATAM"
+            case .alternateSAC: return "FWX-SAC"
+            case .secondary: return "HostFreeFire"
             case .cached: return "HostFreeFire-cache"
             }
         }
+
+        var routeKey: String {
+            switch self {
+            case .primary: return "freefireapis.GetPlayer"
+            case .publicProfile: return "freefireinfo.player-profile"
+            case .alternate, .alternateSAC: return "fwx.info_player"
+            case .secondary: return "hostfreefire.info_player"
+            case .cached: return "hostfreefire.info_player_cached"
+            }
+        }
+    }
+
+    // Los 404 de jugador NO desactivan endpoints. Solo se descartan rutas
+    // que devuelven un 404 de ruta, por ejemplo HTML o `Not Found` genérico.
+    private actor RouteHealth {
+        private var deadRoutes = Set<String>()
+        func isDead(_ key: String) -> Bool { deadRoutes.contains(key) }
+        func markDead(_ key: String) { deadRoutes.insert(key) }
+    }
+
+    private static let routeHealth = RouteHealth()
+
+    private struct EndpointFailure: LocalizedError {
+        let detail: String
+        let routeNotFound: Bool
+
+        var errorDescription: String? { detail }
     }
 
     private struct Response {
