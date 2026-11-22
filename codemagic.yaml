@@ -43,15 +43,20 @@ workflows:
           cd "$CM_BUILD_DIR"
           bash scripts/vm_store_optimize_resources.sh "$CM_BUILD_DIR/ThreeOneOSFive"
 
-      - name: "2 - Preparar cielos como recursos protegidos"
+      - name: Preparar Alok real y retirar imágenes antiguas
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
-          if [ -f "scripts/prepare_gregg_sky_assets.swift" ]; then
-            xcrun swift "scripts/prepare_gregg_sky_assets.swift" "$CM_BUILD_DIR"
-          else
-            echo "Aviso: Script de cielos omitido o en otra ruta."
-          fi
+          bash scripts/prepare_alok_static.sh "$CM_BUILD_DIR/ThreeOneOSFive"
+          ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
+          test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/Alok.obj"
+          test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
+          # Conservar únicamente la imagen de login y AppIcon.appiconset.
+          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' -exec rm -rf {} +
+          # Retirar videos/fotografías empaquetadas como datasets y los
+          # antiguos datos del avatar sustituido. Mantener datos de patches.
+          find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
+          echo "Pantalla: fondo negro, sin fotos ni cielos mod; Alok real: empaquetado"
 
       - name: "2.5 - Aplicar parches de compatibilidad iOS 17/18/27"
         script: |
