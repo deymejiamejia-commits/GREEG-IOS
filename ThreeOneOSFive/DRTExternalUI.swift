@@ -69,46 +69,6 @@ private struct VMActivationLightning: View {
 
 // VM STORE: consulta no oficial de atuendos públicos por UID.
 // Una tarjeta de ropa 2D NO es una malla 3D ni modifica el avatar original.
-// Equipamiento por ID: solo las prendas con una escena 3D real pueden montarse.
-// El catálogo usa NSDataAsset "VMOutfit3D_<ID>" con malla SceneKit
-// alineada a la misma pose y coordenadas del modelo OBJ base.
-private enum VMOutfit3DAssets {
-    static func valid(_ id: String) -> Bool {
-        (5...15).contains(id.count) && id.allSatisfy { $0.isNumber }
-    }
-
-    static func availableCount(for IDs: [String]) -> Int {
-        Set(IDs).filter { valid($0) && NSDataAsset(name: "VMOutfit3D_\($0)") != nil }.count
-    }
-
-    static func equip(_ IDs: [String], on view: SCNView) {
-        guard let avatar = view.scene?.rootNode.childNode(
-            withName: "vm-external-avatar", recursively: false
-        ) else { return }
-
-        let identifiers = Array(Set(IDs.filter(valid))).sorted()
-        let signature = identifiers.joined(separator: "|")
-        let old = avatar.childNode(withName: "vm-external-outfit", recursively: false)
-        if (old?.userData?["signature"] as? String) == signature { return }
-        old?.removeFromParentNode()
-
-        let outfitRoot = SCNNode()
-        outfitRoot.name = "vm-external-outfit"
-        outfitRoot.userData = NSMutableDictionary(dictionary: ["signature": signature])
-        for id in identifiers.prefix(12) {
-            guard let data = NSDataAsset(name: "VMOutfit3D_\(id)")?.data,
-                  let outfit = SCNSceneSource(data: data, options: nil)?.scene(options: nil)
-            else { continue }
-            // Las mallas deben estar alineadas con el modelo base. No se
-            // inventan prendas ni se transforma una imagen PNG en geometría.
-            for node in outfit.rootNode.childNodes {
-                outfitRoot.addChildNode(node.clone())
-            }
-        }
-        avatar.addChildNode(outfitRoot)
-    }
-}
-
 private struct VMWardrobeSnapshot {
     let uid: String
     let nickname: String
@@ -228,7 +188,7 @@ private enum VMWardrobeAPI {
 
 /// Al cambiar el UID, los IDs equipados se transmiten al modelo SceneKit.
 private struct VMWardrobePanel<OriginalModel: View>: View {
-    let originalModel: ([String]) -> OriginalModel
+    let originalModel: OriginalModel
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
     @State private var uid = ""
     @State private var snapshot: VMWardrobeSnapshot?
@@ -239,8 +199,8 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
-    init(originalModel: @escaping ([String]) -> OriginalModel) {
-        self.originalModel = originalModel
+    init(@ViewBuilder originalModel: () -> OriginalModel) {
+        self.originalModel = originalModel()
     }
 
     private var validUID: Bool {
@@ -345,7 +305,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                 } else {
                     // El modelo local sigue disponible y gira en 3D; no se
                     // presentan los iconos como si estuvieran vestidos.
-                    originalModel([])
+                    originalModel
                         .frame(height: 310)
                         .frame(maxWidth: .infinity)
                         .background(Color.black.opacity(0.6),
@@ -394,7 +354,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                 }
             } else {
                 // El modelo real de SceneKit se muestra sin requerir una consulta de UID.
-                originalModel([])
+                originalModel
                     .frame(maxWidth: .infinity)
                     .frame(height: 310)
                     .background(Color.black.opacity(0.55),
@@ -1064,7 +1024,7 @@ struct DRTExternalRootView: View {
             } else if let authorizedKey {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 18) {
-                        VMWardrobePanel { IDs in LucioRotatableCharacter(outfitItemIDs: IDs) }
+                        VMWardrobePanel { LucioRotatableCharacter() }
                             .padding(.horizontal, 16)
                         DRTSelectionWorkflow()
                     }
@@ -1306,8 +1266,6 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 
 
 private struct LucioRotatableCharacter: UIViewRepresentable {
-    var outfitItemIDs: [String] = []
-
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
         view.backgroundColor = .clear
@@ -1357,7 +1315,6 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
                 if let imported = try? SCNScene(url: modelURL, options: nil),
                    !imported.rootNode.childNodes.isEmpty {
                     let character = SCNNode()
-                    character.name = "vm-external-avatar"
                     for child in imported.rootNode.childNodes {
                         character.addChildNode(child.clone())
                     }
@@ -1410,12 +1367,10 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
         scene.rootNode.addChildNode(cameraNode)
         view.scene = scene
         view.pointOfView = cameraNode
-        VMOutfit3DAssets.equip(outfitItemIDs, on: view)
         return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
-        VMOutfit3DAssets.equip(outfitItemIDs, on: view)
     }
 }
 
@@ -1481,7 +1436,7 @@ private struct DRTExternalPanel: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 13) {
                         lucioHeader
-                        VMWardrobePanel { IDs in LucioRotatableCharacter(outfitItemIDs: IDs) }
+                        VMWardrobePanel { LucioRotatableCharacter() }
                         aimbotsSection
                         weaponsSection
                         hologramsSection
