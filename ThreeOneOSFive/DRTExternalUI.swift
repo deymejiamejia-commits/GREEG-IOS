@@ -630,7 +630,8 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
             let result = response.snapshot
             let currentImage = response.image ?? VMWardrobeCache.image(for: result)
             snapshot = result
-            await localCatalog.resolveMissing(ids: result.clothes)
+            // Resolver faltantes en segundo plano: no bloquear el formulario.
+            Task { await localCatalog.resolveMissing(ids: result.clothes) }
             outfit = currentImage
             VMWardrobeCache.save(result)
             if let image = response.image {
