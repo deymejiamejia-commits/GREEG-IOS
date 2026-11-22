@@ -37,6 +37,13 @@ def main() -> None:
         require(slot in required, f"ranura inválida {item_id}")
         seen_slots.add(slot)
         require(bool(garment.get("name")), f"sin nombre {item_id}")
+        # Los IDs públicos deben permitir resolver su icono sin assets 3D.
+        expected_url = (
+            "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/"
+            "ROPA/imagenes/" + item_id + ".png"
+        )
+        require(garment.get("iconURL") == expected_url,
+                f"URL de icono ausente o incorrecta: {item_id}")
         require(bool(garment.get("procedural"))
                 or bool(garment.get("scene"))
                 or bool(garment.get("node"))
@@ -52,6 +59,27 @@ def main() -> None:
     require("VMOutfitSceneRenderer" in swift, "renderer de slots ausente")
     require('forResource: "catalogo_ropa"' in swift,
             "Bundle.main no carga catalogo_ropa.json")
+    require("VMExactOutfitIconStore" in swift, "falta caché de iconos")
+    require("NSCache<NSString, UIImage>" in swift, "falta NSCache")
+    require("CGImageSourceCreateWithData" in swift,
+            "falta decodificador ImageIO de imágenes")
+    require("VMExactOutfitCatalog" in swift,
+            "falta catálogo de íconos por ID")
+
+    interface = (folder / ("DRTExternalUI.swift" if source == "ThreeOneOSFive"
+                          else "ContentView.swift")).read_text(encoding="utf-8")
+    require("VMWardrobeExactSlotGrid" in interface, "falta cuadrícula UID")
+    require("vmstore.wardrobe.exact-slot-grid" in interface,
+            "falta identificador accesible de cuadrícula")
+    require("VMExactWardrobeSlotResolver" in interface,
+            "falta correspondencia de ranuras por tipo")
+    require('VMAlokModelView(uid: uid' in interface,
+            "se eliminó el visor de Alok")
+    require('vmstore.uid.submit' in interface,
+            "se eliminó CONSULTAR ID")
+    require('onChange(of: scenePhase)' in interface,
+            "se eliminó el refresco al regresar a la app")
+
 
     pbx = (project / "project.pbxproj").read_text(encoding="utf-8")
     require("VMOutfit3DSystem.swift in Sources" in pbx,
@@ -66,7 +94,7 @@ def main() -> None:
     if obj_path.exists():
         require(obj_path.stat().st_size >= 10000,
                 "OBJ generado demasiado pequeño")
-    print(f"OK {source}: {len(items)} IDs públicos, "
+    print(f"OK {source}: {len(items)} IDs con iconos, "
           f"{len(defaults)} fallbacks, geometría SceneKit y bundle configurados")
 
 
