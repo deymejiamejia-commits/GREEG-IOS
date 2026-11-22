@@ -189,8 +189,14 @@ private enum VMWardrobeAPI {
             case .invalidUID:
                 return "El UID debe contener entre 5 y 15 números."
             case .unavailable(let attempts):
+                let representatives = ["FreeFireAPIs", "PerfilPublico",
+                                       "FWX", "HostFreeFire"]
+                let selected = representatives.compactMap { name in
+                    attempts.first(where: { $0.hasPrefix(name + " [") })
+                }
+                let details = selected.isEmpty ? Array(attempts.prefix(7)) : selected
                 return "No se obtuvieron IDs equipados verificables. " +
-                    attempts.prefix(9).joined(separator: " | ")
+                    details.joined(separator: " | ")
             }
         }
     }
@@ -234,39 +240,51 @@ private enum VMWardrobeAPI {
             throw LookupError.invalidUID
         }
 
-        async let firstRegion = regionFrom(
+        // Descubrimiento de región; los 404 aquí nunca bloquean la búsqueda.
+        async let discoveredRegion = regionFrom(
             "https://freefirefwx-beta.squareweb.app/api/region", uid: uid)
-        async let secondRegion = regionFrom(
+        async let discoveredNick = regionFrom(
             "https://freefirefwx-beta.squareweb.app/api/nick", uid: uid)
-        async let thirdRegion = regionFrom(
-            "https://hostfreefire-api.squareweb.app/api/nick", uid: uid)
-        let discovered = await [firstRegion, secondRegion, thirdRegion]
+        let foundRegions = await [discoveredRegion, discoveredNick]
 
+        // Para LAT/LATAM la región canónica de FreeFireAPIs es SAC;
+        // FWX acepta tanto latam como sac (ambos documentados).
         var regionOrder: [String] = []
-        for candidate in discovered + [preferredRegion, "SAC", "BR",
-                                        "NA", "US", "SG", "IND", "EU", "VN", "ID"] {
+        for candidate in [preferredRegion] + foundRegions +
+                         ["SAC", "BR", "US", "NA", "SG", "IND", "EU", "ID", "VN"] {
             guard let raw = candidate?.uppercased() else { continue }
-            let canonical = (raw == "LAT" || raw == "LATAM") ? "SAC" : raw
-            guard regions.contains(canonical),
-                  !regionOrder.contains(canonical) else { continue }
-            regionOrder.append(canonical)
+            let region = (raw == "LAT" || raw == "LATAM") ? "SAC" : raw
+            guard regions.contains(region),
+                  !regionOrder.contains(region) else { continue }
+            regionOrder.append(region)
         }
 
-        // Nunca consultar el endpoint de caché antes de intentar los vivos.
-        var checks: [(Provider, String)] = []
+        var candidates: [(Provider, String)] = []
         for region in regionOrder.prefix(5) {
-            for provider in [Provider.alternate, .secondary, .primary] {
-                checks.append((provider, region))
+            // Perfil documentado con IDs en result.inventory.clothes.
+            candidates.append((.primary, region))
+            // Segundo servicio público documentado; utiliza server en lugar
+            // de region y basicinfo/profileinfo en minúsculas.
+            candidates.append((.publicProfile, region))
+            candidates.append((.alternate, region))
+            if region == "SAC" {
+                // Primer alias FWX latam, luego sac. NO son nuevas URLs.
+                candidates.append((.alternateSAC, region))
             }
         }
+        // HostFreeFire queda al final: los 404 reportados no garantizan
+        // que la ruta haya muerto, pero no debe ralentizar a las APIs vivas.
         for region in regionOrder.prefix(2) {
-            checks.append((.cached, region))
+            candidates.append((.secondary, region))
+        }
+        for region in regionOrder.prefix(2) {
+            candidates.append((.cached, region))
         }
 
-        var failures: [String] = []
-        for offset in stride(from: 0, to: checks.count, by: 6) {
+        var diagnostics: [String] = []
+        for start in stride(from: 0, to: candidates.count, by: 6) {
             try Task.checkCancellation()
-            let batch = Array(checks[offset..<min(offset + 6, checks.count)])
+            let batch = Array(candidates[start..<min(start + 6, candidates.count)])
             let outcome = await withTaskGroup(
                 of: (Response?, String).self,
                 returning: (Response?, [String]).self
@@ -274,40 +292,48 @@ private enum VMWardrobeAPI {
                 for (provider, region) in batch {
                     group.addTask {
                         let label = provider.label + " [" + region + "]"
+                        if await routeHealth.isDead(provider.routeKey) {
+                            return (nil, label + ": ruta descartada (404 sin JSON de jugador)")
+                        }
                         do {
-                            let response = try await fetch(
-                                uid: uid, region: region, provider: provider,
-                                forceRefresh: forceRefresh)
-                            guard let response else {
+                            guard let response = try await fetch(
+                                uid: uid, region: region,
+                                provider: provider, forceRefresh: forceRefresh
+                            ) else {
                                 return (nil, label + ": respuesta vacía")
                             }
                             guard !response.snapshot.clothes.isEmpty else {
-                                return (nil, label + ": HTTP 200 sin IDs de ropa")
+                                return (nil, label + ": HTTP 200 sin IDs equipados")
                             }
                             return (response, "")
+                        } catch let error as EndpointFailure {
+                            if error.routeNotFound {
+                                await routeHealth.markDead(provider.routeKey)
+                            }
+                            return (nil, label + ": " + error.detail)
                         } catch {
                             return (nil, label + ": " + error.localizedDescription)
                         }
                     }
                 }
-                var batchFailures: [String] = []
-                for await (response, message) in group {
-                    if let response {
+                var errors: [String] = []
+                for await (result, error) in group {
+                    if let result {
                         group.cancelAll()
-                        return (response, batchFailures)
+                        return (result, errors)
                     }
-                    if !message.isEmpty { batchFailures.append(message) }
+                    if !error.isEmpty { errors.append(error) }
                 }
-                return (nil, batchFailures)
+                return (nil, errors)
             }
             if let response = outcome.0 {
                 return VMWardrobeResult(
                     snapshot: response.snapshot,
                     image: VMWardrobeCache.image(for: response.snapshot))
             }
-            failures.append(contentsOf: outcome.1)
+            diagnostics.append(contentsOf: outcome.1)
         }
-        throw LookupError.unavailable(failures)
+        throw LookupError.unavailable(diagnostics)
     }
 
     // Variantes de inventario publicadas por los proveedores de Free Fire.
