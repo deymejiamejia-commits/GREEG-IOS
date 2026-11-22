@@ -185,7 +185,6 @@ private enum VMWardrobeAPI {
             attempted.insert(String(describing: $0.0) + ":" + $0.1).inserted
         }
 
-        var firstWithClothes: VMWardrobeSnapshot?
         var firstWithoutClothes: VMWardrobeSnapshot?
         for (provider, candidateRegion) in requests {
             try Task.checkCancellation()
@@ -204,17 +203,16 @@ private enum VMWardrobeAPI {
                 }
                 continue
             }
-            if firstWithClothes == nil { firstWithClothes = response.snapshot }
-
-            if let image = await downloadOutfit(from: response.outfitURLs) {
-                return VMWardrobeResult(snapshot: response.snapshot, image: image)
-            }
-            if let saved = VMWardrobeCache.image(for: response.snapshot) {
-                return VMWardrobeResult(snapshot: response.snapshot, image: saved)
-            }
+            // The UI needs equipped clothing IDs. Once we have them,
+            // return immediately instead of blocking on optional 2D images.
+            // Image rendering is not the same as equipping 3D garments.
+            return VMWardrobeResult(
+                snapshot: response.snapshot,
+                image: VMWardrobeCache.image(for: response.snapshot)
+            )
         }
 
-        if let result = firstWithClothes ?? firstWithoutClothes {
+        if let result = firstWithoutClothes {
             return VMWardrobeResult(snapshot: result,
                                     image: VMWardrobeCache.image(for: result))
         }
@@ -284,12 +282,12 @@ private enum VMWardrobeAPI {
         parts.queryItems = isPrimary ? [
             URLQueryItem(name: "uid", value: uid),
             URLQueryItem(name: "region", value: region),
-            URLQueryItem(name: "images", value: "true"),
+            URLQueryItem(name: "images", value: "false"),
             URLQueryItem(name: "forceRefresh", value: forceRefresh ? "true" : "false")
         ] : [
             URLQueryItem(name: "uid", value: uid),
             URLQueryItem(name: "region", value: region),
-            URLQueryItem(name: "clothes", value: "true")
+            URLQueryItem(name: "clothes", value: "false")
         ]
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
