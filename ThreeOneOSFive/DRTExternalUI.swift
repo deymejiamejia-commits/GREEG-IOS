@@ -1727,11 +1727,13 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
         view.scene = scene
         view.pointOfView = cameraNode
 
-        // Mantener la vista original mientras se carga el modelo GLB
-        // validado, desde el paquete de la IPA o caché.
-        Task { @MainActor in
-            await VMAlokRiggedLoader.upgrade(view)
-        }
+        // iOS 27.0 beta (24A5380h): crash confirmado en
+        // VMAlokRiggedLoader.upgrade -> GLTFSceneSource.scene()
+        // EXC_BAD_ACCESS / SIGSEGV (SceneKit). No se trata de un
+        // error de Swift capturable con do/catch.
+        // Preservar el visor de respaldo y NO importar el GLB automáticamente.
+        // Recuperar el GLB rigged requerirá un parser/verificación
+        // compatible con la versión de iOS probada.
         return view
     }
 
