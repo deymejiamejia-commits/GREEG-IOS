@@ -262,18 +262,18 @@ private enum VMWardrobeAPI {
             throw LookupError.invalidUID
         }
 
-        // Descubrimiento de región; los 404 aquí nunca bloquean la búsqueda.
-        async let discoveredRegion = regionFrom(
+        async let regionHint = regionFrom(
             "https://freefirefwx-beta.squareweb.app/api/region", uid: uid)
-        async let discoveredNick = regionFrom(
+        async let nickHint = regionFrom(
             "https://freefirefwx-beta.squareweb.app/api/nick", uid: uid)
-        let foundRegions = await [discoveredRegion, discoveredNick]
+        let discovered = await [regionHint, nickHint]
 
-        // Para LAT/LATAM la región canónica de FreeFireAPIs es SAC;
-        // FWX acepta tanto latam como sac (ambos documentados).
+        // No inferir la región real por el lugar donde vive el usuario.
+        // El selector manual tiene prioridad; LAT es alias de SAC.
         var regionOrder: [String] = []
-        for candidate in [preferredRegion] + foundRegions +
-                         ["SAC", "BR", "US", "NA", "SG", "IND", "EU", "ID", "VN"] {
+        for candidate in [preferredRegion] + discovered +
+            ["SAC", "BR", "US", "NA", "IND", "SG", "BD", "ID",
+             "EU", "VN", "TH", "ME", "PK", "RU", "CIS", "TW"] {
             guard let raw = candidate?.uppercased() else { continue }
             let region = (raw == "LAT" || raw == "LATAM") ? "SAC" : raw
             guard regions.contains(region),
@@ -281,25 +281,28 @@ private enum VMWardrobeAPI {
             regionOrder.append(region)
         }
 
-        var candidates: [(Provider, String)] = []
-        for region in regionOrder.prefix(5) {
-            // Perfil documentado con IDs en result.inventory.clothes.
+        // Endpoints que pueden entregar directamente ropa equipada.
+        // NFToken /player-info descubre la región sin parámetro adicional.
+        var candidates: [(Provider, String)] = [(.nftAuto, "AUTO")]
+        let freeFFRegions: Set<String> = [
+            "IND", "BR", "SG", "RU", "ID", "TW", "US",
+            "VN", "TH", "ME", "PK", "CIS", "BD"
+        ]
+        for region in regionOrder.prefix(7) {
+            candidates.append((.nftRegion, region))
+            if freeFFRegions.contains(region) {
+                candidates.append((.freeFF, region))
+            }
             candidates.append((.primary, region))
-            // Segundo servicio público documentado; utiliza server en lugar
-            // de region y basicinfo/profileinfo en minúsculas.
-            candidates.append((.publicProfile, region))
-            candidates.append((.alternate, region))
-            if region == "SAC" {
-                // Primer alias FWX latam, luego sac. NO son nuevas URLs.
-                candidates.append((.alternateSAC, region))
+            if freeFFRegions.contains(region) {
+                candidates.append((.publicProfile, region))
             }
         }
-        // HostFreeFire queda al final: los 404 reportados no garantizan
-        // que la ruta haya muerto, pero no debe ralentizar a las APIs vivas.
+        // Los gateways que ya devolvieron 404 se usan como respaldo.
         for region in regionOrder.prefix(2) {
+            candidates.append((.alternate, region))
+            if region == "SAC" { candidates.append((.alternateSAC, region)) }
             candidates.append((.secondary, region))
-        }
-        for region in regionOrder.prefix(2) {
             candidates.append((.cached, region))
         }
 
@@ -314,8 +317,12 @@ private enum VMWardrobeAPI {
                 for (provider, region) in batch {
                     group.addTask {
                         let label = provider.label + " [" + region + "]"
+                        let stockKey = provider.routeKey + "|" + region
                         if await routeHealth.isDead(provider.routeKey) {
-                            return (nil, label + ": ruta descartada (404 sin JSON de jugador)")
+                            return (nil, label + ": ruta deshabilitada (404)")
+                        }
+                        if await routeHealth.isStockEmpty(stockKey) {
+                            return (nil, label + ": sin cuentas disponibles temporalmente")
                         }
                         do {
                             guard let response = try await fetch(
@@ -325,12 +332,15 @@ private enum VMWardrobeAPI {
                                 return (nil, label + ": respuesta vacía")
                             }
                             guard !response.snapshot.clothes.isEmpty else {
-                                return (nil, label + ": HTTP 200 sin IDs equipados")
+                                return (nil, label + ": sin IDs equipados")
                             }
                             return (response, "")
                         } catch let error as EndpointFailure {
                             if error.routeNotFound {
                                 await routeHealth.markDead(provider.routeKey)
+                            }
+                            if error.stockUnavailable {
+                                await routeHealth.markStockEmpty(stockKey)
                             }
                             return (nil, label + ": " + error.detail)
                         } catch {
@@ -339,12 +349,12 @@ private enum VMWardrobeAPI {
                     }
                 }
                 var errors: [String] = []
-                for await (result, error) in group {
-                    if let result {
+                for await (response, message) in group {
+                    if let response {
                         group.cancelAll()
-                        return (result, errors)
+                        return (response, errors)
                     }
-                    if !error.isEmpty { errors.append(error) }
+                    if !message.isEmpty { errors.append(message) }
                 }
                 return (nil, errors)
             }
