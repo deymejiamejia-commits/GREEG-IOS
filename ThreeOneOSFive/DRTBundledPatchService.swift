@@ -531,6 +531,13 @@ private enum DRTCombinedPatchCoordinator {
             throw DRTCombinedSelectionError.incomplete
         }
 
+        // Validar los tres recursos antes de modificar el primer destino.
+        // Evita aplicar 1 o 2 opciones cuando la textura todavía no existe.
+        for slot in slots {
+            guard NSDataAsset(name: slot.assetName) != nil else {
+                throw DRTBundledPatchError.missingFile
+            }
+        }
         let baseline = slots.map { DRTBundledPatchService.activeSlot(in: $0.group) }
         do {
             for slot in slots {
