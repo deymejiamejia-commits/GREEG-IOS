@@ -214,7 +214,12 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                     .font(.system(size: 14, weight: .bold, design: .monospaced))
                     .foregroundStyle(.white)
                     .onChange(of: uid) { newValue in
-                        uid = String(newValue.filter { $0.isNumber }.prefix(15))
+                        let cleaned = String(newValue.filter { $0.isNumber }.prefix(15))
+                        if snapshot?.uid != cleaned {
+                            snapshot = nil
+                            errorMessage = nil
+                        }
+                        if uid != cleaned { uid = cleaned }
                     }
             }
             .padding(12)
