@@ -377,7 +377,7 @@ private struct VMWardrobeRegionControls: View {
 
     private let supported = [
         "AUTO", "LAT", "SAC", "BR", "US",
-        "NA", "IND", "SG", "BD", "ID", "EU", "VN"
+        "NA", "IND", "SG", "BD", "ID", "TH", "PK"
     ]
 
     var body: some View {
