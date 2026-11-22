@@ -39,23 +39,25 @@ struct ThreeOneOSFiveApp: App {
 
     var body: some Scene {
         WindowGroup {
+            // No cargar servicios, visores 3D ni recursos de usuario
+            // debajo del splash: reduce el trabajo de inicio en iPhone.
             ZStack {
-                DRTExternalRootView(onAuthorized: {
-                    gateOpened = true
-                    appState.detectSupport()
-                    checkForUpdate()
-                })
-                    .environmentObject(appState)
-                    .environmentObject(patchDraftCoordinator)
-                    .environmentObject(fileOperationCoordinator)
-                    .environmentObject(patchStore)
-                    .environmentObject(repositoryStore)
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
                 if showVMStoreStartup {
                     VMStoreStartupView()
                         .transition(.opacity)
-                        .zIndex(99)
+                } else {
+                    DRTExternalRootView(onAuthorized: {
+                        gateOpened = true
+                        appState.detectSupport()
+                        checkForUpdate()
+                    })
+                        .environmentObject(appState)
+                        .environmentObject(patchDraftCoordinator)
+                        .environmentObject(fileOperationCoordinator)
+                        .environmentObject(patchStore)
+                        .environmentObject(repositoryStore)
+                        .environment(\.appLanguage, language)
+                        .environment(\.locale, language.locale)
                 }
             }
             .task {
