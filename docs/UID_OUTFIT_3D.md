@@ -12,12 +12,12 @@ Documentación oficial: https://api.gameskinbo.com/documentation
 
 Editar SOLO la constante en la parte superior del archivo UI principal:
 
-    private let RENDER_BASE_URL = "https://TU-SERVICIO.onrender.com"
+    private let RENDER_BASE_URL = "https://gameskinbo-ff-backend.onrender.com"
 
 - 3105/main: ThreeOneOSFive/DRTExternalUI.swift
 - 3106/feature/x-terminio-ui: ThreeOneOSSix/ContentView.swift
 
-Pegar la URL base de Render, sin /api/player ni barra final. La constante se entrega VACÍA para evitar que la app envíe solicitudes a una dirección inexistente antes de configurar el servicio.
+La URL de producción ya está fijada en ambas ramas, sin /api/player ni barra final. No hace falta editarla antes de compilar.
 
 La aplicación hace GET a RENDER_BASE_URL + /api/player?uid=UID&region=REGION, timeout 12 segundos. El UID se valida de 8 a 12 dígitos ASCII antes de la solicitud. Regiones: AUTO, LAT, SAC, BR, US, NA, IND, BD, SG, ID, TH, PK. El backend convierte LAT en SAC para Games Kinbo (su código documentado).
 
@@ -30,9 +30,13 @@ Respuesta del servidor:
 - slots: head/mask/top/pants/shoes/backpack/facepaint/accessory, valor entero o null
 - error: string o null
 
-No se infieren ranuras por prefijo numérico ni por orden del array. El renderizador solo aplica una prenda si existe un recurso 3D compatible y autorizado; si no hay malla conserva el Alok original. SCNView continúa con allowsCameraControl=false, isUserInteractionEnabled=false y giro 360 sobre Y junto al pedestal. Se eliminaron los bloques demo, la cuadrícula inferior y las consultas a proveedores gratuitos.
+No se infieren ranuras por orden del array. El renderizador aplica primero recursos de ropa 3D reales si existen. Si faltan, aplica variaciones de color a los materiales/submallas EXISTENTES de Alok, según IDs y slots recibidos, sin fabricar geometría demo. El catálogo contiene 47 entradas de nombres/IDs, pero sus campos scene, node, texture y baseNode están vacíos para las prendas: estas variaciones NO reproducen los modelos originales de Free Fire. Los tintes preservan las texturas base y se restauran al cambiar UID. SCNView mantiene allowsCameraControl=false, isUserInteractionEnabled=false y giro continuo de 360 grados sobre Y junto al pedestal. Se eliminaron bloques demo y consultas a proveedores gratuitos.
 
 La pantalla secundaria de UID de 3105 consulta el mismo backend y no simula una imagen de ropa que Games Kinbo no entrega. Los nombres del catálogo se leen del JSON empaquetado en la IPA; no se descargan desde un CDN externo.
+
+## Cambio visual por UID
+
+Para el UID 2033719139, los seis IDs que devuelve Render se aplican sobre las ranuras head, mask, top, pants, shoes y facepaint. El aplicador VMAlokMaterialVariants intenta localizar piezas/materiales etiquetados; si la malla OBJ no trae etiquetas anatómicas, usa colores estables derivados de los IDs sobre las superficies que ya forman Alok. Cuando hay un único material, su tono resulta del conjunto de slots para que una actualización nunca deje un material estático por no tener seis submallas. No se crea un modelo de prenda que no esté en el repositorio.
 
 ## Desplegar en Render
 
