@@ -1342,6 +1342,8 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 
 
 private struct LucioRotatableCharacter: UIViewRepresentable {
+    var outfitItemIDs: [String] = []
+
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
         view.backgroundColor = .clear
@@ -1391,6 +1393,7 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
                 if let imported = try? SCNScene(url: modelURL, options: nil),
                    !imported.rootNode.childNodes.isEmpty {
                     let character = SCNNode()
+                    character.name = "vm-external-base-character"
                     for child in imported.rootNode.childNodes {
                         character.addChildNode(child.clone())
                     }
@@ -1443,10 +1446,12 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
         scene.rootNode.addChildNode(cameraNode)
         view.scene = scene
         view.pointOfView = cameraNode
+        VMOutfitProjection.apply(outfitItemIDs, to: view)
         return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
+        VMOutfitProjection.apply(outfitItemIDs, to: view)
     }
 }
 
