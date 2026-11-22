@@ -368,6 +368,14 @@ private enum VMOutfitLocalCatalog {
     }
 }
 
+// Mapa comprobable: ID de prenda -> ranura del catálogo incluido.
+// No se asignan ranuras por patrones numéricos ni se generan mallas.
+enum VMVerifiedOutfitSlots {
+    static func slot(for itemID: String) -> VMClothingSlot? {
+        VMOutfitLocalCatalog.current.items[itemID]?.slot
+    }
+}
+
 // MARK: - 4. Aplicador SceneKit: ranuras excluyentes, cámara y rig intactos
 
 final class VMOutfit3DCoordinator {
