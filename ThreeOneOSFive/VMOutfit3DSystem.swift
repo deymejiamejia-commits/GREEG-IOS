@@ -458,6 +458,7 @@ enum VMOutfitSceneRenderer {
             }
         }
 
+        var appliedSlots = Set<VMClothingSlot>()
         for slot in VMClothingSlot.allCases {
             guard let asset = VMOutfitLocalCatalog.outfit(
                 for: slot, ids: clothingIDs, explicit: explicitSlots)
@@ -512,7 +513,12 @@ enum VMOutfitSceneRenderer {
                 remember(base, coordinator: coordinator)
                 base.isHidden = true
             }
+            if applied { appliedSlots.insert(slot) }
         }
+        // Sin piezas 3D para ese ID: colorear materiales de la malla base.
+        VMAlokMaterialVariants.apply(
+            to: character, coordinator: coordinator,
+            clothes: clothingIDs, slots: explicitSlots, applied: appliedSlots)
         SCNTransaction.commit()
     }
 
@@ -561,5 +567,139 @@ enum VMOutfitSceneRenderer {
             replaceGeometry(on: node)
         }
         return wasChanged
+    }
+}
+
+
+// MARK: - 5. Variantes visuales de materiales vinculadas a la ropa del UID
+
+/// Usa SOLAMENTE superficies que ya existen en el modelo Alok importado.
+/// Si no existen mallas de prendas, conserva las texturas del OBJ y aplica
+/// tintes estables derivados de los IDs. No afirma recrear prendas originales.
+private enum VMAlokMaterialVariants {
+    private struct Surface {
+        let node: SCNNode
+        let index: Int
+        let label: String
+    }
+
+    static func apply(to character: SCNNode,
+                      coordinator: VMOutfit3DCoordinator,
+                      clothes: [String], slots: [String: String],
+                      applied: Set<VMClothingSlot>) {
+        let available = Set(clothes.filter {
+            (5...15).contains($0.count)
+                && $0.allSatisfy { $0.isASCII && $0.isNumber }
+        })
+        let selected: [(slot: VMClothingSlot, id: String)] =
+            VMClothingSlot.allCases.compactMap { slot in
+                guard !applied.contains(slot) else { return nil }
+                let id = slots[slot.rawValue] ?? clothes.first(where: {
+                    VMVerifiedOutfitSlots.slot(for: $0) == slot
+                })
+                guard let id, available.contains(id) else { return nil }
+                return (slot: slot, id: id)
+            }
+        guard !selected.isEmpty else { return }
+
+        var surfaces: [Surface] = []
+        character.enumerateChildNodes { node, _ in
+            guard node.skinner == nil, let geometry = node.geometry else { return }
+            var current: SCNNode? = node
+            while let ancestor = current, ancestor !== character {
+                if ancestor.isHidden
+                    || ancestor.name?.hasPrefix("vm-outfit-slot-") == true {
+                    return
+                }
+                current = ancestor.parent
+            }
+            for index in 0..<max(1, geometry.materials.count) {
+                let name = index < geometry.materials.count
+                    ? (geometry.materials[index].name ?? "") : ""
+                surfaces.append(Surface(
+                    node: node, index: index,
+                    label: [node.name ?? "", geometry.name ?? "", name]
+                        .joined(separator: " ").lowercased()))
+            }
+        }
+        guard !surfaces.isEmpty else { return }
+
+        let combined = selected.map { $0.slot.rawValue + ":" + $0.id }
+            .joined(separator: "|")
+        var changes: [SCNNode: [Int: UIColor]] = [:]
+        var covered = Set<VMClothingSlot>()
+
+        if surfaces.count > 1 {
+            // Primero las mallas o materiales cuyos nombres indican la parte.
+            for entry in selected {
+                for surface in surfaces
+                    where changes[surface.node]?[surface.index] == nil {
+                    if hints(for: entry.slot).contains(where: {
+                        surface.label.contains($0)
+                    }) {
+                        changes[surface.node, default: [:]][surface.index] =
+                            tint(for: entry.id)
+                        covered.insert(entry.slot)
+                    }
+                }
+            }
+        }
+        let pending = selected.filter { !covered.contains($0.slot) }
+        let palette = pending.isEmpty ? selected : pending
+        var cursor = 0
+        for surface in surfaces
+            where changes[surface.node]?[surface.index] == nil {
+            // Cuando hay un único material, TODOS los slots afectan su tono.
+            let key = surfaces.count == 1
+                ? combined : palette[cursor % palette.count].id
+            changes[surface.node, default: [:]][surface.index] = tint(for: key)
+            cursor += 1
+        }
+        if surfaces.count < selected.count, let first = surfaces.first {
+            changes[first.node, default: [:]][first.index] = tint(for: combined)
+        }
+
+        for (node, replacements) in changes {
+            guard let original = node.geometry,
+                  let modified = original.copy() as? SCNGeometry else { continue }
+            var materials = original.materials.isEmpty
+                ? [SCNMaterial()] : original.materials
+            for (index, color) in replacements where materials.indices.contains(index) {
+                let material = materials[index].copy() as? SCNMaterial
+                    ?? SCNMaterial()
+                // Conserva UV y diffuse original; colorea la superficie real.
+                material.multiply.contents = color
+                material.multiply.intensity = 0.80
+                material.emission.contents = color
+                material.emission.intensity = 0.09
+                materials[index] = material
+            }
+            modified.materials = materials
+            if coordinator.originalGeometries[node] == nil {
+                coordinator.originalGeometries[node] = original
+            }
+            node.geometry = modified
+        }
+    }
+
+    private static func hints(for slot: VMClothingSlot) -> [String] {
+        switch slot {
+        case .head: return ["head", "hair", "hat", "helmet"]
+        case .mask: return ["mask", "bandana", "mouth"]
+        case .top: return ["shirt", "torso", "top", "coat", "upper", "jacket"]
+        case .pants: return ["pants", "leg", "trouser", "bottom"]
+        case .shoes: return ["shoe", "boot", "foot", "sock"]
+        case .facepaint: return ["facepaint", "makeup", "eyelid"]
+        case .accessory: return ["glasses", "eyewear", "accessory"]
+        case .backpack: return ["backpack", "rucksack", "bag"]
+        }
+    }
+
+    private static func tint(for id: String) -> UIColor {
+        // FNV-1a: mismo conjunto de prendas => mismo color tras reiniciar.
+        var hash: UInt32 = 2_166_136_261
+        for byte in id.utf8 { hash = (hash ^ UInt32(byte)) &* 16_777_619 }
+        return UIColor(hue: CGFloat(hash % 360) / 360,
+                       saturation: 0.74, brightness: 0.96, alpha: 1)
     }
 }
