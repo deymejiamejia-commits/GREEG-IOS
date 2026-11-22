@@ -606,12 +606,12 @@ enum VMOutfitSceneRenderer {
 /// mismo turntable que Alok, para conservar cámara, pivot, rig y giro de 360°.
 private enum VMStylizedGarmentFactory {
     private struct BodyBounds {
-        var minX: Float = -.55
+        var minX: Float = -0.55
         var minY: Float = -1.5
-        var minZ: Float = -.30
-        var maxX: Float = .55
+        var minZ: Float = -0.30
+        var maxX: Float = 0.55
         var maxY: Float = 1.5
-        var maxZ: Float = .30
+        var maxZ: Float = 0.30
 
         var height: Float { max(1.4, maxY - minY) }
         var centerX: Float { (minX + maxX) * 0.5 }
@@ -654,24 +654,24 @@ private enum VMStylizedGarmentFactory {
 
     private static func palette(_ style: Int) -> (UIColor, UIColor, UIColor) {
         switch ((style % 6) + 6) % 6 {
-        case 0: return (UIColor(red: .06, green: .78, blue: .98, alpha: 1),
-                        UIColor(red: .04, green: .12, blue: .25, alpha: 1),
-                        UIColor(red: .98, green: .87, blue: .25, alpha: 1))
-        case 1: return (UIColor(red: .97, green: .15, blue: .26, alpha: 1),
-                        UIColor(red: .19, green: .07, blue: .15, alpha: 1),
-                        UIColor(red: 1, green: .68, blue: .12, alpha: 1))
-        case 2: return (UIColor(red: .67, green: .16, blue: 1, alpha: 1),
-                        UIColor(red: .10, green: .04, blue: .25, alpha: 1),
-                        UIColor(red: .99, green: .35, blue: .91, alpha: 1))
-        case 3: return (UIColor(red: .32, green: .96, blue: .30, alpha: 1),
-                        UIColor(red: .03, green: .23, blue: .16, alpha: 1),
-                        UIColor(red: .93, green: 1, blue: .31, alpha: 1))
-        case 4: return (UIColor(red: .16, green: .37, blue: 1, alpha: 1),
-                        UIColor(red: .05, green: .08, blue: .23, alpha: 1),
-                        UIColor(red: .79, green: .93, blue: 1, alpha: 1))
-        default: return (UIColor(red: 1, green: .42, blue: .04, alpha: 1),
-                        UIColor(red: .27, green: .09, blue: .05, alpha: 1),
-                        UIColor(red: .08, green: .98, blue: .91, alpha: 1))
+        case 0: return (UIColor(red: 0.06, green: 0.78, blue: 0.98, alpha: 1),
+                        UIColor(red: 0.04, green: 0.12, blue: 0.25, alpha: 1),
+                        UIColor(red: 0.98, green: 0.87, blue: 0.25, alpha: 1))
+        case 1: return (UIColor(red: 0.97, green: 0.15, blue: 0.26, alpha: 1),
+                        UIColor(red: 0.19, green: 0.07, blue: 0.15, alpha: 1),
+                        UIColor(red: 1, green: 0.68, blue: 0.12, alpha: 1))
+        case 2: return (UIColor(red: 0.67, green: 0.16, blue: 1, alpha: 1),
+                        UIColor(red: 0.10, green: 0.04, blue: 0.25, alpha: 1),
+                        UIColor(red: 0.99, green: 0.35, blue: 0.91, alpha: 1))
+        case 3: return (UIColor(red: 0.32, green: 0.96, blue: 0.30, alpha: 1),
+                        UIColor(red: 0.03, green: 0.23, blue: 0.16, alpha: 1),
+                        UIColor(red: 0.93, green: 1, blue: 0.31, alpha: 1))
+        case 4: return (UIColor(red: 0.16, green: 0.37, blue: 1, alpha: 1),
+                        UIColor(red: 0.05, green: 0.08, blue: 0.23, alpha: 1),
+                        UIColor(red: 0.79, green: 0.93, blue: 1, alpha: 1))
+        default: return (UIColor(red: 1, green: 0.42, blue: 0.04, alpha: 1),
+                        UIColor(red: 0.27, green: 0.09, blue: 0.05, alpha: 1),
+                        UIColor(red: 0.08, green: 0.98, blue: 0.91, alpha: 1))
         }
     }
 
@@ -693,9 +693,9 @@ private enum VMStylizedGarmentFactory {
                              material: SCNMaterial,
                              corner: Float = 0.03) {
         let shape = SCNBox(
-            width: CGFloat(max(.025, width)),
-            height: CGFloat(max(.025, height)),
-            length: CGFloat(max(.025, length)),
+            width: CGFloat(max(0.025, width)),
+            height: CGFloat(max(0.025, height)),
+            length: CGFloat(max(0.025, length)),
             chamferRadius: CGFloat(max(0, min(corner, min(width, min(height, length)) * 0.30))))
         shape.firstMaterial = material
         let node = SCNNode(geometry: shape)
@@ -736,130 +736,130 @@ private enum VMStylizedGarmentFactory {
         let b = bounds(for: character, in: turntable)
         let h = b.height
         let x = b.centerX
-        let front = b.centerZ + h * .14
-        let back = b.centerZ - h * .19
+        let front = b.centerZ + h * 0.14
+        let back = b.centerZ - h * 0.19
         let a = palette(style)
         let primary = material(a.0)
         let dark = material(a.1)
         let trim = material(a.2, emissive: true)
         let group = SCNNode()
         group.name = "vm-outfit-slot-" + slot.rawValue
-        let offset = Float(style % 3) * h * .012
+        let offset = Float(style % 3) * h * 0.012
 
         switch slot {
         case .head:
-            sphere(group, "casco-cabello-3d", at: SCNVector3(x, b.maxY - h * .070,
-                b.centerZ), radius: h * .105,
-                scale: SCNVector3(1.23, .70, 1.08), material: primary)
-            cube(group, "visera-3d", at: SCNVector3(x, b.maxY - h * .097,
-                front + h * .015), width: h * .24,
-                height: h * .025, length: h * .085, material: dark)
-            cube(group, "franja-casco-3d", at: SCNVector3(x, b.maxY - h * .045,
-                front - h * .075), width: h * .20,
-                height: h * .028, length: h * .028, material: trim)
+            sphere(group, "casco-cabello-3d", at: SCNVector3(x, b.maxY - h * 0.070,
+                b.centerZ), radius: h * 0.105,
+                scale: SCNVector3(1.23, 0.70, 1.08), material: primary)
+            cube(group, "visera-3d", at: SCNVector3(x, b.maxY - h * 0.097,
+                front + h * 0.015), width: h * 0.24,
+                height: h * 0.025, length: h * 0.085, material: dark)
+            cube(group, "franja-casco-3d", at: SCNVector3(x, b.maxY - h * 0.045,
+                front - h * 0.075), width: h * 0.20,
+                height: h * 0.028, length: h * 0.028, material: trim)
         case .mask:
-            cube(group, "mascara-3d", at: SCNVector3(x, b.maxY - h * .151,
-                front + h * .035), width: h * .21, height: h * .089,
-                length: h * .048, material: primary)
+            cube(group, "mascara-3d", at: SCNVector3(x, b.maxY - h * 0.151,
+                front + h * 0.035), width: h * 0.21, height: h * 0.089,
+                length: h * 0.048, material: primary)
             for i in -1...1 {
                 cube(group, "rejilla-mascara-\(i)", at: SCNVector3(
-                    x + Float(i) * h * .043, b.maxY - h * .158,
-                    front + h * .069), width: h * .017, height: h * .045,
-                    length: h * .013, material: dark)
+                    x + Float(i) * h * 0.043, b.maxY - h * 0.158,
+                    front + h * 0.069), width: h * 0.017, height: h * 0.045,
+                    length: h * 0.013, material: dark)
             }
             cube(group, "borde-mascara-3d", at: SCNVector3(x,
-                b.maxY - h * .118, front + h * .068),
-                width: h * .19, height: h * .014,
-                length: h * .014, material: trim)
+                b.maxY - h * 0.118, front + h * 0.068),
+                width: h * 0.19, height: h * 0.014,
+                length: h * 0.014, material: trim)
         case .top:
             cube(group, "chaqueta-torso-3d", at: SCNVector3(x,
-                b.maxY - h * .348, front - h * .056),
-                width: h * .325 + offset, height: h * .315,
-                length: h * .145, material: primary, corner: h * .043)
+                b.maxY - h * 0.348, front - h * 0.056),
+                width: h * 0.325 + offset, height: h * 0.315,
+                length: h * 0.145, material: primary, corner: h * 0.043)
             for sign: Float in [-1, 1] {
                 capsule(group, "manga-3d-\(sign)", at: SCNVector3(
-                    x + sign * h * .204, b.maxY - h * .345,
-                    front - h * .078), radius: h * .055,
-                    height: h * .245, material: dark)
+                    x + sign * h * 0.204, b.maxY - h * 0.345,
+                    front - h * 0.078), radius: h * 0.055,
+                    height: h * 0.245, material: dark)
                 cube(group, "hombrera-\(sign)", at: SCNVector3(
-                    x + sign * h * .185, b.maxY - h * .255,
-                    front - h * .04), width: h * .096,
-                    height: h * .055, length: h * .17, material: trim)
+                    x + sign * h * 0.185, b.maxY - h * 0.255,
+                    front - h * 0.04), width: h * 0.096,
+                    height: h * 0.055, length: h * 0.17, material: trim)
             }
             cube(group, "cremallera-3d", at: SCNVector3(x,
-                b.maxY - h * .346, front + h * .024),
-                width: h * .018, height: h * .266,
-                length: h * .014, material: trim)
+                b.maxY - h * 0.346, front + h * 0.024),
+                width: h * 0.018, height: h * 0.266,
+                length: h * 0.014, material: trim)
             cube(group, "cinturon-3d", at: SCNVector3(x,
-                b.maxY - h * .492, front - h * .045),
-                width: h * .332, height: h * .043,
-                length: h * .16, material: dark)
+                b.maxY - h * 0.492, front - h * 0.045),
+                width: h * 0.332, height: h * 0.043,
+                length: h * 0.16, material: dark)
         case .pants:
             cube(group, "pretina-pantalon", at: SCNVector3(x,
-                b.maxY - h * .546, front - h * .075),
-                width: h * .278, height: h * .075,
-                length: h * .15, material: dark)
+                b.maxY - h * 0.546, front - h * 0.075),
+                width: h * 0.278, height: h * 0.075,
+                length: h * 0.15, material: dark)
             for sign: Float in [-1, 1] {
                 capsule(group, "pierna-pantalon-\(sign)", at: SCNVector3(
-                    x + sign * h * .078, b.maxY - h * .744,
-                    front - h * .065), radius: h * (.065 + offset / h * .20),
-                    height: h * .345, material: primary)
+                    x + sign * h * 0.078, b.maxY - h * 0.744,
+                    front - h * 0.065), radius: h * (0.065 + offset / h * 0.20),
+                    height: h * 0.345, material: primary)
                 cube(group, "refuerzo-rodilla-\(sign)", at: SCNVector3(
-                    x + sign * h * .078, b.maxY - h * .770,
-                    front + h * .018), width: h * .127, height: h * .070,
-                    length: h * .047, material: trim)
+                    x + sign * h * 0.078, b.maxY - h * 0.770,
+                    front + h * 0.018), width: h * 0.127, height: h * 0.070,
+                    length: h * 0.047, material: trim)
             }
         case .shoes:
             for sign: Float in [-1, 1] {
                 cube(group, "bota-3d-\(sign)", at: SCNVector3(
-                    x + sign * h * .081, b.minY + h * .047,
-                    front - h * .027),
-                    width: h * .147, height: h * .085,
-                    length: h * .244 + offset, material: primary,
-                    corner: h * .022)
+                    x + sign * h * 0.081, b.minY + h * 0.047,
+                    front - h * 0.027),
+                    width: h * 0.147, height: h * 0.085,
+                    length: h * 0.244 + offset, material: primary,
+                    corner: h * 0.022)
                 cube(group, "suela-bota-\(sign)", at: SCNVector3(
-                    x + sign * h * .081, b.minY + h * .010,
-                    front - h * .004),
-                    width: h * .154, height: h * .030,
-                    length: h * .248 + offset, material: dark)
+                    x + sign * h * 0.081, b.minY + h * 0.010,
+                    front - h * 0.004),
+                    width: h * 0.154, height: h * 0.030,
+                    length: h * 0.248 + offset, material: dark)
                 cube(group, "puntera-bota-\(sign)", at: SCNVector3(
-                    x + sign * h * .081, b.minY + h * .067,
-                    front + h * .075),
-                    width: h * .115, height: h * .018,
-                    length: h * .060, material: trim)
+                    x + sign * h * 0.081, b.minY + h * 0.067,
+                    front + h * 0.075),
+                    width: h * 0.115, height: h * 0.018,
+                    length: h * 0.060, material: trim)
             }
         case .backpack:
             cube(group, "mochila-rigida-3d", at: SCNVector3(x,
-                b.maxY - h * .362, back),
-                width: h * .285 + offset, height: h * .309,
-                length: h * .150, material: primary, corner: h * .049)
+                b.maxY - h * 0.362, back),
+                width: h * 0.285 + offset, height: h * 0.309,
+                length: h * 0.150, material: primary, corner: h * 0.049)
             cube(group, "bolsillo-mochila", at: SCNVector3(x,
-                b.maxY - h * .403, back - h * .090),
-                width: h * .210, height: h * .125,
-                length: h * .045, material: dark)
+                b.maxY - h * 0.403, back - h * 0.090),
+                width: h * 0.210, height: h * 0.125,
+                length: h * 0.045, material: dark)
             for sign: Float in [-1, 1] {
                 cube(group, "tirante-mochila-\(sign)", at: SCNVector3(
-                    x + sign * h * .115, b.maxY - h * .344,
-                    back + h * .087), width: h * .043, height: h * .255,
-                    length: h * .036, material: trim)
+                    x + sign * h * 0.115, b.maxY - h * 0.344,
+                    back + h * 0.087), width: h * 0.043, height: h * 0.255,
+                    length: h * 0.036, material: trim)
             }
             cube(group, "logo-mochila-3d", at: SCNVector3(x,
-                b.maxY - h * .305, back - h * .097),
-                width: h * .097, height: h * .047,
-                length: h * .012, material: trim)
+                b.maxY - h * 0.305, back - h * 0.097),
+                width: h * 0.097, height: h * 0.047,
+                length: h * 0.012, material: trim)
         case .facepaint:
             for sign: Float in [-1, 1] {
                 cube(group, "pintura-facial-\(sign)", at: SCNVector3(
-                    x + sign * h * .062, b.maxY - h * .167,
-                    front + h * .068),
-                    width: h * .044, height: h * .015,
-                    length: h * .016, material: trim)
+                    x + sign * h * 0.062, b.maxY - h * 0.167,
+                    front + h * 0.068),
+                    width: h * 0.044, height: h * 0.015,
+                    length: h * 0.016, material: trim)
             }
         case .accessory:
             sphere(group, "accesorio-3d", at: SCNVector3(
-                x + h * .20, b.maxY - h * .24, front),
-                radius: h * .046,
-                scale: SCNVector3(1, 1.4, .6), material: trim)
+                x + h * 0.20, b.maxY - h * 0.24, front),
+                radius: h * 0.046,
+                scale: SCNVector3(1, 1.4, 0.6), material: trim)
         }
         return group
     }
