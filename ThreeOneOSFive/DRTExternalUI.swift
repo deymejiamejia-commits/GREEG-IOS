@@ -156,8 +156,12 @@ private enum VMWardrobeAPI {
         let info = result["basicInfo"] as? [String: Any] ?? [:]
         let inventory = result["inventory"] as? [String: Any]
         let profile = result["profileInfo"] as? [String: Any]
+        // Algunos proveedores publican el inventario como una lista; otros
+        // lo devuelven en profileInfo.clothes.ids junto a las URLs del atuendo.
+        let clothesObject = profile?["clothes"] as? [String: Any]
         let rawClothes = (inventory?["clothes"] as? [Any])
-            ?? (profile?["clothes"] as? [Any]) ?? []
+            ?? (profile?["clothes"] as? [Any])
+            ?? (clothesObject?["ids"] as? [Any]) ?? []
         let clothes = rawClothes
             .map { String(describing: $0) }
             .filter { !$0.isEmpty && $0.allSatisfy({ $0.isNumber }) }
@@ -166,24 +170,43 @@ private enum VMWardrobeAPI {
         let card = result["clothesCard"] as? [String: Any]
             ?? root["clothesCard"] as? [String: Any]
             ?? images?["clothesCard"] as? [String: Any]
-        let image: UIImage?
-        if let raw = card?["png"] as? String ?? card?["jpg"] as? String,
-           let imageURL = URL(string: raw),
-           imageURL.scheme?.lowercased() == "https",
-           let host = imageURL.host?.lowercased(),
-           host == "freefireapis.lat" || host.hasSuffix(".freefireapis.lat") {
-            var imageRequest = URLRequest(url: imageURL, cachePolicy: .reloadIgnoringLocalCacheData)
-            imageRequest.timeoutInterval = 16
-            imageRequest.setValue("image/*", forHTTPHeaderField: "Accept")
-            if let (bytes, imageResponse) = try? await URLSession.shared.data(for: imageRequest),
-               (imageResponse as? HTTPURLResponse)?.statusCode == 200,
-               bytes.count < 8_000_000 {
-                image = UIImage(data: bytes)
-            } else {
-                image = nil
+        // La API compone el atuendo completo a partir de los IDs, incluyendo
+        // prendas visibles como camisa, pantalón y accesorios. Preferimos
+        // esa representación auténtica a pegar iconos sobre el modelo.
+        var candidateURLs: [String] = []
+        for format in ["png", "jpg", "webp"] {
+            if let link = card?[format] as? String {
+                candidateURLs.append(link)
             }
-        } else {
-            image = nil
+        }
+        if let outfitLinks = images?["outfit"] as? [String] {
+            candidateURLs.append(contentsOf: outfitLinks)
+        }
+        if let outfitLink = images?["outfit"] as? String {
+            candidateURLs.append(outfitLink)
+        }
+        if let itemOutfitLinks = clothesObject?["images"] as? [String] {
+            candidateURLs.append(contentsOf: itemOutfitLinks)
+        }
+
+        var image: UIImage?
+        for raw in Array(Set(candidateURLs)).sorted().prefix(9) {
+            guard let imageURL = URL(string: raw),
+                  imageURL.scheme?.lowercased() == "https",
+                  let host = imageURL.host?.lowercased(),
+                  host == "freefireapis.lat" || host.hasSuffix(".freefireapis.lat")
+            else { continue }
+            var imageRequest = URLRequest(url: imageURL,
+                                          cachePolicy: .reloadIgnoringLocalCacheData)
+            imageRequest.timeoutInterval = 14
+            imageRequest.setValue("image/*", forHTTPHeaderField: "Accept")
+            guard let (bytes, imageResponse) = try? await URLSession.shared.data(for: imageRequest),
+                  (imageResponse as? HTTPURLResponse)?.statusCode == 200,
+                  bytes.count < 8_000_000,
+                  let outfitImage = UIImage(data: bytes)
+            else { continue }
+            image = outfitImage
+            break
         }
         // No reportar un atuendo si el proveedor no entregó ninguna evidencia.
         guard image != nil || !clothes.isEmpty else { return nil }
@@ -212,9 +235,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     @State private var loading = false
     @State private var requestedUID = ""
     @State private var errorMessage: String?
-    @State private var showOriginal3D = true
-    @State private var photoAngle = 0.0
-    @State private var photoBaseAngle = 0.0
+    @State private var showOriginal3D = false
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
@@ -303,50 +324,38 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                 .foregroundColor(.white)
 
                 Picker("Vista del personaje", selection: $showOriginal3D) {
-                    Text("ROPA ACTUAL").tag(false)
-                    Text("MODELO 3D").tag(true)
+                    Text("ATUENDO DEL UID").tag(false)
+                    Text("MODELO BASE 3D").tag(true)
                 }
                 .pickerStyle(.segmented)
 
-                if showOriginal3D {
-                    originalModel(snapshot.clothes)
-                        .frame(height: 300)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.black.opacity(0.6),
-                                    in: RoundedRectangle(cornerRadius: 14))
-                    let equippedCount = VMOutfit3DAssets.availableCount(for: snapshot.clothes)
-                    Text(equippedCount == 0
-                        ? "UID consultado: \(snapshot.clothes.count) prendas identificadas. No hay mallas 3D de esos IDs; se conserva el personaje base."
-                        : "Prendas con archivo 3D: \(equippedCount)/\(snapshot.clothes.count). Se equipan automáticamente al actualizar el UID.")
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.82))
-                        .multilineTextAlignment(.center)
-                } else if let photo = snapshot.image {
+                if !showOriginal3D, let photo = snapshot.image {
                     Image(uiImage: photo)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 280)
-                        .rotation3DEffect(.degrees(photoAngle),
-                            axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 6)
-                                .onChanged { value in
-                                    photoAngle = photoBaseAngle + Double(value.translation.width) * 0.7
-                                }
-                                .onEnded { value in
-                                    photoBaseAngle += Double(value.translation.width) * 0.7
-                                }
-                        )
-                    Text("Vista giratoria de una imagen plana. No es una reconstrucción 3D de la ropa.")
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 340)
+                        .background(Color.black.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 14))
+                        .accessibilityLabel("Vestimenta del jugador obtenida de los IDs de ropa del UID")
+                    Text("Atuendo equipado según la consulta del UID. Incluye las prendas que pudo renderizar el proveedor. Pulsa ACTUALIZAR ROPA para comprobar cambios.")
                         .font(.caption2)
                         .foregroundColor(.white.opacity(0.82))
                         .multilineTextAlignment(.center)
                 } else {
-                    Text("El proveedor devolvió los IDs de ropa, pero no la imagen del atuendo.")
-                        .font(.caption)
+                    // El modelo local sigue disponible y gira en 3D; no se
+                    // presentan los iconos como si estuvieran vestidos.
+                    originalModel([])
+                        .frame(height: 310)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.black.opacity(0.6),
+                                    in: RoundedRectangle(cornerRadius: 14))
+                    Text(showOriginal3D
+                        ? "Modelo base 3D giratorio. Para ver la ropa real del UID, selecciona ATUENDO DEL UID."
+                        : "Se recibieron \(snapshot.clothes.count) IDs, pero la API no generó una imagen completa del atuendo. Las prendas identificadas aparecen debajo.")
+                        .font(.caption2)
                         .foregroundColor(.white.opacity(0.82))
-                        .frame(maxWidth: .infinity, minHeight: 90)
+                        .multilineTextAlignment(.center)
                 }
 
                 if !snapshot.clothes.isEmpty {
@@ -447,8 +456,8 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
             let result = try await VMWardrobeAPI.load(uid: requestUID, forceRefresh: force)
             guard uid == requestUID else { return }
             snapshot = result
-            photoAngle = 0
-            photoBaseAngle = 0
+            // El atuendo del UID es la vista predeterminada tras cada consulta.
+            showOriginal3D = false
         } catch {
             guard uid == requestUID else { return }
             errorMessage = "No se pudo consultar la ropa ahora. Comprueba el UID, la conexión y la disponibilidad de la API."
