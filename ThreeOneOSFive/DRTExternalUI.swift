@@ -406,6 +406,156 @@ private enum VMStoreTheme {
 
 /// Fondo y marca VM STORE dibujados por SwiftUI. Los controles del login
 /// quedan encima y siguen siendo editables y accesibles en cualquier iPhone.
+
+private struct VMExternalArtworkCrop: View {
+    let rect: CGRect
+
+    var body: some View {
+        GeometryReader { geometry in
+            let fullWidth = geometry.size.width / rect.width
+            let fullHeight = fullWidth / 2.0
+            Image("VMExternalLoginArtwork")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: fullWidth, height: fullHeight, alignment: .topLeading)
+                .offset(x: -fullWidth * rect.minX, y: -fullHeight * rect.minY)
+        }
+        .clipped()
+        .accessibilityHidden(true)
+    }
+}
+
+/// Usa píxeles del arte original: ningún logo ni botón se redibuja.
+/// Solo la zona de escritura es un control nativo, para permitir introducir la key.
+private struct VMExternalExactLoginView: View {
+    @Binding var key: String
+    let busy: Bool
+    let errorMessage: String?
+    let onEnter: () -> Void
+    @FocusState private var keyFocused: Bool
+
+    private let logoRect = CGRect(x: 0.07, y: 0, width: 0.86, height: 0.59)
+    private let fieldRect = CGRect(x: 0.115, y: 0.55, width: 0.77, height: 0.21)
+    private let buttonRect = CGRect(x: 0.20, y: 0.751, width: 0.60, height: 0.182)
+
+    var body: some View {
+        GeometryReader { geo in
+            let logoWidth = min(geo.size.width * 1.10, 640.0)
+            let fieldWidth = min(geo.size.width * 1.03, 565.0)
+            let buttonWidth = min(geo.size.width * 0.98, 525.0)
+            let logoHeight = logoWidth * logoRect.height / (logoRect.width * 2)
+            let fieldHeight = fieldWidth * fieldRect.height / (fieldRect.width * 2)
+            let buttonHeight = buttonWidth * buttonRect.height / (buttonRect.width * 2)
+
+            ZStack {
+                Image("VMExternalLoginArtwork")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .blur(radius: 38)
+                    .overlay(Color.black.opacity(0.38))
+                    .clipped()
+                    .ignoresSafeArea()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: max(10, geo.size.height * 0.014)) {
+                        Color.clear.frame(height: max(14, geo.size.height * 0.085))
+
+                        VMExternalArtworkCrop(rect: logoRect)
+                            .frame(width: logoWidth, height: logoHeight)
+
+                        Color.clear.frame(height: max(55, geo.size.height * 0.275))
+
+                        ZStack {
+                            VMExternalArtworkCrop(rect: fieldRect)
+                                .frame(width: fieldWidth, height: fieldHeight)
+
+                            GeometryReader { field in
+                                HStack(spacing: 0) {
+                                    Color.clear.frame(width: field.size.width * 0.29)
+                                    TextField(
+                                        "",
+                                        text: $key,
+                                        prompt: Text("INGRESA TU KEY")
+                                            .foregroundColor(Color(red: 1, green: 0.82, blue: 0.36))
+                                    )
+                                    .font(.system(size: min(18, max(12, field.size.width * 0.045)),
+                                                  weight: .black, design: .rounded))
+                                    .italic()
+                                    .textInputAutocapitalization(.characters)
+                                    .autocorrectionDisabled()
+                                    .keyboardType(.asciiCapable)
+                                    .textContentType(.password)
+                                    .submitLabel(.go)
+                                    .foregroundStyle(Color(red: 1, green: 0.88, blue: 0.48))
+                                    .tint(.yellow)
+                                    .focused($keyFocused)
+                                    .onSubmit {
+                                        keyFocused = false
+                                        onEnter()
+                                    }
+                                    .padding(.horizontal, 6)
+                                    .frame(width: field.size.width * 0.57,
+                                           height: field.size.height * 0.56)
+                                    .background(
+                                        Color(red: 0.13, green: 0.005, blue: 0.16).opacity(0.98),
+                                        in: RoundedRectangle(cornerRadius: 4)
+                                    )
+                                    .accessibilityLabel("INGRESA TU KEY")
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity,
+                                       alignment: .leading)
+                            }
+                        }
+                        .frame(width: fieldWidth, height: fieldHeight)
+
+                        Button {
+                            keyFocused = false
+                            onEnter()
+                        } label: {
+                            VMExternalArtworkCrop(rect: buttonRect)
+                                .frame(width: buttonWidth, height: buttonHeight)
+                                .overlay {
+                                    if busy {
+                                        ZStack {
+                                            Color.black.opacity(0.55)
+                                            ProgressView().tint(.yellow)
+                                        }
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityLabel(busy ? "VERIFICANDO KEY" : "ENTRAR")
+
+                        if let errorMessage, !errorMessage.isEmpty {
+                            Text(errorMessage)
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 10)
+                                .frame(maxWidth: min(fieldWidth, geo.size.width - 24))
+                                .background(.black.opacity(0.84),
+                                            in: RoundedRectangle(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12)
+                                    .stroke(Color.purple, lineWidth: 1))
+                                .accessibilityAddTraits(.updatesFrequently)
+                        }
+
+                        Color.clear.frame(height: max(16, geo.size.height * 0.10))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: geo.size.height, alignment: .top)
+                }
+                .scrollDismissesKeyboard(.interactively)
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
 private struct VMStoreLoginVisual: View {
     var body: some View {
         GeometryReader { geo in
@@ -908,104 +1058,12 @@ private struct DRTExternalLogin: View {
     @FocusState private var keyboardFocused: Bool
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                VMStoreLoginVisual()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 18) {
-                        Spacer(minLength: 0)
-                            .frame(height: geo.size.height * 0.55)
-
-                        HStack(spacing: 12) {
-                            Image(systemName: "key.fill")
-                                .foregroundStyle(VMStoreTheme.goldGradient)
-                                .font(.system(size: 20, weight: .bold))
-                                .accessibilityHidden(true)
-
-                            Group {
-                                if showKey {
-                                    TextField("INGRESA TU KEY", text: $key)
-                                } else {
-                                    SecureField("INGRESA TU KEY", text: $key)
-                                }
-                            }
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .keyboardType(.asciiCapable)
-                            .focused($keyboardFocused)
-                            .submitLabel(.go)
-                            .onSubmit { Task { await checkKey() } }
-                            .foregroundStyle(VMStoreTheme.goldLight)
-                            .tint(VMStoreTheme.gold)
-                            .accessibilityLabel("INGRESA TU KEY")
-
-                            Button { showKey.toggle() } label: {
-                                Image(systemName: showKey ? "eye.slash.fill" : "eye.fill")
-                                    .foregroundStyle(VMStoreTheme.gold)
-                                    .frame(width: 30, height: 40)
-                            }
-                            .accessibilityLabel(showKey ? "Ocultar key" : "Mostrar key")
-                        }
-                        .padding(.horizontal, 18)
-                        .frame(height: 62)
-                        .background(VMStoreTheme.dark.opacity(0.96),
-                                    in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16)
-                            .stroke(VMStoreTheme.goldGradient, lineWidth: 3))
-                        .shadow(color: VMStoreTheme.purple.opacity(0.90), radius: 15)
-
-                        Button { Task { await checkKey() } } label: {
-                            HStack(spacing: 12) {
-                                Text("»")
-                                if loading && !granted { ProgressView().tint(VMStoreTheme.goldLight) }
-                                Text(loading && !granted ? "VERIFICANDO..." : "ENTRAR")
-                                    .tracking(2)
-                                Text("»")
-                            }
-                            .font(.system(size: 23, weight: .black, design: .rounded))
-                            .foregroundStyle(VMStoreTheme.goldGradient)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 67)
-                            .background(LinearGradient(
-                                colors: [Color(red: 0.15, green: 0.06, blue: 0.0),
-                                         Color(red: 0.52, green: 0.22, blue: 0.0),
-                                         Color(red: 0.12, green: 0.04, blue: 0.0)],
-                                startPoint: .top, endPoint: .bottom
-                            ), in: RoundedRectangle(cornerRadius: 16))
-                            .overlay(RoundedRectangle(cornerRadius: 16)
-                                .stroke(VMStoreTheme.goldGradient, lineWidth: 3))
-                            .shadow(color: VMStoreTheme.gold.opacity(0.70), radius: 13)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .opacity(loading ? 0.83 : 1)
-
-                        if !message.isEmpty && !granted {
-                            Text(message)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .multilineTextAlignment(.center)
-                                .padding(10)
-                                .frame(maxWidth: .infinity)
-                                .background(VMStoreTheme.dark.opacity(0.96),
-                                            in: RoundedRectangle(cornerRadius: 10))
-                                .overlay(RoundedRectangle(cornerRadius: 10)
-                                    .stroke(VMStoreTheme.purple, lineWidth: 1))
-                        }
-
-                        Spacer(minLength: 20)
-                    }
-                    .padding(.horizontal, max(22, geo.size.width * 0.085))
-                    .frame(minHeight: geo.size.height, alignment: .top)
-                }
-                .scrollDismissesKeyboard(.interactively)
-            }
-        }
-        .preferredColorScheme(.dark)
+        VMExternalExactLoginView(
+            key: $key,
+            busy: loading,
+            errorMessage: granted ? nil : message,
+            onEnter: { Task { await checkKey() } }
+        )
     }
 
     @MainActor private func checkKey() async {
