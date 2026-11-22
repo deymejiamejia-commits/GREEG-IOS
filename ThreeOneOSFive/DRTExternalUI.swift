@@ -721,8 +721,10 @@ private struct VMExternalArtworkCrop: View {
     }
 }
 
-/// Login real: logo y botón dorados originales, campo editable independiente.
-/// Sin texto superpuesto ni recortes desplazados al abrir el teclado.
+/// Pantalla VIP basada en la fotografía aprobada por el usuario.
+/// El JPG es un recurso de 750 px optimizado; texto y decoración proceden
+/// exclusivamente del diseño. Los controles sobrepuestos sí son nativos.
+/// La imagen completa se escala proporcionalmente y NUNCA se recorta.
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
     let busy: Bool
@@ -730,133 +732,104 @@ private struct VMExternalExactLoginView: View {
     let onEnter: () -> Void
     @FocusState private var keyFocused: Bool
 
-    private let logoRect = CGRect(x: 0.07, y: 0, width: 0.86, height: 0.55)
-    private let buttonRect = CGRect(x: 0.20, y: 0.751, width: 0.60, height: 0.182)
-
     var body: some View {
         GeometryReader { geo in
-            let contentWidth = min(max(geo.size.width - 28, 240), 480.0)
-            let logoWidth = contentWidth
-            let logoHeight = logoWidth * logoRect.height / (logoRect.width * 2.0)
-            let buttonWidth = min(contentWidth * 0.93, 420.0)
-            let buttonHeight = buttonWidth * buttonRect.height / (buttonRect.width * 2.0)
+            let artWidth = min(max(geo.size.width, 1), 540.0)
+            let scale = artWidth / 941.0
+            let artHeight = 1672.0 * scale
+            let canEnter = !busy && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
             ZStack {
                 Color.black.ignoresSafeArea()
+                RadialGradient(
+                    colors: [Color(red: 0.19, green: 0.02, blue: 0.33), .black],
+                    center: .center, startRadius: 20, endRadius: 420
+                )
+                .ignoresSafeArea()
 
-                Image("VMExternalLoginArtwork")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-                    .overlay(Color.black.opacity(0.78))
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        ZStack(alignment: .topLeading) {
+                            Image("VMStoreVIPLogin")
+                                .resizable()
+                                .interpolation(.high)
+                                .frame(width: artWidth, height: artHeight)
+                                .accessibilityHidden(true)
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 18) {
-                        VMExternalArtworkCrop(rect: logoRect)
-                            .frame(width: logoWidth, height: logoHeight)
-                            .accessibilityHidden(true)
+                            // El placeholder original permanece visible cuando
+                            // la key está vacía. Al editar, cubrimos SOLO el texto
+                            // impreso, para que no se superponga con el TextField.
+                            TextField("", text: $key)
+                                .font(.system(size: min(19, max(13, artWidth * 0.040)),
+                                              weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                                .tint(Color(red: 0.95, green: 0.75, blue: 1))
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .keyboardType(.asciiCapable)
+                                .submitLabel(.go)
+                                .focused($keyFocused)
+                                .onSubmit {
+                                    guard canEnter else { return }
+                                    keyFocused = false
+                                    onEnter()
+                                }
+                                .padding(.horizontal, 8 * scale)
+                                .frame(width: 552 * scale, height: 78 * scale)
+                                .background(
+                                    (key.isEmpty && !keyFocused
+                                     ? Color.clear
+                                     : Color(red: 0.055, green: 0.006, blue: 0.12).opacity(0.96)),
+                                    in: RoundedRectangle(cornerRadius: 11 * scale)
+                                )
+                                .contentShape(Rectangle())
+                                .position(x: 545 * scale, y: 1138 * scale)
+                                .accessibilityLabel("KEY DE ACCESO")
 
-                        Color.clear.frame(height: max(25, min(105, geo.size.height * 0.13)))
-
-                        HStack(spacing: 13) {
-                            Image(systemName: "key.fill")
-                                .font(.system(size: 24, weight: .bold))
-                                .foregroundStyle(Color(red: 1, green: 0.81, blue: 0.22))
-
-                            TextField(
-                                "",
-                                text: $key,
-                                prompt: Text("INGRESA TU KEY")
-                                    .foregroundColor(Color(red: 1, green: 0.82, blue: 0.42))
-                            )
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .keyboardType(.asciiCapable)
-                            .submitLabel(.go)
-                            .foregroundStyle(.white)
-                            .tint(.yellow)
-                            .focused($keyFocused)
-                            .onSubmit {
-                                guard !busy else { return }
+                            Button {
+                                guard canEnter else { return }
                                 keyFocused = false
                                 onEnter()
-                            }
-                            .accessibilityLabel("INGRESA TU KEY")
-                        }
-                        .padding(.horizontal, 19)
-                        .frame(height: 64)
-                        .background(
-                            LinearGradient(
-                                colors: [
-                                    Color(red: 0.23, green: 0.02, blue: 0.29),
-                                    Color(red: 0.07, green: 0.01, blue: 0.10)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            in: RoundedRectangle(cornerRadius: 14)
-                        )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [
-                                            Color(red: 1, green: 0.86, blue: 0.32),
-                                            Color(red: 0.98, green: 0.56, blue: 0.07),
-                                            .purple
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    lineWidth: 2.2
-                                )
-                        }
-                        .shadow(color: .purple.opacity(0.65), radius: 16)
-                        .frame(width: contentWidth)
-
-                        Button {
-                            keyFocused = false
-                            onEnter()
-                        } label: {
-                            VMExternalArtworkCrop(rect: buttonRect)
-                                .frame(width: buttonWidth, height: buttonHeight)
-                                .overlay {
+                            } label: {
+                                ZStack {
+                                    Color.clear
                                     if busy {
-                                        ZStack {
-                                            Color.black.opacity(0.62)
-                                            ProgressView().tint(.yellow)
-                                        }
+                                        Color.black.opacity(0.55)
+                                        ProgressView().tint(.white)
                                     }
                                 }
+                                .frame(width: 690 * scale, height: 112 * scale)
                                 .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .opacity(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.68 : 1)
-                        .accessibilityLabel(busy ? "VERIFICANDO KEY" : "ENTRAR")
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!canEnter)
+                            .position(x: 468 * scale, y: 1293 * scale)
+                            .accessibilityLabel(busy ? "VERIFICANDO KEY" : "ENTRAR")
 
-                        if let errorMessage, !errorMessage.isEmpty {
-                            Text(errorMessage)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .multilineTextAlignment(.center)
-                                .padding(13)
-                                .frame(maxWidth: contentWidth)
-                                .background(.black.opacity(0.85),
-                                            in: RoundedRectangle(cornerRadius: 12))
-                                .overlay(RoundedRectangle(cornerRadius: 12)
-                                    .stroke(.purple, lineWidth: 1))
+                            if let errorMessage, !errorMessage.isEmpty {
+                                Text(errorMessage)
+                                    .font(.system(size: max(11, 24 * scale), weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .multilineTextAlignment(.center)
+                                    .padding(10)
+                                    .frame(width: 748 * scale)
+                                    .background(.black.opacity(0.93),
+                                                in: RoundedRectangle(cornerRadius: 12))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .stroke(.purple, lineWidth: 1)
+                                    }
+                                    .position(x: 470 * scale, y: 1484 * scale)
+                                    .accessibilityAddTraits(.updatesFrequently)
+                            }
                         }
+                        .frame(width: artWidth, height: artHeight)
 
-                        Color.clear.frame(height: max(25, geo.size.height * 0.08))
+                        // En pantallas altas, el diseño se mantiene centrado.
+                        // Con el teclado abierto, ScrollView permite editar.
                     }
-                    .padding(.top, max(22, geo.size.height * 0.13))
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: geo.size.height, alignment: .center)
+                    .frame(minHeight: geo.size.height)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
