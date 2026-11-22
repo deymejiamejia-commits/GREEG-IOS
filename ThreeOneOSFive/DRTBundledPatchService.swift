@@ -820,7 +820,7 @@ struct DRTSelectionWorkflow: View {
                 }
             }
         }
-        .confirmationDialog("FONDOS VM STORE", isPresented: $showBackgroundChooser,
+        .confirmationDialog("FONDOS VM EXTERNAL", isPresented: $showBackgroundChooser,
                             titleVisibility: .visible) {
             Button("AUTOMÁTICO · CAMBIAR CADA 10 SEGUNDOS") {
                 backgroundSelection = "auto"
@@ -852,7 +852,7 @@ struct DRTSelectionWorkflow: View {
                     .foregroundStyle(DRTPatchUX.violet)
                     .shadow(color: DRTPatchUX.violet.opacity(0.8), radius: 10)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("VM STORE")
+                    Text("VM EXTERNAL")
                         .font(.system(size: 27, weight: .black, design: .rounded))
                         .tracking(2.1)
                         .foregroundStyle(
