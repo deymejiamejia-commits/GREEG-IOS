@@ -338,7 +338,6 @@ private struct VMWardrobeCatalogEntry: Codable {
 }
 
 @MainActor
-@MainActor
 private final class VMWardrobeLocalCatalog: ObservableObject {
     @Published private(set) var entries: [String: VMWardrobeCatalogEntry] = [:]
     @Published private(set) var status = "Catálogo local"
