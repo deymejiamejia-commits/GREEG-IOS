@@ -37,6 +37,12 @@ workflows:
             exit 1
           fi
 
+      - name: Optimizar imágenes y videos de VM STORE
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          bash scripts/vm_store_optimize_resources.sh "$CM_BUILD_DIR/ThreeOneOSFive"
+
       - name: "2 - Preparar cielos como recursos protegidos"
         script: |
           set -euo pipefail
@@ -93,12 +99,18 @@ workflows:
           /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
           (
             cd "$OUTPUT_DIR"
-            /usr/bin/zip -qry "$IPA_NAME.ipa" Payload
+            /usr/bin/zip -q -r -y -X -9 "$IPA_NAME.ipa" Payload
           )
 
           /usr/bin/unzip -t "$OUTPUT_DIR/$IPA_NAME.ipa" | tail -1
           test -s "$OUTPUT_DIR/$IPA_NAME.ipa"
           echo "IPA creada: $OUTPUT_DIR/$IPA_NAME.ipa"
+          IPA_BYTES=$(stat -f%z "$OUTPUT_DIR/$IPA_NAME.ipa")
+          echo "IPA comprimida: $IPA_BYTES bytes; objetivo 15 MiB = 15728640 bytes"
+          if [ "$IPA_BYTES" -gt 15728640 ]; then
+            echo "AVISO: La IPA sigue excediendo 15 MiB; mayores archivos empaquetados:"
+            find "$APP_PATH" -type f -exec du -k {} + | sort -nr | head -n 25 || true
+          fi
 
     artifacts:
       - build/ios/ipa/*.ipa
