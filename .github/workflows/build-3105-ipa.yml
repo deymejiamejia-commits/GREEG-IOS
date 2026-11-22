@@ -23,6 +23,15 @@ jobs:
           test -d ThreeOneOSFive.xcodeproj
           xcodebuild -list -project ThreeOneOSFive.xcodeproj
 
+      - name: Preparar modelo 3D Alok y validar catálogo UID
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/prepare_alok_static.sh "$GITHUB_WORKSPACE/ThreeOneOSFive"
+          test -s "ThreeOneOSFive/AlokModel/Alok.obj"
+          test -s "ThreeOneOSFive/AlokModel/catalogo_ropa.json"
+          python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
+
       - name: Compilar VM EXTERNAL para iPhone
         shell: bash
         run: |
@@ -73,6 +82,9 @@ jobs:
               assert info.get("CFBundleDisplayName") == "VM EXTERNAL", f"Nombre visible incorrecto: {info.get('CFBundleDisplayName')}"
               exe = info.get("CFBundleExecutable", "3105")
               assert "Payload/3105.app/" + exe in names, f"Falta el ejecutable: {exe}"
+              # El visor es inservible si la IPA no incluye la malla convertida.
+              assert "Payload/3105.app/AlokModel/Alok.obj" in names, "Falta Alok.obj en IPA"
+              assert "Payload/3105.app/AlokModel/catalogo_ropa.json" in names, "Falta catálogo UID en IPA"
               assert not any(n.startswith("../") or n.startswith("/") for n in names), "Rutas invalidas"
               print("IPA_VALIDADA: ", ipa.name)
               print("Bundle ID: ", info.get("CFBundleIdentifier"))
