@@ -741,56 +741,98 @@ struct DRTSelectionWorkflow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            section("HOLOGRAMAS", slots: holograms, selected: hologram) { slot in
+        VStack(alignment: .leading, spacing: 18) {
+            section("HOLOGRAMAS", subtitle: "SELECCIONA TU EFECTO",
+                    icon: "sparkles", slots: holograms, selected: hologram) { slot in
                 hologram = slot
                 success = false
             }
-            section("AIM", slots: aims, selected: aim) { slot in
+
+            section("AIM", subtitle: "ELIGE UNA OPCIÓN",
+                    icon: "scope", slots: aims, selected: aim) { slot in
                 aim = slot
-                if !antennaAllowed { withAntenna = false }
+                // Switching between antenna-capable and regular slots
+                // must not preserve an invalid antenna choice.
+                if slot != .neck && slot != .chest && slot != .drag {
+                    withAntenna = false
+                }
                 success = false
             }
-            if antennaAllowed {
-                Toggle("CON ANTENA", isOn: $withAntenna)
-                    .tint(.purple)
-                    .foregroundStyle(.white)
-                    .font(.system(size: 13, weight: .bold))
-            }
-            HStack(spacing: 12) {
-                Button {
-                    applySelection()
-                } label: {
-                    HStack {
-                        if busy { ProgressView().tint(.white) }
-                        Text(success ? "APLICADO" : "APLICAR")
-                    }
-                    .font(.system(size: 14, weight: .heavy))
-                    .frame(maxWidth: .infinity, minHeight: 47)
-                    .foregroundStyle(ready ? .white : .gray)
-                    .overlay(RoundedRectangle(cornerRadius: 11)
-                        .stroke(ready ? Color.purple : .gray.opacity(0.5), lineWidth: 1.3))
-                }
-                .disabled(!ready || busy)
-                .accessibilityIdentifier("drt.apply.selection")
 
-                Button {
-                    deactivateSelection()
-                } label: {
-                    Text("DESACTIVAR")
-                        .font(.system(size: 13, weight: .heavy))
-                        .frame(maxWidth: .infinity, minHeight: 47)
-                        .foregroundStyle(.red)
-                        .overlay(RoundedRectangle(cornerRadius: 11)
-                            .stroke(Color.red.opacity(0.75), lineWidth: 1.3))
+            if antennaAllowed {
+                VStack(alignment: .leading, spacing: 9) {
+                    Label("MODO DE ANTENA", systemImage: "antenna.radiowaves.left.and.right")
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .foregroundStyle(DRTPatchUX.violet)
+                    HStack(spacing: 10) {
+                        antennaCard("SIN ANTENA", enabled: !withAntenna) {
+                            withAntenna = false
+                        }
+                        antennaCard("CON ANTENA", enabled: withAntenna) {
+                            withAntenna = true
+                        }
+                    }
                 }
-                .disabled(busy)
-                .accessibilityIdentifier("drt.deactivate.all")
             }
+
+            Button(action: applySelection) {
+                HStack(spacing: 12) {
+                    if busy {
+                        ProgressView().tint(.black)
+                    } else {
+                        Image(systemName: "bolt.shield.fill")
+                            .font(.title3)
+                    }
+                    Text(busy ? "APLICANDO..." : (success ? "VOLVER A APLICAR" : "APLICAR"))
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .tracking(0.7)
+                    Spacer()
+                    Image(systemName: "arrow.right")
+                }
+                .foregroundStyle(.black)
+                .padding(.horizontal, 17)
+                .frame(height: 56)
+                .background(
+                    LinearGradient(
+                        colors: [Color(red: 1, green: 0.92, blue: 0.55),
+                                 Color(red: 0.94, green: 0.64, blue: 0.12)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ),
+                    in: RoundedRectangle(cornerRadius: 16)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.white.opacity(0.35), lineWidth: 1))
+                .shadow(color: .purple.opacity(ready ? 0.50 : 0), radius: 11)
+                .opacity(ready && !busy ? 1 : 0.45)
+            }
+            .disabled(!ready || busy)
+            .accessibilityIdentifier("drt.apply.selection")
+
+            Button(action: deactivateSelection) {
+                HStack(spacing: 10) {
+                    Image(systemName: "power")
+                    Text("DESACTIVAR TODO")
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    Spacer()
+                    Image(systemName: "arrow.uturn.backward")
+                }
+                .foregroundStyle(Color(red: 1, green: 0.43, blue: 0.50))
+                .padding(.horizontal, 17)
+                .frame(height: 52)
+                .background(Color.black.opacity(0.86),
+                            in: RoundedRectangle(cornerRadius: 15))
+                .overlay(RoundedRectangle(cornerRadius: 15)
+                    .stroke(Color(red: 0.9, green: 0.25, blue: 0.45).opacity(0.8),
+                            lineWidth: 1.4))
+            }
+            .disabled(busy)
+            .accessibilityIdentifier("drt.deactivate.all")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(Color.black)
+        .padding(.vertical, 15)
+        // The background belongs to the parent screen; do not cover the
+        // VIP lightning artwork with an opaque fullscreen color here.
+        .background(Color.clear)
         .alert("RESULTADO", isPresented: Binding(
             get: { feedback != nil },
             set: { if !$0 { feedback = nil } }
@@ -801,50 +843,131 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    private func section(_ title: String, slots: [DRTBundledPatchSlot],
-                         selected: DRTBundledPatchSlot?,
+    private func section(_ title: String, subtitle: String, icon: String,
+                         slots: [DRTBundledPatchSlot], selected: DRTBundledPatchSlot?,
                          onSelect: @escaping (DRTBundledPatchSlot) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 15, weight: .heavy))
-                .foregroundStyle(.white)
-            LazyVGrid(columns: [.init(.flexible(), spacing: 10),
-                                .init(.flexible(), spacing: 10)], spacing: 9) {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(DRTPatchUX.violet)
+                    .frame(width: 28, height: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .tracking(1.0)
+                        .foregroundStyle(.white)
+                    Text(subtitle)
+                        .font(.system(size: 9, weight: .bold))
+                        .tracking(1.3)
+                        .foregroundStyle(Color.white.opacity(0.65))
+                }
+                Spacer()
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 11),
+                                GridItem(.flexible(), spacing: 11)], spacing: 11) {
                 ForEach(slots, id: \.rawValue) { slot in
+                    let active = selected == slot
                     Button {
                         onSelect(slot)
                         UISelectionFeedbackGenerator().selectionChanged()
                     } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: selected == slot ? "checkmark.circle.fill" : "circle")
-                                .foregroundColor(selected == slot ? .purple : .gray)
-                            Text(titleFor(slot))
-                                .font(.system(size: 11, weight: .semibold))
-                                .lineLimit(2)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .foregroundStyle(.white)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 47)
-                        .padding(.horizontal, 8)
-                        .overlay(RoundedRectangle(cornerRadius: 9)
-                            .stroke(selected == slot ? .purple : .white.opacity(0.25),
-                                    lineWidth: selected == slot ? 1.8 : 0.7))
+                        optionCard(slot: slot, selected: active)
                     }
                     .buttonStyle(.plain)
                     .disabled(busy)
+                    .accessibilityIdentifier("drt.option." + slot.rawValue)
+                    .accessibilityAddTraits(active ? .isSelected : [])
                 }
             }
         }
     }
 
+    // Original rounded 113pt cards restored, including the icon, checkbox,
+    // status text, purple selection ring, and selected-state glow.
+    private func optionCard(slot: DRTBundledPatchSlot, selected: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: symbol(for: slot))
+                    .font(.system(size: 21, weight: .bold))
+                    .foregroundStyle(tint(for: slot))
+                Spacer()
+                Image(systemName: selected ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(selected ? DRTPatchUX.violet : .gray)
+            }
+            Spacer(minLength: 0)
+            Text(titleFor(slot))
+                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+            Text(selected ? "SELECCIONADO"
+                 : (slot.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE"))
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(selected ? .green : DRTPatchUX.muted)
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, minHeight: 113, maxHeight: 113, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 17)
+                .fill(selected
+                      ? Color(red: 0.18, green: 0.10, blue: 0.29).opacity(0.95)
+                      : DRTPatchUX.card.opacity(0.91))
+        )
+        .overlay(RoundedRectangle(cornerRadius: 17)
+            .stroke(selected ? DRTPatchUX.violet :
+                    DRTPatchUX.violet.opacity(0.48),
+                    lineWidth: selected ? 2 : 1))
+        .shadow(color: selected ? DRTPatchUX.violet.opacity(0.58) : .clear,
+                radius: 12)
+    }
+
+    private func antennaCard(_ label: String, enabled: Bool,
+                             onTap: @escaping () -> Void) -> some View {
+        Button(action: onTap) {
+            HStack(spacing: 8) {
+                Image(systemName: enabled ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(enabled ? DRTPatchUX.violet : .gray)
+                Text(label)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 47)
+            .background(DRTPatchUX.card.opacity(0.92),
+                        in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12)
+                .stroke(enabled ? DRTPatchUX.violet :
+                        DRTPatchUX.violet.opacity(0.30),
+                        lineWidth: enabled ? 2 : 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+    }
+
+    private func symbol(for slot: DRTBundledPatchSlot) -> String {
+        slot.group == .hologram ? (slot == .cuadros ? "square.grid.2x2.fill" : "bolt.fill") : "scope"
+    }
+
+    private func tint(for slot: DRTBundledPatchSlot) -> Color {
+        switch slot.group {
+        case .hologram: return slot == .celeste ? DRTPatchUX.cyan : DRTPatchUX.violet
+        case .avatar: return Color(red: 1, green: 0.78, blue: 0.26)
+        case .sky: return DRTPatchUX.cyan
+        }
+    }
+
     private func titleFor(_ slot: DRTBundledPatchSlot) -> String {
         switch slot {
-        case .morado: return "MORADO"
-        case .celeste: return "CELESTE"
-        case .cuadros: return "CUADROS"
-        case .neblusa: return "NEBLUSA"
-        case .tocino: return "TOCINO"
-        case .pablo: return "PABLO"
+        case .morado: return "HOLOGRAMA MORADO"
+        case .celeste: return "HOLOGRAMA CELESTE"
+        case .cuadros: return "HOLOGRAMA CUADROS"
+        case .neblusa: return "HOLOGRAMA NEBLUSA"
+        case .tocino: return "HOLOGRAMA TOCINO"
+        case .pablo: return "HOLOGRAMA PABLO"
         case .head: return "HEAD"
         case .neck: return "NECK"
         case .chest: return "BODY"
