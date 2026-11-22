@@ -50,6 +50,8 @@ workflows:
           bash scripts/prepare_alok_static.sh "$CM_BUILD_DIR/ThreeOneOSFive"
           ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/Alok.obj"
+          test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
+          python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
           # Conservar únicamente la imagen de login y AppIcon.appiconset.
           find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' -exec rm -rf {} +
