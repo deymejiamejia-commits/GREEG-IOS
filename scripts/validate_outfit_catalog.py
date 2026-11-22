@@ -84,9 +84,9 @@ def main() -> None:
           "Permanecen los tintes de color planos")
     check("vm-alok-base" in swift and ".isHidden = true" in swift,
           "El OBJ original debe permanecer intacto y oculto tras las prendas")
-    check("Personaje 3D modular:" in screen
-          and "no son prendas originales de Free Fire" in screen,
-          "La interfaz debe diferenciar mallas artísticas de ropa oficial")
+    check("Visor 3D modular:" in screen
+          and "su apariencia puede diferir de la ropa original" in screen,
+          "La interfaz debe explicar el límite de mapeo UV")
     check("view.allowsCameraControl = false" in screen
           and "view.isUserInteractionEnabled = false" in screen,
           "No se bloquearon los gestos del visor Alok")
