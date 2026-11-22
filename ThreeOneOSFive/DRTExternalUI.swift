@@ -450,45 +450,83 @@ private enum VMWardrobeAPI {
         request.timeoutInterval = 4
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
-        func failure(_ description: String, code: Int = -1) -> NSError {
-            NSError(domain: "VMWardrobeUIDGateway", code: code,
-                    userInfo: [NSLocalizedDescriptionKey: description])
+
+        func failure(_ details: String, routeMissing: Bool = false)
+            -> EndpointFailure {
+            EndpointFailure(detail: details, routeNotFound: routeMissing)
         }
+
+        // Leer la respuesta de error ANTES de rechazar un HTTP 404.
+        // Algunas APIs usan 404 para player_not_found, no para rutas muertas.
+        let parsed = (try? JSONSerialization.jsonObject(with: data))
+            as? [String: Any]
+        func errorDetails(_ object: [String: Any]?) -> String {
+            guard let object else { return "" }
+            let keys = ["error", "message", "solution", "detail", "type"]
+            return keys.compactMap { key -> String? in
+                let raw = object[key]
+                let value = (raw as? String)
+                    ?? (raw as? NSNumber)?.stringValue ?? ""
+                guard !value.isEmpty else { return nil }
+                let short = String(value.prefix(100))
+                    .replacingOccurrences(of: "\n", with: " ")
+                return key + "=" + short
+            }.joined(separator: "; ")
+        }
+
         guard let http = response as? HTTPURLResponse else {
             throw failure("sin estado HTTP")
         }
-        guard http.statusCode == 200 else {
-            throw failure("HTTP \(http.statusCode)", code: http.statusCode)
+        let info = errorDetails(parsed)
+        if http.statusCode != 200 {
+            let errorCode = ((parsed?["error"] as? String)
+                            ?? (parsed?["detail"] as? String) ?? "")
+                .lowercased()
+            // JSON player_not_found = ruta existente, cuenta no encontrada.
+            // HTML 404 o JSON genérico Not Found = ruta probablemente rota.
+            let missingRoute = http.statusCode == 404 && (
+                parsed == nil || errorCode == "not found"
+                || errorCode == "route_not_found"
+                || errorCode == "endpoint_not_found"
+            )
+            throw failure(
+                "HTTP \(http.statusCode)" +
+                (info.isEmpty ? "" : "; " + info),
+                routeMissing: missingRoute
+            )
         }
+
         guard !data.isEmpty, data.count < 3_000_000,
-              let json = try? JSONSerialization.jsonObject(with: data),
-              let root = json as? [String: Any] else {
+              let root = parsed else {
             throw failure("HTTP 200, JSON vacío o inválido")
         }
 
-        if let success = root["success"] as? Bool, !success {
-            throw failure("HTTP 200, success=false")
-        }
-        if let success = root["success"] as? String,
-           success.lowercased() == "false" {
-            throw failure("HTTP 200, success=false")
+        let successFalse = (root["success"] as? Bool) == false ||
+            (root["success"] as? String)?.lowercased() == "false"
+        let statusFailed = (root["status"] as? String)?.lowercased() == "error"
+        if successFalse || statusFailed {
+            throw failure("HTTP 200, success=false" +
+                          (info.isEmpty ? "" : "; " + info))
         }
         if let error = root["error"] as? String, !error.isEmpty {
-            throw failure("HTTP 200, error=" + String(error.prefix(90)))
+            throw failure("HTTP 200; " + (info.isEmpty ? "error=" + error : info))
         }
 
         let outer = (root["result"] as? [String: Any])
             ?? (root["data"] as? [String: Any]) ?? root
         let result = (outer["result"] as? [String: Any]) ?? outer
         let info = (result["basicInfo"] as? [String: Any])
+            ?? (result["basicinfo"] as? [String: Any])
             ?? (result["accountBasicInfo"] as? [String: Any]) ?? [:]
         let inventory = result["inventory"] as? [String: Any] ?? [:]
-        let profile = result["profileInfo"] as? [String: Any] ?? [:]
+        let profile = (result["profileInfo"] as? [String: Any])
+            ?? (result["profileinfo"] as? [String: Any]) ?? [:]
 
         // A valid accountId is mandatory. It prevents displaying the
         // clothing of an unrelated player if an upstream gateway misroutes.
-        let returned = info["accountId"] ?? info["account_id"]
-            ?? result["accountId"] ?? result["uid"]
+        let returned = info["accountId"] ?? info["accountid"]
+            ?? info["account_id"] ?? result["accountId"]
+            ?? result["accountid"] ?? result["uid"]
         let returnedUID = (returned as? String)
             ?? (returned as? NSNumber)?.stringValue ?? ""
         guard returnedUID == uid else {
