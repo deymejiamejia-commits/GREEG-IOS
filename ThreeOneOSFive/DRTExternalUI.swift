@@ -665,13 +665,13 @@ private enum VMStoreTheme {
 /// La imagen completa se escala proporcionalmente y NUNCA se recorta.
 /// Reuses the actual VM STORE VIP login artwork as a decorative backdrop.
 /// The baked-in key prompt starts around y=1138/1672; the crop stops
-/// above 62% of the artwork. The real key entry remains on the login screen.
+/// above 52% of the artwork, hiding the key label, field and button.
 private struct VMStoreMainBackdrop: View {
     var body: some View {
         GeometryReader { geo in
             let artWidth = min(max(geo.size.width, 1), 540.0)
             let artHeight = artWidth * (1672.0 / 941.0)
-            let cropHeight = min(artHeight * 0.61, max(geo.size.height * 0.47, 265))
+            let cropHeight = min(artHeight * 0.52, max(geo.size.height * 0.42, 250))
 
             ZStack(alignment: .top) {
                 Color.black
