@@ -59,26 +59,17 @@ private struct VMStoreLoginVisual: View {
                 .shadow(color: VMStoreTheme.purple, radius: 20)
                 .allowsHitTesting(false)
 
-                VStack(spacing: -10) {
-                    Text("VM")
-                        .font(.system(size: min(geo.size.width * 0.44, 180), weight: .black, design: .rounded))
-                        .italic()
-                    Text("STORE")
-                        .font(.system(size: min(geo.size.width * 0.215, 92), weight: .black, design: .rounded))
-                        .italic()
-                        .tracking(-2)
-                    Image(systemName: "diamond.fill")
-                        .font(.system(size: 30, weight: .black))
-                        .foregroundStyle(VMStoreTheme.purple)
-                        .shadow(color: .white, radius: 7)
-                        .padding(.top, 14)
-                }
-                .minimumScaleFactor(0.5)
-                .foregroundStyle(VMStoreTheme.goldGradient)
-                .shadow(color: Color(red: 0.85, green: 0.29, blue: 0.0), radius: 3, x: 3, y: 4)
-                .shadow(color: VMStoreTheme.purple, radius: 13)
-                .shadow(color: VMStoreTheme.purple, radius: 27)
-                .frame(maxWidth: .infinity)
+                Image("VMStoreHero")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: geo.size.width * 1.34)
+                    .mask(LinearGradient(
+                        colors: [.white, .white, .white.opacity(0.45)],
+                        startPoint: .top, endPoint: .bottom
+                    ))
+                    .shadow(color: VMStoreTheme.purple, radius: 22)
+                    .shadow(color: VMStoreTheme.purple.opacity(0.75), radius: 34)
                 .position(x: geo.size.width / 2, y: geo.size.height * 0.29)
             }
             .frame(width: geo.size.width, height: geo.size.height)
