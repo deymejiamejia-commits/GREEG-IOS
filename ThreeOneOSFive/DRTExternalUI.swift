@@ -886,10 +886,64 @@ private final class VMWardrobeLocalCatalog: ObservableObject {
 }
 
 
+private struct VMWardrobeRegionControls: View {
+    @Binding var selectedRegion: String
+    let canRetry: Bool
+    let isLoading: Bool
+    let retry: () -> Void
+
+    private let supported = [
+        "AUTO", "LAT", "SAC", "BR", "US",
+        "NA", "IND", "SG", "BD", "ID", "EU", "VN"
+    ]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Menu {
+                ForEach(supported, id: \.self) { code in
+                    Button(code == "AUTO" ? "Detección automática" : code) {
+                        selectedRegion = code
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "globe.americas.fill")
+                    Text(selectedRegion == "AUTO" ? "REGIÓN AUTO" :
+                         "REGIÓN " + selectedRegion)
+                    Image(systemName: "chevron.down")
+                }
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(VMStoreTheme.gold)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 9)
+                .background(Color.white.opacity(0.07),
+                            in: RoundedRectangle(cornerRadius: 8))
+            }
+            Spacer(minLength: 0)
+            Button(action: retry) {
+                Label("REINTENTAR", systemImage: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 9)
+                    .background(VMStoreTheme.purple.opacity(0.28),
+                                in: RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canRetry || isLoading)
+            .opacity(canRetry && !isLoading ? 1 : 0.5)
+        }
+        .accessibilityIdentifier("vmstore.uid.region-and-retry")
+    }
+}
+
 private struct VMWardrobePanel: View {
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
     @StateObject private var localCatalog = VMWardrobeLocalCatalog()
     @State private var uid = ""
+    @State private var regionChoice = "AUTO"
+    @State private var providerDetails: String?
+    @State private var showProviderDetails = false
     @State private var snapshot: VMWardrobeSnapshot?
     @State private var outfit: UIImage?
     @State private var loading = false
@@ -933,6 +987,8 @@ private struct VMWardrobePanel: View {
                         if snapshot?.uid != clean {
                             restoreCache(for: clean)
                             statusMessage = nil
+                            providerDetails = nil
+                            showProviderDetails = false
                         }
                     }
                 if loading { ProgressView().tint(VMStoreTheme.gold) }
@@ -976,12 +1032,37 @@ private struct VMWardrobePanel: View {
             .opacity(validUID && !loading ? 1 : 0.55)
             .accessibilityIdentifier("vmstore.uid.submit")
 
+            VMWardrobeRegionControls(
+                selectedRegion: $regionChoice,
+                canRetry: validUID,
+                isLoading: loading,
+                retry: {
+                    uidFocused = false
+                    Task { await refresh(force: true) }
+                }
+            )
+
             if let statusMessage, !statusMessage.isEmpty {
                 Text(statusMessage)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
+            }
+            if let providerDetails, !providerDetails.isEmpty {
+                DisclosureGroup(
+                    "VER DETALLES DE LOS SERVICIOS",
+                    isExpanded: $showProviderDetails
+                ) {
+                    Text(providerDetails)
+                        .font(.system(size: 9, weight: .regular,
+                                      design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.76))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.system(size: 10, weight: .semibold))
+                .tint(VMStoreTheme.gold)
             }
             if let profile = snapshot, profile.uid == uid,
                !profile.clothes.isEmpty {
@@ -1032,10 +1113,15 @@ private struct VMWardrobePanel: View {
         defer { if requestedUID == query { loading = false } }
         do {
             let response = try await VMWardrobeAPI.load(
-                uid: query, preferredRegion: snapshot?.region, forceRefresh: force)
+                uid: query,
+                preferredRegion: regionChoice == "AUTO"
+                    ? snapshot?.region : regionChoice,
+                forceRefresh: force)
             guard uid == query else { return }
 
             let result = response.snapshot
+            providerDetails = nil
+            showProviderDetails = false
             if result.clothes.isEmpty,
                let saved = VMWardrobeCache.load(uid: query),
                !saved.clothes.isEmpty {
@@ -1066,7 +1152,10 @@ private struct VMWardrobePanel: View {
         } catch {
             guard uid == query else { return }
             restoreCache(for: query)
-            let message = (error as? VMWardrobeAPI.LookupError)?.errorDescription
+            let lookupError = error as? VMWardrobeAPI.LookupError
+            providerDetails = lookupError?.technicalDetails
+            showProviderDetails = false
+            let message = lookupError?.errorDescription
                 ?? "No se pudo conectar con el servidor de perfiles."
             statusMessage = (snapshot?.clothes.isEmpty == false)
                 ? "Consulta fallida. Conservamos las prendas previamente verificadas. " + message
