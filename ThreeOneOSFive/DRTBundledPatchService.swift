@@ -781,57 +781,7 @@ struct DRTSelectionWorkflow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
-            // Previsualizaciones reales: antes se referenciaban imágenes
-            // VMStoreFondo1...7 que no existen en Assets.xcassets.
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("FONDOS DISPONIBLES")
-                        .font(.system(size: 12, weight: .heavy))
-                        .foregroundStyle(.white)
-                    Spacer()
-                    Button {
-                        backgroundSelection = "auto"
-                        automaticBackgroundIndex = 1
-                    } label: {
-                        Label("AUTO 10 S", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.yellow)
-                    }
-                    .buttonStyle(.plain)
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 11) {
-                        ForEach(1...3, id: \.self) { index in
-                            Button {
-                                backgroundSelection = String(index)
-                            } label: {
-                                VStack(spacing: 6) {
-                                    Image(backgroundName(for: index))
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 133, height: 90)
-                                        .background(.black)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    Text(backgroundTitle(for: index))
-                                        .font(.system(size: 10, weight: .heavy))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(1)
-                                }
-                                .frame(width: 139)
-                                .padding(6)
-                                .background(.black.opacity(0.78),
-                                            in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14)
-                                    .stroke(currentBackground == index
-                                            ? Color.yellow : Color.purple.opacity(0.6),
-                                            lineWidth: currentBackground == index ? 2.5 : 1))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            .accessibilityIdentifier("vmexternal.background.preview")
+
 
             selectionSection(
                 index: "01", title: "HOLOGRAMAS", subtitle: "Selecciona un holograma",
@@ -924,6 +874,58 @@ struct DRTSelectionWorkflow: View {
             .disabled(busy)
             .opacity(busy ? 0.45 : 1.0)
             .accessibilityIdentifier("drt.deactivate.all")
+
+            // Previsualizaciones reales: antes se referenciaban imágenes
+            // VMStoreFondo1...7 que no existen en Assets.xcassets.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("FONDOS DISPONIBLES")
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button {
+                        backgroundSelection = "auto"
+                        automaticBackgroundIndex = 1
+                    } label: {
+                        Label("AUTO 10 S", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.yellow)
+                    }
+                    .buttonStyle(.plain)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 11) {
+                        ForEach(1...3, id: \.self) { index in
+                            Button {
+                                backgroundSelection = String(index)
+                            } label: {
+                                VStack(spacing: 6) {
+                                    Image(backgroundName(for: index))
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 133, height: 90)
+                                        .background(.black)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    Text(backgroundTitle(for: index))
+                                        .font(.system(size: 10, weight: .heavy))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                }
+                                .frame(width: 139)
+                                .padding(6)
+                                .background(.black.opacity(0.78),
+                                            in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14)
+                                    .stroke(currentBackground == index
+                                            ? Color.yellow : Color.purple.opacity(0.6),
+                                            lineWidth: currentBackground == index ? 2.5 : 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .accessibilityIdentifier("vmexternal.background.preview")
 
             Text("Las tres opciones se preparan juntas. Si alguna falla, se intenta recuperar la selección anterior.")
                 .font(.system(size: 11))
