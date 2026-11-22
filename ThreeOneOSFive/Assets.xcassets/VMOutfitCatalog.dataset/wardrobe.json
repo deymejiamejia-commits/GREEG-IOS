@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "items": {},
+  "defaults": {
+    "head": {
+      "slot": "head",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null
+    },
+    "mask": {
+      "slot": "mask",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null
+    },
+    "top": {
+      "slot": "top",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null
+    },
+    "pants": {
+      "slot": "pants",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null
+    },
+    "shoes": {
+      "slot": "shoes",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null
+    },
+    "facepaint": {
+      "slot": "facepaint",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null
+    },
+    "accessory": {
+      "slot": "accessory",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null
+    },
+    "backpack": {
+      "slot": "backpack",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null
+    }
+  }
+}
