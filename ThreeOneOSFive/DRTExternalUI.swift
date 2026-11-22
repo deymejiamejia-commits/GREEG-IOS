@@ -325,9 +325,109 @@ private enum VMWardrobeAPI {
 /// El atuendo completo se muestra si la API entrega el render auténtico.
 /// El modelo SceneKit sigue visible cuando no existe imagen del outfit.
 /// Ninguna imagen plana se presenta como vestimenta 3D giratoria.
+
+/**
+ Catálogo descargable de prendas Free Fire (metadatos, NO mallas 3D).
+ El TSV se descarga una sola vez y se conserva en Application Support.
+ Ningún archivo del juego ni clave privada se modifica o consulta.
+ Los nombres/tipos proceden de un archivo comunitario de terceros.
+ */
+private struct VMWardrobeCatalogEntry {
+    let name: String
+    let type: String
+    let rarity: String
+}
+
+@MainActor
+private final class VMWardrobeLocalCatalog: ObservableObject {
+    @Published private(set) var entries: [String: VMWardrobeCatalogEntry] = [:]
+    @Published private(set) var status = "Catálogo sin descargar"
+    private var attempted = false
+
+    private static let source = URL(string:
+        "https://raw.githubusercontent.com/Duenss/clothers/main/ROPA/TXT/_TODOS.txt")!
+
+    private static var storedFile: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("VMWardrobe", isDirectory: true)
+            .appendingPathComponent("ropa.tsv")
+    }
+
+    init() {
+        if let file = Self.storedFile,
+           let data = try? Data(contentsOf: file),
+           let text = String(data: data, encoding: .utf8) {
+            let parsed = Self.parse(text)
+            if parsed.count > 5_000 {
+                entries = parsed
+                status = "Catálogo guardado: \(parsed.count) prendas"
+            }
+        }
+    }
+
+    func loadIfNeeded() async {
+        guard !attempted, entries.isEmpty else { return }
+        attempted = true
+        status = "Descargando catálogo de prendas…"
+
+        var request = URLRequest(url: Self.source, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.timeoutInterval = 25
+        request.setValue("text/plain", forHTTPHeaderField: "Accept")
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  http.statusCode == 200,
+                  data.count > 100_000, data.count < 6_000_000,
+                  let text = String(data: data, encoding: .utf8) else {
+                status = "No se pudo descargar el catálogo; los IDs siguen disponibles"
+                return
+            }
+            let parsed = Self.parse(text)
+            guard parsed.count > 5_000 else {
+                status = "El catálogo descargado no tiene el formato esperado"
+                return
+            }
+            entries = parsed
+            status = "Catálogo guardado: \(parsed.count) prendas"
+            if let file = Self.storedFile {
+                try? FileManager.default.createDirectory(
+                    at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? data.write(to: file, options: .atomic)
+            }
+        } catch {
+            status = "Sin catálogo local: se muestran los IDs del jugador"
+        }
+    }
+
+    private static func parse(_ text: String) -> [String: VMWardrobeCatalogEntry] {
+        var parsed: [String: VMWardrobeCatalogEntry] = [:]
+        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            let cells = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard cells.count >= 5 else { continue }
+            let id = String(cells[0]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard (5...15).contains(id.count), id.allSatisfy({ $0.isNumber }) else { continue }
+            let name = String(cells[2]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let type = String(cells[3]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let rarity = String(cells[4]).trimmingCharacters(in: .whitespacesAndNewlines)
+            parsed[id] = VMWardrobeCatalogEntry(name: name, type: type, rarity: rarity)
+        }
+        return parsed
+    }
+
+    static func iconURL(for id: String) -> URL? {
+        guard (5...15).contains(id.count), id.allSatisfy({ $0.isNumber }) else {
+            return nil
+        }
+        return URL(string:
+            "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/" + id + ".png")
+    }
+}
+
 private struct VMWardrobePanel<OriginalModel: View>: View {
     let originalModel: OriginalModel
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
+    @StateObject private var localCatalog = VMWardrobeLocalCatalog()
     @State private var uid = ""
     @State private var snapshot: VMWardrobeSnapshot?
     @State private var outfit: UIImage?
@@ -471,11 +571,14 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                     Text("PRENDAS EQUIPADAS · \(snapshot.clothes.count) IDs")
                         .font(.caption.bold())
                         .foregroundStyle(VMStoreTheme.gold)
+                    Text(localCatalog.status)
+                        .font(.caption2)
+                        .foregroundColor(.white.opacity(0.72))
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 9) {
                             ForEach(Array(snapshot.clothes.enumerated()), id: \.offset) { _, id in
                                 VStack(spacing: 4) {
-                                    AsyncImage(url: VMWardrobeAPI.itemURL(for: id)) { phase in
+                                    AsyncImage(url: VMWardrobeLocalCatalog.iconURL(for: id) ?? VMWardrobeAPI.itemURL(for: id)) { phase in
                                         if let image = phase.image {
                                             image.resizable().scaledToFit()
                                         } else {
@@ -489,8 +592,19 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                                         .foregroundColor(.white)
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.6)
+                                    if let item = localCatalog.entries[id] {
+                                        Text(item.name)
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundColor(.white)
+                                            .multilineTextAlignment(.center)
+                                            .lineLimit(2)
+                                        Text(item.type)
+                                            .font(.system(size: 9))
+                                            .foregroundColor(VMStoreTheme.goldLight)
+                                            .lineLimit(1)
+                                    }
                                 }
-                                .frame(width: 88)
+                                .frame(width: 120)
                                 .padding(6)
                                 .background(.black, in: RoundedRectangle(cornerRadius: 9))
                             }
@@ -520,6 +634,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
         .task {
             if uid.isEmpty { uid = savedUID }
             if validUID { restoreCache(for: uid) }
+            await localCatalog.loadIfNeeded()
         }
         .task(id: uid) {
             guard validUID else { return }
