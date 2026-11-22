@@ -58,7 +58,7 @@ def main() -> None:
     swift = (folder / "VMOutfit3DSystem.swift").read_text(encoding="utf-8")
     # Capturar decimales inválidos Swift como -.55, .25 y * .30
     # ANTES de ejecutar el costoso xcodebuild.
-    invalid_floats = re.findall(r"(?<![\\w.])\\.\\d+", swift)
+    invalid_floats = re.findall(r"(?<![\w.])\.\d+", swift)
     require(not invalid_floats,
             "Literales Swift sin cero inicial: " +
             ", ".join(invalid_floats[:12]))
