@@ -636,6 +636,13 @@ struct DRTSelectionWorkflow: View {
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
+    @AppStorage("vmstore.background.selection") private var backgroundSelection = "auto"
+    @State private var automaticBackgroundIndex = 1
+    @State private var showBackgroundChooser = false
+
+    private var currentBackground: Int {
+        backgroundSelection == "auto" ? automaticBackgroundIndex : (Int(backgroundSelection) ?? 1)
+    }
 
     private let holograms: [DRTBundledPatchSlot] = [
         .morado, .celeste, .cuadros, .neblusa, .tocino, .pablo
@@ -679,6 +686,23 @@ struct DRTSelectionWorkflow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
+            HStack {
+                Spacer()
+                Button {
+                    showBackgroundChooser = true
+                } label: {
+                    Label(backgroundSelection == "auto" ? "FONDOS · AUTO 10 S" : "CAMBIAR FONDO",
+                          systemImage: "photo.on.rectangle.angled")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color(red: 1, green: 0.80, blue: 0.37))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(.black.opacity(0.50), in: Capsule())
+                        .overlay(Capsule().stroke(.purple.opacity(0.65), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("vmstore.backgrounds")
+            }
 
             selectionSection(
                 index: "01", title: "HOLOGRAMAS", subtitle: "Selecciona un holograma",
@@ -784,7 +808,32 @@ struct DRTSelectionWorkflow: View {
         .padding(.horizontal, 16)
         .padding(.top, 25)
         .padding(.bottom, 22)
-        .background(DRTPatchUX.background)
+        .background { VMStoreBackdrop(index: currentBackground) }
+        .task(id: backgroundSelection) {
+            guard backgroundSelection == "auto" else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: 10_000_000_000) }
+                catch { return }
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.65)) {
+                    automaticBackgroundIndex = (automaticBackgroundIndex % 7) + 1
+                }
+            }
+        }
+        .confirmationDialog("FONDOS VM STORE", isPresented: $showBackgroundChooser,
+                            titleVisibility: .visible) {
+            Button("AUTOMÁTICO · CAMBIAR CADA 10 SEGUNDOS") {
+                backgroundSelection = "auto"
+            }
+            ForEach(1...7, id: \.self) { index in
+                Button("FONDO \(index)") {
+                    backgroundSelection = String(index)
+                }
+            }
+            Button("CANCELAR", role: .cancel) {}
+        } message: {
+            Text("Selecciona uno para dejarlo fijo, o automático para rotarlos.")
+        }
         .alert("RESULTADO", isPresented: Binding(
             get: { feedback != nil },
             set: { if !$0 { feedback = nil } }
@@ -1079,6 +1128,34 @@ struct DRTSelectionWorkflow: View {
                     feedback = error.localizedDescription
                 }
             }
+        }
+    }
+}
+
+
+/// Alterna los siete fondos de VM STORE sin modificar los recursos del juego.
+private struct VMStoreBackdrop: View {
+    let index: Int
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black
+                if UIImage(named: "VMStoreFondo\(index)") != nil {
+                    Image("VMStoreFondo\(index)")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                        .transition(.opacity)
+                } else {
+                    LinearGradient(colors: [Color(red: 0.11, green: 0.05, blue: 0.21),
+                                            Color.black],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+                Color.black.opacity(0.62)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
         }
     }
 }
