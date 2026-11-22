@@ -9,6 +9,63 @@ import CoreVideo
 import UniformTypeIdentifiers
 
 
+
+// Efecto visual breve, únicamente tras una activación confirmada.
+// No toca los archivos del juego ni altera las operaciones existentes.
+private struct VMActivationLightning: View {
+    let trigger: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var travel: CGFloat = 0
+    @State private var intensity: Double = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let bolt = Path { p in
+                p.move(to: CGPoint(x: 0, y: h * 0.52))
+                p.addLine(to: CGPoint(x: w * 0.13, y: h * 0.36))
+                p.addLine(to: CGPoint(x: w * 0.26, y: h * 0.66))
+                p.addLine(to: CGPoint(x: w * 0.43, y: h * 0.35))
+                p.addLine(to: CGPoint(x: w * 0.56, y: h * 0.61))
+                p.addLine(to: CGPoint(x: w * 0.73, y: h * 0.31))
+                p.addLine(to: CGPoint(x: w * 0.87, y: h * 0.59))
+                p.addLine(to: CGPoint(x: w, y: h * 0.45))
+            }
+            ZStack {
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(Color(red: 1, green: 0.75, blue: 0.1), lineWidth: 2.5)
+                    .shadow(color: Color.purple, radius: 12)
+                if !reduceMotion {
+                    bolt.trim(from: 0, to: travel)
+                        .stroke(Color.purple, style: StrokeStyle(lineWidth: 12, lineCap: .round, lineJoin: .round))
+                        .blur(radius: 6)
+                    bolt.trim(from: 0, to: travel)
+                        .stroke(Color(red: 1, green: 0.81, blue: 0.22),
+                                style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                        .shadow(color: .purple, radius: 5)
+                    bolt.trim(from: 0, to: travel)
+                        .stroke(.white, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+                }
+            }
+            .opacity(intensity)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: trigger) { value in
+            guard value > 0 else { return }
+            travel = 0
+            intensity = 1
+            if !reduceMotion {
+                withAnimation(.easeOut(duration: 0.55)) { travel = 1 }
+            }
+            withAnimation(.easeOut(duration: reduceMotion ? 0.2 : 1.05)) {
+                intensity = 0
+            }
+        }
+    }
+}
+
 private enum VMStoreTheme {
     static let gold = Color(red: 1.0, green: 0.75, blue: 0.11)
     static let goldLight = Color(red: 1.0, green: 0.98, blue: 0.62)
@@ -919,6 +976,8 @@ private struct DRTExternalPanel: View {
     @State private var characterDragStartFrame = 0
     @State private var activeHologram: DRTHologramChoice?
     @State private var weaponIndex = 0
+    @State private var activationBoltName = ""
+    @State private var activationBoltCount = 0
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
@@ -1434,6 +1493,7 @@ private struct DRTExternalPanel: View {
             .shadow(color: (active ? Color.green : lucioViolet).opacity(0.88), radius: 12)
         }
         .buttonStyle(.plain)
+        .overlay { VMActivationLightning(trigger: activationBoltName == target.rawValue ? activationBoltCount : 0) }
         .disabled(patchBusy)
         .accessibilityValue(active ? "Activado" : "Desactivado")
     }
@@ -1499,6 +1559,7 @@ private struct DRTExternalPanel: View {
                         .overlay(Capsule().stroke(lucioViolet.opacity(0.75), lineWidth: 1.3))
                 }
                 .buttonStyle(.plain)
+                .overlay { VMActivationLightning(trigger: activationBoltName == choice.rawValue ? activationBoltCount : 0) }
                 .disabled(patchBusy)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 15)
@@ -1605,6 +1666,7 @@ private struct DRTExternalPanel: View {
             .shadow(color: lucioViolet.opacity(0.96), radius: 15)
         }
         .buttonStyle(.plain)
+        .overlay { VMActivationLightning(trigger: activationBoltName == choice.rawValue ? activationBoltCount : 0) }
         .disabled(patchBusy)
         .accessibilityValue(selected ? "Activado. Toca para desactivar" : "Desactivado. Toca para activar")
     }
@@ -1725,6 +1787,10 @@ private struct DRTExternalPanel: View {
                 await MainActor.run {
                     refreshPatchSelections()
                     patchBusy = false
+                    if enabled {
+                        activationBoltName = title
+                        activationBoltCount += 1
+                    }
                     announcer.announce("\(title) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
@@ -1915,6 +1981,7 @@ private struct DRTExternalPanel: View {
             .shadow(color: Neon.red.opacity(active ? 0.95 : 0.69), radius: active ? 19 : 12)
         }
         .buttonStyle(.plain)
+        .overlay { VMActivationLightning(trigger: activationBoltName == target.rawValue ? activationBoltCount : 0) }
         .disabled(patchBusy)
         .opacity(patchBusy ? 0.72 : 1)
         .accessibilityLabel(target.rawValue)
@@ -1955,6 +2022,7 @@ private struct DRTExternalPanel: View {
             .shadow(color: (active ? Neon.gold : Neon.red).opacity(0.44), radius: 8)
         }
         .buttonStyle(.plain)
+        .overlay { VMActivationLightning(trigger: activationBoltName == target.rawValue ? activationBoltCount : 0) }
         .disabled(patchBusy)
         .opacity(patchBusy ? 0.72 : 1)
         .accessibilityLabel(target.spokenName)
@@ -2006,6 +2074,10 @@ private struct DRTExternalPanel: View {
                     }
                     patchBusy = false
                     patchDiagnostic = nil
+                    if enabled {
+                        activationBoltName = target.rawValue
+                        activationBoltCount += 1
+                    }
                     announcer.announce("\(target.spokenName) \(enabled ? target.activationWord : target.deactivationWord)")
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
@@ -2200,6 +2272,8 @@ private struct DRTHologramWeaponsSheet: View {
     @State private var activeHologram: DRTHologramChoice?
     @State private var isWorking = false
     @State private var patchError: String?
+    @State private var activationBoltName = ""
+    @State private var activationBoltCount = 0
     private let violet = Color(red: 0.72, green: 0.14, blue: 1.0)
 
     var body: some View {
@@ -2368,6 +2442,7 @@ private struct DRTHologramWeaponsSheet: View {
             .shadow(color: violet.opacity(selected ? 0.82 : 0.42), radius: selected ? 22 : 14)
         }
         .buttonStyle(.plain)
+        .overlay { VMActivationLightning(trigger: activationBoltName == choice.rawValue ? activationBoltCount : 0) }
         .disabled(isWorking)
         .opacity(isWorking ? 0.74 : 1)
         .accessibilityLabel(choice.rawValue)
@@ -2394,6 +2469,10 @@ private struct DRTHologramWeaponsSheet: View {
                             : nil
                     }
                     isWorking = false
+                    if enabled {
+                        activationBoltName = spokenName
+                        activationBoltCount += 1
+                    }
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     announcer.announce("\(spokenName) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
                 }
