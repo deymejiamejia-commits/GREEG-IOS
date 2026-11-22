@@ -284,6 +284,8 @@ private struct VMOutfitAsset: Decodable {
     let baseNode: String?       // Parte base que se oculta solo al cargar otra malla
     let texture: String?        // Assets.xcassets o AlokModel/Outfits/imagen.png
     let material: String?       // Nombre opcional del SCNMaterial a reemplazar
+    let procedural: Bool?       // true: geometría 3D original generada en la app
+    let style: Int?             // índice de paleta/formato 0...5
 }
 
 private struct VMOutfitManifest: Decodable {
@@ -310,20 +312,59 @@ private enum VMOutfitLocalCatalog {
         return manifest
     }()
 
+    private static func inferredSlot(for id: String) -> VMClothingSlot? {
+        // PATRONES OBSERVADOS en catálogos públicos de ítems Free Fire.
+        // No son una especificación oficial y pueden cambiar entre versiones.
+        // Los IDs exactos del JSON tienen siempre prioridad.
+        switch String(id.prefix(3)) {
+        case "203": return .top
+        case "204": return .pants
+        case "205": return .shoes
+        case "904": return .backpack
+        case "214": return .facepaint
+        case "211":
+            // El prefijo 211 corresponde tanto a cabeza como a máscara.
+            // Sin metadatos, elegir una categoría SOLO PARA EL PREVIEW.
+            let last = Int(id.suffix(1)) ?? 0
+            return last.isMultiple(of: 2) ? .head : .mask
+        default: return nil
+        }
+    }
+
+    private static func generated(slot: VMClothingSlot, id: String) -> VMOutfitAsset {
+        // Hash de FNV-1a estable entre ejecuciones, a diferencia de hashValue.
+        var hash: UInt32 = 2_166_136_261
+        for byte in (slot.rawValue + ":" + id).utf8 {
+            hash = (hash ^ UInt32(byte)) &* 16_777_619
+        }
+        return VMOutfitAsset(
+            slot: slot, name: "Previsualización 3D aproximada",
+            scene: nil, node: nil, baseNode: nil,
+            texture: nil, material: nil, procedural: true,
+            style: Int(hash % 6)
+        )
+    }
+
     static func outfit(for slot: VMClothingSlot, ids: [String],
                        explicit: [String: String]) -> VMOutfitAsset? {
+        // No inventar ropa si el proveedor no ha devuelto ningún ID.
         if let id = explicit[slot.rawValue] {
-            if let found = current.items[id], found.slot == slot {
-                return found
+            if let known = current.items[id], known.slot == slot {
+                return known
             }
-            return current.defaults[slot.rawValue]
+            return generated(slot: slot, id: id)
         }
+        // Primero IDs identificados exactamente y con tipo verificado.
         for id in ids {
-            if let found = current.items[id], found.slot == slot {
-                return found
+            if let known = current.items[id], known.slot == slot {
+                return known
             }
         }
-        return current.defaults[slot.rawValue]
+        // Categoría por prefijo: solo preview estilizado, jamás réplica exacta.
+        for id in ids where inferredSlot(for: id) == slot {
+            return generated(slot: slot, id: id)
+        }
+        return nil
     }
 
     static func sceneURL(named file: String) -> URL? {
@@ -415,6 +456,10 @@ enum VMOutfitSceneRenderer {
         }
         coordinator.previouslyHidden.removeAll()
 
+        for child in Array(turntable.childNodes)
+            where child.name?.hasPrefix("vm-outfit-slot-") == true {
+            child.removeFromParentNode()
+        }
         for child in Array(character.childNodes)
             where child.name?.hasPrefix("vm-outfit-slot-") == true {
             child.removeFromParentNode()
@@ -441,7 +486,16 @@ enum VMOutfitSceneRenderer {
 
             var applied = false
             var selectedNode: SCNNode?
-            if let nodeName = asset.node,
+            if asset.procedural == true {
+                // La malla 3D es nueva y visible, pero NO es una réplica
+                // de la prenda real del juego: es una vista estilizada.
+                let garment = VMStylizedGarmentFactory.create(
+                    slot: slot, style: asset.style ?? 0,
+                    character: character, turntable: turntable)
+                turntable.addChildNode(garment)
+                selectedNode = garment
+                applied = true
+            } else if let nodeName = asset.node,
                let node = character.childNode(withName: nodeName,
                                                recursively: true) {
                 remember(node, coordinator: coordinator)
@@ -537,5 +591,272 @@ enum VMOutfitSceneRenderer {
             replaceGeometry(on: node)
         }
         return wasChanged
+    }
+}
+
+
+// MARK: - 5. Mallas de prendas 3D generadas localmente (sin assets externos)
+
+/// Modelos 3D originales y estilizados. No son los modelos 3D de Garena.
+/// Se ubican con las dimensiones REALES del OBJ importado y se agregan al
+/// mismo turntable que Alok, para conservar cámara, pivot, rig y giro de 360°.
+private enum VMStylizedGarmentFactory {
+    private struct BodyBounds {
+        var minX: Float = -.55
+        var minY: Float = -1.5
+        var minZ: Float = -.30
+        var maxX: Float = .55
+        var maxY: Float = 1.5
+        var maxZ: Float = .30
+
+        var height: Float { max(1.4, maxY - minY) }
+        var centerX: Float { (minX + maxX) * 0.5 }
+        var centerZ: Float { (minZ + maxZ) * 0.5 }
+    }
+
+    private static func bounds(for character: SCNNode,
+                               in turntable: SCNNode) -> BodyBounds {
+        var result = BodyBounds()
+        var anyGeometry = false
+        character.enumerateChildNodes { node, _ in
+            guard node.geometry != nil else { return }
+            let box = node.boundingBox
+            for x in [box.min.x, box.max.x] {
+                for y in [box.min.y, box.max.y] {
+                    for z in [box.min.z, box.max.z] {
+                        let point = node.convertPosition(SCNVector3(x, y, z),
+                                                         to: turntable)
+                        guard point.x.isFinite, point.y.isFinite,
+                              point.z.isFinite else { continue }
+                        if !anyGeometry {
+                            result = BodyBounds(
+                                minX: point.x, minY: point.y, minZ: point.z,
+                                maxX: point.x, maxY: point.y, maxZ: point.z)
+                            anyGeometry = true
+                        } else {
+                            result.minX = min(result.minX, point.x)
+                            result.minY = min(result.minY, point.y)
+                            result.minZ = min(result.minZ, point.z)
+                            result.maxX = max(result.maxX, point.x)
+                            result.maxY = max(result.maxY, point.y)
+                            result.maxZ = max(result.maxZ, point.z)
+                        }
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    private static func palette(_ style: Int) -> (UIColor, UIColor, UIColor) {
+        switch ((style % 6) + 6) % 6 {
+        case 0: return (UIColor(red: .06, green: .78, blue: .98, alpha: 1),
+                        UIColor(red: .04, green: .12, blue: .25, alpha: 1),
+                        UIColor(red: .98, green: .87, blue: .25, alpha: 1))
+        case 1: return (UIColor(red: .97, green: .15, blue: .26, alpha: 1),
+                        UIColor(red: .19, green: .07, blue: .15, alpha: 1),
+                        UIColor(red: 1, green: .68, blue: .12, alpha: 1))
+        case 2: return (UIColor(red: .67, green: .16, blue: 1, alpha: 1),
+                        UIColor(red: .10, green: .04, blue: .25, alpha: 1),
+                        UIColor(red: .99, green: .35, blue: .91, alpha: 1))
+        case 3: return (UIColor(red: .32, green: .96, blue: .30, alpha: 1),
+                        UIColor(red: .03, green: .23, blue: .16, alpha: 1),
+                        UIColor(red: .93, green: 1, blue: .31, alpha: 1))
+        case 4: return (UIColor(red: .16, green: .37, blue: 1, alpha: 1),
+                        UIColor(red: .05, green: .08, blue: .23, alpha: 1),
+                        UIColor(red: .79, green: .93, blue: 1, alpha: 1))
+        default: return (UIColor(red: 1, green: .42, blue: .04, alpha: 1),
+                        UIColor(red: .27, green: .09, blue: .05, alpha: 1),
+                        UIColor(red: .08, green: .98, blue: .91, alpha: 1))
+        }
+    }
+
+    private static func material(_ color: UIColor,
+                                 emissive: Bool = false) -> SCNMaterial {
+        let result = SCNMaterial()
+        result.lightingModel = .physicallyBased
+        result.diffuse.contents = color
+        result.metalness.contents = emissive ? 0.68 : 0.32
+        result.roughness.contents = emissive ? 0.22 : 0.48
+        if emissive { result.emission.contents = color.withAlphaComponent(0.50) }
+        result.isDoubleSided = true
+        return result
+    }
+
+    private static func cube(_ parent: SCNNode, _ name: String,
+                             at position: SCNVector3,
+                             width: Float, height: Float, length: Float,
+                             material: SCNMaterial,
+                             corner: Float = 0.03) {
+        let shape = SCNBox(
+            width: CGFloat(max(.025, width)),
+            height: CGFloat(max(.025, height)),
+            length: CGFloat(max(.025, length)),
+            chamferRadius: CGFloat(max(0, min(corner, min(width, min(height, length)) * 0.30))))
+        shape.firstMaterial = material
+        let node = SCNNode(geometry: shape)
+        node.name = name
+        node.position = position
+        parent.addChildNode(node)
+    }
+
+    private static func capsule(_ parent: SCNNode, _ name: String,
+                                at position: SCNVector3,
+                                radius: Float, height: Float,
+                                material: SCNMaterial) {
+        let shape = SCNCapsule(capRadius: CGFloat(radius),
+                               height: CGFloat(max(height, radius * 2.05)))
+        shape.firstMaterial = material
+        let node = SCNNode(geometry: shape)
+        node.name = name
+        node.position = position
+        parent.addChildNode(node)
+    }
+
+    private static func sphere(_ parent: SCNNode, _ name: String,
+                               at position: SCNVector3,
+                               radius: Float, scale: SCNVector3,
+                               material: SCNMaterial) {
+        let shape = SCNSphere(radius: CGFloat(radius))
+        shape.segmentCount = 24
+        shape.firstMaterial = material
+        let node = SCNNode(geometry: shape)
+        node.name = name
+        node.position = position
+        node.scale = scale
+        parent.addChildNode(node)
+    }
+
+    static func create(slot: VMClothingSlot, style: Int,
+                       character: SCNNode, turntable: SCNNode) -> SCNNode {
+        let b = bounds(for: character, in: turntable)
+        let h = b.height
+        let x = b.centerX
+        let front = b.centerZ + h * .14
+        let back = b.centerZ - h * .19
+        let a = palette(style)
+        let primary = material(a.0)
+        let dark = material(a.1)
+        let trim = material(a.2, emissive: true)
+        let group = SCNNode()
+        group.name = "vm-outfit-slot-" + slot.rawValue
+        let offset = Float(style % 3) * h * .012
+
+        switch slot {
+        case .head:
+            sphere(group, "casco-cabello-3d", at: SCNVector3(x, b.maxY - h * .070,
+                b.centerZ), radius: h * .105,
+                scale: SCNVector3(1.23, .70, 1.08), material: primary)
+            cube(group, "visera-3d", at: SCNVector3(x, b.maxY - h * .097,
+                front + h * .015), width: h * .24,
+                height: h * .025, length: h * .085, material: dark)
+            cube(group, "franja-casco-3d", at: SCNVector3(x, b.maxY - h * .045,
+                front - h * .075), width: h * .20,
+                height: h * .028, length: h * .028, material: trim)
+        case .mask:
+            cube(group, "mascara-3d", at: SCNVector3(x, b.maxY - h * .151,
+                front + h * .035), width: h * .21, height: h * .089,
+                length: h * .048, material: primary)
+            for i in -1...1 {
+                cube(group, "rejilla-mascara-\(i)", at: SCNVector3(
+                    x + Float(i) * h * .043, b.maxY - h * .158,
+                    front + h * .069), width: h * .017, height: h * .045,
+                    length: h * .013, material: dark)
+            }
+            cube(group, "borde-mascara-3d", at: SCNVector3(x,
+                b.maxY - h * .118, front + h * .068),
+                width: h * .19, height: h * .014,
+                length: h * .014, material: trim)
+        case .top:
+            cube(group, "chaqueta-torso-3d", at: SCNVector3(x,
+                b.maxY - h * .348, front - h * .056),
+                width: h * .325 + offset, height: h * .315,
+                length: h * .145, material: primary, corner: h * .043)
+            for sign: Float in [-1, 1] {
+                capsule(group, "manga-3d-\(sign)", at: SCNVector3(
+                    x + sign * h * .204, b.maxY - h * .345,
+                    front - h * .078), radius: h * .055,
+                    height: h * .245, material: dark)
+                cube(group, "hombrera-\(sign)", at: SCNVector3(
+                    x + sign * h * .185, b.maxY - h * .255,
+                    front - h * .04), width: h * .096,
+                    height: h * .055, length: h * .17, material: trim)
+            }
+            cube(group, "cremallera-3d", at: SCNVector3(x,
+                b.maxY - h * .346, front + h * .024),
+                width: h * .018, height: h * .266,
+                length: h * .014, material: trim)
+            cube(group, "cinturon-3d", at: SCNVector3(x,
+                b.maxY - h * .492, front - h * .045),
+                width: h * .332, height: h * .043,
+                length: h * .16, material: dark)
+        case .pants:
+            cube(group, "pretina-pantalon", at: SCNVector3(x,
+                b.maxY - h * .546, front - h * .075),
+                width: h * .278, height: h * .075,
+                length: h * .15, material: dark)
+            for sign: Float in [-1, 1] {
+                capsule(group, "pierna-pantalon-\(sign)", at: SCNVector3(
+                    x + sign * h * .078, b.maxY - h * .744,
+                    front - h * .065), radius: h * (.065 + offset / h * .20),
+                    height: h * .345, material: primary)
+                cube(group, "refuerzo-rodilla-\(sign)", at: SCNVector3(
+                    x + sign * h * .078, b.maxY - h * .770,
+                    front + h * .018), width: h * .127, height: h * .070,
+                    length: h * .047, material: trim)
+            }
+        case .shoes:
+            for sign: Float in [-1, 1] {
+                cube(group, "bota-3d-\(sign)", at: SCNVector3(
+                    x + sign * h * .081, b.minY + h * .047,
+                    front - h * .027),
+                    width: h * .147, height: h * .085,
+                    length: h * .244 + offset, material: primary,
+                    corner: h * .022)
+                cube(group, "suela-bota-\(sign)", at: SCNVector3(
+                    x + sign * h * .081, b.minY + h * .010,
+                    front - h * .004),
+                    width: h * .154, height: h * .030,
+                    length: h * .248 + offset, material: dark)
+                cube(group, "puntera-bota-\(sign)", at: SCNVector3(
+                    x + sign * h * .081, b.minY + h * .067,
+                    front + h * .075),
+                    width: h * .115, height: h * .018,
+                    length: h * .060, material: trim)
+            }
+        case .backpack:
+            cube(group, "mochila-rigida-3d", at: SCNVector3(x,
+                b.maxY - h * .362, back),
+                width: h * .285 + offset, height: h * .309,
+                length: h * .150, material: primary, corner: h * .049)
+            cube(group, "bolsillo-mochila", at: SCNVector3(x,
+                b.maxY - h * .403, back - h * .090),
+                width: h * .210, height: h * .125,
+                length: h * .045, material: dark)
+            for sign: Float in [-1, 1] {
+                cube(group, "tirante-mochila-\(sign)", at: SCNVector3(
+                    x + sign * h * .115, b.maxY - h * .344,
+                    back + h * .087), width: h * .043, height: h * .255,
+                    length: h * .036, material: trim)
+            }
+            cube(group, "logo-mochila-3d", at: SCNVector3(x,
+                b.maxY - h * .305, back - h * .097),
+                width: h * .097, height: h * .047,
+                length: h * .012, material: trim)
+        case .facepaint:
+            for sign: Float in [-1, 1] {
+                cube(group, "pintura-facial-\(sign)", at: SCNVector3(
+                    x + sign * h * .062, b.maxY - h * .167,
+                    front + h * .068),
+                    width: h * .044, height: h * .015,
+                    length: h * .016, material: trim)
+            }
+        case .accessory:
+            sphere(group, "accesorio-3d", at: SCNVector3(
+                x + h * .20, b.maxY - h * .24, front),
+                radius: h * .046,
+                scale: SCNVector3(1, 1.4, .6), material: trim)
+        }
+        return group
     }
 }
