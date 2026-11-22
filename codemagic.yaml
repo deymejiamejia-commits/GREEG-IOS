@@ -43,13 +43,11 @@ workflows:
           cd "$CM_BUILD_DIR"
           bash scripts/vm_store_optimize_resources.sh "$CM_BUILD_DIR/ThreeOneOSFive"
 
-      - name: Preparar Alok real y retirar imágenes antiguas
+      - name: Verificar catálogo y vestuario 3D generado por código
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
-          bash scripts/prepare_alok_static.sh "$CM_BUILD_DIR/ThreeOneOSFive"
           ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
-          test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/Alok.obj"
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
@@ -58,7 +56,7 @@ workflows:
           # Retirar videos/fotografías empaquetadas como datasets y los
           # antiguos datos del avatar sustituido. Mantener datos de patches.
           find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
-          echo "Pantalla: fondo negro, sin fotos ni cielos mod; Alok real: empaquetado"
+          echo "Pantalla: fondo negro, sin fotos ni cielos mod; personaje modular 3D: generado por código"
 
       - name: "2.5 - Aplicar parches de compatibilidad iOS 17/18/27"
         script: |
