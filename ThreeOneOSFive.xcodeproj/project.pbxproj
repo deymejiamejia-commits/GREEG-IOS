@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		DRT93002 /* Cielo Mod Mia Khalifa.3105 in Resources */ = {isa = PBXBuildFile; fileRef = DRT93001; };
+		DRT93102 /* Cielo Mod Scarface.3105 in Resources */ = {isa = PBXBuildFile; fileRef = DRT93101; };
+		DRT93202 /* CIELO MOD CARTAS.3105 in Resources */ = {isa = PBXBuildFile; fileRef = DRT93201; };
 		DRT94005 /* DRTLucioStarfield.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = DRT94015; };
 		DRT90001 /* DRTExternalUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90002; };
 		DRT90003 /* DRTBundledPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90004; };
@@ -408,6 +411,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				DRT94005,
+				DRT93002,
+				DRT93102,
+				DRT93202,
 				3105A211,
 				3105A228,
 			);
