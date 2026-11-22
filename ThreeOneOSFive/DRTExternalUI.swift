@@ -581,7 +581,7 @@ private struct VMWardrobePanel: View {
                 .accessibilityLabel("Modelo tridimensional de Alok")
         }
         .padding(.horizontal, 12)
-        .background(Color.black)
+        .background(Color.clear)
         .task {
             if uid.isEmpty { uid = savedUID }
             if validUID { restoreCache(for: uid) }
@@ -663,6 +663,73 @@ private enum VMStoreTheme {
 /// El JPG es un recurso de 750 px optimizado; texto y decoración proceden
 /// exclusivamente del diseño. Los controles sobrepuestos sí son nativos.
 /// La imagen completa se escala proporcionalmente y NUNCA se recorta.
+/// Reuses the actual VM STORE VIP login artwork as a decorative backdrop.
+/// The baked-in key prompt starts around y=1138/1672; the crop stops
+/// above 62% of the artwork. The real key entry remains on the login screen.
+private struct VMStoreMainBackdrop: View {
+    var body: some View {
+        GeometryReader { geo in
+            let artWidth = min(max(geo.size.width, 1), 540.0)
+            let artHeight = artWidth * (1672.0 / 941.0)
+            let cropHeight = min(artHeight * 0.61, max(geo.size.height * 0.47, 265))
+
+            ZStack(alignment: .top) {
+                Color.black
+
+                // Gold lettering and violet lightning from the VIP artwork,
+                // without displaying the key field or ENTRAR graphic.
+                Image("VMStoreVIPLogin")
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: artWidth, height: artHeight)
+                    .frame(width: geo.size.width, height: cropHeight, alignment: .top)
+                    .clipped()
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white, location: 0),
+                                .init(color: .white, location: 0.56),
+                                .init(color: .white.opacity(0.75), location: 0.75),
+                                .init(color: .clear, location: 1)
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    )
+                    .frame(maxHeight: .infinity, alignment: .top)
+
+                Ellipse()
+                    .fill(RadialGradient(
+                        colors: [Color(red: 0.52, green: 0.07, blue: 0.82).opacity(0.32),
+                                 Color.purple.opacity(0.10), .clear],
+                        center: .center, startRadius: 0, endRadius: 235
+                    ))
+                    .frame(width: geo.size.width * 1.65, height: 430)
+                    .blur(radius: 30)
+                    .offset(x: -geo.size.width * 0.21, y: geo.size.height * 0.40)
+
+                Ellipse()
+                    .fill(RadialGradient(
+                        colors: [Color(red: 0.68, green: 0.16, blue: 0.95).opacity(0.26),
+                                 .clear],
+                        center: .center, startRadius: 0, endRadius: 215
+                    ))
+                    .frame(width: geo.size.width * 1.3, height: 400)
+                    .blur(radius: 32)
+                    .offset(x: geo.size.width * 0.36, y: geo.size.height * 0.71)
+
+                LinearGradient(colors: [
+                    .clear, .black.opacity(0.16), .black.opacity(0.42)
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
     let busy: Bool
@@ -1466,14 +1533,14 @@ private struct VMAlokModelView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
-        view.backgroundColor = .black
-        view.isOpaque = true
+        view.backgroundColor = .clear
+        view.isOpaque = false
         view.allowsCameraControl = true
         view.autoenablesDefaultLighting = true
         view.antialiasingMode = .none
 
         let scene = SCNScene()
-        scene.background.contents = UIColor.black
+        scene.background.contents = UIColor.clear
 
         guard let url = Bundle.main.url(forResource: "Alok",
                                         withExtension: "obj",
