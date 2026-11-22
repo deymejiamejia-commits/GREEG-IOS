@@ -447,6 +447,20 @@ private enum VMWardrobeAPI {
         let urlString: String
         let items: [URLQueryItem]
         switch provider {
+        case .paulafredo:
+            // GET /info?uid=...; respuesta basicInfo/profileInfo.
+            urlString = "https://glob-info2.vercel.app/info"
+            items = [
+                URLQueryItem(name: "uid", value: uid)
+            ]
+        case .zeroXMe:
+            // GET /get_player_personal_show?server=br&uid=...
+            urlString = "https://freefire-api-six.vercel.app/get_player_personal_show"
+            items = [
+                URLQueryItem(name: "server", value: region.lowercased()),
+                URLQueryItem(name: "uid", value: uid),
+                URLQueryItem(name: "need_gallery_info", value: "false")
+            ]
         case .nftAuto:
             // Respuesta documentada AccountProfileInfo.EquippedOutfit.
             // Descubre región automáticamente, no exige API key.
@@ -524,7 +538,8 @@ private enum VMWardrobeAPI {
         parts.queryItems = items
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 4
+        // Vercel / Render pueden requerir despertar una instancia.
+        request.timeoutInterval = 8
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
 
@@ -676,6 +691,14 @@ private enum VMWardrobeAPI {
         }
         if clothes.isEmpty {
             clothes = VMClothingSlot.allCases.compactMap { slotIDs[$0.rawValue] }
+        }
+        // Solo catalogar la ranura cuando este ID exacto tiene tipo
+        // comprobado en el catálogo incluido: no inferir de prefijos.
+        for id in clothes {
+            if let slot = VMVerifiedOutfitSlots.slot(for: id),
+               slotIDs[slot.rawValue] == nil {
+                slotIDs[slot.rawValue] = id
+            }
         }
 
         let nickname = (info["nickname"] as? String)
