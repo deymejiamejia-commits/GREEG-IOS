@@ -77,6 +77,8 @@ private struct VMWardrobeSnapshot: Codable {
     let nickname: String
     let region: String
     let clothes: [String]
+    // Opcional para descodificar sin error los perfiles guardados anteriormente.
+    var slotIDs: [String: String]? = nil
     let fetchedAt: Date
 }
 
@@ -381,9 +383,20 @@ private enum VMWardrobeAPI {
             inventory["clothes"], profile["clothes"], result["clothes"]
         ]
         var clothes: [String] = []
+        var slotIDs: [String: String] = [:]
         for value in options {
-            let parsed = extractIDs(value)
-            if !parsed.isEmpty { clothes = parsed; break }
+            // Acepta JSON con ranuras nominadas o elementos con "slot".
+            // Los arrays numéricos sin ranuras se cruzan con el catálogo.
+            for (slot, id) in VMOutfitProfileNormalizer.slots(from: value) {
+                if slotIDs[slot] == nil { slotIDs[slot] = id }
+            }
+            if clothes.isEmpty {
+                let parsed = extractIDs(value)
+                if !parsed.isEmpty { clothes = parsed }
+            }
+        }
+        if clothes.isEmpty {
+            clothes = VMClothingSlot.allCases.compactMap { slotIDs[$0.rawValue] }
         }
 
         let nickname = (info["nickname"] as? String)
@@ -392,7 +405,7 @@ private enum VMWardrobeAPI {
             ?? (result["region"] as? String) ?? region
         let snapshot = VMWardrobeSnapshot(
             uid: uid, nickname: nickname, region: actualRegion.uppercased(),
-            clothes: clothes, fetchedAt: Date()
+            clothes: clothes, slotIDs: slotIDs, fetchedAt: Date()
         )
         return Response(snapshot: snapshot)
     }
@@ -616,6 +629,7 @@ private struct VMWardrobePanel: View {
     @State private var usingCachedImage = false
     @State private var statusMessage: String?
     @State private var show3D = false
+    @State private var lastForegroundRefresh = Date.distantPast
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
@@ -718,7 +732,8 @@ private struct VMWardrobePanel: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("Prendas equipadas identificadas para este UID")
             }
-            VMAlokModelView(uid: uid, clothingIDs: snapshot?.clothes ?? [])
+            VMAlokModelView(uid: uid, clothingIDs: snapshot?.clothes ?? [],
+                            slotIDs: snapshot?.slotIDs ?? [:])
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
                 .accessibilityLabel("Modelo tridimensional de Alok")
@@ -729,6 +744,15 @@ private struct VMWardrobePanel: View {
             if uid.isEmpty { uid = savedUID }
             if validUID { restoreCache(for: uid) }
             await localCatalog.loadIfNeeded()
+        }
+        .onChange(of: scenePhase) { phase in
+            // Refrescar cuando se vuelve a la app, con intervalo mínimo.
+            guard phase == .active, validUID, !loading,
+                  Date().timeIntervalSince(lastForegroundRefresh) >= 60 else {
+                return
+            }
+            lastForegroundRefresh = Date()
+            Task { await refresh(force: true) }
         }
     }
 
@@ -1674,12 +1698,17 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 private struct VMAlokModelView: UIViewRepresentable {
     let uid: String
     let clothingIDs: [String]
+    var slotIDs: [String: String] = [:]
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     private static let turntableName = "vm-alok-turntable"
     private static let spinKey = "vm-alok-360-spin"
+
+    func makeCoordinator() -> VMOutfit3DCoordinator {
+        VMOutfit3DCoordinator()
+    }
 
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
@@ -1885,8 +1914,9 @@ private struct VMAlokModelView: UIViewRepresentable {
 
         // UID results identify clothing ITEM IDs only. Until compatible
         // garment meshes are available, do not fake an outfit on the avatar.
-        _ = uid
-        _ = clothingIDs
+        VMOutfitSceneRenderer.update(
+            view, coordinator: context.coordinator, uid: uid,
+            clothingIDs: clothingIDs, explicitSlots: slotIDs)
     }
 }
 
