@@ -135,10 +135,14 @@ private enum VMWardrobeCache {
 
 private enum VMWardrobeAPI {
     private enum Provider: CaseIterable {
-        case primary, publicProfile, alternate, alternateSAC, secondary, cached
+        case nftAuto, nftRegion, freeFF, primary, publicProfile
+        case alternate, alternateSAC, secondary, cached
 
         var label: String {
             switch self {
+            case .nftAuto: return "NFToken-auto"
+            case .nftRegion: return "NFToken"
+            case .freeFF: return "FreeFF"
             case .primary: return "FreeFireAPIs"
             case .publicProfile: return "PerfilPublico"
             case .alternate: return "FWX-LATAM"
@@ -150,6 +154,8 @@ private enum VMWardrobeAPI {
 
         var routeKey: String {
             switch self {
+            case .nftAuto, .nftRegion: return "nftoken.profile"
+            case .freeFF: return "freeff.account"
             case .primary: return "freefireapis.GetPlayer"
             case .publicProfile: return "freefireinfo.player-profile"
             case .alternate, .alternateSAC: return "fwx.info_player"
@@ -163,8 +169,23 @@ private enum VMWardrobeAPI {
     // que devuelven un 404 de ruta, por ejemplo HTML o `Not Found` genérico.
     private actor RouteHealth {
         private var deadRoutes = Set<String>()
+        private var emptyStockUntil: [String: Date] = [:]
+
         func isDead(_ key: String) -> Bool { deadRoutes.contains(key) }
         func markDead(_ key: String) { deadRoutes.insert(key) }
+
+        // ACCOUNTS_EMPTY es un fallo del inventario del proveedor, no
+        // una prueba de que el UID sea inválido. Saltar esa combinación
+        // de proveedor+región durante 90 segundos, pero probar otras.
+        func isStockEmpty(_ key: String) -> Bool {
+            guard let expiry = emptyStockUntil[key] else { return false }
+            if Date() < expiry { return true }
+            emptyStockUntil.removeValue(forKey: key)
+            return false
+        }
+        func markStockEmpty(_ key: String) {
+            emptyStockUntil[key] = Date().addingTimeInterval(90)
+        }
     }
 
     private static let routeHealth = RouteHealth()
@@ -172,6 +193,7 @@ private enum VMWardrobeAPI {
     private struct EndpointFailure: LocalizedError {
         let detail: String
         let routeNotFound: Bool
+        let stockUnavailable: Bool
 
         var errorDescription: String? { detail }
     }
