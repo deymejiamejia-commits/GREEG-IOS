@@ -182,7 +182,7 @@ private enum VMWardrobeAPI {
             case .notConfigured:
                 return "Configura RENDER_BASE_URL con la URL de tu servicio Render."
             case .rateLimited(let seconds):
-                return "Games Kinbo limitó las consultas. Reintenta en \(seconds) segundos."
+                return "Consulta aplazada para proteger la cuota. Reintenta en \(seconds) segundos."
             case .invalidResponse(let message), .server(let message):
                 return message
             }
