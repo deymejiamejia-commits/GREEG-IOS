@@ -666,7 +666,7 @@ private enum VMExactWardrobeSlotResolver {
         // El tipo real del catálogo tiene prioridad. El prefijo 211 puede
         // ser HEAD o MASK: nunca decidirlo por el último dígito en la cuadrícula.
         for id in ids {
-            let slot = entries[id].flatMap { slot(for: $0.type) }
+            let slot = entries[id].flatMap { Self.slot(for: $0.type) }
                 ?? VMExactOutfitCatalog.info(for: id)?.slot
             if let slot, resolved[slot] == nil {
                 resolved[slot] = id
@@ -679,7 +679,7 @@ private enum VMExactWardrobeSlotResolver {
             guard let proposed = VMClothingSlot.parse(key),
                   resolved[proposed] == nil,
                   ids.isEmpty || ids.contains(id) else { continue }
-            let verified = entries[id].flatMap { slot(for: $0.type) }
+            let verified = entries[id].flatMap { Self.slot(for: $0.type) }
                 ?? VMExactOutfitCatalog.info(for: id)?.slot
             if verified == nil || verified == proposed {
                 resolved[proposed] = id
