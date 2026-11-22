@@ -357,13 +357,13 @@ struct CompassEntryGate: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            Image("LucioCompassLogo")
+            Image("VMStoreBrand")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 55, height: 55)
                 .padding(.top, 5)
                 .padding(.trailing, 9)
-                .accessibilityLabel("Logo Brújula")
+                .accessibilityLabel("Logo VM STORE")
         }
         .preferredColorScheme(.dark)
         .onAppear { location.start() }
