@@ -172,7 +172,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     @State private var snapshot: VMWardrobeSnapshot?
     @State private var loading = false
     @State private var errorMessage: String?
-    @State private var showOriginal3D = false
+    @State private var showOriginal3D = true
     @State private var photoAngle = 0.0
     @State private var photoBaseAngle = 0.0
     @Environment(\.scenePhase) private var scenePhase
@@ -341,9 +341,17 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                     }
                 }
             } else {
-                Text("Elige tu UID para consultar la ropa. El modelo 3D original se conserva en la pantalla AIM.")
+                // El modelo real de SceneKit se muestra sin requerir una consulta de UID.
+                originalModel
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 310)
+                    .background(Color.black.opacity(0.55),
+                                in: RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel("Modelo 3D giratorio de VM EXTERNAL")
+
+                Text("Desliza sobre el personaje para girarlo. Introduce tu UID arriba si quieres consultar el atuendo disponible.")
                     .font(.caption)
-                    .foregroundColor(.white.opacity(0.73))
+                    .foregroundColor(.white.opacity(0.82))
                     .multilineTextAlignment(.center)
             }
 
@@ -991,7 +999,14 @@ struct DRTExternalRootView: View {
                 }
             } else if let authorizedKey {
                 ScrollView(showsIndicators: false) {
-                    DRTSelectionWorkflow()
+                    LazyVStack(spacing: 18) {
+                        VMWardrobePanel { LucioRotatableCharacter() }
+                            .padding(.horizontal, 16)
+                        DRTSelectionWorkflow()
+                    }
+                    .frame(maxWidth: 680)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
                 }
                 .background(Color(red: 0.040, green: 0.025, blue: 0.075).ignoresSafeArea())
             } else {
