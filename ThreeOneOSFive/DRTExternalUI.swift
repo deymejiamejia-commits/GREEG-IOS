@@ -11,6 +11,10 @@ import UniformTypeIdentifiers
 
 
 
+// CONFIGURACIÓN DE RED: pega aquí SOLO la URL base de tu Render.
+// Ejemplo: "https://tu-servicio.onrender.com" (sin /api/player)
+private let RENDER_BASE_URL = ""
+
 // Efecto visual breve, únicamente tras una activación confirmada.
 // No toca los archivos del juego ni altera las operaciones existentes.
 private struct VMActivationLightning: View {
@@ -89,7 +93,7 @@ private struct VMWardrobeResult {
 
 private enum VMWardrobeCache {
     private static func key(for uid: String) -> String {
-        "vmexternal.wardrobe.cachedUID.v2." + uid
+        "vmexternal.wardrobe.cachedUID.render.v3." + uid
     }
 
     static func load(uid: String) -> VMWardrobeSnapshot? {
@@ -134,542 +138,130 @@ private enum VMWardrobeCache {
 }
 
 private enum VMWardrobeAPI {
-    private enum Provider: CaseIterable {
-        case paulafredo, zeroXMe, publicProfile
-        case nftAuto, nftRegion, freeFF, primary
-        case alternate, alternateSAC, secondary, cached
-
-        var label: String {
-            switch self {
-            case .nftAuto: return "NFToken-auto"
-            case .nftRegion: return "NFToken"
-            case .freeFF: return "FreeFF"
-            case .primary: return "FreeFireAPIs"
-            case .paulafredo: return "Paulafredo"
-            case .zeroXMe: return "0xMe"
-            case .publicProfile: return "PRINCE-LKTEAM"
-            case .alternate: return "FWX-LATAM"
-            case .alternateSAC: return "FWX-SAC"
-            case .secondary: return "HostFreeFire"
-            case .cached: return "HostFreeFire-cache"
-            }
-        }
-
-        var routeKey: String {
-            switch self {
-            case .nftAuto: return "nftoken.player-info"
-            case .nftRegion: return "nftoken.get"
-            case .freeFF: return "freeff.account"
-            case .primary: return "freefireapis.GetPlayer"
-            case .paulafredo: return "paulafredo.info"
-            case .zeroXMe: return "0xme.get_player_personal_show"
-            case .publicProfile: return "freefireinfo.player-profile"
-            case .alternate, .alternateSAC: return "fwx.info_player"
-            case .secondary: return "hostfreefire.info_player"
-            case .cached: return "hostfreefire.info_player_cached"
-            }
-        }
-    }
-
-    // Los 404 de jugador NO desactivan endpoints. Solo se descartan rutas
-    // que devuelven un 404 de ruta, por ejemplo HTML o `Not Found` genérico.
-    private actor RouteHealth {
-        private var deadRoutes = Set<String>()
-        private var emptyStockUntil: [String: Date] = [:]
-
-        func isDead(_ key: String) -> Bool { deadRoutes.contains(key) }
-        func markDead(_ key: String) { deadRoutes.insert(key) }
-
-        // ACCOUNTS_EMPTY es un fallo del inventario del proveedor, no
-        // una prueba de que el UID sea inválido. Saltar esa combinación
-        // de proveedor+región durante 90 segundos, pero probar otras.
-        func isStockEmpty(_ key: String) -> Bool {
-            guard let expiry = emptyStockUntil[key] else { return false }
-            if Date() < expiry { return true }
-            emptyStockUntil.removeValue(forKey: key)
-            return false
-        }
-        func markStockEmpty(_ key: String) {
-            emptyStockUntil[key] = Date().addingTimeInterval(90)
-        }
-    }
-
-    private static let routeHealth = RouteHealth()
-
-    private struct EndpointFailure: LocalizedError {
-        let detail: String
-        let routeNotFound: Bool
-        let stockUnavailable: Bool
-
-        var errorDescription: String? { detail }
-    }
-
-    private struct Response {
-        let snapshot: VMWardrobeSnapshot
-    }
-
+    // Esta app solo consulta el backend propio de Render.
+    // GAMESKINBO_API_KEY nunca se incorpora al código del iPhone.
     enum LookupError: LocalizedError {
         case invalidUID
-        case unavailable([String])
+        case notConfigured
+        case invalidResponse(String)
+        case server(String)
 
         var errorDescription: String? {
             switch self {
             case .invalidUID:
-                return "El UID debe contener entre 5 y 15 números."
-            case .unavailable(let attempts):
-                if attempts.contains(where: {
-                    $0.contains("ACCOUNTS_EMPTY") ||
-                    $0.contains("sin cuentas disponibles")
-                }) {
-                    return "El proveedor no tiene cuentas disponibles ahora. " +
-                        "Cambia de región o toca REINTENTAR más tarde."
-                }
-                return "No se pudo consultar la ropa de este UID. " +
-                    "Cambia de región o toca REINTENTAR."
+                return "El UID debe tener entre 8 y 12 dígitos numéricos."
+            case .notConfigured:
+                return "Configura RENDER_BASE_URL con la URL de tu servicio Render."
+            case .invalidResponse(let message), .server(let message):
+                return message
             }
         }
 
         var technicalDetails: String? {
             switch self {
-            case .invalidUID:
+            case .invalidUID, .notConfigured:
                 return nil
-            case .unavailable(let attempts):
-                let providers = ["Paulafredo", "PRINCE-LKTEAM", "0xMe",
-                                 "NFToken-auto", "NFToken", "FreeFF",
-                                 "FreeFireAPIs", "FWX-LATAM", "FWX-SAC",
-                                 "HostFreeFire"]
-                let details = providers.compactMap { name in
-                    attempts.first(where: { $0.hasPrefix(name + " [") })
-                }
-                let selected = details.isEmpty
-                    ? Array(attempts.prefix(8)) : details
-                return selected.joined(separator: "\n")
+            case .invalidResponse(let message), .server(let message):
+                return message
             }
         }
     }
 
-    // Validate the detected region against documented region codes.
-    // No location or credentials of the player are needed.
-    private static let regions: Set<String> = [
-        "BD", "BR", "CIS", "EU", "ID", "IND", "ME", "NA",
-        "PK", "RU", "SAC", "SG", "TH", "TW", "US", "VN"
-    ]
+    private static func endpoint(uid: String, region: String) throws -> URL {
+        let text = RENDER_BASE_URL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !text.isEmpty,
+              var parts = URLComponents(string: text),
+              parts.scheme?.lowercased() == "https",
+              let host = parts.host, !host.isEmpty,
+              parts.user == nil, parts.password == nil else {
+            throw LookupError.notConfigured
+        }
+        let prefix = parts.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        parts.path = prefix.isEmpty ? "/api/player" : "/" + prefix + "/api/player"
+        parts.queryItems = [
+            URLQueryItem(name: "uid", value: uid),
+            URLQueryItem(name: "region", value: region)
+        ]
+        guard let url = parts.url else { throw LookupError.notConfigured }
+        return url
+    }
 
     static func load(uid: String, preferredRegion: String?,
                      forceRefresh: Bool) async throws -> VMWardrobeResult {
-        guard (5...15).contains(uid.count), uid.allSatisfy({ $0.isNumber }) else {
+        guard (8...12).contains(uid.count),
+              uid.allSatisfy({ $0.isASCII && $0.isNumber }) else {
             throw LookupError.invalidUID
         }
-
-        // La región manual se consulta antes. Se evita esperar los
-        // descubridores FWX que ya regresaban 404 para el UID reportado.
-        var regionOrder: [String] = []
-        for candidate in [preferredRegion,
-                          "SAC", "BR", "US", "NA", "IND", "SG", "BD",
-                          "ID", "EU", "VN", "TH", "ME", "PK", "RU", "CIS", "TW"] {
-            guard let raw = candidate?.uppercased() else { continue }
-            let canonical = (raw == "LAT" || raw == "LATAM") ? "SAC" : raw
-            guard regions.contains(canonical),
-                  !regionOrder.contains(canonical) else { continue }
-            regionOrder.append(canonical)
-        }
-
-        // Estas APIs usan servidores US/BR/IND/etc., no SAC o NA.
-        // SAC/NA se prueban vía US como alias, sin afirmar que la cuenta
-        // pertenezca a US; una respuesta se valida contra el UID real.
-        let supportedServers: Set<String> = [
-            "IND", "SG", "RU", "ID", "TW", "US",
-            "VN", "TH", "ME", "PK", "CIS", "BR", "BD"
+        let candidate = (preferredRegion ?? "AUTO").uppercased()
+        let supported: Set<String> = [
+            "AUTO", "LAT", "SAC", "BR", "US", "NA",
+            "IND", "BD", "SG", "ID", "TH", "PK"
         ]
-        var candidates: [(Provider, String)] = [(.paulafredo, "AUTO")]
-        var triedServers = Set<String>()
-        for region in regionOrder {
-            let server = (region == "SAC" || region == "NA") ? "US" : region
-            guard supportedServers.contains(server),
-                  triedServers.insert(server).inserted else { continue }
-            // Ambos endpoints son principales. PRINCE responde a /player-profile,
-            // 0xMe a /get_player_personal_show.
-            candidates.append((.publicProfile, server))
-            candidates.append((.zeroXMe, server))
-            if triedServers.count >= 7 { break }
-        }
-
-        // Respaldo únicamente cuando ninguno de los tres proveedores
-        // principales entrega ropa. Sin nuevas llamadas a FWX/HostFreeFire,
-        // que repetían 404 en todas las regiones probadas.
-        candidates.append((.nftAuto, "AUTO"))
-        for region in regionOrder.prefix(3) {
-            candidates.append((.nftRegion, region))
-            if supportedServers.contains(region) {
-                candidates.append((.freeFF, region))
-            }
-            candidates.append((.primary, region))
-        }
-
-        var diagnostics: [String] = []
-        for start in stride(from: 0, to: candidates.count, by: 6) {
-            try Task.checkCancellation()
-            let batch = Array(candidates[start..<min(start + 6, candidates.count)])
-            let outcome = await withTaskGroup(
-                of: (Response?, String).self,
-                returning: (Response?, [String]).self
-            ) { group in
-                for (provider, region) in batch {
-                    group.addTask {
-                        let label = provider.label + " [" + region + "]"
-                        let stockKey = provider.routeKey + "|" + region
-                        if await routeHealth.isDead(provider.routeKey) {
-                            return (nil, label + ": ruta no disponible (404)")
-                        }
-                        if await routeHealth.isStockEmpty(stockKey) {
-                            return (nil, label + ": sin stock temporalmente")
-                        }
-                        do {
-                            guard let response = try await fetch(
-                                uid: uid, region: region,
-                                provider: provider, forceRefresh: forceRefresh
-                            ) else {
-                                return (nil, label + ": respuesta vacía")
-                            }
-                            guard !response.snapshot.clothes.isEmpty else {
-                                return (nil, label + ": sin IDs equipados")
-                            }
-                            return (response, "")
-                        } catch let error as EndpointFailure {
-                            if error.routeNotFound {
-                                await routeHealth.markDead(provider.routeKey)
-                            }
-                            if error.stockUnavailable {
-                                await routeHealth.markStockEmpty(stockKey)
-                            }
-                            return (nil, label + ": " + error.detail)
-                        } catch {
-                            return (nil, label + ": " + error.localizedDescription)
-                        }
-                    }
-                }
-                var errors: [String] = []
-                for await (response, message) in group {
-                    if let response {
-                        group.cancelAll()
-                        return (response, errors)
-                    }
-                    if !message.isEmpty { errors.append(message) }
-                }
-                return (nil, errors)
-            }
-            if let response = outcome.0 {
-                return VMWardrobeResult(
-                    snapshot: response.snapshot,
-                    image: VMWardrobeCache.image(for: response.snapshot))
-            }
-            diagnostics.append(contentsOf: outcome.1)
-        }
-        throw LookupError.unavailable(diagnostics)
-    }
-
-    // Variantes de inventario publicadas por los proveedores de Free Fire.
-    // No tomar fotos o imágenes del perfil como identificadores de ropa.
-    private static func extractIDs(_ value: Any?) -> [String] {
-        var result: [String] = []
-        var seen = Set<String>()
-
-        func add(_ raw: Any?) {
-            let id = (raw as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                ?? (raw as? NSNumber)?.stringValue ?? ""
-            guard (5...15).contains(id.count),
-                  id.allSatisfy({ $0.isNumber }),
-                  seen.insert(id).inserted else { return }
-            result.append(id)
-        }
-
-        func traverse(_ value: Any?, depth: Int) {
-            guard depth < 7, let value else { return }
-            if let array = value as? [Any] {
-                for entry in array { traverse(entry, depth: depth + 1) }
-                return
-            }
-            if let object = value as? [String: Any] {
-                if let id = object["itemId"] ?? object["item_id"]
-                    ?? object["itemID"] ?? object["id"] {
-                    add(id)
-                }
-                for name in ["ids", "items", "clothes", "outfit",
-                             "equipped", "equippedItems", "equipedItems",
-                             "avatar", "wardrobe", "equipment", "slots"] {
-                    if let nested = object[name] {
-                        traverse(nested, depth: depth + 1)
-                    }
-                }
-                for slot in VMClothingSlot.allCases {
-                    if let nested = object[slot.rawValue] {
-                        traverse(nested, depth: depth + 1)
-                    }
-                }
-                return
-            }
-            add(value)
-        }
-
-        traverse(value, depth: 0)
-        return result
-    }
-
-    private static func fetch(uid: String, region: String,
-                              provider: Provider,
-                              forceRefresh: Bool) async throws -> Response? {
-        let urlString: String
-        let items: [URLQueryItem]
-        switch provider {
-        case .paulafredo:
-            // GET /info?uid=...; respuesta basicInfo/profileInfo.
-            urlString = "https://glob-info2.vercel.app/info"
-            items = [
-                URLQueryItem(name: "uid", value: uid)
-            ]
-        case .zeroXMe:
-            // GET /get_player_personal_show?server=br&uid=...
-            urlString = "https://freefire-api-six.vercel.app/get_player_personal_show"
-            items = [
-                URLQueryItem(name: "server", value: region.lowercased()),
-                URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "need_gallery_info", value: "false")
-            ]
-        case .nftAuto:
-            // Respuesta documentada AccountProfileInfo.EquippedOutfit.
-            // Descubre región automáticamente, no exige API key.
-            urlString = "https://api2.nftoken.info/player-info"
-            items = [URLQueryItem(name: "uid", value: uid)]
-        case .nftRegion:
-            urlString = "https://api2.nftoken.info/get"
-            items = [
-                URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region",
-                             value: region == "EU" ? "EUROPE" : region)
-            ]
-        case .freeFF:
-            // Ruta pública que documenta basicInfo y profileInfo.clothes.
-            urlString = "https://free-ff-api-src-5plp.onrender.com/api/v1/account"
-            items = [
-                URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region", value: region)
-            ]
-        case .primary:
-            // Contrato vigente: GetPlayer?uid=...&region=SAC&formatar=false...
-            // SAC (no "LAT") es la región documentada para este proveedor.
-            urlString = "https://freefireapis.lat/GetPlayer"
-            items = [
-                URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region", value: region),
-                URLQueryItem(name: "formatar", value: "false"),
-                URLQueryItem(name: "images", value: "false"),
-                URLQueryItem(name: "forceRefresh",
-                             value: forceRefresh ? "true" : "false")
-            ]
-        case .publicProfile:
-            // Proveedor adicional documentado: param "server", JSON
-            // "basicinfo"/"profileinfo" (ambos en minúsculas).
-            urlString = "https://freefireinfo-zy9l.onrender.com/api/v1/player-profile"
-            let server = (region == "SAC" || region == "NA") ? "US" : region
-            items = [
-                URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "server", value: server),
-                URLQueryItem(name: "need_gallery_info", value: "false")
-            ]
-        case .alternate, .alternateSAC:
-            // La ruta documentada es /api/info_player.
-            // Un 404 puede ser player_not_found, NO ruta muerta.
-            urlString = "https://freefirefwx-beta.squareweb.app/api/info_player"
-            let regionValue: String
-            if region == "SAC" {
-                regionValue = provider == .alternateSAC ? "sac" : "latam"
-            } else {
-                regionValue = region.lowercased()
-            }
-            items = [
-                URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region", value: regionValue),
-                URLQueryItem(name: "clothes", value: "false")
-            ]
-        case .secondary:
-            urlString = "https://hostfreefire-api.squareweb.app/api/info_player"
-            items = [
-                URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region", value: region.lowercased()),
-                URLQueryItem(name: "clothes", value: "false")
-            ]
-        case .cached:
-            urlString = "https://hostfreefire-api.squareweb.app/api/info_player_cached"
-            items = [
-                URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region", value: region.lowercased()),
-                URLQueryItem(name: "clothes", value: "false"),
-                URLQueryItem(name: "refresh", value: forceRefresh ? "true" : "false")
-            ]
-        }
-
-        guard var parts = URLComponents(string: urlString) else { return nil }
-        parts.queryItems = items
-        guard let url = parts.url else { return nil }
+        let region = supported.contains(candidate) ? candidate : "AUTO"
+        let url = try endpoint(uid: uid, region: region)
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        // Vercel / Render pueden requerir despertar una instancia.
-        request.timeoutInterval = 8
+        request.httpMethod = "GET"
+        request.timeoutInterval = 12
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
 
-        func failure(_ details: String, routeMissing: Bool = false,
-                     stockEmpty: Bool = false) -> EndpointFailure {
-            EndpointFailure(
-                detail: details, routeNotFound: routeMissing,
-                stockUnavailable: stockEmpty
-            )
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw LookupError.server("Render no respondió: " + error.localizedDescription)
         }
-
-        // Leer la respuesta de error ANTES de rechazar un HTTP 404.
-        // Algunas APIs usan 404 para player_not_found, no para rutas muertas.
-        let parsed = (try? JSONSerialization.jsonObject(with: data))
-            as? [String: Any]
-        func errorDetails(_ object: [String: Any]?) -> String {
-            guard let object else { return "" }
-            let keys = ["error", "message", "solution", "detail", "type"]
-            return keys.compactMap { key -> String? in
-                let raw = object[key]
-                let value = (raw as? String)
-                    ?? (raw as? NSNumber)?.stringValue ?? ""
-                guard !value.isEmpty else { return nil }
-                let short = String(value.prefix(100))
-                    .replacingOccurrences(of: "\n", with: " ")
-                return key + "=" + short
-            }.joined(separator: "; ")
-        }
-
         guard let http = response as? HTTPURLResponse else {
-            throw failure("sin estado HTTP")
+            throw LookupError.invalidResponse("Render: respuesta sin estado HTTP.")
         }
-        let errorInfo = errorDetails(parsed)
-        if http.statusCode != 200 {
-            let errorCode = ((parsed?["error"] as? String)
-                            ?? (parsed?["detail"] as? String) ?? "")
-                .lowercased()
-            // JSON player_not_found = ruta existente, cuenta no encontrada.
-            // HTML 404 o JSON genérico Not Found = ruta probablemente rota.
-            let bodyMessage = ((parsed?["message"] as? String) ??
-                               (parsed?["detail"] as? String) ?? "")
-                .lowercased()
-            let missingRoute = http.statusCode == 404 && (
-                parsed == nil || errorCode == "not found"
-                || errorCode == "route_not_found"
-                || errorCode == "endpoint_not_found"
-                || bodyMessage == "not found"
-                || (errorCode.isEmpty && bodyMessage.isEmpty)
-            )
-            throw failure(
-                "HTTP \(http.statusCode)" +
-                (errorInfo.isEmpty ? "" : "; " + errorInfo),
-                routeMissing: missingRoute
-            )
+        guard data.count < 2_000_000,
+              let json = try? JSONSerialization.jsonObject(with: data),
+              let object = json as? [String: Any] else {
+            throw LookupError.invalidResponse(
+                "Render HTTP \(http.statusCode): respuesta JSON inválida.")
+        }
+        let detail = (object["error"] as? String) ?? ""
+        guard (200...299).contains(http.statusCode) else {
+            throw LookupError.server(
+                "Render HTTP \(http.statusCode): " +
+                (detail.isEmpty ? "No se pudo obtener el perfil." : detail))
+        }
+        guard object["success"] as? Bool == true else {
+            throw LookupError.server(
+                detail.isEmpty ? "La API no devolvió ropa equipada." : detail)
+        }
+        guard (object["uid"] as? String) == uid else {
+            throw LookupError.invalidResponse("Render devolvió un UID distinto.")
         }
 
-        guard !data.isEmpty, data.count < 3_000_000,
-              let root = parsed else {
-            throw failure("HTTP 200, JSON vacío o inválido")
-        }
-
-        let successFalse = (root["success"] as? Bool) == false ||
-            (root["success"] as? String)?.lowercased() == "false"
-        let statusFailed = (root["status"] as? String)?.lowercased() == "error"
-        let errorCode = ((root["error"] as? String) ?? "").uppercased()
-        let message = ((root["message"] as? String) ?? "").lowercased()
-        let noStock = errorCode == "ACCOUNTS_EMPTY" ||
-            message.contains("no accounts are available")
-        if successFalse || statusFailed || noStock {
-            throw failure(
-                "HTTP 200, " + (noStock ? "sin stock (ACCOUNTS_EMPTY)" : "sin datos") +
-                (errorInfo.isEmpty ? "" : "; " + errorInfo),
-                stockEmpty: noStock
-            )
-        }
-        if let error = root["error"] as? String, !error.isEmpty {
-            throw failure("HTTP 200; " +
-                          (errorInfo.isEmpty ? "error=" + error : errorInfo))
-        }
-
-        let outer = (root["result"] as? [String: Any])
-            ?? (root["data"] as? [String: Any]) ?? root
-        let result = (outer["result"] as? [String: Any]) ?? outer
-        let info = (result["basicInfo"] as? [String: Any])
-            ?? (result["basicinfo"] as? [String: Any])
-            ?? (result["basic_info"] as? [String: Any])
-            ?? (result["accountBasicInfo"] as? [String: Any])
-            ?? (result["AccountInfo"] as? [String: Any]) ?? [:]
-        let inventory = result["inventory"] as? [String: Any] ?? [:]
-        let profile = (result["profileInfo"] as? [String: Any])
-            ?? (result["profileinfo"] as? [String: Any])
-            ?? (result["profile_info"] as? [String: Any])
-            ?? (result["AccountProfileInfo"] as? [String: Any]) ?? [:]
-
-        // A valid accountId is mandatory. It prevents displaying the
-        // clothing of an unrelated player if an upstream gateway misroutes.
-        let returned = info["accountId"] ?? info["accountid"]
-            ?? info["account_id"] ?? info["AccountID"]
-            ?? info["AccountId"] ?? info["AccountUid"]
-            ?? info["AccountUID"] ?? result["accountId"]
-            ?? result["accountid"] ?? result["uid"]
-            ?? result["UID"] ?? root["uid"]
-        let returnedUID = (returned as? String)
-            ?? (returned as? NSNumber)?.stringValue ?? ""
-        // El ejemplo público de NFToken omite accountId en AccountInfo.
-        // En ese caso solo se admite su respuesta para el UID solicitado
-        // si incluye el esquema AccountInfo + EquippedOutfit. Si devuelve
-        // otra identidad explícita, se rechaza siempre.
-        let nftProvider = provider == .nftAuto || provider == .nftRegion
-        let nftProfile = result["AccountProfileInfo"] as? [String: Any]
-        let nftBoundToRequest = nftProvider && returnedUID.isEmpty &&
-            result["AccountInfo"] is [String: Any] &&
-            nftProfile?["EquippedOutfit"] is [Any]
-        guard returnedUID == uid || nftBoundToRequest else {
-            throw failure("HTTP 200, UID ausente o diferente del consultado")
-        }
-
-        let options: [Any?] = [
-            profile["EquippedOutfit"], profile["equippedOutfit"],
-            profile["equippedoutfit"], result["EquippedOutfit"],
-            inventory["clothes"], profile["clothes"], result["clothes"],
-            inventory["outfit"], profile["outfit"], result["outfit"],
-            result["equippedItems"], result["equipedItems"],
-            profile["equippedItems"], profile["equipedItems"],
-            inventory["equippedItems"], inventory["equipedItems"],
-            result["avatar"], profile["avatar"],
-            inventory, profile, result["equipment"], result["slots"]
-        ]
         var clothes: [String] = []
-        var seenIDs = Set<String>()
+        var seen = Set<String>()
+        for value in object["clothes"] as? [Int] ?? [] {
+            let id = String(value)
+            if (5...15).contains(id.count),
+               id.allSatisfy({ $0.isASCII && $0.isNumber }),
+               seen.insert(id).inserted {
+                clothes.append(id)
+            }
+        }
+        guard !clothes.isEmpty else {
+            throw LookupError.server("La cuenta no tiene IDs de ropa disponibles.")
+        }
+
         var slotIDs: [String: String] = [:]
-        for value in options {
-            // Acepta JSON con ranuras nominadas o elementos con "slot".
-            // Los arrays numéricos sin ranuras se cruzan con el catálogo.
-            for (slot, id) in VMOutfitProfileNormalizer.slots(from: value) {
-                if slotIDs[slot] == nil { slotIDs[slot] = id }
-            }
-            for id in extractIDs(value) where seenIDs.insert(id).inserted {
-                clothes.append(id)
-            }
-        }
-        // Codable service complements the legacy gateway parser without
-        // changing its endpoints or the existing UI/navigation behavior.
-        if let typed = try? VMOutfitUIDService.decode(data, expectedUID: uid) {
-            for (slot, id) in typed.slotIDs where slotIDs[slot] == nil {
-                slotIDs[slot] = id
-            }
-            for id in typed.clothingIDs where seenIDs.insert(id).inserted {
-                clothes.append(id)
+        let knownSlots: Set<String> = [
+            "head", "mask", "top", "pants", "shoes",
+            "backpack", "facepaint", "accessory"
+        ]
+        if let fields = object["slots"] as? [String: Any] {
+            for (slot, raw) in fields where knownSlots.contains(slot) {
+                let id = (raw as? NSNumber)?.stringValue
+                    ?? (raw as? String) ?? ""
+                if seen.contains(id) { slotIDs[slot] = id }
             }
         }
-        if clothes.isEmpty {
-            clothes = VMClothingSlot.allCases.compactMap { slotIDs[$0.rawValue] }
-        }
-        // Solo catalogar la ranura cuando este ID exacto tiene tipo
-        // comprobado en el catálogo incluido: no inferir de prefijos.
+        // Catálogo incluido en el bundle, sin estimar prendas ni generar mallas.
         for id in clothes {
             if let slot = VMVerifiedOutfitSlots.slot(for: id),
                slotIDs[slot.rawValue] == nil {
@@ -677,227 +269,60 @@ private enum VMWardrobeAPI {
             }
         }
 
-        let nickname = (info["nickname"] as? String)
-            ?? (info["accountName"] as? String)
-            ?? (info["AccountName"] as? String) ?? "Jugador de Free Fire"
-        let actualRegion = (info["region"] as? String)
-            ?? (info["AccountRegion"] as? String)
-            ?? (result["region"] as? String)
-            ?? (region == "AUTO" ? "SIN REGIÓN" : region)
+        let name = (object["nickname"] as? String) ?? "Jugador de Free Fire"
+        let playerRegion = (object["region"] as? String) ?? region
         let snapshot = VMWardrobeSnapshot(
-            uid: uid, nickname: nickname, region: actualRegion.uppercased(),
+            uid: uid, nickname: name, region: playerRegion.uppercased(),
             clothes: clothes, slotIDs: slotIDs, fetchedAt: Date()
         )
-        return Response(snapshot: snapshot)
-    }
-
-    static func itemURL(for id: String) -> URL? {
-        guard (5...15).contains(id.count),
-              id.allSatisfy({ $0.isNumber }) else { return nil }
-        return URL(string: "https://freefireapis.lat/items/" + id + ".png")
+        return VMWardrobeResult(
+            snapshot: snapshot, image: VMWardrobeCache.image(for: snapshot))
     }
 }
 
-/// El atuendo completo se muestra si la API entrega el render auténtico.
-/// El modelo SceneKit sigue visible cuando no existe imagen del outfit.
-/// Ninguna imagen plana se presenta como vestimenta 3D giratoria.
-
-/**
- Catálogo descargable de prendas Free Fire (metadatos, NO mallas 3D).
- El TSV se descarga una sola vez y se conserva en Application Support.
- Ningún archivo del juego ni clave privada se modifica o consulta.
- Los nombres/tipos proceden de un archivo comunitario de terceros.
- */
 private struct VMWardrobeCatalogEntry: Codable {
     let name: String
     let type: String
     let rarity: String
 }
 
+// Metadatos LOCALES incluidos en la IPA. No consulta APIs ni catálogos públicos.
 @MainActor
 private final class VMWardrobeLocalCatalog: ObservableObject {
     @Published private(set) var entries: [String: VMWardrobeCatalogEntry] = [:]
-    @Published private(set) var status = "Catálogo local"
-    private var refreshing = false
-    private var resolving = false
 
-    // Fuente pública: al actualizarse en GitHub, ambas IPA reciben los IDs
-    // nuevos sin instalar otra versión. Un espejo aporta disponibilidad.
-    private static let sources = [
-        URL(string: "https://raw.githubusercontent.com/Duenss/clothers/main/ROPA/TXT/_TODOS.txt")!,
-        URL(string: "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/TXT/_TODOS.txt")!
-    ]
-    private static let catalogueInterval: TimeInterval = 12 * 60 * 60
-    private static let unknownRetryInterval: TimeInterval = 24 * 60 * 60
-    private static let lastDownloadKey = "vmstore.wardrobe.catalog.lastSuccessfulDownload"
-    private static let missedKey = "vmstore.wardrobe.catalog.unknownRetries"
-
-    private static var folder: URL? {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("VMWardrobe", isDirectory: true)
+    private struct Garment: Decodable {
+        let name: String?
+        let slot: String?
     }
 
-    private static var indexFile: URL? {
-        folder?.appendingPathComponent("ropa.tsv")
-    }
-    private static var additionsFile: URL? {
-        folder?.appendingPathComponent("extras.json")
+    private struct Manifest: Decodable {
+        let items: [String: Garment]
     }
 
-    init() {
-        if let file = Self.indexFile,
-           let data = try? Data(contentsOf: file),
-           data.count < 12_000_000,
-           let text = String(data: data, encoding: .utf8) {
-            entries = Self.parseTSV(text)
+    func loadIfNeeded() async {
+        guard entries.isEmpty else { return }
+        let file = Bundle.main.url(
+            forResource: "catalogo_ropa", withExtension: "json",
+            subdirectory: "AlokModel"
+        )
+        let bytes = file.flatMap { try? Data(contentsOf: $0) }
+            ?? NSDataAsset(name: "VMOutfitCatalog")?.data
+        guard let bytes,
+              let manifest = try? JSONDecoder().decode(Manifest.self, from: bytes)
+        else { return }
+        entries = manifest.items.compactMapValues { item in
+            guard let name = item.name, !name.isEmpty else { return nil }
+            return VMWardrobeCatalogEntry(
+                name: name, type: item.slot ?? "", rarity: "")
         }
-        if let file = Self.additionsFile,
-           let data = try? Data(contentsOf: file),
-           let saved = try? JSONDecoder().decode([String: VMWardrobeCatalogEntry].self, from: data) {
-            entries.merge(saved) { _, newer in newer }
-        }
-        status = "Catálogo guardado: \(entries.count) prendas"
     }
 
-    func loadIfNeeded(force: Bool = false) async {
-        guard !refreshing else { return }
-        let latest = UserDefaults.standard.double(forKey: Self.lastDownloadKey)
-        let elapsed = Date().timeIntervalSince1970 - latest
-        guard force || entries.isEmpty || elapsed >= Self.catalogueInterval else { return }
-
-        refreshing = true
-        defer { refreshing = false }
-        status = "Actualizando catálogo de prendas…"
-
-        for url in Self.sources {
-            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-            request.timeoutInterval = 25
-            request.setValue("text/plain", forHTTPHeaderField: "Accept")
-            guard let (data, response) = try? await URLSession.shared.data(for: request),
-                  let http = response as? HTTPURLResponse,
-                  http.statusCode == 200,
-                  data.count > 100_000, data.count < 12_000_000,
-                  let text = String(data: data, encoding: .utf8) else {
-                continue
-            }
-            let downloaded = Self.parseTSV(text)
-            guard downloaded.count >= 5_000 else { continue }
-            var merged = downloaded
-            if let extras = Self.loadAdditions() {
-                merged.merge(extras) { _, newer in newer }
-            }
-            entries = merged
-            status = "Catálogo actualizado: \(entries.count) prendas"
-            UserDefaults.standard.set(Date().timeIntervalSince1970,
-                                      forKey: Self.lastDownloadKey)
-            if let file = Self.indexFile {
-                try? FileManager.default.createDirectory(
-                    at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? data.write(to: file, options: .atomic)
-            }
-            return
-        }
-        status = entries.isEmpty
-            ? "Catálogo remoto no disponible; se conserva el UID"
-            : "Sin conexión al catálogo; usando \(entries.count) prendas guardadas"
-    }
-
-    // El índice puede no incluir ropa nueva o exclusiva. Preguntamos por el
-    // archivo individual que mantiene la fuente pública, una vez por día.
-    // Nunca inventamos un nombre cuando el ID no existe en el servidor.
     func resolveMissing(ids: [String]) async {
-        guard !resolving else { return }
-        let unknown = Array(Set(ids.filter {
-            (5...15).contains($0.count) && $0.allSatisfy({ $0.isNumber }) &&
-                entries[$0] == nil
-        })).sorted().prefix(20)
-        guard !unknown.isEmpty else { return }
-
-        resolving = true
-        defer { resolving = false }
-        var attempts = UserDefaults.standard.dictionary(forKey: Self.missedKey)
-            as? [String: Double] ?? [:]
-        var additions = Self.loadAdditions() ?? [:]
-        let now = Date().timeIntervalSince1970
-        var changed = false
-
-        for id in unknown {
-            if Task.isCancelled { return }
-            if let last = attempts[id], now - last < Self.unknownRetryInterval { continue }
-            attempts[id] = now
-            var request = URLRequest(url: URL(string:
-                "https://raw.githubusercontent.com/Duenss/clothers/main/ROPA/TXT/\(id).txt")!,
-                cachePolicy: .reloadIgnoringLocalCacheData)
-            request.timeoutInterval = 8
-            request.setValue("text/plain", forHTTPHeaderField: "Accept")
-            guard let (data, response) = try? await URLSession.shared.data(for: request),
-                  let http = response as? HTTPURLResponse,
-                  http.statusCode == 200, data.count < 15_000,
-                  let content = String(data: data, encoding: .utf8),
-                  let entry = Self.parseItem(content, matching: id) else { continue }
-            additions[id] = entry
-            entries[id] = entry
-            changed = true
-        }
-
-        // Acotar el registro local de errores de búsqueda para que no crezca.
-        attempts = attempts.filter { now - $0.value < 7 * 24 * 60 * 60 }
-        UserDefaults.standard.set(attempts, forKey: Self.missedKey)
-        if changed, let file = Self.additionsFile,
-           let data = try? JSONEncoder().encode(additions) {
-            try? FileManager.default.createDirectory(
-                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: file, options: .atomic)
-        }
-        status = "Catálogo disponible: \(entries.count) prendas"
-    }
-
-    private static func loadAdditions() -> [String: VMWardrobeCatalogEntry]? {
-        guard let file = additionsFile, let data = try? Data(contentsOf: file),
-              data.count < 2_000_000 else { return nil }
-        return try? JSONDecoder().decode([String: VMWardrobeCatalogEntry].self, from: data)
-    }
-
-    private static func parseItem(_ text: String, matching id: String)
-        -> VMWardrobeCatalogEntry? {
-        var fields: [String: String] = [:]
-        for line in text.split(separator: "\n") {
-            guard let colon = line.firstIndex(of: ":") else { continue }
-            let key = String(line[..<colon]).trimmingCharacters(in: .whitespaces)
-            let value = String(line[line.index(after: colon)...])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            fields[key] = value
-        }
-        guard fields["ITEM ID"] == id,
-              let name = fields["NOMBRE"], !name.isEmpty else { return nil }
-        return VMWardrobeCatalogEntry(name: name, type: fields["TIPO"] ?? "",
-                                      rarity: fields["RAREZA"] ?? "")
-    }
-
-    private static func parseTSV(_ text: String) -> [String: VMWardrobeCatalogEntry] {
-        var result: [String: VMWardrobeCatalogEntry] = [:]
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
-            let columns = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard columns.count >= 5 else { continue }
-            let id = String(columns[0]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard (5...15).contains(id.count), id.allSatisfy({ $0.isNumber }) else { continue }
-            let name = String(columns[2]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let type = String(columns[3]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let rarity = String(columns[4]).trimmingCharacters(in: .whitespacesAndNewlines)
-            result[id] = VMWardrobeCatalogEntry(name: name, type: type, rarity: rarity)
-        }
-        return result
-    }
-
-    static func iconURL(for id: String) -> URL? {
-        guard (5...15).contains(id.count), id.allSatisfy({ $0.isNumber }) else {
-            return nil
-        }
-        return URL(string:
-            "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/" + id + ".png")
+        // Un ítem sin nombre local se muestra únicamente como ID.
+        await loadIfNeeded()
     }
 }
-
 
 private struct VMWardrobeRegionControls: View {
     @Binding var selectedRegion: String
@@ -970,7 +395,7 @@ private struct VMWardrobePanel: View {
 
 
     private var validUID: Bool {
-        (5...15).contains(uid.count) && uid.allSatisfy({ $0.isNumber })
+        (8...12).contains(uid.count) && uid.allSatisfy({ $0.isASCII && $0.isNumber })
     }
 
     private func restoreCache(for uid: String) {
@@ -995,7 +420,7 @@ private struct VMWardrobePanel: View {
                     .font(.system(size: 16, weight: .semibold, design: .monospaced))
                     .foregroundColor(.white)
                     .onChange(of: uid) { value in
-                        let clean = String(value.filter { $0.isNumber }.prefix(15))
+                        let clean = String(value.filter { $0.isASCII && $0.isNumber }.prefix(12))
                         if uid != clean { uid = clean }
                         if snapshot?.uid != clean {
                             restoreCache(for: clean)
@@ -3398,68 +2823,23 @@ private struct DRTExternalPanel: View {
 
 /// Servicio de comunidad, no oficial de Garena. Puede devolver una imagen de
 /// ropa equipada, pero no garantiza un modelo 3D ni disponibilidad permanente.
+/// Consulta secundaria del UID en 3105, usando el mismo Render que Alok.
+/// Render no entrega un render de la ropa: no se sustituye al personaje
+/// por una imagen ni se invoca ningún proveedor público.
 private enum DRTOutfitService {
     struct Result {
-        let image: UIImage
-        let nickname: String?
+        let nickname: String
         let region: String
+        let clothes: [String]
     }
 
     static func fetch(uid: String) async throws -> Result {
-        guard (5...15).contains(uid.count),
-              uid.allSatisfy({ "0123456789".contains($0) }) else {
-            throw URLError(.badURL)
-        }
-        // El usuario introduce únicamente su UID. Probamos las regiones
-        // latinoamericanas documentadas por el proveedor.
-        for region in ["SAC", "NA", "US", "BR"] {
-            if let result = try? await attempt(uid: uid, region: region) {
-                return result
-            }
-        }
-        throw URLError(.resourceUnavailable)
-    }
-
-    private static func attempt(uid: String, region: String) async throws -> Result? {
-        var components = URLComponents(string: "https://freefireapis.lat/GetPlayer")!
-        components.queryItems = [
-            URLQueryItem(name: "uid", value: uid),
-            URLQueryItem(name: "region", value: region),
-            URLQueryItem(name: "images", value: "true")
-        ]
-        guard let url = components.url else { return nil }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 12
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("DRTiOSExternal/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse,
-              http.statusCode == 200, data.count < 1_500_000,
-              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return nil
-        }
-        if root["success"] as? Bool == false { return nil }
-        let result = root["result"] as? [String: Any] ?? root
-        let nestedImages = result["images"] as? [String: Any]
-        let card = result["clothesCard"] as? [String: Any]
-            ?? root["clothesCard"] as? [String: Any]
-            ?? nestedImages?["clothesCard"] as? [String: Any]
-        guard let rawURL = card?["png"] as? String,
-              let imageURL = URL(string: rawURL),
-              imageURL.scheme == "https",
-              let host = imageURL.host?.lowercased(),
-              host == "freefireapis.lat" || host.hasSuffix(".freefireapis.lat") else {
-            return nil
-        }
-        var imageRequest = URLRequest(url: imageURL)
-        imageRequest.timeoutInterval = 18
-        let (imageData, imageResponse) = try await URLSession.shared.data(for: imageRequest)
-        guard let imageHTTP = imageResponse as? HTTPURLResponse,
-              imageHTTP.statusCode == 200,
-              imageData.count < 10_000_000,
-              let image = UIImage(data: imageData) else { return nil }
-        let basic = result["basicInfo"] as? [String: Any]
-        return Result(image: image, nickname: basic?["nickname"] as? String, region: region)
+        let reply = try await VMWardrobeAPI.load(
+            uid: uid, preferredRegion: "AUTO", forceRefresh: true)
+        return Result(
+            nickname: reply.snapshot.nickname,
+            region: reply.snapshot.region,
+            clothes: reply.snapshot.clothes)
     }
 }
 
@@ -3878,7 +3258,7 @@ private struct DRTOutfitSelector: View {
                             HStack(spacing: 11) {
                                 if loading { ProgressView().tint(.white) }
                                 else { Image(systemName: "bolt.fill") }
-                                Text(loading ? "BUSCANDO PERSONAJE…" : "CARGAR MI PERSONAJE")
+                                Text(loading ? "CONSULTANDO UID…" : "CONSULTAR ROPA DEL UID")
                                     .tracking(0.8)
                             }
                             .font(.system(size: 14, weight: .black, design: .rounded))
@@ -3998,10 +3378,9 @@ private struct DRTOutfitSelector: View {
         defer { loading = false }
         do {
             let result = try await DRTOutfitService.fetch(uid: uid)
-            onSaveCharacter(uid, result.image)
-            let nickname = result.nickname ?? "Jugador de Free Fire"
-            resultNickname = nickname
-            feedback = "✓ PERSONAJE ENCONTRADO. Pulsa LISTO para verlo en tu panel."
+            resultNickname = result.nickname
+            feedback = "✓ \(result.clothes.count) IDs de ropa encontrados · " +
+                result.region + ". Alok permanece sin cambios; no hay mallas 3D."
         } catch {
             feedback = "No encontramos una vista disponible para ese ID. Comprueba los números o inténtalo más tarde."
         }
