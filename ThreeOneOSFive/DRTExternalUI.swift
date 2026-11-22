@@ -211,14 +211,32 @@ private enum VMWardrobeAPI {
             case .invalidUID:
                 return "El UID debe contener entre 5 y 15 números."
             case .unavailable(let attempts):
-                let representatives = ["FreeFireAPIs", "PerfilPublico",
-                                       "FWX-LATAM", "FWX-SAC", "HostFreeFire"]
-                let selected = representatives.compactMap { name in
+                if attempts.contains(where: {
+                    $0.contains("ACCOUNTS_EMPTY") ||
+                    $0.contains("sin cuentas disponibles")
+                }) {
+                    return "El proveedor no tiene cuentas disponibles ahora. " +
+                        "Cambia de región o toca REINTENTAR más tarde."
+                }
+                return "No se pudo consultar la ropa de este UID. " +
+                    "Cambia de región o toca REINTENTAR."
+            }
+        }
+
+        var technicalDetails: String? {
+            switch self {
+            case .invalidUID:
+                return nil
+            case .unavailable(let attempts):
+                let providers = ["NFToken-auto", "NFToken", "FreeFF",
+                                 "FreeFireAPIs", "PerfilPublico",
+                                 "FWX-LATAM", "FWX-SAC", "HostFreeFire"]
+                let details = providers.compactMap { name in
                     attempts.first(where: { $0.hasPrefix(name + " [") })
                 }
-                let details = selected.isEmpty ? Array(attempts.prefix(7)) : selected
-                return "No se obtuvieron IDs equipados verificables. " +
-                    details.joined(separator: " | ")
+                let selected = details.isEmpty
+                    ? Array(attempts.prefix(8)) : details
+                return selected.joined(separator: "\n")
             }
         }
     }
