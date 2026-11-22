@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 
 // CONFIGURACIÓN DE RED: pega aquí SOLO la URL base de tu Render.
 // Ejemplo: "https://tu-servicio.onrender.com" (sin /api/player)
-private let RENDER_BASE_URL = ""
+private let RENDER_BASE_URL = "https://gameskinbo-ff-backend.onrender.com"
 
 // Efecto visual breve, únicamente tras una activación confirmada.
 // No toca los archivos del juego ni altera las operaciones existentes.
