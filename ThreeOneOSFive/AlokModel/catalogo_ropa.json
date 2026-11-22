@@ -1,7 +1,526 @@
 {
   "version": 1,
-  "notes": "IDs de ejemplo SOLO en docs/UID_OUTFIT_3D.md. Sustituir items por IDs reales y recursos propios compatibles con Alok. Fallback sin recurso conserva apariencia base.",
-  "items": {},
+  "representation": "Original 3D stylized preview. Item IDs and item names verified against Duenss/clothers; geometry is NOT Garena original.",
+  "source": "https://github.com/Duenss/clothers/tree/main/ROPA/TXT",
+  "items": {
+    "203000610": {
+      "slot": "top",
+      "name": "Alok in Thought",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 2
+    },
+    "203001356": {
+      "slot": "top",
+      "name": "Steelshell Corps (Top)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "203001360": {
+      "slot": "top",
+      "name": "White Turtleneck",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 5
+    },
+    "203040003": {
+      "slot": "top",
+      "name": "Streams of Wisdom (Top)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 2
+    },
+    "203046061": {
+      "slot": "top",
+      "name": "Nagi - Team V (Top)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 0
+    },
+    "203047031": {
+      "slot": "top",
+      "name": "Naruto Top",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "203050093": {
+      "slot": "top",
+      "name": "Pain Tendo Top",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 0
+    },
+    "204000100": {
+      "slot": "pants",
+      "name": "Grey Techwear Pants",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 3
+    },
+    "204000886": {
+      "slot": "pants",
+      "name": "Silent Scrutiny (Bottom)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 0
+    },
+    "204034034": {
+      "slot": "pants",
+      "name": "Painted Wraith (Bottom)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "204034043": {
+      "slot": "pants",
+      "name": "Pure Angel (F)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "204046035": {
+      "slot": "pants",
+      "name": "Isagi - Team White (Bottom)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 2
+    },
+    "204047026": {
+      "slot": "pants",
+      "name": "Naruto Bottom",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 3
+    },
+    "204051015": {
+      "slot": "pants",
+      "name": "Cyber Operator (Bottom)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 2
+    },
+    "205000065": {
+      "slot": "shoes",
+      "name": "Combat Boots (female)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "205000479": {
+      "slot": "shoes",
+      "name": "Sunstorm Junior (Shoes)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "205033027": {
+      "slot": "shoes",
+      "name": "Shadow Rogue (Shoes)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 2
+    },
+    "205033044": {
+      "slot": "shoes",
+      "name": "Cuboot Moon",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "205035014": {
+      "slot": "shoes",
+      "name": "Infernal Carnizard (Shoes)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 0
+    },
+    "205047025": {
+      "slot": "shoes",
+      "name": "Naruto Shoes",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 5
+    },
+    "205055031": {
+      "slot": "shoes",
+      "name": "Lioness Instinct (Shoes)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "211000379": {
+      "slot": "mask",
+      "name": "Mr. Death (Mask)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "211000538": {
+      "slot": "head",
+      "name": "Kitsune's Revenge (Head)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "211000639": {
+      "slot": "mask",
+      "name": "Deadnight Junior (Mask)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 0
+    },
+    "211000926": {
+      "slot": "mask",
+      "name": "Cursed Beast Tamer (Mask)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 5
+    },
+    "211000997": {
+      "slot": "mask",
+      "name": "MAX Raycatcher (Mask)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "211001090": {
+      "slot": "mask",
+      "name": "Moody Lavisher (Mask)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "211036030": {
+      "slot": "head",
+      "name": "Fiendish Foxtail (Head)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 0
+    },
+    "211038027": {
+      "slot": "mask",
+      "name": "Luminus Kami (Mask)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 2
+    },
+    "211039024": {
+      "slot": "head",
+      "name": "Pop Host (Head)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 0
+    },
+    "211043002": {
+      "slot": "head",
+      "name": "Crystal Mystery (Head)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 3
+    },
+    "211044041": {
+      "slot": "head",
+      "name": "Crown Academy Band",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "211047020": {
+      "slot": "head",
+      "name": "Sporty Star (Head)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "211047043": {
+      "slot": "mask",
+      "name": "Naruto Headwear",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 0
+    },
+    "211048036": {
+      "slot": "mask",
+      "name": "Draped Shimmer (Mask)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 3
+    },
+    "211048049": {
+      "slot": "head",
+      "name": "Cricket Orange Cap",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "211052022": {
+      "slot": "head",
+      "name": "Shadow Walker (Head)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 5
+    },
+    "211055033": {
+      "slot": "head",
+      "name": "Kittensitter (Head)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "214000082": {
+      "slot": "facepaint",
+      "name": "Lightning Eye (Facepaint)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 3
+    },
+    "214035012": {
+      "slot": "facepaint",
+      "name": "Sonic Eyes Facepaint",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    },
+    "904032012": {
+      "slot": "backpack",
+      "name": "Backpack - Red Aquila",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 3
+    },
+    "904037009": {
+      "slot": "backpack",
+      "name": "Backpack - Venom Rush",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 2
+    },
+    "904041001": {
+      "slot": "backpack",
+      "name": "Unlawful Backpack",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "904047002": {
+      "slot": "backpack",
+      "name": "Backpack - Robotics Theory",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 2
+    },
+    "904050016": {
+      "slot": "backpack",
+      "name": "Default Backpack",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 1
+    },
+    "904052001": {
+      "slot": "backpack",
+      "name": "Backpack - Tsukamoto",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 3
+    },
+    "904055014": {
+      "slot": "backpack",
+      "name": "Backpack - Melon Scroll",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null,
+      "procedural": true,
+      "style": 4
+    }
+  },
   "defaults": {
     "head": {
       "slot": "head",
@@ -10,7 +529,9 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null
+      "material": null,
+      "procedural": false,
+      "style": 0
     },
     "mask": {
       "slot": "mask",
@@ -19,7 +540,9 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null
+      "material": null,
+      "procedural": false,
+      "style": 0
     },
     "top": {
       "slot": "top",
@@ -28,7 +551,9 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null
+      "material": null,
+      "procedural": false,
+      "style": 0
     },
     "pants": {
       "slot": "pants",
@@ -37,7 +562,9 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null
+      "material": null,
+      "procedural": false,
+      "style": 0
     },
     "shoes": {
       "slot": "shoes",
@@ -46,7 +573,9 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null
+      "material": null,
+      "procedural": false,
+      "style": 0
     },
     "facepaint": {
       "slot": "facepaint",
@@ -55,7 +584,9 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null
+      "material": null,
+      "procedural": false,
+      "style": 0
     },
     "accessory": {
       "slot": "accessory",
@@ -64,7 +595,9 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null
+      "material": null,
+      "procedural": false,
+      "style": 0
     },
     "backpack": {
       "slot": "backpack",
@@ -73,7 +606,9 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null
+      "material": null,
+      "procedural": false,
+      "style": 0
     }
   }
 }
