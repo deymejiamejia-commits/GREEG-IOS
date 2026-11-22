@@ -12,6 +12,7 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var patchStore = PatchProjectStore()
     @StateObject private var repositoryStore = PackageRepositoryStore()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+    @State private var showVMStoreStartup = true
     // Inicio directo: no mostrar asistente de versiones ni datos técnicos.
     @State private var gateOpened = false
     @State private var showAttribution = false
@@ -51,6 +52,18 @@ struct ThreeOneOSFiveApp: App {
                     .environmentObject(repositoryStore)
                     .environment(\.appLanguage, language)
                     .environment(\.locale, language.locale)
+                if showVMStoreStartup {
+                    VMStoreStartupView()
+                        .transition(.opacity)
+                        .zIndex(99)
+                }
+            }
+            .task {
+                guard showVMStoreStartup else { return }
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                withAnimation(.easeOut(duration: 0.30)) {
+                    showVMStoreStartup = false
+                }
             }
             .displayIdentityAttribution(isPresented: $showAttribution, enabled: gateOpened)
             .sheet(isPresented: $showAttribution) {
@@ -432,3 +445,71 @@ struct CompassEntryGate: View {
     }
 }
 
+
+
+// Pantalla breve de arranque de VM STORE. Es una animación visual, no
+// una verificación ficticia de permisos ni de versión de iOS.
+private struct VMStoreStartupView: View {
+    @State private var animating = false
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            RadialGradient(
+                colors: [Color(red: 0.17, green: 0.03, blue: 0.22), .black],
+                center: .center, startRadius: 16, endRadius: 440
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 24) {
+                Spacer()
+                Image(systemName: "apple.logo")
+                    .font(.system(size: 46, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .shadow(color: .white.opacity(0.4), radius: 13)
+
+                Text("VM STORE")
+                    .font(.system(size: 45, weight: .black, design: .rounded))
+                    .tracking(2.6)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(red: 1, green: 0.94, blue: 0.65),
+                                     Color(red: 0.95, green: 0.68, blue: 0.12),
+                                     Color(red: 0.57, green: 0.27, blue: 0.03)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    )
+                    .shadow(color: .purple.opacity(0.9), radius: 15)
+
+                Text("INICIANDO")
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .tracking(3)
+                    .foregroundStyle(.white.opacity(0.72))
+
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(.white.opacity(0.12))
+                        .frame(width: 220, height: 5)
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [.purple, .pink, Color(red: 1, green: 0.78, blue: 0.31)],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                        )
+                        .frame(width: animating ? 220 : 8, height: 5)
+                        .shadow(color: .purple.opacity(0.9), radius: 10)
+                }
+                .animation(.easeInOut(duration: 2.15), value: animating)
+                Spacer()
+                Text("VM STORE  •  iOS")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(2)
+                    .foregroundStyle(.white.opacity(0.40))
+                    .padding(.bottom, 35)
+            }
+        }
+        .onAppear { animating = true }
+        .accessibilityLabel("VM STORE iniciando")
+    }
+}
