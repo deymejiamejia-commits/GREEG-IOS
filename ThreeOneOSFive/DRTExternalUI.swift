@@ -132,129 +132,157 @@ private enum VMWardrobeCache {
 }
 
 private enum VMWardrobeAPI {
-    private enum Provider {
+    private enum Provider: CaseIterable {
         case primary, alternate, secondary
     }
 
     private struct Response {
         let snapshot: VMWardrobeSnapshot
-        let outfitURLs: [URL]
     }
 
-    private static let allowedHosts: Set<String> = [
-        "freefireapis.lat", "freefirefwx-beta.squareweb.app",
-        "hostfreefire-api.squareweb.app"
+    enum LookupError: LocalizedError {
+        case invalidUID
+        case unavailable
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidUID:
+                return "El UID debe contener entre 5 y 15 números."
+            case .unavailable:
+                return "Los proveedores no devolvieron datos verificables de esta cuenta. Puede ser un fallo temporal del servicio o de su región."
+            }
+        }
+    }
+
+    // Validate the detected region against documented region codes.
+    // No location or credentials of the player are needed.
+    private static let regions: Set<String> = [
+        "BD", "BR", "CIS", "EU", "ID", "IND", "ME", "NA",
+        "PK", "RU", "SAC", "SG", "TH", "TW", "US", "VN"
     ]
 
-    private static func safeURL(_ raw: String) -> URL? {
-        guard let url = URL(string: raw),
-              url.scheme?.lowercased() == "https",
-              let host = url.host?.lowercased(),
-              allowedHosts.contains(host) else { return nil }
-        return url
+    private static func regionFrom(_ endpoint: String, uid: String) async -> String? {
+        guard var components = URLComponents(string: endpoint) else { return nil }
+        components.queryItems = [URLQueryItem(name: "id", value: uid)]
+        guard let url = components.url else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.timeoutInterval = 5
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              data.count < 100_000,
+              let json = try? JSONSerialization.jsonObject(with: data),
+              let root = json as? [String: Any] else { return nil }
+
+        // /api/region may return account_uid; do not accept another player.
+        if let returnedUID = root["account_uid"] ?? root["uid"] {
+            let identity = (returnedUID as? String)
+                ?? (returnedUID as? NSNumber)?.stringValue ?? ""
+            guard identity == uid else { return nil }
+        }
+        let region = ((root["player_region"] as? String)
+                    ?? (root["region"] as? String)
+                    ?? (root["server"] as? String) ?? "").uppercased()
+        return regions.contains(region) ? region : nil
     }
 
     static func load(uid: String, preferredRegion: String?,
                      forceRefresh: Bool) async throws -> VMWardrobeResult {
         guard (5...15).contains(uid.count), uid.allSatisfy({ $0.isNumber }) else {
-            throw URLError(.badURL)
+            throw LookupError.invalidUID
         }
 
-        let region = preferredRegion?.uppercased() ?? "SAC"
-        // Fall back across regional gateways. UID is always verified when the
-        // response supplies accountId, so a different profile is never used.
-        var requests: [(Provider, String)] = [
-            (.primary, region),
-            (.alternate, region.lowercased()),
-            (.secondary, region.lowercased()),
-            (.primary, "SAC"),
-            (.alternate, "sac"),
-            (.secondary, "sac"),
-            (.primary, "BR"),
-            (.alternate, "br"),
-            (.secondary, "br"),
-            (.primary, "NA"),
-            (.alternate, "na"),
-            (.secondary, "na"),
-            (.alternate, "sg"),
-            (.secondary, "sg"),
-            (.alternate, "ind")
-        ]
-        var attempted = Set<String>()
-        requests = requests.filter {
-            attempted.insert(String(describing: $0.0) + ":" + $0.1).inserted
+        // Documented nickname and UID-region discovery are automatic.
+        async let nickRegion = regionFrom(
+            "https://freefirefwx-beta.squareweb.app/api/nick", uid: uid)
+        async let uidRegion = regionFrom(
+            "https://freefirefwx-beta.squareweb.app/api/region", uid: uid)
+        let nicknameHint = await nickRegion
+        let uidHint = await uidRegion
+
+        var regionOrder: [String] = []
+        for candidate in [nicknameHint, uidHint, preferredRegion,
+                          "SAC", "BR", "NA", "US", "SG", "IND",
+                          "EU", "VN", "ID", "BD", "TH"] {
+            guard let region = candidate?.uppercased(),
+                  regions.contains(region),
+                  !regionOrder.contains(region) else { continue }
+            regionOrder.append(region)
         }
 
-        var firstWithoutClothes: VMWardrobeSnapshot?
-        for (provider, candidateRegion) in requests {
+        // Up to four small requests at a time. Previously the application
+        // awaited 15 gateways sequentially, potentially taking two minutes.
+        var candidates: [(Provider, String)] = []
+        for region in regionOrder {
+            for provider in Provider.allCases {
+                candidates.append((provider, region))
+            }
+        }
+
+        var firstEmpty: VMWardrobeSnapshot?
+        for start in stride(from: 0, to: candidates.count, by: 4) {
             try Task.checkCancellation()
-            guard let response = try? await fetch(uid: uid,
-                                                  region: candidateRegion,
-                                                  provider: provider,
-                                                  forceRefresh: forceRefresh) else {
-                continue
-            }
-
-            // A successful profile without clothing IDs is NOT a failure to
-            // find the UID. Try the other sources and explain the distinction.
-            guard !response.snapshot.clothes.isEmpty else {
-                if firstWithoutClothes == nil {
-                    firstWithoutClothes = response.snapshot
+            let end = min(start + 4, candidates.count)
+            let batch = Array(candidates[start..<end])
+            let responses = await withTaskGroup(of: Response?.self,
+                                               returning: [Response].self) { group in
+                for (provider, region) in batch {
+                    group.addTask {
+                        try? await fetch(uid: uid, region: region,
+                                         provider: provider,
+                                         forceRefresh: forceRefresh)
+                    }
                 }
-                continue
+                var results: [Response] = []
+                for await response in group {
+                    if let response { results.append(response) }
+                }
+                return results
             }
-            // The UI needs equipped clothing IDs. Once we have them,
-            // return immediately instead of blocking on optional 2D images.
-            // Image rendering is not the same as equipping 3D garments.
-            return VMWardrobeResult(
-                snapshot: response.snapshot,
-                image: VMWardrobeCache.image(for: response.snapshot)
-            )
+
+            for response in responses {
+                if !response.snapshot.clothes.isEmpty {
+                    return VMWardrobeResult(
+                        snapshot: response.snapshot,
+                        image: VMWardrobeCache.image(for: response.snapshot))
+                }
+                if firstEmpty == nil { firstEmpty = response.snapshot }
+            }
         }
 
-        if let result = firstWithoutClothes {
-            return VMWardrobeResult(snapshot: result,
-                                    image: VMWardrobeCache.image(for: result))
+        if let firstEmpty {
+            return VMWardrobeResult(snapshot: firstEmpty,
+                                    image: VMWardrobeCache.image(for: firstEmpty))
         }
-        throw URLError(.cannotFindHost)
+        throw LookupError.unavailable
     }
 
-    // API gateways return different clothing shapes:
-    // inventory.clothes: [203...], profileInfo.clothes: [203...], or
-    // profileInfo.clothes: { ids: [203...], images: [...] }.
+    // Profiles can contain an array, an {ids:[...]} object, or an array
+    // of item objects. Do not confuse a rendered clothes preview with IDs.
     private static func extractIDs(_ value: Any?) -> [String] {
         let array: [Any]
         if let list = value as? [Any] {
             array = list
-        } else if let object = value as? [String: Any] {
-            array = (object["ids"] as? [Any])
-                ?? (object["items"] as? [Any])
-                ?? (object["equipped"] as? [Any])
-                ?? (object["clothes"] as? [Any])
-                ?? []
+        } else if let dictionary = value as? [String: Any] {
+            array = (dictionary["ids"] as? [Any])
+                ?? (dictionary["items"] as? [Any])
+                ?? (dictionary["equipped"] as? [Any])
+                ?? (dictionary["clothes"] as? [Any]) ?? []
         } else {
             return []
         }
-
         var seen = Set<String>()
         return array.compactMap { item in
             let raw: Any
             if let object = item as? [String: Any] {
-                guard let found = object["itemId"] ?? object["item_id"]
-                      ?? object["id"] else { return nil }
-                raw = found
+                guard let id = object["itemId"] ?? object["item_id"]
+                    ?? object["id"] else { return nil }
+                raw = id
             } else {
                 raw = item
             }
-
-            let id: String
-            if let string = raw as? String {
-                id = string.trimmingCharacters(in: .whitespacesAndNewlines)
-            } else if let number = raw as? NSNumber {
-                id = number.stringValue
-            } else {
-                return nil
-            }
+            let id = (raw as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                ?? (raw as? NSNumber)?.stringValue ?? ""
             guard (5...15).contains(id.count),
                   id.allSatisfy({ $0.isNumber }),
                   seen.insert(id).inserted else { return nil }
@@ -265,128 +293,85 @@ private enum VMWardrobeAPI {
     private static func fetch(uid: String, region: String,
                               provider: Provider,
                               forceRefresh: Bool) async throws -> Response? {
-        let isPrimary: Bool
-        let endpoint: String
+        let urlString: String
+        let items: [URLQueryItem]
         switch provider {
         case .primary:
-            isPrimary = true
-            endpoint = "https://freefireapis.lat/GetPlayer"
+            urlString = "https://freefireapis.lat/GetPlayer"
+            items = [
+                URLQueryItem(name: "uid", value: uid),
+                URLQueryItem(name: "region", value: region),
+                URLQueryItem(name: "images", value: "false"),
+                URLQueryItem(name: "forceRefresh",
+                             value: forceRefresh ? "true" : "false")
+            ]
         case .alternate:
-            isPrimary = false
-            endpoint = "https://freefirefwx-beta.squareweb.app/api/info_player"
+            urlString = "https://freefirefwx-beta.squareweb.app/api/info_player"
+            items = [
+                URLQueryItem(name: "uid", value: uid),
+                URLQueryItem(name: "region", value: region.lowercased()),
+                URLQueryItem(name: "clothes", value: "false")
+            ]
         case .secondary:
-            isPrimary = false
-            endpoint = "https://hostfreefire-api.squareweb.app/api/info_player"
+            urlString = "https://hostfreefire-api.squareweb.app/api/info_player"
+            items = [
+                URLQueryItem(name: "uid", value: uid),
+                URLQueryItem(name: "region", value: region.lowercased()),
+                URLQueryItem(name: "clothes", value: "false")
+            ]
         }
-        guard var parts = URLComponents(string: endpoint) else { return nil }
-        parts.queryItems = isPrimary ? [
-            URLQueryItem(name: "uid", value: uid),
-            URLQueryItem(name: "region", value: region),
-            URLQueryItem(name: "images", value: "false"),
-            URLQueryItem(name: "forceRefresh", value: forceRefresh ? "true" : "false")
-        ] : [
-            URLQueryItem(name: "uid", value: uid),
-            URLQueryItem(name: "region", value: region),
-            URLQueryItem(name: "clothes", value: "false")
-        ]
+
+        guard var parts = URLComponents(string: urlString) else { return nil }
+        parts.queryItems = items
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 8
+        request.timeoutInterval = 7
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse,
-              http.statusCode == 200, data.count < 3_000_000,
-              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              root["success"] as? Bool != false else { return nil }
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              !data.isEmpty, data.count < 3_000_000,
+              let json = try? JSONSerialization.jsonObject(with: data),
+              let root = json as? [String: Any] else { return nil }
 
-        // Some sources send error:null on successful responses.
+        if let success = root["success"] as? Bool, !success { return nil }
+        if let success = root["success"] as? String,
+           success.lowercased() == "false" { return nil }
         if let error = root["error"] as? String, !error.isEmpty { return nil }
 
-        let envelope = (root["result"] as? [String: Any])
-            ?? (root["data"] as? [String: Any])
-            ?? (root["response"] as? [String: Any])
-            ?? root
-        let result = envelope["result"] as? [String: Any] ?? envelope
-        let info = result["basicInfo"] as? [String: Any] ?? [:]
-        let profile = result["profileInfo"] as? [String: Any] ?? [:]
+        let outer = (root["result"] as? [String: Any])
+            ?? (root["data"] as? [String: Any]) ?? root
+        let result = (outer["result"] as? [String: Any]) ?? outer
+        let info = (result["basicInfo"] as? [String: Any])
+            ?? (result["accountBasicInfo"] as? [String: Any]) ?? [:]
         let inventory = result["inventory"] as? [String: Any] ?? [:]
-        let clothingObject = profile["clothes"] as? [String: Any] ?? [:]
+        let profile = result["profileInfo"] as? [String: Any] ?? [:]
 
-        let returnedID = info["accountId"] ?? info["account_id"]
-        if let returnedID {
-            let returned = (returnedID as? String)
-                ?? (returnedID as? NSNumber)?.stringValue
-                ?? ""
-            guard returned == uid else { return nil }
-        }
+        // A valid accountId is mandatory. It prevents displaying the
+        // clothing of an unrelated player if an upstream gateway misroutes.
+        let returned = info["accountId"] ?? info["account_id"]
+            ?? result["accountId"] ?? result["uid"]
+        let returnedUID = (returned as? String)
+            ?? (returned as? NSNumber)?.stringValue ?? ""
+        guard returnedUID == uid else { return nil }
 
-        // Try every documented clothing path; don't assume the first array
-        // exists just because the player profile itself was returned.
-        let candidateLists: [Any?] = [
-            inventory["clothes"], profile["clothes"],
-            clothingObject["ids"], result["clothes"],
-            (result["data"] as? [String: Any])?["clothes"]
+        let options: [Any?] = [
+            inventory["clothes"], profile["clothes"], result["clothes"]
         ]
-        var IDs: [String] = []
-        for candidate in candidateLists {
-            let parsed = extractIDs(candidate)
-            if !parsed.isEmpty {
-                IDs = parsed
-                break
-            }
+        var clothes: [String] = []
+        for value in options {
+            let parsed = extractIDs(value)
+            if !parsed.isEmpty { clothes = parsed; break }
         }
 
-        // A profile with no clothes can only be considered a valid account
-        // when its own account ID matches the requested UID.
-        guard !IDs.isEmpty || returnedID != nil else { return nil }
-
-        var links: [URL] = []
-        func addLink(_ value: Any?) {
-            if let link = value as? String, let url = safeURL(link) {
-                links.append(url)
-            } else if let array = value as? [String] {
-                for link in array {
-                    if let url = safeURL(link) { links.append(url) }
-                }
-            }
-        }
-
-        let images = result["images"] as? [String: Any] ?? [:]
-        let card = (result["clothesCard"] as? [String: Any])
-            ?? (root["clothesCard"] as? [String: Any])
-            ?? (images["clothesCard"] as? [String: Any]) ?? [:]
-        for format in ["png", "jpg", "webp", "jpeg"] {
-            addLink(card[format])
-        }
-        addLink(images["outfit"])
-        addLink(clothingObject["images"])
-
-        let name = info["nickname"] as? String ?? "Jugador de Free Fire"
-        let reportedRegion = info["region"] as? String ?? region.uppercased()
-        let snapshot = VMWardrobeSnapshot(uid: uid, nickname: name,
-                                         region: reportedRegion,
-                                         clothes: IDs, fetchedAt: Date())
-        return Response(snapshot: snapshot, outfitURLs: links)
-    }
-
-    private static func downloadOutfit(from URLs: [URL]) async -> UIImage? {
-        var tried = Set<String>()
-        for url in URLs {
-            guard tried.insert(url.absoluteString).inserted else { continue }
-            if tried.count > 4 { break }
-            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-            request.timeoutInterval = 10
-            request.setValue("image/*", forHTTPHeaderField: "Accept")
-            guard let (data, response) = try? await URLSession.shared.data(for: request),
-                  let http = response as? HTTPURLResponse,
-                  http.statusCode == 200, data.count < 8_000_000,
-                  http.mimeType?.lowercased().hasPrefix("image/") == true,
-                  let image = UIImage(data: data),
-                  image.size.width >= 128, image.size.height >= 128
-            else { continue }
-            return image
-        }
-        return nil
+        let nickname = (info["nickname"] as? String)
+            ?? (info["accountName"] as? String) ?? "Jugador de Free Fire"
+        let actualRegion = (info["region"] as? String)
+            ?? (result["region"] as? String) ?? region
+        let snapshot = VMWardrobeSnapshot(
+            uid: uid, nickname: nickname, region: actualRegion.uppercased(),
+            clothes: clothes, fetchedAt: Date()
+        )
+        return Response(snapshot: snapshot)
     }
 
     static func itemURL(for id: String) -> URL? {
