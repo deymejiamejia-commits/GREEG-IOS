@@ -3193,7 +3193,7 @@ private struct DRTOutfitSelector: View {
     }
 
     private var validUID: Bool {
-        (5...15).contains(enteredUID.count) &&
+        (8...12).contains(enteredUID.count) &&
         enteredUID.allSatisfy { "0123456789".contains($0) }
     }
 
@@ -3249,7 +3249,7 @@ private struct DRTOutfitSelector: View {
                         .shadow(color: Neon.red.opacity(uidFocused ? 0.80 : 0.52),
                                 radius: uidFocused ? 20 : 13)
                         .onChange(of: enteredUID) { incoming in
-                            enteredUID = String(incoming.filter { "0123456789".contains($0) }.prefix(15))
+                            enteredUID = String(incoming.filter { "0123456789".contains($0) }.prefix(12))
                         }
                         Button {
                             uidFocused = false
