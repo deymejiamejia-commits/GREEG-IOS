@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		VMALOK3DBUILD /* AlokModel in Resources */ = {isa = PBXBuildFile; fileRef = VMALOK3DREF; };
+		A10A10A10A10A10A10A10A10 /* AlokModel in Resources */ = {isa = PBXBuildFile; fileRef = A10A10A10A10A10A10A10A11; };
 		DRT90001 /* DRTExternalUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90002; };
 		DRT90003 /* DRTBundledPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90004; };
 		3105A200 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A020; };
@@ -83,7 +83,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		VMALOK3DREF /* AlokModel */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AlokModel; sourceTree = "<group>"; };
+		A10A10A10A10A10A10A10A11 /* AlokModel */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AlokModel; sourceTree = "<group>"; };
 		DRT90002 /* DRTExternalUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTExternalUI.swift; sourceTree = "<group>"; };
 		DRT90004 /* DRTBundledPatchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTBundledPatchService.swift; sourceTree = "<group>"; };
 		3105A010 /* 3105.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "3105.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -203,7 +203,7 @@
 				3105A020 /* App.swift */,
 				3105A021 /* ContentView.swift */,
 				DRT90002 /* DRTExternalUI.swift */,
-				VMALOK3DREF /* AlokModel */,
+				A10A10A10A10A10A10A10A11 /* AlokModel */,
 				DRT90004 /* DRTBundledPatchService.swift */,
 				DRT93999 /* DRTPatches */,
 				DRT94000 /* DRTBackgroundVideos */,
@@ -408,7 +408,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3105A211,
-				VMALOK3DBUILD /* AlokModel in Resources */,
+				A10A10A10A10A10A10A10A10 /* AlokModel in Resources */,
 				3105A228,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
