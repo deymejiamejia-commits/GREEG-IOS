@@ -376,23 +376,25 @@ enum VMVerifiedOutfitSlots {
     }
 }
 
-// MARK: - 4. Aplicador SceneKit: ranuras excluyentes, cámara y rig intactos
+// MARK: - 4. Personaje modular con seis grupos de mallas 3D
 
+/// Conserva intactos el pivote del pedestal, la cámara y las acciones SceneKit.
+/// Construye todo localmente; no necesita archivos de ropa importados.
 final class VMOutfit3DCoordinator {
     var appliedSignature = ""
     var sceneIdentity: ObjectIdentifier?
-    var previouslyHidden: [SCNNode: Bool] = [:]
-    var originalGeometries: [SCNNode: SCNGeometry] = [:]
 }
 
 enum VMOutfitSceneRenderer {
+    private static let garmentSlots: [VMClothingSlot] = [
+        .head, .mask, .top, .pants, .shoes, .facepaint
+    ]
+
     static func update(_ view: SCNView,
                        coordinator: VMOutfit3DCoordinator,
                        uid: String,
                        clothingIDs: [String],
                        explicitSlots: [String: String]) {
-        // SwiftUI realiza updateUIView en main. El guard protege llamadas
-        // adicionales realizadas desde código de aplicación.
         if !Thread.isMainThread {
             DispatchQueue.main.async { [weak view] in
                 guard let view else { return }
@@ -403,303 +405,484 @@ enum VMOutfitSceneRenderer {
         }
         guard let scene = view.scene,
               let turntable = scene.rootNode.childNode(
-                  withName: "vm-alok-turntable", recursively: false),
-              let character = turntable.childNode(
-                  withName: "vm-alok-base", recursively: false) else { return }
+                  withName: "vm-alok-turntable", recursively: false)
+        else { return }
 
-        let orderedSlots = explicitSlots.keys.sorted()
-            .map { $0 + "=" + (explicitSlots[$0] ?? "") }
-            .joined(separator: ",")
-        let signature = uid + "|" + clothingIDs.joined(separator: ",")
-            + "|" + orderedSlots
-        let sceneID = ObjectIdentifier(scene)
-        guard coordinator.sceneIdentity != sceneID
-            || coordinator.appliedSignature != signature else { return }
-
-        if coordinator.sceneIdentity != sceneID {
-            coordinator.previouslyHidden.removeAll()
-            coordinator.originalGeometries.removeAll()
+        var resolved: [VMClothingSlot: String] = [:]
+        for (key, rawID) in explicitSlots {
+            let id = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let slot = VMClothingSlot.parse(key),
+               garmentSlots.contains(slot), validID(id) {
+                resolved[slot] = id
+            }
         }
-        coordinator.sceneIdentity = sceneID
-        coordinator.appliedSignature = signature
+        // Solo asignar IDs sin "slot" si el catálogo verifica su ranura.
+        // Los IDs desconocidos de clothes no se asocian arbitrariamente.
+        for id in clothingIDs where validID(id) {
+            if let slot = VMVerifiedOutfitSlots.slot(for: id),
+               garmentSlots.contains(slot), resolved[slot] == nil {
+                resolved[slot] = id
+            }
+        }
+
+        let signature = uid + "|" + clothingIDs.sorted().joined(separator: ",")
+            + "|" + garmentSlots.map {
+                $0.rawValue + ":" + (resolved[$0] ?? "")
+            }.joined(separator: ",")
+        let sceneID = ObjectIdentifier(scene)
+        if coordinator.sceneIdentity == sceneID,
+           coordinator.appliedSignature == signature,
+           turntable.childNode(withName: "vm-modular-character",
+                               recursively: false) != nil { return }
+
+        // Primero preparar todos los seis conjuntos. Luego sustituirlos en
+        // una sola transacción para evitar combinaciones de UIDs anteriores.
+        let replacement = SCNNode()
+        replacement.name = "vm-modular-equipped"
+        for slot in garmentSlots {
+            let id = resolved[slot] ?? "default-" + slot.rawValue
+            replacement.addChildNode(
+                VMModularWardrobeFactory.garment(slot: slot, id: id))
+        }
 
         SCNTransaction.begin()
         SCNTransaction.animationDuration = 0
-        // Restaurar el estado exacto que tenía la escena antes del atuendo.
-        for (node, original) in coordinator.originalGeometries {
-            node.geometry = original
+        let modular: SCNNode
+        if let existing = turntable.childNode(
+            withName: "vm-modular-character", recursively: false) {
+            modular = existing
+        } else {
+            modular = VMModularWardrobeFactory.body()
+            turntable.addChildNode(modular)
         }
-        coordinator.originalGeometries.removeAll()
-        for (node, wasHidden) in coordinator.previouslyHidden {
-            node.isHidden = wasHidden
-        }
-        coordinator.previouslyHidden.removeAll()
+        modular.childNode(withName: "vm-modular-equipped",
+                          recursively: false)?.removeFromParentNode()
+        modular.addChildNode(replacement)
 
-        for child in Array(turntable.childNodes)
-            where child.name?.hasPrefix("vm-outfit-slot-") == true {
-            child.removeFromParentNode()
-        }
-        for child in Array(character.childNodes)
-            where child.name?.hasPrefix("vm-outfit-slot-") == true {
-            child.removeFromParentNode()
-        }
-
-        let catalog = VMOutfitLocalCatalog.current
-        let templateNames = Set(
-            catalog.items.values.compactMap { $0.node }
-            + catalog.defaults.values.compactMap { $0.node })
-        // Nunca se oculta el personaje ni el pedestal, solo mallas
-        // catalogadas expresamente como prendas alternativas.
-        for name in templateNames {
-            if let template = character.childNode(withName: name,
-                                                  recursively: true) {
-                remember(template, coordinator: coordinator)
-                template.isHidden = true
-            }
-        }
-
-        var appliedSlots = Set<VMClothingSlot>()
-        for slot in VMClothingSlot.allCases {
-            guard let asset = VMOutfitLocalCatalog.outfit(
-                for: slot, ids: clothingIDs, explicit: explicitSlots)
-            else { continue }
-
-            var applied = false
-            var selectedNode: SCNNode?
-            if let nodeName = asset.node,
-               let node = character.childNode(withName: nodeName,
-                                               recursively: true) {
-                remember(node, coordinator: coordinator)
-                node.isHidden = false
-                selectedNode = node
-                applied = true
-                if let texture = asset.texture {
-                    _ = paint(texture: texture, material: asset.material,
-                              in: node, coordinator: coordinator)
-                }
-            } else if let filename = asset.scene,
-                      let url = VMOutfitLocalCatalog.sceneURL(named: filename),
-                      let imported = try? SCNScene(url: url, options: nil),
-                      !imported.rootNode.childNodes.isEmpty {
-                // Los recursos nuevos deben estar alineados al mismo
-                // espacio de coordenadas que el Alok OBJ. No se toca el rig.
-                let overlay = SCNNode()
-                overlay.name = "vm-outfit-slot-" + slot.rawValue
-                for child in imported.rootNode.childNodes {
-                    overlay.addChildNode(child.clone())
-                }
-                if let texture = asset.texture {
-                    _ = paint(texture: texture, material: asset.material,
-                              in: overlay, coordinator: coordinator)
-                }
-                character.addChildNode(overlay)
-                selectedNode = overlay
-                applied = true
-            } else if let texture = asset.texture,
-                      let baseName = asset.baseNode,
-                      let target = character.childNode(withName: baseName,
-                                                       recursively: true) {
-                // Modo textura únicamente: se modifica una copia de la
-                // geometría, sin ocultar ni desprender la parte original.
-                applied = paint(texture: texture, material: asset.material,
-                                in: target, coordinator: coordinator)
-                selectedNode = target
-            }
-
-            if applied, let baseName = asset.baseNode,
-               let base = character.childNode(withName: baseName,
-                                              recursively: true),
-               base !== selectedNode {
-                remember(base, coordinator: coordinator)
-                base.isHidden = true
-            }
-            if applied { appliedSlots.insert(slot) }
-        }
-        // Sin piezas 3D para ese ID: colorear materiales de la malla base.
-        VMAlokMaterialVariants.apply(
-            to: character, coordinator: coordinator,
-            clothes: clothingIDs, slots: explicitSlots, applied: appliedSlots)
+        // El OBJ Alok original no se pinta: se conserva como recurso, pero
+        // se oculta para que no atraviese las seis piezas de ropa modulares.
+        turntable.childNode(withName: "vm-alok-base",
+                            recursively: false)?.isHidden = true
         SCNTransaction.commit()
+
+        coordinator.sceneIdentity = sceneID
+        coordinator.appliedSignature = signature
     }
 
-    private static func remember(_ node: SCNNode,
-                                 coordinator: VMOutfit3DCoordinator) {
-        if coordinator.previouslyHidden[node] == nil {
-            coordinator.previouslyHidden[node] = node.isHidden
-        }
-    }
-
-    @discardableResult
-    private static func paint(texture name: String, material filter: String?,
-                              in root: SCNNode,
-                              coordinator: VMOutfit3DCoordinator) -> Bool {
-        guard let image = VMOutfitLocalCatalog.texture(named: name) else {
-            return false
-        }
-        var wasChanged = false
-
-        func replaceGeometry(on node: SCNNode) {
-            // No reconfigurar SCNSkinner/baseGeometry: las mallas animadas
-            // deben estar previamente adaptadas a su esqueleto en el asset.
-            guard node.skinner == nil, let geometry = node.geometry,
-                  let modified = geometry.copy() as? SCNGeometry else { return }
-            var changedHere = false
-            modified.materials = geometry.materials.map { original in
-                guard filter == nil || original.name == filter else {
-                    return original
-                }
-                let copy = original.copy() as? SCNMaterial ?? SCNMaterial()
-                copy.diffuse.contents = image
-                changedHere = true
-                return copy
-            }
-            if changedHere {
-                if coordinator.originalGeometries[node] == nil {
-                    coordinator.originalGeometries[node] = geometry
-                }
-                node.geometry = modified
-                wasChanged = true
-            }
-        }
-
-        replaceGeometry(on: root)
-        root.enumerateChildNodes { node, _ in
-            replaceGeometry(on: node)
-        }
-        return wasChanged
+    private static func validID(_ id: String) -> Bool {
+        (5...15).contains(id.count) &&
+            id.allSatisfy { $0.isASCII && $0.isNumber }
     }
 }
 
+// MARK: - 5. Generación local de geometría, UV y tejidos procedurales
 
-// MARK: - 5. Variantes visuales de materiales vinculadas a la ropa del UID
-
-/// Usa SOLAMENTE superficies que ya existen en el modelo Alok importado.
-/// Si no existen mallas de prendas, conserva las texturas del OBJ y aplica
-/// tintes estables derivados de los IDs. No afirma recrear prendas originales.
-private enum VMAlokMaterialVariants {
-    private struct Surface {
-        let node: SCNNode
-        let index: Int
-        let label: String
+/// Variantes artísticas reproducibles, NO reconstrucciones de los atuendos
+/// oficiales de Free Fire. El backend entrega IDs/ranuras, no mallas 3D.
+private enum VMModularWardrobeFactory {
+    private static func object(_ name: String, _ geometry: SCNGeometry,
+                               _ material: SCNMaterial,
+                               _ position: SCNVector3,
+                               into parent: SCNNode) -> SCNNode {
+        geometry.materials = [material]
+        let node = SCNNode(geometry: geometry)
+        node.name = name
+        node.position = position
+        parent.addChildNode(node)
+        return node
     }
 
-    static func apply(to character: SCNNode,
-                      coordinator: VMOutfit3DCoordinator,
-                      clothes: [String], slots: [String: String],
-                      applied: Set<VMClothingSlot>) {
-        let available = Set(clothes.filter {
-            (5...15).contains($0.count)
-                && $0.allSatisfy { $0.isASCII && $0.isNumber }
-        })
-        let selected: [(slot: VMClothingSlot, id: String)] =
-            VMClothingSlot.allCases.compactMap { slot in
-                guard !applied.contains(slot) else { return nil }
-                let id = slots[slot.rawValue] ?? clothes.first(where: {
-                    VMVerifiedOutfitSlots.slot(for: $0) == slot
-                })
-                guard let id, available.contains(id) else { return nil }
-                return (slot: slot, id: id)
-            }
-        guard !selected.isEmpty else { return }
+    private static func ball(_ radius: CGFloat, _ material: SCNMaterial,
+                             _ name: String, _ x: Float, _ y: Float, _ z: Float,
+                             into parent: SCNNode) -> SCNNode {
+        let sphere = SCNSphere(radius: radius)
+        sphere.segmentCount = 24
+        return object(name, sphere, material, SCNVector3(x, y, z),
+                      into: parent)
+    }
 
-        var surfaces: [Surface] = []
-        character.enumerateChildNodes { node, _ in
-            guard node.skinner == nil, let geometry = node.geometry else { return }
-            var current: SCNNode? = node
-            while let ancestor = current, ancestor !== character {
-                if ancestor.isHidden
-                    || ancestor.name?.hasPrefix("vm-outfit-slot-") == true {
-                    return
-                }
-                current = ancestor.parent
-            }
-            for index in 0..<max(1, geometry.materials.count) {
-                let name = index < geometry.materials.count
-                    ? (geometry.materials[index].name ?? "") : ""
-                surfaces.append(Surface(
-                    node: node, index: index,
-                    label: [node.name ?? "", geometry.name ?? "", name]
-                        .joined(separator: " ").lowercased()))
+    private static func box(_ w: CGFloat, _ h: CGFloat, _ d: CGFloat,
+                            _ bevel: CGFloat, _ material: SCNMaterial,
+                            _ name: String, _ x: Float, _ y: Float, _ z: Float,
+                            into parent: SCNNode) -> SCNNode {
+        let shape = SCNBox(width: w, height: h, length: d,
+                           chamferRadius: bevel)
+        return object(name, shape, material, SCNVector3(x, y, z),
+                      into: parent)
+    }
+
+    /// Superficie cilíndrica entallada real con malla triangular y UV.
+    /// Las caras exteriores toman la textura procedimental, no un tinte.
+    private static func tailoredMesh(top: Float, bottom: Float,
+                                     height: Float) -> SCNGeometry {
+        let sides = 32
+        var vertices: [SCNVector3] = []
+        var normals: [SCNVector3] = []
+        var uvs: [CGPoint] = []
+        var faces: [Int32] = []
+        for row in 0...1 {
+            let radius = row == 0 ? bottom : top
+            let yy = row == 0 ? -height / 2 : height / 2
+            for col in 0...sides {
+                let angle = Float(col) * 2 * Float.pi / Float(sides)
+                let c = cos(angle)
+                let s = sin(angle)
+                vertices.append(SCNVector3(radius * c, yy, radius * s))
+                normals.append(SCNVector3(c, 0, s))
+                uvs.append(CGPoint(x: CGFloat(col) / CGFloat(sides),
+                                  y: CGFloat(row)))
             }
         }
-        guard !surfaces.isEmpty else { return }
+        let stride = Int32(sides + 1)
+        for col in 0..<sides {
+            let n = Int32(col)
+            faces.append(contentsOf: [
+                n, n + stride, n + 1,
+                n + 1, n + stride, n + stride + 1
+            ])
+        }
+        return SCNGeometry(sources: [
+            SCNGeometrySource(vertices: vertices),
+            SCNGeometrySource(normals: normals),
+            SCNGeometrySource(textureCoordinates: uvs)
+        ], elements: [
+            SCNGeometryElement(indices: faces, primitiveType: .triangles)
+        ])
+    }
 
-        let combined = selected.map { $0.slot.rawValue + ":" + $0.id }
-            .joined(separator: "|")
-        var changes: [SCNNode: [Int: UIColor]] = [:]
-        var covered = Set<VMClothingSlot>()
+    private static func textile(_ id: String, _ slot: VMClothingSlot,
+                                _ layer: Int = 0) -> SCNMaterial {
+        let material = SCNMaterial()
+        material.name = "procedural-" + slot.rawValue + "-" + id
+        material.lightingModel = .physicallyBased
+        material.diffuse.contents = VMModularTextiles.image(
+            id: id, slot: slot, layer: layer)
+        material.roughness.contents = NSNumber(value: layer == 2 ? 0.45 : 0.82)
+        material.metalness.contents = NSNumber(value: layer == 2 ? 0.22 : 0.04)
+        material.isDoubleSided = true
+        return material
+    }
 
-        if surfaces.count > 1 {
-            // Primero las mallas o materiales cuyos nombres indican la parte.
-            for entry in selected {
-                for surface in surfaces
-                    where changes[surface.node]?[surface.index] == nil {
-                    if hints(for: entry.slot).contains(where: {
-                        surface.label.contains($0)
-                    }) {
-                        changes[surface.node, default: [:]][surface.index] =
-                            tint(for: entry.id)
-                        covered.insert(entry.slot)
+    static func body() -> SCNNode {
+        let avatar = SCNNode()
+        avatar.name = "vm-modular-character"
+        let skin = VMModularTextiles.skinMaterial()
+        let dark = VMModularTextiles.eyeMaterial()
+        ball(0.252, skin, "anatomy-head", 0, 1.09, 0, into: avatar)
+            .scale = SCNVector3(0.94, 1.07, 0.91)
+        object("anatomy-neck", SCNCylinder(radius: 0.115, height: 0.20),
+               skin, SCNVector3(0, 0.78, 0), into: avatar)
+        for direction: Float in [-1, 1] {
+            let x = direction * 0.49
+            ball(0.105, skin, "anatomy-hand", x, -0.22, 0,
+                 into: avatar).scale = SCNVector3(0.85, 1.25, 0.92)
+            ball(0.031, dark, "anatomy-eye", direction * 0.098,
+                 1.12, 0.215, into: avatar)
+            box(0.105, 0.018, 0.018, 0.007, dark, "anatomy-brow",
+                direction * 0.098, 1.185, 0.214, into: avatar)
+        }
+        ball(0.039, skin, "anatomy-nose", 0, 1.03, 0.247,
+             into: avatar)
+        box(0.095, 0.012, 0.012, 0.006, dark, "anatomy-mouth",
+            0, 0.962, 0.228, into: avatar)
+        return avatar
+    }
+
+    static func garment(slot: VMClothingSlot, id: String) -> SCNNode {
+        let node = SCNNode()
+        node.name = "vm-outfit-slot-" + slot.rawValue
+        let fabric = textile(id, slot)
+        let trim = textile(id, slot, 1)
+        let hardware = textile(id, slot, 2)
+        var style = VMModularSeed(id + "/" + slot.rawValue)
+        let variant = style.integer(4)
+        switch slot {
+        case .top:
+            object("shirt-tailored-uv",
+                   tailoredMesh(top: variant == 0 ? 0.395 : 0.365,
+                                bottom: 0.31 + Float(variant) * 0.007,
+                                height: 0.82),
+                   fabric, SCNVector3(0, 0.285, 0), into: node)
+            for sign: Float in [-1, 1] {
+                let x = sign * 0.48
+                let sleeve = object(
+                    "jacket-sleeve-" + String(sign),
+                    SCNCapsule(capRadius: variant == 2 ? 0.151 : 0.137,
+                               height: 0.75), fabric,
+                    SCNVector3(x, 0.265, 0), into: node)
+                sleeve.eulerAngles.z = sign * 0.16
+                box(0.23, 0.045, 0.22, 0.013, trim,
+                    "sleeve-cuff", x * 1.07, -0.102, 0.01, into: node)
+                box(0.15, 0.16, 0.028, 0.015, trim,
+                    "chest-pocket", sign * 0.18, 0.37, 0.343,
+                    into: node)
+            }
+            object("collar-stand", SCNCylinder(radius: 0.187,
+                                              height: 0.095),
+                   trim, SCNVector3(0, 0.708, 0), into: node)
+            box(0.025, 0.54, 0.029, 0.005, hardware, "front-fastener",
+                0, 0.26, 0.354, into: node)
+            box(0.63, 0.065, 0.042, 0.008, trim, "hem",
+                0, -0.11, 0.015, into: node)
+
+        case .pants:
+            box(0.67, 0.18, 0.46, 0.06, trim, "waistband",
+                0, -0.15, 0, into: node)
+            for sign: Float in [-1, 1] {
+                let x = sign * 0.192
+                object("pants-leg-uv-" + String(sign),
+                       tailoredMesh(top: variant == 1 ? 0.202 : 0.178,
+                                    bottom: variant == 3 ? 0.165 : 0.126,
+                                    height: 1.155),
+                       fabric, SCNVector3(x, -0.738, 0), into: node)
+                object("pants-cuff", SCNCylinder(radius: 0.145,
+                                                height: 0.068),
+                       trim, SCNVector3(x, -1.327, 0), into: node)
+                box(0.064, 0.39, 0.018, 0.004, hardware,
+                    "seam-panel", x + sign * 0.13, -0.55, 0.103,
+                    into: node)
+            }
+
+        case .shoes:
+            for sign: Float in [-1, 1] {
+                let x = sign * 0.192
+                box(0.306, 0.19, variant == 2 ? 0.53 : 0.46,
+                    0.065, fabric, "shoe-upper", x, -1.335, 0.118,
+                    into: node)
+                box(0.339, 0.046, 0.52, 0.018, trim, "shoe-sole",
+                    x, -1.439, 0.12, into: node)
+                for i in 0..<4 {
+                    box(0.125, 0.013, 0.024, 0.006, hardware, "laces",
+                        x, -1.246, 0.035 + Float(i) * 0.077,
+                        into: node)
+                }
+            }
+
+        case .head:
+            let crown = ball(variant == 2 ? 0.282 : 0.268, fabric,
+                             "head-cover", 0, 1.283, 0, into: node)
+            crown.scale = SCNVector3(1, variant == 0 ? 0.40 : 0.51, 1)
+            object("head-band", SCNCylinder(radius: 0.262,
+                                           height: 0.059),
+                   trim, SCNVector3(0, 1.229, 0), into: node)
+            if variant == 0 || variant == 2 {
+                box(0.50, 0.042, variant == 0 ? 0.35 : 0.16, 0.017,
+                    hardware, "visor-brim", 0, 1.199, 0.188, into: node)
+            } else {
+                for i in -2...2 {
+                    let tuft = box(0.083, 0.16, 0.105, 0.03, trim,
+                                   "layered-lock", Float(i) * 0.092,
+                                   1.257 + Float(abs(i) % 2) * 0.026,
+                                   0.198, into: node)
+                    tuft.eulerAngles.z = Float(i) * 0.12
+                }
+            }
+
+        case .mask:
+            box(variant == 1 ? 0.48 : 0.422, 0.183, 0.074, 0.058,
+                fabric, "mask-contoured", 0, 0.997, 0.241, into: node)
+            box(0.151, 0.105, 0.029, 0.024, hardware,
+                "mask-filter", 0, 0.992, 0.289, into: node)
+            for sign: Float in [-1, 1] {
+                box(0.10, 0.026, 0.030, 0.009, trim,
+                    "mask-band", sign * 0.241, 1.012, 0.201, into: node)
+            }
+
+        case .facepaint:
+            // Placas mínimas con textura UV delante de las mejillas.
+            // Nunca colorear en bloque el material original de la cabeza.
+            for sign: Float in [-1, 1] {
+                let decal = box(variant == 3 ? 0.155 : 0.125,
+                                0.069, 0.008, 0.003, fabric,
+                                "facepaint-decal", sign * 0.146,
+                                1.058, 0.207, into: node)
+                decal.eulerAngles.z = -sign * 0.22
+            }
+            box(0.13, 0.022, 0.009, 0.004, trim,
+                "forehead-mark", 0, 1.227, 0.22, into: node)
+
+        case .accessory, .backpack:
+            // Solo las seis ranuras anteriores pertenecen al visor modular.
+            break
+        }
+        return node
+    }
+}
+
+private struct VMModularSeed {
+    private var state: UInt64 = 14_695_981_039_346_656_037
+
+    init(_ value: String) {
+        for byte in value.utf8 {
+            state = (state ^ UInt64(byte)) &* 1_099_511_628_211
+        }
+    }
+
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005
+            &+ 1_442_695_040_888_963_407
+        return state
+    }
+
+    mutating func integer(_ upper: Int) -> Int {
+        Int(next() % UInt64(max(1, upper)))
+    }
+
+    mutating func unit() -> CGFloat {
+        CGFloat(next() % 10_000) / 10_000
+    }
+}
+
+/// El ID determina relieves, paneles, trama, costuras y paleta impresa.
+/// Cada textura se aplica a mallas con UV, nunca por multiply/emission/tint.
+private enum VMModularTextiles {
+    private static let images = NSCache<NSString, UIImage>()
+
+    static func image(id: String, slot: VMClothingSlot, layer: Int) -> UIImage {
+        let key = (slot.rawValue + "/" + id + "/" + String(layer)) as NSString
+        if let cached = images.object(forKey: key) { return cached }
+
+        var random = VMModularSeed(key as String)
+        let hue = random.unit()
+        let base = UIColor(hue: hue, saturation: 0.28 + random.unit() * 0.44,
+                           brightness: layer == 2 ? 0.32 : 0.47,
+                           alpha: 1)
+        let light = UIColor(hue: hue, saturation: 0.29,
+                            brightness: 0.84, alpha: 1)
+        let accent = UIColor(hue: (hue + 0.24).truncatingRemainder(dividingBy: 1),
+                             saturation: 0.62, brightness: 0.75, alpha: 1)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let side = 256
+        let image = UIGraphicsImageRenderer(
+            size: CGSize(width: side, height: side), format: format
+        ).image { renderer in
+            let cg = renderer.cgContext
+            cg.setFillColor(base.cgColor)
+            cg.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            let pattern = random.integer(5)
+            switch pattern {
+            case 0:
+                // Tejido cruzado, con franjas diagonales y remaches.
+                cg.setStrokeColor(accent.withAlphaComponent(0.64).cgColor)
+                cg.setLineWidth(9)
+                for pos in stride(from: -256, through: 512, by: 29) {
+                    cg.move(to: CGPoint(x: pos, y: 0))
+                    cg.addLine(to: CGPoint(x: pos + 256, y: 256))
+                }
+                cg.strokePath()
+            case 1:
+                // Textura táctica en celdas de dos capas.
+                for row in 0..<12 {
+                    for col in 0..<12 where (row + col) % 3 != 0 {
+                        cg.setFillColor(accent.withAlphaComponent(0.32).cgColor)
+                        cg.fill(CGRect(x: CGFloat(col * 22),
+                                     y: CGFloat(row * 22),
+                                     width: 13, height: 17))
                     }
                 }
+            case 2:
+                // Paneles de fabricación técnica.
+                cg.setStrokeColor(light.withAlphaComponent(0.55).cgColor)
+                cg.setLineWidth(2)
+                for i in 0..<15 {
+                    let offset = CGFloat(i * 19)
+                    cg.move(to: CGPoint(x: offset, y: 0))
+                    cg.addLine(to: CGPoint(x: offset + 64, y: 256))
+                }
+                cg.strokePath()
+                for i in 0..<10 {
+                    cg.setFillColor(accent.withAlphaComponent(0.6).cgColor)
+                    cg.fill(CGRect(x: CGFloat((i * 47) % 256),
+                                     y: CGFloat((i * 71) % 256),
+                                     width: 32, height: 7))
+                }
+            case 3:
+                // Piezas geométricas superpuestas; mismo ID, mismo estampado.
+                for i in 0..<54 {
+                    let x = random.unit() * 256
+                    let y = random.unit() * 256
+                    let w = 8 + random.unit() * 39
+                    cg.setFillColor((i % 2 == 0 ? accent : light)
+                        .withAlphaComponent(0.21).cgColor)
+                    cg.fill(CGRect(x: x, y: y, width: w, height: w * 0.45))
+                }
+            default:
+                // Pespunte tipo sarga en V y ribetes alternados.
+                cg.setStrokeColor(accent.withAlphaComponent(0.58).cgColor)
+                cg.setLineWidth(3)
+                for i in 0..<22 {
+                    let y = CGFloat(i * 12)
+                    cg.move(to: CGPoint(x: 0, y: y))
+                    cg.addLine(to: CGPoint(x: 128, y: y + 52))
+                    cg.addLine(to: CGPoint(x: 256, y: y))
+                }
+                cg.strokePath()
             }
-        }
-        let pending = selected.filter { !covered.contains($0.slot) }
-        let palette = pending.isEmpty ? selected : pending
-        var cursor = 0
-        for surface in surfaces
-            where changes[surface.node]?[surface.index] == nil {
-            // Cuando hay un único material, TODOS los slots afectan su tono.
-            let key = surfaces.count == 1
-                ? combined : palette[cursor % palette.count].id
-            changes[surface.node, default: [:]][surface.index] = tint(for: key)
-            cursor += 1
-        }
-        if surfaces.count < selected.count, let first = surfaces.first {
-            changes[first.node, default: [:]][first.index] = tint(for: combined)
-        }
 
-        for (node, replacements) in changes {
-            guard let original = node.geometry,
-                  let modified = original.copy() as? SCNGeometry else { continue }
-            var materials = original.materials.isEmpty
-                ? [SCNMaterial()] : original.materials
-            for (index, color) in replacements where materials.indices.contains(index) {
-                let material = materials[index].copy() as? SCNMaterial
-                    ?? SCNMaterial()
-                // Conserva UV y diffuse original; colorea la superficie real.
-                material.multiply.contents = color
-                material.multiply.intensity = 0.80
-                material.emission.contents = color
-                material.emission.intensity = 0.09
-                materials[index] = material
+            // Microtrama textil visible a corta distancia, sin color plano.
+            cg.setStrokeColor(light.withAlphaComponent(0.20).cgColor)
+            cg.setLineWidth(0.8)
+            for i in stride(from: 0, through: side, by: 7) {
+                cg.move(to: CGPoint(x: i, y: 0))
+                cg.addLine(to: CGPoint(x: i, y: side))
             }
-            modified.materials = materials
-            if coordinator.originalGeometries[node] == nil {
-                coordinator.originalGeometries[node] = original
+            cg.strokePath()
+            cg.setFillColor(light.withAlphaComponent(0.16).cgColor)
+            for _ in 0..<340 {
+                cg.fill(CGRect(x: random.unit() * 256,
+                               y: random.unit() * 256,
+                               width: 1.4, height: 1.4))
             }
-            node.geometry = modified
+            // Costuras cruzadas sobre el borde de cada panel UV.
+            cg.setStrokeColor(light.withAlphaComponent(0.86).cgColor)
+            cg.setLineWidth(2)
+            cg.stroke(CGRect(x: 7, y: 7, width: 242, height: 242))
+            for i in stride(from: 10, through: 240, by: 11) {
+                cg.move(to: CGPoint(x: i, y: 7))
+                cg.addLine(to: CGPoint(x: i + 5, y: 13))
+                cg.move(to: CGPoint(x: i, y: 243))
+                cg.addLine(to: CGPoint(x: i + 5, y: 249))
+            }
+            cg.strokePath()
         }
+        images.setObject(image, forKey: key)
+        return image
     }
 
-    private static func hints(for slot: VMClothingSlot) -> [String] {
-        switch slot {
-        case .head: return ["head", "hair", "hat", "helmet"]
-        case .mask: return ["mask", "bandana", "mouth"]
-        case .top: return ["shirt", "torso", "top", "coat", "upper", "jacket"]
-        case .pants: return ["pants", "leg", "trouser", "bottom"]
-        case .shoes: return ["shoe", "boot", "foot", "sock"]
-        case .facepaint: return ["facepaint", "makeup", "eyelid"]
-        case .accessory: return ["glasses", "eyewear", "accessory"]
-        case .backpack: return ["backpack", "rucksack", "bag"]
+    static func skinMaterial() -> SCNMaterial {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(
+            size: CGSize(width: 128, height: 128), format: format
+        ).image { renderer in
+            let cg = renderer.cgContext
+            cg.setFillColor(UIColor(red: 0.62, green: 0.40,
+                                    blue: 0.30, alpha: 1).cgColor)
+            cg.fill(CGRect(x: 0, y: 0, width: 128, height: 128))
+            var random = VMModularSeed("natural-skin-texture")
+            cg.setFillColor(UIColor(white: 1, alpha: 0.075).cgColor)
+            for _ in 0..<850 {
+                cg.fill(CGRect(x: random.unit() * 128,
+                               y: random.unit() * 128,
+                               width: 1.4, height: 1.4))
+            }
         }
+        material.diffuse.contents = image
+        material.roughness.contents = NSNumber(value: 0.92)
+        return material
     }
 
-    private static func tint(for id: String) -> UIColor {
-        // FNV-1a: mismo conjunto de prendas => mismo color tras reiniciar.
-        var hash: UInt32 = 2_166_136_261
-        for byte in id.utf8 { hash = (hash ^ UInt32(byte)) &* 16_777_619 }
-        return UIColor(hue: CGFloat(hash % 360) / 360,
-                       saturation: 0.74, brightness: 0.96, alpha: 1)
+    static func eyeMaterial() -> SCNMaterial {
+        let material = SCNMaterial()
+        material.diffuse.contents = UIColor(red: 0.08, green: 0.09,
+                                            blue: 0.13, alpha: 1)
+        material.roughness.contents = NSNumber(value: 0.6)
+        return material
     }
 }
