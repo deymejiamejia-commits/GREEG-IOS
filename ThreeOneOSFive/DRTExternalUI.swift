@@ -1654,100 +1654,209 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 /// Static Alok geometry is converted on Codemagic from the verified GLB.
 //// SceneKit receives only OBJ, avoiding the crashing GLB importer on iOS 27 beta.
 /// This is the REAL Alok base mesh, not the previous placeholder avatar.
+/// Verified Alok OBJ plus a rotating neon podium. OBJ is generated at
+/// build time; never import a GLB in the running iOS app.
 private struct VMAlokModelView: UIViewRepresentable {
     let uid: String
     let clothingIDs: [String]
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    private static let turntableName = "vm-alok-turntable"
+    private static let spinKey = "vm-alok-360-spin"
 
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
         view.backgroundColor = .clear
         view.isOpaque = false
         view.allowsCameraControl = true
-        view.autoenablesDefaultLighting = true
-        view.antialiasingMode = .none
+        view.autoenablesDefaultLighting = false
+        view.antialiasingMode = .multisampling2X
+        view.preferredFramesPerSecond = 30
 
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
 
-        guard let url = Bundle.main.url(forResource: "Alok",
-                                        withExtension: "obj",
-                                        subdirectory: "AlokModel"),
-              let imported = try? SCNScene(url: url, options: nil),
-              !imported.rootNode.childNodes.isEmpty else {
-            // Never substitute an unrelated Free Fire character or fake Alok.
-            view.scene = scene
-            return view
+        // Alok and the platform share ONE pivot. Rotating the turntable
+        // rotates the avatar a full 360 degrees without orbiting the camera.
+        let turntable = SCNNode()
+        turntable.name = Self.turntableName
+        scene.rootNode.addChildNode(turntable)
+
+        let platformBase = SCNCylinder(radius: 1.48, height: 0.19)
+        let baseMaterial = SCNMaterial()
+        baseMaterial.lightingModel = .physicallyBased
+        baseMaterial.diffuse.contents = UIColor(red: 0.08, green: 0.055, blue: 0.16, alpha: 1)
+        baseMaterial.metalness.contents = 0.88
+        baseMaterial.roughness.contents = 0.28
+        platformBase.materials = [baseMaterial]
+        let pedestal = SCNNode(geometry: platformBase)
+        pedestal.name = "vm-rotating-pedestal"
+        pedestal.position = SCNVector3(0, -1.63, 0)
+        turntable.addChildNode(pedestal)
+
+        let topDisc = SCNCylinder(radius: 1.37, height: 0.035)
+        let topMaterial = SCNMaterial()
+        topMaterial.lightingModel = .physicallyBased
+        topMaterial.diffuse.contents = UIColor(red: 0.11, green: 0.09, blue: 0.21, alpha: 1)
+        topMaterial.metalness.contents = 0.76
+        topMaterial.roughness.contents = 0.32
+        topDisc.materials = [topMaterial]
+        let topNode = SCNNode(geometry: topDisc)
+        topNode.position = SCNVector3(0, -1.514, 0)
+        turntable.addChildNode(topNode)
+
+        let purpleRing = SCNTorus(ringRadius: 1.43, pipeRadius: 0.035)
+        let purple = SCNMaterial()
+        purple.lightingModel = .constant
+        purple.diffuse.contents = UIColor(red: 0.66, green: 0.12, blue: 1, alpha: 1)
+        purple.emission.contents = UIColor(red: 0.56, green: 0.12, blue: 1, alpha: 1)
+        purpleRing.materials = [purple]
+        let purpleNode = SCNNode(geometry: purpleRing)
+        purpleNode.name = "vm-neon-purple-rim"
+        purpleNode.position = SCNVector3(0, -1.55, 0)
+        turntable.addChildNode(purpleNode)
+
+        let goldRing = SCNTorus(ringRadius: 1.23, pipeRadius: 0.024)
+        let gold = SCNMaterial()
+        gold.lightingModel = .constant
+        gold.diffuse.contents = UIColor(red: 1, green: 0.74, blue: 0.18, alpha: 1)
+        gold.emission.contents = UIColor(red: 1, green: 0.58, blue: 0.09, alpha: 1)
+        goldRing.materials = [gold]
+        let goldNode = SCNNode(geometry: goldRing)
+        goldNode.name = "vm-neon-gold-rim"
+        goldNode.position = SCNVector3(0, -1.49, 0)
+        turntable.addChildNode(goldNode)
+
+        // Segmented gold markers make the 360-degree rotation visible even
+        // when the circular silhouette of the podium looks unchanged.
+        for index in 0..<12 {
+            let markerGeometry = SCNBox(width: 0.14, height: 0.022,
+                                        length: 0.08, chamferRadius: 0.018)
+            markerGeometry.materials = [gold]
+            let marker = SCNNode(geometry: markerGeometry)
+            let angle = Double(index) * 2 * Double.pi / 12
+            marker.position = SCNVector3(Float(cos(angle) * 1.33), -1.486,
+                                         Float(sin(angle) * 1.33))
+            marker.eulerAngles.y = Float(-angle)
+            turntable.addChildNode(marker)
         }
 
-        let character = SCNNode()
-        character.name = "vm-alok-base"
-        for node in Array(imported.rootNode.childNodes) {
-            node.removeFromParentNode()
-            character.addChildNode(node)
-        }
+        // Only insert a genuine Alok mesh. A missing OBJ must never silently
+        // display the older, unrelated placeholder character.
+        if let url = Bundle.main.url(forResource: "Alok",
+                                     withExtension: "obj",
+                                     subdirectory: "AlokModel"),
+           let imported = try? SCNScene(url: url, options: nil),
+           !imported.rootNode.childNodes.isEmpty {
+            let character = SCNNode()
+            character.name = "vm-alok-base"
+            for node in Array(imported.rootNode.childNodes) {
+                node.removeFromParentNode()
+                character.addChildNode(node)
+            }
 
-        var lo = SCNVector3(Float.greatestFiniteMagnitude,
-                            Float.greatestFiniteMagnitude,
-                            Float.greatestFiniteMagnitude)
-        var hi = SCNVector3(-Float.greatestFiniteMagnitude,
-                            -Float.greatestFiniteMagnitude,
-                            -Float.greatestFiniteMagnitude)
-        var found = false
-        character.enumerateChildNodes { node, _ in
-            guard node.geometry != nil else { return }
-            let bounds = node.boundingBox
-            for x in [bounds.min.x, bounds.max.x] {
-                for y in [bounds.min.y, bounds.max.y] {
-                    for z in [bounds.min.z, bounds.max.z] {
-                        let p = node.convertPosition(SCNVector3(x, y, z), to: character)
-                        guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { continue }
-                        lo.x = min(lo.x, p.x)
-                        lo.y = min(lo.y, p.y)
-                        lo.z = min(lo.z, p.z)
-                        hi.x = max(hi.x, p.x)
-                        hi.y = max(hi.y, p.y)
-                        hi.z = max(hi.z, p.z)
-                        found = true
+            var lo = SCNVector3(Float.greatestFiniteMagnitude,
+                                Float.greatestFiniteMagnitude,
+                                Float.greatestFiniteMagnitude)
+            var hi = SCNVector3(-Float.greatestFiniteMagnitude,
+                                -Float.greatestFiniteMagnitude,
+                                -Float.greatestFiniteMagnitude)
+            var found = false
+            character.enumerateChildNodes { node, _ in
+                guard node.geometry != nil else { return }
+                let bounds = node.boundingBox
+                for x in [bounds.min.x, bounds.max.x] {
+                    for y in [bounds.min.y, bounds.max.y] {
+                        for z in [bounds.min.z, bounds.max.z] {
+                            let p = node.convertPosition(SCNVector3(x, y, z), to: character)
+                            guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { continue }
+                            lo.x = min(lo.x, p.x)
+                            lo.y = min(lo.y, p.y)
+                            lo.z = min(lo.z, p.z)
+                            hi.x = max(hi.x, p.x)
+                            hi.y = max(hi.y, p.y)
+                            hi.z = max(hi.z, p.z)
+                            found = true
+                        }
                     }
                 }
             }
-        }
-        if found {
-            let span = max(hi.x - lo.x, max(hi.y - lo.y, hi.z - lo.z))
-            if span.isFinite && span > 0 && span < 100_000 {
-                let scale = Float(3.0) / span
-                character.scale = SCNVector3(scale, scale, scale)
-                character.pivot = SCNMatrix4MakeTranslation(
-                    (lo.x + hi.x) / 2,
-                    (lo.y + hi.y) / 2,
-                    (lo.z + hi.z) / 2)
+            if found {
+                let span = max(hi.x - lo.x, max(hi.y - lo.y, hi.z - lo.z))
+                if span.isFinite && span > 0 && span < 100_000 {
+                    let scale = Float(3.0) / span
+                    character.scale = SCNVector3(scale, scale, scale)
+                    character.pivot = SCNMatrix4MakeTranslation(
+                        (lo.x + hi.x) / 2,
+                        (lo.y + hi.y) / 2,
+                        (lo.z + hi.z) / 2)
+                }
+                turntable.addChildNode(character)
             }
         }
 
-        scene.rootNode.addChildNode(character)
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 38
-        camera.position = SCNVector3(0, 0, 5.6)
+        camera.camera?.zNear = 0.1
+        camera.camera?.zFar = 80
+        camera.position = SCNVector3(0, 0.3, 5.8)
+        camera.look(at: SCNVector3(0, -0.04, 0))
         scene.rootNode.addChildNode(camera)
 
-        let light = SCNNode()
-        light.light = SCNLight()
-        light.light?.type = .omni
-        light.light?.intensity = 900
-        light.position = SCNVector3(2.5, 4.0, 5.0)
-        scene.rootNode.addChildNode(light)
+        let keyLight = SCNNode()
+        keyLight.light = SCNLight()
+        keyLight.light?.type = .omni
+        keyLight.light?.intensity = 950
+        keyLight.light?.color = UIColor(red: 1, green: 0.91, blue: 0.70, alpha: 1)
+        keyLight.position = SCNVector3(2.5, 3.7, 4.6)
+        scene.rootNode.addChildNode(keyLight)
+
+        let rimLight = SCNNode()
+        rimLight.light = SCNLight()
+        rimLight.light?.type = .omni
+        rimLight.light?.intensity = 620
+        rimLight.light?.color = UIColor(red: 0.68, green: 0.28, blue: 1, alpha: 1)
+        rimLight.position = SCNVector3(-2.6, 1.2, -2.3)
+        scene.rootNode.addChildNode(rimLight)
+
+        let ambient = SCNNode()
+        ambient.light = SCNLight()
+        ambient.light?.type = .ambient
+        ambient.light?.intensity = 250
+        ambient.light?.color = UIColor.white
+        scene.rootNode.addChildNode(ambient)
 
         view.scene = scene
         view.pointOfView = camera
+        updateUIView(view, context: context)
         return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
-        // A UID yields item IDs and 2D icons, NOT skin-compatible garment meshes.
-        // Do not paint thumbnails over the 3D avatar or claim to equip 3D clothes.
-        // Keep the verified Alok base model until actual compatible garment
-        // geometry is available for the chosen clothingIDs.
+        // Suspend animation for Reduce Motion and while the app is inactive.
+        // The 360° rotation uses a SceneKit action, not a new view every frame.
+        guard let turntable = view.scene?.rootNode.childNode(
+            withName: Self.turntableName, recursively: false) else { return }
+        let animate = !reduceMotion && scenePhase == .active
+        if animate {
+            if turntable.action(forKey: Self.spinKey) == nil {
+                let spin = SCNAction.rotateBy(x: 0, y: CGFloat.pi * 2,
+                                              z: 0, duration: 12)
+                spin.timingMode = .linear
+                turntable.runAction(.repeatForever(spin), forKey: Self.spinKey)
+            }
+        } else {
+            turntable.removeAction(forKey: Self.spinKey)
+        }
+        view.isPlaying = animate
+
+        // UID results identify clothing ITEM IDs only. Until compatible
+        // garment meshes are available, do not fake an outfit on the avatar.
+        _ = uid
+        _ = clothingIDs
     }
 }
 
