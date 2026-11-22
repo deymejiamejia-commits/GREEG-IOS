@@ -8,6 +8,85 @@ import CoreImage
 import CoreVideo
 import UniformTypeIdentifiers
 
+
+private enum VMStoreTheme {
+    static let gold = Color(red: 1.0, green: 0.75, blue: 0.11)
+    static let goldLight = Color(red: 1.0, green: 0.98, blue: 0.62)
+    static let purple = Color(red: 0.88, green: 0.12, blue: 1.0)
+    static let dark = Color(red: 0.06, green: 0.0, blue: 0.12)
+    static let goldGradient = LinearGradient(
+        colors: [goldLight, gold, Color(red: 0.65, green: 0.26, blue: 0.01), goldLight],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+}
+
+/// Fondo y marca VM STORE dibujados por SwiftUI. Los controles del login
+/// quedan encima y siguen siendo editables y accesibles en cualquier iPhone.
+private struct VMStoreLoginVisual: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                RadialGradient(
+                    colors: [Color(red: 0.36, green: 0.01, blue: 0.52),
+                             Color(red: 0.10, green: 0.00, blue: 0.21), .black],
+                    center: .init(x: 0.5, y: 0.36),
+                    startRadius: 8,
+                    endRadius: max(geo.size.height, geo.size.width) * 0.70
+                )
+                .ignoresSafeArea()
+
+                Canvas { context, size in
+                    let bolts: [[CGPoint]] = [
+                        [.init(x: 0.00, y: 0.02), .init(x: 0.13, y: 0.12), .init(x: 0.08, y: 0.23), .init(x: 0.22, y: 0.30), .init(x: 0.14, y: 0.48)],
+                        [.init(x: 1.00, y: 0.03), .init(x: 0.85, y: 0.14), .init(x: 0.92, y: 0.25), .init(x: 0.79, y: 0.34), .init(x: 0.89, y: 0.49)],
+                        [.init(x: 0.00, y: 0.55), .init(x: 0.15, y: 0.48), .init(x: 0.08, y: 0.67), .init(x: 0.23, y: 0.79), .init(x: 0.12, y: 1.00)],
+                        [.init(x: 1.00, y: 0.53), .init(x: 0.83, y: 0.45), .init(x: 0.95, y: 0.65), .init(x: 0.78, y: 0.80), .init(x: 0.90, y: 1.00)],
+                        [.init(x: 0.05, y: 0.00), .init(x: 0.22, y: 0.12), .init(x: 0.15, y: 0.21), .init(x: 0.26, y: 0.31)],
+                        [.init(x: 0.95, y: 0.00), .init(x: 0.77, y: 0.10), .init(x: 0.87, y: 0.23), .init(x: 0.74, y: 0.31)]
+                    ]
+                    for points in bolts {
+                        var path = Path()
+                        for (index, point) in points.enumerated() {
+                            let position = CGPoint(x: point.x * size.width, y: point.y * size.height)
+                            if index == 0 { path.move(to: position) }
+                            else { path.addLine(to: position) }
+                        }
+                        context.stroke(path, with: .color(VMStoreTheme.purple.opacity(0.80)), lineWidth: 6)
+                        context.stroke(path, with: .color(Color.white.opacity(0.92)), lineWidth: 1.5)
+                    }
+                }
+                .blur(radius: 1.8)
+                .shadow(color: VMStoreTheme.purple, radius: 20)
+                .allowsHitTesting(false)
+
+                VStack(spacing: -10) {
+                    Text("VM")
+                        .font(.system(size: min(geo.size.width * 0.44, 180), weight: .black, design: .rounded))
+                        .italic()
+                    Text("STORE")
+                        .font(.system(size: min(geo.size.width * 0.215, 92), weight: .black, design: .rounded))
+                        .italic()
+                        .tracking(-2)
+                    Image(systemName: "diamond.fill")
+                        .font(.system(size: 30, weight: .black))
+                        .foregroundStyle(VMStoreTheme.purple)
+                        .shadow(color: .white, radius: 7)
+                        .padding(.top, 14)
+                }
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(VMStoreTheme.goldGradient)
+                .shadow(color: Color(red: 0.85, green: 0.29, blue: 0.0), radius: 3, x: 3, y: 4)
+                .shadow(color: VMStoreTheme.purple, radius: 13)
+                .shadow(color: VMStoreTheme.purple, radius: 27)
+                .frame(maxWidth: .infinity)
+                .position(x: geo.size.width / 2, y: geo.size.height * 0.29)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
     // Lucio Cheats: violeta eléctrico, negro brillante y verde únicamente para ON.
@@ -463,97 +542,100 @@ private struct DRTExternalLogin: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // El arte de Lucio Cheats ya contiene el logotipo y el marco VIP.
-                Image("XterminioPurpleLogin")
-                    .resizable().interpolation(.high).scaledToFill()
+                VMStoreLoginVisual()
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped().ignoresSafeArea()
-                    .overlay(alignment: .topTrailing) {
-                        Image("LucioCompassLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 69, height: 69)
-                            .padding(.top, max(68, geo.safeAreaInsets.top + 14))
-                            .padding(.trailing, 17)
-                            .accessibilityLabel("Logo Brújula")
-                    }
+                    .ignoresSafeArea()
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 14) {
-                        Spacer(minLength: 0).frame(height: geo.size.height * 0.595)
+                    VStack(spacing: 18) {
+                        Spacer(minLength: 0)
+                            .frame(height: geo.size.height * 0.55)
 
-                        HStack(spacing: 9) {
+                        HStack(spacing: 12) {
                             Image(systemName: "key.fill")
-                                .foregroundStyle(Neon.red)
+                                .foregroundStyle(VMStoreTheme.goldGradient)
+                                .font(.system(size: 20, weight: .bold))
+                                .accessibilityHidden(true)
+
                             Group {
                                 if showKey {
-                                    TextField("KEY DE ACCESO", text: $key)
+                                    TextField("INGRESA TU KEY", text: $key)
                                 } else {
-                                    SecureField("KEY DE ACCESO", text: $key)
+                                    SecureField("INGRESA TU KEY", text: $key)
                                 }
                             }
-                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .keyboardType(.asciiCapable)
                             .focused($keyboardFocused)
                             .submitLabel(.go)
                             .onSubmit { Task { await checkKey() } }
-                            .foregroundStyle(.white)
-                            .tint(Neon.pink)
+                            .foregroundStyle(VMStoreTheme.goldLight)
+                            .tint(VMStoreTheme.gold)
+                            .accessibilityLabel("INGRESA TU KEY")
+
                             Button { showKey.toggle() } label: {
-                                Image(systemName: showKey ? "eye.slash" : "eye")
-                                    .foregroundStyle(Neon.pink)
-                                    .frame(width: 32, height: 42)
+                                Image(systemName: showKey ? "eye.slash.fill" : "eye.fill")
+                                    .foregroundStyle(VMStoreTheme.gold)
+                                    .frame(width: 30, height: 40)
                             }
                             .accessibilityLabel(showKey ? "Ocultar key" : "Mostrar key")
                         }
-                        .padding(.horizontal, 14)
-                        .frame(height: 52)
-                        .background(Color.black.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().stroke(Neon.red, lineWidth: 1.6))
-                        .shadow(color: Neon.red.opacity(0.85), radius: 12)
+                        .padding(.horizontal, 18)
+                        .frame(height: 62)
+                        .background(VMStoreTheme.dark.opacity(0.96),
+                                    in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16)
+                            .stroke(VMStoreTheme.goldGradient, lineWidth: 3))
+                        .shadow(color: VMStoreTheme.purple.opacity(0.90), radius: 15)
 
                         Button { Task { await checkKey() } } label: {
                             HStack(spacing: 12) {
-                                if loading && !granted { ProgressView().tint(.white) }
-                                else { Image(systemName: "rectangle.portrait.and.arrow.right") }
+                                Text("»")
+                                if loading && !granted { ProgressView().tint(VMStoreTheme.goldLight) }
                                 Text(loading && !granted ? "VERIFICANDO..." : "ENTRAR")
-                                    .tracking(3)
+                                    .tracking(2)
+                                Text("»")
                             }
-                            .font(.system(size: 17, weight: .black, design: .rounded))
-                            .foregroundStyle(.white)
+                            .font(.system(size: 23, weight: .black, design: .rounded))
+                            .foregroundStyle(VMStoreTheme.goldGradient)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .background(LinearGradient(colors: [.black, Neon.blue.opacity(0.70), .black],
-                                                       startPoint: .leading, endPoint: .trailing),
-                                        in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14)
-                                .stroke(Neon.red, lineWidth: 2))
-                            .shadow(color: Neon.red, radius: 15)
+                            .frame(height: 67)
+                            .background(LinearGradient(
+                                colors: [Color(red: 0.15, green: 0.06, blue: 0.0),
+                                         Color(red: 0.52, green: 0.22, blue: 0.0),
+                                         Color(red: 0.12, green: 0.04, blue: 0.0)],
+                                startPoint: .top, endPoint: .bottom
+                            ), in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16)
+                                .stroke(VMStoreTheme.goldGradient, lineWidth: 3))
+                            .shadow(color: VMStoreTheme.gold.opacity(0.70), radius: 13)
                         }
                         .buttonStyle(.plain)
                         .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .opacity(loading ? 0.83 : 1)
 
                         if !message.isEmpty && !granted {
                             Text(message)
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.red)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
-                                .padding(8)
+                                .padding(10)
                                 .frame(maxWidth: .infinity)
-                                .background(.black.opacity(0.94),
-                                            in: RoundedRectangle(cornerRadius: 9))
+                                .background(VMStoreTheme.dark.opacity(0.96),
+                                            in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10)
+                                    .stroke(VMStoreTheme.purple, lineWidth: 1))
                         }
+
                         Spacer(minLength: 20)
                     }
-                    .padding(.horizontal, max(25, geo.size.width * 0.14))
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, max(22, geo.size.width * 0.085))
                     .frame(minHeight: geo.size.height, alignment: .top)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .background(.black)
         }
         .preferredColorScheme(.dark)
     }
