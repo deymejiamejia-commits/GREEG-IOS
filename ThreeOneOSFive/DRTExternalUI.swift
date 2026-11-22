@@ -342,7 +342,7 @@ private enum VMWardrobeAPI {
                 URLQueryItem(name: "uid", value: uid),
                 URLQueryItem(name: "region", value: region.lowercased()),
                 URLQueryItem(name: "clothes", value: "false"),
-                URLQueryItem(name: "refresh", value: "false")
+                URLQueryItem(name: "refresh", value: forceRefresh ? "true" : "false")
             ]
         }
 
@@ -830,7 +830,6 @@ private struct VMWardrobePanel: View {
     @State private var statusMessage: String?
     @State private var show3D = false
     @State private var demoSet = 0
-    @State private var lastForegroundRefresh = Date.distantPast
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
@@ -993,13 +992,10 @@ private struct VMWardrobePanel: View {
             await localCatalog.loadIfNeeded()
         }
         .onChange(of: scenePhase) { phase in
-            // Refrescar cuando se vuelve a la app, con intervalo mínimo.
+            // Al volver de Free Fire, solicitar ropa actualizada sin
+            // retraso de 60 s. Una consulta en curso no se duplica.
             guard phase == .active, validUID, !loading,
-                  snapshot?.region != "LOCAL",
-                  Date().timeIntervalSince(lastForegroundRefresh) >= 60 else {
-                return
-            }
-            lastForegroundRefresh = Date()
+                  snapshot?.region != "LOCAL" else { return }
             Task { await refresh(force: true) }
         }
     }
