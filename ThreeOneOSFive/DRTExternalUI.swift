@@ -3382,7 +3382,7 @@ private struct DRTOutfitSelector: View {
             feedback = "✓ \(result.clothes.count) IDs de ropa encontrados · " +
                 result.region + ". Alok permanece sin cambios; no hay mallas 3D."
         } catch {
-            feedback = "No encontramos una vista disponible para ese ID. Comprueba los números o inténtalo más tarde."
+            feedback = "No se pudo consultar la ropa por UID. " + error.localizedDescription
         }
     }
 }
