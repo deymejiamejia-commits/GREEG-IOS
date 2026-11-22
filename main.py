@@ -18,8 +18,8 @@ from fastapi.responses import JSONResponse
 app = FastAPI(title="Free Fire Player API", version="1.0.0")
 
 GAMESKINBO_ENDPOINT = "https://api.gameskinbo.com/ff-info/get"
-# LAT es un alias de SAC en esta integración: Games Kinbo documenta SAC.
-AUTO_REGIONS = ("LAT", "BR", "US", "SAC", "IND")
+# Games Kinbo ya hace detección regional interna cuando no enviamos region.
+# Evitar 4 solicitudes paralelas por UID (consume innecesariamente la cuota).
 SUPPORTED_REGIONS = {"AUTO", "LAT", "SAC", "BR", "US", "NA", "IND", "BD", "SG", "ID", "TH", "PK"}
 SLOT_NAMES = ("head", "mask", "top", "pants", "shoes", "backpack", "facepaint", "accessory")
 SLOT_ALIASES = {
@@ -142,17 +142,35 @@ def extract_wardrobe(raw: dict[str, Any], requested_uid: str, attempted_region: 
         else:
             add(value, slot)
 
-    # Recorrer EXCLUSIVAMENTE campos de prendas. No leer pet, guild, skills ni avatarId.
+    # Recorrer EXCLUSIVAMENTE campos de prendas, ignorando skills, mascotas,
+    # emblemas, avatarId y datos de cuentas ajenas.
     sections = (profile, inventory, data)
-    garment_fields = ("clothes", "Clothes", "equipedItems", "equippedItems", "outfit", "Outfit", "EquippedOutfit", "equippedOutfit", "slots", "equipment", "wardrobe")
+    garment_fields = {
+        "clothes", "equipeditems", "equippeditems", "outfit",
+        "equippedoutfit", "equipedoutfit", "outfititems",
+        "equippedclothes", "equipedclothes", "slots", "equipment", "wardrobe",
+    }
+    outfit_field_seen = False
     for section in sections:
-        for key in garment_fields:
-            if key in section:
-                walk(section[key])
-        # Algunos proveedores entregan las ranuras directamente en el perfil.
-        for key in SLOT_NAMES:
-            if key in section:
-                walk(section[key], slot=key)
+        for field, value in section.items():
+            lower = field.lower()
+            slot = normalize_slot(field)
+            if lower in garment_fields:
+                outfit_field_seen = True
+                walk(value)
+            elif slot:
+                outfit_field_seen = True
+                walk(value, slot=slot)
+
+    profile_found = bool(basic or profile)
+    if clothes:
+        error = None
+    elif outfit_field_seen:
+        error = "Games Kinbo devolvió campos de ropa, pero sin IDs numéricos válidos"
+    elif profile_found:
+        error = "Perfil encontrado; Games Kinbo no incluyó clothes ni EquippedOutfit"
+    else:
+        error = "Games Kinbo no devolvió datos de AccountInfo ni AccountProfileInfo"
 
     return {
         "success": bool(clothes),
@@ -161,18 +179,17 @@ def extract_wardrobe(raw: dict[str, Any], requested_uid: str, attempted_region: 
         "region": region,
         "clothes": clothes,
         "slots": slots,
-        "error": None if clothes else "La respuesta no incluye IDs de prendas equipadas",
+        "profile_found": profile_found,
+        "error": error,
     }
 
 
 def regions_for(query: str) -> list[str]:
-    raw = AUTO_REGIONS if query == "AUTO" else (query,)
-    result: list[str] = []
-    for candidate in raw:
-        normalized = "SAC" if candidate == "LAT" else candidate
-        if normalized not in result:
-            result.append(normalized)
-    return result
+    # AUTO se remite una sola vez SIN región a Games Kinbo, que ya
+    # prueba las regiones necesarias en su propia API.
+    if query == "AUTO":
+        return ["AUTO"]
+    return ["SAC" if query == "LAT" else query]
 
 
 async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: str) -> tuple[dict[str, Any] | None, str, bool]:
@@ -180,7 +197,7 @@ async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: st
     try:
         response = await client.get(
             GAMESKINBO_ENDPOINT,
-            params={"uid": uid, "region": region},
+            params={"uid": uid} if region == "AUTO" else {"uid": uid, "region": region},
             headers={"x-api-key": key, "Accept": "application/json"},
         )
         if response.status_code in (401, 403, 429):
@@ -202,7 +219,9 @@ async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: st
             return None, f"{region}: {exc}", False
         if profile["success"]:
             return profile, "", False
-        return None, f"{region}: sin IDs de ropa equipada", False
+        # Devolver el perfil incluso cuando falta la lista de ropa: permite
+        # distinguir un dato no publicado de un problema de clave/red.
+        return profile, str(profile["error"]), False
     except httpx.TimeoutException:
         return None, f"{region}: timeout de Games Kinbo", False
     except httpx.HTTPError:
@@ -226,8 +245,8 @@ async def player(uid: str = Query(...), region: str = Query("AUTO")):
     if not key:
         return JSONResponse(status_code=503, content=empty_result(uid, region, "Configura GAMESKINBO_API_KEY en Render"))
 
-    # AUTO consulta las regiones solicitadas con un tiempo global limitado.
-    # ATENCIÓN: esto puede consumir varias peticiones del plan Games Kinbo.
+    # AUTO hace una sola llamada sin region; Games Kinbo ya busca otras.
+    # Evita agotar la cuota con solicitudes redundantes del mismo UID.
     regions = regions_for(region)
     errors: list[str] = []
     timeout = httpx.Timeout(8.0, connect=3.0)
