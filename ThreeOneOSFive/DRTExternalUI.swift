@@ -135,7 +135,8 @@ private enum VMWardrobeCache {
 
 private enum VMWardrobeAPI {
     private enum Provider: CaseIterable {
-        case nftAuto, nftRegion, freeFF, primary, publicProfile
+        case paulafredo, zeroXMe, publicProfile
+        case nftAuto, nftRegion, freeFF, primary
         case alternate, alternateSAC, secondary, cached
 
         var label: String {
@@ -144,7 +145,9 @@ private enum VMWardrobeAPI {
             case .nftRegion: return "NFToken"
             case .freeFF: return "FreeFF"
             case .primary: return "FreeFireAPIs"
-            case .publicProfile: return "PerfilPublico"
+            case .paulafredo: return "Paulafredo"
+            case .zeroXMe: return "0xMe"
+            case .publicProfile: return "PRINCE-LKTEAM"
             case .alternate: return "FWX-LATAM"
             case .alternateSAC: return "FWX-SAC"
             case .secondary: return "HostFreeFire"
@@ -158,6 +161,8 @@ private enum VMWardrobeAPI {
             case .nftRegion: return "nftoken.get"
             case .freeFF: return "freeff.account"
             case .primary: return "freefireapis.GetPlayer"
+            case .paulafredo: return "paulafredo.info"
+            case .zeroXMe: return "0xme.get_player_personal_show"
             case .publicProfile: return "freefireinfo.player-profile"
             case .alternate, .alternateSAC: return "fwx.info_player"
             case .secondary: return "hostfreefire.info_player"
@@ -229,9 +234,10 @@ private enum VMWardrobeAPI {
             case .invalidUID:
                 return nil
             case .unavailable(let attempts):
-                let providers = ["NFToken-auto", "NFToken", "FreeFF",
-                                 "FreeFireAPIs", "PerfilPublico",
-                                 "FWX-LATAM", "FWX-SAC", "HostFreeFire"]
+                let providers = ["Paulafredo", "PRINCE-LKTEAM", "0xMe",
+                                 "NFToken-auto", "NFToken", "FreeFF",
+                                 "FreeFireAPIs", "FWX-LATAM", "FWX-SAC",
+                                 "HostFreeFire"]
                 let details = providers.compactMap { name in
                     attempts.first(where: { $0.hasPrefix(name + " [") })
                 }
