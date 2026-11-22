@@ -69,13 +69,31 @@ private struct VMActivationLightning: View {
 
 // VM STORE: consulta no oficial de atuendos públicos por UID.
 // Una tarjeta de ropa 2D NO es una malla 3D ni modifica el avatar original.
-private struct VMWardrobeSnapshot {
+// La consulta por UID usa los IDs de prendas como fuente de verdad.
+// No necesita generar tarjetas de ropa ni descargar fotografías.
+private struct VMWardrobeSnapshot: Codable {
     let uid: String
     let nickname: String
     let region: String
     let clothes: [String]
-    let image: UIImage?
     let fetchedAt: Date
+}
+
+private enum VMWardrobeCache {
+    private static let key = "vmexternal.wardrobe.lastSnapshot.v1"
+
+    static func load(uid: String) -> VMWardrobeSnapshot? {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let saved = try? JSONDecoder().decode(VMWardrobeSnapshot.self, from: data),
+              saved.uid == uid
+        else { return nil }
+        return saved
+    }
+
+    static func save(_ snapshot: VMWardrobeSnapshot) {
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
 }
 
 private enum VMWardrobeAPI {
@@ -86,113 +104,65 @@ private enum VMWardrobeAPI {
             throw URLError(.badURL)
         }
         for region in regions {
-            if let snapshot = try? await fetch(uid: uid, region: region, forceRefresh: forceRefresh) {
-                return snapshot
+            try Task.checkCancellation()
+            if let data = try? await fetch(uid: uid, region: region, forceRefresh: forceRefresh) {
+                return data
             }
         }
         throw URLError(.resourceUnavailable)
     }
 
-    private static func fetch(uid: String, region: String, forceRefresh: Bool) async throws -> VMWardrobeSnapshot? {
-        var urlParts = URLComponents(string: "https://freefireapis.lat/GetPlayer")!
-        urlParts.queryItems = [
+    private static func fetch(
+        uid: String, region: String, forceRefresh: Bool
+    ) async throws -> VMWardrobeSnapshot? {
+        var components = URLComponents(string: "https://freefireapis.lat/GetPlayer")!
+        components.queryItems = [
             URLQueryItem(name: "uid", value: uid),
             URLQueryItem(name: "region", value: region),
-            URLQueryItem(name: "images", value: "true"),
+            URLQueryItem(name: "images", value: "false"),
             URLQueryItem(name: "forceRefresh", value: forceRefresh ? "true" : "false")
         ]
-        guard let url = urlParts.url else { return nil }
+        guard let url = components.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 14
+        request.timeoutInterval = 12
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("VMStore/1.0 (iOS outfit viewer)", forHTTPHeaderField: "User-Agent")
+        request.setValue("VMExternal/1.1 (iOS UID clothing IDs)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse,
               http.statusCode == 200, data.count <= 2_000_000,
               let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              root["success"] as? Bool != false else { return nil }
+              root["success"] as? Bool != false
+        else { return nil }
 
         let result = root["result"] as? [String: Any] ?? root
         let info = result["basicInfo"] as? [String: Any] ?? [:]
-        let inventory = result["inventory"] as? [String: Any]
-        let profile = result["profileInfo"] as? [String: Any]
-        // Algunos proveedores publican el inventario como una lista; otros
-        // lo devuelven en profileInfo.clothes.ids junto a las URLs del atuendo.
-        let clothesObject = profile?["clothes"] as? [String: Any]
-        let clothingLists: [[Any]] = [
-            inventory?["clothes"] as? [Any] ?? [],
-            profile?["clothes"] as? [Any] ?? [],
-            clothesObject?["ids"] as? [Any] ?? []
+        let inventory = result["inventory"] as? [String: Any] ?? [:]
+        let profile = result["profileInfo"] as? [String: Any] ?? [:]
+        let clothesData = profile["clothes"] as? [String: Any] ?? [:]
+        let sources: [[Any]] = [
+            inventory["clothes"] as? [Any] ?? [],
+            profile["clothes"] as? [Any] ?? [],
+            clothesData["ids"] as? [Any] ?? []
         ]
-        let rawClothes = clothingLists.first(where: { !$0.isEmpty }) ?? []
-        let clothes = rawClothes
-            .map { String(describing: $0) }
+        let rawIDs = sources.first(where: { !$0.isEmpty }) ?? []
+        let IDs = rawIDs
+            .map { String(describing: $0).trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && $0.allSatisfy({ $0.isNumber }) }
+        // No confundir "perfil válido" con "ropa verificada".
+        guard !IDs.isEmpty else { return nil }
 
-        let images = result["images"] as? [String: Any]
-        let card = result["clothesCard"] as? [String: Any]
-            ?? root["clothesCard"] as? [String: Any]
-            ?? images?["clothesCard"] as? [String: Any]
-        // La API compone el atuendo completo a partir de los IDs, incluyendo
-        // prendas visibles como camisa, pantalón y accesorios. Preferimos
-        // esa representación auténtica a pegar iconos sobre el modelo.
-        var candidateURLs: [String] = []
-        for format in ["png", "jpg", "webp"] {
-            if let link = card?[format] as? String {
-                candidateURLs.append(link)
-            }
-        }
-        if let outfitLinks = images?["outfit"] as? [String] {
-            candidateURLs.append(contentsOf: outfitLinks)
-        }
-        if let outfitLink = images?["outfit"] as? String {
-            candidateURLs.append(outfitLink)
-        }
-        if let itemOutfitLinks = clothesObject?["images"] as? [String] {
-            candidateURLs.append(contentsOf: itemOutfitLinks)
-        }
-
-        var image: UIImage?
-        var attemptedLinks = Set<String>()
-        for raw in candidateURLs {
-            guard attemptedLinks.insert(raw).inserted else { continue }
-            if attemptedLinks.count > 9 { break }
-            guard let imageURL = URL(string: raw),
-                  imageURL.scheme?.lowercased() == "https",
-                  let host = imageURL.host?.lowercased(),
-                  host == "freefireapis.lat" || host.hasSuffix(".freefireapis.lat")
-            else { continue }
-            var imageRequest = URLRequest(url: imageURL,
-                                          cachePolicy: .reloadIgnoringLocalCacheData)
-            imageRequest.timeoutInterval = 14
-            imageRequest.setValue("image/*", forHTTPHeaderField: "Accept")
-            guard let (bytes, imageResponse) = try? await URLSession.shared.data(for: imageRequest),
-                  (imageResponse as? HTTPURLResponse)?.statusCode == 200,
-                  bytes.count < 8_000_000,
-                  let outfitImage = UIImage(data: bytes)
-            else { continue }
-            image = outfitImage
-            break
-        }
-        // No reportar un atuendo si el proveedor no entregó ninguna evidencia.
-        guard image != nil || !clothes.isEmpty else { return nil }
         return VMWardrobeSnapshot(
             uid: uid,
             nickname: info["nickname"] as? String ?? "Jugador de Free Fire",
             region: info["region"] as? String ?? region,
-            clothes: clothes,
-            image: image,
+            clothes: IDs,
             fetchedAt: Date()
         )
     }
-
-    static func itemURL(for itemID: String) -> URL? {
-        guard !itemID.isEmpty, itemID.allSatisfy({ $0.isNumber }) else { return nil }
-        return URL(string: "https://freefireapis.lat/items/\(itemID).png")
-    }
 }
 
-/// Al cambiar el UID, los IDs equipados se transmiten al modelo SceneKit.
+/// Vista ID-first: no depende de generar imágenes para presentar el visor.
+/// El personaje 3D base permanece disponible en todo momento.
 private struct VMWardrobePanel<OriginalModel: View>: View {
     let originalModel: OriginalModel
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
@@ -200,8 +170,8 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     @State private var snapshot: VMWardrobeSnapshot?
     @State private var loading = false
     @State private var requestedUID = ""
-    @State private var errorMessage: String?
-    @State private var showOriginal3D = false
+    @State private var usingCachedIDs = false
+    @State private var statusMessage: String?
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
@@ -216,13 +186,13 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 9) {
-                Image(systemName: "tshirt.fill")
+                Image(systemName: "person.crop.rectangle.stack.fill")
                     .foregroundColor(VMStoreTheme.gold)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("ROPA EQUIPADA POR UID")
+                    Text("VISOR DEL PERSONAJE · UID")
                         .font(.system(size: 16, weight: .black))
                         .foregroundStyle(VMStoreTheme.goldLight)
-                    Text("Consulta y actualiza el atuendo público del jugador")
+                    Text("Ropa identificada por IDs, sin depender de imágenes")
                         .font(.caption2)
                         .foregroundColor(.white.opacity(0.78))
                 }
@@ -243,8 +213,10 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                     .onChange(of: uid) { newValue in
                         let cleaned = String(newValue.filter { $0.isNumber }.prefix(15))
                         if snapshot?.uid != cleaned {
-                            snapshot = nil
-                            errorMessage = nil
+                            snapshot = validCachedSnapshot(for: cleaned)
+                            usingCachedIDs = snapshot != nil
+                            statusMessage = snapshot == nil ? nil
+                                : "Mostrando la última consulta guardada hasta actualizar."
                         }
                         if uid != cleaned { uid = cleaned }
                     }
@@ -261,122 +233,84 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                 HStack(spacing: 8) {
                     if loading { ProgressView().tint(.black) }
                     else { Image(systemName: "arrow.clockwise") }
-                    Text(loading ? "ACTUALIZANDO ROPA…" : (snapshot == nil ? "BUSCAR MI ROPA" : "ACTUALIZAR ROPA"))
-                        .tracking(0.6)
+                    Text(loading ? "CONSULTANDO IDs…" : "ACTUALIZAR ROPA POR UID")
+                        .tracking(0.4)
                 }
                 .font(.system(size: 14, weight: .black))
                 .foregroundColor(.black)
                 .frame(maxWidth: .infinity)
                 .frame(height: 47)
                 .background(VMStoreTheme.goldGradient, in: RoundedRectangle(cornerRadius: 13))
-                .shadow(color: VMStoreTheme.gold.opacity(0.54), radius: 8)
             }
             .disabled(!validUID || loading)
             .opacity(!validUID || loading ? 0.55 : 1)
 
+            // El visor 3D no se elimina cuando la API falla o cambia de formato.
+            originalModel
+                .frame(maxWidth: .infinity)
+                .frame(height: 310)
+                .background(Color.black.opacity(0.58),
+                            in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityLabel("Modelo 3D original y giratorio de VM EXTERNAL")
+
+            Text("Personaje 3D base giratorio. Los IDs indican qué prendas usa la cuenta; para reproducir visualmente cada prenda se necesita su recurso gráfico correspondiente.")
+                .font(.caption2)
+                .foregroundColor(.white.opacity(0.80))
+                .multilineTextAlignment(.center)
+
             if let snapshot {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(snapshot.nickname).font(.subheadline.bold())
-                        Text("UID \(snapshot.uid) · \(snapshot.region)")
-                            .font(.caption2)
-                            .foregroundColor(.white.opacity(0.68))
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(snapshot.nickname)
+                                .font(.subheadline.bold())
+                            Text("UID \(snapshot.uid) · \(snapshot.region)")
+                                .font(.caption2)
+                                .foregroundColor(.white.opacity(0.72))
+                        }
+                        Spacer(minLength: 0)
+                        Text(usingCachedIDs ? "GUARDADO" : "ACTUALIZADO")
+                            .font(.caption2.bold())
+                            .foregroundColor(usingCachedIDs ? .orange : .green)
                     }
-                    Spacer()
-                    Text(snapshot.fetchedAt, style: .time)
-                        .font(.caption2.monospacedDigit())
-                        .foregroundColor(.white.opacity(0.70))
-                }
-                .foregroundColor(.white)
-
-                Picker("Vista del personaje", selection: $showOriginal3D) {
-                    Text("ATUENDO DEL UID").tag(false)
-                    Text("MODELO BASE 3D").tag(true)
-                }
-                .pickerStyle(.segmented)
-
-                if !showOriginal3D, let photo = snapshot.image {
-                    Image(uiImage: photo)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 340)
-                        .background(Color.black.opacity(0.65),
-                                    in: RoundedRectangle(cornerRadius: 14))
-                        .accessibilityLabel("Vestimenta del jugador obtenida de los IDs de ropa del UID")
-                    Text("Atuendo equipado según la consulta del UID. Incluye las prendas que pudo renderizar el proveedor. Pulsa ACTUALIZAR ROPA para comprobar cambios.")
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.82))
-                        .multilineTextAlignment(.center)
-                } else {
-                    // El modelo local sigue disponible y gira en 3D; no se
-                    // presentan los iconos como si estuvieran vestidos.
-                    originalModel
-                        .frame(height: 310)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.black.opacity(0.6),
-                                    in: RoundedRectangle(cornerRadius: 14))
-                    Text(showOriginal3D
-                        ? "Modelo base 3D giratorio. Para ver la ropa real del UID, selecciona ATUENDO DEL UID."
-                        : "Se recibieron \(snapshot.clothes.count) IDs, pero la API no generó una imagen completa del atuendo. Las prendas identificadas aparecen debajo.")
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.82))
-                        .multilineTextAlignment(.center)
-                }
-
-                if !snapshot.clothes.isEmpty {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("PRENDAS EQUIPADAS")
-                            .font(.caption.bold())
-                            .foregroundStyle(VMStoreTheme.gold)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 9) {
-                                ForEach(Array(snapshot.clothes.enumerated()), id: \.offset) { _, item in
-                                    VStack(spacing: 5) {
-                                        AsyncImage(url: VMWardrobeAPI.itemURL(for: item)) { phase in
-                                            if let image = phase.image {
-                                                image.resizable().scaledToFit()
-                                            } else {
-                                                Image(systemName: "tshirt")
-                                                    .foregroundColor(.white.opacity(0.60))
-                                            }
-                                        }
-                                        .frame(width: 56, height: 56)
-                                        Text(item)
-                                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                            .foregroundColor(.white)
-                                            .lineLimit(1)
-                                            .minimumScaleFactor(0.55)
-                                    }
-                                    .frame(width: 76)
-                                    .padding(5)
-                                    .background(.black, in: RoundedRectangle(cornerRadius: 9))
-                                    .overlay(RoundedRectangle(cornerRadius: 9)
-                                        .stroke(VMStoreTheme.purple.opacity(0.55), lineWidth: 1))
+                    Text("PRENDAS EQUIPADAS · \(snapshot.clothes.count) IDs")
+                        .font(.caption.bold())
+                        .foregroundStyle(VMStoreTheme.gold)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 9) {
+                            ForEach(Array(snapshot.clothes.enumerated()), id: \.offset) { index, id in
+                                VStack(spacing: 6) {
+                                    Image(systemName: "tshirt.fill")
+                                        .font(.system(size: 19, weight: .semibold))
+                                        .foregroundStyle(VMStoreTheme.gold)
+                                    Text("PRENDA \(index + 1)")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundColor(.white.opacity(0.70))
+                                    Text(id)
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundColor(.white)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.55)
                                 }
+                                .frame(width: 105, height: 86)
+                                .background(.black, in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10)
+                                    .stroke(VMStoreTheme.purple.opacity(0.65), lineWidth: 1))
                             }
                         }
                     }
+                    Text("Última consulta: \(snapshot.fetchedAt.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption2)
+                        .foregroundColor(.white.opacity(0.65))
                 }
-            } else {
-                // El modelo real de SceneKit se muestra sin requerir una consulta de UID.
-                originalModel
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 310)
-                    .background(Color.black.opacity(0.55),
-                                in: RoundedRectangle(cornerRadius: 14))
-                    .accessibilityLabel("Modelo 3D giratorio de VM EXTERNAL")
-
-                Text("Desliza sobre el personaje para girarlo. Introduce tu UID arriba si quieres consultar el atuendo disponible.")
-                    .font(.caption)
-                    .foregroundColor(.white.opacity(0.82))
-                    .multilineTextAlignment(.center)
+                .foregroundColor(.white)
             }
 
-            if let errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+            if let statusMessage {
+                Label(statusMessage, systemImage: usingCachedIDs
+                      ? "clock.arrow.circlepath" : "info.circle")
                     .font(.caption2)
-                    .foregroundColor(.orange)
+                    .foregroundColor(.white.opacity(0.78))
                     .multilineTextAlignment(.leading)
             }
         }
@@ -392,41 +326,57 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
         .shadow(color: VMStoreTheme.purple.opacity(0.52), radius: 15)
         .task {
             if uid.isEmpty { uid = savedUID }
-            if validUID && snapshot == nil { await loadWardrobe(force: false) }
+            if validUID {
+                snapshot = validCachedSnapshot(for: uid)
+                usingCachedIDs = snapshot != nil
+            }
         }
         .task(id: uid) {
-            guard validUID, snapshot?.uid != uid else { return }
-            do { try await Task.sleep(nanoseconds: 750_000_000) }
+            guard validUID else { return }
+            do { try await Task.sleep(nanoseconds: 800_000_000) }
             catch { return }
             guard !Task.isCancelled else { return }
             await loadWardrobe(force: false)
         }
         .onChange(of: scenePhase) { phase in
-            guard phase == .active, snapshot != nil, !loading else { return }
-            if let snapshot, Date().timeIntervalSince(snapshot.fetchedAt) > 120 {
+            guard phase == .active, validUID, !loading else { return }
+            if snapshot == nil || Date().timeIntervalSince(snapshot!.fetchedAt) > 120 {
                 Task { await loadWardrobe(force: true) }
             }
         }
     }
 
+    private func validCachedSnapshot(for uid: String) -> VMWardrobeSnapshot? {
+        guard (5...15).contains(uid.count), uid.allSatisfy({ $0.isNumber }) else {
+            return nil
+        }
+        return VMWardrobeCache.load(uid: uid)
+    }
+
     @MainActor private func loadWardrobe(force: Bool) async {
         guard validUID else { return }
-        let requestUID = uid
-        guard !loading || requestedUID != requestUID else { return }
+        let query = uid
+        guard !loading || requestedUID != query else { return }
         loading = true
-        requestedUID = requestUID
-        savedUID = requestUID
-        errorMessage = nil
-        defer { if requestedUID == requestUID { loading = false } }
+        requestedUID = query
+        savedUID = query
+        defer { if requestedUID == query { loading = false } }
         do {
-            let result = try await VMWardrobeAPI.load(uid: requestUID, forceRefresh: force)
-            guard uid == requestUID else { return }
+            let result = try await VMWardrobeAPI.load(uid: query, forceRefresh: force)
+            guard uid == query else { return }
             snapshot = result
-            // El atuendo del UID es la vista predeterminada tras cada consulta.
-            showOriginal3D = false
+            VMWardrobeCache.save(result)
+            usingCachedIDs = false
+            statusMessage = "IDs consultados correctamente."
         } catch {
-            guard uid == requestUID else { return }
-            errorMessage = "No se pudo consultar la ropa ahora. Comprueba el UID, la conexión y la disponibilidad de la API."
+            guard uid == query else { return }
+            if let cached = VMWardrobeCache.load(uid: query) {
+                snapshot = cached
+                usingCachedIDs = true
+                statusMessage = "Sin conexión al proveedor. Se muestran los últimos IDs guardados, no los actuales."
+            } else {
+                statusMessage = "El proveedor no entregó datos de ropa. El visor base sigue disponible; prueba de nuevo después."
+            }
         }
     }
 }
