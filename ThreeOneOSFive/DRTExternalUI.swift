@@ -832,16 +832,9 @@ struct DRTExternalRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorizedKey: String?
     @State private var restoring = true
-    @State private var compassUnlocked = false
     var body: some View {
         Group {
-            if !compassUnlocked {
-                CompassEntryGate {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        compassUnlocked = true
-                    }
-                }
-            } else if restoring {
+            if restoring {
                 ZStack {
                     Neon.ink.ignoresSafeArea()
                     ProgressView("Verificando acceso…").tint(Neon.red)
@@ -1030,7 +1023,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("Lucio Cheats, tu mejor opción")
+                announcer.announce("VM EXTERNAL, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned) {
                     granted = false
@@ -1297,7 +1290,6 @@ private struct DRTExternalPanel: View {
     @State private var showingLucioInfo = false
     @State private var showingOfflineWorkshop = false
     @State private var showingLogs = false
-    @State private var showingCompass = false
     @State private var showingLegacyTools = false
     @State private var characterFacingFrame = 0
     @State private var characterDragStartFrame = 0
@@ -1346,7 +1338,6 @@ private struct DRTExternalPanel: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 13) {
                         lucioHeader
-                        compassNavigation
                         VMWardrobePanel { LucioRotatableCharacter() }
                         aimbotsSection
                         weaponsSection
@@ -1455,48 +1446,11 @@ private struct DRTExternalPanel: View {
             }
             .preferredColorScheme(.dark)
         }
-        .fullScreenCover(isPresented: $showingCompass) {
-            ZStack(alignment: .topTrailing) {
-                CompassEntryGate { showingCompass = false }
-                Button { showingCompass = false } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 29))
-                        .foregroundStyle(.white)
-                        .padding(16)
-                }
-                .accessibilityLabel("Cerrar brújula")
-            }
-            .preferredColorScheme(.dark)
-        }
-        .alert("LUCIO CHEATS", isPresented: $showingLucioInfo) {
+        .alert("VM EXTERNAL", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("Lucio Cheats con el motor de parches 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("VM EXTERNAL 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
-    }
-
-    // Abre la brújula nativa; la lectura del rumbo es del iPhone.
-    private var compassNavigation: some View {
-        Button { showingCompass = true } label: {
-            HStack(spacing: 11) {
-                Image(systemName: "safari.fill")
-                    .font(.system(size: 20, weight: .black))
-                Text("BRÚJULA · NAVEGACIÓN")
-                    .font(.system(size: 12, weight: .black, design: .rounded))
-                    .tracking(1.2)
-                Spacer()
-                Image(systemName: "chevron.right")
-            }
-            .foregroundStyle(Neon.gold)
-            .padding(.horizontal, 16)
-            .frame(height: 49)
-            .background(.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15)
-                .stroke(lucioViolet.opacity(0.98), lineWidth: 1.7))
-            .shadow(color: lucioViolet.opacity(0.78), radius: 12)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Abrir brújula interactiva")
     }
 
     // Fondo de galaxia: partículas y destellos de bajo coste, sin temporizadores
@@ -1563,17 +1517,17 @@ private struct DRTExternalPanel: View {
 
             Spacer(minLength: 0)
             VStack(spacing: 0) {
-                Image("LucioCompassLogo")
-                    .resizable()
-                    .scaledToFit()
+                Image(systemName: "bolt.shield.fill")
+                    .font(.system(size: 29, weight: .black))
+                    .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
                     .shadow(color: lucioViolet, radius: 12)
-                Text("LUCIO")
+                Text("VM")
                     .font(.system(size: 28, weight: .black, design: .serif))
                     .tracking(1.2)
-                Text("CHEATS")
-                    .font(.system(size: 36, weight: .black, design: .serif))
-                    .tracking(1.4)
+                Text("EXTERNAL")
+                    .font(.system(size: 30, weight: .black, design: .serif))
+                    .tracking(0.8)
                     .padding(.top, -9)
                 Text("Tu mejor opción")
                     .font(.system(size: 16, weight: .semibold, design: .serif))
@@ -1719,7 +1673,7 @@ private struct DRTExternalPanel: View {
                             .frame(width: w * 0.62, height: h * 0.69)
                             .position(x: w * 0.50, y: h * 0.48)
                             .shadow(color: lucioViolet.opacity(0.55), radius: 12)
-                            .accessibilityLabel("Modelo 3D giratorio de Lucio Cheats")
+                            .accessibilityLabel("Modelo 3D giratorio de VM EXTERNAL")
                             .accessibilityHint("Arrastra el personaje para girarlo a los lados")
 
                         lucioBeam(
