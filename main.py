@@ -9,8 +9,13 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
 import re
+import time
+from collections import OrderedDict
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx
@@ -65,6 +70,91 @@ PREFIX_ITEM_SLOTS = {
     # 211: head o mask, requiere ID exacto / metadatos
     # 214: facepaint o accessory, requiere ID exacto / metadatos
 }
+
+
+# Una sola instancia/worker en Render: caché temporal en memoria, no en disco.
+# Ante reinicios se pierde la caché, pero nunca la clave de Games Kinbo.
+# Valores conservadores para el plan Free (5 solicitudes por minuto).
+CACHE_TTL_SECONDS = 900
+CACHE_MAX_ENTRIES = 256
+MIN_PROVIDER_INTERVAL_SECONDS = 13.0
+RATE_LIMIT_FALLBACK_SECONDS = 180
+QUOTA_COOLDOWN_SECONDS = 21_600
+
+_profile_cache: OrderedDict[tuple[str, str], tuple[float, dict[str, Any]]] = OrderedDict()
+_inflight: dict[tuple[str, str], asyncio.Task] = {}
+_inflight_lock = asyncio.Lock()
+_upstream_gate = asyncio.Lock()
+_next_provider_request_at = 0.0
+_provider_pause_until = 0.0
+_provider_pause_reason = "rate"
+
+
+def retry_after_seconds(header: str | None, fallback: int) -> int:
+    """Respetar Retry-After en segundos o fecha HTTP, con límite razonable."""
+    if not header:
+        return fallback
+    try:
+        if header.strip().isdigit():
+            return min(86_400, max(1, int(header.strip())))
+        when = parsedate_to_datetime(header)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        delta = (when - datetime.now(timezone.utc)).total_seconds()
+        return min(86_400, max(1, math.ceil(delta)))
+    except (ValueError, TypeError, OverflowError):
+        return fallback
+
+
+def quota_exhausted(response: httpx.Response) -> bool:
+    """No guardar ni registrar cuerpos de error del proveedor."""
+    try:
+        body = response.json()
+    except (ValueError, UnicodeError):
+        return False
+    if not isinstance(body, dict):
+        return False
+    message = str(body.get("error") or body.get("message") or "").lower()
+    used, limit = body.get("used"), body.get("limit")
+    return ("api limit exceeded" in message
+            or "quota" in message
+            or "monthly" in message
+            or (isinstance(used, int) and not isinstance(used, bool)
+                and isinstance(limit, int) and not isinstance(limit, bool)
+                and limit > 0 and used >= limit))
+
+
+def limited_response(uid: str, region: str, wait: int, reason: str):
+    detail = ("Cuota de Games Kinbo agotada; espera la renovación de tu plan."
+              if reason == "quota" else
+              "Games Kinbo limitó las consultas. Conserva las prendas verificadas.")
+    return UTF8JSONResponse(
+        status_code=429,
+        headers={"Retry-After": str(max(1, wait)), "Cache-Control": "no-store"},
+        content=empty_result(uid, region, detail),
+    )
+
+
+def cached_profile(cache_key: tuple[str, str]) -> dict[str, Any] | None:
+    entry = _profile_cache.get(cache_key)
+    if entry is None:
+        return None
+    stored_at, profile = entry
+    age = time.monotonic() - stored_at
+    if age >= CACHE_TTL_SECONDS:
+        _profile_cache.pop(cache_key, None)
+        return None
+    _profile_cache.move_to_end(cache_key)
+    return {**profile, "cached": True, "cacheAgeSeconds": max(0, int(age))}
+
+
+def remember_profile(cache_key: tuple[str, str], profile: dict[str, Any]):
+    if not profile.get("success") or not profile.get("clothes"):
+        return  # Nunca se sobreescriben perfiles verificados con errores.
+    _profile_cache[cache_key] = (time.monotonic(), profile.copy())
+    _profile_cache.move_to_end(cache_key)
+    while len(_profile_cache) > CACHE_MAX_ENTRIES:
+        _profile_cache.popitem(last=False)
 
 
 def verified_item_slot(item: int) -> str | None:
@@ -308,43 +398,48 @@ def regions_for(query: str) -> list[str]:
     return ["SAC" if query == "LAT" else query]
 
 
-async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: str) -> tuple[dict[str, Any] | None, str, bool]:
-    """Retorna (perfil, diagnóstico, error definitivo de autenticación/cuota)."""
+async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: str
+                       ) -> tuple[dict[str, Any] | None, str, int, int, str]:
+    """Retorna perfil, mensaje seguro, HTTP de salida, cooldown y motivo."""
     try:
         response = await client.get(
             GAMESKINBO_ENDPOINT,
             params={"uid": uid} if region == "AUTO" else {"uid": uid, "region": region},
             headers={"x-api-key": key, "Accept": "application/json"},
         )
-        if response.status_code in (401, 403, 429):
-            return None, f"Games Kinbo HTTP {response.status_code}: clave o cuota/rate limit", True
+        if response.status_code == 429:
+            quota = quota_exhausted(response)
+            reason = "quota" if quota else "rate"
+            fallback = QUOTA_COOLDOWN_SECONDS if quota else RATE_LIMIT_FALLBACK_SECONDS
+            wait = retry_after_seconds(response.headers.get("Retry-After"), fallback)
+            if quota:
+                wait = max(wait, QUOTA_COOLDOWN_SECONDS)
+            return None, "Games Kinbo HTTP 429", 429, wait, reason
+        if response.status_code in (401, 403):
+            return None, f"Games Kinbo HTTP {response.status_code}: revisa la clave o sus permisos", 502, 0, "key"
         if response.status_code != 200:
-            return None, f"{region}: Games Kinbo HTTP {response.status_code}", False
+            return None, f"Games Kinbo HTTP {response.status_code}", 502, 0, "provider"
         try:
-            # El cuerpo HTTP se decodifica explícitamente como UTF-8.
             data = json.loads(response.content.decode("utf-8", errors="strict"))
         except (UnicodeError, json.JSONDecodeError):
-            return None, f"{region}: Games Kinbo devolvió JSON/UTF-8 inválido", False
+            return None, "Games Kinbo devolvió JSON/UTF-8 inválido", 502, 0, "provider"
         if not isinstance(data, dict):
-            return None, f"{region}: respuesta JSON inesperada", False
+            return None, "Respuesta JSON inesperada de Games Kinbo", 502, 0, "provider"
         if data.get("success") is False:
-            message = str(data.get("message") or data.get("error") or "sin perfil disponible")[:150]
-            return None, f"{region}: {message}", False
+            # Un error de contenido no equivale a una consulta verificada.
+            return None, "Games Kinbo no devolvió un perfil válido", 502, 0, "provider"
         try:
             profile = extract_wardrobe(data, uid, region)
-        except ValueError as exc:
-            return None, f"{region}: {exc}", False
-        if profile["success"]:
-            return profile, "", False
-        # Conservar el perfil real y la respuesta cruda cuando no hay ropa.
-        return profile, str(profile["error"]), False
+        except ValueError:
+            return None, "Games Kinbo devolvió un UID diferente", 502, 0, "provider"
+        return profile, str(profile.get("error") or ""), 200, 0, "ok"
     except httpx.TimeoutException:
-        return None, f"{region}: timeout de Games Kinbo", False
+        return None, "Timeout consultando Games Kinbo", 502, 0, "timeout"
     except httpx.HTTPError:
-        return None, f"{region}: no se pudo conectar con Games Kinbo", False
+        return None, "No se pudo conectar con Games Kinbo", 502, 0, "network"
     except (KeyError, TypeError, AttributeError, NameError) as exc:
         logger.exception("Error normalizando respuesta de Games Kinbo")
-        return None, f"{region}: {safe_error_detail(exc)}", False
+        return None, safe_error_detail(exc), 502, 0, "internal"
 
 
 @app.get("/health")
@@ -352,42 +447,93 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+async def _query_provider_once(uid: str, region: str, cache_key: tuple[str, str],
+                               key: str):
+    global _next_provider_request_at, _provider_pause_until, _provider_pause_reason
+    # La separación global impide consumir 5 solicitudes/minuto en una ráfaga.
+    # Si hay otra consulta reciente, no esperamos ocupando el timeout de iOS.
+    async with _upstream_gate:
+        now = time.monotonic()
+        if now < _provider_pause_until:
+            return limited_response(
+                uid, region, math.ceil(_provider_pause_until - now),
+                _provider_pause_reason)
+        if now < _next_provider_request_at:
+            return limited_response(
+                uid, region, math.ceil(_next_provider_request_at - now),
+                "rate")
+        _next_provider_request_at = now + MIN_PROVIDER_INTERVAL_SECONDS
+
+    timeout = httpx.Timeout(8.0, connect=3.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        try:
+            profile, detail, status, cooldown, reason = await asyncio.wait_for(
+                fetch_region(client, uid, region, key), timeout=9.0)
+        except TimeoutError:
+            return UTF8JSONResponse(
+                status_code=502,
+                content=empty_result(uid, region, "Tiempo máximo agotado consultando Games Kinbo"),
+            )
+
+    if status == 429:
+        async with _upstream_gate:
+            _provider_pause_until = max(
+                _provider_pause_until, time.monotonic() + cooldown)
+            _provider_pause_reason = reason
+        logger.warning("Proveedor respondió HTTP 429; pausa global aplicada (tipo: %s)", reason)
+        return limited_response(uid, region, cooldown, reason)
+    if profile is not None:
+        if profile.get("success"):
+            remember_profile(cache_key, profile)
+        return profile  # Perfil sin ropa: no se guarda en caché.
+    return UTF8JSONResponse(
+        status_code=status,
+        content=empty_result(uid, region, detail or "Games Kinbo no devolvió datos"),
+    )
+
+
 async def _player_impl(uid: str, region: str):
     region = region.strip().upper()
     if not re.fullmatch(r"[0-9]{8,12}", uid):
-        return UTF8JSONResponse(status_code=400, content=empty_result(uid, region, "El UID debe tener entre 8 y 12 dígitos numéricos"))
+        return UTF8JSONResponse(
+            status_code=400,
+            content=empty_result(uid, region, "El UID debe tener entre 8 y 12 dígitos numéricos"))
     if region not in SUPPORTED_REGIONS:
-        return UTF8JSONResponse(status_code=400, content=empty_result(uid, region, "Región no admitida"))
+        return UTF8JSONResponse(
+            status_code=400, content=empty_result(uid, region, "Región no admitida"))
 
     key = os.getenv("GAMESKINBO_API_KEY", "").strip()
     if not key:
-        return UTF8JSONResponse(status_code=503, content=empty_result(uid, region, "Configura GAMESKINBO_API_KEY en Render"))
+        return UTF8JSONResponse(
+            status_code=503,
+            content=empty_result(uid, region, "Configura GAMESKINBO_API_KEY en Render"))
 
-    # AUTO hace una sola llamada sin region; Games Kinbo ya busca otras.
-    # Evita agotar la cuota con solicitudes redundantes del mismo UID.
-    regions = regions_for(region)
-    errors: list[str] = []
-    timeout = httpx.Timeout(8.0, connect=3.0)
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-        tasks = [asyncio.create_task(fetch_region(client, uid, item, key)) for item in regions]
-        try:
-            async with asyncio.timeout(9.0):
-                for future in asyncio.as_completed(tasks):
-                    found, detail, fatal = await future
-                    if found is not None:
-                        return found
-                    errors.append(detail)
-                    if fatal:
-                        return UTF8JSONResponse(status_code=502, content=empty_result(uid, region, detail))
-        except TimeoutError:
-            errors.append("La consulta superó el tiempo máximo del backend")
-        finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+    normalized_region = regions_for(region)[0]
+    cache_key = (uid, normalized_region)
+    cached = cached_profile(cache_key)
+    if cached is not None:
+        return cached
 
-    message = "; ".join(errors[:5]) if errors else "Games Kinbo no devolvió datos"
-    return UTF8JSONResponse(status_code=502, content=empty_result(uid, region, message))
+    # "single-flight": dos dispositivos con el mismo UID comparten
+    # una única llamada ascendente; otras UIDs usan el límite global.
+    async with _inflight_lock:
+        cached = cached_profile(cache_key)
+        if cached is not None:
+            return cached
+        task = _inflight.get(cache_key)
+        if task is None:
+            task = asyncio.create_task(
+                _query_provider_once(uid, normalized_region, cache_key, key))
+            _inflight[cache_key] = task
+
+            def release(done: asyncio.Task, lookup=cache_key):
+                if _inflight.get(lookup) is done:
+                    _inflight.pop(lookup, None)
+            task.add_done_callback(release)
+
+    return await asyncio.shield(task)
+
+
 @app.get("/api/player")
 async def player(uid: str = Query(...), region: str = Query("AUTO")):
     """Ruta pública: toda excepción inesperada se convierte en JSON UTF-8."""
