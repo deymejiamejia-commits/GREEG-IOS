@@ -575,6 +575,48 @@ private struct VMWardrobePanel: View {
             .frame(height: 54)
             .overlay(RoundedRectangle(cornerRadius: 11)
                 .stroke(VMStoreTheme.purple, lineWidth: 1.2))
+            Button {
+                guard validUID, !loading else { return }
+                uidFocused = false
+                Task { await refresh(force: true) }
+            } label: {
+                HStack(spacing: 10) {
+                    if loading {
+                        ProgressView()
+                            .tint(.black)
+                    } else {
+                        Image(systemName: "paperplane.fill")
+                            .font(.system(size: 15, weight: .bold))
+                    }
+                    Text(loading ? "CONSULTANDO CUENTA..." : "CONSULTAR ID")
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .tracking(0.7)
+                    Spacer()
+                    Image(systemName: "arrow.right")
+                }
+                .foregroundStyle(.black)
+                .padding(.horizontal, 17)
+                .frame(maxWidth: .infinity)
+                .frame(height: 51)
+                .background(VMStoreTheme.goldGradient,
+                            in: RoundedRectangle(cornerRadius: 13))
+                .overlay(RoundedRectangle(cornerRadius: 13)
+                    .stroke(.white.opacity(0.33), lineWidth: 1))
+                .shadow(color: VMStoreTheme.purple.opacity(validUID ? 0.50 : 0),
+                        radius: 11)
+            }
+            .buttonStyle(.plain)
+            .disabled(!validUID || loading)
+            .opacity(validUID && !loading ? 1 : 0.55)
+            .accessibilityIdentifier("vmstore.uid.submit")
+
+            if let statusMessage, !statusMessage.isEmpty {
+                Text(statusMessage)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
             VMAlokModelView(uid: uid, clothingIDs: snapshot?.clothes ?? [])
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
@@ -586,22 +628,6 @@ private struct VMWardrobePanel: View {
             if uid.isEmpty { uid = savedUID }
             if validUID { restoreCache(for: uid) }
             await localCatalog.loadIfNeeded()
-        }
-        .task(id: uid) {
-            guard validUID else { return }
-            do { try await Task.sleep(nanoseconds: 1_000_000_000) }
-            catch { return }
-            guard !Task.isCancelled else { return }
-            await refresh(force: false)
-        }
-        .onChange(of: scenePhase) { phase in
-            guard phase == .active, validUID else { return }
-            if let snapshot,
-               Date().timeIntervalSince(snapshot.fetchedAt) < 120 { return }
-            Task {
-                await localCatalog.loadIfNeeded()
-                await refresh(force: true)
-            }
         }
     }
 
