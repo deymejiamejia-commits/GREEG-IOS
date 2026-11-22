@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-        ABCDAC03 /* GLTFSceneKit in Frameworks */ = {isa = PBXBuildFile; productRef = ABCDAC02 /* GLTFSceneKit */; };
 		DRT93002 /* Cielo Mod Mia Khalifa.3105 in Resources */ = {isa = PBXBuildFile; fileRef = DRT93001; };
 		DRT93102 /* Cielo Mod Scarface.3105 in Resources */ = {isa = PBXBuildFile; fileRef = DRT93101; };
 		DRT93202 /* CIELO MOD CARTAS.3105 in Resources */ = {isa = PBXBuildFile; fileRef = DRT93201; };
@@ -188,7 +187,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-                ABCDAC03 /* GLTFSceneKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -367,7 +365,6 @@
 				3105A700 /* Sources */,
 				3105A300 /* Frameworks */,
 				3105A800 /* Resources */,
-                ABCDAC04 /* Package Rigged Alok GLB */,
 			);
 			buildRules = (
 			);
@@ -377,7 +374,6 @@
 			productName = 3105;
 			productReference = 3105A010;
             packageProductDependencies = (
-                ABCDAC02 /* GLTFSceneKit */,
             );
 			productType = "com.apple.product-type.application";
 		};
@@ -403,7 +399,6 @@
 			);
 			mainGroup = 3105A400;
             packageReferences = (
-                ABCDAC01 /* GLTFSceneKit */,
             );
 			productRefGroup = 3105A402;
 			projectDirPath = "";
@@ -414,19 +409,7 @@
 		};
 /* End PBXProject section */
 
-/* Begin PBXShellScriptBuildPhase section */
-        ABCDAC04 /* Package Rigged Alok GLB */ = {
-            isa = PBXShellScriptBuildPhase;
-            buildActionMask = 2147483647;
-            files = ();
-            inputPaths = ();
-            name = "Package verified Alok rigged model";
-            outputPaths = ();
-            runOnlyForDeploymentPostprocessing = 0;
-            shellPath = /bin/bash;
-            shellScript = "bash \"${SRCROOT}/scripts/package_alok_rigged.sh\"";
-        };
-/* End PBXShellScriptBuildPhase section */
+
 
 /* Begin PBXResourcesBuildPhase section */
 		3105A800 /* Resources */ = {
@@ -721,24 +704,9 @@
 		};
 /* End XCBuildConfiguration section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-        ABCDAC01 /* XCRemoteSwiftPackageReference "GLTFSceneKit" */ = {
-            isa = XCRemoteSwiftPackageReference;
-            repositoryURL = "https://github.com/magicien/GLTFSceneKit";
-            requirement = {
-                kind = revision;
-                revision = a9587ec5c6515ee7d036533fdd909815a9a718ef;
-            };
-        };
-/* End XCRemoteSwiftPackageReference section */
 
-/* Begin XCSwiftPackageProductDependency section */
-        ABCDAC02 /* GLTFSceneKit */ = {
-            isa = XCSwiftPackageProductDependency;
-            package = ABCDAC01 /* XCRemoteSwiftPackageReference "GLTFSceneKit" */;
-            productName = GLTFSceneKit;
-        };
-/* End XCSwiftPackageProductDependency section */
+
+
 
 /* Begin XCConfigurationList section */
 		3105A600 /* Build configuration list for PBXNativeTarget "3105" */ = {
