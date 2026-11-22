@@ -594,12 +594,22 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                         HStack(spacing: 9) {
                             ForEach(Array(snapshot.clothes.enumerated()), id: \.offset) { _, id in
                                 VStack(spacing: 4) {
-                                    AsyncImage(url: VMWardrobeLocalCatalog.iconURL(for: id) ?? VMWardrobeAPI.itemURL(for: id)) { phase in
+                                    // El catálogo puede carecer de algunos iconos.
+                                    // Si falla su CDN, probar el endpoint de ítems.
+                                    AsyncImage(url: VMWardrobeLocalCatalog.iconURL(for: id)) { phase in
                                         if let image = phase.image {
                                             image.resizable().scaledToFit()
+                                        } else if case .failure = phase {
+                                            AsyncImage(url: VMWardrobeAPI.itemURL(for: id)) { fallback in
+                                                if let fallbackImage = fallback.image {
+                                                    fallbackImage.resizable().scaledToFit()
+                                                } else {
+                                                    Image(systemName: "tshirt.fill")
+                                                        .foregroundColor(.white.opacity(0.55))
+                                                }
+                                            }
                                         } else {
-                                            Image(systemName: "tshirt.fill")
-                                                .foregroundColor(.white.opacity(0.55))
+                                            ProgressView().tint(VMStoreTheme.gold)
                                         }
                                     }
                                     .frame(width: 68, height: 68)
