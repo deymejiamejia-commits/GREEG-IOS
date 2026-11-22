@@ -675,7 +675,7 @@ private enum VMExactWardrobeSlotResolver {
 
         // Algunos proveedores sí devuelven ranuras etiquetadas. Confiar en
         // ellas solo para IDs cuya categoría no contradiga al catálogo.
-        for (key, id) in snapshot.slotIDs.sorted(by: { $0.key < $1.key }) {
+        for (key, id) in (snapshot.slotIDs ?? [:]).sorted(by: { $0.key < $1.key }) {
             guard let proposed = VMClothingSlot.parse(key),
                   resolved[proposed] == nil,
                   ids.isEmpty || ids.contains(id) else { continue }
@@ -733,6 +733,87 @@ private struct VMWardrobeCachedIcon: View {
     }
 }
 
+private struct VMWardrobeExactSlotCard: View {
+    let slot: VMClothingSlot
+    let itemID: String?
+    let entries: [String: VMWardrobeCatalogEntry]
+
+    private var indexedItem: VMWardrobeCatalogEntry? {
+        guard let itemID else { return nil }
+        return entries[itemID]
+    }
+
+    private var bundledItem: VMExactItemInfo? {
+        guard let itemID else { return nil }
+        return VMExactOutfitCatalog.info(for: itemID)
+    }
+
+    private var displayName: String {
+        if let name = indexedItem?.name { return name }
+        if let name = bundledItem?.name { return name }
+        return itemID == nil ? "SIN EQUIPAR" : "SIN IDENTIFICAR"
+    }
+
+    private var hasMetadata: Bool {
+        indexedItem != nil || bundledItem != nil
+    }
+
+    private var slotTitle: some View {
+        Text(slot.rawValue.uppercased())
+            .font(.system(size: 9, weight: .heavy, design: .rounded))
+            .foregroundStyle(VMStoreTheme.gold)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+    }
+
+    private var itemTitle: some View {
+        Text(displayName)
+            .font(.system(size: 8.5, weight: .medium))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .frame(height: 24, alignment: .top)
+    }
+
+    private var itemIdentifier: some View {
+        Text(itemID ?? "—")
+            .font(.system(size: 8, weight: .medium, design: .monospaced))
+            .foregroundStyle(.white.opacity(0.65))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .fill(Color.white.opacity(0.045))
+    }
+
+    private var cardOutline: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .stroke(VMStoreTheme.purple.opacity(0.35), lineWidth: 0.8)
+    }
+
+    private var voiceOverLabel: String {
+        let readableID = itemID ?? "vacío"
+        return "\(slot.rawValue.uppercased()): \(displayName), ID \(readableID)"
+    }
+
+    var body: some View {
+        VStack(alignment: .center, spacing: 3) {
+            slotTitle
+            VMWardrobeCachedIcon(id: itemID, enabled: hasMetadata)
+            itemTitle
+            itemIdentifier
+        }
+        .padding(5)
+        .frame(maxWidth: .infinity)
+        .background(cardBackground)
+        .overlay(cardOutline)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(voiceOverLabel)
+    }
+}
+
 private struct VMWardrobeExactSlotGrid: View {
     let snapshot: VMWardrobeSnapshot?
     let entries: [String: VMWardrobeCatalogEntry]
@@ -744,78 +825,64 @@ private struct VMWardrobeExactSlotGrid: View {
         VMExactWardrobeSlotResolver.resolve(snapshot, entries: entries)
     }
 
-    private func card(for slot: VMClothingSlot,
-                      resolved: [VMClothingSlot: String]) -> some View {
-        let id = resolved[slot]
-        let verified = id.flatMap { entries[$0] }
-        let local = id.flatMap { VMExactOutfitCatalog.info(for: $0) }
-        let hasMetadata = verified != nil || local != nil
-        let displayName = verified?.name ?? local?.name ?? (
-            id == nil ? "SIN EQUIPAR" : "SIN IDENTIFICAR")
-
-        return VStack(alignment: .center, spacing: 3) {
-            Text(slot.rawValue.uppercased())
-                .font(.system(size: 9, weight: .heavy, design: .rounded))
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "square.grid.4x2.fill")
                 .foregroundStyle(VMStoreTheme.gold)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-            VMWardrobeCachedIcon(id: id, enabled: hasMetadata)
-            Text(displayName)
-                .font(.system(size: 8.5, weight: .medium))
+            Text("ROPA EQUIPADA · ÍCONOS ORIGINALES")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .frame(height: 24, alignment: .top)
-            Text(id ?? "—")
-                .font(.system(size: 8, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.65))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
         }
-        .padding(5)
-        .frame(maxWidth: .infinity)
-        .background(Color.white.opacity(0.045),
-                    in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10)
-            .stroke(VMStoreTheme.purple.opacity(0.35), lineWidth: 0.8))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(slot.rawValue.uppercased() + ": " +
-                            displayName + ", ID " + (id ?? "vacío"))
+    }
+
+    private var slotCards: some View {
+        let resolved: [VMClothingSlot: String] = matched
+        return LazyVGrid(columns: columns, spacing: 6) {
+            ForEach(VMClothingSlot.allCases, id: \.rawValue) { slot in
+                VMWardrobeExactSlotCard(
+                    slot: slot,
+                    itemID: resolved[slot],
+                    entries: entries
+                )
+            }
+        }
+    }
+
+    private var unmatchedIDs: [String] {
+        let selected = Set(matched.values)
+        let allIDs = snapshot?.clothes ?? []
+        return allIDs.filter { !selected.contains($0) }
+    }
+
+    @ViewBuilder private var unidentifiedItems: some View {
+        let ids = unmatchedIDs
+        if !ids.isEmpty {
+            Text("IDs sin ranura verificada: " +
+                 ids.prefix(8).joined(separator: ", "))
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.white.opacity(0.65))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var footer: some View {
+        Text("Íconos del catálogo comunitario; Alok 3D es una representación estilizada.")
+            .font(.system(size: 8.5))
+            .foregroundStyle(.white.opacity(0.55))
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
-        let selected = matched
-        let unmatched = (snapshot?.clothes ?? []).filter { !selected.values.contains($0) }
         VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
-                Image(systemName: "square.grid.4x2.fill")
-                    .foregroundStyle(VMStoreTheme.gold)
-                Text("ROPA EQUIPADA · ÍCONOS ORIGINALES")
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 0)
-            }
-            LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(VMClothingSlot.allCases, id: \.rawValue) { slot in
-                    card(for: slot, resolved: selected)
-                }
-            }
-            if !unmatched.isEmpty {
-                Text("IDs sin ranura verificada: " +
-                     unmatched.prefix(8).joined(separator: ", "))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text("Íconos del catálogo comunitario; Alok 3D es una representación estilizada.")
-                .font(.system(size: 8.5))
-                .foregroundStyle(.white.opacity(0.55))
-                .fixedSize(horizontal: false, vertical: true)
+            header
+            slotCards
+            unidentifiedItems
+            footer
         }
         .accessibilityIdentifier("vmstore.wardrobe.exact-slot-grid")
     }
 }
-
 
 private struct VMWardrobePanel: View {
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
