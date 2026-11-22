@@ -195,7 +195,8 @@ private enum VMWardrobeAPI {
         let region = ((root["player_region"] as? String)
                     ?? (root["region"] as? String)
                     ?? (root["server"] as? String) ?? "").uppercased()
-        return regions.contains(region) ? region : nil
+        let normalized = (region == "LAT" || region == "LATAM") ? "SAC" : region
+        return regions.contains(normalized) ? normalized : nil
     }
 
     static func load(uid: String, preferredRegion: String?,
@@ -280,37 +281,51 @@ private enum VMWardrobeAPI {
         throw LookupError.unavailable(failures)
     }
 
-    // Profiles can contain an array, an {ids:[...]} object, or an array
-    // of item objects. Do not confuse a rendered clothes preview with IDs.
+    // Variantes de inventario publicadas por los proveedores de Free Fire.
+    // No tomar fotos o imágenes del perfil como identificadores de ropa.
     private static func extractIDs(_ value: Any?) -> [String] {
-        let array: [Any]
-        if let list = value as? [Any] {
-            array = list
-        } else if let dictionary = value as? [String: Any] {
-            array = (dictionary["ids"] as? [Any])
-                ?? (dictionary["items"] as? [Any])
-                ?? (dictionary["equipped"] as? [Any])
-                ?? (dictionary["clothes"] as? [Any]) ?? []
-        } else {
-            return []
-        }
+        var result: [String] = []
         var seen = Set<String>()
-        return array.compactMap { item in
-            let raw: Any
-            if let object = item as? [String: Any] {
-                guard let id = object["itemId"] ?? object["item_id"]
-                    ?? object["id"] else { return nil }
-                raw = id
-            } else {
-                raw = item
-            }
+
+        func add(_ raw: Any?) {
             let id = (raw as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
                 ?? (raw as? NSNumber)?.stringValue ?? ""
             guard (5...15).contains(id.count),
                   id.allSatisfy({ $0.isNumber }),
-                  seen.insert(id).inserted else { return nil }
-            return id
+                  seen.insert(id).inserted else { return }
+            result.append(id)
         }
+
+        func traverse(_ value: Any?, depth: Int) {
+            guard depth < 7, let value else { return }
+            if let array = value as? [Any] {
+                for entry in array { traverse(entry, depth: depth + 1) }
+                return
+            }
+            if let object = value as? [String: Any] {
+                if let id = object["itemId"] ?? object["item_id"]
+                    ?? object["itemID"] ?? object["id"] {
+                    add(id)
+                }
+                for name in ["ids", "items", "clothes", "outfit",
+                             "equipped", "equippedItems", "equipedItems",
+                             "avatar", "wardrobe", "equipment", "slots"] {
+                    if let nested = object[name] {
+                        traverse(nested, depth: depth + 1)
+                    }
+                }
+                for slot in VMClothingSlot.allCases {
+                    if let nested = object[slot.rawValue] {
+                        traverse(nested, depth: depth + 1)
+                    }
+                }
+                return
+            }
+            add(value)
+        }
+
+        traverse(value, depth: 0)
+        return result
     }
 
     private static func fetch(uid: String, region: String,
@@ -332,7 +347,7 @@ private enum VMWardrobeAPI {
             urlString = "https://freefirefwx-beta.squareweb.app/api/info_player"
             items = [
                 URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region", value: region.lowercased()),
+                URLQueryItem(name: "region", value: region == "SAC" ? "latam" : region.lowercased()),
                 URLQueryItem(name: "clothes", value: "false")
             ]
         case .secondary:
@@ -358,18 +373,35 @@ private enum VMWardrobeAPI {
         parts.queryItems = items
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 6
+        request.timeoutInterval = 4
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              !data.isEmpty, data.count < 3_000_000,
+        func failure(_ description: String, code: Int = -1) -> NSError {
+            NSError(domain: "VMWardrobeUIDGateway", code: code,
+                    userInfo: [NSLocalizedDescriptionKey: description])
+        }
+        guard let http = response as? HTTPURLResponse else {
+            throw failure("sin estado HTTP")
+        }
+        guard http.statusCode == 200 else {
+            throw failure("HTTP \(http.statusCode)", code: http.statusCode)
+        }
+        guard !data.isEmpty, data.count < 3_000_000,
               let json = try? JSONSerialization.jsonObject(with: data),
-              let root = json as? [String: Any] else { return nil }
+              let root = json as? [String: Any] else {
+            throw failure("HTTP 200, JSON vacío o inválido")
+        }
 
-        if let success = root["success"] as? Bool, !success { return nil }
+        if let success = root["success"] as? Bool, !success {
+            throw failure("HTTP 200, success=false")
+        }
         if let success = root["success"] as? String,
-           success.lowercased() == "false" { return nil }
-        if let error = root["error"] as? String, !error.isEmpty { return nil }
+           success.lowercased() == "false" {
+            throw failure("HTTP 200, success=false")
+        }
+        if let error = root["error"] as? String, !error.isEmpty {
+            throw failure("HTTP 200, error=" + String(error.prefix(90)))
+        }
 
         let outer = (root["result"] as? [String: Any])
             ?? (root["data"] as? [String: Any]) ?? root
@@ -385,15 +417,21 @@ private enum VMWardrobeAPI {
             ?? result["accountId"] ?? result["uid"]
         let returnedUID = (returned as? String)
             ?? (returned as? NSNumber)?.stringValue ?? ""
-        guard returnedUID == uid else { return nil }
+        guard returnedUID == uid else {
+            throw failure("HTTP 200, UID ausente o diferente del consultado")
+        }
 
         let options: [Any?] = [
             inventory["clothes"], profile["clothes"], result["clothes"],
-            // Algunos proveedores incluyen backpack/equipment como
-            // campos separados y no dentro del array clothes.
+            inventory["outfit"], profile["outfit"], result["outfit"],
+            result["equippedItems"], result["equipedItems"],
+            profile["equippedItems"], profile["equipedItems"],
+            inventory["equippedItems"], inventory["equipedItems"],
+            result["avatar"], profile["avatar"],
             inventory, profile, result["equipment"], result["slots"]
         ]
         var clothes: [String] = []
+        var seenIDs = Set<String>()
         var slotIDs: [String: String] = [:]
         for value in options {
             // Acepta JSON con ranuras nominadas o elementos con "slot".
@@ -401,9 +439,8 @@ private enum VMWardrobeAPI {
             for (slot, id) in VMOutfitProfileNormalizer.slots(from: value) {
                 if slotIDs[slot] == nil { slotIDs[slot] = id }
             }
-            if clothes.isEmpty {
-                let parsed = extractIDs(value)
-                if !parsed.isEmpty { clothes = parsed }
+            for id in extractIDs(value) where seenIDs.insert(id).inserted {
+                clothes.append(id)
             }
         }
         // Codable service complements the legacy gateway parser without
@@ -412,7 +449,9 @@ private enum VMWardrobeAPI {
             for (slot, id) in typed.slotIDs where slotIDs[slot] == nil {
                 slotIDs[slot] = id
             }
-            if clothes.isEmpty { clothes = typed.clothingIDs }
+            for id in typed.clothingIDs where seenIDs.insert(id).inserted {
+                clothes.append(id)
+            }
         }
         if clothes.isEmpty {
             clothes = VMClothingSlot.allCases.compactMap { slotIDs[$0.rawValue] }
