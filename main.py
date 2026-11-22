@@ -1,0 +1,253 @@
+"""Backend de perfiles Free Fire: Render -> Games Kinbo.
+
+La clave se conserva EXCLUSIVAMENTE en GAMESKINBO_API_KEY, nunca en iOS.
+Documentación: https://api.gameskinbo.com/documentation
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, Query
+from fastapi.responses import JSONResponse
+
+app = FastAPI(title="Free Fire Player API", version="1.0.0")
+
+GAMESKINBO_ENDPOINT = "https://api.gameskinbo.com/ff-info/get"
+# LAT es un alias de SAC en esta integración: Games Kinbo documenta SAC.
+AUTO_REGIONS = ("LAT", "BR", "US", "SAC", "IND")
+SUPPORTED_REGIONS = {"AUTO", "LAT", "SAC", "BR", "US", "NA", "IND", "BD", "SG", "ID", "TH", "PK"}
+SLOT_NAMES = ("head", "mask", "top", "pants", "shoes", "backpack", "facepaint", "accessory")
+SLOT_ALIASES = {
+    "head": "head", "hair": "head", "helmet": "head", "hat": "head",
+    "mask": "mask", "facemask": "mask",
+    "top": "top", "shirt": "top", "body": "top", "upper": "top", "jacket": "top",
+    "pants": "pants", "bottom": "pants", "trousers": "pants",
+    "shoes": "shoes", "boots": "shoes", "foot": "shoes",
+    "backpack": "backpack", "bag": "backpack",
+    "facepaint": "facepaint", "makeup": "facepaint",
+    "accessory": "accessory", "glasses": "accessory", "eyewear": "accessory",
+}
+
+
+def empty_result(uid: str, region: str, error: str) -> dict[str, Any]:
+    return {
+        "success": False,
+        "uid": uid,
+        "nickname": "",
+        "region": region,
+        "clothes": [],
+        "slots": {name: None for name in SLOT_NAMES},
+        "error": error,
+    }
+
+
+def item_id(value: Any) -> int | None:
+    """Acepta IDs numéricos, nunca URLs, booleanos ni textos de imágenes."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        raw = str(value)
+    elif isinstance(value, str):
+        raw = value.strip()
+    else:
+        return None
+    if not (5 <= len(raw) <= 15 and raw.isascii() and raw.isdecimal()):
+        return None
+    return int(raw)
+
+
+def normalize_slot(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    canonical = re.sub(r"[\s_-]", "", value.lower())
+    return SLOT_ALIASES.get(canonical)
+
+
+def as_dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def first_dict(obj: dict[str, Any], *names: str) -> dict[str, Any]:
+    for name in names:
+        val = obj.get(name)
+        if isinstance(val, dict):
+            return val
+    return {}
+
+
+def extract_wardrobe(raw: dict[str, Any], requested_uid: str, attempted_region: str) -> dict[str, Any]:
+    """No deduce ranuras según la posición del array ni el prefijo del ID."""
+    data = raw
+    # Hasta tres envolturas comunes sin perder las secciones originales.
+    for _ in range(3):
+        nested = first_dict(data, "data", "result", "response", "player")
+        if not nested:
+            break
+        data = nested
+
+    basic = first_dict(data, "basicInfo", "basicinfo", "basic_info", "AccountInfo", "accountBasicInfo")
+    profile = first_dict(data, "profileInfo", "profileinfo", "profile_info", "AccountProfileInfo")
+    inventory = first_dict(data, "inventory", "Inventory")
+
+    # Una identidad explícita de otra cuenta invalida toda la respuesta.
+    returned = None
+    for obj in (basic, data, raw):
+        for key in ("accountId", "accountid", "account_id", "AccountID", "AccountId", "AccountUID", "uid", "UID"):
+            if key in obj and obj[key] is not None:
+                returned = str(obj[key]).strip()
+                break
+        if returned is not None:
+            break
+    if returned is not None and returned != requested_uid:
+        raise ValueError("Games Kinbo devolvió un UID diferente del consultado")
+
+    nickname = str(basic.get("nickname") or basic.get("AccountName") or basic.get("accountName") or "")
+    region = str(basic.get("region") or basic.get("AccountRegion") or data.get("region") or attempted_region).upper()
+    slots: dict[str, int | None] = {name: None for name in SLOT_NAMES}
+    clothes: list[int] = []
+    seen: set[int] = set()
+
+    def add(value: Any, slot: str | None = None) -> None:
+        number = item_id(value)
+        if number is None:
+            return
+        if number not in seen:
+            seen.add(number)
+            clothes.append(number)
+        if slot and slots[slot] is None:
+            slots[slot] = number
+
+    def walk(value: Any, depth: int = 0, slot: str | None = None) -> None:
+        if depth > 6:
+            return
+        if isinstance(value, list):
+            for entry in value:
+                walk(entry, depth + 1, slot)
+        elif isinstance(value, dict):
+            explicit = normalize_slot(value.get("slot") or value.get("category") or value.get("part") or value.get("type"))
+            identifier = next((value[key] for key in ("itemId", "item_id", "itemID", "id") if key in value), None)
+            if identifier is not None:
+                add(identifier, explicit or slot)
+            for key, item in value.items():
+                mapped_slot = normalize_slot(key)
+                if mapped_slot:
+                    walk(item, depth + 1, mapped_slot)
+                elif key.lower() in {"ids", "items", "equipped", "clothes", "outfit", "equippedoutfit", "equipeditems", "equippeditems", "equipment", "slots", "wardrobe"}:
+                    walk(item, depth + 1, slot)
+        else:
+            add(value, slot)
+
+    # Recorrer EXCLUSIVAMENTE campos de prendas. No leer pet, guild, skills ni avatarId.
+    sections = (profile, inventory, data)
+    garment_fields = ("clothes", "Clothes", "equipedItems", "equippedItems", "outfit", "Outfit", "EquippedOutfit", "equippedOutfit", "slots", "equipment", "wardrobe")
+    for section in sections:
+        for key in garment_fields:
+            if key in section:
+                walk(section[key])
+        # Algunos proveedores entregan las ranuras directamente en el perfil.
+        for key in SLOT_NAMES:
+            if key in section:
+                walk(section[key], slot=key)
+
+    return {
+        "success": bool(clothes),
+        "uid": requested_uid,
+        "nickname": nickname,
+        "region": region,
+        "clothes": clothes,
+        "slots": slots,
+        "error": None if clothes else "La respuesta no incluye IDs de prendas equipadas",
+    }
+
+
+def regions_for(query: str) -> list[str]:
+    raw = AUTO_REGIONS if query == "AUTO" else (query,)
+    result: list[str] = []
+    for candidate in raw:
+        normalized = "SAC" if candidate == "LAT" else candidate
+        if normalized not in result:
+            result.append(normalized)
+    return result
+
+
+async def fetch_region(client: httpx.AsyncClient, uid: str, region: str, key: str) -> tuple[dict[str, Any] | None, str, bool]:
+    """Retorna (perfil, diagnóstico, error definitivo de autenticación/cuota)."""
+    try:
+        response = await client.get(
+            GAMESKINBO_ENDPOINT,
+            params={"uid": uid, "region": region},
+            headers={"x-api-key": key, "Accept": "application/json"},
+        )
+        if response.status_code in (401, 403, 429):
+            return None, f"Games Kinbo HTTP {response.status_code}: clave o cuota/rate limit", True
+        if response.status_code != 200:
+            return None, f"{region}: Games Kinbo HTTP {response.status_code}", False
+        try:
+            data = response.json()
+        except ValueError:
+            return None, f"{region}: Games Kinbo devolvió JSON inválido", False
+        if not isinstance(data, dict):
+            return None, f"{region}: respuesta JSON inesperada", False
+        if data.get("success") is False:
+            message = str(data.get("message") or data.get("error") or "sin perfil disponible")[:150]
+            return None, f"{region}: {message}", False
+        try:
+            profile = extract_wardrobe(data, uid, region)
+        except ValueError as exc:
+            return None, f"{region}: {exc}", False
+        if profile["success"]:
+            return profile, "", False
+        return None, f"{region}: sin IDs de ropa equipada", False
+    except httpx.TimeoutException:
+        return None, f"{region}: timeout de Games Kinbo", False
+    except httpx.HTTPError:
+        return None, f"{region}: no se pudo conectar con Games Kinbo", False
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/api/player")
+async def player(uid: str = Query(...), region: str = Query("AUTO")):
+    region = region.strip().upper()
+    if not re.fullmatch(r"[0-9]{8,12}", uid):
+        return JSONResponse(status_code=400, content=empty_result(uid, region, "El UID debe tener entre 8 y 12 dígitos numéricos"))
+    if region not in SUPPORTED_REGIONS:
+        return JSONResponse(status_code=400, content=empty_result(uid, region, "Región no admitida"))
+
+    key = os.getenv("GAMESKINBO_API_KEY", "").strip()
+    if not key:
+        return JSONResponse(status_code=503, content=empty_result(uid, region, "Configura GAMESKINBO_API_KEY en Render"))
+
+    # AUTO consulta las regiones solicitadas con un tiempo global limitado.
+    # ATENCIÓN: esto puede consumir varias peticiones del plan Games Kinbo.
+    regions = regions_for(region)
+    errors: list[str] = []
+    timeout = httpx.Timeout(8.0, connect=3.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        tasks = [asyncio.create_task(fetch_region(client, uid, item, key)) for item in regions]
+        try:
+            async with asyncio.timeout(9.0):
+                for future in asyncio.as_completed(tasks):
+                    found, detail, fatal = await future
+                    if found is not None:
+                        return found
+                    errors.append(detail)
+                    if fatal:
+                        return JSONResponse(status_code=502, content=empty_result(uid, region, detail))
+        except TimeoutError:
+            errors.append("La consulta superó el tiempo máximo del backend")
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    message = "; ".join(errors[:5]) if errors else "Games Kinbo no devolvió datos"
+    return JSONResponse(status_code=502, content=empty_result(uid, region, message))
