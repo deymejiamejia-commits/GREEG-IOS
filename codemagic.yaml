@@ -95,6 +95,14 @@ workflows:
           echo "=== IPA sin firmar: se requiere firma válida para instalar ==="
 
           OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
+          mkdir -p "$OUTPUT_DIR"
+          rm -rf "$OUTPUT_DIR/Payload"
+          rm -f "$OUTPUT_DIR/$IPA_NAME.ipa"
+          echo "=== Auditoría previa al ZIP: archivos más pesados ==="
+          du -sh "$APP_PATH" || true
+          find "$APP_PATH" -type f -print0 | xargs -0 stat -f '%z %N' | sort -nr | head -n 35 || true
+          echo "=== Assets.car y Frameworks ==="
+          du -sh "$APP_PATH/Assets.car" "$APP_PATH/Frameworks" 2>/dev/null || true
           mkdir -p "$OUTPUT_DIR/Payload"
           /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
           (
