@@ -448,7 +448,8 @@ private enum VMWardrobeAPI {
             urlString = "https://api2.nftoken.info/get"
             items = [
                 URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region", value: region)
+                URLQueryItem(name: "region",
+                             value: region == "EU" ? "EUROPE" : region)
             ]
         case .freeFF:
             // Ruta pública que documenta basicInfo y profileInfo.clothes.
@@ -555,10 +556,15 @@ private enum VMWardrobeAPI {
                 .lowercased()
             // JSON player_not_found = ruta existente, cuenta no encontrada.
             // HTML 404 o JSON genérico Not Found = ruta probablemente rota.
+            let bodyMessage = ((parsed?["message"] as? String) ??
+                               (parsed?["detail"] as? String) ?? "")
+                .lowercased()
             let missingRoute = http.statusCode == 404 && (
                 parsed == nil || errorCode == "not found"
                 || errorCode == "route_not_found"
                 || errorCode == "endpoint_not_found"
+                || bodyMessage == "not found"
+                || (errorCode.isEmpty && bodyMessage.isEmpty)
             )
             throw failure(
                 "HTTP \(http.statusCode)" +
