@@ -30,13 +30,13 @@ Respuesta del servidor:
 - slots: head/mask/top/pants/shoes/backpack/facepaint/accessory, valor entero o null
 - error: string o null
 
-No se infieren ranuras por orden del array. El renderizador aplica primero recursos de ropa 3D reales si existen. Si faltan, aplica variaciones de color a los materiales/submallas EXISTENTES de Alok, según IDs y slots recibidos, sin fabricar geometría demo. El catálogo contiene 47 entradas de nombres/IDs, pero sus campos scene, node, texture y baseNode están vacíos para las prendas: estas variaciones NO reproducen los modelos originales de Free Fire. Los tintes preservan las texturas base y se restauran al cambiar UID. SCNView mantiene allowsCameraControl=false, isUserInteractionEnabled=false y giro continuo de 360 grados sobre Y junto al pedestal. Se eliminaron bloques demo y consultas a proveedores gratuitos.
+No se infieren ranuras por el orden del array: las asignaciones explícitas de `slots` tienen prioridad, y los IDs sueltos de `clothes` se asignan solamente si el catálogo local verifica su ranura. El visor crea en SceneKit un **avatar autónomo estilizado** con seis grupos independientes de mallas para `head`, `mask`, `top`, `pants`, `shoes` y `facepaint`. Incluye un torso y piernas de geometría triangular con UV, además de cabeza, casco/gorra, máscara, mangas, bolsillos, zapatos, cordones y placas de pintura facial. Las texturas de tejido (tramas, costuras, paneles y estampados) se generan localmente en UIKit a partir del ID y de la ranura; **no se aplica `multiply` ni `emission` sobre el OBJ original**. Cada consulta cambia los seis grupos en una sola transacción SceneKit sin reutilizar prendas del UID anterior. El OBJ de Alok queda conservado en el bundle, pero oculto cuando se muestra el avatar modular para evitar solapamientos. El pedestal y el giro de 360 grados se mantienen con `SCNView.allowsCameraControl=false` e `isUserInteractionEnabled=false`.
 
 La pantalla secundaria de UID de 3105 consulta el mismo backend y no simula una imagen de ropa que Games Kinbo no entrega. Los nombres del catálogo se leen del JSON empaquetado en la IPA; no se descargan desde un CDN externo.
 
 ## Cambio visual por UID
 
-Para el UID 2033719139, los seis IDs que devuelve Render se aplican sobre las ranuras head, mask, top, pants, shoes y facepaint. El aplicador VMAlokMaterialVariants intenta localizar piezas/materiales etiquetados; si la malla OBJ no trae etiquetas anatómicas, usa colores estables derivados de los IDs sobre las superficies que ya forman Alok. Cuando hay un único material, su tono resulta del conjunto de slots para que una actualización nunca deje un material estático por no tener seis submallas. No se crea un modelo de prenda que no esté en el repositorio.
+Por ejemplo, si Render entrega `head=205000070`, `mask=211000754`, `top=203001360`, `pants=204000090`, `shoes=211000168` y `facepaint=214035012`, cada ranura recibe una pieza 3D con su propia geometría y un estampado UV reproducible dependiente del ID. Las variantes se generan en Swift y se empaquetan como código fuente; no requieren archivos `.obj`, `.scn` o PNG adicionales de prendas. Si falta un ID, esa ranura recibe un estilo local por defecto. **Limitación:** el endpoint no devuelve vértices, texturas ni metadatos geométricos de las prendas originales; por ello las piezas generadas son representaciones artísticas, no una copia fiel de la ropa de Free Fire. Esto tampoco convierte automáticamente un inventario de IDs desconocidos en una asignación de ranuras sin datos de `slots`.
 
 ## Desplegar en Render
 
@@ -45,7 +45,7 @@ Para el UID 2033719139, los seis IDs que devuelve Render se aplican sobre las ra
 3. Agregar GAMESKINBO_API_KEY en las variables de entorno seguras.
 4. Probar GET https://TU-SERVICIO.onrender.com/health (debe devolver {"status":"ok"}).
 5. Probar GET https://TU-SERVICIO.onrender.com/api/player?uid=2033719139&region=BR o region=AUTO.
-6. Copiar la URL base real en RENDER_BASE_URL de las dos aplicaciones y volver a compilar.
+6. Verificar que `RENDER_BASE_URL` siga apuntando al servicio de producción ya configurado; solo editarlo si se cambia de servidor.
 
 El backend NORMALIZA las prendas cuando Games Kinbo proporciona los IDs; no inventa datos. Una cuenta podría devolver el perfil sin lista de ropa. En AUTO se pueden lanzar varias consultas; Games Kinbo limita el número de solicitudes por plan. Usar una región explícita reduce consumo. /api/player será accesible públicamente si no se implementan restricciones adicionales, por lo que antes de producción conviene añadir autenticación y limitación de peticiones del propio backend.
 
