@@ -39,8 +39,16 @@ def main() -> None:
         check(garment.get("procedural") is not True,
               "El catálogo contiene geometría inventada: " + item_id)
 
-    check("private let RENDER_BASE_URL =" in screen,
-          "Falta la constante visible RENDER_BASE_URL")
+    expected_render_url = (
+        'private let RENDER_BASE_URL = '
+        '"https://gameskinbo-ff-backend.onrender.com"'
+    )
+    check(expected_render_url in screen,
+          "La URL de producción RENDER_BASE_URL no coincide con Render")
+    check(screen.count("private let RENDER_BASE_URL") == 1,
+          "RENDER_BASE_URL debe definirse una sola vez")
+    check('request.timeoutInterval = 12' in screen,
+          "La consulta Render debe mantener timeout de 12 segundos")
     check('"/api/player"' in screen
           and 'URLQueryItem(name: "uid", value: uid)' in screen
           and 'URLQueryItem(name: "region", value: region)' in screen,
