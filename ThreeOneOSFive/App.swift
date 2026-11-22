@@ -11,7 +11,7 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var patchStore = PatchProjectStore()
     @StateObject private var repositoryStore = PackageRepositoryStore()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
-    @State private var showVMStoreStartup = true
+    @State private var showVMStoreStartup = false
     // Inicio directo: no mostrar asistente de versiones ni datos técnicos.
     @State private var gateOpened = false
     @State private var showAttribution = false
