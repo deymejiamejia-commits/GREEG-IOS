@@ -71,6 +71,122 @@ private struct VMActivationLightning: View {
 // Una tarjeta de ropa 2D NO es una malla 3D ni modifica el avatar original.
 // La consulta por UID usa los IDs de prendas como fuente de verdad.
 // No necesita generar tarjetas de ropa ni descargar fotografías.
+// Vista experimental: proyecta el icono real asociado al ID sobre
+// geometría 3D simplificada. NO reproduce la malla original de Free Fire.
+private enum VMOutfitProjection {
+    private static let imageCache = NSCache<NSString, UIImage>()
+
+    private enum Part: String {
+        case top, trousers, shoes, head, face
+
+        static func from(_ id: String) -> Part? {
+            guard id.count >= 9, id.allSatisfy({ $0.isNumber }) else { return nil }
+            switch String(id.prefix(3)) {
+            case "203": return .top
+            case "204": return .trousers
+            case "205": return .shoes
+            case "211": return .head
+            case "208", "214": return .face
+            default: return nil
+            }
+        }
+    }
+
+    @MainActor static func apply(_ itemIDs: [String], to view: SCNView) {
+        guard let character = view.scene?.rootNode.childNode(
+            withName: "vm-external-base-character", recursively: false
+        ) else { return }
+
+        let entries: [(String, Part)] = itemIDs.compactMap { id in
+            guard let category = Part.from(id) else { return nil }
+            return (id, category)
+        }
+        let signature = entries.map { $0.0 }.joined(separator: "|")
+        let previous = character.childNode(withName: "vm-outfit-preview", recursively: false)
+        if previous?.userData?["itemIDs"] as? String == signature { return }
+        previous?.removeFromParentNode()
+
+        let (low, high) = character.boundingBox
+        let width = max(CGFloat(high.x - low.x), 0.1)
+        let height = max(CGFloat(high.y - low.y), 0.1)
+        let centerX = CGFloat(low.x + high.x) * 0.5
+        let frontZ = CGFloat(low.z + (high.z - low.z) * 0.8)
+
+        let preview = SCNNode()
+        preview.name = "vm-outfit-preview"
+        preview.userData = NSMutableDictionary(dictionary: ["itemIDs": signature])
+        character.addChildNode(preview)
+
+        for (id, part) in entries.prefix(10) {
+            let nodes: [SCNNode]
+            let y: CGFloat
+            let material = SCNMaterial()
+            material.diffuse.contents = UIColor(red: 0.42, green: 0.20, blue: 0.62, alpha: 1)
+            material.lightingModel = .constant
+            material.isDoubleSided = true
+
+            switch part {
+            case .top:
+                y = CGFloat(low.y) + height * 0.63
+                nodes = [SCNNode(geometry: SCNCylinder(radius: width * 0.27, height: height * 0.24))]
+            case .trousers:
+                y = CGFloat(low.y) + height * 0.34
+                let xOffset = width * 0.17
+                nodes = [-xOffset, xOffset].map { offset in
+                    let node = SCNNode(geometry: SCNCylinder(radius: width * 0.11, height: height * 0.28))
+                    node.position.x = Float(offset)
+                    return node
+                }
+            case .shoes:
+                y = CGFloat(low.y) + height * 0.065
+                nodes = [-width * 0.17, width * 0.17].map { offset in
+                    let node = SCNNode(geometry: SCNBox(width: width * 0.23,
+                                                        height: height * 0.10,
+                                                        length: width * 0.38,
+                                                        chamferRadius: width * 0.045))
+                    node.position.x = Float(offset)
+                    return node
+                }
+            case .head:
+                y = CGFloat(low.y) + height * 0.88
+                nodes = [SCNNode(geometry: SCNSphere(radius: width * 0.20))]
+            case .face:
+                y = CGFloat(low.y) + height * 0.83
+                nodes = [SCNNode(geometry: SCNPlane(width: width * 0.38, height: height * 0.13))]
+            }
+
+            for node in nodes {
+                node.name = "vm-id-" + id
+                node.position.y = Float(y)
+                node.position.x += Float(centerX)
+                node.position.z = Float(frontZ)
+                node.geometry?.materials = [material]
+                preview.addChildNode(node)
+            }
+
+            if let cached = imageCache.object(forKey: id as NSString) {
+                material.diffuse.contents = cached
+                continue
+            }
+            guard let url = URL(string: "https://freefireapis.lat/items/" + id + ".png") else {
+                continue
+            }
+            Task { @MainActor in
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 10
+                guard let (bytes, response) = try? await URLSession.shared.data(for: request),
+                      (response as? HTTPURLResponse)?.statusCode == 200,
+                      bytes.count < 1_500_000,
+                      let image = UIImage(data: bytes),
+                      nodes.contains(where: { $0.parent != nil })
+                else { return }
+                imageCache.setObject(image, forKey: id as NSString)
+                material.diffuse.contents = image
+            }
+        }
+    }
+}
+
 private struct VMWardrobeSnapshot: Codable {
     let uid: String
     let nickname: String
@@ -166,7 +282,7 @@ private enum VMWardrobeAPI {
 /// Vista ID-first: no depende de generar imágenes para presentar el visor.
 /// El personaje 3D base permanece disponible en todo momento.
 private struct VMWardrobePanel<OriginalModel: View>: View {
-    let originalModel: OriginalModel
+    let originalModel: ([String]) -> OriginalModel
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
     @State private var uid = ""
     @State private var snapshot: VMWardrobeSnapshot?
@@ -177,8 +293,8 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
-    init(@ViewBuilder originalModel: () -> OriginalModel) {
-        self.originalModel = originalModel()
+    init(@ViewBuilder originalModel: @escaping ([String]) -> OriginalModel) {
+        self.originalModel = originalModel
     }
 
     private var validUID: Bool {
@@ -248,14 +364,15 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
             .opacity(!validUID || loading ? 0.55 : 1)
 
             // El visor 3D no se elimina cuando la API falla o cambia de formato.
-            originalModel
+            originalModel(snapshot?.clothes ?? [])
                 .frame(maxWidth: .infinity)
                 .frame(height: 310)
                 .background(Color.black.opacity(0.58),
                             in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityLabel("Modelo 3D original y giratorio de VM EXTERNAL")
 
-            Text("Personaje 3D base giratorio. Los IDs indican qué prendas usa la cuenta; para reproducir visualmente cada prenda se necesita su recurso gráfico correspondiente.")
+            Text("Vista 3D aproximada por ID: se proyectan imágenes de las prendas sobre formas simplificadas del personaje. No reproduce la geometría ni la espalda exactas del juego.")
+                .fixedSize(horizontal: false, vertical: true)
                 .font(.caption2)
                 .foregroundColor(.white.opacity(0.80))
                 .multilineTextAlignment(.center)
@@ -983,7 +1100,7 @@ struct DRTExternalRootView: View {
             } else if let authorizedKey {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 18) {
-                        VMWardrobePanel { LucioRotatableCharacter() }
+                        VMWardrobePanel { IDs in LucioRotatableCharacter(outfitItemIDs: IDs) }
                             .padding(.horizontal, 16)
                         DRTSelectionWorkflow()
                     }
@@ -1395,7 +1512,7 @@ private struct DRTExternalPanel: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 13) {
                         lucioHeader
-                        VMWardrobePanel { LucioRotatableCharacter() }
+                        VMWardrobePanel { IDs in LucioRotatableCharacter(outfitItemIDs: IDs) }
                         aimbotsSection
                         weaponsSection
                         hologramsSection
