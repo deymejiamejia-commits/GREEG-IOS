@@ -1,5 +1,7 @@
 import SwiftUI
 import SceneKit
+import GLTFSceneKit
+import CryptoKit
 import UIKit
 import Security
 import AVFoundation
@@ -1224,6 +1226,99 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 }
 
 
+// GLB rigged de Alok: fuente pinneada, SHA-256 verificado y cargador glTF.
+// Conserva el OBJ original como respaldo cuando el paquete aún no esté
+// disponible o el renderizador no pueda importar los pesos de piel.
+private enum VMAlokRiggedLoader {
+    private static let expectedBytes = 1_798_008
+    private static let expectedSHA256 = "9772614ac30a1e3f5768c82e884b38a55fbda7073b6882c9a7e3974513960fce"
+    private static let pinnedURL = URL(string:
+        "https://raw.githubusercontent.com/iamdinhduchuy/3d-free-fire/7fda93bc90579a6e15afee0f0a71b6b6fe293659/Alok/Alok_Default_Lobby.glb")!
+
+    private static func verified(_ data: Data) -> Bool {
+        guard data.count == expectedBytes else { return false }
+        let digest = SHA256.hash(data: data)
+        let hash = digest.map { String(format: "%02x", $0) }.joined()
+        return hash == expectedSHA256
+    }
+
+    @MainActor
+    static func upgrade(_ view: SCNView) async {
+        // El archivo queda empaquetado por Xcode para funcionar offline.
+        // Si una compilación externa omite el recurso, recurrir a caché.
+        let cacheFolder = FileManager.default.urls(for: .cachesDirectory,
+                                                   in: .userDomainMask)[0]
+            .appendingPathComponent("VMAlokRigged", isDirectory: true)
+        let cached = cacheFolder.appendingPathComponent("Alok_Default_Lobby.glb")
+        let packaged = Bundle.main.url(forResource: "VMAlokRigged", withExtension: "glb")
+
+        let modelURL: URL
+        if let packaged, let bytes = try? Data(contentsOf: packaged, options: .mappedIfSafe),
+           verified(bytes) {
+            modelURL = packaged
+        } else if let bytes = try? Data(contentsOf: cached, options: .mappedIfSafe),
+                  verified(bytes) {
+            modelURL = cached
+        } else {
+            guard let (data, response) = try? await URLSession.shared.data(from: pinnedURL),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  verified(data) else {
+                // El visor OBJ queda intacto, sin pantallazo negro.
+                return
+            }
+            do {
+                try FileManager.default.createDirectory(at: cacheFolder,
+                                                       withIntermediateDirectories: true)
+                try data.write(to: cached, options: .atomic)
+            } catch {
+                return
+            }
+            modelURL = cached
+        }
+
+        guard !Task.isCancelled else { return }
+
+        // GLTFSceneKit conserva los nodos y sus skinners. No clonar
+        // ni convertir la malla a OBJ: eso perdería el esqueleto.
+        guard let imported = try? GLTFSceneSource(url: modelURL, options: nil).scene(),
+              !imported.rootNode.childNodes.isEmpty else { return }
+
+        let character = SCNNode()
+        character.name = "vm-rigged-alok"
+        for node in Array(imported.rootNode.childNodes) {
+            node.removeFromParentNode()
+            character.addChildNode(node)
+        }
+
+        let (minimum, maximum) = character.boundingBox
+        let width = maximum.x - minimum.x
+        let height = maximum.y - minimum.y
+        let depth = maximum.z - minimum.z
+        let longest = max(width, max(height, depth))
+        guard longest.isFinite, longest > 0, longest < 100_000 else { return }
+
+        let scale = Float(3.0) / longest
+        character.scale = SCNVector3(scale, scale, scale)
+        character.pivot = SCNMatrix4MakeTranslation(
+            (minimum.x + maximum.x) / 2,
+            (minimum.y + maximum.y) / 2,
+            (minimum.z + maximum.z) / 2
+        )
+
+        let scene = SCNScene()
+        scene.rootNode.addChildNode(character)
+        let cameraNode = SCNNode()
+        cameraNode.camera = SCNCamera()
+        cameraNode.camera?.fieldOfView = 38
+        cameraNode.position = SCNVector3(0, 0, 5.5)
+        scene.rootNode.addChildNode(cameraNode)
+
+        guard !Task.isCancelled else { return }
+        view.scene = scene
+        view.pointOfView = cameraNode
+    }
+}
+
 private struct LucioRotatableCharacter: UIViewRepresentable {
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
@@ -1326,6 +1421,12 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
         scene.rootNode.addChildNode(cameraNode)
         view.scene = scene
         view.pointOfView = cameraNode
+
+        // Mantener la vista original mientras se carga el modelo GLB
+        // validado, desde el paquete de la IPA o caché.
+        Task { @MainActor in
+            await VMAlokRiggedLoader.upgrade(view)
+        }
         return view
     }
 
