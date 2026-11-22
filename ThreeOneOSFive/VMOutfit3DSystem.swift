@@ -1,7 +1,6 @@
 import Foundation
 import SceneKit
 import UIKit
-import ImageIO
 
 // MARK: - 1. Normalización de ranuras del perfil
 
@@ -294,8 +293,6 @@ private struct VMOutfitAsset: Decodable {
     let baseNode: String?       // Parte base que se oculta solo al cargar otra malla
     let texture: String?        // Assets.xcassets o AlokModel/Outfits/imagen.png
     let material: String?       // Nombre opcional del SCNMaterial a reemplazar
-    let procedural: Bool?       // true: geometría 3D original generada en la app
-    let style: Int?             // índice de paleta/formato 0...5
     let iconName: String?       // identificador del icono documentado
     let iconURL: String?        // solo proveedor de imágenes autorizado
 }
