@@ -1430,13 +1430,38 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
             }
         }
 
-        if !modelLoaded {
-            // Respaldo visible: la interfaz nunca debe quedar sin personaje.
-            let plane = SCNPlane(width: 1.9, height: 3.0)
-            plane.firstMaterial?.diffuse.contents = UIImage(named: "DRTTurn0")
-            plane.firstMaterial?.isDoubleSided = true
-            let fallback = SCNNode(geometry: plane)
-            scene.rootNode.addChildNode(fallback)
+        if scene.rootNode.childNodes.isEmpty {
+            // Vista de respaldo independiente del OBJ, con partes 3D para
+            // que también pueda visualizarse la proyección por ID.
+            let base = SCNNode()
+            base.name = "vm-external-base-character"
+            let torso = SCNNode(geometry: SCNCapsule(capRadius: 0.34, height: 1.04))
+            torso.geometry?.firstMaterial?.diffuse.contents = UIColor(
+                red: 0.38, green: 0.20, blue: 0.62, alpha: 1
+            )
+            torso.position.y = 0.15
+            base.addChildNode(torso)
+            let head = SCNNode(geometry: SCNSphere(radius: 0.28))
+            head.geometry?.firstMaterial?.diffuse.contents = UIColor(
+                red: 0.89, green: 0.72, blue: 0.50, alpha: 1
+            )
+            head.position.y = 1.13
+            base.addChildNode(head)
+            for side: Float in [-1, 1] {
+                let leg = SCNNode(geometry: SCNCapsule(capRadius: 0.14, height: 0.9))
+                leg.position = SCNVector3(side * 0.17, -0.79, 0)
+                leg.geometry?.firstMaterial?.diffuse.contents = UIColor(
+                    red: 0.13, green: 0.11, blue: 0.22, alpha: 1
+                )
+                base.addChildNode(leg)
+                let arm = SCNNode(geometry: SCNCapsule(capRadius: 0.10, height: 0.81))
+                arm.position = SCNVector3(side * 0.48, 0.12, 0)
+                arm.geometry?.firstMaterial?.diffuse.contents = UIColor(
+                    red: 0.38, green: 0.20, blue: 0.62, alpha: 1
+                )
+                base.addChildNode(arm)
+            }
+            scene.rootNode.addChildNode(base)
         }
 
         let cameraNode = SCNNode()
