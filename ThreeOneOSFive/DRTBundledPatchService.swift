@@ -67,6 +67,19 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
 
+    // Verificar también los paquetes divididos en siete recursos. Una opción
+    // sin datos reales nunca se anuncia como disponible.
+    var hasBundledAsset: Bool {
+        switch self {
+        case .neblusa, .cuadros, .tocino:
+            return (1...7).allSatisfy { index in
+                NSDataAsset(name: "DRTVault\(rawValue.capitalized)Part\(index)") != nil
+            }
+        default:
+            return NSDataAsset(name: assetName) != nil
+        }
+    }
+
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .neck, .chest, .magic, .drag, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
@@ -140,11 +153,24 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     }
 }
 
-enum DRTBundledPatchError: Error {
+enum DRTBundledPatchError: LocalizedError {
     case missingFile
     case unexpectedContents
     case changedTarget
     case targetMissing
+
+    var errorDescription: String? {
+        switch self {
+        case .missingFile:
+            return "La IPA no contiene el paquete de esta opción. No se aplicó ningún cambio."
+        case .unexpectedContents:
+            return "El paquete no coincide con su firma o contenido esperado. No se aplicó ningún cambio."
+        case .changedTarget:
+            return "El archivo del juego cambió desde la última activación. Se detuvo la operación para proteger el respaldo."
+        case .targetMissing:
+            return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
+        }
+    }
 }
 
 enum DRTBundledPatchService {
@@ -166,10 +192,9 @@ enum DRTBundledPatchService {
         let installedIDs = Set(PatchProjectLibrary.load().map(\.id))
         for slot in DRTBundledPatchSlot.allCases where
             (group == nil || slot.group == group) && !installedIDs.contains(slot.packageID) {
-            // Permitir que los módulos existentes funcionen aunque aún no
-            // se haya incorporado alguno de los dos nuevos datos al catálogo.
-            if (slot == .morado || slot == .celeste || slot == .neckAntenna || slot == .chestAntenna || slot == .dragAntenna),
-               NSDataAsset(name: slot.assetName) == nil { continue }
+            // No intentar abrir paquetes que no están integrados en Assets.
+            // La selección guiada informará cuáles faltan.
+            guard slot.hasBundledAsset else { continue }
             let (data, decoded) = try bundledPackage(slot)
             _ = try PatchProjectLibrary.save(
                 data: data,
@@ -299,7 +324,7 @@ enum DRTBundledPatchService {
     /// El archivo se debe encontrar en el contenedor real antes de empezar.
     /// De lo contrario un paquete podría escribirse en una carpeta vacía
     /// y dar la impresión de haber activado un efecto que el juego no utiliza.
-    private static func requireExistingGameTarget(for group: DRTBundledPatchGroup) throws {
+    fileprivate static func requireExistingGameTarget(for group: DRTBundledPatchGroup) throws {
         guard let containerPath = ContainerStore.resolveAppContainerPath(bundleID: freeFireBundleID),
               ContainerStore.isApplicationContainerPath(containerPath)
         else {
@@ -553,6 +578,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
     case unexpectedState
     case restorationFailed(String)
     case deactivationFailed(String)
+    case preflightFailed(String)
 
     var errorDescription: String? {
         switch self {
@@ -566,6 +592,9 @@ private enum DRTCombinedSelectionError: LocalizedError {
             return "Una opción falló y no se pudo restaurar completamente el estado anterior: " + message
         case .deactivationFailed(let message):
             return "No se pudieron desactivar todas las opciones. Verifica lo siguiente:\n" + message
+        case .preflightFailed(let message):
+            return "Antes de aplicar se detectaron estos problemas:\n" + message
+                + "\nNo se cambió ningún archivo."
         }
     }
 }
@@ -582,12 +611,34 @@ private enum DRTCombinedPatchCoordinator {
             throw DRTCombinedSelectionError.incomplete
         }
 
-        // Validar los tres recursos antes de modificar el primer destino.
-        // Evita aplicar 1 o 2 opciones cuando la textura todavía no existe.
+        // Comprobar recursos y destinos de los tres grupos ANTES de escribir.
+        // El error informa la categoría sin exponer rutas privadas del iPhone.
+        var issues: [String] = []
         for slot in slots {
-            guard NSDataAsset(name: slot.assetName) != nil else {
-                throw DRTBundledPatchError.missingFile
+            let label: String
+            switch slot.group {
+            case .hologram: label = "Holograma"
+            case .avatar: label = "AIM"
+            case .sky: label = "Textura"
             }
+            if !slot.hasBundledAsset {
+                issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
+            }
+            do {
+                try DRTBundledPatchService.requireExistingGameTarget(for: slot.group)
+            } catch let error as DRTBundledPatchError {
+                switch error {
+                case .targetMissing:
+                    issues.append("\(label): archivo original no encontrado o inaccesible")
+                default:
+                    issues.append("\(label): " + error.localizedDescription)
+                }
+            } catch {
+                issues.append("\(label): no se pudo acceder al contenedor del juego")
+            }
+        }
+        if !issues.isEmpty {
+            throw DRTCombinedSelectionError.preflightFailed(issues.joined(separator: "\n"))
         }
         let baseline = slots.map { DRTBundledPatchService.activeSlot(in: $0.group) }
         do {
@@ -994,7 +1045,7 @@ struct DRTSelectionWorkflow: View {
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.leading)
                 .lineLimit(2)
-            Text(selected ? "SELECCIONADO" : "DISPONIBLE")
+            Text(selected ? "SELECCIONADO" : (slot.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE"))
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(selected ? .green : DRTPatchUX.muted)
         }
