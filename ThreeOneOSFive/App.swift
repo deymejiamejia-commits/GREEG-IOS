@@ -6,7 +6,6 @@ import CoreLocation
 struct ThreeOneOSFiveApp: App {
     @StateObject private var appState = AppState()
     // Proveedor inyectable para recursos propios; independiente del motor de parches.
-    private let localFileAccess = FileAccessController(provider: LegacyQueryAdapter())
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
     @StateObject private var patchStore = PatchProjectStore()
@@ -23,7 +22,6 @@ struct ThreeOneOSFiveApp: App {
     init() {
         setupLogCapture()
         log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
-        log("local-files: \(localFileAccess.diagnostic(for: .applicationSupport("XTerminio/access-check.txt")))")
     }
 
     private var language: AppLanguage {
@@ -105,7 +103,6 @@ class AppState: ObservableObject {
     @Published var unsupportedMessage: String?
     @Published var kernelExploitRunning = false
 
-    private var autoRunAttempted = false
 
     var kernelExploitApplicable: Bool {
         KernelExploit.isApplicable(
@@ -147,18 +144,8 @@ class AppState: ObservableObject {
             return
         }
 
-        refreshKernelExploitStatus()
-        maybeAutoRunKernelExploit()
-    }
-
-    private func maybeAutoRunKernelExploit() {
-        guard !kernelExploitRunning,
-              !exploitStatus.isSuccess,
-              !exploitStatus.isFailed,
-              !autoRunAttempted else { return }
-        autoRunAttempted = true
-        log("app: starting kernel exploit automatically")
-        runKernelExploitIfNeeded()
+        // No lanzar acceso avanzado al validar la key.
+        // Se activará solo cuando el usuario solicite una función compatible.
     }
 
     private func refreshKernelExploitStatus() {
