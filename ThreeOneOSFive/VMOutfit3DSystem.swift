@@ -213,7 +213,8 @@ enum VMOutfitUIDService {
         let playerProfile = result["profileInfo"]?.object ?? [:]
         let candidates: [JSONValue?] = [
             inventory["clothes"], playerProfile["clothes"], result["clothes"],
-            result["slots"], result["equipment"]
+            result["slots"], result["equipment"],
+            .object(inventory), .object(playerProfile)
         ]
         var clothes: [String] = []
         var slots: [String: String] = [:]
