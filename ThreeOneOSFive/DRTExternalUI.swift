@@ -421,6 +421,24 @@ private enum VMWardrobeAPI {
         let urlString: String
         let items: [URLQueryItem]
         switch provider {
+        case .nftAuto:
+            // Respuesta documentada AccountProfileInfo.EquippedOutfit.
+            // Descubre región automáticamente, no exige API key.
+            urlString = "https://api2.nftoken.info/player-info"
+            items = [URLQueryItem(name: "uid", value: uid)]
+        case .nftRegion:
+            urlString = "https://api2.nftoken.info/get"
+            items = [
+                URLQueryItem(name: "uid", value: uid),
+                URLQueryItem(name: "region", value: region)
+            ]
+        case .freeFF:
+            // Ruta pública que documenta basicInfo y profileInfo.clothes.
+            urlString = "https://free-ff-api-src-5plp.onrender.com/api/v1/account"
+            items = [
+                URLQueryItem(name: "uid", value: uid),
+                URLQueryItem(name: "region", value: region)
+            ]
         case .primary:
             // Contrato vigente: GetPlayer?uid=...&region=SAC&formatar=false...
             // SAC (no "LAT") es la región documentada para este proveedor.
@@ -483,9 +501,12 @@ private enum VMWardrobeAPI {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
 
-        func failure(_ details: String, routeMissing: Bool = false)
-            -> EndpointFailure {
-            EndpointFailure(detail: details, routeNotFound: routeMissing)
+        func failure(_ details: String, routeMissing: Bool = false,
+                     stockEmpty: Bool = false) -> EndpointFailure {
+            EndpointFailure(
+                detail: details, routeNotFound: routeMissing,
+                stockUnavailable: stockEmpty
+            )
         }
 
         // Leer la respuesta de error ANTES de rechazar un HTTP 404.
@@ -536,12 +557,20 @@ private enum VMWardrobeAPI {
         let successFalse = (root["success"] as? Bool) == false ||
             (root["success"] as? String)?.lowercased() == "false"
         let statusFailed = (root["status"] as? String)?.lowercased() == "error"
-        if successFalse || statusFailed {
-            throw failure("HTTP 200, success=false" +
-                          (errorInfo.isEmpty ? "" : "; " + errorInfo))
+        let errorCode = ((root["error"] as? String) ?? "").uppercased()
+        let message = ((root["message"] as? String) ?? "").lowercased()
+        let noStock = errorCode == "ACCOUNTS_EMPTY" ||
+            message.contains("no accounts are available")
+        if successFalse || statusFailed || noStock {
+            throw failure(
+                "HTTP 200, " + (noStock ? "sin stock (ACCOUNTS_EMPTY)" : "sin datos") +
+                (errorInfo.isEmpty ? "" : "; " + errorInfo),
+                stockEmpty: noStock
+            )
         }
         if let error = root["error"] as? String, !error.isEmpty {
-            throw failure("HTTP 200; " + (errorInfo.isEmpty ? "error=" + error : errorInfo))
+            throw failure("HTTP 200; " +
+                          (errorInfo.isEmpty ? "error=" + error : errorInfo))
         }
 
         let outer = (root["result"] as? [String: Any])
