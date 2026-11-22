@@ -1,42 +1,53 @@
-# Perfil y ropa por UID — proveedores principales (22/11/2026)
+# UID y ropa de Free Fire — API única de Render (22/11/2026)
 
-## Prioridad de consulta
+## Arquitectura
 
-Las consultas por UID ahora usan tres proveedores principales, con failover por respuesta vacía, error HTTP, JSON inválido o timeout:
+iPhone (3105 / 3106) → Render HTTPS /api/player → Games Kinbo GET /ff-info/get con x-api-key.
 
-1. **Paulafredo:** GET https://glob-info2.vercel.app/info?uid=UID — región automática (no usa parámetro regional). JSON: basicInfo.accountId y profileInfo.clothes.
-2. **PRINCE-LKTEAM:** GET https://freefireinfo-zy9l.onrender.com/api/v1/player-profile?uid=UID&server=REGION&need_gallery_info=false. JSON: basicinfo.accountid / profileinfo.clothes; también admite data anidada.
-3. **0xMe:** GET https://freefire-api-six.vercel.app/get_player_personal_show?server=region_en_minusculas&uid=UID&need_gallery_info=false. JSON del perfil, incluidos profileinfo/clothes cuando están presentes.
+La clave NUNCA se almacena en iOS ni en GitHub. Se configura en Render exclusivamente como variable de entorno GAMESKINBO_API_KEY. El paquete FastAPI entregado contiene main.py, requirements.txt y render.yaml.
 
-**Timeout:** cada consulta de perfil tiene 8 segundos. Las solicitudes se ejecutan en lotes de hasta seis simultáneas; si una entrega IDs de ropa verificables, se cancelan las restantes.
+Documentación oficial: https://api.gameskinbo.com/documentation
 
-**Regiones:** la región seleccionada en el menú se intenta primero. Se consideran SAC/LAT, BR, US, NA, IND, SG, BD, ID, EU, VN y otras compatibles. Los proveedores PRINCE y 0xMe documentan códigos como US, BR, IND, SG; SAC/NA se traducen al alias US, sin afirmar que la cuenta pertenezca a esa región. Se evita repetir la misma consulta duplicada.
+## Configurar ambas aplicaciones
 
-**Respaldo:** NFToken automático/manual, FreeFF y FreeFireAPIs quedan como alternativas posteriores. FWX y HostFreeFire no se consultan en el recorrido normal, porque devolvían HTTP 404 repetidamente.
+Editar SOLO la constante en la parte superior del archivo UI principal:
 
-## Extracción y validación
+    private let RENDER_BASE_URL = "https://TU-SERVICIO.onrender.com"
 
-El parser admite basicInfo/basicinfo/basic_info, profileInfo/profileinfo/profile_info, data/result, inventory.clothes, clothes, outfit, equipedItems/equippedItems, avatar y objetos por ranura. Los IDs de prendas deben ser numéricos con 5-15 dígitos y estar presentes en campos de vestuario; no se confunden equipedSkills, datos del gremio ni imágenes con prendas.
+- 3105/main: ThreeOneOSFive/DRTExternalUI.swift
+- 3106/feature/x-terminio-ui: ThreeOneOSSix/ContentView.swift
 
-Para Paulafredo, PRINCE y 0xMe se exige que la respuesta incluya un UID de cuenta explícito igual al solicitado. Si falta o es diferente, se descarta sin mostrar ropa de otra persona. NFToken conserva su manejo específico, documentado previamente. Los IDs reconocidos por el catálogo local se asignan a la ranura exacta por metadatos, **sin inferir categorías por el prefijo ni inventar geometría**.
+Pegar la URL base de Render, sin /api/player ni barra final. La constante se entrega VACÍA para evitar que la app envíe solicitudes a una dirección inexistente antes de configurar el servicio.
 
-En caso de error la UI muestra un mensaje corto, el selector de región, botón REINTENTAR y diagnóstico técnico expandible. Los datos guardados no se atribuyen a un UID distinto.
+La aplicación hace GET a RENDER_BASE_URL + /api/player?uid=UID&region=REGION, timeout 12 segundos. El UID se valida de 8 a 12 dígitos ASCII antes de la solicitud. Regiones: AUTO, LAT, SAC, BR, US, NA, IND, BD, SG, ID, TH, PK. El backend convierte LAT en SAC para Games Kinbo (su código documentado).
 
-## Visor 3D
+Respuesta del servidor:
+- success: boolean
+- uid: string
+- nickname: string
+- region: string
+- clothes: array de enteros
+- slots: head/mask/top/pants/shoes/backpack/facepaint/accessory, valor entero o null
+- error: string o null
 
-Sin cambios: Alok y la base comparten pivote fijo y giran 360° automáticamente sobre Y. allowsCameraControl=false e isUserInteractionEnabled=false impiden manipular cámara/base/personaje. No se restauran demos ni bloques geométricos. La obtención de IDs reales no incluye las mallas 3D originales del juego.
+No se infieren ranuras por prefijo numérico ni por orden del array. El renderizador solo aplica una prenda si existe un recurso 3D compatible y autorizado; si no hay malla conserva el Alok original. SCNView continúa con allowsCameraControl=false, isUserInteractionEnabled=false y giro 360 sobre Y junto al pedestal. Se eliminaron los bloques demo, la cuadrícula inferior y las consultas a proveedores gratuitos.
 
-## Comprobación
+La pantalla secundaria de UID de 3105 consulta el mismo backend y no simula una imagen de ropa que Games Kinbo no entrega. Los nombres del catálogo se leen del JSON empaquetado en la IPA; no se descargan desde un CDN externo.
 
-1. Compilar `3105` desde `main` y `3106` desde `feature/x-terminio-ui` en Codemagic.
-2. Ejecutar el preflight de `scripts/validate_outfit_catalog.py` (ya incluido en codemagic.yaml) y comprobar la salida de xcodebuild.
-3. En la IPA consultar el UID `2033719139`: primero REGIÓN AUTO, después BR / US / IND si la fuente no entrega datos. Abrir VER DETALLES DE LOS SERVICIOS para ver errores HTTP sin listas largas.
-4. Si todos los proveedores fallan, la app mostrará el problema sin inventar IDs. La disponibilidad externa no está garantizada.
+## Desplegar en Render
 
-**Estado:** cambios subidos a GitHub y verificaciones estáticas. No se ha ejecutado aquí un build macOS/Xcode ni se ha confirmado una respuesta HTTP válida para este UID.
+1. Crear un nuevo repositorio para el backend y subir los tres archivos de la carpeta del paquete a su raíz.
+2. En Render elegir Blueprint o Web Service Python, leyendo render.yaml.
+3. Agregar GAMESKINBO_API_KEY en las variables de entorno seguras.
+4. Probar GET https://TU-SERVICIO.onrender.com/health (debe devolver {"status":"ok"}).
+5. Probar GET https://TU-SERVICIO.onrender.com/api/player?uid=2033719139&region=BR o region=AUTO.
+6. Copiar la URL base real en RENDER_BASE_URL de las dos aplicaciones y volver a compilar.
 
-## Documentación de proveedores
+El backend NORMALIZA las prendas cuando Games Kinbo proporciona los IDs; no inventa datos. Una cuenta podría devolver el perfil sin lista de ropa. En AUTO se pueden lanzar varias consultas; Games Kinbo limita el número de solicitudes por plan. Usar una región explícita reduce consumo. /api/player será accesible públicamente si no se implementan restricciones adicionales, por lo que antes de producción conviene añadir autenticación y limitación de peticiones del propio backend.
 
-- https://github.com/paulafredo/free-fire-info-api
-- https://github.com/PRINCE-LKTEAM/Free-Fire-API
-- https://github.com/0xMe/FreeFire-Api
+## Verificación
+
+3105: python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
+3106: python3 scripts/validate_outfit_catalog.py ThreeOneOSSix
+
+El preflight está conectado al workflow Codemagic, seguido de xcodebuild. Las comprobaciones estáticas y las pruebas simuladas de FastAPI no sustituyen una compilación real de Xcode, un despliegue Render ni una prueba con la clave real. No se ha consumido la API key del usuario desde esta sesión.
