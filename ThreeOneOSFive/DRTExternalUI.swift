@@ -380,7 +380,10 @@ private enum VMWardrobeAPI {
         guard returnedUID == uid else { return nil }
 
         let options: [Any?] = [
-            inventory["clothes"], profile["clothes"], result["clothes"]
+            inventory["clothes"], profile["clothes"], result["clothes"],
+            // Algunos proveedores incluyen backpack/equipment como
+            // campos separados y no dentro del array clothes.
+            inventory, profile, result["equipment"], result["slots"]
         ]
         var clothes: [String] = []
         var slotIDs: [String: String] = [:]
