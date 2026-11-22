@@ -1290,7 +1290,41 @@ private enum VMAlokRiggedLoader {
             character.addChildNode(node)
         }
 
-        let (minimum, maximum) = character.boundingBox
+        // El nodo contenedor carece de geometría propia. Calcular la caja
+        // global de las mallas descendientes (incluidas las skinned), no
+        // character.boundingBox, que puede estar vacía en un GLB con rig.
+        var minimum = SCNVector3(
+            Float.greatestFiniteMagnitude,
+            Float.greatestFiniteMagnitude,
+            Float.greatestFiniteMagnitude
+        )
+        var maximum = SCNVector3(
+            -Float.greatestFiniteMagnitude,
+            -Float.greatestFiniteMagnitude,
+            -Float.greatestFiniteMagnitude
+        )
+        var foundGeometry = false
+        character.enumerateChildNodes { node, _ in
+            guard node.geometry != nil else { return }
+            let (lo, hi) = node.boundingBox
+            for x in [lo.x, hi.x] {
+                for y in [lo.y, hi.y] {
+                    for z in [lo.z, hi.z] {
+                        let point = node.convertPosition(SCNVector3(x, y, z), to: character)
+                        guard point.x.isFinite, point.y.isFinite,
+                              point.z.isFinite else { continue }
+                        minimum.x = min(minimum.x, point.x)
+                        minimum.y = min(minimum.y, point.y)
+                        minimum.z = min(minimum.z, point.z)
+                        maximum.x = max(maximum.x, point.x)
+                        maximum.y = max(maximum.y, point.y)
+                        maximum.z = max(maximum.z, point.z)
+                        foundGeometry = true
+                    }
+                }
+            }
+        }
+        guard foundGeometry else { return }
         let width = maximum.x - minimum.x
         let height = maximum.y - minimum.y
         let depth = maximum.z - minimum.z
