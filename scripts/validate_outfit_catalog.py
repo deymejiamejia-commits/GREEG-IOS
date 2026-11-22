@@ -121,6 +121,38 @@ def main():
     require('(result["basicinfo"] as? [String: Any])' in screen
             and '(result["profileinfo"] as? [String: Any])' in screen,
             "Falta parseo del proveedor de JSON en minúsculas")
+    # 2026-11: tres fuentes principales de perfil y ropa equipados.
+    require('urlString = "https://glob-info2.vercel.app/info"' in screen,
+            "Falta Paulafredo /info por UID")
+    require('urlString = "https://freefireinfo-zy9l.onrender.com/api/v1/player-profile"' in screen,
+            "Falta PRINCE-LKTEAM por UID y server")
+    require('urlString = "https://freefire-api-six.vercel.app/get_player_personal_show"' in screen,
+            "Falta 0xMe get_player_personal_show")
+    require('URLQueryItem(name: "server", value: region.lowercased())' in screen,
+            "0xMe requiere server en minúsculas")
+    require('request.timeoutInterval = 8' in screen,
+            "Los tres proveedores principales requieren timeout de 8 s")
+    require('let info = (result["basicInfo"]' in screen
+            and '(result["basicinfo"] as? [String: Any])' in screen
+            and '(result["profileInfo"] as? [String: Any])' in screen
+            and '(result["profileinfo"] as? [String: Any])' in screen,
+            "Los perfiles JSON camelCase/minúsculas deben ser compatibles")
+    require('VMVerifiedOutfitSlots.slot(for: id)' in screen
+            and 'enum VMVerifiedOutfitSlots' in swift,
+            "Falta mapa de IDs reales hacia ranuras verificadas")
+    load_begin = screen.index('static func load(uid: String, preferredRegion:')
+    load_end = screen.index('private static func extractIDs(', load_begin)
+    load_section = screen[load_begin:load_end]
+    require('(.paulafredo, "AUTO")' in load_section
+            and 'candidates.append((.publicProfile, server))' in load_section
+            and 'candidates.append((.zeroXMe, server))' in load_section,
+            "Los tres proveedores principales no tienen prioridad")
+    require('candidates.append((.secondary, region))' not in load_section
+            and 'candidates.append((.alternate, region))' not in load_section,
+            "No repetir rutas FWX/HostFreeFire que daban HTTP 404")
+    require('VMStylizedGarmentFactory' not in swift
+            and '.repeatForever(spin)' in screen,
+            "El visor Alok debe seguir girando sin prendas inventadas")
     require("VMOutfit3DSystem.swift in Sources" in project,
             "VMOutfit3DSystem.swift no se compila")
     require("AlokModel in Resources" in project,
