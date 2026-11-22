@@ -119,9 +119,12 @@ private enum VMWardrobeAPI {
         // Algunos proveedores publican el inventario como una lista; otros
         // lo devuelven en profileInfo.clothes.ids junto a las URLs del atuendo.
         let clothesObject = profile?["clothes"] as? [String: Any]
-        let rawClothes = (inventory?["clothes"] as? [Any])
-            ?? (profile?["clothes"] as? [Any])
-            ?? (clothesObject?["ids"] as? [Any]) ?? []
+        let clothingLists: [[Any]] = [
+            inventory?["clothes"] as? [Any] ?? [],
+            profile?["clothes"] as? [Any] ?? [],
+            clothesObject?["ids"] as? [Any] ?? []
+        ]
+        let rawClothes = clothingLists.first(where: { !$0.isEmpty }) ?? []
         let clothes = rawClothes
             .map { String(describing: $0) }
             .filter { !$0.isEmpty && $0.allSatisfy({ $0.isNumber }) }
@@ -150,7 +153,10 @@ private enum VMWardrobeAPI {
         }
 
         var image: UIImage?
-        for raw in Array(Set(candidateURLs)).sorted().prefix(9) {
+        var attemptedLinks = Set<String>()
+        for raw in candidateURLs {
+            guard attemptedLinks.insert(raw).inserted else { continue }
+            if attemptedLinks.count > 9 { break }
             guard let imageURL = URL(string: raw),
                   imageURL.scheme?.lowercased() == "https",
                   let host = imageURL.host?.lowercased(),
