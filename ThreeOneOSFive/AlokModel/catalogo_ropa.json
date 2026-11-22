@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "notes": "IDs de ejemplo SOLO en docs/UID_OUTFIT_3D.md. Sustituir items por IDs reales y recursos propios compatibles con Alok. Fallback sin recurso conserva apariencia base.",
+  "items": {},
+  "defaults": {
+    "head": {
+      "slot": "head",
+      "name": "Alok base (head)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null
+    },
+    "mask": {
+      "slot": "mask",
+      "name": "Alok base (mask)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null
+    },
+    "top": {
+      "slot": "top",
+      "name": "Alok base (top)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null
+    },
+    "pants": {
+      "slot": "pants",
+      "name": "Alok base (pants)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null
+    },
+    "shoes": {
+      "slot": "shoes",
+      "name": "Alok base (shoes)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null
+    },
+    "facepaint": {
+      "slot": "facepaint",
+      "name": "Alok base (facepaint)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null
+    },
+    "accessory": {
+      "slot": "accessory",
+      "name": "Alok base (accessory)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null
+    },
+    "backpack": {
+      "slot": "backpack",
+      "name": "Alok base (backpack)",
+      "scene": null,
+      "node": null,
+      "baseNode": null,
+      "texture": null,
+      "material": null
+    }
+  }
+}
