@@ -629,261 +629,6 @@ private final class VMWardrobeLocalCatalog: ObservableObject {
 }
 
 
-// MARK: - Tarjetas de ítems exactos (ícono 2D original, no ropa 3D inventada)
-
-private enum VMExactWardrobeSlotResolver {
-    static func slot(for itemType: String) -> VMClothingSlot? {
-        let type = itemType.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        switch type {
-        case "bag skins", "bag skin", "backpack", "backpack skins", "mochila":
-            return .backpack
-        case "facepaint", "face paint", "makeup", "face painting":
-            return .facepaint
-        case "bottom", "pants", "trousers", "bottoms":
-            return .pants
-        case "shoe", "shoes", "footwear":
-            return .shoes
-        case "head", "hair", "headwear", "hat":
-            return .head
-        case "mask", "face mask":
-            return .mask
-        case "top", "shirt", "torso", "jacket":
-            return .top
-        case "accessory", "accessories":
-            return .accessory
-        default:
-            return VMClothingSlot.parse(type)
-        }
-    }
-
-    static func resolve(_ snapshot: VMWardrobeSnapshot?,
-                        entries: [String: VMWardrobeCatalogEntry])
-        -> [VMClothingSlot: String] {
-        guard let snapshot else { return [:] }
-        var resolved: [VMClothingSlot: String] = [:]
-        let ids = snapshot.clothes
-
-        // El tipo real del catálogo tiene prioridad. El prefijo 211 puede
-        // ser HEAD o MASK: nunca decidirlo por el último dígito en la cuadrícula.
-        for id in ids {
-            let slot = entries[id].flatMap { Self.slot(for: $0.type) }
-                ?? VMExactOutfitCatalog.info(for: id)?.slot
-            if let slot, resolved[slot] == nil {
-                resolved[slot] = id
-            }
-        }
-
-        // Algunos proveedores sí devuelven ranuras etiquetadas. Confiar en
-        // ellas solo para IDs cuya categoría no contradiga al catálogo.
-        for (key, id) in (snapshot.slotIDs ?? [:]).sorted(by: { $0.key < $1.key }) {
-            guard let proposed = VMClothingSlot.parse(key),
-                  resolved[proposed] == nil,
-                  ids.isEmpty || ids.contains(id) else { continue }
-            let verified = entries[id].flatMap { Self.slot(for: $0.type) }
-                ?? VMExactOutfitCatalog.info(for: id)?.slot
-            if verified == nil || verified == proposed {
-                resolved[proposed] = id
-            }
-        }
-        return resolved
-    }
-}
-
-private struct VMWardrobeCachedIcon: View {
-    let id: String?
-    let enabled: Bool
-    @State private var image: UIImage?
-    @State private var isLoading = false
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.white.opacity(0.07))
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(3)
-            } else if isLoading {
-                ProgressView().tint(.white)
-            } else {
-                Image(systemName: id == nil ? "minus" : "photo")
-                    .font(.system(size: 19, weight: .light))
-                    .foregroundStyle(.white.opacity(0.48))
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 49)
-        .clipped()
-        // También recargar cuando el índice termina de identificar un ID.
-        .task(id: (id ?? "") + (enabled ? ":known" : ":unknown")) {
-            await load()
-        }
-    }
-
-    @MainActor private func load() async {
-        image = nil
-        isLoading = false
-        guard enabled, let id else { return }
-        isLoading = true
-        let fetched = await VMExactOutfitIconStore.shared.image(for: id)
-        guard !Task.isCancelled else { return }
-        image = fetched
-        isLoading = false
-    }
-}
-
-private struct VMWardrobeExactSlotCard: View {
-    let slot: VMClothingSlot
-    let itemID: String?
-    let entries: [String: VMWardrobeCatalogEntry]
-
-    private var indexedItem: VMWardrobeCatalogEntry? {
-        guard let itemID else { return nil }
-        return entries[itemID]
-    }
-
-    private var bundledItem: VMExactItemInfo? {
-        guard let itemID else { return nil }
-        return VMExactOutfitCatalog.info(for: itemID)
-    }
-
-    private var displayName: String {
-        if let name = indexedItem?.name { return name }
-        if let name = bundledItem?.name { return name }
-        return itemID == nil ? "SIN EQUIPAR" : "SIN IDENTIFICAR"
-    }
-
-    private var hasMetadata: Bool {
-        indexedItem != nil || bundledItem != nil
-    }
-
-    private var slotTitle: some View {
-        Text(slot.rawValue.uppercased())
-            .font(.system(size: 9, weight: .heavy, design: .rounded))
-            .foregroundStyle(VMStoreTheme.gold)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-    }
-
-    private var itemTitle: some View {
-        Text(displayName)
-            .font(.system(size: 8.5, weight: .medium))
-            .foregroundStyle(.white)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .frame(height: 24, alignment: .top)
-    }
-
-    private var itemIdentifier: some View {
-        Text(itemID ?? "—")
-            .font(.system(size: 8, weight: .medium, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.65))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 10)
-            .fill(Color.white.opacity(0.045))
-    }
-
-    private var cardOutline: some View {
-        RoundedRectangle(cornerRadius: 10)
-            .stroke(VMStoreTheme.purple.opacity(0.35), lineWidth: 0.8)
-    }
-
-    private var voiceOverLabel: String {
-        let readableID = itemID ?? "vacío"
-        return "\(slot.rawValue.uppercased()): \(displayName), ID \(readableID)"
-    }
-
-    var body: some View {
-        VStack(alignment: .center, spacing: 3) {
-            slotTitle
-            VMWardrobeCachedIcon(id: itemID, enabled: hasMetadata)
-            itemTitle
-            itemIdentifier
-        }
-        .padding(5)
-        .frame(maxWidth: .infinity)
-        .background(cardBackground)
-        .overlay(cardOutline)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(voiceOverLabel)
-    }
-}
-
-private struct VMWardrobeExactSlotGrid: View {
-    let snapshot: VMWardrobeSnapshot?
-    let entries: [String: VMWardrobeCatalogEntry]
-
-    private let columns: [GridItem] = Array(
-        repeating: GridItem(.flexible(minimum: 0), spacing: 6), count: 4)
-
-    private var matched: [VMClothingSlot: String] {
-        VMExactWardrobeSlotResolver.resolve(snapshot, entries: entries)
-    }
-
-    private var header: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "square.grid.4x2.fill")
-                .foregroundStyle(VMStoreTheme.gold)
-            Text("ROPA EQUIPADA · ÍCONOS ORIGINALES")
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var slotCards: some View {
-        let resolved: [VMClothingSlot: String] = matched
-        return LazyVGrid(columns: columns, spacing: 6) {
-            ForEach(VMClothingSlot.allCases, id: \.rawValue) { slot in
-                VMWardrobeExactSlotCard(
-                    slot: slot,
-                    itemID: resolved[slot],
-                    entries: entries
-                )
-            }
-        }
-    }
-
-    private var unmatchedIDs: [String] {
-        let selected = Set(matched.values)
-        let allIDs = snapshot?.clothes ?? []
-        return allIDs.filter { !selected.contains($0) }
-    }
-
-    @ViewBuilder private var unidentifiedItems: some View {
-        let ids = unmatchedIDs
-        if !ids.isEmpty {
-            Text("IDs sin ranura verificada: " +
-                 ids.prefix(8).joined(separator: ", "))
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(.white.opacity(0.65))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var footer: some View {
-        Text("Íconos del catálogo comunitario; Alok 3D es una representación estilizada.")
-            .font(.system(size: 8.5))
-            .foregroundStyle(.white.opacity(0.55))
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            header
-            slotCards
-            unidentifiedItems
-            footer
-        }
-        .accessibilityIdentifier("vmstore.wardrobe.exact-slot-grid")
-    }
-}
-
 private struct VMWardrobePanel: View {
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
     @StateObject private var localCatalog = VMWardrobeLocalCatalog()
@@ -896,7 +641,6 @@ private struct VMWardrobePanel: View {
     @State private var usingCachedImage = false
     @State private var statusMessage: String?
     @State private var show3D = false
-    @State private var demoSet = 0
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
@@ -975,48 +719,6 @@ private struct VMWardrobePanel: View {
             .opacity(validUID && !loading ? 1 : 0.55)
             .accessibilityIdentifier("vmstore.uid.submit")
 
-            // Vista previa de geometría REAL de SceneKit sin depender de API.
-            // Los IDs son públicos/verificados, pero el UID es ficticio;
-            // los meshes son originales y NO equivalen a las prendas Garena.
-            Button {
-                guard !loading else { return }
-                uidFocused = false
-                let demoUID = "123456789"
-                let sets: [[String]] = [
-                    ["211044041", "211047043", "203047031",
-                     "204047026", "205047025", "904041001"],
-                    ["211000538", "211000926", "203001360",
-                     "204000100", "205035014", "904037009"]
-                ]
-                let ids = sets[demoSet % sets.count]
-                demoSet += 1
-                let keys = ["head", "mask", "top", "pants", "shoes", "backpack"]
-                let slots = Dictionary(uniqueKeysWithValues: zip(keys, ids))
-                snapshot = VMWardrobeSnapshot(
-                    uid: demoUID, nickname: "DEMO - Alok 3D",
-                    region: "LOCAL", clothes: ids,
-                    slotIDs: slots, fetchedAt: Date())
-                outfit = nil
-                uid = demoUID
-                statusMessage = "DEMO LOCAL: geometría 3D original, NO son las mallas exactas de Free Fire. Vuelve a tocar para cambiar de atuendo."
-                Task { await localCatalog.resolveMissing(ids: ids) }
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "cube.transparent.fill")
-                    Text("PROBAR ROPA 3D · DEMO")
-                }
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundColor(VMStoreTheme.gold)
-                .frame(maxWidth: .infinity)
-                .frame(height: 30)
-                .overlay(RoundedRectangle(cornerRadius: 8)
-                    .stroke(VMStoreTheme.gold.opacity(0.55), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .disabled(loading)
-            .accessibilityIdentifier("vmstore.uid.3d-demo")
-
-
             if let statusMessage, !statusMessage.isEmpty {
                 Text(statusMessage)
                     .font(.system(size: 11, weight: .medium))
@@ -1046,10 +748,6 @@ private struct VMWardrobePanel: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
                 .accessibilityLabel("Modelo tridimensional de Alok")
-            VMWardrobeExactSlotGrid(
-                snapshot: snapshot?.uid == uid ? snapshot : nil,
-                entries: localCatalog.entries)
-                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 12)
         .background(Color.clear)
@@ -1062,7 +760,7 @@ private struct VMWardrobePanel: View {
             // Al volver de Free Fire, solicitar ropa actualizada sin
             // retraso de 60 s. Una consulta en curso no se duplica.
             guard phase == .active, validUID, !loading,
-                  snapshot?.region != "LOCAL" else { return }
+                  snapshot?.uid == uid else { return }
             Task { await refresh(force: true) }
         }
     }
@@ -1106,7 +804,7 @@ private struct VMWardrobePanel: View {
             if result.clothes.isEmpty {
                 statusMessage = "Cuenta encontrada, pero el servidor no entregó los IDs de sus prendas equipadas."
             } else {
-                statusMessage = "Cuenta encontrada: \(result.clothes.count) IDs de ropa. Se muestra una representación 3D estilizada, no las mallas exactas del juego."
+                statusMessage = "Cuenta \(result.nickname) · \(result.region): \(result.clothes.count) IDs de prendas equipadas verificados. El visor conserva el Alok original; los IDs no contienen mallas 3D."
             }
         } catch {
             guard uid == query else { return }
@@ -2028,7 +1726,9 @@ private struct VMAlokModelView: UIViewRepresentable {
         let view = SCNView(frame: .zero)
         view.backgroundColor = .clear
         view.isOpaque = false
-        view.allowsCameraControl = true
+        view.allowsCameraControl = false
+        // El SCNView es solo visual: sin arrastre, paneo ni gestos de cámara.
+        view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling2X
         view.preferredFramesPerSecond = 30
@@ -2040,6 +1740,7 @@ private struct VMAlokModelView: UIViewRepresentable {
         // rotates the avatar a full 360 degrees without orbiting the camera.
         let turntable = SCNNode()
         turntable.name = Self.turntableName
+        turntable.position = SCNVector3Zero // fijo: solo gira sobre Y
         scene.rootNode.addChildNode(turntable)
 
         let platformBase = SCNCylinder(radius: 1.48, height: 0.19)
