@@ -235,9 +235,9 @@ private enum VMWardrobeAPI {
         }
 
         var failures: [String] = []
-        for offset in stride(from: 0, to: checks.count, by: 3) {
+        for offset in stride(from: 0, to: checks.count, by: 6) {
             try Task.checkCancellation()
-            let batch = Array(checks[offset..<min(offset + 3, checks.count)])
+            let batch = Array(checks[offset..<min(offset + 6, checks.count)])
             let outcome = await withTaskGroup(
                 of: (Response?, String).self,
                 returning: (Response?, [String]).self
