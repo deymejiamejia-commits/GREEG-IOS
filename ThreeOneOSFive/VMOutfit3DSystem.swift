@@ -826,8 +826,8 @@ private enum VMModularTextiles {
     static func image(id: String, slot: VMClothingSlot,
                       layer: Int) -> UIImage? {
         let atlasFile = atlasName(for: slot)
-        let key = (atlasFile + "/" + slot.rawValue + "/" + id
-                   + "/" + String(layer)) as NSString
+        let keyText = "\(atlasFile)/\(slot.rawValue)/\(id)/\(layer)"
+        let key = keyText as NSString
         if let cached = imageCache.object(forKey: key) { return cached }
         guard let atlas = loadAtlas(atlasFile),
               let cgImage = atlas.cgImage else { return nil }
@@ -848,7 +848,8 @@ private enum VMModularTextiles {
             width: fraction.width * CGFloat(cgImage.width),
             height: fraction.height * CGFloat(cgImage.height)).integral
         let bounds = CGRect(x: 0, y: 0,
-                            width: cgImage.width, height: cgImage.height)
+                            width: CGFloat(cgImage.width),
+                            height: CGFloat(cgImage.height))
         guard let clipped = cgImage.cropping(to: pixels.intersection(bounds))
         else { return nil }
         let result = UIImage(cgImage: clipped, scale: 1, orientation: .up)
