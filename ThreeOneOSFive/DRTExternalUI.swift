@@ -1206,21 +1206,21 @@ struct DRTExternalRootView: View {
         Group {
             if restoring {
                 ZStack {
-                    Neon.ink.ignoresSafeArea()
+                    Color.black.ignoresSafeArea()
                     ProgressView("Verificando acceso…").tint(Neon.red)
                 }
             } else if let authorizedKey {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 18) {
+                        DRTSelectionWorkflow()
                         VMWardrobePanel()
                             .padding(.horizontal, 16)
-                        DRTSelectionWorkflow()
                     }
                     .frame(maxWidth: 680)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                 }
-                .background(Color(red: 0.040, green: 0.025, blue: 0.075).ignoresSafeArea())
+                .background(Color.black.ignoresSafeArea())
             } else {
                 DRTExternalLogin(onAccepted: { key in
                     guard AccessKeyStore.save(key) else { return false }
