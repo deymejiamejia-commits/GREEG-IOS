@@ -161,13 +161,21 @@ private enum VMWardrobeAPI {
         }
 
         let region = preferredRegion?.uppercased() ?? "SAC"
+        // Fall back across regional gateways. UID is always verified when the
+        // response supplies accountId, so a different profile is never used.
         var requests: [(Provider, String)] = [
             (.primary, region),
+            (.alternate, region.lowercased()),
+            (.secondary, region.lowercased()),
+            (.primary, "SAC"),
+            (.alternate, "sac"),
+            (.secondary, "sac"),
+            (.primary, "BR"),
             (.alternate, "br"),
             (.secondary, "br"),
-            (.primary, "SAC"),
-            (.primary, "BR"),
             (.primary, "NA"),
+            (.alternate, "na"),
+            (.secondary, "na"),
             (.alternate, "sg"),
             (.secondary, "sg"),
             (.alternate, "ind")
@@ -177,7 +185,8 @@ private enum VMWardrobeAPI {
             attempted.insert(String(describing: $0.0) + ":" + $0.1).inserted
         }
 
-        var firstValid: VMWardrobeSnapshot?
+        var firstWithClothes: VMWardrobeSnapshot?
+        var firstWithoutClothes: VMWardrobeSnapshot?
         for (provider, candidateRegion) in requests {
             try Task.checkCancellation()
             guard let response = try? await fetch(uid: uid,
@@ -186,10 +195,17 @@ private enum VMWardrobeAPI {
                                                   forceRefresh: forceRefresh) else {
                 continue
             }
-            if firstValid == nil { firstValid = response.snapshot }
 
-            // La imagen del atuendo corresponde a los IDs devueltos por
-            // esta misma respuesta, nunca a otra cuenta ni a otro perfil.
+            // A successful profile without clothing IDs is NOT a failure to
+            // find the UID. Try the other sources and explain the distinction.
+            guard !response.snapshot.clothes.isEmpty else {
+                if firstWithoutClothes == nil {
+                    firstWithoutClothes = response.snapshot
+                }
+                continue
+            }
+            if firstWithClothes == nil { firstWithClothes = response.snapshot }
+
             if let image = await downloadOutfit(from: response.outfitURLs) {
                 return VMWardrobeResult(snapshot: response.snapshot, image: image)
             }
@@ -198,11 +214,54 @@ private enum VMWardrobeAPI {
             }
         }
 
-        if let firstValid {
-            return VMWardrobeResult(snapshot: firstValid,
-                                    image: VMWardrobeCache.image(for: firstValid))
+        if let result = firstWithClothes ?? firstWithoutClothes {
+            return VMWardrobeResult(snapshot: result,
+                                    image: VMWardrobeCache.image(for: result))
         }
-        throw URLError(.resourceUnavailable)
+        throw URLError(.cannotFindHost)
+    }
+
+    // API gateways return different clothing shapes:
+    // inventory.clothes: [203...], profileInfo.clothes: [203...], or
+    // profileInfo.clothes: { ids: [203...], images: [...] }.
+    private static func extractIDs(_ value: Any?) -> [String] {
+        let array: [Any]
+        if let list = value as? [Any] {
+            array = list
+        } else if let object = value as? [String: Any] {
+            array = (object["ids"] as? [Any])
+                ?? (object["items"] as? [Any])
+                ?? (object["equipped"] as? [Any])
+                ?? (object["clothes"] as? [Any])
+                ?? []
+        } else {
+            return []
+        }
+
+        var seen = Set<String>()
+        return array.compactMap { item in
+            let raw: Any
+            if let object = item as? [String: Any] {
+                guard let found = object["itemId"] ?? object["item_id"]
+                      ?? object["id"] else { return nil }
+                raw = found
+            } else {
+                raw = item
+            }
+
+            let id: String
+            if let string = raw as? String {
+                id = string.trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if let number = raw as? NSNumber {
+                id = number.stringValue
+            } else {
+                return nil
+            }
+            guard (5...15).contains(id.count),
+                  id.allSatisfy({ $0.isNumber }),
+                  seen.insert(id).inserted else { return nil }
+            return id
+        }
     }
 
     private static func fetch(uid: String, region: String,
@@ -234,36 +293,54 @@ private enum VMWardrobeAPI {
         ]
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 9
+        request.timeoutInterval = 8
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse,
-              http.statusCode == 200,
-              data.count < 3_000_000,
+              http.statusCode == 200, data.count < 3_000_000,
               let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              root["success"] as? Bool != false,
-              root["error"] == nil else { return nil }
+              root["success"] as? Bool != false else { return nil }
 
-        let result = root["result"] as? [String: Any] ?? root
+        // Some sources send error:null on successful responses.
+        if let error = root["error"] as? String, !error.isEmpty { return nil }
+
+        let envelope = (root["result"] as? [String: Any])
+            ?? (root["data"] as? [String: Any])
+            ?? (root["response"] as? [String: Any])
+            ?? root
+        let result = envelope["result"] as? [String: Any] ?? envelope
         let info = result["basicInfo"] as? [String: Any] ?? [:]
         let profile = result["profileInfo"] as? [String: Any] ?? [:]
         let inventory = result["inventory"] as? [String: Any] ?? [:]
         let clothingObject = profile["clothes"] as? [String: Any] ?? [:]
 
-        // Los proveedores usan esquemas distintos; un objeto 'clothes'
-        // puede llevar una lista 'ids' o ser ya una lista numérica.
-        let lists: [[Any]] = [
-            inventory["clothes"] as? [Any] ?? [],
-            profile["clothes"] as? [Any] ?? [],
-            clothingObject["ids"] as? [Any] ?? []
-        ]
-        let IDs = (lists.first(where: { !$0.isEmpty }) ?? [])
-            .map { String(describing: $0).trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && $0.allSatisfy({ $0.isNumber }) }
-        guard !IDs.isEmpty else { return nil }
+        let returnedID = info["accountId"] ?? info["account_id"]
+        if let returnedID {
+            let returned = (returnedID as? String)
+                ?? (returnedID as? NSNumber)?.stringValue
+                ?? ""
+            guard returned == uid else { return nil }
+        }
 
-        if let returnedUID = info["accountId"].map({ String(describing: $0) }),
-           returnedUID != uid { return nil }
+        // Try every documented clothing path; don't assume the first array
+        // exists just because the player profile itself was returned.
+        let candidateLists: [Any?] = [
+            inventory["clothes"], profile["clothes"],
+            clothingObject["ids"], result["clothes"],
+            (result["data"] as? [String: Any])?["clothes"]
+        ]
+        var IDs: [String] = []
+        for candidate in candidateLists {
+            let parsed = extractIDs(candidate)
+            if !parsed.isEmpty {
+                IDs = parsed
+                break
+            }
+        }
+
+        // A profile with no clothes can only be considered a valid account
+        // when its own account ID matches the requested UID.
+        guard !IDs.isEmpty || returnedID != nil else { return nil }
 
         var links: [URL] = []
         func addLink(_ value: Any?) {
@@ -657,15 +734,17 @@ private struct VMWardrobePanel: View {
             usingCachedIDs = false
             usingCachedImage = response.image == nil && currentImage != nil
             show3D = false
-            statusMessage = currentImage == nil
-                ? "Se verificaron los IDs. El proveedor no pudo generar el conjunto visual."
-                : "Vestimenta consultada para este UID."
+            if result.clothes.isEmpty {
+                statusMessage = "Cuenta encontrada, pero el servidor no entregó los IDs de sus prendas equipadas."
+            } else {
+                statusMessage = "Cuenta encontrada: \(result.clothes.count) prendas identificadas. El visor 3D necesita modelos compatibles para mostrarlas puestas."
+            }
         } catch {
             guard uid == query else { return }
             restoreCache(for: query)
             statusMessage = snapshot != nil
-                ? "Consulta no disponible. Mostrando la última vestimenta guardada."
-                : "No hay datos de vestimenta disponibles. Introduce otro UID o inténtalo más tarde."
+                ? "No se pudo actualizar. Conservamos los últimos datos guardados."
+                : "No fue posible consultar la cuenta. Revisa el UID y vuelve a intentar: el servicio o la región pueden no estar disponibles."
             show3D = false
         }
     }
