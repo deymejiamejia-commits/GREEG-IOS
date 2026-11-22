@@ -301,7 +301,7 @@ enum DRTBundledPatchService {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
-            (.sky, "Textura")
+            (.sky, "Cielos Mod")
         ]
         var restored = 0
         var failures: [String] = []
@@ -588,7 +588,7 @@ extension DRTBundledPatchService {
 }
 
 
-// MARK: - Selección guiada estilo PATCHES (Holograma → Aim → Textura)
+// MARK: - Selección guiada (Visor 3D → Hologramas → AIM → Cielos Mod)
 // Las tarjetas cambian una selección pendiente; ningún parche se aplica
 // hasta pulsar el botón APLICAR. Cada grupo tiene un destino independiente.
 private enum DRTPatchUX {
@@ -610,7 +610,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .incomplete:
-            return "Elige un holograma, un aim, una textura y el modo de antena."
+            return "Elige un holograma, un AIM, un Cielo Mod y el modo de antena."
         case .unsupportedAntenna:
             return "Esta opción no tiene un paquete CON ANTENA. Selecciona Neck, Body o Drag, o cambia a SIN ANTENA."
         case .unexpectedState:
@@ -646,7 +646,7 @@ private enum DRTCombinedPatchCoordinator {
             switch slot.group {
             case .hologram: label = "Holograma"
             case .avatar: label = "AIM"
-            case .sky: label = "Textura"
+            case .sky: label = "Cielos Mod"
             }
             if !slot.hasBundledAsset {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
@@ -693,7 +693,7 @@ private enum DRTCombinedPatchCoordinator {
                     }
                 } catch {
                     failedRestorations.append(selected.group == .avatar
-                        ? "Aim" : (selected.group == .hologram ? "Holograma" : "Textura"))
+                        ? "AIM" : (selected.group == .hologram ? "Holograma" : "Cielos Mod"))
                 }
             }
             if !failedRestorations.isEmpty {
@@ -1175,7 +1175,7 @@ struct DRTSelectionWorkflow: View {
         case .chest, .chestAntenna: return "BODY"
         case .drag, .dragAntenna: return "DRAG"
         case .magic: return "BALAS MÁGICAS"
-        case .mia: return "CIELO MOD MIA"
+        case .mia: return "CIELO MOD MIA KHALIFA"
         case .scarface: return "CIELO MOD SCARFACE"
         case .cartas: return "CIELO MOD CARTAS"
         default: return slot.rawValue
@@ -1219,7 +1219,7 @@ struct DRTSelectionWorkflow: View {
                     withAntenna = nil
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     feedback = count == 0
-                        ? "No había hologramas, aims ni texturas activas."
+                        ? "No había hologramas, AIM ni Cielos Mod activos."
                         : "Desactivación completada. Se restauraron los archivos originales de \(count) grupo(s)."
                 case .failure(let error):
                     // Conservar las tarjetas para permitir un reintento; no
