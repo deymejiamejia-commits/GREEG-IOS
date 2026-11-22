@@ -70,10 +70,31 @@ def main():
             and "PROBAR ROPA 3D" not in screen
             and "VMWardrobeExactSlotGrid" not in screen,
             "Persisten componentes demo o cuadrícula")
-    require("LookupError.unavailable(failures)" in screen
-            and 'HTTP 200 sin IDs de ropa' in screen
+    require("LookupError.unavailable(diagnostics)" in screen
+            and "HTTP 200 sin IDs equipados" in screen
             and 'result["equipedItems"]' in screen,
             "Falta diagnóstico o normalización de proveedores")
+    # Contratos públicos actualizados y no reutilización de rutas 404 muertas.
+    require('urlString = "https://freefireapis.lat/GetPlayer"' in screen,
+            "Falta la ruta FreeFireAPIs")
+    require('URLQueryItem(name: "formatar", value: "false")' in screen
+            and 'URLQueryItem(name: "forceRefresh",' in screen,
+            "Parámetros FreeFireAPIs incorrectos")
+    require('urlString = "https://freefireinfo-zy9l.onrender.com/api/v1/player-profile"' in screen,
+            "Falta fallback de perfil público documentado")
+    require('URLQueryItem(name: "server", value: server)' in screen,
+            "Fallback debe usar server en lugar de region")
+    require('regionValue = provider == .alternateSAC ? "sac" : "latam"' in screen,
+            "No se prueban ambos alias de LATAM en FWX")
+    require("private actor RouteHealth" in screen
+            and "routeHealth.markDead" in screen
+            and "errorCode == \"not found\"" in screen,
+            "Falta manejo de 404 de ruta versus player_not_found")
+    require('let errorInfo = errorDetails(parsed)' in screen,
+            "Se pierden error/message/solution de la API")
+    require('(result["basicinfo"] as? [String: Any])' in screen
+            and '(result["profileinfo"] as? [String: Any])' in screen,
+            "Falta parseo del proveedor de JSON en minúsculas")
     require("VMOutfit3DSystem.swift in Sources" in project,
             "VMOutfit3DSystem.swift no se compila")
     require("AlokModel in Resources" in project,
