@@ -22,7 +22,7 @@ def main() -> None:
     dest = Path(sys.argv[1])
     dest.mkdir(parents=True, exist_ok=True)
     for file in dest.iterdir():
-        if file.is_file():
+        if file.is_file() and file.name != "catalogo_ropa.json":
             file.unlink()
     req = urllib.request.Request(PINNED_URL,
                                  headers={"User-Agent": "VMStoreModelBuilder/1.0"})
