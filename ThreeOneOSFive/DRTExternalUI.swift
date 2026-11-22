@@ -255,7 +255,7 @@ private enum VMWardrobeAPI {
                     snapshot: response.snapshot,
                     image: VMWardrobeCache.image(for: response.snapshot))
             }
-            if firstEmpty == nil { firstEmpty = found.1 }
+            if firstEmpty == nil { firstEmpty = found.1?.snapshot }
         }
 
         if let firstEmpty {
