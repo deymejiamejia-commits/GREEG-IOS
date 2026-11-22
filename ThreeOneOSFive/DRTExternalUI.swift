@@ -721,8 +721,8 @@ private struct VMExternalArtworkCrop: View {
     }
 }
 
-/// Usa píxeles del arte original: ningún logo ni botón se redibuja.
-/// Solo la zona de escritura es un control nativo, para permitir introducir la key.
+/// Login real: logo y botón dorados originales, campo editable independiente.
+/// Sin texto superpuesto ni recortes desplazados al abrir el teclado.
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
     let busy: Bool
@@ -730,80 +730,93 @@ private struct VMExternalExactLoginView: View {
     let onEnter: () -> Void
     @FocusState private var keyFocused: Bool
 
-    private let logoRect = CGRect(x: 0.07, y: 0, width: 0.86, height: 0.59)
-    private let fieldRect = CGRect(x: 0.115, y: 0.55, width: 0.77, height: 0.21)
+    private let logoRect = CGRect(x: 0.07, y: 0, width: 0.86, height: 0.55)
     private let buttonRect = CGRect(x: 0.20, y: 0.751, width: 0.60, height: 0.182)
 
     var body: some View {
         GeometryReader { geo in
-            let logoWidth = min(geo.size.width * 1.10, 640.0)
-            let fieldWidth = min(geo.size.width * 1.03, 565.0)
-            let buttonWidth = min(geo.size.width * 0.98, 525.0)
-            let logoHeight = logoWidth * logoRect.height / (logoRect.width * 2)
-            let fieldHeight = fieldWidth * fieldRect.height / (fieldRect.width * 2)
-            let buttonHeight = buttonWidth * buttonRect.height / (buttonRect.width * 2)
+            let contentWidth = min(max(geo.size.width - 28, 240), 480.0)
+            let logoWidth = contentWidth
+            let logoHeight = logoWidth * logoRect.height / (logoRect.width * 2.0)
+            let buttonWidth = min(contentWidth * 0.93, 420.0)
+            let buttonHeight = buttonWidth * buttonRect.height / (buttonRect.width * 2.0)
 
             ZStack {
+                Color.black.ignoresSafeArea()
+
                 Image("VMExternalLoginArtwork")
                     .resizable()
                     .scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .blur(radius: 38)
-                    .overlay(Color.black.opacity(0.38))
                     .clipped()
+                    .overlay(Color.black.opacity(0.78))
                     .ignoresSafeArea()
+                    .accessibilityHidden(true)
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: max(10, geo.size.height * 0.014)) {
-                        Color.clear.frame(height: max(14, geo.size.height * 0.085))
-
+                    VStack(spacing: 18) {
                         VMExternalArtworkCrop(rect: logoRect)
                             .frame(width: logoWidth, height: logoHeight)
+                            .accessibilityHidden(true)
 
-                        Color.clear.frame(height: max(55, geo.size.height * 0.275))
+                        Color.clear.frame(height: max(25, min(105, geo.size.height * 0.13)))
 
-                        ZStack {
-                            VMExternalArtworkCrop(rect: fieldRect)
-                                .frame(width: fieldWidth, height: fieldHeight)
+                        HStack(spacing: 13) {
+                            Image(systemName: "key.fill")
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundStyle(Color(red: 1, green: 0.81, blue: 0.22))
 
-                            GeometryReader { field in
-                                HStack(spacing: 0) {
-                                    Color.clear.frame(width: field.size.width * 0.29)
-                                    TextField(
-                                        "",
-                                        text: $key,
-                                        prompt: Text("INGRESA TU KEY")
-                                            .foregroundColor(Color(red: 1, green: 0.82, blue: 0.36))
-                                    )
-                                    .font(.system(size: min(18, max(12, field.size.width * 0.045)),
-                                                  weight: .black, design: .rounded))
-                                    .italic()
-                                    .textInputAutocapitalization(.characters)
-                                    .autocorrectionDisabled()
-                                    .keyboardType(.asciiCapable)
-                                    .textContentType(.password)
-                                    .submitLabel(.go)
-                                    .foregroundStyle(Color(red: 1, green: 0.88, blue: 0.48))
-                                    .tint(.yellow)
-                                    .focused($keyFocused)
-                                    .onSubmit {
-                                        keyFocused = false
-                                        onEnter()
-                                    }
-                                    .padding(.horizontal, 6)
-                                    .frame(width: field.size.width * 0.57,
-                                           height: field.size.height * 0.56)
-                                    .background(
-                                        Color(red: 0.13, green: 0.005, blue: 0.16).opacity(0.98),
-                                        in: RoundedRectangle(cornerRadius: 4)
-                                    )
-                                    .accessibilityLabel("INGRESA TU KEY")
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity,
-                                       alignment: .leading)
+                            TextField(
+                                "",
+                                text: $key,
+                                prompt: Text("INGRESA TU KEY")
+                                    .foregroundColor(Color(red: 1, green: 0.82, blue: 0.42))
+                            )
+                            .font(.system(size: 17, weight: .bold, design: .rounded))
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .keyboardType(.asciiCapable)
+                            .submitLabel(.go)
+                            .foregroundStyle(.white)
+                            .tint(.yellow)
+                            .focused($keyFocused)
+                            .onSubmit {
+                                guard !busy else { return }
+                                keyFocused = false
+                                onEnter()
                             }
+                            .accessibilityLabel("INGRESA TU KEY")
                         }
-                        .frame(width: fieldWidth, height: fieldHeight)
+                        .padding(.horizontal, 19)
+                        .frame(height: 64)
+                        .background(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.23, green: 0.02, blue: 0.29),
+                                    Color(red: 0.07, green: 0.01, blue: 0.10)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 14)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [
+                                            Color(red: 1, green: 0.86, blue: 0.32),
+                                            Color(red: 0.98, green: 0.56, blue: 0.07),
+                                            .purple
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 2.2
+                                )
+                        }
+                        .shadow(color: .purple.opacity(0.65), radius: 16)
+                        .frame(width: contentWidth)
 
                         Button {
                             keyFocused = false
@@ -814,7 +827,7 @@ private struct VMExternalExactLoginView: View {
                                 .overlay {
                                     if busy {
                                         ZStack {
-                                            Color.black.opacity(0.55)
+                                            Color.black.opacity(0.62)
                                             ProgressView().tint(.yellow)
                                         }
                                     }
@@ -823,27 +836,27 @@ private struct VMExternalExactLoginView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .opacity(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.68 : 1)
                         .accessibilityLabel(busy ? "VERIFICANDO KEY" : "ENTRAR")
 
                         if let errorMessage, !errorMessage.isEmpty {
                             Text(errorMessage)
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 10)
-                                .frame(maxWidth: min(fieldWidth, geo.size.width - 24))
-                                .background(.black.opacity(0.84),
+                                .padding(13)
+                                .frame(maxWidth: contentWidth)
+                                .background(.black.opacity(0.85),
                                             in: RoundedRectangle(cornerRadius: 12))
                                 .overlay(RoundedRectangle(cornerRadius: 12)
-                                    .stroke(Color.purple, lineWidth: 1))
-                                .accessibilityAddTraits(.updatesFrequently)
+                                    .stroke(.purple, lineWidth: 1))
                         }
 
-                        Color.clear.frame(height: max(16, geo.size.height * 0.10))
+                        Color.clear.frame(height: max(25, geo.size.height * 0.08))
                     }
+                    .padding(.top, max(22, geo.size.height * 0.13))
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: geo.size.height, alignment: .top)
+                    .frame(minHeight: geo.size.height, alignment: .center)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
