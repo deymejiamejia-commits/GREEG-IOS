@@ -63,22 +63,30 @@ def main() -> None:
     check("VMVerifiedOutfitSlots.slot(for: id)" in screen
           and "enum VMVerifiedOutfitSlots" in swift,
           "Falta mapa exacto de IDs a ranuras")
-    # Un ID de ropa ahora cambia los materiales de la malla Alok existente.
-    # La solución no genera geometría ficticia y restaura el aspecto anterior
-    # cuando el UID o los slots cambian.
-    check("VMAlokMaterialVariants.apply(" in swift
-          and "private enum VMAlokMaterialVariants" in swift
-          and "var appliedSlots = Set<VMClothingSlot>()" in swift,
-          "Falta la integración de variantes visuales por UID")
-    check("material.multiply.contents = color" in swift
-          and "material.emission.contents = color" in swift
-          and "VMClothingSlot.allCases.compactMap" in swift,
-          "El color del Alok no depende de los IDs/slots recibidos")
-    check("coordinator.originalGeometries[node] = original" in swift
-          and "for (node, original) in coordinator.originalGeometries" in swift,
-          "El visor no restaura las superficies originales al cambiar UID")
-    check("Alok aplica variantes de color" in screen,
-          "La interfaz debe distinguir materiales visuales de prendas originales")
+    # Cada ID equipado crea mallas distintas y texturas UV en seis ranuras.
+    # Se sustituyen los nodos anteriores en una única transacción SceneKit.
+    for slot in ("head", "mask", "top", "pants", "shoes", "facepaint"):
+        check(f"case .{slot}:" in swift,
+              "Falta la geometría para ranura: " + slot)
+    check("private static let garmentSlots: [VMClothingSlot]" in swift
+          and "VMModularWardrobeFactory.garment(slot: slot, id: id)" in swift
+          and 'replacement.name = "vm-modular-equipped"' in swift
+          and 'modular.addChildNode(replacement)' in swift,
+          "No se reemplazan simultáneamente las seis piezas por UID")
+    check("SCNGeometrySource(textureCoordinates: uvs)" in swift
+          and "SCNGeometryElement(indices: faces, primitiveType: .triangles)" in swift
+          and "VMModularTextiles.image(" in swift
+          and "UIGraphicsImageRenderer(" in swift,
+          "Faltan mallas UV o tejidos procedurales por ID")
+    check("VMAlokMaterialVariants" not in swift
+          and "material.multiply.contents" not in swift
+          and "material.emission.contents = color" not in swift,
+          "Permanecen los tintes de color planos")
+    check("vm-alok-base" in swift and ".isHidden = true" in swift,
+          "El OBJ original debe permanecer intacto y oculto tras las prendas")
+    check("Personaje 3D modular:" in screen
+          and "no son prendas originales de Free Fire" in screen,
+          "La interfaz debe diferenciar mallas artísticas de ropa oficial")
     check("view.allowsCameraControl = false" in screen
           and "view.isUserInteractionEnabled = false" in screen,
           "No se bloquearon los gestos del visor Alok")
@@ -88,7 +96,7 @@ def main() -> None:
     check("VMStylizedGarmentFactory" not in swift
           and "DEMO LOCAL" not in screen
           and "PROBAR ROPA 3D" not in screen,
-          "Hay restos del modo demo o de geometría falsa")
+          "Hay restos de la interfaz demo anterior")
     check('vmstore.uid.submit' in screen
           and 'vmstore.uid.region-and-retry' in screen,
           "Faltan CONSULTAR ID o el selector de región")
@@ -131,7 +139,7 @@ def main() -> None:
         )
         check(parse.returncode == 0, "Swift parse falló:\n" + parse.stderr[-6000:])
     print(f"OK {target}: Render único, UID 8-12, timeout 12s, "
-          f"{len(items)} ítems locales, Alok 360 bloqueado y variantes por UID")
+          f"{len(items)} ítems locales, giro 360 bloqueado y mallas UV por ID")
 
 
 if __name__ == "__main__":
