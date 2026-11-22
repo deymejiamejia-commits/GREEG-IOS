@@ -219,6 +219,9 @@ private enum VMWardrobeAPI {
             }
         }
 
+        // Bound total attempts to avoid 1-2 minute waits on failed APIs.
+        // Automatic region discovery is always first when it is available.
+        candidates = Array(candidates.prefix(18))
         var firstEmpty: VMWardrobeSnapshot?
         for start in stride(from: 0, to: candidates.count, by: 4) {
             try Task.checkCancellation()
@@ -325,7 +328,7 @@ private enum VMWardrobeAPI {
         parts.queryItems = items
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 7
+        request.timeoutInterval = 6
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
@@ -627,6 +630,7 @@ private struct VMWardrobePanel: View {
                         if uid != clean { uid = clean }
                         if snapshot?.uid != clean {
                             restoreCache(for: clean)
+                            statusMessage = nil
                         }
                     }
                 if loading { ProgressView().tint(VMStoreTheme.gold) }
@@ -677,6 +681,23 @@ private struct VMWardrobePanel: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
             }
+            if let profile = snapshot, profile.uid == uid,
+               !profile.clothes.isEmpty {
+                VStack(spacing: 5) {
+                    Text("\(profile.nickname) · \(profile.region)")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(VMStoreTheme.gold)
+                    Text(profile.clothes.prefix(8).map { id in
+                        localCatalog.entries[id]?.name ?? "ID " + id
+                    }.joined(separator: " · "))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.87))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("Prendas equipadas identificadas para este UID")
+            }
             VMAlokModelView(uid: uid, clothingIDs: snapshot?.clothes ?? [])
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
@@ -705,6 +726,13 @@ private struct VMWardrobePanel: View {
             guard uid == query else { return }
 
             let result = response.snapshot
+            if result.clothes.isEmpty,
+               let saved = VMWardrobeCache.load(uid: query),
+               !saved.clothes.isEmpty {
+                snapshot = saved
+                statusMessage = "El servicio respondió sin IDs de ropa. Se conservan los últimos datos verificados de esta cuenta."
+                return
+            }
             let currentImage = response.image ?? VMWardrobeCache.image(for: result)
             snapshot = result
             // Resolver faltantes en segundo plano: no bloquear el formulario.
@@ -725,9 +753,11 @@ private struct VMWardrobePanel: View {
         } catch {
             guard uid == query else { return }
             restoreCache(for: query)
+            let message = (error as? VMWardrobeAPI.LookupError)?.errorDescription
+                ?? "No se pudo conectar con el servidor de perfiles."
             statusMessage = snapshot != nil
-                ? "No se pudo actualizar. Conservamos los últimos datos guardados."
-                : "No fue posible consultar la cuenta. Revisa el UID y vuelve a intentar: el servicio o la región pueden no estar disponibles."
+                ? "Consulta fallida. Conservamos los datos anteriores. " + message
+                : message
             show3D = false
         }
     }
