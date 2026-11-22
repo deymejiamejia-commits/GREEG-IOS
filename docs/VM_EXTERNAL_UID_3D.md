@@ -1,55 +1,53 @@
-# VM EXTERNAL · Atuendo automático por UID
+# VM EXTERNAL · Visor estable y datos de ropa por UID
 
-## Funcionamiento
+## Diseño actual
 
-La pantalla presenta el **visor → Hologramas → AIM → Cielos Mod**.
+La pantalla se organiza así:
 
-Cuando se introduce un UID válido, VM EXTERNAL consulta el proveedor
-`https://freefireapis.lat/GetPlayer` con `images=true`. Lee los IDs de
-vestimenta entregados por `inventory.clothes`,
-`profileInfo.clothes` o `profileInfo.clothes.ids`, según el formato
-de la respuesta.
+1. **Visor de personaje 3D y UID**
+2. **Hologramas**
+3. **AIM**
+4. **Cielos Mod**
 
-La primera vista muestra el **atuendo completo del personaje** si la API
-generó `clothesCard` o una URL de la imagen del outfit. Esta imagen del
-conjunto ya incorpora, cuando el proveedor dispone de los recursos, las
-prendas equipadas por el jugador según sus IDs, como camiseta, pantalón,
-calzado y accesorios.
+El visor siempre conserva el personaje base en SceneKit; se puede girar
+aunque el proveedor externo no responda. Introducir un UID válido hace
+que la app consulte únicamente los identificadores de las prendas
+(`images=false`). Lee listas numéricas desde `inventory.clothes`,
+`profileInfo.clothes` y `profileInfo.clothes.ids`.
 
-El usuario **no tiene que elegir fotos, pasar IDs de prendas individuales
-ni proporcionar mallas 3D**. Basta con introducir el UID. Los iconos de
-cada ítem también se muestran debajo como referencia.
+La última consulta válida se guarda localmente por UID. Cuando el proveedor
+no responde, el visor permanece visible y la interfaz indica que los datos
+son guardados, no actuales. El botón permite consultar de nuevo y la vista
+se actualiza al volver a primer plano.
 
-Cuando la API devuelve IDs sin la imagen completa, la app informa que
-el proveedor no ha podido generar el render. **No coloca iconos de ropa
-sobre el avatar base ni simula que este lleva prendas que no se ven**.
-Se conserva el modelo 3D original y giratorio en el selector opcional
-`MODELO BASE 3D`. Ese modelo es independiente del render 2D del outfit.
+## Limitación fundamental
 
-El botón `ACTUALIZAR ROPA` solicita un refresh del perfil y la imagen
-actual. La app vuelve a consultar al abrirse después de cierto tiempo.
+**Los IDs identifican prendas, pero no incluyen su aspecto visual.**
 
-## Límite técnico
+Este código **no viste todavía al modelo 3D con camisas, pantalones,
+zapatos u otros cosméticos exactos**, porque no hay un catálogo de
+recursos visuales del juego asociado a cada ID ni mallas adaptadas
+al modelo. El visor muestra el modelo original y, por separado,
+la lista de IDs de prendas de la cuenta.
 
-Los IDs son identificadores, no geometría, imágenes ni texturas de ropa.
-Para visualizar las prendas **sin recursos 3D locales** se utiliza
-`clothesCard`, que el proveedor genera a partir de los IDs y de su
-catálogo de recursos. Si el proveedor no genera la tarjeta de vestimenta
-o deja de funcionar, no existe información visual suficiente para
-reproducir la ropa exacta únicamente a partir de los números.
+Para representar fielmente las prendas hará falta un catálogo autorizado
+`ID -> recurso visual` (modelo/textura/material compatible) o
+un servicio que produzca una representación de la apariencia.
+Ninguno puede inferirse de los números solos.
 
-La API es pública/no oficial y su disponibilidad y cobertura pueden cambiar.
-No se modifica la ropa de una cuenta de Free Fire: únicamente se muestra su
-apariencia consultada en el visor de VM EXTERNAL.
+No es posible garantizar disponibilidad permanente de la API ni
+compatibilidad automática con futuros ítems. El enfoque ID-first
+evita que fallen descargas de imágenes; mantener el último resultado
+y el visor base evita que una falla de red deje la pantalla vacía.
 
-## Verificación necesaria
+## Pruebas pendientes
 
-Comprobar en un iPhone real con un UID propio:
-1. Resultado de `inventory.clothes` y/o `profileInfo.clothes.ids`.
-2. Render `clothesCard` correcto.
-3. Cambiar la ropa dentro del juego, pulsar `ACTUALIZAR ROPA` y comprobar
-   que la imagen refleja el cambio.
-4. Confirmar que el selector `MODELO BASE 3D` sigue girando normalmente.
+- Compilar una IPA de ambas ramas para iOS y ejecutar en iPhone.
+- Introducir UID válido, confirmar los IDs mostrados y guardados.
+- Desconectar la red y confirmar que no se cierra el visor.
+- Volver a conectar, actualizar y comprobar que marca datos recientes.
+- No afirmar que un modelo lleva la ropa visualmente hasta completar
+  el catálogo de recursos asociados a IDs.
 
-Estos pasos requieren una compilación iOS exitosa; guardarlos en GitHub
-no equivale a una prueba realizada.
+El flujo de parches y los servidores de licencias son independientes
+y no se modifican en esta tarea.
