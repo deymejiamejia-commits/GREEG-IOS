@@ -255,32 +255,6 @@ private enum VMWardrobeAPI {
         "PK", "RU", "SAC", "SG", "TH", "TW", "US", "VN"
     ]
 
-    private static func regionFrom(_ endpoint: String, uid: String) async -> String? {
-        guard var components = URLComponents(string: endpoint) else { return nil }
-        components.queryItems = [URLQueryItem(name: "id", value: uid)]
-        guard let url = components.url else { return nil }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.timeoutInterval = 3.5
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse, http.statusCode == 200,
-              data.count < 100_000,
-              let json = try? JSONSerialization.jsonObject(with: data),
-              let root = json as? [String: Any] else { return nil }
-
-        // /api/region may return account_uid; do not accept another player.
-        if let returnedUID = root["account_uid"] ?? root["uid"] {
-            let identity = (returnedUID as? String)
-                ?? (returnedUID as? NSNumber)?.stringValue ?? ""
-            guard identity == uid else { return nil }
-        }
-        let region = ((root["player_region"] as? String)
-                    ?? (root["region"] as? String)
-                    ?? (root["server"] as? String) ?? "").uppercased()
-        let normalized = (region == "LAT" || region == "LATAM") ? "SAC" : region
-        return regions.contains(normalized) ? normalized : nil
-    }
-
     static func load(uid: String, preferredRegion: String?,
                      forceRefresh: Bool) async throws -> VMWardrobeResult {
         guard (5...15).contains(uid.count), uid.allSatisfy({ $0.isNumber }) else {
@@ -625,11 +599,13 @@ private enum VMWardrobeAPI {
         let result = (outer["result"] as? [String: Any]) ?? outer
         let info = (result["basicInfo"] as? [String: Any])
             ?? (result["basicinfo"] as? [String: Any])
+            ?? (result["basic_info"] as? [String: Any])
             ?? (result["accountBasicInfo"] as? [String: Any])
             ?? (result["AccountInfo"] as? [String: Any]) ?? [:]
         let inventory = result["inventory"] as? [String: Any] ?? [:]
         let profile = (result["profileInfo"] as? [String: Any])
             ?? (result["profileinfo"] as? [String: Any])
+            ?? (result["profile_info"] as? [String: Any])
             ?? (result["AccountProfileInfo"] as? [String: Any]) ?? [:]
 
         // A valid accountId is mandatory. It prevents displaying the
