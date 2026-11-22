@@ -154,7 +154,8 @@ private enum VMWardrobeAPI {
 
         var routeKey: String {
             switch self {
-            case .nftAuto, .nftRegion: return "nftoken.profile"
+            case .nftAuto: return "nftoken.player-info"
+            case .nftRegion: return "nftoken.get"
             case .freeFF: return "freeff.account"
             case .primary: return "freefireapis.GetPlayer"
             case .publicProfile: return "freefireinfo.player-profile"
