@@ -610,11 +610,11 @@ private enum DRTCombinedSelectionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .incomplete:
-            return "Elige un holograma, un AIM, un Cielo Mod y el modo de antena."
+            return "Elige un holograma y un AIM."
         case .unsupportedAntenna:
             return "Esta opción no tiene un paquete CON ANTENA. Selecciona Neck, Body o Drag, o cambia a SIN ANTENA."
         case .unexpectedState:
-            return "No se pudo confirmar la activación de una de las tres opciones."
+            return "No se pudo confirmar la activación de una de las opciones."
         case .restorationFailed(let message):
             return "Una opción falló y no se pudo restaurar completamente el estado anterior: " + message
         case .deactivationFailed(let message):
@@ -626,15 +626,12 @@ private enum DRTCombinedSelectionError: LocalizedError {
     }
 }
 
-/// Orquesta los tres grupos existentes: hologram, avatar y sky.
-/// 'Textura' es una etiqueta visual para el grupo 'sky' heredado;
-/// no cambia los contenidos de esos paquetes ni inventa rutas nuevas.
+/// Aplica únicamente hologram y avatar. Cielos Mod fue retirado del menú.
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
-        guard slots.count == 3,
+        guard slots.count == 2,
               slots[0].group == .hologram,
-              slots[1].group == .avatar,
-              slots[2].group == .sky else {
+              slots[1].group == .avatar else {
             throw DRTCombinedSelectionError.incomplete
         }
 
@@ -706,38 +703,15 @@ private enum DRTCombinedPatchCoordinator {
 }
 
 /// Componente compartido entre 3105 y 3106. No muestra URLs ni datos de APIs.
+/// Interfaz minimalista: las opciones se muestran directamente sobre negro.
+/// La sección de Cielos Mod y todos los fondos/fotografías se eliminaron.
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
-    @State private var texture: DRTBundledPatchSlot?
-    @State private var withAntenna: Bool?
+    @State private var withAntenna = false
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
-    @AppStorage("vmstore.background.selection") private var backgroundSelection = "auto"
-    @State private var automaticBackgroundIndex = 1
-
-    // Solo existen tres fondos en el catálogo: oso, runas y dos personajes.
-    private var currentBackground: Int {
-        backgroundSelection == "auto" ? automaticBackgroundIndex
-            : min(3, max(1, Int(backgroundSelection) ?? 1))
-    }
-
-    private func backgroundName(for index: Int) -> String {
-        switch index {
-        case 2: return "XterminioHologramRunes"
-        case 3: return "XterminioSkyTwoMen"
-        default: return "XterminioPanelBear"
-        }
-    }
-
-    private func backgroundTitle(for index: Int) -> String {
-        switch index {
-        case 2: return "HOLOGRAMAS"
-        case 3: return "CIELOS"
-        default: return "PERSONAJE"
-        }
-    }
 
     private let holograms: [DRTBundledPatchSlot] = [
         .morado, .celeste, .cuadros, .neblusa, .tocino, .pablo
@@ -745,18 +719,15 @@ struct DRTSelectionWorkflow: View {
     private let aims: [DRTBundledPatchSlot] = [
         .head, .neck, .chest, .drag, .magic
     ]
-    private let textures: [DRTBundledPatchSlot] = [
-        .mia, .scarface, .cartas
-    ]
 
-    private var eligibleAntenna: Bool {
+    private var antennaAllowed: Bool {
         guard let aim else { return false }
         return aim == .neck || aim == .chest || aim == .drag
     }
 
     private var chosenAim: DRTBundledPatchSlot? {
-        guard let aim, let withAntenna else { return nil }
-        if !withAntenna { return aim }
+        guard let aim else { return nil }
+        guard withAntenna else { return aim }
         switch aim {
         case .neck: return .neckAntenna
         case .chest: return .chestAntenna
@@ -765,193 +736,61 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    private var complete: Bool {
-        hologram != nil && chosenAim != nil && texture != nil && withAntenna != nil
-    }
-
-    private var selectionText: String {
-        let holo = hologram.map(title(for:)) ?? "Sin elegir"
-        let selectedAim = aim.map(title(for:)) ?? "Sin elegir"
-        let selectedTexture = texture.map(title(for:)) ?? "Sin elegir"
-        let mode = withAntenna.map { $0 ? "Con antena" : "Sin antena" } ?? "Sin elegir"
-        return "HOLO: " + holo + "\nAIM: " + selectedAim
-            + " · " + mode + "\nCIELO MOD: " + selectedTexture
+    private var ready: Bool {
+        hologram != nil && chosenAim != nil
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            header
-
-
-            selectionSection(
-                index: "01", title: "HOLOGRAMAS", subtitle: "Selecciona un holograma",
-                icon: "sparkles", slots: holograms, selected: hologram, enabled: !busy
-            ) { value in
-                hologram = value
+            section("HOLOGRAMAS", slots: holograms, selected: hologram) { slot in
+                hologram = slot
                 success = false
             }
-
-            selectionSection(
-                index: "02", title: "AIM", subtitle: "Selecciona tu aim",
-                icon: "scope", slots: aims, selected: aim,
-                enabled: hologram != nil && !busy
-            ) { value in
-                aim = value
-                withAntenna = nil
+            section("AIM", slots: aims, selected: aim) { slot in
+                aim = slot
+                if !antennaAllowed { withAntenna = false }
                 success = false
             }
-
-            if aim != nil {
-                modeSection
-                    .opacity(busy ? 0.6 : 1)
+            if antennaAllowed {
+                Toggle("CON ANTENA", isOn: $withAntenna)
+                    .tint(.purple)
+                    .foregroundStyle(.white)
+                    .font(.system(size: 13, weight: .bold))
             }
-
-            selectionSection(
-                index: "03", title: "CIELOS MOD",
-                subtitle: "Selecciona un cielo mod",
-                icon: "square.3.layers.3d",
-                slots: textures, selected: texture,
-                enabled: hologram != nil && chosenAim != nil && !busy
-            ) { value in
-                texture = value
-                success = false
-            }
-
-            summary
-            Button(action: applySelection) {
-                HStack(spacing: 12) {
-                    if busy {
-                        ProgressView().tint(.white)
-                    } else {
-                        Image(systemName: "bolt.shield.fill")
-                            .font(.title3)
+            HStack(spacing: 12) {
+                Button {
+                    applySelection()
+                } label: {
+                    HStack {
+                        if busy { ProgressView().tint(.white) }
+                        Text(success ? "APLICADO" : "APLICAR")
                     }
-                    Text(busy ? "APLICANDO..." : (success ? "VOLVER A APLICAR" : "APLICAR"))
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
-                        .tracking(1.2)
-                    Spacer()
-                    Image(systemName: "arrow.right")
+                    .font(.system(size: 14, weight: .heavy))
+                    .frame(maxWidth: .infinity, minHeight: 47)
+                    .foregroundStyle(ready ? .white : .gray)
+                    .overlay(RoundedRectangle(cornerRadius: 11)
+                        .stroke(ready ? Color.purple : .gray.opacity(0.5), lineWidth: 1.3))
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 20)
-                .frame(height: 60)
-                .background(
-                    LinearGradient(
-                        colors: [DRTPatchUX.violet, Color(red: 0.36, green: 0.14, blue: 0.76)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    ),
-                    in: RoundedRectangle(cornerRadius: 16)
-                )
-                .shadow(color: DRTPatchUX.violet.opacity(complete ? 0.4 : 0.05), radius: 14)
-                .opacity(complete && !busy ? 1 : 0.43)
-            }
-            .disabled(!complete || busy)
-            .accessibilityIdentifier("drt.apply.selection")
+                .disabled(!ready || busy)
+                .accessibilityIdentifier("drt.apply.selection")
 
-            Button(action: deactivateSelection) {
-                HStack(spacing: 12) {
-                    if busy {
-                        ProgressView().tint(DRTPatchUX.cyan)
-                    } else {
-                        Image(systemName: "power")
-                            .font(.title3.weight(.bold))
-                    }
-                    Text("DESACTIVAR TODO")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                        .tracking(1.1)
-                    Spacer()
-                    Image(systemName: "arrow.uturn.backward")
+                Button {
+                    deactivateSelection()
+                } label: {
+                    Text("DESACTIVAR")
+                        .font(.system(size: 13, weight: .heavy))
+                        .frame(maxWidth: .infinity, minHeight: 47)
+                        .foregroundStyle(.red)
+                        .overlay(RoundedRectangle(cornerRadius: 11)
+                            .stroke(Color.red.opacity(0.75), lineWidth: 1.3))
                 }
-                .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.50))
-                .padding(.horizontal, 20)
-                .frame(height: 57)
-                .background(DRTPatchUX.card, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(Color(red: 0.95, green: 0.26, blue: 0.40), lineWidth: 1.5)
-                )
+                .disabled(busy)
+                .accessibilityIdentifier("drt.deactivate.all")
             }
-            .disabled(busy)
-            .opacity(busy ? 0.45 : 1.0)
-            .accessibilityIdentifier("drt.deactivate.all")
-
-            // Previsualizaciones reales: antes se referenciaban imágenes
-            // VMStoreFondo1...7 que no existen en Assets.xcassets.
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("FONDOS DISPONIBLES")
-                        .font(.system(size: 12, weight: .heavy))
-                        .foregroundStyle(.white)
-                    Spacer()
-                    Button {
-                        backgroundSelection = "auto"
-                        automaticBackgroundIndex = 1
-                    } label: {
-                        Label("AUTO 10 S", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.yellow)
-                    }
-                    .buttonStyle(.plain)
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 11) {
-                        ForEach(1...3, id: \.self) { index in
-                            Button {
-                                backgroundSelection = String(index)
-                            } label: {
-                                VStack(spacing: 6) {
-                                    Image(backgroundName(for: index))
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 133, height: 90)
-                                        .background(.black)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    Text(backgroundTitle(for: index))
-                                        .font(.system(size: 10, weight: .heavy))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(1)
-                                }
-                                .frame(width: 139)
-                                .padding(6)
-                                .background(.black.opacity(0.78),
-                                            in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14)
-                                    .stroke(currentBackground == index
-                                            ? Color.yellow : Color.purple.opacity(0.6),
-                                            lineWidth: currentBackground == index ? 2.5 : 1))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            .accessibilityIdentifier("vmexternal.background.preview")
-
-            Text("Las tres opciones se preparan juntas. Si alguna falla, se intenta recuperar la selección anterior.")
-                .font(.system(size: 11))
-                .foregroundStyle(DRTPatchUX.muted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 20)
         }
-        .frame(maxWidth: 650)
-        .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
-        .padding(.top, 25)
-        .padding(.bottom, 22)
-        .background { VMStoreBackdrop(index: currentBackground) }
-        .task(id: backgroundSelection) {
-            guard backgroundSelection == "auto" else { return }
-            while !Task.isCancelled {
-                do { try await Task.sleep(nanoseconds: 10_000_000_000) }
-                catch { return }
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 0.65)) {
-                    automaticBackgroundIndex = (automaticBackgroundIndex % 3) + 1
-                }
-            }
-        }
-
+        .padding(.vertical, 12)
+        .background(Color.black)
         .alert("RESULTADO", isPresented: Binding(
             get: { feedback != nil },
             set: { if !$0 { feedback = nil } }
@@ -962,247 +801,89 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 10) {
-                Image(systemName: "hexagon.fill")
-                    .font(.system(size: 31, weight: .black))
-                    .foregroundStyle(DRTPatchUX.violet)
-                    .shadow(color: DRTPatchUX.violet.opacity(0.8), radius: 10)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("VM EXTERNAL")
-                        .font(.system(size: 27, weight: .black, design: .rounded))
-                        .tracking(2.1)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [Color(red: 1, green: 0.93, blue: 0.56),
-                                         Color(red: 0.95, green: 0.67, blue: 0.13),
-                                         Color(red: 0.57, green: 0.28, blue: 0.04)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .shadow(color: .orange.opacity(0.48), radius: 7)
-                    Text("PATCHES  ·  SELECCIÓN DE EFECTOS")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .tracking(1.5)
-                        .foregroundStyle(DRTPatchUX.muted)
-                }
-                Spacer()
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.title3)
-                    .foregroundStyle(.green)
-            }
-            .foregroundStyle(.white)
-
-            Text("HOLOGRAMAS · AIM · CIELOS MOD")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(DRTPatchUX.muted)
-        }
-    }
-
-    private func selectionSection(
-        index: String, title: String, subtitle: String, icon: String,
-        slots: [DRTBundledPatchSlot], selected: DRTBundledPatchSlot?,
-        enabled: Bool,
-        onSelect: @escaping (DRTBundledPatchSlot) -> Void
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 9) {
-                Image(systemName: icon)
-                    .foregroundStyle(DRTPatchUX.violet)
-                Text(title)
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .tracking(1.0)
-                    .foregroundStyle(.white)
-                Spacer()
-                Text("PASO " + index)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DRTPatchUX.muted)
-            }
-            Text(subtitle)
-                .font(.system(size: 11))
-                .foregroundStyle(DRTPatchUX.muted)
-
-            // Cada sección presenta su fotografía completa y sin recortes.
-            Image(index == "01" ? "XterminioHologramRunes"
-                  : (index == "02" ? "XterminioPanelBear" : "XterminioSkyTwoMen"))
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: .infinity)
-                .frame(height: 164)
-                .background(.black, in: RoundedRectangle(cornerRadius: 15))
-                .clipShape(RoundedRectangle(cornerRadius: 15))
-                .overlay(RoundedRectangle(cornerRadius: 15)
-                    .stroke(DRTPatchUX.violet.opacity(0.55), lineWidth: 1))
-                .accessibilityLabel("Imagen de fondo de " + title)
-
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 10)],
-                      spacing: 10) {
-                ForEach(slots, id: \.self) { slot in
-                    let active = selected == slot
+    private func section(_ title: String, slots: [DRTBundledPatchSlot],
+                         selected: DRTBundledPatchSlot?,
+                         onSelect: @escaping (DRTBundledPatchSlot) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(.white)
+            LazyVGrid(columns: [.init(.flexible(), spacing: 10),
+                                .init(.flexible(), spacing: 10)], spacing: 9) {
+                ForEach(slots, id: \.rawValue) { slot in
                     Button {
                         onSelect(slot)
                         UISelectionFeedbackGenerator().selectionChanged()
                     } label: {
-                        optionCard(slot: slot, selected: active)
+                        HStack(spacing: 7) {
+                            Image(systemName: selected == slot ? "checkmark.circle.fill" : "circle")
+                                .foregroundColor(selected == slot ? .purple : .gray)
+                            Text(titleFor(slot))
+                                .font(.system(size: 11, weight: .semibold))
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .foregroundStyle(.white)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 47)
+                        .padding(.horizontal, 8)
+                        .overlay(RoundedRectangle(cornerRadius: 9)
+                            .stroke(selected == slot ? .purple : .white.opacity(0.25),
+                                    lineWidth: selected == slot ? 1.8 : 0.7))
                     }
-                    .disabled(!enabled)
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("drt.option." + slot.rawValue)
-                    .accessibilityAddTraits(active ? .isSelected : [])
+                    .disabled(busy)
                 }
             }
-            .opacity(enabled ? 1 : 0.45)
         }
     }
 
-    private func optionCard(slot: DRTBundledPatchSlot, selected: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: symbol(for: slot))
-                    .font(.system(size: 21, weight: .bold))
-                    .foregroundStyle(tint(for: slot))
-                Spacer()
-                Image(systemName: selected ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(selected ? DRTPatchUX.violet : .gray)
-            }
-            Spacer(minLength: 0)
-            Text(title(for: slot))
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.leading)
-                .lineLimit(2)
-            Text(selected ? "SELECCIONADO" : (slot.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE"))
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(selected ? .green : DRTPatchUX.muted)
-        }
-        .padding(13)
-        .frame(maxWidth: .infinity, minHeight: 113, maxHeight: 113, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 17)
-                .fill(selected ? Color(red: 0.18, green: 0.10, blue: 0.29) : DRTPatchUX.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 17)
-                .stroke(selected ? DRTPatchUX.violet : DRTPatchUX.violet.opacity(0.24),
-                        lineWidth: selected ? 2 : 1)
-        )
-        .shadow(color: selected ? DRTPatchUX.violet.opacity(0.4) : .clear, radius: 10)
-    }
-
-    private var modeSection: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                Image(systemName: "antenna.radiowaves.left.and.right")
-                    .foregroundStyle(DRTPatchUX.violet)
-                Text("MODO DE ANTENA")
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            HStack(spacing: 10) {
-                modeButton(title: "SIN ANTENA", value: false, disabled: busy)
-                modeButton(title: "CON ANTENA", value: true,
-                           disabled: busy || !eligibleAntenna)
-            }
-            if !eligibleAntenna {
-                Text("CON ANTENA solo está disponible para NECK, BODY y DRAG.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(DRTPatchUX.muted)
-            }
-        }
-    }
-
-    private func modeButton(title: String, value: Bool, disabled: Bool) -> some View {
-        let selected = withAntenna == value
-        return Button {
-            withAntenna = value
-            success = false
-            UISelectionFeedbackGenerator().selectionChanged()
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(selected ? DRTPatchUX.violet : .gray)
-                Text(title)
-                    .font(.system(size: 11, weight: .bold))
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.white)
-            .padding(12)
-            .frame(maxWidth: .infinity)
-            .background(DRTPatchUX.card, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(selected ? DRTPatchUX.violet : DRTPatchUX.violet.opacity(0.20),
-                            lineWidth: selected ? 2 : 1)
-            )
-        }
-        .disabled(disabled)
-        .opacity(disabled ? 0.4 : 1)
-        .buttonStyle(.plain)
-    }
-
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("TU SELECCIÓN", systemImage: "checklist")
-                .font(.system(size: 12, weight: .heavy))
-                .foregroundStyle(.white)
-            Text(selectionText)
-                .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundStyle(DRTPatchUX.muted)
-                .lineSpacing(5)
-        }
-        .padding(15)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DRTPatchUX.card, in: RoundedRectangle(cornerRadius: 15))
-        .overlay(
-            RoundedRectangle(cornerRadius: 15)
-                .stroke(DRTPatchUX.violet.opacity(0.28), lineWidth: 1)
-        )
-    }
-
-    private func title(for slot: DRTBundledPatchSlot) -> String {
+    private func titleFor(_ slot: DRTBundledPatchSlot) -> String {
         switch slot {
-        case .morado: return "HOLOGRAMA MORADO"
-        case .celeste: return "HOLOGRAMA CELESTE"
-        case .cuadros: return "HOLOGRAMA CUADROS"
-        case .neblusa: return "HOLOGRAMA NEBLUSA"
-        case .tocino: return "HOLOGRAMA TOCINO"
-        case .pablo: return "HOLOGRAMA PABLO"
+        case .morado: return "MORADO"
+        case .celeste: return "CELESTE"
+        case .cuadros: return "CUADROS"
+        case .neblusa: return "NEBLUSA"
+        case .tocino: return "TOCINO"
+        case .pablo: return "PABLO"
         case .head: return "HEAD"
-        case .neck, .neckAntenna: return "NECK"
-        case .chest, .chestAntenna: return "BODY"
-        case .drag, .dragAntenna: return "DRAG"
+        case .neck: return "NECK"
+        case .chest: return "BODY"
+        case .drag: return "DRAG"
         case .magic: return "BALAS MÁGICAS"
-        case .mia: return "CIELO MOD MIA KHALIFA"
-        case .scarface: return "CIELO MOD SCARFACE"
-        case .cartas: return "CIELO MOD CARTAS"
         default: return slot.rawValue
         }
     }
 
-    private func symbol(for slot: DRTBundledPatchSlot) -> String {
-        switch slot.group {
-        case .hologram: return slot == .cuadros ? "square.grid.2x2.fill" : "bolt.fill"
-        case .avatar: return "scope"
-        case .sky: return "square.3.layers.3d"
+    private func applySelection() {
+        guard !busy else { return }
+        guard let hologram, let aim = chosenAim else {
+            feedback = "Selecciona un holograma y un AIM."
+            return
+        }
+        busy = true
+        success = false
+        Task.detached(priority: .userInitiated) {
+            let result: Result<Void, Error> = Result {
+                try DRTCombinedPatchCoordinator.apply([hologram, aim])
+            }
+            await MainActor.run {
+                busy = false
+                switch result {
+                case .success:
+                    success = true
+                    feedback = "Se confirmaron las dos opciones seleccionadas."
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                case .failure(let error):
+                    feedback = error.localizedDescription
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                }
+            }
         }
     }
-
-    private func tint(for slot: DRTBundledPatchSlot) -> Color {
-        switch slot.group {
-        case .hologram: return slot == .celeste ? DRTPatchUX.cyan : DRTPatchUX.violet
-        case .avatar: return .orange
-        case .sky: return DRTPatchUX.cyan
-        }
-    }
-
 
     private func deactivateSelection() {
         guard !busy else { return }
         busy = true
-        success = false
         Task.detached(priority: .userInitiated) {
             let result: Result<Int, Error> = Result {
                 try DRTBundledPatchService.deactivateAll()
@@ -1211,92 +892,16 @@ struct DRTSelectionWorkflow: View {
                 busy = false
                 switch result {
                 case .success(let count):
-                    // Ninguna selección de la pantalla puede fingir estar
-                    // aplicada después de recuperar los archivos originales.
                     hologram = nil
                     aim = nil
-                    texture = nil
-                    withAntenna = nil
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    feedback = count == 0
-                        ? "No había hologramas, AIM ni Cielos Mod activos."
-                        : "Desactivación completada. Se restauraron los archivos originales de \(count) grupo(s)."
-                case .failure(let error):
-                    // Conservar las tarjetas para permitir un reintento; no
-                    // ocultar restauraciones fallidas ni anunciar éxito.
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                    feedback = error.localizedDescription
-                }
-            }
-        }
-    }
-
-    private func applySelection() {
-        guard !busy else { return }
-        guard let hologram, let aim = chosenAim, let texture else {
-            feedback = DRTCombinedSelectionError.incomplete.localizedDescription
-            return
-        }
-        let group = [hologram, aim, texture]
-        busy = true
-        success = false
-        Task.detached(priority: .userInitiated) {
-            let result: Result<Void, Error> = Result {
-                try DRTCombinedPatchCoordinator.apply(group)
-            }
-            await MainActor.run {
-                busy = false
-                switch result {
-                case .success:
-                    success = true
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    feedback = "Se confirmaron las tres opciones seleccionadas."
-                case .failure(let error):
+                    withAntenna = false
                     success = false
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                    feedback = count == 0 ? "No había opciones activas." :
+                        "Se restauraron los archivos originales de \(count) grupo(s)."
+                case .failure(let error):
                     feedback = error.localizedDescription
                 }
             }
-        }
-    }
-}
-
-
-/// Presenta únicamente los tres fondos realmente incluidos en el catálogo.
-private struct VMStoreBackdrop: View {
-    let index: Int
-
-    private var assetName: String {
-        switch index {
-        case 2: return "XterminioHologramRunes"
-        case 3: return "XterminioSkyTwoMen"
-        default: return "XterminioPanelBear"
-        }
-    }
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                Color.black
-                Image(assetName)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .blur(radius: 10)
-                    .clipped()
-
-                // Evita recortar la fotografía completa: se conserva al centro.
-                Image(assetName)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: geometry.size.width, height: geometry.size.height,
-                           alignment: .top)
-                    .clipped()
-
-                Color.black.opacity(0.65)
-            }
-            .frame(width: geometry.size.width, height: geometry.size.height)
-            .clipped()
         }
     }
 }
