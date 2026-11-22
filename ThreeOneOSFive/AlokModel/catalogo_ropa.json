@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "representation": "Original 3D stylized preview. Item IDs and item names verified against Duenss/clothers; geometry is NOT Garena original.",
+  "representation": "Metadata real de ítems y sus iconos; no se generan ni se muestran prendas 3D sintéticas. Solo se aplican mallas/texturas originales cuando existen recursos compatibles referenciados.",
   "source": "https://github.com/Duenss/clothers/tree/main/ROPA/TXT",
   "items": {
     "203000610": {
@@ -11,8 +11,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 2,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/203000610.png",
       "iconName": "Icon_avatar_top_cos_djmanblack_N"
     },
@@ -24,8 +22,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/203001356.png"
     },
     "203001360": {
@@ -36,8 +32,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 5,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/203001360.png",
       "iconName": "Icon_avatar_cos_top_whitesweater"
     },
@@ -49,8 +43,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 2,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/203040003.png"
     },
     "203046061": {
@@ -61,8 +53,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 0,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/203046061.png"
     },
     "203047031": {
@@ -73,8 +63,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/203047031.png",
       "iconName": "Icon_avatar_male_cos_top_nb_yellow"
     },
@@ -86,8 +74,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 0,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/203050093.png"
     },
     "204000100": {
@@ -98,8 +84,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 3,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/204000100.png"
     },
     "204000886": {
@@ -110,8 +94,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 0,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/204000886.png"
     },
     "204034034": {
@@ -122,8 +104,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/204034034.png"
     },
     "204034043": {
@@ -134,8 +114,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/204034043.png"
     },
     "204046035": {
@@ -146,8 +124,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 2,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/204046035.png"
     },
     "204047026": {
@@ -158,8 +134,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 3,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/204047026.png",
       "iconName": "Icon_avatar_male_cos_bottom_nb_yellow"
     },
@@ -171,8 +145,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 2,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/204051015.png"
     },
     "205000065": {
@@ -183,8 +155,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/205000065.png"
     },
     "205000479": {
@@ -195,8 +165,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/205000479.png"
     },
     "205033027": {
@@ -207,8 +175,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 2,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/205033027.png"
     },
     "205033044": {
@@ -219,8 +185,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/205033044.png"
     },
     "205035014": {
@@ -231,8 +195,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 0,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/205035014.png"
     },
     "205047025": {
@@ -243,8 +205,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 5,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/205047025.png",
       "iconName": "Icon_avatar_male_cos_shoe_nb_yellow"
     },
@@ -256,8 +216,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/205055031.png"
     },
     "211000379": {
@@ -268,8 +226,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211000379.png"
     },
     "211000538": {
@@ -280,8 +236,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211000538.png"
     },
     "211000639": {
@@ -292,8 +246,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 0,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211000639.png"
     },
     "211000926": {
@@ -304,8 +256,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 5,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211000926.png"
     },
     "211000997": {
@@ -316,8 +266,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211000997.png"
     },
     "211001090": {
@@ -328,8 +276,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211001090.png"
     },
     "211036030": {
@@ -340,8 +286,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 0,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211036030.png"
     },
     "211038027": {
@@ -352,8 +296,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 2,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211038027.png"
     },
     "211039024": {
@@ -364,8 +306,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 0,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211039024.png"
     },
     "211043002": {
@@ -376,8 +316,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 3,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211043002.png"
     },
     "211044041": {
@@ -388,8 +326,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211044041.png",
       "iconName": "Icon_avatar_cos_hair_school_crown"
     },
@@ -401,8 +337,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211047020.png"
     },
     "211047043": {
@@ -413,8 +347,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 0,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211047043.png",
       "iconName": "Icon_avatar_male_cos_accessory_nb_yellow"
     },
@@ -426,8 +358,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 3,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211048036.png"
     },
     "211048049": {
@@ -438,8 +368,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211048049.png"
     },
     "211052022": {
@@ -450,8 +378,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 5,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211052022.png"
     },
     "211055033": {
@@ -462,8 +388,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/211055033.png"
     },
     "214000082": {
@@ -474,8 +398,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 3,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/214000082.png"
     },
     "214035012": {
@@ -486,8 +408,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/214035012.png",
       "iconName": "Icon_avatar_cos_headadditive_digitaluniverse_001"
     },
@@ -499,8 +419,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 3,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/904032012.png"
     },
     "904037009": {
@@ -511,8 +429,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 2,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/904037009.png",
       "iconName": "Icon_Bag_Scorpion22"
     },
@@ -524,8 +440,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/904041001.png",
       "iconName": "Icon_Bag_Metropolis"
     },
@@ -537,8 +451,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 2,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/904047002.png"
     },
     "904050016": {
@@ -549,8 +461,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 1,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/904050016.png",
       "iconName": "Icon_equipment_Back_E_03"
     },
@@ -562,8 +472,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 3,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/904052001.png"
     },
     "904055014": {
@@ -574,8 +482,6 @@
       "baseNode": null,
       "texture": null,
       "material": null,
-      "procedural": true,
-      "style": 4,
       "iconURL": "https://cdn.jsdelivr.net/gh/Duenss/clothers@main/ROPA/imagenes/904055014.png"
     }
   },
@@ -587,9 +493,7 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null,
-      "procedural": false,
-      "style": 0
+      "material": null
     },
     "mask": {
       "slot": "mask",
@@ -598,9 +502,7 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null,
-      "procedural": false,
-      "style": 0
+      "material": null
     },
     "top": {
       "slot": "top",
@@ -609,9 +511,7 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null,
-      "procedural": false,
-      "style": 0
+      "material": null
     },
     "pants": {
       "slot": "pants",
@@ -620,9 +520,7 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null,
-      "procedural": false,
-      "style": 0
+      "material": null
     },
     "shoes": {
       "slot": "shoes",
@@ -631,9 +529,7 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null,
-      "procedural": false,
-      "style": 0
+      "material": null
     },
     "facepaint": {
       "slot": "facepaint",
@@ -642,9 +538,7 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null,
-      "procedural": false,
-      "style": 0
+      "material": null
     },
     "accessory": {
       "slot": "accessory",
@@ -653,9 +547,7 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null,
-      "procedural": false,
-      "style": 0
+      "material": null
     },
     "backpack": {
       "slot": "backpack",
@@ -664,9 +556,7 @@
       "node": null,
       "baseNode": null,
       "texture": null,
-      "material": null,
-      "procedural": false,
-      "style": 0
+      "material": null
     }
   },
   "iconDescription": "These are item icons, not exact 3D meshes. Metadata and image ID derive from Duenss/clothers; not all public items include an image."
