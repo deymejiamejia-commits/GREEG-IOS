@@ -1787,10 +1787,8 @@ private struct DRTExternalPanel: View {
                 await MainActor.run {
                     refreshPatchSelections()
                     patchBusy = false
-                    if enabled {
-                        activationBoltName = title
-                        activationBoltCount += 1
-                    }
+                    activationBoltName = title
+                    activationBoltCount += 1
                     announcer.announce("\(title) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
@@ -2074,10 +2072,8 @@ private struct DRTExternalPanel: View {
                     }
                     patchBusy = false
                     patchDiagnostic = nil
-                    if enabled {
-                        activationBoltName = target.rawValue
-                        activationBoltCount += 1
-                    }
+                    activationBoltName = target.rawValue
+                    activationBoltCount += 1
                     announcer.announce("\(target.spokenName) \(enabled ? target.activationWord : target.deactivationWord)")
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
@@ -2469,10 +2465,8 @@ private struct DRTHologramWeaponsSheet: View {
                             : nil
                     }
                     isWorking = false
-                    if enabled {
-                        activationBoltName = spokenName
-                        activationBoltCount += 1
-                    }
+                    activationBoltName = spokenName
+                    activationBoltCount += 1
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     announcer.announce("\(spokenName) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
                 }
