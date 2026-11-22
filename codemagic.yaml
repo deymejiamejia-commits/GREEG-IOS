@@ -112,12 +112,34 @@ workflows:
           /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
           (
             cd "$OUTPUT_DIR"
-            /usr/bin/zip -q -r -y -X -9 "$IPA_NAME.ipa" Payload
+            /usr/bin/zip -q -r -X -9 "$IPA_NAME.ipa" Payload
           )
 
-          /usr/bin/unzip -t "$OUTPUT_DIR/$IPA_NAME.ipa" | tail -1
-          test -s "$OUTPUT_DIR/$IPA_NAME.ipa"
-          echo "IPA creada: $OUTPUT_DIR/$IPA_NAME.ipa"
+          # Validar realmente la IPA que se entrega en Artefactos,
+          # no solo la carpeta .app original del builder.
+          IPA_PATH="$OUTPUT_DIR/$IPA_NAME.ipa"
+          test -s "$IPA_PATH"
+          /usr/bin/unzip -tq "$IPA_PATH"
+          /usr/bin/unzip -Z -1 "$IPA_PATH" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
+
+          # ESign usa su propio descompresor. Evitamos entradas de tipo
+          # enlace simbolico en el ZIP y verificamos descompresion real.
+          CHECK_DIR="$(/usr/bin/mktemp -d)"
+          trap 'rm -rf "$CHECK_DIR"' EXIT
+          /usr/bin/unzip -qq "$IPA_PATH" -d "$CHECK_DIR"
+          EXTRACTED_APP="$CHECK_DIR/Payload/3105.app"
+          test -s "$EXTRACTED_APP/Info.plist"
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
+          test -n "$EXECUTABLE"
+          test -s "$EXTRACTED_APP/$EXECUTABLE"
+          SYMLINKS=$(find "$EXTRACTED_APP" -type l | wc -l | tr -d '[:space:]')
+          if [ "$SYMLINKS" != "0" ]; then
+            echo "ERROR: la IPA extraida contiene $SYMLINKS enlaces simbolicos"
+            exit 1
+          fi
+          echo "IPA verificada: ZIP integro, Payload/3105.app, ejecutable y cero enlaces simbolicos"
+          /bin/ls -lh "$IPA_PATH"
+          /usr/bin/shasum -a 256 "$IPA_PATH"
           IPA_BYTES=$(stat -f%z "$OUTPUT_DIR/$IPA_NAME.ipa")
           echo "IPA comprimida: $IPA_BYTES bytes; objetivo 15 MiB = 15728640 bytes"
           if [ "$IPA_BYTES" -gt 15728640 ]; then
