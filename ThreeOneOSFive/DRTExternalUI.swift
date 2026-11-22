@@ -390,19 +390,40 @@ private enum VMWardrobeAPI {
         let items: [URLQueryItem]
         switch provider {
         case .primary:
+            // Contrato vigente: GetPlayer?uid=...&region=SAC&formatar=false...
+            // SAC (no "LAT") es la región documentada para este proveedor.
             urlString = "https://freefireapis.lat/GetPlayer"
             items = [
                 URLQueryItem(name: "uid", value: uid),
                 URLQueryItem(name: "region", value: region),
+                URLQueryItem(name: "formatar", value: "false"),
                 URLQueryItem(name: "images", value: "false"),
                 URLQueryItem(name: "forceRefresh",
                              value: forceRefresh ? "true" : "false")
             ]
-        case .alternate:
-            urlString = "https://freefirefwx-beta.squareweb.app/api/info_player"
+        case .publicProfile:
+            // Proveedor adicional documentado: param "server", JSON
+            // "basicinfo"/"profileinfo" (ambos en minúsculas).
+            urlString = "https://freefireinfo-zy9l.onrender.com/api/v1/player-profile"
+            let server = (region == "SAC" || region == "NA") ? "US" : region
             items = [
                 URLQueryItem(name: "uid", value: uid),
-                URLQueryItem(name: "region", value: region == "SAC" ? "latam" : region.lowercased()),
+                URLQueryItem(name: "server", value: server),
+                URLQueryItem(name: "need_gallery_info", value: "false")
+            ]
+        case .alternate, .alternateSAC:
+            // La ruta documentada es /api/info_player.
+            // Un 404 puede ser player_not_found, NO ruta muerta.
+            urlString = "https://freefirefwx-beta.squareweb.app/api/info_player"
+            let regionValue: String
+            if region == "SAC" {
+                regionValue = provider == .alternateSAC ? "sac" : "latam"
+            } else {
+                regionValue = region.lowercased()
+            }
+            items = [
+                URLQueryItem(name: "uid", value: uid),
+                URLQueryItem(name: "region", value: regionValue),
                 URLQueryItem(name: "clothes", value: "false")
             ]
         case .secondary:
@@ -413,8 +434,6 @@ private enum VMWardrobeAPI {
                 URLQueryItem(name: "clothes", value: "false")
             ]
         case .cached:
-            // Documented endpoint: reuses a valid cached player profile
-            // when the live backend is temporarily offline.
             urlString = "https://hostfreefire-api.squareweb.app/api/info_player_cached"
             items = [
                 URLQueryItem(name: "uid", value: uid),
