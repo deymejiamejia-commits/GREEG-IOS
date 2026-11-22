@@ -76,8 +76,8 @@ def main() -> None:
     check("SCNGeometrySource(textureCoordinates: uvs)" in swift
           and "SCNGeometryElement(indices: faces, primitiveType: .triangles)" in swift
           and "VMModularTextiles.image(" in swift
-          and "UIGraphicsImageRenderer(" in swift,
-          "Faltan mallas UV o tejidos procedurales por ID")
+          and "UIImage(cgImage: clipped" in swift,
+          "Faltan mallas UV o carga de texturas reales por ID")
     check("VMAlokMaterialVariants" not in swift
           and "material.multiply.contents" not in swift
           and "material.emission.contents = color" not in swift,
