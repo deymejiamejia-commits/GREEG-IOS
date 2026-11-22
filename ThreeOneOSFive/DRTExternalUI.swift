@@ -524,7 +524,7 @@ private struct VMWardrobePanel: View {
                             slotIDs: snapshot?.slotIDs ?? [:])
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
-                .accessibilityLabel("Modelo tridimensional de Alok")
+                .accessibilityLabel("Personaje tridimensional modular por ranuras de ropa")
         }
         .padding(.horizontal, 12)
         .background(Color.clear)
@@ -586,7 +586,7 @@ private struct VMWardrobePanel: View {
             if result.clothes.isEmpty {
                 statusMessage = "Cuenta encontrada, pero el servidor no entregó los IDs de sus prendas equipadas."
             } else {
-                statusMessage = "Cuenta \(result.nickname) · \(result.region): \(result.clothes.count) IDs de prendas equipadas verificados. Alok aplica variantes de color sobre sus materiales según los IDs; no son mallas originales de ropa."
+                statusMessage = "Cuenta \(result.nickname) · \(result.region): \(result.clothes.count) IDs de prendas equipadas verificados. Personaje 3D modular: seis piezas de geometría y texturas procedurales según los IDs; no son prendas originales de Free Fire."
             }
         } catch {
             guard uid == query else { return }
