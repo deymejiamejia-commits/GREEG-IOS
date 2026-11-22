@@ -395,6 +395,14 @@ private enum VMWardrobeAPI {
                 if !parsed.isEmpty { clothes = parsed }
             }
         }
+        // Codable service complements the legacy gateway parser without
+        // changing its endpoints or the existing UI/navigation behavior.
+        if let typed = try? VMOutfitUIDService.decode(data, expectedUID: uid) {
+            for (slot, id) in typed.slotIDs where slotIDs[slot] == nil {
+                slotIDs[slot] = id
+            }
+            if clothes.isEmpty { clothes = typed.clothingIDs }
+        }
         if clothes.isEmpty {
             clothes = VMClothingSlot.allCases.compactMap { slotIDs[$0.rawValue] }
         }
