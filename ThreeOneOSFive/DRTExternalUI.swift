@@ -190,7 +190,7 @@ private enum VMWardrobeAPI {
                 return "El UID debe contener entre 5 y 15 números."
             case .unavailable(let attempts):
                 let representatives = ["FreeFireAPIs", "PerfilPublico",
-                                       "FWX", "HostFreeFire"]
+                                       "FWX-LATAM", "FWX-SAC", "HostFreeFire"]
                 let selected = representatives.compactMap { name in
                     attempts.first(where: { $0.hasPrefix(name + " [") })
                 }
@@ -477,7 +477,7 @@ private enum VMWardrobeAPI {
         guard let http = response as? HTTPURLResponse else {
             throw failure("sin estado HTTP")
         }
-        let info = errorDetails(parsed)
+        let errorInfo = errorDetails(parsed)
         if http.statusCode != 200 {
             let errorCode = ((parsed?["error"] as? String)
                             ?? (parsed?["detail"] as? String) ?? "")
@@ -491,7 +491,7 @@ private enum VMWardrobeAPI {
             )
             throw failure(
                 "HTTP \(http.statusCode)" +
-                (info.isEmpty ? "" : "; " + info),
+                (errorInfo.isEmpty ? "" : "; " + errorInfo),
                 routeMissing: missingRoute
             )
         }
@@ -506,10 +506,10 @@ private enum VMWardrobeAPI {
         let statusFailed = (root["status"] as? String)?.lowercased() == "error"
         if successFalse || statusFailed {
             throw failure("HTTP 200, success=false" +
-                          (info.isEmpty ? "" : "; " + info))
+                          (errorInfo.isEmpty ? "" : "; " + errorInfo))
         }
         if let error = root["error"] as? String, !error.isEmpty {
-            throw failure("HTTP 200; " + (info.isEmpty ? "error=" + error : info))
+            throw failure("HTTP 200; " + (errorInfo.isEmpty ? "error=" + error : errorInfo))
         }
 
         let outer = (root["result"] as? [String: Any])
