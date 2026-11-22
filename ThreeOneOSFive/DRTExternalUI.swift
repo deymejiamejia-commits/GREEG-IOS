@@ -1792,6 +1792,21 @@ private struct VMAlokModelView: UIViewRepresentable {
                         (lo.x + hi.x) / 2,
                         (lo.y + hi.y) / 2,
                         (lo.z + hi.z) / 2)
+
+                    // Alok's GLB was converted to OBJ with its long body axis
+                    // pointing sideways (as observed on-device). SceneKit is
+                    // Y-up, so stand the actual mesh upright BEFORE the
+                    // podium's independent 360-degree Y-axis turntable spins.
+                    let width = hi.x - lo.x
+                    let height = hi.y - lo.y
+                    let depth = hi.z - lo.z
+                    if width > height * 1.20 && width > depth {
+                        // In the current model the head points to +X:
+                        // +90 degrees about Z places the head above the feet.
+                        character.eulerAngles.z = Float.pi / 2
+                    } else if depth > height * 1.20 && depth > width {
+                        character.eulerAngles.x = -Float.pi / 2
+                    }
                 }
                 turntable.addChildNode(character)
             }
