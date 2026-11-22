@@ -532,15 +532,24 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                 .foregroundColor(.white)
             }
 
-            if outfit != nil {
-                Picker("Modo visor", selection: $show3D) {
-                    Text("ROPA EQUIPADA").tag(false)
-                    Text("MODELO 3D").tag(true)
-                }
-                .pickerStyle(.segmented)
+            // No inicializar SceneKit al abrir sesión ni cuando una API
+            // carezca de la imagen. El usuario activa el visor por separado.
+            Picker("Modo visor", selection: $show3D) {
+                Text("ROPA EQUIPADA").tag(false)
+                Text("MODELO 3D").tag(true)
             }
+            .pickerStyle(.segmented)
 
-            if !show3D, let outfit {
+            if show3D {
+                originalModel
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 315)
+                    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 13))
+                    .accessibilityLabel("Modelo base 3D giratorio")
+                Text("Modelo base 3D. La ropa identificada por UID se muestra en las tarjetas; las mallas 3D de prendas todavía no están disponibles.")
+                    .font(.caption2)
+                    .foregroundColor(.white.opacity(0.78))
+            } else if let outfit {
                 Image(uiImage: outfit)
                     .resizable()
                     .scaledToFit()
@@ -550,20 +559,28 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
                     .accessibilityLabel("Imagen del atuendo equipado devuelta por la API del jugador")
                 Text(usingCachedImage
                     ? "Atuendo guardado. Puede no reflejar cambios recientes."
-                    : "Atuendo de la consulta actual. Imagen 2D del conjunto, no modelo 3D.")
+                    : "Imagen 2D del atuendo consultado para este UID.")
                     .font(.caption2)
                     .foregroundColor(.white.opacity(0.78))
             } else {
-                originalModel
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 315)
-                    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 13))
-                    .accessibilityLabel("Modelo base 3D giratorio")
-                Text(outfit == nil
-                    ? "Visor 3D activo. La API no entregó una imagen del atuendo; los IDs disponibles aparecen debajo."
-                    : "Modelo 3D original giratorio, independiente de la ropa de la imagen.")
-                    .font(.caption2)
-                    .foregroundColor(.white.opacity(0.78))
+                VStack(spacing: 12) {
+                    Image(systemName: "tshirt.fill")
+                        .font(.system(size: 42))
+                        .foregroundColor(VMStoreTheme.gold)
+                    Text(snapshot == nil
+                        ? "Introduce un UID para consultar su vestimenta."
+                        : "Prendas identificadas por UID. Consulta sus imágenes y nombres debajo.")
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white)
+                    Text("No se ha recibido una imagen completa del atuendo. El modelo 3D se abre únicamente si lo seleccionas.")
+                        .font(.caption2)
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.white.opacity(0.75))
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 220)
+                .background(.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 13))
             }
 
             if let snapshot, !snapshot.clothes.isEmpty {
@@ -674,7 +691,7 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
             }
             usingCachedIDs = false
             usingCachedImage = response.image == nil && currentImage != nil
-            show3D = currentImage == nil
+            show3D = false
             statusMessage = currentImage == nil
                 ? "Se verificaron los IDs. El proveedor no pudo generar el conjunto visual."
                 : "Vestimenta consultada para este UID."
@@ -683,8 +700,8 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
             restoreCache(for: query)
             statusMessage = snapshot != nil
                 ? "Consulta no disponible. Mostrando la última vestimenta guardada."
-                : "No hay datos de vestimenta disponibles. El modelo 3D permanece visible."
-            show3D = outfit == nil
+                : "No hay datos de vestimenta disponibles. Introduce otro UID o inténtalo más tarde."
+            show3D = false
         }
     }
 }
