@@ -803,9 +803,19 @@ struct DRTSelectionWorkflow: View {
                     .foregroundStyle(DRTPatchUX.violet)
                     .shadow(color: DRTPatchUX.violet.opacity(0.8), radius: 10)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("LUCIO CHEATS")
-                        .font(.system(size: 22, weight: .black, design: .rounded))
-                        .tracking(1.3)
+                    Text("VM STORE")
+                        .font(.system(size: 27, weight: .black, design: .rounded))
+                        .tracking(2.1)
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [Color(red: 1, green: 0.93, blue: 0.56),
+                                         Color(red: 0.95, green: 0.67, blue: 0.13),
+                                         Color(red: 0.57, green: 0.28, blue: 0.04)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .shadow(color: .orange.opacity(0.48), radius: 7)
                     Text("PATCHES  ·  SELECCIÓN DE EFECTOS")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .tracking(1.5)
