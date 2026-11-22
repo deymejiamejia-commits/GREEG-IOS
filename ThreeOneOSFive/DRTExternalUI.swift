@@ -521,8 +521,7 @@ private final class VMWardrobeLocalCatalog: ObservableObject {
     }
 }
 
-private struct VMWardrobePanel<OriginalModel: View>: View {
-    let originalModel: OriginalModel
+private struct VMWardrobePanel: View {
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
     @StateObject private var localCatalog = VMWardrobeLocalCatalog()
     @State private var uid = ""
@@ -537,9 +536,6 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var uidFocused: Bool
 
-    init(@ViewBuilder originalModel: () -> OriginalModel) {
-        self.originalModel = originalModel()
-    }
 
     private var validUID: Bool {
         (5...15).contains(uid.count) && uid.allSatisfy({ $0.isNumber })
@@ -553,44 +549,39 @@ private struct VMWardrobePanel<OriginalModel: View>: View {
     }
 
     var body: some View {
-        // Diseño solicitado: solo el campo para escribir el ID.
-        // El catálogo, el modelo 3D y el botón de actualización no se dibujan.
-        HStack(spacing: 12) {
-            Image(systemName: "number")
-                .font(.system(size: 19, weight: .bold))
-                .foregroundColor(VMStoreTheme.gold)
-
-            TextField("Ingresa tu ID", text: $uid)
-                .keyboardType(.numberPad)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused($uidFocused)
-                .font(.system(size: 17, weight: .bold, design: .monospaced))
-                .foregroundStyle(.white)
-                .onChange(of: uid) { newValue in
-                    let cleaned = String(newValue.filter { $0.isNumber }.prefix(15))
-                    if uid != cleaned { uid = cleaned }
-                    if snapshot?.uid != cleaned {
-                        restoreCache(for: cleaned)
-                        statusMessage = snapshot == nil ? nil :
-                            "Datos guardados: comprobando cambios en el atuendo."
+        // HUD without decorative images or cards: UID immediately above Alok.
+        VStack(spacing: 10) {
+            HStack(spacing: 11) {
+                Image(systemName: "number")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(VMStoreTheme.gold)
+                TextField("Ingresa tu ID", text: $uid)
+                    .keyboardType(.numberPad)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($uidFocused)
+                    .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                    .foregroundColor(.white)
+                    .onChange(of: uid) { value in
+                        let clean = String(value.filter { $0.isNumber }.prefix(15))
+                        if uid != clean { uid = clean }
+                        if snapshot?.uid != clean {
+                            restoreCache(for: clean)
+                        }
                     }
-                }
-
-            if loading {
-                ProgressView()
-                    .tint(VMStoreTheme.gold)
+                if loading { ProgressView().tint(VMStoreTheme.gold) }
             }
+            .padding(.horizontal, 13)
+            .frame(height: 54)
+            .overlay(RoundedRectangle(cornerRadius: 11)
+                .stroke(VMStoreTheme.purple, lineWidth: 1.2))
+            VMAlokModelView(uid: uid, clothingIDs: snapshot?.clothes ?? [])
+                .frame(maxWidth: .infinity)
+                .frame(height: 370)
+                .accessibilityLabel("Modelo tridimensional de Alok")
         }
-        .padding(.horizontal, 16)
-        .frame(height: 60)
-        .frame(maxWidth: .infinity)
-        .background(.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 14))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(VMStoreTheme.purple.opacity(0.95), lineWidth: 1.8)
-        }
-        .shadow(color: VMStoreTheme.purple.opacity(0.4), radius: 10)
+        .padding(.horizontal, 12)
+        .background(Color.black)
         .task {
             if uid.isEmpty { uid = savedUID }
             if validUID { restoreCache(for: uid) }
@@ -1221,7 +1212,7 @@ struct DRTExternalRootView: View {
             } else if let authorizedKey {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 18) {
-                        VMWardrobePanel { LucioRotatableCharacter() }
+                        VMWardrobePanel()
                             .padding(.horizontal, 16)
                         DRTSelectionWorkflow()
                     }
@@ -1466,120 +1457,103 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 // de SceneKit (EXC_BAD_ACCESS, KERN_INVALID_ADDRESS 0x10).
 // El visor OBJ existente permanece disponible bajo demanda.
 // El cargador rigged previo puede recuperarse del historial de Git.
-private struct LucioRotatableCharacter: UIViewRepresentable {
+/// Static Alok geometry is converted on Codemagic from the verified GLB.
+//// SceneKit receives only OBJ, avoiding the crashing GLB importer on iOS 27 beta.
+/// This is the REAL Alok base mesh, not the previous placeholder avatar.
+private struct VMAlokModelView: UIViewRepresentable {
+    let uid: String
+    let clothingIDs: [String]
+
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
-        view.backgroundColor = .clear
-        view.isOpaque = false
-        view.antialiasingMode = .multisampling4X
-        view.autoenablesDefaultLighting = true
+        view.backgroundColor = .black
+        view.isOpaque = true
         view.allowsCameraControl = true
+        view.autoenablesDefaultLighting = true
+        view.antialiasingMode = .none
 
         let scene = SCNScene()
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("LucioCharacter3D", isDirectory: true)
-        let modelURL = folder.appendingPathComponent("model.obj")
-        var modelData = Data()
-        for number in 1...18 {
-            guard let part = NSDataAsset(name: "XTerminioCharacterModelPart\(number)")?.data else {
-                modelData.removeAll()
-                break
-            }
-            modelData.append(part)
+        scene.background.contents = UIColor.black
+
+        guard let url = Bundle.main.url(forResource: "Alok",
+                                        withExtension: "obj",
+                                        subdirectory: "AlokModel"),
+              let imported = try? SCNScene(url: url, options: nil),
+              !imported.rootNode.childNodes.isEmpty else {
+            // Never substitute an unrelated Free Fire character or fake Alok.
+            view.scene = scene
+            return view
         }
 
-        var modelLoaded = false
-        if modelData.count == 4_543_397 {
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try modelData.write(to: modelURL, options: .atomic)
+        let character = SCNNode()
+        character.name = "vm-alok-base"
+        for node in Array(imported.rootNode.childNodes) {
+            node.removeFromParentNode()
+            character.addChildNode(node)
+        }
 
-                if let material = NSDataAsset(name: "XTerminioCharacterMaterial") {
-                    try material.data.write(
-                        to: folder.appendingPathComponent("model.mtl"), options: .atomic
-                    )
-                }
-                let textureFiles = [
-                    "1ad89bc7-5135-4a6b-a76f-ebb61da71c14.png",
-                    "bca60fc9-309e-4ff5-812b-9dcdf4598933.png",
-                    "2538eda4-0d95-41d5-8d5c-7d43bf3670e5.png",
-                    "9eebecb0-e3c0-42cb-92ba-ef697483a410.png",
-                    "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png"
-                ]
-                for (index, filename) in textureFiles.enumerated() {
-                    if let texture = NSDataAsset(name: "XTerminioCharacterTexture\(index + 1)") {
-                        try texture.data.write(
-                            to: folder.appendingPathComponent(filename), options: .atomic
-                        )
+        var lo = SCNVector3(Float.greatestFiniteMagnitude,
+                            Float.greatestFiniteMagnitude,
+                            Float.greatestFiniteMagnitude)
+        var hi = SCNVector3(-Float.greatestFiniteMagnitude,
+                            -Float.greatestFiniteMagnitude,
+                            -Float.greatestFiniteMagnitude)
+        var found = false
+        character.enumerateChildNodes { node, _ in
+            guard node.geometry != nil else { return }
+            let bounds = node.boundingBox
+            for x in [bounds.min.x, bounds.max.x] {
+                for y in [bounds.min.y, bounds.max.y] {
+                    for z in [bounds.min.z, bounds.max.z] {
+                        let p = node.convertPosition(SCNVector3(x, y, z), to: character)
+                        guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { continue }
+                        lo.x = min(lo.x, p.x)
+                        lo.y = min(lo.y, p.y)
+                        lo.z = min(lo.z, p.z)
+                        hi.x = max(hi.x, p.x)
+                        hi.y = max(hi.y, p.y)
+                        hi.z = max(hi.z, p.z)
+                        found = true
                     }
                 }
-                if let imported = try? SCNScene(url: modelURL, options: nil),
-                   !imported.rootNode.childNodes.isEmpty {
-                    let character = SCNNode()
-                    for child in imported.rootNode.childNodes {
-                        character.addChildNode(child.clone())
-                    }
-                    let (minimum, maximum) = character.boundingBox
-                    let center = SCNVector3(
-                        (minimum.x + maximum.x) / 2,
-                        (minimum.y + maximum.y) / 2,
-                        (minimum.z + maximum.z) / 2
-                    )
-                    let dimensions = SCNVector3(
-                        maximum.x - minimum.x,
-                        maximum.y - minimum.y,
-                        maximum.z - minimum.z
-                    )
-                    let longest = max(dimensions.x, max(dimensions.y, dimensions.z))
-                    if longest > 0 {
-                        let scale = Float(3.0) / longest
-                        character.scale = SCNVector3(scale, scale, scale)
-                        character.pivot = SCNMatrix4MakeTranslation(center.x, center.y, center.z)
-                    }
-                    character.enumerateChildNodes { node, _ in
-                        node.geometry?.materials.forEach { material in
-                            if material.diffuse.contents == nil {
-                                material.diffuse.contents = UIColor(white: 0.8, alpha: 1)
-                            }
-                            material.isDoubleSided = true
-                        }
-                    }
-                    scene.rootNode.addChildNode(character)
-                    modelLoaded = true
-                }
-            } catch {
-                modelLoaded = false
+            }
+        }
+        if found {
+            let span = max(hi.x - lo.x, max(hi.y - lo.y, hi.z - lo.z))
+            if span.isFinite && span > 0 && span < 100_000 {
+                let scale = Float(3.0) / span
+                character.scale = SCNVector3(scale, scale, scale)
+                character.pivot = SCNMatrix4MakeTranslation(
+                    (lo.x + hi.x) / 2,
+                    (lo.y + hi.y) / 2,
+                    (lo.z + hi.z) / 2)
             }
         }
 
-        if !modelLoaded {
-            // Respaldo visible: la interfaz nunca debe quedar sin personaje.
-            let plane = SCNPlane(width: 1.9, height: 3.0)
-            plane.firstMaterial?.diffuse.contents = UIImage(named: "DRTTurn0")
-            plane.firstMaterial?.isDoubleSided = true
-            let fallback = SCNNode(geometry: plane)
-            scene.rootNode.addChildNode(fallback)
-        }
+        scene.rootNode.addChildNode(character)
+        let camera = SCNNode()
+        camera.camera = SCNCamera()
+        camera.camera?.fieldOfView = 38
+        camera.position = SCNVector3(0, 0, 5.6)
+        scene.rootNode.addChildNode(camera)
 
-        let cameraNode = SCNNode()
-        cameraNode.camera = SCNCamera()
-        cameraNode.camera?.fieldOfView = 38
-        cameraNode.position = SCNVector3(0, 0, 5.5)
-        scene.rootNode.addChildNode(cameraNode)
+        let light = SCNNode()
+        light.light = SCNLight()
+        light.light?.type = .omni
+        light.light?.intensity = 900
+        light.position = SCNVector3(2.5, 4.0, 5.0)
+        scene.rootNode.addChildNode(light)
+
         view.scene = scene
-        view.pointOfView = cameraNode
-
-        // iOS 27.0 beta (24A5380h): crash confirmado en
-        // VMAlokRiggedLoader.upgrade -> GLTFSceneSource.scene()
-        // EXC_BAD_ACCESS / SIGSEGV (SceneKit). No se trata de un
-        // error de Swift capturable con do/catch.
-        // Preservar el visor de respaldo y NO importar el GLB automáticamente.
-        // Recuperar el GLB rigged requerirá un parser/verificación
-        // compatible con la versión de iOS probada.
+        view.pointOfView = camera
         return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
+        // A UID yields item IDs and 2D icons, NOT skin-compatible garment meshes.
+        // Do not paint thumbnails over the 3D avatar or claim to equip 3D clothes.
+        // Keep the verified Alok base model until actual compatible garment
+        // geometry is available for the chosen clothingIDs.
     }
 }
 
@@ -1645,7 +1619,7 @@ private struct DRTExternalPanel: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 13) {
                         lucioHeader
-                        VMWardrobePanel { LucioRotatableCharacter() }
+                        VMWardrobePanel()
                         aimbotsSection
                         weaponsSection
                         hologramsSection
@@ -1976,7 +1950,7 @@ private struct DRTExternalPanel: View {
                             .position(x: w * 0.50, y: h * 0.48)
                             .allowsHitTesting(false)
 
-                        LucioRotatableCharacter()
+                        VMAlokModelView(uid: "", clothingIDs: [])
                             .frame(width: w * 0.62, height: h * 0.69)
                             .position(x: w * 0.50, y: h * 0.48)
                             .shadow(color: lucioViolet.opacity(0.55), radius: 12)
