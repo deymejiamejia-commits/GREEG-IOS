@@ -638,7 +638,6 @@ struct DRTSelectionWorkflow: View {
     @State private var success = false
     @AppStorage("vmstore.background.selection") private var backgroundSelection = "auto"
     @State private var automaticBackgroundIndex = 1
-    @State private var showBackgroundChooser = false
 
     // Solo existen tres fondos en el catálogo: oso, runas y dos personajes.
     private var currentBackground: Int {
@@ -958,10 +957,8 @@ struct DRTSelectionWorkflow: View {
                     .stroke(DRTPatchUX.violet.opacity(0.55), lineWidth: 1))
                 .accessibilityLabel("Imagen de fondo de " + title)
 
-            LazyVGrid(columns: [
-                GridItem(.flexible(), spacing: 10),
-                GridItem(.flexible(), spacing: 10)
-            ], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 10)],
+                      spacing: 10) {
                 ForEach(slots, id: \.self) { slot in
                     let active = selected == slot
                     Button {
@@ -1002,7 +999,7 @@ struct DRTSelectionWorkflow: View {
                 .foregroundStyle(selected ? .green : DRTPatchUX.muted)
         }
         .padding(13)
-        .frame(maxWidth: .infinity, minHeight: 125, maxHeight: 125, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 113, maxHeight: 113, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 17)
                 .fill(selected ? Color(red: 0.18, green: 0.10, blue: 0.29) : DRTPatchUX.card)
