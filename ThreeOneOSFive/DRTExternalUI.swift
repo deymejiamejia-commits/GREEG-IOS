@@ -628,6 +628,192 @@ private final class VMWardrobeLocalCatalog: ObservableObject {
     }
 }
 
+
+// MARK: - Tarjetas de ítems exactos (ícono 2D original, no ropa 3D inventada)
+
+private enum VMExactWardrobeSlotResolver {
+    static func slot(for itemType: String) -> VMClothingSlot? {
+        let type = itemType.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        switch type {
+        case "bag skins", "bag skin", "backpack", "backpack skins", "mochila":
+            return .backpack
+        case "facepaint", "face paint", "makeup", "face painting":
+            return .facepaint
+        case "bottom", "pants", "trousers", "bottoms":
+            return .pants
+        case "shoe", "shoes", "footwear":
+            return .shoes
+        case "head", "hair", "headwear", "hat":
+            return .head
+        case "mask", "face mask":
+            return .mask
+        case "top", "shirt", "torso", "jacket":
+            return .top
+        case "accessory", "accessories":
+            return .accessory
+        default:
+            return VMClothingSlot.parse(type)
+        }
+    }
+
+    static func resolve(_ snapshot: VMWardrobeSnapshot?,
+                        entries: [String: VMWardrobeCatalogEntry])
+        -> [VMClothingSlot: String] {
+        guard let snapshot else { return [:] }
+        var resolved: [VMClothingSlot: String] = [:]
+        let ids = snapshot.clothes
+
+        // El tipo real del catálogo tiene prioridad. El prefijo 211 puede
+        // ser HEAD o MASK: nunca decidirlo por el último dígito en la cuadrícula.
+        for id in ids {
+            let slot = entries[id].flatMap { slot(for: $0.type) }
+                ?? VMExactOutfitCatalog.info(for: id)?.slot
+            if let slot, resolved[slot] == nil {
+                resolved[slot] = id
+            }
+        }
+
+        // Algunos proveedores sí devuelven ranuras etiquetadas. Confiar en
+        // ellas solo para IDs cuya categoría no contradiga al catálogo.
+        for (key, id) in snapshot.slotIDs.sorted(by: { $0.key < $1.key }) {
+            guard let proposed = VMClothingSlot.parse(key),
+                  resolved[proposed] == nil,
+                  ids.isEmpty || ids.contains(id) else { continue }
+            let verified = entries[id].flatMap { slot(for: $0.type) }
+                ?? VMExactOutfitCatalog.info(for: id)?.slot
+            if verified == nil || verified == proposed {
+                resolved[proposed] = id
+            }
+        }
+        return resolved
+    }
+}
+
+private struct VMWardrobeCachedIcon: View {
+    let id: String?
+    let enabled: Bool
+    @State private var image: UIImage?
+    @State private var isLoading = false
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.white.opacity(0.07))
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(3)
+            } else if isLoading {
+                ProgressView().tint(.white)
+            } else {
+                Image(systemName: id == nil ? "minus" : "photo")
+                    .font(.system(size: 19, weight: .light))
+                    .foregroundStyle(.white.opacity(0.48))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 49)
+        .clipped()
+        .task(id: id) { await load() }
+    }
+
+    @MainActor private func load() async {
+        image = nil
+        isLoading = false
+        guard enabled, let id else { return }
+        isLoading = true
+        let fetched = await VMExactOutfitIconStore.shared.image(for: id)
+        guard !Task.isCancelled else { return }
+        image = fetched
+        isLoading = false
+    }
+}
+
+private struct VMWardrobeExactSlotGrid: View {
+    let snapshot: VMWardrobeSnapshot?
+    let entries: [String: VMWardrobeCatalogEntry]
+
+    private let columns: [GridItem] = Array(
+        repeating: GridItem(.flexible(minimum: 0), spacing: 6), count: 4)
+
+    private var matched: [VMClothingSlot: String] {
+        VMExactWardrobeSlotResolver.resolve(snapshot, entries: entries)
+    }
+
+    private func card(for slot: VMClothingSlot,
+                      resolved: [VMClothingSlot: String]) -> some View {
+        let id = resolved[slot]
+        let verified = id.flatMap { entries[$0] }
+        let local = id.flatMap { VMExactOutfitCatalog.info(for: $0) }
+        let hasMetadata = verified != nil || local != nil
+        let displayName = verified?.name ?? local?.name ?? (
+            id == nil ? "SIN EQUIPAR" : "SIN IDENTIFICAR")
+
+        return VStack(alignment: .center, spacing: 3) {
+            Text(slot.rawValue.uppercased())
+                .font(.system(size: 9, weight: .heavy, design: .rounded))
+                .foregroundStyle(VMStoreTheme.gold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            VMWardrobeCachedIcon(id: id, enabled: hasMetadata)
+            Text(displayName)
+                .font(.system(size: 8.5, weight: .medium))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .frame(height: 24, alignment: .top)
+            Text(id ?? "—")
+                .font(.system(size: 8, weight: .medium, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.65))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(5)
+        .frame(maxWidth: .infinity)
+        .background(Color.white.opacity(0.045),
+                    in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10)
+            .stroke(VMStoreTheme.purple.opacity(0.35), lineWidth: 0.8))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(slot.rawValue.uppercased() + ": " +
+                            displayName + ", ID " + (id ?? "vacío"))
+    }
+
+    var body: some View {
+        let selected = matched
+        let unmatched = (snapshot?.clothes ?? []).filter { !selected.values.contains($0) }
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "square.grid.4x2.fill")
+                    .foregroundStyle(VMStoreTheme.gold)
+                Text("ROPA EQUIPADA · ÍCONOS ORIGINALES")
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+            }
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(VMClothingSlot.allCases, id: \.rawValue) { slot in
+                    card(for: slot, resolved: selected)
+                }
+            }
+            if !unmatched.isEmpty {
+                Text("IDs sin ranura verificada: " +
+                     unmatched.prefix(8).joined(separator: ", "))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.65))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("Íconos del catálogo comunitario; Alok 3D es una representación estilizada.")
+                .font(.system(size: 8.5))
+                .foregroundStyle(.white.opacity(0.55))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("vmstore.wardrobe.exact-slot-grid")
+    }
+}
+
+
 private struct VMWardrobePanel: View {
     @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
     @StateObject private var localCatalog = VMWardrobeLocalCatalog()
@@ -744,6 +930,7 @@ private struct VMWardrobePanel: View {
                 outfit = nil
                 uid = demoUID
                 statusMessage = "DEMO LOCAL: geometría 3D original, NO son las mallas exactas de Free Fire. Vuelve a tocar para cambiar de atuendo."
+                Task { await localCatalog.resolveMissing(ids: ids) }
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "cube.transparent.fill")
@@ -790,6 +977,10 @@ private struct VMWardrobePanel: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
                 .accessibilityLabel("Modelo tridimensional de Alok")
+            VMWardrobeExactSlotGrid(
+                snapshot: snapshot?.uid == uid ? snapshot : nil,
+                entries: localCatalog.entries)
+                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 12)
         .background(Color.clear)
@@ -834,7 +1025,10 @@ private struct VMWardrobePanel: View {
             let currentImage = response.image ?? VMWardrobeCache.image(for: result)
             snapshot = result
             // Resolver faltantes en segundo plano: no bloquear el formulario.
-            Task { await localCatalog.resolveMissing(ids: result.clothes) }
+            Task {
+                await localCatalog.loadIfNeeded()
+                await localCatalog.resolveMissing(ids: result.clothes)
+            }
             outfit = currentImage
             VMWardrobeCache.save(result)
             if let image = response.image {
