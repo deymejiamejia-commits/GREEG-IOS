@@ -701,14 +701,18 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 }
 
-// Los App Intents pueden encontrarse en la app Atajos. Se abre nuestra app
-// antes de ejecutarlos; no hay menú flotante superpuesto a otras apps.
+// Los App Intents pueden encontrarse en Atajos y solicitan ejecutarse
+// en segundo plano sin traer nuestra app al frente del juego.
 @available(iOS 16.0, *)
 struct DRTActivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
     static var description = IntentDescription(
         "Ejecuta el holograma y el AIM guardados, cuando la app tenga acceso.")
-    static var openAppWhenRun: Bool = true
+    // Mantener el juego en primer plano. El acceso a otros contenedores
+    // sigue sujeto al sandbox y permisos normales de iOS.
+    static var openAppWhenRun: Bool = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         try await DRTSavedPatchShortcutCoordinator.shared.activate()
@@ -721,7 +725,11 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "APAGAR combinación guardada"
     static var description = IntentDescription(
         "Restaura únicamente la combinación previamente guardada.")
-    static var openAppWhenRun: Bool = true
+    // Mantener el juego en primer plano. El acceso a otros contenedores
+    // sigue sujeto al sandbox y permisos normales de iOS.
+    static var openAppWhenRun: Bool = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let count = try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
