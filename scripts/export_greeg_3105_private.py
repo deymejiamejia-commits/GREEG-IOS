@@ -7,6 +7,7 @@ paths are stored in GitHub. An unavailable bucket fails the deployment closed.
 from __future__ import annotations
 
 import argparse
+import json
 import hashlib
 import os
 import uuid
