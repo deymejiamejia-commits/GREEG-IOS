@@ -6,6 +6,107 @@ import UIKit
 import SwiftUI
 
 
+// MARK: - Identidades remotas 3105 (el binario no integra UUID/SHA de parches)
+//
+// La app mantiene una copia en Keychain únicamente después de recibirla del
+// servidor con una key autorizada. Los bytes NO se incorporan a la IPA.
+private enum DRTPrivatePatchMetadata {
+    struct Entry: Decodable {
+        let packageID: UUID
+        let sha256: String
+        let legacyID: UUID?
+    }
+
+    private struct Catalog: Decodable {
+        let version: Int
+        let app_id: String
+        let slots: [String: Entry]
+    }
+
+    private final class Cache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var current: Catalog?
+        private var refreshedAt: Date?
+
+        private let service = "com.vmstore.private-patch-metadata.3105"
+        private let account = "authorized-catalog"
+
+        func get(_ name: String) -> Entry? {
+            lock.lock()
+            defer { lock.unlock() }
+            if current == nil {
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecReturnData as String: true
+                ]
+                var item: CFTypeRef?
+                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                   let raw = item as? Data,
+                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
+                   isValid(parsed) {
+                    current = parsed
+                }
+            }
+            return current?.slots[name.lowercased()]
+        }
+
+        func fresh(maxAge: TimeInterval) -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            guard current != nil, let refreshedAt else { return false }
+            return Date().timeIntervalSince(refreshedAt) < maxAge
+        }
+
+        private func isValid(_ manifest: Catalog) -> Bool {
+            guard manifest.version == 2,
+                  manifest.app_id == "3105",
+                  manifest.slots.count == 19 else { return false }
+            for (_, item) in manifest.slots {
+                guard item.sha256.utf8.count == 64,
+                      item.sha256.utf8.allSatisfy({
+                        ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102)
+                      }) else { return false }
+            }
+            return true
+        }
+
+        func update(_ raw: Data) throws {
+            guard let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
+                  isValid(parsed) else { throw DRTBundledPatchError.unexpectedContents }
+
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account
+            ]
+            let attrs = [kSecValueData as String: raw]
+            var status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
+            if status == errSecItemNotFound {
+                var insert = query
+                insert[kSecValueData as String] = raw
+                insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                status = SecItemAdd(insert as CFDictionary, nil)
+            }
+            guard status == errSecSuccess else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            lock.lock()
+            current = parsed
+            refreshedAt = Date()
+            lock.unlock()
+        }
+    }
+
+    private static let shared = Cache()
+
+    static func entry(for name: String) -> Entry? { shared.get(name) }
+    static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 30) }
+    static func update(_ raw: Data) throws { try shared.update(raw) }
+}
+
 // MARK: - 3105: distribución privada de paquetes (optativa)
 //
 // El modo protegido solo se activa cuando Codemagic inserta el endpoint HTTPS.
