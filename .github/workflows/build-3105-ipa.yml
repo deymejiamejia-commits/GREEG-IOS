@@ -30,6 +30,12 @@ jobs:
           test -s "ThreeOneOSFive/Assets.xcassets/GreggCharacterMesh.dataset/mesh.bin"
           test -s "ThreeOneOSFive/Assets.xcassets/DRTGreggPersonalizado.dataset/Holo-2.3105"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
+          # El catálogo UID y los 18 fragmentos del personaje anterior ya no van en la IPA.
+          rm -f "ThreeOneOSFive/AlokModel/catalogo_ropa.json"
+          rm -rf "ThreeOneOSFive/Assets.xcassets/VMOutfitCatalog.dataset"
+          find "ThreeOneOSFive/Assets.xcassets" -maxdepth 1 -type d \
+            -name 'XTerminioCharacterModelPart*.dataset' -exec rm -rf {} +
+
 
       - name: Compilar VM EXTERNAL para iPhone
         shell: bash
