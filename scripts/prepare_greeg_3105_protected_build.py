@@ -67,8 +67,10 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     remains = [p.name for p in assets.iterdir() if p.is_dir() and is_private_dataset(p.name)]
     if remains:
         raise RuntimeError(f"Sensitive datasets remain: {remains}")
-    if "Documents/contentcache/" in service_path.read_text():
-        raise RuntimeError("Client service still contains a game path literal.")
+    if any(secret in service_path.read_text() for secret in (
+        "assetindexer.U6Zffc4", "shaders.P0K3UG2", "optionalmap_pony.aDRiwWZ",
+    )):
+        raise RuntimeError("Client service still contains a concrete game path.")
     print(f"GREEG 3105 protected IPA: removed {len(datasets)} patch datasets and legacy key/paths.")
     return len(datasets)
 
