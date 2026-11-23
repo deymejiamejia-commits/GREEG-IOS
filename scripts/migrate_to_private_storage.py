@@ -27,7 +27,7 @@ def migrate(manifest: Path, app_id: str) -> int:
             raise ValueError("Unsafe or missing private package.")
         blob = path.read_bytes()
         digest = hashlib.sha256(blob).hexdigest()
-        if digest != expected or not blob.startswith(b"3105PATCH\\x00"):
+        if digest != expected or not blob.startswith(b"3105PATCH\x00"):
             raise ValueError("Local private package failed integrity check.")
         result = signed_request(app_id, name, "upload", data=blob, sha256=expected)
         parsed = result.json()
