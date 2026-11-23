@@ -114,6 +114,8 @@ async def authorize(request: LicenseRequest) -> dict:
                     and claims.get("state") == "device_mismatch") else "license_denied",
                 private_fingerprint)
         raise HTTPException(403, "Not authorized.")
+    if os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
+        await security_monitor.observe_device(request.key, request.device_id)
     return claims
 
 
