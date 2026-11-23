@@ -352,7 +352,7 @@ struct CompassEntryGate: View {
                 .frame(width: 55, height: 55)
                 .padding(.top, 5)
                 .padding(.trailing, 9)
-                .accessibilityLabel("Logo VM STORE")
+                .accessibilityLabel("Logo X TERMINIO")
         }
         .preferredColorScheme(.dark)
         .onAppear { location.start() }
@@ -457,7 +457,7 @@ private struct VMStoreStartupView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .white.opacity(0.4), radius: 13)
 
-                Text("VM EXTERNAL")
+                Text("X TERMINIO")
                     .font(.system(size: 36, weight: .black, design: .rounded))
                     .tracking(2.6)
                     .foregroundStyle(
@@ -491,7 +491,7 @@ private struct VMStoreStartupView: View {
                 }
                 .animation(.easeInOut(duration: 2.15), value: animating)
                 Spacer()
-                Text("VM EXTERNAL  •  iOS")
+                Text("X TERMINIO  •  iOS")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.40))
@@ -499,6 +499,6 @@ private struct VMStoreStartupView: View {
             }
         }
         .onAppear { animating = true }
-        .accessibilityLabel("VM EXTERNAL iniciando")
+        .accessibilityLabel("X TERMINIO iniciando")
     }
 }
