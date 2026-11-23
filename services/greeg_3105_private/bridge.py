@@ -29,8 +29,8 @@ def signed_request(
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
-    if action not in ("download", "quota", "event", "device"):
-        raise ValueError("The production storage bridge only accepts reads and security controls.")
+    if action not in ("download", "quota", "event", "device", "upload"):
+        raise ValueError("Unsupported signed storage operation.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
         raise RuntimeError("Invalid private storage signing seed.")
@@ -44,10 +44,18 @@ def signed_request(
             "quota": {"kind", "subject_hash", "limit"},
             "event": {"event_code", "subject_hash", "severity"},
             "device": {"license_hash", "device_hash"},
+            "upload": {"package_id"},
         }.get(action, set())
         if set(metadata) != allowed:
             raise ValueError("Invalid signed security metadata fields.")
         payload.update(metadata)
+    if action == "upload":
+        if data is None or sha256 is None or len(data) > 2_000_000:
+            raise ValueError("Invalid package upload.")
+        payload.update({
+            "sha256": sha256,
+            "data_b64": base64.b64encode(data).decode("ascii"),
+        })
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     signature = base64.b64encode(
         Ed25519PrivateKey.from_private_bytes(key_bytes).sign(raw)
@@ -74,3 +82,19 @@ def download_private(app_id: Literal["3105", "3106"], slot: str) -> bytes:
     if len(expected) != 64 or not hmac.compare_digest(actual, expected):
         raise ValueError("Downloaded package did not pass integrity validation.")
     return data
+
+
+def upload_private(
+    app_id: Literal["3105", "3106"], slot: str, data: bytes,
+    package_id: str, expected_sha256: str,
+) -> None:
+    actual = hashlib.sha256(data).hexdigest()
+    if not hmac.compare_digest(actual, expected_sha256):
+        raise ValueError("Package did not match its expected SHA-256.")
+    response = signed_request(
+        app_id, slot, "upload", data=data, sha256=expected_sha256,
+        metadata={"package_id": package_id},
+    )
+    receipt = response.json()
+    if receipt.get("ok") is not True or receipt.get("sha256") != expected_sha256:
+        raise ValueError("Private storage did not confirm the uploaded package.")
