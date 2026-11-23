@@ -762,7 +762,7 @@ struct DRTPatchAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: DRTBackgroundProbeIntent(),
-            phrases: ["Probar segundo plano con \\(.applicationName)"],
+            phrases: ["Probar segundo plano con \(.applicationName)"],
             shortTitle: "PROBAR SIN ABRIR",
             systemImageName: "checkmark.shield"
         )
