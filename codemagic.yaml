@@ -1,7 +1,7 @@
 # VM STORE - Compilar y empaquetar una IPA sin firmar.
 workflows:
   drt-ios-unsigned:
-    name: "VM STORE - IPA sin firmar"
+    name: "X TERMINIO 3105 - IPA sin firmar"
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
@@ -9,7 +9,7 @@ workflows:
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
-        IPA_NAME: "VM-STORE"
+        IPA_NAME: "X-TERMINIO-3105"
     scripts:
       - name: "1 - Verificar proyecto y esquema"
         script: |
@@ -37,6 +37,12 @@ workflows:
             exit 1
           fi
 
+      - name: "1.7 - Generar icono X TERMINIO desde el login"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          bash scripts/prepare_x_terminio_icon.sh
+
       - name: Optimizar imágenes y videos de VM STORE
         script: |
           set -euo pipefail
@@ -51,8 +57,8 @@ workflows:
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
-          # Conservar únicamente la imagen de login y AppIcon.appiconset.
-          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' -exec rm -rf {} +
+          # Conservar recursos del login GREGG HACK, además del icono y el fondo VIP.
+          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' -exec rm -rf {} +
           # Retirar videos/fotografías empaquetadas como datasets y los
           # antiguos datos del avatar sustituido. Mantener datos de patches.
           find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
