@@ -29,7 +29,7 @@ def signed_request(
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
-    if action not in ("download", "quota", "event"):
+    if action not in ("download", "quota", "event", "device"):
         raise ValueError("The production storage bridge only accepts reads and security controls.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
@@ -43,6 +43,7 @@ def signed_request(
         allowed = {
             "quota": {"kind", "subject_hash", "limit"},
             "event": {"event_code", "subject_hash", "severity"},
+            "device": {"license_hash", "device_hash"},
         }.get(action, set())
         if set(metadata) != allowed:
             raise ValueError("Invalid signed security metadata fields.")
