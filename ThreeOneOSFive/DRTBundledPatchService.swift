@@ -385,25 +385,28 @@ enum DRTBundledPatchService {
 
     /// Devuelve true si quedó aplicado; false si se restauró el original.
     /// La restauración usa la copia de seguridad del motor original 3105.
-    static func toggle(_ slot: DRTBundledPatchSlot) throws -> Bool {
-        // Antes de cambiar una opción activa, validar el paquete nuevo. Una
-        // pérdida de conexión o key vencida no debe destruir el estado anterior.
-        let remotePackage: (Data, DecodedPatchPackage)?
-        if GREEGProtectedPatchDelivery.isEnabled && activeSlot(in: slot.group) != slot {
-            remotePackage = try bundledPackage(slot)
+    static func toggle(
+        _ slot: DRTBundledPatchSlot,
+        preloadedPackage: DecodedPatchPackage? = nil
+    ) throws -> Bool {
+        let alreadyActive = activeSlot(in: slot.group) == slot
+        // Para restaurar, usar solo el recibo original; no volver a descargar
+        // un parche ni comprobar su path antes de inspeccionar el respaldo.
+        let remotePackage: DecodedPatchPackage?
+        if GREEGProtectedPatchDelivery.isEnabled && !alreadyActive {
+            remotePackage = try preloadedPackage ?? bundledPackage(slot).1
         } else {
             remotePackage = nil
         }
         try ensureInstalled(in: slot.group)
-        // Para el modo protegido, usar la ruta verificada DENTRO del paquete.
-        // No es necesario conservar paths de juego en el binario de la IPA.
-        if let remotePackage {
-            guard let rule = remotePackage.1.project.rules.first else {
+        if !alreadyActive {
+            if let remotePackage, let path = remotePackage.project.rules.first?.relativePath {
+                try requireExistingGameTarget(for: slot.group, relativePathOverride: path)
+            } else if !GREEGProtectedPatchDelivery.isEnabled {
+                try requireExistingGameTarget(for: slot.group)
+            } else {
                 throw DRTBundledPatchError.unexpectedContents
             }
-            try requireExistingGameTarget(for: slot.group, relativePathOverride: rule.relativePath)
-        } else if !GREEGProtectedPatchDelivery.isEnabled {
-            try requireExistingGameTarget(for: slot.group)
         }
         if let previouslyActive = activeSlot(in: slot.group) {
             guard let receipt = latestReceipt(for: previouslyActive)
@@ -424,12 +427,7 @@ enum DRTBundledPatchService {
             if previouslyActive == slot { return false }
         }
 
-        let package: DecodedPatchPackage
-        if let remotePackage {
-            package = remotePackage.1
-        } else {
-            package = try bundledPackage(slot).1
-        }
+        let package = try remotePackage ?? bundledPackage(slot).1
         _ = try DevicePatchService.apply(project: package.project)
         return true
     }
@@ -488,16 +486,19 @@ enum DRTBundledPatchService {
     /// El preflight de combinaciones utiliza la misma ruta validada del
     /// paquete privado que el botón individual. No depende de rutas locales
     /// eliminadas durante la compilación protegida.
-    fileprivate static func preflightTarget(for slot: DRTBundledPatchSlot) throws {
+    fileprivate static func preflightTarget(for slot: DRTBundledPatchSlot) throws -> DecodedPatchPackage? {
         if GREEGProtectedPatchDelivery.isEnabled {
+            // Una sola descarga durante el preflight: el motor reutiliza
+            // exactamente los bytes y el path ya verificados.
             let (_, package) = try bundledPackage(slot)
             guard let path = package.project.rules.first?.relativePath else {
                 throw DRTBundledPatchError.unexpectedContents
             }
             try requireExistingGameTarget(for: slot.group, relativePathOverride: path)
-        } else {
-            try requireExistingGameTarget(for: slot.group)
+            return package
         }
+        try requireExistingGameTarget(for: slot.group)
+        return nil
     }
 
     fileprivate static func requireExistingGameTarget(
@@ -519,6 +520,10 @@ enum DRTBundledPatchService {
             case .sky: relativePath = skyPath
             }
         }
+        // La verificación de rutas utiliza el mismo permiso temporal que
+        // DevicePatchService.apply y restore. No asume acceso al otro sandbox.
+        let grant = ContainerStore.grantContainerAccess(containerPath)
+        defer { if grant >= 0 { bad_query_release(grant) } }
         let root = URL(fileURLWithPath: containerPath, isDirectory: true)
         let target = try PatchPathValidator.resolveContainedTargetURL(
             relativePath: relativePath, containerRoot: root
@@ -1028,6 +1033,7 @@ private enum DRTCombinedPatchCoordinator {
         // Comprobar recursos y destinos de los tres grupos ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
         var issues: [String] = []
+        var prepared: [DRTBundledPatchSlot: DecodedPatchPackage] = [:]
         for slot in slots {
             let label: String
             switch slot.group {
@@ -1039,7 +1045,9 @@ private enum DRTCombinedPatchCoordinator {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
             }
             do {
-                try DRTBundledPatchService.preflightTarget(for: slot)
+                if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
+                    prepared[slot] = verified
+                }
             } catch let error as DRTBundledPatchError {
                 switch error {
                 case .targetMissing:
@@ -1060,7 +1068,9 @@ private enum DRTCombinedPatchCoordinator {
                 if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
                     continue
                 }
-                let enabled = try DRTBundledPatchService.toggle(slot)
+                let enabled = try DRTBundledPatchService.toggle(
+                    slot, preloadedPackage: prepared[slot]
+                )
                 guard enabled,
                       DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot
                 else { throw DRTCombinedSelectionError.unexpectedState }
