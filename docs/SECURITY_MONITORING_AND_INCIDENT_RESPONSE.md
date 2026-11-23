@@ -27,7 +27,7 @@
 
 ## Notificaciones externas
 
-El servidor permite configurar \`VM_SECURITY_ALERT_WEBHOOK_URL\` (HTTPS) y \`VM_SECURITY_ALERT_WEBHOOK_TOKEN\` para enviar alertas sin datos sensibles. **No hay destino configurado automáticamente**: si no se proporciona un webhook, las alertas quedan registradas en Supabase para consulta administrativa.
+El servidor permite configurar \`VM_SECURITY_ALERT_WEBHOOK_URL\` (HTTPS) y \`VM_SECURITY_ALERT_WEBHOOK_TOKEN\` para enviar alertas sin datos sensibles. **Destino configurado:** el webhook privado `https://vm-store-keys.onrender.com/internal/security-alert` remite los avisos al chat `TELEGRAM_OWNER_ID` del bot VM STORE. Los tokens de autenticación están únicamente en las variables de Render, con uno independiente por aplicación. El envío de prueba fue confirmado por el receptor. Las alertas también se registran en Supabase. Si se pierde la configuración, los avisos externos dejarán de llegar, pero conservarán su registro privado.
 
 ## Protección y límites
 
