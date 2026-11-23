@@ -30,6 +30,11 @@ jobs:
           test -s "ThreeOneOSFive/Assets.xcassets/GreggCharacterMesh.dataset/mesh.bin"
           test -s "ThreeOneOSFive/Assets.xcassets/DRTGreggPersonalizado.dataset/Holo-2.3105"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
+          # Comprobar que los seis PNG reales están en el catálogo Xcode.
+          for spec in "GreggAtlasSkinStylized:Tex_0225_0out.png" "GreggAtlasJacket:Tex_0045_0out.png" "GreggAtlasFootwear:Tex_0000_0out.png" "GreggAtlasFace:Tex_0063_0out.png" "GreggAtlasHair:Tex_0261_0out.png" "GreggAtlasSkinDetail:Tex_0027_0out.png"; do
+            name="${spec%%:*}"; file="${spec#*:}"
+            test -s "ThreeOneOSFive/Assets.xcassets/${name}.dataset/${file}"
+          done
           # El catálogo UID y los 18 fragmentos del personaje anterior ya no van en la IPA.
           rm -f "ThreeOneOSFive/AlokModel/catalogo_ropa.json"
           rm -rf "ThreeOneOSFive/Assets.xcassets/VMOutfitCatalog.dataset"

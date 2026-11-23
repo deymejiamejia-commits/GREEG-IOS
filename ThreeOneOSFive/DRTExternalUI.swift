@@ -1006,21 +1006,21 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let key = SCNNode()
         key.light = SCNLight()
         key.light?.type = .omni
-        key.light?.intensity = 1100
+        key.light?.intensity = 550
         key.position = SCNVector3(2.3, 3.0, 4.0)
         scene.rootNode.addChildNode(key)
 
         let fill = SCNNode()
         fill.light = SCNLight()
         fill.light?.type = .omni
-        fill.light?.intensity = 480
+        fill.light?.intensity = 180
         fill.position = SCNVector3(-2.0, 1.2, 2.5)
         scene.rootNode.addChildNode(fill)
 
         let ambient = SCNNode()
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
-        ambient.light?.intensity = 210
+        ambient.light?.intensity = 130
         ambient.light?.color = UIColor.white
         scene.rootNode.addChildNode(ambient)
 

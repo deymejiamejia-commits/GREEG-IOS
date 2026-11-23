@@ -68,31 +68,42 @@ enum VMFixedCharacterRenderer {
         return Float(bitPattern: bits)
     }
 
-    private static func textile(_ key: String) -> SCNMaterial {
+    // Los seis atlas originales del usuario se conservan como NSDataAsset PNG.
+    // El FBX entregado sólo contiene cinco categorías de superficie;
+    // algunas texturas de piel son auxiliares, sin UV independiente.
+    private static func textureAsset(for mesh: String) -> String? {
+        switch mesh {
+        case "footwear": return "GreggAtlasFootwear"   // Tex_0000
+        case "pants": return "GreggAtlasJacket"        // Traje negro y rojo
+        case "skin": return "GreggAtlasFace"           // Máscara blanca / roja
+        case "jacket": return "GreggAtlasJacket"       // Tex_0045
+        case "hair": return "GreggAtlasHair"           // Tex_0261
+        default: return nil
+        }
+    }
+
+    private static func textile(_ key: String) -> SCNMaterial? {
+        guard let name = textureAsset(for: key),
+              let bytes = NSDataAsset(name: name)?.data,
+              let image = UIImage(data: bytes) else {
+            // Nunca sustituir una textura faltante por gris o blanco.
+            NSLog("Gregg: no se encontró la textura UV original para %@",
+                  key)
+            return nil
+        }
         let m = SCNMaterial()
-        m.name = "FBX-" + key
-        m.lightingModel = .physicallyBased
-        // Conserva UV originales del FBX. Sepatu no fue proporcionada,
-        // por lo que el calzado reutiliza celana.jpg sin tintes artificiales.
-        let preferred: String
-        switch key {
-        case "jacket": preferred = "20210528_115100"
-        case "pants", "footwear": preferred = "celana"
-        case "skin": preferred = "kulit"
-        case "hair": preferred = "rambut"
-        default: preferred = "kacamata"
-        }
-        if let url = Bundle.main.url(forResource: preferred, withExtension: "jpg",
-                                     subdirectory: "AlokModel/Textures"),
-           let texture = UIImage(contentsOfFile: url.path) {
-            m.diffuse.contents = texture
-        } else {
-            m.diffuse.contents = UIColor(white: 0.56, alpha: 1)
-        }
+        m.name = "Gregg-FBX-" + key + "-" + name
+        // Constant conserva exactamente el RGB/alpha de la imagen
+        // y evita que la iluminación PBR anterior la blanquee.
+        // La malla y sus UV siguen siendo tridimensionales.
+        m.lightingModel = .constant
+        m.diffuse.contents = image
+        m.diffuse.intensity = 1.0
         m.diffuse.wrapS = .clamp
         m.diffuse.wrapT = .clamp
-        m.roughness.contents = NSNumber(value: 0.86)
-        m.metalness.contents = NSNumber(value: 0.04)
+        m.diffuse.minificationFilter = .linear
+        m.diffuse.magnificationFilter = .linear
+        m.diffuse.mipFilter = .linear
         m.isDoubleSided = true
         return m
     }
@@ -140,7 +151,8 @@ enum VMFixedCharacterRenderer {
             let geometry = SCNGeometry(
                 sources: [vertexSource, normalSource, uvSource],
                 elements: [triangles])
-            geometry.materials = [textile(label)]
+            guard let material = textile(label) else { return nil }
+            geometry.materials = [material]
             let node = SCNNode(geometry: geometry)
             node.name = "Gregg-" + label
             root.addChildNode(node)
