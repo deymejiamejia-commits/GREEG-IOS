@@ -485,6 +485,21 @@ enum DRTBundledPatchService {
     /// El archivo se debe encontrar en el contenedor real antes de empezar.
     /// De lo contrario un paquete podría escribirse en una carpeta vacía
     /// y dar la impresión de haber activado un efecto que el juego no utiliza.
+    /// El preflight de combinaciones utiliza la misma ruta validada del
+    /// paquete privado que el botón individual. No depende de rutas locales
+    /// eliminadas durante la compilación protegida.
+    fileprivate static func preflightTarget(for slot: DRTBundledPatchSlot) throws {
+        if GREEGProtectedPatchDelivery.isEnabled {
+            let (_, package) = try bundledPackage(slot)
+            guard let path = package.project.rules.first?.relativePath else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            try requireExistingGameTarget(for: slot.group, relativePathOverride: path)
+        } else {
+            try requireExistingGameTarget(for: slot.group)
+        }
+    }
+
     fileprivate static func requireExistingGameTarget(
         for group: DRTBundledPatchGroup,
         relativePathOverride: String? = nil
@@ -1027,7 +1042,7 @@ private enum DRTCombinedPatchCoordinator {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
             }
             do {
-                try DRTBundledPatchService.requireExistingGameTarget(for: slot.group)
+                try DRTBundledPatchService.preflightTarget(for: slot)
             } catch let error as DRTBundledPatchError {
                 switch error {
                 case .targetMissing:
