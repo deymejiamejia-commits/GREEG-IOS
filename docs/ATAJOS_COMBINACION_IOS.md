@@ -16,11 +16,11 @@ Después de instalar la nueva IPA y abrir la app una vez:
 3. Crea otro con **APAGAR combinación guardada**, y llámalo **APAGAR**.
 4. Para el tercero, crea **ABRIR FREE FIRE**, añade **Abrir app** y selecciona **Free Fire**. No presupone un esquema URL privado de Garena.
 
-El atajo abre nuestra app en primer plano y comprueba licencia y permisos. 
-*ACTIVAR* intenta ejecutar solamente la combinación guardada mediante el mecanismo de parches existente.
-*APAGAR* restaura solamente las ranuras guardadas si siguen activas.
+ACTIVAR y APAGAR solicitan ejecutarse en segundo plano sin llevar VM EXTERNAL al frente. En iOS 26+ usan `supportedModes = .background` y mantienen `openAppWhenRun = false` para versiones anteriores. Si la operación requiere permiso sobre un contenedor externo que iOS no concede, falla sin afirmar éxito; no se garantiza una modificación del juego en segundo plano. 
+*ACTIVAR* intenta ejecutar solamente la combinación guardada mediante el mecanismo de parches existente, sin abrir la interfaz.
+*APAGAR* intenta restaurar solamente las ranuras guardadas si siguen activas, sin abrir la interfaz.
 Si iOS no permite acceder al contenedor externo, se muestra un error y NO se declara éxito.
-No funciona como inyección silenciosa sobre el juego: iOS no da a aplicaciones normales acceso irrestricto a otras apps.
+No funciona como una inyección sobre el juego: la ejecución en segundo plano no otorga acceso adicional a archivos de Free Fire. Mantén los tres botones del menú de Atajos; solo la acción ABRIR FREE FIRE abre el juego.
 
 ## Bolita flotante AssistiveTouch
 Ve a **Ajustes > Accesibilidad > Tocar > AssistiveTouch** y actívalo.
