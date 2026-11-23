@@ -22,6 +22,12 @@ from typing import Literal
 
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
+SUPPORTED_SLOTS = frozenset({
+    "head", "neck", "chest", "drag", "magic",
+    "neck_antena", "body_antena", "drag_antena",
+    "pablo", "mencho", "neblusa", "cuadros", "tocino",
+    "gregg_personalizado"
+})
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None)
 
 
@@ -79,6 +85,8 @@ async def get_package(
     slot: str, request: LicenseRequest, claims: dict = Depends(authorize)
 ) -> Response:
     if SLOT_NAME.fullmatch(slot) is None:
+        raise HTTPException(404, "Unknown package.")
+    if slot not in SUPPORTED_SLOTS:
         raise HTTPException(404, "Unknown package.")
     permitted = claims.get("allowed_slots")
     if permitted is not None and (not isinstance(permitted, list) or slot not in permitted):
