@@ -82,12 +82,15 @@ class Private3105APITests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 503)
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
-        app.dependency_overrides[authorize] = lambda: {"valid":False}
+        from fastapi import HTTPException
+        def deny():
+            raise HTTPException(status_code=403, detail="Unauthorized")
+        app.dependency_overrides[authorize] = deny
         with patch("services.greeg_3105_private.main.download_private", side_effect=RuntimeError("unreachable")):
             response = self.client.post("/api/v1/catalog", json={
                 "key":"TEST", "device_id":"test-device", "app_id":"3105"
             })
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.status_code, 403)
 
     def test_private_storage_bridge_does_not_depend_on_bundled_files(self) -> None:
         from unittest.mock import patch
