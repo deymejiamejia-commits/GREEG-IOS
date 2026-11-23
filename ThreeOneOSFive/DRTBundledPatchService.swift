@@ -735,20 +735,18 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
 @available(iOS 16.0, *)
 struct DRTPatchAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        [
-            AppShortcut(
-                intent: DRTActivateSavedCombinationIntent(),
-                phrases: ["Activar mi selección con \(.applicationName)"],
-                shortTitle: "ACTIVAR",
-                systemImageName: "bolt.shield.fill"
-            ),
-            AppShortcut(
-                intent: DRTDeactivateSavedCombinationIntent(),
-                phrases: ["Apagar mi selección con \(.applicationName)"],
-                shortTitle: "APAGAR",
-                systemImageName: "power"
-            )
-        ]
+        AppShortcut(
+            intent: DRTActivateSavedCombinationIntent(),
+            phrases: ["Activar mi selección con \(.applicationName)"],
+            shortTitle: "ACTIVAR",
+            systemImageName: "bolt.shield.fill"
+        )
+        AppShortcut(
+            intent: DRTDeactivateSavedCombinationIntent(),
+            phrases: ["Apagar mi selección con \(.applicationName)"],
+            shortTitle: "APAGAR",
+            systemImageName: "power"
+        )
     }
 }
 
