@@ -97,6 +97,11 @@ workflows:
           APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
           test -d "$APP_PATH"
           test -f "$APP_PATH/Info.plist"
+          # 3105.app permanece como nombre técnico; el usuario verá X TERMINIO.
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
+          BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
+          test "$DISPLAY_NAME" = "X TERMINIO" || { echo "Nombre visible incorrecto: $DISPLAY_NAME"; exit 1; }
+          test "$BUNDLE_NAME" = "X TERMINIO" || { echo "Nombre interno incorrecto: $BUNDLE_NAME"; exit 1; }
 
           echo "=== Datos reales de la aplicación compilada ==="
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
