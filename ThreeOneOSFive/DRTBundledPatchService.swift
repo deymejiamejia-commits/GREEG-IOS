@@ -546,6 +546,7 @@ enum DRTBundledPatchService {
             // El servidor entrega el .3105 original. No se incluye clave AES.
             data = try GREEGProtectedPatchDelivery.download(slot)
         } else {
+            let vault = try encryptedVaultData(for: slot)
             if slot == .greggPersonalizado || slot == .mencho || slot == .pablo || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
                 || slot == .neckAntenna || slot == .chestAntenna
                 || slot == .dragAntenna
@@ -567,7 +568,7 @@ enum DRTBundledPatchService {
                     throw DRTBundledPatchError.unexpectedContents
                 }
             }
-            }
+        }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else {
             throw DRTBundledPatchError.unexpectedContents
