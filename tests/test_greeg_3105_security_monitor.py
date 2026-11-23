@@ -42,6 +42,19 @@ class SecurityMonitorTests(unittest.TestCase):
                               side_effect=httpx.ConnectError("offline")):
                 self.assertTrue(monitor._check_quota("ip", "a" * 64, 120))
 
+    def test_device_anomaly_report_is_throttled(self):
+        from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
+        with patch.dict(os.environ, {"VM_SECURITY_AUDIT_ENABLED": "1"}):
+            with patch.object(monitor, "_device_observations",
+                              SlidingWindowLimiter(window_seconds=600)):
+                with patch.object(monitor, "signed_request") as signed:
+                    monitor._observe_device("a" * 64, "b" * 64)
+                    monitor._observe_device("a" * 64, "b" * 64)
+                    self.assertEqual(signed.call_count, 1)
+                    self.assertEqual(signed.call_args.kwargs["metadata"], {
+                        "license_hash": "a" * 64, "device_hash": "b" * 64
+                    })
+
     def test_reject_unknown_security_event(self):
         with self.assertRaises(ValueError):
             monitor._record("arbitrary_code", "a" * 64, "critical")
