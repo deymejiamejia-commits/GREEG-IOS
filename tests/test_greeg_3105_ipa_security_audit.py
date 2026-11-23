@@ -37,6 +37,12 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         (self.app / "appbin").write_bytes(b"assetindexer.ABCDEFGHIJKLMNOPQRSTUV")
         self.assertTrue(scan(self.app))
 
+    def test_rejects_embedded_instrumentation_library(self):
+        library = self.app / "Frameworks" / "FridaGadget.dylib"
+        library.parent.mkdir()
+        library.write_bytes(b"pretend dylib")
+        self.assertTrue(scan(self.app))
+
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
