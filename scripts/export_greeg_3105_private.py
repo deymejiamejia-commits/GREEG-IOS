@@ -54,6 +54,30 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
         if reply.json().get("allowed") is not True:
             raise RuntimeError("Distributed security gate did not pass its health check.")
         print("Signed distributed quota check passed.")
+    if os.environ.get("VM_SECURITY_ALERT_SMOKE_TEST") == "1":
+        import httpx
+        from urllib.parse import urlsplit
+        destination = os.environ.get("VM_SECURITY_ALERT_WEBHOOK_URL", "")
+        credential = os.environ.get("VM_SECURITY_ALERT_WEBHOOK_TOKEN", "")
+        parsed = urlsplit(destination)
+        if parsed.scheme != "https" or not parsed.hostname or len(credential) < 48:
+            raise RuntimeError("Telegram security alert destination is not configured.")
+        try:
+            response = httpx.post(
+                destination, json={
+                    "app_id": APP_ID,
+                    "severity": "warning",
+                    "event_code": "test_notification"
+                }, headers={"Authorization": "Bearer " + credential},
+                timeout=12.0, follow_redirects=False,
+            )
+            response.raise_for_status()
+            answer = response.json()
+            if not (answer.get("delivered") is True or answer.get("deduplicated") is True):
+                raise RuntimeError("Alert receiver did not confirm message delivery.")
+        except (httpx.HTTPError, ValueError):
+            raise RuntimeError("Telegram security alert delivery test failed.") from None
+        print(f"Telegram administrator security alert confirmed for {APP_ID}.")
     print(f"Verified {count} private packages for {APP_ID} in memory; no files staged.")
     return {"verified": count}
 
