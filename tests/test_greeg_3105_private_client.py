@@ -20,6 +20,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_remote_catalog_replaces_old_static_mappings(self):
         self.assertIn("var packageID: UUID {", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID", SOURCE)
+        self.assertNotIn("?? UUID()", SOURCE)
+        self.assertIn("UUID(uuid: (0, 0, 0, 0", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID", SOURCE)
 
