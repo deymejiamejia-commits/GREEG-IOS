@@ -21,6 +21,7 @@ from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 
 logger = logging.getLogger("private_delivery.security")
 _alerts = SlidingWindowLimiter(window_seconds=1800, max_subjects=4096)
+_device_observations = SlidingWindowLimiter(window_seconds=600, max_subjects=4096)
 APP_ID = "3105"
 KINDS = {"ip", "key", "download", "catalog"}
 CODES = {"license_denied", "device_mismatch", "suspicious_traffic",
@@ -100,3 +101,26 @@ def _record(code: str, identity_hash: str, severity: str) -> None:
 async def record(code: str, identity_hash: str,
                  severity: str = "warning") -> None:
     await asyncio.to_thread(_record, code, identity_hash, severity)
+
+
+def _observe_device(license_hash: str, device_hash: str) -> None:
+    """Report one successful licensed device pair per 10-minute interval."""
+    if os.environ.get("VM_SECURITY_AUDIT_ENABLED") != "1":
+        return
+    pair = license_hash + ":" + device_hash
+    if not _device_observations.allow(pair, limit=1):
+        return
+    try:
+        signed_request(APP_ID, "security", "device", metadata={
+            "license_hash": license_hash, "device_hash": device_hash
+        })
+    except (httpx.HTTPError, OSError, ValueError, RuntimeError, KeyError):
+        logger.warning("device_anomaly_monitor_unavailable",
+                       extra={"app": APP_ID})
+
+
+async def observe_device(license_key: str, device_id: str) -> None:
+    # Only call after the central license backend confirms a valid key.
+    license_hash = fingerprint("license:" + license_key)
+    device_hash = fingerprint("device:" + device_id)
+    await asyncio.to_thread(_observe_device, license_hash, device_hash)
