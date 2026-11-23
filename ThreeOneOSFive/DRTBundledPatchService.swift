@@ -22,7 +22,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case cuadros = "CUADROS"
     case tocino = "TOCINO"
     case morado = "MORADO"
-    case celeste = "CELESTE"
+    case celeste = "CELESTE" // Solo recibos antiguos; no se ofrece en el menú.
+    case greggPersonalizado = "GREGG_PERSONALIZADO"
     case mia = "MIA"
     case scarface = "SCARFACE"
     case cartas = "CARTAS"
@@ -63,6 +64,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .dragAntenna: return "DRTAntennaDrag"
         case .mia, .scarface, .cartas: return "CieloMod\(rawValue.capitalized)"
         case .morado, .celeste: return "DRTLocal\(rawValue.capitalized)"
+        case .greggPersonalizado: return "DRTGreggPersonalizado"
         default: return "DRTVault\(rawValue.capitalized)"
         }
     }
@@ -102,7 +104,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .neck, .chest, .magic, .drag, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
         case .mia, .scarface, .cartas: return .sky
         }
     }
@@ -133,6 +135,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .tocino: return UUID(uuidString: "D240147A-98C5-4EF7-8277-C7295AA8F709")!
         case .morado: return UUID(uuidString: "5AE30DE0-F476-4D55-9768-9C1013BD56DE")!
         case .celeste: return UUID(uuidString: "A54B9EA1-7196-45A2-8887-23617DEDA05B")!
+        case .greggPersonalizado: return UUID(uuidString: "287F92E9-1F78-41CD-9E04-AE0A6730A382")!
         case .mia: return UUID(uuidString: "0638D8C4-0A6B-4543-A0C4-375619ABD315")!
         case .scarface: return UUID(uuidString: "7DE3A93C-60A1-4E33-9427-E6A98EF4A2C6")!
         case .cartas: return UUID(uuidString: "4901A4EE-7AF5-40BF-9210-499FE683DF4B")!
@@ -165,6 +168,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .tocino: return "7ebdf3116399f27905193b4ac5f8975b6a7cb9249986d8a54c43767f00f1cad9"
         case .morado: return "f0c08be7e45b9f5878db5404fe6b4a0b0004794522aec4a826f53c21292d128c"
         case .celeste: return "3da5c11510546d6211bb1127ed467380a200d158f22d43291b4965be41be6525"
+        case .greggPersonalizado: return "e7d8321f487e0d4fa1f1d718eed4e8395bbecac4b446b89b59a365c902aa0ce6"
         case .mia: return "0e1cab4dd853b0365e9ecee54b70492e3e7edfd6e7d7af410ea41fade4250d56"
         case .scarface: return "cfe32f2242e9f789ad836eaad763b65f31d1b47a517ba548117a0736d9eec938"
         case .cartas: return "33b150daaf7bf7577298a76bad6802f29625ba9928b68bc6127176b8f8a39afe"
@@ -394,7 +398,7 @@ enum DRTBundledPatchService {
     ) throws -> (Data, DecodedPatchPackage) {
         let vault = try encryptedVaultData(for: slot)
         let data: Data
-        if slot == .morado || slot == .celeste || slot.hasUpdatedPackage
+        if slot == .greggPersonalizado || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
             || slot == .neckAntenna || slot == .chestAntenna
             || slot == .dragAntenna
             || (slot.group == .sky && NSDataAsset(name: slot.assetName) == nil) {
@@ -714,7 +718,7 @@ struct DRTSelectionWorkflow: View {
     @State private var success = false
 
     private let holograms: [DRTBundledPatchSlot] = [
-        .morado, .celeste, .cuadros, .neblusa, .tocino, .pablo
+        .greggPersonalizado, .cuadros, .neblusa, .tocino, .pablo
     ]
     private let aims: [DRTBundledPatchSlot] = [
         .head, .neck, .chest, .drag, .magic
@@ -963,7 +967,8 @@ struct DRTSelectionWorkflow: View {
     private func titleFor(_ slot: DRTBundledPatchSlot) -> String {
         switch slot {
         case .morado: return "HOLOGRAMA MORADO"
-        case .celeste: return "HOLOGRAMA CELESTE"
+        case .celeste: return "HOLOGRAMA CELESTE" // Solo diagnóstico de versiones anteriores.
+        case .greggPersonalizado: return "GREGG PERZONALIZADO"
         case .cuadros: return "HOLOGRAMA CUADROS"
         case .neblusa: return "HOLOGRAMA NEBLUSA"
         case .tocino: return "HOLOGRAMA TOCINO"
