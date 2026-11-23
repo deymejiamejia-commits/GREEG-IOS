@@ -18,6 +18,20 @@ RAW_PATTERNS = (
     re.compile(rb"Documents/contentcache/(?:Compulsory|Optional)/ios/"),
     re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}"),
 )
+# Server credentials and private signing material must NEVER be compiled into
+# the distributed iOS application. URLs remain public connection metadata.
+SERVER_SECRET_MARKERS = (
+    b"SUPABASE_SERVICE_ROLE_KEY",
+    b"VM_PRIVATE_STORAGE_SIGNING_SEED_B64",
+    b"TELEGRAM_BOT_TOKEN",
+    b"KEY_HASH_SECRET",
+    b"VM_SECURITY_HASH_PEPPER",
+    b"VM_SECURITY_ALERT_WEBHOOK_TOKEN",
+    b"-----BEGIN PRIVATE KEY-----",
+    b"-----BEGIN RSA PRIVATE KEY-----",
+    b"-----BEGIN EC PRIVATE KEY-----",
+)
+SECRET_PATTERNS = tuple(re.compile(re.escape(marker)) for marker in SERVER_SECRET_MARKERS)
 UTF16_PATTERNS = tuple(
     re.compile(b"".join(bytes((x, 0)) for x in pattern))
     for pattern in (
@@ -58,6 +72,9 @@ def scan(app: Path) -> list[str]:
                 if not part:
                     break
                 buffer = previous + part
+                if any(pattern.search(buffer) for pattern in SECRET_PATTERNS):
+                    violations.append(f"Server-only credential marker present: {relative}")
+                    break
                 if any(pattern.search(buffer) for pattern in RAW_PATTERNS + UTF16_PATTERNS):
                     violations.append(f"Embedded game target literal: {relative}")
                     break
