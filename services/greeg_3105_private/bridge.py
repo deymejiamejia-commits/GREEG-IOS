@@ -11,6 +11,7 @@ import hmac
 import json
 import os
 import time
+import uuid
 from typing import Literal
 
 import httpx
@@ -27,18 +28,16 @@ def signed_request(
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
+    if action != "download":
+        raise ValueError("The production storage bridge is read-only.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
         raise RuntimeError("Invalid private storage signing seed.")
     payload: dict = {
         "op": action, "app_id": app_id, "slot": slot,
-        "sent_at": int(time.time() * 1000)
+        "sent_at": int(time.time() * 1000),
+        "nonce": uuid.uuid4().hex,
     }
-    if action == "upload":
-        if not data or len(data) > 4 * 1024 * 1024:
-            raise ValueError("Invalid private package size.")
-        payload["payload_b64"] = base64.b64encode(data).decode("ascii")
-        payload["sha256"] = sha256 or hashlib.sha256(data).hexdigest()
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     signature = base64.b64encode(
         Ed25519PrivateKey.from_private_bytes(key_bytes).sign(raw)
