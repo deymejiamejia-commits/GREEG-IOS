@@ -652,7 +652,7 @@ private enum DRTSavedPatchShortcutError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noSelection:
-            return "Primero guarda un holograma y un AIM en VM EXTERNAL."
+            return "Primero guarda un holograma y un AIM en X TERMINIO."
         case .notAuthorized:
             return "Abre la app e inicia sesión con una key vigente antes de usar ACTIVAR."
         case .unchanged:
