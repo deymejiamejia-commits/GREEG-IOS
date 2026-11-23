@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare Render's ephemeral cache only from signed private Supabase Storage.
+"""Verify private Supabase Storage without staging package bytes on Render disk.
 
 No original packages, AES key, package UUIDs, SHA mapping or original target
 paths are stored in GitHub. An unavailable bucket fails the deployment closed.
@@ -7,9 +7,6 @@ paths are stored in GitHub. An unavailable bucket fails the deployment closed.
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
-import os
 import sys
 from pathlib import Path
 
@@ -33,34 +30,19 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
     if output == root or (output.is_relative_to(root)
             and not (disposable_build and output == allowed)):
         raise ValueError("Private cache output must be outside Git, or the ignored Render checkout directory.")
-    # Validate all objects before creating or replacing anything.
-    verified = {}
+    # Verify private Storage using transient memory only.
+    # No .3105 packages or manifests are written to Render deployment disk.
+    count = 0
     for slot in SLOTS:
-        data = download_private(APP_ID, slot)
-        if not data.startswith(b"3105PATCH\x00") or len(data) > 32 * 1024 * 1024:
-            raise ValueError("Private Storage returned an invalid package.")
-        verified[slot] = data
-    if len(verified) != len(SLOTS):
-        raise ValueError("Private Storage catalog is incomplete.")
-    original_umask = os.umask(0o077)
-    try:
-        output.mkdir(parents=True, exist_ok=True)
-        mapping = {}
-        for slot, data in verified.items():
-            filename = slot + ".3105"
-            path = output / filename
-            path.write_bytes(data)
-            path.chmod(0o600)
-            mapping[slot] = {
-                "file": filename, "sha256": hashlib.sha256(data).hexdigest()
-            }
-        catalog = output / "manifest.json"
-        catalog.write_text(json.dumps({"slots": mapping}, indent=2) + "\n", encoding="utf-8")
-        catalog.chmod(0o600)
-    finally:
-        os.umask(original_umask)
-    print(f"Verified {len(verified)} packages for app {APP_ID} from private Supabase Storage.")
-    return mapping
+        payload = download_private(APP_ID, slot)
+        if not payload.startswith(b"3105PATCH\x00") or len(payload) > 32 * 1024 * 1024:
+            raise ValueError("Invalid package delivered by private Storage.")
+        count += 1
+        del payload
+    if count != len(SLOTS):
+        raise ValueError("Private package catalog incomplete.")
+    print(f"Verified {count} private packages for {APP_ID} in memory; no files staged.")
+    return {"verified": count}
 
 
 def main():
