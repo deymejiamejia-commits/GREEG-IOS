@@ -10,7 +10,12 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
+
+# python scripts/export_*.py starts with scripts/ as sys.path[0].
+# Add the checkout root so the isolated services package resolves on Render.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from services.greeg_3105_private.bridge import download_private
 
