@@ -787,7 +787,12 @@ extension DRTBundledPatchService {
 // MARK: - Configuración local de Holograma + AIM para Atajos de iOS
 // GUARDAR solo persiste preferencias. No aplica parches.
 struct DRTSavedPatchProfile: Codable {
-    private static let storageKey = "vm.saved-combination.v1"
+    // 3105 usa su propio registro. El anterior solo se lee para recuperar
+    // selecciones existentes al actualizar, nunca para sobrescribir una nueva.
+    private static let legacyStorageKey = "vm.saved-combination.v1"
+    private static let storageKey = "greeg.3105.saved-combination.v2"
+    private static let filename = "greeg-3105-current-combination.json"
+
     let hologramID: String
     let aimID: String
     let savedAt: Date
@@ -813,23 +818,58 @@ struct DRTSavedPatchProfile: Codable {
         return Self.validHolograms.contains(h) && Self.validAims.contains(a)
     }
 
+    private static func profileURL() -> URL? {
+        guard let root = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        ).first else { return nil }
+        return root.appendingPathComponent(filename, isDirectory: false)
+    }
+
+    /// Siempre lee la selección actual desde disco. No utiliza un perfil
+    /// capturado al crear el atajo ni una copia de la sesión de SwiftUI.
     static func load() -> DRTSavedPatchProfile? {
-        guard let data = UserDefaults.standard.data(forKey: storageKey),
-              let item = try? JSONDecoder().decode(Self.self, from: data),
-              item.valid else { return nil }
-        return item
+        if let url = profileURL(), FileManager.default.fileExists(atPath: url.path) {
+            // Si el registro nuevo está corrupto, fallar de forma explícita:
+            // volver al registro legado reactivaría una selección antigua.
+            guard let data = try? Data(contentsOf: url),
+                  let item = try? JSONDecoder().decode(Self.self, from: data),
+                  item.valid else { return nil }
+            return item
+        }
+        for key in [storageKey, legacyStorageKey] {
+            if let data = UserDefaults.standard.data(forKey: key),
+               let item = try? JSONDecoder().decode(Self.self, from: data),
+               item.valid { return item }
+        }
+        return nil
     }
 
     @discardableResult
     static func save(hologram: DRTBundledPatchSlot,
                      aim: DRTBundledPatchSlot) -> Bool {
         guard validHolograms.contains(hologram),
-              validAims.contains(aim) else { return false }
+              validAims.contains(aim),
+              let url = profileURL() else { return false }
         let item = Self(hologramID: hologram.rawValue,
                         aimID: aim.rawValue, savedAt: Date())
         guard let data = try? JSONEncoder().encode(item) else { return false }
-        UserDefaults.standard.set(data, forKey: storageKey)
-        return UserDefaults.standard.data(forKey: storageKey) == data
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            // Escritura atómica: el atajo ve la selección anterior completa
+            // o la nueva completa, nunca media combinación.
+            try data.write(to: url, options: .atomic)
+            guard let reloaded = load(),
+                  reloaded.hologramID == item.hologramID,
+                  reloaded.aimID == item.aimID,
+                  reloaded.savedAt == item.savedAt else { return false }
+            UserDefaults.standard.set(data, forKey: storageKey)
+            return true
+        } catch {
+            return false
+        }
     }
 }
 
@@ -868,20 +908,17 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        guard let selection = DRTSavedPatchProfile.load(),
-              let hologram = selection.hologramSlot,
-              let aim = selection.aimSlot else {
-            throw DRTSavedPatchShortcutError.noSelection
-        }
-        // Solo restaurar la combinación guardada, no otras opciones ni cielos.
+        // Restaurar los recibos realmente activos, incluso si GUARDAR ya
+        // sustituyó la selección para la próxima activación del atajo.
+        // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
         var restored = 0
-        for slot in [hologram, aim] {
-            guard DRTBundledPatchService.activeSlot(in: slot.group) == slot else {
+        for group: DRTBundledPatchGroup in [.hologram, .avatar] {
+            guard let active = DRTBundledPatchService.activeSlot(in: group) else {
                 continue
             }
-            let enabled = try DRTBundledPatchService.toggle(slot)
+            let enabled = try DRTBundledPatchService.toggle(active)
             guard !enabled,
-                  DRTBundledPatchService.activeSlot(in: slot.group) != slot else {
+                  DRTBundledPatchService.activeSlot(in: group) != active else {
                 throw DRTSavedPatchShortcutError.unchanged
             }
             restored += 1
