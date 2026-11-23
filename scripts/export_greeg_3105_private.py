@@ -7,6 +7,8 @@ to Git. After export the API requires a key and validates every response.
 from __future__ import annotations
 
 import argparse
+import subprocess
+import sys
 import base64
 import hashlib
 import json
@@ -111,6 +113,15 @@ def main() -> None:
     parser.add_argument("--ci-ephemeral", action="store_true")
     args = parser.parse_args()
     export(args.root, args.output, disposable_build=args.ci_ephemeral)
+    # The existing Render build step still generates the exact original bytes.
+    # Import and verify them in private Supabase Storage before removing Git
+    # sources. Migration failures stop this build without deleting originals.
+    if os.environ.get("VM_PRIVATE_STORAGE_BRIDGE_URL"):
+        subprocess.run([
+            sys.executable, "-m", "scripts.migrate_to_private_storage",
+            "--app-id", "3105",
+            "--manifest", str(args.output / "manifest.json")
+        ], check=True)
 
 
 if __name__ == "__main__":
