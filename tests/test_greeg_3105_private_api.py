@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from services.greeg_3105_private.main import app, authorize
+
+
+class Private3105APITests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        self.raw = b"3105PATCH\x00test"
+        (self.root / "head.3105").write_bytes(self.raw)
+        manifest = self.root / "manifest.json"
+        manifest.write_text(json.dumps({"slots": {
+            "head": {"file": "head.3105", "sha256": hashlib.sha256(self.raw).hexdigest()}
+        }}))
+        self.previous = {k: os.environ.get(k) for k in (
+            "GREEG_3105_PATCH_DIRECTORY", "GREEG_3105_PATCH_MANIFEST"
+        )}
+        os.environ["GREEG_3105_PATCH_DIRECTORY"] = str(self.root)
+        os.environ["GREEG_3105_PATCH_MANIFEST"] = str(manifest)
+        app.dependency_overrides[authorize] = lambda: {"valid": True}
+        self.client = TestClient(app)
+
+    def tearDown(self) -> None:
+        self.client.close()
+        app.dependency_overrides.clear()
+        for key, value in self.previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def fetch(self, slot: str):
+        return self.client.post("/api/v1/patches/" + slot, json={
+            "key": "TEST-KEY", "device_id": "test-3105", "app_id": "3105"
+        })
+
+    def test_returns_verified_original_with_no_store(self) -> None:
+        response = self.fetch("head")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, self.raw)
+        self.assertIn("no-store", response.headers["cache-control"])
+
+    def test_slot_entitlement(self) -> None:
+        app.dependency_overrides[authorize] = lambda: {
+            "valid": True, "allowed_slots": ["neck"]
+        }
+        self.assertEqual(self.fetch("head").status_code, 403)
+
+    def test_unknown_slot_rejected(self) -> None:
+        self.assertEqual(self.fetch("missing").status_code, 404)
+
+    def test_modified_package_rejected(self) -> None:
+        (self.root / "head.3105").write_bytes(b"modified")
+        self.assertEqual(self.fetch("head").status_code, 503)
+
+    def test_invalid_app_id(self) -> None:
+        response = self.client.post("/api/v1/patches/head", json={
+            "key": "TEST-KEY", "device_id": "test-3105", "app_id": "3106"
+        })
+        self.assertEqual(response.status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()
