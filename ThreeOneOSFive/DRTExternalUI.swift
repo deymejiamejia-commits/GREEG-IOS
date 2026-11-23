@@ -11,11 +11,6 @@ import UniformTypeIdentifiers
 
 
 
-// BACKEND DE PRODUCCIÓN: servicio Render conectado a Games Kinbo.
-// URL base fija: /api/player?uid=...&region=... se agrega automáticamente.
-// La API key pertenece únicamente al servidor Render, nunca a la IPA.
-private let RENDER_BASE_URL = "https://gameskinbo-ff-backend.onrender.com"
-
 // Efecto visual breve, únicamente tras una activación confirmada.
 // No toca los archivos del juego ni altera las operaciones existentes.
 private struct VMActivationLightning: View {
@@ -73,597 +68,23 @@ private struct VMActivationLightning: View {
 }
 
 
-// VM STORE: consulta no oficial de atuendos públicos por UID.
-// Una tarjeta de ropa 2D NO es una malla 3D ni modifica el avatar original.
-// La consulta por UID usa los IDs de prendas como fuente de verdad.
-// No necesita generar tarjetas de ropa ni descargar fotografías.
-private struct VMWardrobeSnapshot: Codable {
-    let uid: String
-    let nickname: String
-    let region: String
-    let clothes: [String]
-    // Opcional para descodificar sin error los perfiles guardados anteriormente.
-    var slotIDs: [String: String]? = nil
-    let fetchedAt: Date
-}
-
-private struct VMWardrobeResult {
-    let snapshot: VMWardrobeSnapshot
-    let image: UIImage?
-}
-
-private enum VMWardrobeCache {
-    private static func key(for uid: String) -> String {
-        "vmexternal.wardrobe.cachedUID.render.v3." + uid
-    }
-
-    static func load(uid: String) -> VMWardrobeSnapshot? {
-        guard let data = UserDefaults.standard.data(forKey: key(for: uid)),
-              let saved = try? JSONDecoder().decode(VMWardrobeSnapshot.self, from: data),
-              saved.uid == uid else { return nil }
-        return saved
-    }
-
-    static func save(_ snapshot: VMWardrobeSnapshot) {
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        UserDefaults.standard.set(data, forKey: key(for: snapshot.uid))
-    }
-
-    private static func imageURL(for snapshot: VMWardrobeSnapshot) -> URL {
-        // Asociar imagen a los IDs concretos. Nunca mezclar ropa de otros UID.
-        let signature = snapshot.uid + "|" + snapshot.clothes.joined(separator: ",")
-        let hash = SHA256.hash(data: Data(signature.utf8))
-            .map { String(format: "%02x", $0) }.joined()
-        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("VMWardrobe", isDirectory: true)
-            .appendingPathComponent(hash + ".png")
-    }
-
-    static func image(for snapshot: VMWardrobeSnapshot) -> UIImage? {
-        guard let data = try? Data(contentsOf: imageURL(for: snapshot)),
-              data.count < 8_000_000 else { return nil }
-        return UIImage(data: data)
-    }
-
-    static func save(_ image: UIImage, for snapshot: VMWardrobeSnapshot) {
-        guard let data = image.pngData(), data.count < 8_000_000 else { return }
-        let url = imageURL(for: snapshot)
-        do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
-                                                     withIntermediateDirectories: true)
-            try data.write(to: url, options: .atomic)
-        } catch {
-            // La imagen es opcional. Los IDs permanecen disponibles sin disco.
-        }
-    }
-}
-
-@MainActor
-private enum VMWardrobeRateGate {
-    // Compartido entre instancias del visor para reducir las consultas.
-    private static var lastAttempt: [String: Date] = [:]
-    private static var providerCooldownUntil: Date = .distantPast
-
-    static func remaining(uid: String, region: String, automatic: Bool) -> Int {
-        let lookup = uid + "|" + region.uppercased()
-        let minimum: TimeInterval = automatic ? 900 : 90
-        let nextAttempt = lastAttempt[lookup]?.addingTimeInterval(minimum)
-            ?? .distantPast
-        let until = max(providerCooldownUntil, nextAttempt)
-        return Int(max(0, until.timeIntervalSinceNow).rounded(.up))
-    }
-
-    static func markAttempt(uid: String, region: String) {
-        lastAttempt[uid + "|" + region.uppercased()] = Date()
-    }
-
-    static func pauseProvider(seconds: Int) {
-        let safeSeconds = min(86_400, max(60, seconds))
-        providerCooldownUntil = max(
-            providerCooldownUntil,
-            Date().addingTimeInterval(TimeInterval(safeSeconds)))
-    }
-}
-
-private enum VMWardrobeAPI {
-    // Esta app solo consulta el backend propio de Render.
-    // GAMESKINBO_API_KEY nunca se incorpora al código del iPhone.
-    enum LookupError: LocalizedError {
-        case invalidUID
-        case notConfigured
-        case invalidResponse(String)
-        case server(String)
-        case rateLimited(Int)
-
-        var errorDescription: String? {
-            switch self {
-            case .invalidUID:
-                return "El UID debe tener entre 8 y 12 dígitos numéricos."
-            case .notConfigured:
-                return "Configura RENDER_BASE_URL con la URL de tu servicio Render."
-            case .rateLimited(let seconds):
-                return "Consulta aplazada para proteger la cuota. Reintenta en \(seconds) segundos."
-            case .invalidResponse(let message), .server(let message):
-                return message
-            }
-        }
-
-        var technicalDetails: String? {
-            switch self {
-            case .invalidUID, .notConfigured, .rateLimited(_):
-                return nil
-            case .invalidResponse(let message), .server(let message):
-                return message
-            }
-        }
-    }
-
-    private static func endpoint(uid: String, region: String) throws -> URL {
-        let text = RENDER_BASE_URL.trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard !text.isEmpty,
-              var parts = URLComponents(string: text),
-              parts.scheme?.lowercased() == "https",
-              let host = parts.host, !host.isEmpty,
-              parts.user == nil, parts.password == nil else {
-            throw LookupError.notConfigured
-        }
-        let prefix = parts.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        parts.path = prefix.isEmpty ? "/api/player" : "/" + prefix + "/api/player"
-        parts.queryItems = [
-            URLQueryItem(name: "uid", value: uid),
-            URLQueryItem(name: "region", value: region)
-        ]
-        guard let url = parts.url else { throw LookupError.notConfigured }
-        return url
-    }
-
-    static func load(uid: String, preferredRegion: String?,
-                     forceRefresh: Bool) async throws -> VMWardrobeResult {
-        guard (8...12).contains(uid.count),
-              uid.allSatisfy({ $0.isASCII && $0.isNumber }) else {
-            throw LookupError.invalidUID
-        }
-        // Usar ropa verificada en disco si la actualización es automática.
-        if !forceRefresh,
-           let saved = VMWardrobeCache.load(uid: uid),
-           !saved.clothes.isEmpty,
-           Date().timeIntervalSince(saved.fetchedAt) < 900 {
-            return VMWardrobeResult(
-                snapshot: saved, image: VMWardrobeCache.image(for: saved))
-        }
-        let candidate = (preferredRegion ?? "AUTO").uppercased()
-        let supported: Set<String> = [
-            "AUTO", "LAT", "SAC", "BR", "US", "NA",
-            "IND", "BD", "SG", "ID", "TH", "PK"
-        ]
-        let region = supported.contains(candidate) ? candidate : "AUTO"
-        let url = try endpoint(uid: uid, region: region)
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.httpMethod = "GET"
-        request.timeoutInterval = 12
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw LookupError.server("Render no respondió: " + error.localizedDescription)
-        }
-        guard let http = response as? HTTPURLResponse else {
-            throw LookupError.invalidResponse("Render: respuesta sin estado HTTP.")
-        }
-        guard data.count < 2_000_000,
-              let json = try? JSONSerialization.jsonObject(with: data),
-              let object = json as? [String: Any] else {
-            throw LookupError.invalidResponse(
-                "Render HTTP \(http.statusCode): respuesta JSON inválida.")
-        }
-        let detail = (object["error"] as? String) ?? ""
-        // Nuevo backend: 429 con Retry-After; compatibilidad con 502 antiguo.
-        if http.statusCode == 429 ||
-           (http.statusCode == 502 && detail.contains("HTTP 429")) {
-            let rawRetry = Int(http.value(forHTTPHeaderField: "Retry-After") ?? "")
-            throw LookupError.rateLimited(min(86_400, max(60, rawRetry ?? 180)))
-        }
-        guard (200...299).contains(http.statusCode) else {
-            throw LookupError.server(
-                "Render HTTP \(http.statusCode): " +
-                (detail.isEmpty ? "No se pudo obtener el perfil." : detail))
-        }
-        guard object["success"] as? Bool == true else {
-            throw LookupError.server(
-                detail.isEmpty ? "La API no devolvió ropa equipada." : detail)
-        }
-        guard (object["uid"] as? String) == uid else {
-            throw LookupError.invalidResponse("Render devolvió un UID distinto.")
-        }
-
-        var clothes: [String] = []
-        var seen = Set<String>()
-        for value in object["clothes"] as? [Int] ?? [] {
-            let id = String(value)
-            if (5...15).contains(id.count),
-               id.allSatisfy({ $0.isASCII && $0.isNumber }),
-               seen.insert(id).inserted {
-                clothes.append(id)
-            }
-        }
-        guard !clothes.isEmpty else {
-            throw LookupError.server("La cuenta no tiene IDs de ropa disponibles.")
-        }
-
-        var slotIDs: [String: String] = [:]
-        let knownSlots: Set<String> = [
-            "head", "mask", "top", "pants", "shoes",
-            "backpack", "facepaint", "accessory"
-        ]
-        if let fields = object["slots"] as? [String: Any] {
-            for (slot, raw) in fields where knownSlots.contains(slot) {
-                let id = (raw as? NSNumber)?.stringValue
-                    ?? (raw as? String) ?? ""
-                if seen.contains(id) { slotIDs[slot] = id }
-            }
-        }
-        // Catálogo incluido en el bundle, sin estimar prendas ni generar mallas.
-        for id in clothes {
-            if let slot = VMVerifiedOutfitSlots.slot(for: id),
-               slotIDs[slot.rawValue] == nil {
-                slotIDs[slot.rawValue] = id
-            }
-        }
-
-        let name = (object["nickname"] as? String) ?? "Jugador de Free Fire"
-        let playerRegion = (object["region"] as? String) ?? region
-        let snapshot = VMWardrobeSnapshot(
-            uid: uid, nickname: name, region: playerRegion.uppercased(),
-            clothes: clothes, slotIDs: slotIDs, fetchedAt: Date()
-        )
-        return VMWardrobeResult(
-            snapshot: snapshot, image: VMWardrobeCache.image(for: snapshot))
-    }
-}
-
-private struct VMWardrobeCatalogEntry: Codable {
-    let name: String
-    let type: String
-    let rarity: String
-}
-
-// Metadatos LOCALES incluidos en la IPA. No consulta APIs ni catálogos públicos.
-@MainActor
-private final class VMWardrobeLocalCatalog: ObservableObject {
-    @Published private(set) var entries: [String: VMWardrobeCatalogEntry] = [:]
-
-    private struct Garment: Decodable {
-        let name: String?
-        let slot: String?
-    }
-
-    private struct Manifest: Decodable {
-        let items: [String: Garment]
-    }
-
-    func loadIfNeeded() async {
-        guard entries.isEmpty else { return }
-        let file = Bundle.main.url(
-            forResource: "catalogo_ropa", withExtension: "json",
-            subdirectory: "AlokModel"
-        )
-        let bytes = file.flatMap { try? Data(contentsOf: $0) }
-            ?? NSDataAsset(name: "VMOutfitCatalog")?.data
-        guard let bytes,
-              let manifest = try? JSONDecoder().decode(Manifest.self, from: bytes)
-        else { return }
-        entries = manifest.items.compactMapValues { item in
-            guard let name = item.name, !name.isEmpty else { return nil }
-            return VMWardrobeCatalogEntry(
-                name: name, type: item.slot ?? "", rarity: "")
-        }
-    }
-
-    func resolveMissing(ids: [String]) async {
-        // Un ítem sin nombre local se muestra únicamente como ID.
-        await loadIfNeeded()
-    }
-}
-
-private struct VMWardrobeRegionControls: View {
-    @Binding var selectedRegion: String
-    let canRetry: Bool
-    let isLoading: Bool
-    let retry: () -> Void
-
-    private let supported = [
-        "AUTO", "LAT", "SAC", "BR", "US",
-        "NA", "IND", "SG", "BD", "ID", "TH", "PK"
-    ]
-
+// Visor fijo: un solo personaje, sin UID ni solicitudes a Games Kinbo.
+private struct VMFixedCharacterPanel: View {
     var body: some View {
-        HStack(spacing: 10) {
-            Menu {
-                ForEach(supported, id: \.self) { code in
-                    Button(code == "AUTO" ? "Detección automática" : code) {
-                        selectedRegion = code
-                    }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "globe.americas.fill")
-                    Text(selectedRegion == "AUTO" ? "REGIÓN AUTO" :
-                         "REGIÓN " + selectedRegion)
-                    Image(systemName: "chevron.down")
-                }
-                .font(.system(size: 11, weight: .bold))
+        VStack(spacing: 8) {
+            Text("PERSONAJE 3D")
+                .font(.system(size: 14, weight: .black, design: .rounded))
                 .foregroundStyle(VMStoreTheme.gold)
-                .padding(.vertical, 8)
-                .padding(.horizontal, 9)
-                .background(Color.white.opacity(0.07),
-                            in: RoundedRectangle(cornerRadius: 8))
-            }
-            Spacer(minLength: 0)
-            Button(action: retry) {
-                Label("REINTENTAR", systemImage: "arrow.clockwise")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 9)
-                    .background(VMStoreTheme.purple.opacity(0.28),
-                                in: RoundedRectangle(cornerRadius: 8))
-            }
-            .buttonStyle(.plain)
-            .disabled(!canRetry || isLoading)
-            .opacity(canRetry && !isLoading ? 1 : 0.5)
-        }
-        .accessibilityIdentifier("vmstore.uid.region-and-retry")
-    }
-}
-
-private struct VMWardrobePanel: View {
-    @AppStorage("vmstore.wardrobe.lastUID") private var savedUID = ""
-    @StateObject private var localCatalog = VMWardrobeLocalCatalog()
-    @State private var uid = ""
-    @State private var regionChoice = "AUTO"
-    @State private var providerDetails: String?
-    @State private var showProviderDetails = false
-    @State private var snapshot: VMWardrobeSnapshot?
-    @State private var outfit: UIImage?
-    @State private var loading = false
-    @State private var requestedUID = ""
-    @State private var usingCachedIDs = false
-    @State private var usingCachedImage = false
-    @State private var statusMessage: String?
-    @State private var show3D = false
-    @Environment(\.scenePhase) private var scenePhase
-    @FocusState private var uidFocused: Bool
-
-
-    private var validUID: Bool {
-        (8...12).contains(uid.count) && uid.allSatisfy({ $0.isASCII && $0.isNumber })
-    }
-
-    private func restoreCache(for uid: String) {
-        snapshot = VMWardrobeCache.load(uid: uid)
-        outfit = snapshot.flatMap { VMWardrobeCache.image(for: $0) }
-        usingCachedIDs = snapshot != nil
-        usingCachedImage = outfit != nil
-    }
-
-    var body: some View {
-        // HUD without decorative images or cards: UID immediately above Alok.
-        VStack(spacing: 10) {
-            HStack(spacing: 11) {
-                Image(systemName: "number")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(VMStoreTheme.gold)
-                TextField("Ingresa tu ID", text: $uid)
-                    .keyboardType(.numberPad)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($uidFocused)
-                    .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.white)
-                    .onChange(of: uid) { value in
-                        let clean = String(value.filter { $0.isASCII && $0.isNumber }.prefix(12))
-                        if uid != clean { uid = clean }
-                        if snapshot?.uid != clean {
-                            restoreCache(for: clean)
-                            statusMessage = nil
-                            providerDetails = nil
-                            showProviderDetails = false
-                        }
-                    }
-                if loading { ProgressView().tint(VMStoreTheme.gold) }
-            }
-            .padding(.horizontal, 13)
-            .frame(height: 54)
-            .overlay(RoundedRectangle(cornerRadius: 11)
-                .stroke(VMStoreTheme.purple, lineWidth: 1.2))
-            Button {
-                guard validUID, !loading else { return }
-                uidFocused = false
-                Task { await refresh(force: true) }
-            } label: {
-                HStack(spacing: 10) {
-                    if loading {
-                        ProgressView()
-                            .tint(.black)
-                    } else {
-                        Image(systemName: "paperplane.fill")
-                            .font(.system(size: 15, weight: .bold))
-                    }
-                    Text(loading ? "CONSULTANDO CUENTA..." : "CONSULTAR ID")
-                        .font(.system(size: 15, weight: .black, design: .rounded))
-                        .tracking(0.7)
-                    Spacer()
-                    Image(systemName: "arrow.right")
-                }
-                .foregroundStyle(.black)
-                .padding(.horizontal, 17)
-                .frame(maxWidth: .infinity)
-                .frame(height: 51)
-                .background(VMStoreTheme.goldGradient,
-                            in: RoundedRectangle(cornerRadius: 13))
-                .overlay(RoundedRectangle(cornerRadius: 13)
-                    .stroke(.white.opacity(0.33), lineWidth: 1))
-                .shadow(color: VMStoreTheme.purple.opacity(validUID ? 0.50 : 0),
-                        radius: 11)
-            }
-            .buttonStyle(.plain)
-            .disabled(!validUID || loading)
-            .opacity(validUID && !loading ? 1 : 0.55)
-            .accessibilityIdentifier("vmstore.uid.submit")
-
-            VMWardrobeRegionControls(
-                selectedRegion: $regionChoice,
-                canRetry: validUID,
-                isLoading: loading,
-                retry: {
-                    uidFocused = false
-                    Task { await refresh(force: true) }
-                }
-            )
-
-            if let statusMessage, !statusMessage.isEmpty {
-                Text(statusMessage)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
-            if let providerDetails, !providerDetails.isEmpty {
-                DisclosureGroup(
-                    "VER DETALLES DE LOS SERVICIOS",
-                    isExpanded: $showProviderDetails
-                ) {
-                    Text(providerDetails)
-                        .font(.system(size: 9, weight: .regular,
-                                      design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.76))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .font(.system(size: 10, weight: .semibold))
-                .tint(VMStoreTheme.gold)
-            }
-            if let profile = snapshot, profile.uid == uid,
-               !profile.clothes.isEmpty {
-                VStack(spacing: 5) {
-                    Text("\(profile.nickname) · \(profile.region)")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(VMStoreTheme.gold)
-                    Text(profile.clothes.prefix(8).map { id in
-                        localCatalog.entries[id]?.name ?? "ID " + id
-                    }.joined(separator: " · "))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.87))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel("Prendas equipadas identificadas para este UID")
-            }
-            VMAlokModelView(uid: uid, clothingIDs: snapshot?.clothes ?? [],
-                            slotIDs: snapshot?.slotIDs ?? [:])
+            VMCharacterModelView()
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
-                .accessibilityLabel("Personaje tridimensional modular por ranuras de ropa")
+                .accessibilityLabel("Visor de personaje 3D con rotación automática")
+            Text("MODELO TEMPORAL · PENDIENTE EL PERSONAJE NUEVO")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.75))
+                .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 12)
-        .background(Color.clear)
-        .task {
-            if uid.isEmpty { uid = savedUID }
-            if validUID { restoreCache(for: uid) }
-            await localCatalog.loadIfNeeded()
-        }
-        .onChange(of: scenePhase) { phase in
-            // Al volver a la app, comprobar caché antes de consultar.
-            // El intervalo automático es 15 min; no forzar una red nueva.
-            guard phase == .active, validUID, !loading,
-                  snapshot?.uid == uid else { return }
-            Task { await refresh(force: false) }
-        }
-    }
-
-    @MainActor private func refresh(force: Bool) async {
-        guard validUID else { return }
-        let query = uid
-        guard !loading || requestedUID != query else { return }
-        let effectiveRegion = regionChoice == "AUTO"
-            ? (snapshot?.region ?? "AUTO") : regionChoice
-        let wait = VMWardrobeRateGate.remaining(
-            uid: query, region: effectiveRegion, automatic: !force)
-        if wait > 0 {
-            restoreCache(for: query)
-            statusMessage = "Consulta aplazada para proteger la cuota. "
-                + "Se conservan las prendas verificadas. Reintenta en \(wait) segundos."
-            return
-        }
-        VMWardrobeRateGate.markAttempt(uid: query, region: effectiveRegion)
-        loading = true
-        requestedUID = query
-        savedUID = query
-        defer { if requestedUID == query { loading = false } }
-        do {
-            let response = try await VMWardrobeAPI.load(
-                uid: query,
-                preferredRegion: regionChoice == "AUTO"
-                    ? snapshot?.region : regionChoice,
-                forceRefresh: force)
-            guard uid == query else { return }
-
-            let result = response.snapshot
-            providerDetails = nil
-            showProviderDetails = false
-            if result.clothes.isEmpty,
-               let saved = VMWardrobeCache.load(uid: query),
-               !saved.clothes.isEmpty {
-                snapshot = saved
-                statusMessage = "El servicio respondió sin IDs de ropa. Se conservan los últimos datos verificados de esta cuenta."
-                return
-            }
-            let currentImage = response.image ?? VMWardrobeCache.image(for: result)
-            snapshot = result
-            // Resolver faltantes en segundo plano: no bloquear el formulario.
-            Task {
-                await localCatalog.loadIfNeeded()
-                await localCatalog.resolveMissing(ids: result.clothes)
-            }
-            outfit = currentImage
-            VMWardrobeCache.save(result)
-            if let image = response.image {
-                VMWardrobeCache.save(image, for: result)
-            }
-            usingCachedIDs = false
-            usingCachedImage = response.image == nil && currentImage != nil
-            show3D = false
-            if result.clothes.isEmpty {
-                statusMessage = "Cuenta encontrada, pero el servidor no entregó los IDs de sus prendas equipadas."
-            } else {
-                statusMessage = "Cuenta \(result.nickname) · \(result.region): \(result.clothes.count) IDs de prendas equipadas verificados. Visor 3D modular: texturas UV locales aplicadas a cada ranura e ID; su apariencia puede diferir de la ropa original de Free Fire."
-            }
-        } catch {
-            guard uid == query else { return }
-            restoreCache(for: query)
-            let lookupError = error as? VMWardrobeAPI.LookupError
-            if let lookupError {
-                switch lookupError {
-                case .rateLimited(let seconds):
-                    VMWardrobeRateGate.pauseProvider(seconds: seconds)
-                default:
-                    break
-                }
-            }
-            providerDetails = lookupError?.technicalDetails
-            showProviderDetails = false
-            let message = lookupError?.errorDescription
-                ?? "No se pudo conectar con el servidor de perfiles."
-            statusMessage = (snapshot?.clothes.isEmpty == false)
-                ? "Consulta fallida. Conservamos las prendas previamente verificadas. " + message
-                : message
-            show3D = false
-        }
     }
 }
 
@@ -1302,9 +723,9 @@ struct DRTExternalRootView: View {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 16) {
                         // Reveal the gold VM STORE logo and violet lightning
-                        // on the reused VIP backdrop before the UID/Alok panel.
+                        // on the reused VIP backdrop before the UID/personaje panel.
                         Color.clear.frame(height: 132)
-                        VMWardrobePanel()
+                        VMFixedCharacterPanel()
                             .padding(.horizontal, 11)
                         DRTSelectionWorkflow()
                     }
@@ -1546,28 +967,25 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 }
 
 
-// Alok GLB import desactivado para iOS 27 beta por fallo nativo
+// personaje GLB import desactivado para iOS 27 beta por fallo nativo
 // de SceneKit (EXC_BAD_ACCESS, KERN_INVALID_ADDRESS 0x10).
 // El visor OBJ existente permanece disponible bajo demanda.
 // El cargador rigged previo puede recuperarse del historial de Git.
-/// Static Alok geometry is converted on Codemagic from the verified GLB.
+/// Static personaje geometry is converted on Codemagic from the verified GLB.
 //// SceneKit receives only OBJ, avoiding the crashing GLB importer on iOS 27 beta.
-/// This is the REAL Alok base mesh, not the previous placeholder avatar.
-/// Verified Alok OBJ plus a rotating neon podium. OBJ is generated at
+/// This is the REAL personaje base mesh, not the previous placeholder avatar.
+/// Verified personaje OBJ plus a rotating neon podium. OBJ is generated at
 /// build time; never import a GLB in the running iOS app.
-private struct VMAlokModelView: UIViewRepresentable {
-    let uid: String
-    let clothingIDs: [String]
-    var slotIDs: [String: String] = [:]
+private struct VMCharacterModelView: UIViewRepresentable {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
-    private static let turntableName = "vm-alok-turntable"
-    private static let spinKey = "vm-alok-360-spin"
+    private static let turntableName = "vm-character-turntable"
+    private static let spinKey = "vm-character-360-spin"
 
-    func makeCoordinator() -> VMOutfit3DCoordinator {
-        VMOutfit3DCoordinator()
+    func makeCoordinator() -> VMFixedCharacterCoordinator {
+        VMFixedCharacterCoordinator()
     }
 
     func makeUIView(context: Context) -> SCNView {
@@ -1584,7 +1002,7 @@ private struct VMAlokModelView: UIViewRepresentable {
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
 
-        // Alok and the platform share ONE pivot. Rotating the turntable
+        // personaje and the platform share ONE pivot. Rotating the turntable
         // rotates the avatar a full 360 degrees without orbiting the camera.
         let turntable = SCNNode()
         turntable.name = Self.turntableName
@@ -1650,75 +1068,8 @@ private struct VMAlokModelView: UIViewRepresentable {
             turntable.addChildNode(marker)
         }
 
-        // Only insert a genuine Alok mesh. A missing OBJ must never silently
-        // display the older, unrelated placeholder character.
-        if let url = Bundle.main.url(forResource: "Alok",
-                                     withExtension: "obj",
-                                     subdirectory: "AlokModel"),
-           let imported = try? SCNScene(url: url, options: nil),
-           !imported.rootNode.childNodes.isEmpty {
-            let character = SCNNode()
-            character.name = "vm-alok-base"
-            for node in Array(imported.rootNode.childNodes) {
-                node.removeFromParentNode()
-                character.addChildNode(node)
-            }
-
-            var lo = SCNVector3(Float.greatestFiniteMagnitude,
-                                Float.greatestFiniteMagnitude,
-                                Float.greatestFiniteMagnitude)
-            var hi = SCNVector3(-Float.greatestFiniteMagnitude,
-                                -Float.greatestFiniteMagnitude,
-                                -Float.greatestFiniteMagnitude)
-            var found = false
-            character.enumerateChildNodes { node, _ in
-                guard node.geometry != nil else { return }
-                let bounds = node.boundingBox
-                for x in [bounds.min.x, bounds.max.x] {
-                    for y in [bounds.min.y, bounds.max.y] {
-                        for z in [bounds.min.z, bounds.max.z] {
-                            let p = node.convertPosition(SCNVector3(x, y, z), to: character)
-                            guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { continue }
-                            lo.x = min(lo.x, p.x)
-                            lo.y = min(lo.y, p.y)
-                            lo.z = min(lo.z, p.z)
-                            hi.x = max(hi.x, p.x)
-                            hi.y = max(hi.y, p.y)
-                            hi.z = max(hi.z, p.z)
-                            found = true
-                        }
-                    }
-                }
-            }
-            if found {
-                let span = max(hi.x - lo.x, max(hi.y - lo.y, hi.z - lo.z))
-                if span.isFinite && span > 0 && span < 100_000 {
-                    let scale = Float(3.0) / span
-                    character.scale = SCNVector3(scale, scale, scale)
-                    character.pivot = SCNMatrix4MakeTranslation(
-                        (lo.x + hi.x) / 2,
-                        (lo.y + hi.y) / 2,
-                        (lo.z + hi.z) / 2)
-
-                    // Alok's GLB was converted to OBJ with its long body axis
-                    // pointing sideways (as observed on-device). SceneKit is
-                    // Y-up, so stand the actual mesh upright BEFORE the
-                    // podium's independent 360-degree Y-axis turntable spins.
-                    let width = hi.x - lo.x
-                    let height = hi.y - lo.y
-                    let depth = hi.z - lo.z
-                    if width > height * 1.20 && width > depth {
-                        // In the current model the head points to +X:
-                        // +90 degrees about Z places the head above the feet.
-                        character.eulerAngles.z = Float.pi / 2
-                    } else if depth > height * 1.20 && depth > width {
-                        character.eulerAngles.x = -Float.pi / 2
-                    }
-                }
-                turntable.addChildNode(character)
-            }
-        }
-
+        // El modelo se instala desde CharacterModel o desde un maniquí temporal.
+        
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 38
@@ -1775,11 +1126,8 @@ private struct VMAlokModelView: UIViewRepresentable {
         }
         view.isPlaying = animate
 
-        // Los IDs y las ranuras actualizan los materiales existentes de Alok
-        // cuando no hay una malla real de ropa. Sin geometría demo ni gestos.
-        VMOutfitSceneRenderer.update(
-            view, coordinator: context.coordinator, uid: uid,
-            clothingIDs: clothingIDs, explicitSlots: slotIDs)
+        // Una única malla; no hay consultas de ropa ni cambios por UID.
+        VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator)
     }
 }
 
@@ -1845,7 +1193,7 @@ private struct DRTExternalPanel: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 13) {
                         lucioHeader
-                        VMWardrobePanel()
+                        VMFixedCharacterPanel()
                         aimbotsSection
                         weaponsSection
                         hologramsSection
@@ -2176,7 +1524,7 @@ private struct DRTExternalPanel: View {
                             .position(x: w * 0.50, y: h * 0.48)
                             .allowsHitTesting(false)
 
-                        VMAlokModelView(uid: "", clothingIDs: [])
+                        VMCharacterModelView()
                             .frame(width: w * 0.62, height: h * 0.69)
                             .position(x: w * 0.50, y: h * 0.48)
                             .shadow(color: lucioViolet.opacity(0.55), radius: 12)
@@ -2885,71 +2233,6 @@ private struct DRTExternalPanel: View {
     }
 }
 
-/// Servicio de comunidad, no oficial de Garena. Puede devolver una imagen de
-/// ropa equipada, pero no garantiza un modelo 3D ni disponibilidad permanente.
-/// Consulta secundaria del UID en 3105, usando el mismo Render que Alok.
-/// Render no entrega un render de la ropa: no se sustituye al personaje
-/// por una imagen ni se invoca ningún proveedor público.
-private enum DRTOutfitService {
-    struct Result {
-        let nickname: String
-        let region: String
-        let clothes: [String]
-    }
-
-    static func fetch(uid: String) async throws -> Result {
-        let reply = try await VMWardrobeAPI.load(
-            uid: uid, preferredRegion: "AUTO", forceRefresh: true)
-        return Result(
-            nickname: reply.snapshot.nickname,
-            region: reply.snapshot.region,
-            clothes: reply.snapshot.clothes)
-    }
-}
-
-/// Caché de la imagen descargada, por UID, para mostrarla al volver a abrir la app.
-private enum DRTCharacterStore {
-    private static func file(for uid: String) -> URL? {
-        guard (5...15).contains(uid.count),
-              uid.allSatisfy({ "0123456789".contains($0) }),
-              let support = FileManager.default.urls(
-                for: .applicationSupportDirectory, in: .userDomainMask
-              ).first else { return nil }
-        return support.appendingPathComponent("DRTCharacters", isDirectory: true)
-            .appendingPathComponent(uid + ".png")
-    }
-
-    static func load(for uid: String) -> UIImage? {
-        guard let url = file(for: uid),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return UIImage(data: data)
-    }
-
-    static func save(_ image: UIImage, for uid: String) -> Bool {
-        guard let url = file(for: uid) else { return false }
-        let maxEdge: CGFloat = 1400
-        let factor = min(1, maxEdge / max(image.size.width, image.size.height))
-        let resized = CGSize(width: max(1, image.size.width * factor),
-                             height: max(1, image.size.height * factor))
-        let renderer = UIGraphicsImageRenderer(size: resized)
-        let normalized = renderer.image { _ in
-            image.draw(in: CGRect(origin: .zero, size: resized))
-        }
-        guard let png = normalized.pngData() else { return false }
-        do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
-                                                    withIntermediateDirectories: true)
-            try png.write(to: url, options: .atomic)
-            return true
-        } catch { return false }
-    }
-
-    static func remove(for uid: String) {
-        guard let url = file(for: uid) else { return }
-        try? FileManager.default.removeItem(at: url)
-    }
-}
-
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
@@ -3226,227 +2509,6 @@ private struct DRTHologramWeaponsSheet: View {
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
                 }
             }
-        }
-    }
-}
-
-private struct DRTOutfitSelector: View {
-    let currentUID: String
-    let onSaveUID: (String) -> Void
-    let onSaveCharacter: (String, UIImage) -> Void
-    let onResetCharacter: (String) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var enteredUID: String
-    @State private var loading = false
-    @State private var feedback = ""
-    @State private var resultNickname = ""
-    @FocusState private var uidFocused: Bool
-
-    init(
-        currentUID: String,
-        onSaveUID: @escaping (String) -> Void,
-        onSaveCharacter: @escaping (String, UIImage) -> Void,
-        onResetCharacter: @escaping (String) -> Void
-    ) {
-        self.currentUID = currentUID
-        self.onSaveUID = onSaveUID
-        self.onSaveCharacter = onSaveCharacter
-        self.onResetCharacter = onResetCharacter
-        _enteredUID = State(initialValue: currentUID)
-    }
-
-    private var validUID: Bool {
-        (8...12).contains(enteredUID.count) &&
-        enteredUID.allSatisfy { "0123456789".contains($0) }
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    HStack {
-                        // Sin título adicional: toda la atención va a guerrero y al ID.
-                        Color.clear.frame(width: 1, height: 14)
-                        Spacer()
-                        Text("● ONLINE")
-                            .font(.system(size: 10, weight: .black, design: .rounded))
-                            .tracking(1).foregroundStyle(Neon.green)
-                    }
-
-                    // El guerrero queda visible sin un segundo encabezado ni tarjeta de título.
-                    Color.clear.frame(height: 232)
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Image(systemName: "person.crop.circle.fill")
-                            Text("INTRODUCE TU ID")
-                        }
-                        .font(.system(size: 12, weight: .black, design: .monospaced))
-                        .tracking(1.5)
-                        .foregroundStyle(.white)
-
-                        HStack(spacing: 12) {
-                            Image(systemName: "number")
-                                .font(.system(size: 18, weight: .black))
-                                .foregroundStyle(Neon.red)
-                            TextField("Tu ID de Free Fire", text: $enteredUID)
-                                .keyboardType(.numberPad)
-                                .autocorrectionDisabled()
-                                .font(.system(size: 18, weight: .bold, design: .monospaced))
-                                .foregroundStyle(.white)
-                                .tint(Neon.red)
-                                .focused($uidFocused)
-                                .accessibilityLabel("UID de Free Fire")
-                            if !enteredUID.isEmpty {
-                                Image(systemName: validUID ? "checkmark.circle.fill" : "circle.dotted")
-                                    .foregroundStyle(validUID ? Neon.green : Neon.pink)
-                            }
-                        }
-                        .padding(.horizontal, 17).frame(height: 66)
-                        .background {
-                            DRTElectricSurface(material: .field)
-                                .overlay(Color.black.opacity(0.48))
-                                .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-                        }
-                        .overlay(DRTElectricFrame(cornerRadius: 17, prominence: 0.74))
-                        .shadow(color: Neon.red.opacity(uidFocused ? 0.80 : 0.52),
-                                radius: uidFocused ? 20 : 13)
-                        .onChange(of: enteredUID) { incoming in
-                            enteredUID = String(incoming.filter { "0123456789".contains($0) }.prefix(12))
-                        }
-                        Button {
-                            uidFocused = false
-                            Task { await loadOutfit() }
-                        } label: {
-                            HStack(spacing: 11) {
-                                if loading { ProgressView().tint(.white) }
-                                else { Image(systemName: "bolt.fill") }
-                                Text(loading ? "CONSULTANDO UID…" : "CONSULTAR ROPA DEL UID")
-                                    .tracking(0.8)
-                            }
-                            .font(.system(size: 14, weight: .black, design: .rounded))
-                            .frame(maxWidth: .infinity).frame(height: 62)
-                            .background {
-                                DRTElectricSurface(material: .gold)
-                                    .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
-                            }
-                            .overlay(DRTElectricFrame(cornerRadius: 21, tint: Neon.gold))
-                            .shadow(color: Neon.gold.opacity(0.89), radius: 23, y: 4)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!validUID || loading)
-                        .opacity(validUID && !loading ? 1 : 0.50)
-                    }
-                    .padding(20)
-                    .background {
-                        RoundedRectangle(cornerRadius: 27, style: .continuous)
-                            .fill(.ultraThinMaterial)
-                            .opacity(0.74)
-                            .overlay(DRTElectricSurface(material: .card).opacity(0.94))
-                            .overlay(RoundedRectangle(cornerRadius: 27)
-                                .fill(.black.opacity(0.22)))
-                            .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
-                    }
-                    .overlay(DRTElectricFrame(cornerRadius: 27, prominence: 0.87))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .stroke(LinearGradient(colors: [.white.opacity(0.34), .clear, .white.opacity(0.12)],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                            .padding(3)
-                            .allowsHitTesting(false)
-                    }
-                    .overlay(alignment: .top) {
-                        Capsule().fill(LinearGradient(colors: [.clear, Neon.red, .white, Neon.red, .clear],
-                            startPoint: .leading, endPoint: .trailing))
-                            .frame(height: 2)
-                            .padding(.horizontal, 34)
-                            .shadow(color: Neon.red, radius: 11)
-                    }
-                    .shadow(color: Neon.red.opacity(0.76), radius: 31)
-
-                    if !feedback.isEmpty {
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: feedback.hasPrefix("✓") ? "checkmark.shield.fill" : "info.circle.fill")
-                                .font(.system(size: 17))
-                            Text(feedback).font(.system(size: 12, weight: .semibold))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .foregroundStyle(feedback.hasPrefix("✓") ? Neon.green : Neon.pink)
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background((feedback.hasPrefix("✓") ? Neon.green : Neon.red).opacity(0.12),
-                                    in: RoundedRectangle(cornerRadius: 16))
-                    }
-                    if !resultNickname.isEmpty {
-                        Text(resultNickname).font(.headline).foregroundStyle(Neon.cyan)
-                    }
-
-                    Button {
-                        guard validUID else { return }
-                        onResetCharacter(enteredUID)
-                        feedback = "Se restauró el personaje predeterminado."
-                    } label: {
-                        Label("VOLVER AL PERSONAJE ORIGINAL", systemImage: "arrow.uturn.backward")
-                    }
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.76))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .disabled(!validUID || loading)
-
-                }
-                .padding(.horizontal, 21)
-                .padding(.top, 26)
-                .padding(.bottom, 32)
-            }
-            .background {
-                ZStack {
-                    Neon.ink
-                    Image("GreggWarriorCharacter")
-                        .resizable().scaledToFill()
-                        .saturation(1.65)
-                        .contrast(1.26)
-                    LinearGradient(colors: [.black.opacity(0.24),
-                                            .black.opacity(0.47),
-                                            Neon.panel.opacity(0.91),
-                                            .black.opacity(0.94)],
-                                   startPoint: .top, endPoint: .bottom)
-                    LinearGradient(colors: [.black.opacity(0.32), .clear],
-                                   startPoint: .leading, endPoint: .trailing)
-                }
-                .ignoresSafeArea()
-            }
-            .navigationTitle("VM EXTERNAL · ID")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("LISTO") { dismiss() }.fontWeight(.black).tint(Neon.red)
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Listo") { uidFocused = false }.tint(Neon.red)
-                }
-            }
-        }
-        .presentationDetents([.large])
-    }
-
-    @MainActor private func loadOutfit() async {
-        guard validUID, !loading else { return }
-        let uid = enteredUID
-        loading = true
-        feedback = ""
-        resultNickname = ""
-        onSaveUID(uid)
-        defer { loading = false }
-        do {
-            let result = try await DRTOutfitService.fetch(uid: uid)
-            resultNickname = result.nickname
-            feedback = "✓ \(result.clothes.count) IDs de ropa encontrados · " +
-                result.region + ". El visor cambia materiales del modelo según los IDs; sin mallas de ropa nuevas."
-        } catch {
-            feedback = "No se pudo consultar la ropa por UID. " + error.localizedDescription
         }
     }
 }
