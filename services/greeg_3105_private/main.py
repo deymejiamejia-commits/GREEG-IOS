@@ -170,6 +170,10 @@ async def get_package(
             "Pragma": "no-cache",
             "X-Content-Type-Options": "nosniff",
         })
+    # No local patch directory in production. The only supported production
+    # source is authenticated private Storage; test fixtures opt in explicitly.
+    if os.environ.get("VM_TEST_LOCAL_PATCHES") != "1":
+        raise HTTPException(503, "Private Storage required.")
     root, slots = private_catalog()
     entry = slots.get(slot)
     if not isinstance(entry, dict):
