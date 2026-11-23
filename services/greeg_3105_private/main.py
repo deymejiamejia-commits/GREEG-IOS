@@ -14,9 +14,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.bridge import download_private
-from fastapi.responses import Response
+from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
+from fastapi.responses import Response, JSONResponse
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -31,6 +32,24 @@ SUPPORTED_SLOTS = frozenset({
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None)
 
+# Per-instance throttling; keep health checks unblocked. IP address and
+# license identifiers are never emitted to response bodies or log messages.
+_private_request_limiter = SlidingWindowLimiter()
+
+
+@app.middleware("http")
+async def limit_untrusted_api_calls(request: Request, call_next):
+    if request.url.path.startswith("/api/v1/"):
+        client = request.client.host if request.client is not None else "unknown"
+        ip_fingerprint = hashlib.sha256(client.encode("utf-8")).hexdigest()
+        if not _private_request_limiter.allow("ip:" + ip_fingerprint, limit=120):
+            return JSONResponse(
+                status_code=429,
+                content={"error": "rate_limited"},
+                headers={"Retry-After": "60", "Cache-Control": "no-store"},
+            )
+    return await call_next(request)
+
 
 class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
@@ -39,6 +58,11 @@ class LicenseRequest(BaseModel):
 
 
 async def authorize(request: LicenseRequest) -> dict:
+    subject = f"{request.app_id}:{request.device_id}:{request.key}"
+    fingerprint = hashlib.sha256(subject.encode("utf-8")).hexdigest()
+    if not _private_request_limiter.allow("key:" + fingerprint, limit=45):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded.",
+                            headers={"Retry-After": "60"})
     validator = os.environ.get("GREEG_3105_LICENSE_VALIDATE_URL", "")
     url = urlsplit(validator)
     if url.scheme != "https" or not url.hostname:
