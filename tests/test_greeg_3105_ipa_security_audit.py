@@ -55,6 +55,18 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         )
         self.assertTrue(scan(self.app))
 
+    def test_rejects_descriptive_internal_identifiers(self):
+        for value in (
+            b"PatchProjectStore",
+            b"PatchWorkspaceService",
+            b"VM_STORE_PATCH_API_URL",
+            b"com.vmstore.private-patch-metadata.3106",
+            b"vm-store-keys.onrender.com/api/validate",
+        ):
+            with self.subTest(marker=value):
+                (self.app / "payload").write_bytes(value)
+                self.assertTrue(scan(self.app))
+
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
