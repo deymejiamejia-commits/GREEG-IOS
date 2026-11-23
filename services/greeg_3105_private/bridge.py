@@ -20,7 +20,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 def signed_request(
     app_id: Literal["3105", "3106"], slot: str, action: str,
-    data: bytes | None = None, sha256: str | None = None
+    data: bytes | None = None, sha256: str | None = None,
+    metadata: dict | None = None,
 ) -> httpx.Response:
     url = os.environ.get("VM_PRIVATE_STORAGE_BRIDGE_URL", "").strip()
     seed = os.environ.get("VM_PRIVATE_STORAGE_SIGNING_SEED_B64", "").strip()
@@ -28,8 +29,8 @@ def signed_request(
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
-    if action != "download":
-        raise ValueError("The production storage bridge is read-only.")
+    if action not in ("download", "quota", "event"):
+        raise ValueError("The production storage bridge only accepts reads and security controls.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
         raise RuntimeError("Invalid private storage signing seed.")
@@ -38,6 +39,14 @@ def signed_request(
         "sent_at": int(time.time() * 1000),
         "nonce": uuid.uuid4().hex,
     }
+    if metadata:
+        allowed = {
+            "quota": {"kind", "subject_hash", "limit"},
+            "event": {"event_code", "subject_hash", "severity"},
+        }.get(action, set())
+        if set(metadata) != allowed:
+            raise ValueError("Invalid signed security metadata fields.")
+        payload.update(metadata)
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     signature = base64.b64encode(
         Ed25519PrivateKey.from_private_bytes(key_bytes).sign(raw)
