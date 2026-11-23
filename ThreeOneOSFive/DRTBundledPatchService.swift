@@ -48,6 +48,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     }
 
     var legacyPackageID: UUID? {
+        // Compatibilidad de recibos de las versiones antiguas de estos hologramas.
+        if self == .mencho { return UUID(uuidString: "5AC4EC34-F59B-490E-B615-1C885A119F86")! }
+        if self == .pablo { return UUID(uuidString: "19BE4484-7071-4C75-BD13-3E77D2D50006")! }
         guard hasUpdatedPackage else { return nil }
         switch self {
         case .head: return UUID(uuidString: "999A6A8D-CDC9-4261-87BB-8D8BC98B5B8D")!
@@ -130,8 +133,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .dragAntenna: return UUID(uuidString: "28E4623E-4A50-410C-9C7A-5E7DD7395B1E")!
         case .magic: return UUID(uuidString: "BFEA6C04-015F-4800-B692-74017F8B17D0")!
         case .drag: return UUID(uuidString: "0B96A6A5-407C-4C34-88AC-B21ED9CB22CE")!
-        case .pablo: return UUID(uuidString: "19BE4484-7071-4C75-BD13-3E77D2D50006")!
-        case .mencho: return UUID(uuidString: "5AC4EC34-F59B-490E-B615-1C885A119F86")!
+        case .pablo: return UUID(uuidString: "3339CB81-A534-42CC-AE3B-62B5B846B262")!
+        case .mencho: return UUID(uuidString: "B34C1414-418A-4879-A14A-137AA9458A81")!
         case .neblusa: return UUID(uuidString: "A6B7BBFF-7A59-4054-9347-80C411AEEC33")!
         case .cuadros: return UUID(uuidString: "FFFF2ED4-00D8-4C05-8BB2-98DEACEBF0E9")!
         case .tocino: return UUID(uuidString: "D240147A-98C5-4EF7-8277-C7295AA8F709")!
@@ -163,8 +166,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .dragAntenna: return "81d0e139abbe8df427741d5b1c7d603f558b21663fa8ea8ee0d77538c93b67e3"
         case .magic: return "2d2fdde8465ceb483bba14ac1bfcfcbbaaf173eb87611d68546c2a1e24b78cc0"
         case .drag: return "955e32d69131bd727a87412ed2f1521dfd9fffbf18d84e705f509fed2650ad1d"
-        case .pablo: return "89ea297e3556fcbf37e170472a0fd839113de19f3a615d2acfeee8efd7ac62ed"
-        case .mencho: return "de2a736b58e77b93d9b005d5b164ac38093fde64837f7a43860cacb63528e3cd"
+        case .pablo: return "978fcbb7a40727d2d592527867c8b17c86d5b6657584135fcdc318559b7abc21"
+        case .mencho: return "3492452fa16ed4b21a4c4e6cb450560c68e1667cbf735b77a4037a56515d5278"
         case .neblusa: return "57c13e4b9335782089aa702c5925292e6ab5750e8d07f713935bb147469a0416"
         case .cuadros: return "b3df8a3c740835fb2b71efa8eea426299d6a6549a38a460221d36fe34a323a6c"
         case .tocino: return "7ebdf3116399f27905193b4ac5f8975b6a7cb9249986d8a54c43767f00f1cad9"
@@ -400,7 +403,7 @@ enum DRTBundledPatchService {
     ) throws -> (Data, DecodedPatchPackage) {
         let vault = try encryptedVaultData(for: slot)
         let data: Data
-        if slot == .greggPersonalizado || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
+        if slot == .greggPersonalizado || slot == .mencho || slot == .pablo || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
             || slot == .neckAntenna || slot == .chestAntenna
             || slot == .dragAntenna
             || (slot.group == .sky && NSDataAsset(name: slot.assetName) == nil) {
