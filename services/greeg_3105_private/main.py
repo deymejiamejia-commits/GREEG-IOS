@@ -31,7 +31,7 @@ SUPPORTED_SLOTS = frozenset({
     "gregg_personalizado"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
-app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None)
+app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.
