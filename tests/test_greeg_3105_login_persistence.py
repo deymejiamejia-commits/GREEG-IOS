@@ -15,7 +15,10 @@ class LoginPersistenceRegression(unittest.TestCase):
 
     def test_initial_state_reads_keychain_before_first_render(self):
         self.assertIn("_authorizedKey = State(initialValue: AccessKeyStore.hasExpired() ? nil : cached)", self.ui)
-        main_branch = self.ui.index("            if let authorizedKey {", self.ui.index("struct DRTExternalRootView"))
+        # La vista usa una comprobación de presencia; no depende de un
+        # optional binding que Swift no necesita.
+        root = self.ui.index("struct DRTExternalRootView")
+        main_branch = self.ui.index("            if authorizedKey != nil {", root)
         loading_branch = self.ui.index("            } else if restoring {", main_branch)
         login_branch = self.ui.index("                DRTExternalLogin(onAccepted:", loading_branch)
         self.assertLess(main_branch, loading_branch)
