@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validación sin red del personaje FBX fijo y el paquete GREGG PERZONALIZADO."""
+"""Validación sin red del vaquero 3D estilizado y holograma GREGG."""
 from __future__ import annotations
 import hashlib
 import pathlib
@@ -25,38 +25,25 @@ def main():
     renderer = base / "VMOutfit3DSystem.swift"
     patcher = base / "DRTBundledPatchService.swift"
     project = root / (target + ".xcodeproj") / "project.pbxproj"
-    model = base / "Assets.xcassets/GreggCharacterMesh.dataset/mesh.bin"
     hologram = base / "Assets.xcassets/DRTGreggPersonalizado.dataset/Holo-2.3105"
-    for path in (screen, renderer, patcher, project, model, hologram):
-        verify(path.is_file(), "Falta recurso: " + str(path))
+    for resource in (screen, renderer, patcher, project, hologram):
+        verify(resource.is_file(), "Falta recurso: " + str(resource))
 
     ui = screen.read_text(encoding="utf-8")
     swift = renderer.read_text(encoding="utf-8")
     patch = patcher.read_text(encoding="utf-8")
     pbx = project.read_text(encoding="utf-8")
 
-    data = model.read_bytes()
-    verify(data[:4] == b"G3D1", "Firma incorrecta de malla FBX")
-    verify(hashlib.sha256(data).hexdigest() ==
-           "76a28c1116fd1067f2cd26bbafdce855c9ae923546ba3cd1e01124fb87d14b1f",
-           "La malla no corresponde a ASD(1).fbx convertido")
-    offset = 4
-    mesh_count = struct.unpack_from("<I", data, offset)[0]
-    offset += 4
-    verify(mesh_count == 6, "El FBX debe conservar las seis submallas")
-    for _ in range(mesh_count):
-        length = data[offset]
-        offset += 1
-        kind = data[offset:offset + length].decode("ascii")
-        offset += length
-        count = struct.unpack_from("<I", data, offset)[0]
-        offset += 4
-        verify(kind in {"footwear", "pants", "jacket", "skin", "hair"},
-               "Material 3D inesperado")
-        verify(0 < count < 100_000 and count % 3 == 0,
-               "Índices de triángulo incorrectos")
-        offset += count * 32
-    verify(offset == len(data), "Malla binaria truncada o mal alineada")
+    # La nueva geometría se genera en SceneKit y NO depende del FBX antiguo.
+    for required in ("cowboyCharacter()", "sombrero-ala-ancha",
+                     "sombrero-copa", "mascara-negra", "torso-pecho-3D",
+                     "manga-panel-amarillo", "franja-amarilla",
+                     "suela-sandalia", "UIGraphicsImageRenderer("):
+        verify(required in swift, "Falta parte del vaquero: " + required)
+    verify("NSDataAsset(name: meshAsset)" not in swift
+           and "GreggCharacterMesh" not in swift
+           and "VMOutfitSceneRenderer" not in swift,
+           "El visor sigue cargando el modelo antiguo o ropa dinámica")
 
     bundle = hologram.read_bytes()
     verify(bundle.startswith(b"3105PATCH\x00"), "Paquete .3105 inválido")
@@ -70,10 +57,6 @@ def main():
 
     verify("VMFixedCharacterRenderer.install" in ui,
            "Falta el visor del personaje estático")
-    verify("NSDataAsset(name: meshAsset)" in swift
-           and "dataStride: vertexStride" in swift
-           and "SCNGeometrySource(" in swift,
-           "El modelo FBX no se carga con geometría y UV reales")
     verify("view.allowsCameraControl = false" in ui
            and "view.isUserInteractionEnabled = false" in ui,
            "El visor permite gestos no solicitados")
@@ -109,7 +92,7 @@ def main():
             capture_output=True, text=True, timeout=90)
         verify(process.returncode == 0,
                "Swift parse falló:\n" + process.stderr[-5000:])
-    print(f"OK {target}: FBX 6 mallas UV, personaje inmóvil, sin base, "
+    print(f"OK {target}: vaquero 3D SceneKit, inmóvil y sin base, "
           "holograma Gregg verificado, controles conservados")
 
 
