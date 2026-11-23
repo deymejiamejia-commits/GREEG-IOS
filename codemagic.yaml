@@ -83,6 +83,7 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
           if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
             : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
             python3 scripts/prepare_greeg_3105_protected_build.py \
