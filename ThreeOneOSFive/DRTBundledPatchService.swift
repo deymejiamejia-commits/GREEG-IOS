@@ -275,18 +275,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         return GREEGProtectedPatchDelivery.isEnabled || NSDataAsset(name: updatedAssetName) != nil
     }
 
+    // ID de recibo antiguo autorizado, entregado por el servidor privado.
     var legacyPackageID: UUID? {
-        // Compatibilidad de recibos de las versiones antiguas de estos hologramas.
-        if self == .mencho { return UUID(uuidString: "5AC4EC34-F59B-490E-B615-1C885A119F86")! }
-        if self == .pablo { return UUID(uuidString: "19BE4484-7071-4C75-BD13-3E77D2D50006")! }
-        guard hasUpdatedPackage else { return nil }
-        switch self {
-        case .head: return UUID(uuidString: "999A6A8D-CDC9-4261-87BB-8D8BC98B5B8D")!
-        case .neck: return UUID(uuidString: "9E4CE8DB-9373-45CA-8943-3D68F6E7CBD5")!
-        case .chest: return UUID(uuidString: "98CBA4C2-0F07-4009-ADC4-94A86B8E2F48")!
-        case .drag: return UUID(uuidString: "0B96A6A5-407C-4C34-88AC-B21ED9CB22CE")!
-        default: return nil
-        }
+        DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID
     }
 
     var assetName: String {
@@ -344,71 +335,16 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
 
+    // Los UUID y SHA concretos no forman parte del binario iOS.
+    // Sin una respuesta previamente autorizada, se falla de forma segura.
     var packageID: UUID {
-        if hasUpdatedPackage {
-            switch self {
-            case .head: return UUID(uuidString: "9A5645AE-097B-466E-B1BF-9EE91A840D92")!
-            case .neck: return UUID(uuidString: "9A49F34D-FA2D-4B7C-B940-6F090CFA4587")!
-            case .chest: return UUID(uuidString: "57738A73-2BAD-4EFE-A24E-668DAD8D06BE")!
-            case .drag: return UUID(uuidString: "FA58AF1D-A8FA-4752-A51E-2271A3268013")!
-            default: break
-            }
-        }
-        switch self {
-        case .head: return UUID(uuidString: "999A6A8D-CDC9-4261-87BB-8D8BC98B5B8D")!
-        case .neck: return UUID(uuidString: "9E4CE8DB-9373-45CA-8943-3D68F6E7CBD5")!
-        case .chest: return UUID(uuidString: "98CBA4C2-0F07-4009-ADC4-94A86B8E2F48")!
-        case .neckAntenna: return UUID(uuidString: "5884D38A-0F4C-469A-9ABF-4B17CE4D54F4")!
-        case .chestAntenna: return UUID(uuidString: "514F4AF1-48DC-4C69-B2C3-0B894F94FDEE")!
-        case .dragAntenna: return UUID(uuidString: "28E4623E-4A50-410C-9C7A-5E7DD7395B1E")!
-        case .magic: return UUID(uuidString: "BFEA6C04-015F-4800-B692-74017F8B17D0")!
-        case .drag: return UUID(uuidString: "0B96A6A5-407C-4C34-88AC-B21ED9CB22CE")!
-        case .pablo: return UUID(uuidString: "3339CB81-A534-42CC-AE3B-62B5B846B262")!
-        case .mencho: return UUID(uuidString: "B34C1414-418A-4879-A14A-137AA9458A81")!
-        case .neblusa: return UUID(uuidString: "A6B7BBFF-7A59-4054-9347-80C411AEEC33")!
-        case .cuadros: return UUID(uuidString: "FFFF2ED4-00D8-4C05-8BB2-98DEACEBF0E9")!
-        case .tocino: return UUID(uuidString: "D240147A-98C5-4EF7-8277-C7295AA8F709")!
-        case .morado: return UUID(uuidString: "5AE30DE0-F476-4D55-9768-9C1013BD56DE")!
-        case .celeste: return UUID(uuidString: "A54B9EA1-7196-45A2-8887-23617DEDA05B")!
-        case .greggPersonalizado: return UUID(uuidString: "287F92E9-1F78-41CD-9E04-AE0A6730A382")!
-        case .mia: return UUID(uuidString: "0638D8C4-0A6B-4543-A0C4-375619ABD315")!
-        case .scarface: return UUID(uuidString: "7DE3A93C-60A1-4E33-9427-E6A98EF4A2C6")!
-        case .cartas: return UUID(uuidString: "4901A4EE-7AF5-40BF-9210-499FE683DF4B")!
-        }
+        DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID ?? UUID()
     }
 
     var bundledSHA256: String {
-        if hasUpdatedPackage {
-            switch self {
-            case .head: return "a2ea9abe9af190fcd89dba4ea987bdb3f34c89abcc82d101dfa8db9c9319ffe8"
-            case .neck: return "0ed999d2ad7e19ec65d6426eda293f9bf5120d2eb4447f094c9f4aa8342c80c4"
-            case .chest: return "703bbd92891a92cefb225aa88c92189496d76729adecda413444fe41847e4071"
-            case .drag: return "53d0a6fa084690fece74cf810ec819642c2396a4f15397ec1dd49b5c6d9db621"
-            default: break
-            }
-        }
-        switch self {
-        case .head: return "00da0c6314c914b94f870ec99731776c6283bebb0beb0c47ec37fddeb4ed7204"
-        case .neck: return "e2527dfceb2ac7e5edfdce1d0e27bece7961555d2a7f4d578d10d26caf68087c"
-        case .chest: return "649fb189846e4a47e35c52ac96dec12e8c0649a710c9e582c5db936a1530f160"
-        case .neckAntenna: return "30b9b9db158da86639f931c22482a42ef00a8cc964dc31ce775ca15397e107eb"
-        case .chestAntenna: return "c9c51e882694587c9aafca543bdd9563693194275ae6ca06a72615adf9e459ff"
-        case .dragAntenna: return "81d0e139abbe8df427741d5b1c7d603f558b21663fa8ea8ee0d77538c93b67e3"
-        case .magic: return "2d2fdde8465ceb483bba14ac1bfcfcbbaaf173eb87611d68546c2a1e24b78cc0"
-        case .drag: return "955e32d69131bd727a87412ed2f1521dfd9fffbf18d84e705f509fed2650ad1d"
-        case .pablo: return "978fcbb7a40727d2d592527867c8b17c86d5b6657584135fcdc318559b7abc21"
-        case .mencho: return "3492452fa16ed4b21a4c4e6cb450560c68e1667cbf735b77a4037a56515d5278"
-        case .neblusa: return "57c13e4b9335782089aa702c5925292e6ab5750e8d07f713935bb147469a0416"
-        case .cuadros: return "b3df8a3c740835fb2b71efa8eea426299d6a6549a38a460221d36fe34a323a6c"
-        case .tocino: return "7ebdf3116399f27905193b4ac5f8975b6a7cb9249986d8a54c43767f00f1cad9"
-        case .morado: return "f0c08be7e45b9f5878db5404fe6b4a0b0004794522aec4a826f53c21292d128c"
-        case .celeste: return "3da5c11510546d6211bb1127ed467380a200d158f22d43291b4965be41be6525"
-        case .greggPersonalizado: return "e7d8321f487e0d4fa1f1d718eed4e8395bbecac4b446b89b59a365c902aa0ce6"
-        case .mia: return "0e1cab4dd853b0365e9ecee54b70492e3e7edfd6e7d7af410ea41fade4250d56"
-        case .scarface: return "cfe32f2242e9f789ad836eaad763b65f31d1b47a517ba548117a0736d9eec938"
-        case .cartas: return "33b150daaf7bf7577298a76bad6802f29625ba9928b68bc6127176b8f8a39afe"
-        }
+        DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256 ?? ""
     }
+
 }
 
 enum DRTBundledPatchError: LocalizedError {
@@ -432,6 +368,12 @@ enum DRTBundledPatchError: LocalizedError {
 }
 
 enum DRTBundledPatchService {
+    static func ensureRemoteCatalog() throws {
+        if GREEGProtectedPatchDelivery.isEnabled {
+            try GREEGProtectedPatchDelivery.refreshCatalog()
+        }
+    }
+
     private static let freeFireBundleID = "com.dts.freefireth"
     private static let avatarPath = ""
     private static let hologramPath = ""
@@ -506,6 +448,7 @@ enum DRTBundledPatchService {
         _ slot: DRTBundledPatchSlot,
         preloadedPackage: DecodedPatchPackage? = nil
     ) throws -> Bool {
+        try ensureRemoteCatalog()
         let alreadyActive = activeSlot(in: slot.group) == slot
         // Para restaurar, usar solo el recibo original; no volver a descargar
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
@@ -564,6 +507,7 @@ enum DRTBundledPatchService {
     /// Usa los respaldos originales; no necesita que el paquete modificado
     /// continúe disponible en Assets ni fuerza restauraciones incompatibles.
     static func deactivateAll() throws -> Int {
+        try ensureRemoteCatalog()
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
@@ -1025,6 +969,7 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
+        try DRTBundledPatchService.ensureRemoteCatalog()
         // Restaurar los recibos realmente activos, incluso si GUARDAR ya
         // sustituyó la selección para la próxima activación del atajo.
         // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
@@ -1199,6 +1144,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
 /// Aplica únicamente hologram y avatar. Cielos Mod fue retirado del menú.
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
+        try DRTBundledPatchService.ensureRemoteCatalog()
         guard slots.count == 2,
               slots[0].group == .hologram,
               slots[1].group == .avatar else {
