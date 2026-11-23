@@ -39,6 +39,12 @@ def scan(app: Path) -> list[str]:
         if not path.is_file():
             continue
         relative = path.relative_to(app)
+        if any(component in relative.as_posix().lower() for component in (
+            "fridagadget", "libcycript", "mobilesubstrate.dylib",
+            "substitute-inserter", "revealserver.framework"
+        )):
+            violations.append(f"Unexpected instrumentation library: {relative}")
+            continue
         if path.suffix.lower() == ".3105":
             violations.append(f"Unprotected .3105 file: {relative}")
             continue
