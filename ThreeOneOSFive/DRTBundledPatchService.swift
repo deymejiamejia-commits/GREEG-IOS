@@ -612,7 +612,7 @@ struct DRTSavedPatchProfile: Codable {
     }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [
-        .greggPersonalizado, .cuadros, .neblusa, .tocino, .pablo
+        .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo
     ]
     private static let validAims: Set<DRTBundledPatchSlot> = [
         .head, .neck, .neckAntenna, .chest, .chestAntenna,
@@ -932,7 +932,7 @@ struct DRTSelectionWorkflow: View {
     @State private var success = false
 
     private let holograms: [DRTBundledPatchSlot] = [
-        .greggPersonalizado, .cuadros, .neblusa, .tocino, .pablo
+        .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo
     ]
     private let aims: [DRTBundledPatchSlot] = [
         .head, .neck, .chest, .drag, .magic
@@ -1213,7 +1213,8 @@ struct DRTSelectionWorkflow: View {
         case .cuadros: return "HOLOGRAMA CUADROS"
         case .neblusa: return "HOLOGRAMA NEBLUSA"
         case .tocino: return "HOLOGRAMA TOCINO"
-        case .pablo: return "HOLOGRAMA PABLO"
+        case .pablo: return "HOLOGRAMA NARCOS P"
+        case .mencho: return "HOLOGRAMA NARCOS M"
         case .head: return "HEAD"
         case .neck: return "NECK"
         case .chest: return "BODY"
