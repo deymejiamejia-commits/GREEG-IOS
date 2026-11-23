@@ -1,4 +1,6 @@
 import CryptoKit
+import AppIntents
+import Security
 import Foundation
 import UIKit
 import SwiftUI
@@ -592,9 +594,187 @@ extension DRTBundledPatchService {
 }
 
 
+
+// MARK: - Configuración local de Holograma + AIM para Atajos de iOS
+// GUARDAR solo persiste preferencias. No aplica parches.
+struct DRTSavedPatchProfile: Codable {
+    private static let storageKey = "vm.saved-combination.v1"
+    let hologramID: String
+    let aimID: String
+    let savedAt: Date
+
+    var hologramSlot: DRTBundledPatchSlot? {
+        DRTBundledPatchSlot(rawValue: hologramID)
+    }
+
+    var aimSlot: DRTBundledPatchSlot? {
+        DRTBundledPatchSlot(rawValue: aimID)
+    }
+
+    private static let validHolograms: Set<DRTBundledPatchSlot> = [
+        .greggPersonalizado, .cuadros, .neblusa, .tocino, .pablo
+    ]
+    private static let validAims: Set<DRTBundledPatchSlot> = [
+        .head, .neck, .neckAntenna, .chest, .chestAntenna,
+        .drag, .dragAntenna, .magic
+    ]
+
+    private var valid: Bool {
+        guard let h = hologramSlot, let a = aimSlot else { return false }
+        return Self.validHolograms.contains(h) && Self.validAims.contains(a)
+    }
+
+    static func load() -> DRTSavedPatchProfile? {
+        guard let data = UserDefaults.standard.data(forKey: storageKey),
+              let item = try? JSONDecoder().decode(Self.self, from: data),
+              item.valid else { return nil }
+        return item
+    }
+
+    @discardableResult
+    static func save(hologram: DRTBundledPatchSlot,
+                     aim: DRTBundledPatchSlot) -> Bool {
+        guard validHolograms.contains(hologram),
+              validAims.contains(aim) else { return false }
+        let item = Self(hologramID: hologram.rawValue,
+                        aimID: aim.rawValue, savedAt: Date())
+        guard let data = try? JSONEncoder().encode(item) else { return false }
+        UserDefaults.standard.set(data, forKey: storageKey)
+        return UserDefaults.standard.data(forKey: storageKey) == data
+    }
+}
+
+private enum DRTSavedPatchShortcutError: LocalizedError {
+    case noSelection
+    case notAuthorized
+    case unchanged
+
+    var errorDescription: String? {
+        switch self {
+        case .noSelection:
+            return "Primero guarda un holograma y un AIM en VM EXTERNAL."
+        case .notAuthorized:
+            return "Abre la app e inicia sesión con una key vigente antes de usar ACTIVAR."
+        case .unchanged:
+            return "No se pudo confirmar la restauración. Revisa el estado en la app."
+        }
+    }
+}
+
+// El actor evita dos escrituras simultáneas si se ejecutan atajos repetidos.
+// No inventa permisos de acceso a los datos de otras aplicaciones.
+private actor DRTSavedPatchShortcutCoordinator {
+    static let shared = DRTSavedPatchShortcutCoordinator()
+
+    func activate() throws {
+        guard DRTShortcutLicenseGuard.canActivate() else {
+            throw DRTSavedPatchShortcutError.notAuthorized
+        }
+        guard let selection = DRTSavedPatchProfile.load(),
+              let hologram = selection.hologramSlot,
+              let aim = selection.aimSlot else {
+            throw DRTSavedPatchShortcutError.noSelection
+        }
+        try DRTCombinedPatchCoordinator.apply([hologram, aim])
+    }
+
+    func deactivate() throws -> Int {
+        guard let selection = DRTSavedPatchProfile.load(),
+              let hologram = selection.hologramSlot,
+              let aim = selection.aimSlot else {
+            throw DRTSavedPatchShortcutError.noSelection
+        }
+        // Solo restaurar la combinación guardada, no otras opciones ni cielos.
+        var restored = 0
+        for slot in [hologram, aim] {
+            guard DRTBundledPatchService.activeSlot(in: slot.group) == slot else {
+                continue
+            }
+            let enabled = try DRTBundledPatchService.toggle(slot)
+            guard !enabled,
+                  DRTBundledPatchService.activeSlot(in: slot.group) != slot else {
+                throw DRTSavedPatchShortcutError.unchanged
+            }
+            restored += 1
+        }
+        return restored
+    }
+}
+
+// Los App Intents pueden encontrarse en la app Atajos. Se abre nuestra app
+// antes de ejecutarlos; no hay menú flotante superpuesto a otras apps.
+@available(iOS 16.0, *)
+struct DRTActivateSavedCombinationIntent: AppIntent {
+    static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
+    static var description = IntentDescription(
+        "Ejecuta el holograma y el AIM guardados, cuando la app tenga acceso.")
+    static var openAppWhenRun: Bool = true
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await DRTSavedPatchShortcutCoordinator.shared.activate()
+        return .result(dialog: "Configuración guardada aplicada y comprobada.")
+    }
+}
+
+@available(iOS 16.0, *)
+struct DRTDeactivateSavedCombinationIntent: AppIntent {
+    static var title: LocalizedStringResource = "APAGAR combinación guardada"
+    static var description = IntentDescription(
+        "Restaura únicamente la combinación previamente guardada.")
+    static var openAppWhenRun: Bool = true
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let count = try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
+        if count == 0 {
+            return .result(dialog: "La combinación guardada no estaba activada.")
+        }
+        return .result(dialog: "Se restauraron los archivos originales.")
+    }
+}
+
+@available(iOS 16.0, *)
+struct DRTPatchAppShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        [
+            AppShortcut(
+                intent: DRTActivateSavedCombinationIntent(),
+                phrases: ["Activar mi selección con \(.applicationName)"],
+                shortTitle: "ACTIVAR",
+                systemImageName: "bolt.shield.fill"
+            ),
+            AppShortcut(
+                intent: DRTDeactivateSavedCombinationIntent(),
+                phrases: ["Apagar mi selección con \(.applicationName)"],
+                shortTitle: "APAGAR",
+                systemImageName: "power"
+            )
+        ]
+    }
+}
+
+private enum DRTShortcutLicenseGuard {
+    static func canActivate() -> Bool {
+        // Mismo margen sin conexión que el login principal: 24 h.
+        let last = UserDefaults.standard.double(
+            forKey: "gregg.hack.external.last-validation")
+        guard last > 0, Date().timeIntervalSince1970 >= last,
+              Date().timeIntervalSince1970 - last <= 24 * 60 * 60
+        else { return false }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccount as String: "gregg.hack.external.access-key",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var value: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &value) == errSecSuccess
+            && (value as? Data)?.isEmpty == false
+    }
+}
+
 // MARK: - Selección guiada (Visor 3D → Hologramas → AIM → Cielos Mod)
 // Las tarjetas cambian una selección pendiente; ningún parche se aplica
-// hasta pulsar el botón APLICAR. Cada grupo tiene un destino independiente.
+// hasta pulsar GUARDAR. La activación se hace desde Atajos. Cada grupo tiene un destino independiente.
 private enum DRTPatchUX {
     static let background = Color(red: 0.040, green: 0.025, blue: 0.075)
     static let card = Color(red: 0.09, green: 0.068, blue: 0.14)
@@ -779,19 +959,15 @@ struct DRTSelectionWorkflow: View {
                 }
             }
 
-            Button(action: applySelection) {
+            Button(action: saveSelection) {
                 HStack(spacing: 12) {
-                    if busy {
-                        ProgressView().tint(.black)
-                    } else {
-                        Image(systemName: "bolt.shield.fill")
-                            .font(.title3)
-                    }
-                    Text(busy ? "APLICANDO..." : (success ? "VOLVER A APLICAR" : "APLICAR"))
+                    Image(systemName: success ? "checkmark.shield.fill" : "square.and.arrow.down.fill")
+                        .font(.title3)
+                    Text(success ? "SELECCIÓN GUARDADA" : "GUARDAR SELECCIÓN")
                         .font(.system(size: 16, weight: .heavy, design: .rounded))
                         .tracking(0.7)
                     Spacer()
-                    Image(systemName: "arrow.right")
+                    Image(systemName: "checkmark")
                 }
                 .foregroundStyle(.black)
                 .padding(.horizontal, 17)
@@ -800,37 +976,29 @@ struct DRTSelectionWorkflow: View {
                     LinearGradient(
                         colors: [Color(red: 1, green: 0.92, blue: 0.55),
                                  Color(red: 0.94, green: 0.64, blue: 0.12)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    ),
+                        startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 16)
                 )
                 .overlay(RoundedRectangle(cornerRadius: 16)
                     .stroke(Color.white.opacity(0.35), lineWidth: 1))
                 .shadow(color: .purple.opacity(ready ? 0.50 : 0), radius: 11)
-                .opacity(ready && !busy ? 1 : 0.45)
+                .opacity(ready ? 1 : 0.45)
             }
-            .disabled(!ready || busy)
-            .accessibilityIdentifier("drt.apply.selection")
+            .disabled(!ready)
+            .accessibilityIdentifier("drt.save.selection")
 
-            Button(action: deactivateSelection) {
-                HStack(spacing: 10) {
-                    Image(systemName: "power")
-                    Text("DESACTIVAR TODO")
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    Spacer()
-                    Image(systemName: "arrow.uturn.backward")
-                }
-                .foregroundStyle(Color(red: 1, green: 0.43, blue: 0.50))
-                .padding(.horizontal, 17)
-                .frame(height: 52)
-                .background(Color.black.opacity(0.86),
-                            in: RoundedRectangle(cornerRadius: 15))
-                .overlay(RoundedRectangle(cornerRadius: 15)
-                    .stroke(Color(red: 0.9, green: 0.25, blue: 0.45).opacity(0.8),
-                            lineWidth: 1.4))
+            Text("GUARDA AQUÍ · ACTIVAR Y APAGAR DESDE ATAJOS DE iOS")
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .tracking(0.5)
+                .foregroundStyle(Color.white.opacity(0.70))
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let saved = DRTSavedPatchProfile.load() {
+                Label("Guardado: \(saved.hologramID) + \(saved.aimID)",
+                      systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.green)
             }
-            .disabled(busy)
-            .accessibilityIdentifier("drt.deactivate.all")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 15)
@@ -844,6 +1012,23 @@ struct DRTSelectionWorkflow: View {
             Button("ACEPTAR", role: .cancel) { feedback = nil }
         } message: {
             Text(feedback ?? "")
+        }
+        .onAppear {
+            guard let saved = DRTSavedPatchProfile.load(),
+                  let h = saved.hologramSlot, let a = saved.aimSlot
+            else { return }
+            hologram = h
+            switch a {
+            case .neckAntenna:
+                aim = .neck; withAntenna = true
+            case .chestAntenna:
+                aim = .chest; withAntenna = true
+            case .dragAntenna:
+                aim = .drag; withAntenna = true
+            default:
+                aim = a; withAntenna = false
+            }
+            success = true
         }
     }
 
@@ -982,54 +1167,19 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    private func applySelection() {
-        guard !busy else { return }
+    private func saveSelection() {
         guard let hologram, let aim = chosenAim else {
-            feedback = "Selecciona un holograma y un AIM."
+            feedback = "Selecciona primero un holograma y un AIM."
             return
         }
-        busy = true
-        success = false
-        Task.detached(priority: .userInitiated) {
-            let result: Result<Void, Error> = Result {
-                try DRTCombinedPatchCoordinator.apply([hologram, aim])
-            }
-            await MainActor.run {
-                busy = false
-                switch result {
-                case .success:
-                    success = true
-                    feedback = "Se confirmaron las dos opciones seleccionadas."
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                case .failure(let error):
-                    feedback = error.localizedDescription
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                }
-            }
+        guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
+            feedback = "No se pudo guardar la combinación en este iPhone."
+            return
         }
+        success = true
+        feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue). " +
+            "Ahora usa los atajos ACTIVAR o APAGAR de esta app."
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
-    private func deactivateSelection() {
-        guard !busy else { return }
-        busy = true
-        Task.detached(priority: .userInitiated) {
-            let result: Result<Int, Error> = Result {
-                try DRTBundledPatchService.deactivateAll()
-            }
-            await MainActor.run {
-                busy = false
-                switch result {
-                case .success(let count):
-                    hologram = nil
-                    aim = nil
-                    withAntenna = false
-                    success = false
-                    feedback = count == 0 ? "No había opciones activas." :
-                        "Se restauraron los archivos originales de \(count) grupo(s)."
-                case .failure(let error):
-                    feedback = error.localizedDescription
-                }
-            }
-        }
-    }
 }
