@@ -23,11 +23,12 @@ class Private3105APITests(unittest.TestCase):
             "head": {"file": "head.3105", "sha256": hashlib.sha256(self.raw).hexdigest()}
         }}))
         self.previous = {k: os.environ.get(k) for k in (
-            "GREEG_3105_PATCH_DIRECTORY", "GREEG_3105_PATCH_MANIFEST", "VM_PRIVATE_STORAGE_BACKEND"
+            "GREEG_3105_PATCH_DIRECTORY", "GREEG_3105_PATCH_MANIFEST", "VM_PRIVATE_STORAGE_BACKEND", "VM_TEST_LOCAL_PATCHES"
         )}
         os.environ["GREEG_3105_PATCH_DIRECTORY"] = str(self.root)
         os.environ["GREEG_3105_PATCH_MANIFEST"] = str(manifest)
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "local"
+        os.environ["VM_TEST_LOCAL_PATCHES"] = "1"
         app.dependency_overrides[authorize] = lambda: {"valid": True}
         self.client = TestClient(app)
 
@@ -44,6 +45,11 @@ class Private3105APITests(unittest.TestCase):
         return self.client.post("/api/v1/patches/" + slot, json={
             "key": "TEST-KEY", "device_id": "test-3105", "app_id": "3105"
         })
+
+    def test_production_rejects_local_package_fallback(self) -> None:
+        os.environ["VM_TEST_LOCAL_PATCHES"] = "0"
+        response = self.fetch("head")
+        self.assertEqual(response.status_code, 503)
 
     def test_returns_verified_original_with_no_store(self) -> None:
         response = self.fetch("head")
