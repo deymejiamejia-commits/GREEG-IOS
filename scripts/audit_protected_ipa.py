@@ -20,6 +20,17 @@ RAW_PATTERNS = (
 )
 # Server credentials and private signing material must NEVER be compiled into
 # the distributed iOS application. URLs remain public connection metadata.
+# These internal implementation labels must be absent from compiled Release.
+# Public iOS metadata and network destinations cannot be made secret.
+DESCRIPTIVE_CLIENT_MARKERS = (
+    b"VM_STORE_LICENSE_URL",
+    b"VM_STORE_PATCH_API_URL",
+    b"GREEG_3105_PATCH_API_URL",
+    b"PatchProjectStore",
+    b"PatchWorkspaceService",
+    b"com.vmstore.private-patch-metadata.",
+    b"vm-store-keys.onrender.com/api/validate",
+)
 SERVER_SECRET_MARKERS = (
     b"SUPABASE_SERVICE_ROLE_KEY",
     b"VM_PRIVATE_STORAGE_SIGNING_SEED_B64",
@@ -32,6 +43,7 @@ SERVER_SECRET_MARKERS = (
     b"-----BEGIN EC PRIVATE KEY-----",
 )
 SECRET_PATTERNS = tuple(re.compile(re.escape(marker)) for marker in SERVER_SECRET_MARKERS)
+CLIENT_MARKER_PATTERNS = tuple(re.compile(re.escape(marker)) for marker in DESCRIPTIVE_CLIENT_MARKERS)
 UTF16_PATTERNS = tuple(
     re.compile(b"".join(bytes((x, 0)) for x in pattern))
     for pattern in (
@@ -72,6 +84,9 @@ def scan(app: Path) -> list[str]:
                 if not part:
                     break
                 buffer = previous + part
+                if any(pattern.search(buffer) for pattern in CLIENT_MARKER_PATTERNS):
+                    violations.append(f"Descriptive internal identifier found: {relative}")
+                    break
                 if any(pattern.search(buffer) for pattern in SECRET_PATTERNS):
                     violations.append(f"Server-only credential marker present: {relative}")
                     break
