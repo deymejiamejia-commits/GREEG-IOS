@@ -7,6 +7,9 @@ paths are stored in GitHub. An unavailable bucket fails the deployment closed.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import os
+import uuid
 import sys
 from pathlib import Path
 
@@ -14,7 +17,7 @@ from pathlib import Path
 # Add the checkout root so the isolated services package resolves on Render.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from services.greeg_3105_private.bridge import download_private
+from services.greeg_3105_private.bridge import download_private, signed_request
 
 APP_ID = "3105"
 SLOTS = (
@@ -41,6 +44,16 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
         del payload
     if count != len(SLOTS):
         raise ValueError("Private package catalog incomplete.")
+    # Fail a new Render deployment if signed global throttling is broken.
+    # A random synthetic identity is never associated with any real key.
+    if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1":
+        identity = hashlib.sha256(("build-health:" + uuid.uuid4().hex).encode()).hexdigest()
+        reply = signed_request(APP_ID, "security", "quota", metadata={
+            "kind": "ip", "subject_hash": identity, "limit": 1
+        })
+        if reply.json().get("allowed") is not True:
+            raise RuntimeError("Distributed security gate did not pass its health check.")
+        print("Signed distributed quota check passed.")
     print(f"Verified {count} private packages for {APP_ID} in memory; no files staged.")
     return {"verified": count}
 
