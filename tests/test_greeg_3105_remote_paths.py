@@ -14,7 +14,9 @@ class ProtectedShortcutPathTests(unittest.TestCase):
         self.assertIn("prepared[slot] = verified", PATCH)
         self.assertIn("preloadedPackage: prepared[slot]", PATCH)
         self.assertIn("relativePathOverride: path", PATCH)
-        self.assertIn('hasPrefix("Documents/contentcache/")', PATCH)
+        self.assertIn("PatchPathValidator.canonicalRelativePath(", PATCH)
+        self.assertIn("bundleIDOverride: rule.bundleID", PATCH)
+        self.assertNotIn("com.dts.freefireth", PATCH)
         self.assertIn("digest == slot.bundledSHA256", PATCH)
 
     def test_restore_uses_receipt_and_avoids_download(self):
