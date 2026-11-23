@@ -126,6 +126,8 @@ private struct VMStoreMainBackdrop: View {
                 Image("VMStoreVIPLogin")
                     .resizable()
                     .interpolation(.high)
+                    .saturation(1.47)
+                    .contrast(1.19)
                     .frame(width: artWidth, height: artHeight)
                     .frame(width: geo.size.width, height: cropHeight, alignment: .top)
                     .clipped()
@@ -1483,6 +1485,7 @@ private struct DRTExternalPanel: View {
                     .frame(width: 24)
                 Text(target == .magic ? "BALAS MÁGICAS" : target.rawValue.uppercased())
                     .font(.system(size: 12, weight: .black, design: .rounded))
+                    .foregroundStyle(VMStoreTheme.goldGradient)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
@@ -1500,8 +1503,8 @@ private struct DRTExternalPanel: View {
                     ], startPoint: .topLeading, endPoint: .bottomTrailing))
             }
             .overlay(RoundedRectangle(cornerRadius: 16)
-                .stroke(active ? .green : lucioViolet, lineWidth: active ? 2.3 : 1.8))
-            .shadow(color: (active ? Color.green : lucioViolet).opacity(0.88), radius: 12)
+                .stroke(VMStoreTheme.goldGradient, lineWidth: active ? 2.6 : 1.5))
+            .shadow(color: VMStoreTheme.gold.opacity(active ? 0.72 : 0.38), radius: 12)
         }
         .buttonStyle(.plain)
         .overlay { VMActivationLightning(trigger: activationBoltName == target.rawValue ? activationBoltCount : 0) }
@@ -1655,8 +1658,8 @@ private struct DRTExternalPanel: View {
                 }
                 .frame(height: 88)
                 Text(choice.rawValue)
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .foregroundStyle(VMStoreTheme.goldGradient)
                     .lineLimit(2)
                     .minimumScaleFactor(0.72)
                     .frame(width: 139, height: 30)
@@ -1672,8 +1675,8 @@ private struct DRTExternalPanel: View {
             .frame(width: 166, height: 168)
             .background(.black, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16)
-                .stroke(lucioViolet, lineWidth: selected ? 2.5 : 1.9))
-            .shadow(color: lucioViolet.opacity(0.96), radius: 15)
+                .stroke(VMStoreTheme.goldGradient, lineWidth: selected ? 2.6 : 1.5))
+            .shadow(color: VMStoreTheme.gold.opacity(selected ? 0.72 : 0.38), radius: 13)
         }
         .buttonStyle(.plain)
         .overlay { VMActivationLightning(trigger: activationBoltName == choice.rawValue ? activationBoltCount : 0) }
