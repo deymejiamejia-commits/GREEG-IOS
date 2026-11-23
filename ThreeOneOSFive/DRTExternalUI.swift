@@ -79,7 +79,7 @@ private struct VMFixedCharacterPanel: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
                 .accessibilityLabel("Personaje 3D fijo sin plataforma")
-            Text("PERSONAJE GREGG · MODELO 3D")
+            Text("VAQUERO · RECREACIÓN 3D")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
                 .multilineTextAlignment(.center)
