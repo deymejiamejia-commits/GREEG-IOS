@@ -920,37 +920,33 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
 // o si la acción de parche requiere un comportamiento incompatible.
 @available(iOS 16.0, *)
 struct DRTBackgroundProbeIntent: AppIntent {
-    static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"
+    static var title: LocalizedStringResource = "DIAGNÓSTICO (NO ACTIVA)"
     static var description = IntentDescription(
-        "Comprueba el funcionamiento de Atajos en segundo plano sin cambiar el juego.")
+        "Prueba el funcionamiento de Atajos sin activar opciones. Para activar la selección usa ACTIVAR combinación guardada.")
     static var openAppWhenRun: Bool = false
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        return .result(dialog: "Prueba completada. No se modificó ningún archivo.")
+        return .result(dialog: "Solo diagnóstico: no se activó ninguna opción. En Atajos usa ACTIVAR combinación guardada.")
     }
 }
 
 @available(iOS 16.0, *)
 struct DRTPatchAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: DRTBackgroundProbeIntent(),
-            phrases: ["Probar segundo plano con \(.applicationName)"],
-            shortTitle: "PROBAR SIN ABRIR",
-            systemImageName: "checkmark.shield"
-        )
+        // ACTIVAR es la primera acción publicada; el diagnóstico no es un
+        // atajo recomendado porque no altera el estado de ninguna opción.
         AppShortcut(
             intent: DRTActivateSavedCombinationIntent(),
             phrases: ["Activar mi selección con \(.applicationName)"],
-            shortTitle: "ACTIVAR",
+            shortTitle: "ACTIVAR HOLO + AIM",
             systemImageName: "bolt.shield.fill"
         )
         AppShortcut(
             intent: DRTDeactivateSavedCombinationIntent(),
             phrases: ["Apagar mi selección con \(.applicationName)"],
-            shortTitle: "APAGAR",
+            shortTitle: "DESACTIVAR",
             systemImageName: "power"
         )
     }
@@ -958,21 +954,22 @@ struct DRTPatchAppShortcuts: AppShortcutsProvider {
 
 private enum DRTShortcutLicenseGuard {
     static func canActivate() -> Bool {
-        // Mismo margen sin conexión que el login principal: 24 h.
+        // Consistente con la key persistente del login: su duración la
+        // determina expires_at emitido por el servidor, no un límite fijo
+        // de 24 horas desde la última apertura de la app.
+        guard AccessKeyStore.load() != nil, !AccessKeyStore.hasExpired() else {
+            return false
+        }
+        let now = Date().timeIntervalSince1970
+        if let expiration = UserDefaults.standard.object(
+            forKey: "gregg.hack.external.key-expires-at") as? TimeInterval {
+            return expiration > now
+        }
+        // Migración desde versiones antiguas sin fecha almacenada: solo
+        // conservar 24 h de gracia y validar de nuevo en la app.
         let last = UserDefaults.standard.double(
             forKey: "gregg.hack.external.last-validation")
-        guard last > 0, Date().timeIntervalSince1970 >= last,
-              Date().timeIntervalSince1970 - last <= 24 * 60 * 60
-        else { return false }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrAccount as String: "gregg.hack.external.access-key",
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var value: CFTypeRef?
-        return SecItemCopyMatching(query as CFDictionary, &value) == errSecSuccess
-            && (value as? Data)?.isEmpty == false
+        return last > 0 && now >= last && now - last <= 24 * 60 * 60
     }
 }
 
