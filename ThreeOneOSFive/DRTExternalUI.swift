@@ -979,7 +979,7 @@ struct DRTExternalRootView: View {
 
     var body: some View {
         Group {
-            if let authorizedKey {
+            if authorizedKey != nil {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 16) {
                         // Reveal the gold VM STORE logo and violet lightning
@@ -1901,6 +1901,7 @@ private struct DRTExternalPanel: View {
         case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
         case .greggPersonalizado: return Color(red: 0.80, green: 0.39, blue: 1.0)
         case .pablo: return Color(red: 0.82, green: 0.18, blue: 0.95)
+        case .mencho: return Color(red: 0.70, green: 0.16, blue: 0.98)
         }
     }
 
