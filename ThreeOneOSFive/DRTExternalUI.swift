@@ -214,6 +214,86 @@ private struct VMOfficialPurchaseButton: View {
     }
 }
 
+/// Tarjeta VIP de aspecto metálico, con cristal ahumado y detalles tallados.
+/// Solo es una capa decorativa: los botones y el campo siguen siendo nativos.
+private struct VMGoldVIPPanelBackground: View {
+    private let corner: CGFloat = 26
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .fill(LinearGradient(
+                    colors: [
+                        Color(red: 0.14, green: 0.12, blue: 0.16).opacity(0.88),
+                        Color(red: 0.035, green: 0.035, blue: 0.055).opacity(0.83),
+                        Color(red: 0.025, green: 0.03, blue: 0.05).opacity(0.91)
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
+
+            RadialGradient(
+                colors: [VMStoreTheme.gold.opacity(0.24), .clear],
+                center: .init(x: 0.48, y: 0.02),
+                startRadius: 0, endRadius: 255
+            )
+
+            RadialGradient(
+                colors: [VMStoreTheme.purple.opacity(0.20), .clear],
+                center: .init(x: 0.02, y: 0.74),
+                startRadius: 0, endRadius: 190
+            )
+
+            RadialGradient(
+                colors: [Color(red: 0.08, green: 0.90, blue: 0.40).opacity(0.13), .clear],
+                center: .init(x: 0.98, y: 0.80),
+                startRadius: 0, endRadius: 190
+            )
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .stroke(LinearGradient(
+                    colors: [
+                        VMStoreTheme.goldLight.opacity(0.95),
+                        VMStoreTheme.gold.opacity(0.78),
+                        .white.opacity(0.22),
+                        VMStoreTheme.gold.opacity(0.82)
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ), lineWidth: 1.9)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: corner - 5, style: .continuous)
+                .inset(by: 5)
+                .stroke(.white.opacity(0.11), lineWidth: 0.7)
+        }
+        .overlay(alignment: .top) {
+            Capsule()
+                .fill(VMStoreTheme.goldGradient)
+                .frame(width: 148, height: 3)
+                .shadow(color: VMStoreTheme.gold.opacity(0.85), radius: 9)
+                .offset(y: -1)
+        }
+        .overlay(alignment: .topLeading) {
+            Image(systemName: "sparkle")
+                .font(.system(size: 16, weight: .light))
+                .foregroundColor(VMStoreTheme.goldLight.opacity(0.67))
+                .padding(.top, 19)
+                .padding(.leading, 20)
+        }
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: "sparkle")
+                .font(.system(size: 16, weight: .light))
+                .foregroundColor(VMStoreTheme.goldLight.opacity(0.67))
+                .padding(.top, 19)
+                .padding(.trailing, 20)
+        }
+        .shadow(color: VMStoreTheme.gold.opacity(0.18), radius: 20, y: 8)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Login nativo: el león es el diseño; el campo KEY y ENTRAR funcionan por SwiftUI.
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
@@ -228,46 +308,76 @@ private struct VMExternalExactLoginView: View {
 
             ZStack {
                 Color.black.ignoresSafeArea()
-                Image("GreggHackBackground")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
-                    .opacity(0.20)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                LinearGradient(
-                    colors: [Color.black.opacity(0.28), Color.black.opacity(0.15),
-                             Color.black.opacity(0.50)],
-                    startPoint: .top, endPoint: .bottom
+                // Fondo continuo: no repetir la foto a pantalla completa.
+                // Así desaparece el enorme logotipo fantasma detrás del panel.
+                RadialGradient(
+                    colors: [
+                        Color(red: 0.13, green: 0.10, blue: 0.15),
+                        Color(red: 0.035, green: 0.025, blue: 0.05),
+                        .black
+                    ],
+                    center: .init(x: 0.50, y: 0.26),
+                    startRadius: 0,
+                    endRadius: max(geometry.size.width, geometry.size.height) * 0.70
                 )
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 20) {
-                        // El JPG tiene fondo oscuro: la máscara radial desvanece
-                        // los cuatro bordes para que no se vea como un cuadrado.
+                        // Screen-blending: los píxeles negros del JPEG no oscurecen
+                        // el fondo; solo resaltan el león plateado y el emblema.
                         Image("GreggHackBackground")
                             .resizable()
                             .scaledToFit()
                             .frame(width: min(max(geometry.size.width - 12, 1), 500))
                             .mask(
                                 RadialGradient(
-                                    colors: [.white, .white, .white.opacity(0.92), .clear],
+                                    colors: [.white, .white, .white.opacity(0.97), .clear],
                                     center: .center,
-                                    startRadius: geometry.size.width * 0.31,
-                                    endRadius: geometry.size.width * 0.73
+                                    startRadius: geometry.size.width * 0.42,
+                                    endRadius: geometry.size.width * 0.77
                                 )
                             )
-                            .shadow(color: .white.opacity(0.14), radius: 15)
+                            .blendMode(.screen)
+                            .shadow(color: .white.opacity(0.12), radius: 16)
                             .accessibilityLabel("GREGG HACK")
 
                         VStack(spacing: 16) {
-                            Text("ACCESO VIP")
-                                .font(.custom("AvenirNextCondensed-Heavy", size: 29, relativeTo: .largeTitle))
-                                .tracking(2.6)
-                                .foregroundStyle(VMStoreTheme.goldGradient)
+                            VStack(spacing: 6) {
+                                HStack(spacing: 9) {
+                                    Image(systemName: "crown.fill")
+                                    Text("MEMBRESÍA PREMIUM")
+                                        .tracking(2.0)
+                                    Image(systemName: "crown.fill")
+                                }
+                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                .foregroundColor(VMStoreTheme.goldLight.opacity(0.84))
+
+                                Text("ACCESO VIP")
+                                    .font(.custom("AvenirNextCondensed-Heavy",
+                                                  size: 35, relativeTo: .largeTitle))
+                                    .tracking(2.4)
+                                    .foregroundStyle(VMStoreTheme.goldGradient)
+                                    .shadow(color: VMStoreTheme.gold.opacity(0.48), radius: 11, y: 3)
+                                    .shadow(color: .black.opacity(0.85), radius: 1, y: 2)
+                                    .minimumScaleFactor(0.75)
+                                    .lineLimit(1)
+
+                                HStack(spacing: 8) {
+                                    Capsule()
+                                        .fill(VMStoreTheme.goldGradient)
+                                        .frame(width: 52, height: 1)
+                                    Image(systemName: "diamond.fill")
+                                        .font(.system(size: 9))
+                                        .foregroundColor(VMStoreTheme.goldLight)
+                                        .shadow(color: VMStoreTheme.gold, radius: 7)
+                                    Capsule()
+                                        .fill(VMStoreTheme.goldGradient)
+                                        .frame(width: 52, height: 1)
+                                }
+                                .padding(.bottom, 4)
+                            }
 
                             Text("INTRODUCE TU KEY")
                                 .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -388,19 +498,9 @@ private struct VMExternalExactLoginView: View {
                                         .stroke(Color.red.opacity(0.75), lineWidth: 1))
                             }
                         }
-                        .padding(20)
-                        .background(
-                            RoundedRectangle(cornerRadius: 19, style: .continuous)
-                                .fill(LinearGradient(
-                                    colors: [Color.black.opacity(0.52),
-                                             Color.black.opacity(0.27),
-                                             Color.black.opacity(0.42)],
-                                    startPoint: .top, endPoint: .bottom))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 19, style: .continuous)
-                                .stroke(VMStoreTheme.gold.opacity(0.82), lineWidth: 1.3)
-                        )
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 27)
+                        .background { VMGoldVIPPanelBackground() }
                         .padding(.horizontal, 18)
 
                         Spacer(minLength: 15)
