@@ -912,7 +912,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         // sustituyó la selección para la próxima activación del atajo.
         // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
         var restored = 0
-        for group: DRTBundledPatchGroup in [.hologram, .avatar] {
+        for group in [DRTBundledPatchGroup.hologram, .avatar] {
             guard let active = DRTBundledPatchService.activeSlot(in: group) else {
                 continue
             }
