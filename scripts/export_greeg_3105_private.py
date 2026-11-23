@@ -10,7 +10,6 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -71,11 +70,6 @@ def main():
     parser.add_argument("--ci-ephemeral", action="store_true")
     args = parser.parse_args()
     export(args.root, args.output, disposable_build=args.ci_ephemeral)
-    # One-time historical archive. Disable this after verifying the private
-    # bucket and before removing original binary assets from the repository.
-    if os.environ.get("VM_ARCHIVE_HISTORIC_SOURCES") == "1":
-        subprocess.run([sys.executable, "-m", "scripts.archive_source_assets",
-                        "--root", str(args.root.resolve())], check=True)
 
 
 if __name__ == "__main__":
