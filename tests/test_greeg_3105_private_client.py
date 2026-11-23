@@ -1,0 +1,40 @@
+"""Static regression tests for absence of embedded patch UUID and SHA tables.
+
+These tests protect the IPA source and do not replace an Xcode compilation.
+"""
+import pathlib
+import re
+import unittest
+
+SOURCE = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(
+    encoding="utf-8"
+)
+
+class ProtectedClientCatalogTests(unittest.TestCase):
+    def test_no_hardcoded_package_uuid_or_hash(self):
+        self.assertIsNone(re.search(
+            r'UUID\(uuidString:\s*"[0-9a-fA-F-]{36}"\)', SOURCE
+        ))
+        self.assertIsNone(re.search(r'(?<![0-9a-f])[a-f0-9]{64}(?![0-9a-f])', SOURCE))
+
+    def test_remote_catalog_replaces_old_static_mappings(self):
+        self.assertIn("var packageID: UUID {", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID", SOURCE)
+
+    def test_keychain_catalog_is_private_to_this_device(self):
+        self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
+        self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
+        self.assertIn("manifest.slots.count == 19", SOURCE)
+
+    def test_shortcut_preflights_catalog_before_receipt_operations(self):
+        self.assertIn("try ensureRemoteCatalog()", SOURCE)
+        self.assertIn("try DRTBundledPatchService.ensureRemoteCatalog()", SOURCE)
+        self.assertIn("static func refreshCatalog() throws", SOURCE)
+        self.assertIn('appendingPathComponent("catalog")', SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.update(raw)", SOURCE)
+        self.assertIn("static var openAppWhenRun: Bool = false", SOURCE)
+
+if __name__ == "__main__":
+    unittest.main()
