@@ -17,6 +17,7 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.bridge import download_private
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
+from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
 from pydantic import BaseModel, Field
 from typing import Literal
@@ -48,6 +49,16 @@ async def limit_untrusted_api_calls(request: Request, call_next):
                 content={"error": "rate_limited"},
                 headers={"Retry-After": "60", "Cache-Control": "no-store"},
             )
+        if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1":
+            try:
+                private_id = security_monitor.fingerprint("ip:" + client)
+                if not await security_monitor.allow("ip", private_id, 120):
+                    return JSONResponse(status_code=429,
+                        content={"error": "rate_limited"},
+                        headers={"Retry-After": "60", "Cache-Control": "no-store"})
+            except RuntimeError:
+                return JSONResponse(status_code=503,
+                    content={"error": "monitor_not_configured"})
     return await call_next(request)
 
 
@@ -58,11 +69,24 @@ class LicenseRequest(BaseModel):
 
 
 async def authorize(request: LicenseRequest) -> dict:
+    if os.environ.get("VM_SECURITY_LOCKDOWN") == "1":
+        raise HTTPException(503, "Service temporarily suspended.")
     subject = f"{request.app_id}:{request.device_id}:{request.key}"
     fingerprint = hashlib.sha256(subject.encode("utf-8")).hexdigest()
     if not _private_request_limiter.allow("key:" + fingerprint, limit=45):
         raise HTTPException(status_code=429, detail="Rate limit exceeded.",
                             headers={"Retry-After": "60"})
+    private_fingerprint: str | None = None
+    if (os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1"
+            or os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1"):
+        try:
+            private_fingerprint = security_monitor.fingerprint(subject)
+        except RuntimeError:
+            raise HTTPException(503, "Security control unavailable.")
+    if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1":
+        if not await security_monitor.allow("key", private_fingerprint, 45):
+            raise HTTPException(429, "Rate limit exceeded.",
+                                headers={"Retry-After": "60"})
     validator = os.environ.get("GREEG_3105_LICENSE_VALIDATE_URL", "")
     url = urlsplit(validator)
     if url.scheme != "https" or not url.hostname:
@@ -73,12 +97,22 @@ async def authorize(request: LicenseRequest) -> dict:
     except httpx.HTTPError:
         raise HTTPException(503, "License validator unreachable.")
     if result.status_code != 200:
+        if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
+            await security_monitor.record(
+                "device_mismatch" if (isinstance(locals().get("claims"), dict)
+                    and claims.get("state") == "device_mismatch") else "license_denied",
+                private_fingerprint)
         raise HTTPException(403, "Not authorized.")
     try:
         claims = result.json()
     except ValueError:
         raise HTTPException(503, "License validator returned invalid JSON.")
     if not isinstance(claims, dict) or claims.get("valid") is not True:
+        if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
+            await security_monitor.record(
+                "device_mismatch" if (isinstance(locals().get("claims"), dict)
+                    and claims.get("state") == "device_mismatch") else "license_denied",
+                private_fingerprint)
         raise HTTPException(403, "Not authorized.")
     return claims
 
@@ -127,11 +161,24 @@ def _validate_private_metadata(raw: bytes) -> bytes:
         raise HTTPException(503, "Private metadata unavailable.")
 
 
+async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
+    if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") != "1":
+        return
+    key_hash = security_monitor.fingerprint(
+        request.app_id + ":" + request.device_id + ":" + request.key
+    )
+    limit = 30 if kind == "download" else 20
+    if not await security_monitor.allow(kind, key_hash, limit):
+        raise HTTPException(429, "Download limit exceeded.",
+                            headers={"Retry-After": "60"})
+
+
 @app.post("/api/v1/catalog")
 async def get_protected_catalog(
     request: LicenseRequest, claims: dict = Depends(authorize)
 ) -> Response:
     """Authorised metadata only. No public endpoint lists UUIDs or hashes."""
+    await require_resource_quota(request, "catalog")
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
@@ -150,6 +197,7 @@ async def get_protected_catalog(
 async def get_package(
     slot: str, request: LicenseRequest, claims: dict = Depends(authorize)
 ) -> Response:
+    await require_resource_quota(request, "download")
     if SLOT_NAME.fullmatch(slot) is None:
         raise HTTPException(404, "Unknown package.")
     if slot not in SUPPORTED_SLOTS:
