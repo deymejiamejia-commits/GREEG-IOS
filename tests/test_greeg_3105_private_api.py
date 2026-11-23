@@ -49,6 +49,10 @@ class Private3105APITests(unittest.TestCase):
             "key": "TEST-KEY", "device_id": "test-3105", "app_id": "3105"
         })
 
+    def test_openapi_schema_not_public(self) -> None:
+        self.assertEqual(self.client.get("/openapi.json").status_code, 404)
+        self.assertEqual(self.client.get("/docs").status_code, 404)
+
     def test_production_rejects_local_package_fallback(self) -> None:
         os.environ["VM_TEST_LOCAL_PATCHES"] = "0"
         response = self.fetch("head")
