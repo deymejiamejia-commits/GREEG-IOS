@@ -338,7 +338,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     // Los UUID y SHA concretos no forman parte del binario iOS.
     // Sin una respuesta previamente autorizada, se falla de forma segura.
     var packageID: UUID {
-        DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID ?? UUID()
+        DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
     }
 
     var bundledSHA256: String {
