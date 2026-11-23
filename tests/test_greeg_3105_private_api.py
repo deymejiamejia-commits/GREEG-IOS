@@ -23,10 +23,11 @@ class Private3105APITests(unittest.TestCase):
             "head": {"file": "head.3105", "sha256": hashlib.sha256(self.raw).hexdigest()}
         }}))
         self.previous = {k: os.environ.get(k) for k in (
-            "GREEG_3105_PATCH_DIRECTORY", "GREEG_3105_PATCH_MANIFEST"
+            "GREEG_3105_PATCH_DIRECTORY", "GREEG_3105_PATCH_MANIFEST", "VM_PRIVATE_STORAGE_BACKEND"
         )}
         os.environ["GREEG_3105_PATCH_DIRECTORY"] = str(self.root)
         os.environ["GREEG_3105_PATCH_MANIFEST"] = str(manifest)
+        os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "local"
         app.dependency_overrides[authorize] = lambda: {"valid": True}
         self.client = TestClient(app)
 
@@ -62,6 +63,16 @@ class Private3105APITests(unittest.TestCase):
     def test_modified_package_rejected(self) -> None:
         (self.root / "head.3105").write_bytes(b"modified")
         self.assertEqual(self.fetch("head").status_code, 503)
+
+    def test_private_storage_bridge_does_not_depend_on_bundled_files(self) -> None:
+        from unittest.mock import patch
+        os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
+        with patch("services.greeg_3105_private.main.download_private", return_value=self.raw) as remote:
+            response = self.fetch("head")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, self.raw)
+        remote.assert_called_once_with("3105", "head")
+        os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "local"
 
     def test_invalid_app_id(self) -> None:
         response = self.client.post("/api/v1/patches/head", json={
