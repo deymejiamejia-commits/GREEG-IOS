@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.audit_protected_ipa import scan
+
+
+class CompiledIPASecurityAuditTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.app = Path(self.temporary.name) / "Release.app"
+        self.app.mkdir()
+        (self.app / "Info.plist").write_bytes(b"test plist")
+
+    def test_allows_normal_ui_media_and_server_url(self):
+        (self.app / "appbin").write_bytes(b"generic user interface text")
+        (self.app / "background.mp4").write_bytes(b"synthetic video data")
+        (self.app / "endpoint.txt").write_bytes(b"https://api.example.com")
+        self.assertEqual(scan(self.app), [])
+
+    def test_rejects_full_relative_target_path(self):
+        (self.app / "appbin").write_bytes(
+            b"prefix Documents/contentcache/Optional/ios/something/test.bundle suffix"
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_utf16_target_path(self):
+        (self.app / "appbin").write_bytes(
+            "Documents/contentcache/Compulsory/ios/a.bundle".encode("utf-16le")
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_randomized_filename_without_folder(self):
+        (self.app / "appbin").write_bytes(b"assetindexer.ABCDEFGHIJKLMNOPQRSTUV")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_unprotected_package(self):
+        (self.app / "raw.3105").write_bytes(b"example data")
+        self.assertTrue(scan(self.app))
+
+
+if __name__ == "__main__":
+    unittest.main()
