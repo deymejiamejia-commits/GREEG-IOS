@@ -172,7 +172,8 @@ private struct VMOfficialPurchaseButton: View {
                     Text(caption)
                         .font(.system(size: 8, weight: .bold, design: .rounded))
                         .tracking(0.3)
-                        .foregroundColor(accent.opacity(0.96))
+                        .foregroundColor(accent)
+                    .shadow(color: accent.opacity(0.50), radius: 5)
                         .lineLimit(1)
                         .minimumScaleFactor(0.68)
                 }
@@ -183,17 +184,17 @@ private struct VMOfficialPurchaseButton: View {
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(LinearGradient(
-                        colors: [Color(red: 0.17, green: 0.18, blue: 0.22),
-                                 Color(red: 0.08, green: 0.07, blue: 0.11),
+                        colors: [accent.opacity(0.35),
+                                 Color(red: 0.065, green: 0.055, blue: 0.095),
                                  Color.black],
                         startPoint: .topLeading, endPoint: .bottomTrailing))
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(LinearGradient(
-                        colors: [.white.opacity(0.92), accent.opacity(0.90),
-                                 accent.opacity(0.40), .white.opacity(0.65)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.6)
+                        colors: [.white.opacity(0.95), accent, accent.opacity(0.95),
+                                 Color.white.opacity(0.78)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.2)
             }
             .overlay(alignment: .top) {
                 Capsule()
@@ -203,7 +204,8 @@ private struct VMOfficialPurchaseButton: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 3)
             }
-            .shadow(color: accent.opacity(0.38), radius: 10, y: 3)
+            .shadow(color: accent.opacity(0.85), radius: 16, y: 5)
+            .shadow(color: accent.opacity(0.28), radius: 24, y: 7)
             .contentShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
@@ -231,23 +233,40 @@ private struct VMExternalExactLoginView: View {
                     .scaledToFill()
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
-                    .opacity(0.14)
+                    .opacity(0.20)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
+                LinearGradient(
+                    colors: [Color.black.opacity(0.28), Color.black.opacity(0.15),
+                             Color.black.opacity(0.50)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
 
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 20) {
+                        // El JPG tiene fondo oscuro: la máscara radial desvanece
+                        // los cuatro bordes para que no se vea como un cuadrado.
                         Image("GreggHackBackground")
                             .resizable()
                             .scaledToFit()
-                            .frame(width: min(max(geometry.size.width - 36, 1), 480))
-                            .shadow(color: Color.white.opacity(0.18), radius: 20)
+                            .frame(width: min(max(geometry.size.width - 12, 1), 500))
+                            .mask(
+                                RadialGradient(
+                                    colors: [.white, .white, .white.opacity(0.92), .clear],
+                                    center: .center,
+                                    startRadius: geometry.size.width * 0.31,
+                                    endRadius: geometry.size.width * 0.73
+                                )
+                            )
+                            .shadow(color: .white.opacity(0.14), radius: 15)
                             .accessibilityLabel("GREGG HACK")
 
                         VStack(spacing: 16) {
                             Text("ACCESO VIP")
-                                .font(.system(size: 23, weight: .black, design: .rounded))
-                                .tracking(2)
+                                .font(.custom("AvenirNextCondensed-Heavy", size: 29, relativeTo: .largeTitle))
+                                .tracking(2.6)
                                 .foregroundStyle(VMStoreTheme.goldGradient)
 
                             Text("INTRODUCE TU KEY")
@@ -271,10 +290,19 @@ private struct VMExternalExactLoginView: View {
                                     onEnter()
                                 }
                                 .padding(16)
-                                .background(Color(red: 0.065, green: 0.06, blue: 0.09),
-                                            in: RoundedRectangle(cornerRadius: 13))
-                                .overlay(RoundedRectangle(cornerRadius: 13)
-                                    .stroke(VMStoreTheme.gold.opacity(0.85), lineWidth: 1.5))
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(LinearGradient(
+                                            colors: [Color.white.opacity(0.13),
+                                                     Color.black.opacity(0.22),
+                                                     Color.white.opacity(0.06)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .stroke(VMStoreTheme.goldGradient, lineWidth: 1.7)
+                                )
+                                .shadow(color: VMStoreTheme.gold.opacity(0.21), radius: 7)
                                 .accessibilityLabel("KEY DE ACCESO")
 
                             // Links oficiales: botones nativos y accesibles con
@@ -307,7 +335,7 @@ private struct VMExternalExactLoginView: View {
                                         title: "TIKTOK",
                                         caption: "@GREGG_TOP",
                                         symbol: "music.note",
-                                        accent: Color(red: 0.82, green: 0.35, blue: 0.90),
+                                        accent: Color(red: 1.0, green: 0.08, blue: 0.97),
                                         destination: URL(string: "https://www.tiktok.com/@gregg_top")!,
                                         accessibilityText: "Abrir perfil oficial de TikTok gregg_top"
                                     )
@@ -315,7 +343,7 @@ private struct VMExternalExactLoginView: View {
                                         title: "WHATSAPP",
                                         caption: "CONTACTO DIRECTO",
                                         symbol: "message.fill",
-                                        accent: Color(red: 0.20, green: 0.89, blue: 0.48),
+                                        accent: Color(red: 0.05, green: 1.0, blue: 0.39),
                                         destination: URL(string: "https://wa.me/51918681029?text=Hola%2C%20quiero%20comprar%20una%20key%20de%20X%20TERMINIO")!,
                                         accessibilityText: "Abrir WhatsApp para consultar por una key al más cincuenta y uno, nueve uno ocho seis ocho uno cero dos nueve"
                                     )
@@ -361,10 +389,18 @@ private struct VMExternalExactLoginView: View {
                             }
                         }
                         .padding(20)
-                        .background(Color.black.opacity(0.84),
-                                    in: RoundedRectangle(cornerRadius: 19))
-                        .overlay(RoundedRectangle(cornerRadius: 19)
-                            .stroke(VMStoreTheme.gold.opacity(0.58), lineWidth: 1))
+                        .background(
+                            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                                .fill(LinearGradient(
+                                    colors: [Color.black.opacity(0.52),
+                                             Color.black.opacity(0.27),
+                                             Color.black.opacity(0.42)],
+                                    startPoint: .top, endPoint: .bottom))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                                .stroke(VMStoreTheme.gold.opacity(0.82), lineWidth: 1.3)
+                        )
                         .padding(.horizontal, 18)
 
                         Spacer(minLength: 15)
