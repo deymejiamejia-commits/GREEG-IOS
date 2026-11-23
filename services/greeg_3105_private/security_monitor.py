@@ -25,7 +25,8 @@ _device_observations = SlidingWindowLimiter(window_seconds=600, max_subjects=409
 APP_ID = "3105"
 KINDS = {"ip", "key", "download", "catalog"}
 CODES = {"license_denied", "device_mismatch", "suspicious_traffic",
-         "private_storage_failure", "integrity_failure"}
+         "private_storage_failure", "integrity_failure",
+         "multiple_devices", "distributed_quota_exceeded"}
 
 
 def fingerprint(text: str) -> str:
@@ -51,6 +52,7 @@ def _check_quota(kind: str, identity_hash: str, limit: int) -> bool:
         return response.json().get("allowed") is True
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 429:
+            _record("distributed_quota_exceeded", identity_hash, "warning")
             return False
         logger.warning("distributed_quota_unreachable", extra={"app": APP_ID})
     except (httpx.HTTPError, OSError, ValueError, RuntimeError, KeyError):
@@ -111,9 +113,11 @@ def _observe_device(license_hash: str, device_hash: str) -> None:
     if not _device_observations.allow(pair, limit=1):
         return
     try:
-        signed_request(APP_ID, "security", "device", metadata={
+        response = signed_request(APP_ID, "security", "device", metadata={
             "license_hash": license_hash, "device_hash": device_hash
         })
+        if response.json().get("anomaly") is True:
+            _record("multiple_devices", license_hash, "warning")
     except (httpx.HTTPError, OSError, ValueError, RuntimeError, KeyError):
         logger.warning("device_anomaly_monitor_unavailable",
                        extra={"app": APP_ID})
