@@ -394,7 +394,11 @@ enum DRTBundledPatchService {
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
         let remotePackage: DecodedPatchPackage?
         if GREEGProtectedPatchDelivery.isEnabled && !alreadyActive {
-            remotePackage = try preloadedPackage ?? bundledPackage(slot).1
+            if let preloadedPackage {
+                remotePackage = preloadedPackage
+            } else {
+                remotePackage = try bundledPackage(slot).1
+            }
         } else {
             remotePackage = nil
         }
@@ -427,7 +431,12 @@ enum DRTBundledPatchService {
             if previouslyActive == slot { return false }
         }
 
-        let package = try remotePackage ?? bundledPackage(slot).1
+        let package: DecodedPatchPackage
+        if let remotePackage {
+            package = remotePackage
+        } else {
+            package = try bundledPackage(slot).1
+        }
         _ = try DevicePatchService.apply(project: package.project)
         return true
     }
