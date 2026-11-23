@@ -94,7 +94,8 @@ workflows:
             python3 scripts/prepare_greeg_3105_protected_build.py \
               --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
           else
-            echo "3105 legado: todos los parches originales se conservan."
+            echo "SEGURIDAD: se rechaza compilar una IPA con paquetes locales; protección requerida." >&2
+            exit 1
           fi
 
       - name: "3 - Compilar IPA sin firma"
