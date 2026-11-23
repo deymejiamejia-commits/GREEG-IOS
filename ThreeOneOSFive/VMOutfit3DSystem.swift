@@ -1,6 +1,7 @@
 import Foundation
 import SceneKit
 import UIKit
+import simd
 
 // Personaje ESTÁTICO convertido desde ASD(1).fbx: seis submallas con UV.
 // No usa UID, API, controles de cámara, pedestal ni animación.
