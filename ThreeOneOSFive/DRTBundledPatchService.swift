@@ -5,6 +5,114 @@ import Foundation
 import UIKit
 import SwiftUI
 
+
+// MARK: - 3105: distribución privada de paquetes (optativa)
+//
+// El modo protegido solo se activa cuando Codemagic inserta el endpoint HTTPS.
+// No altera el motor KERNAL ni guarda los paquetes descargados en Documents.
+private enum GREEGProtectedPatchDelivery {
+    enum DeliveryError: LocalizedError {
+        case invalidConfiguration, missingLicense, missingDeviceID
+        case mainThreadRequest, requestTimedOut, transportFailure
+        case forbidden, invalidPayload
+        case httpStatus(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidConfiguration: return "La API privada de 3105 no tiene una URL HTTPS válida."
+            case .missingLicense: return "Debes iniciar sesión con una key válida para obtener este paquete."
+            case .missingDeviceID: return "No fue posible identificar este dispositivo."
+            case .mainThreadRequest: return "La descarga protegida debe realizarse fuera del hilo principal."
+            case .requestTimedOut: return "El servidor privado tardó demasiado en responder."
+            case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
+            case .forbidden: return "La key no está autorizada para descargar este paquete."
+            case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
+            case .httpStatus(let status): return "El servidor privado devolvió HTTP \(status)."
+            }
+        }
+    }
+
+    private final class DownloadResult: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: (Data?, URLResponse?, Error?) = (nil, nil, nil)
+        func set(_ data: Data?, _ response: URLResponse?, _ error: Error?) {
+            lock.lock()
+            value = (data, response, error)
+            lock.unlock()
+        }
+        func get() -> (Data?, URLResponse?, Error?) {
+            lock.lock()
+            defer { lock.unlock() }
+            return value
+        }
+    }
+
+    static var isEnabled: Bool {
+        guard let url = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String
+        else { return false }
+        return !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private static func url(for slot: DRTBundledPatchSlot) throws -> URL {
+        guard let endpoint = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String,
+              let base = URL(string: endpoint),
+              base.scheme?.lowercased() == "https",
+              base.host != nil, base.user == nil, base.password == nil,
+              base.query == nil, base.fragment == nil
+        else { throw DeliveryError.invalidConfiguration }
+        return base.appendingPathComponent("api/v1/patches", isDirectory: true)
+            .appendingPathComponent(slot.rawValue.lowercased())
+    }
+
+    static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
+        guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
+        guard let key = AccessKeyStore.load(), !key.isEmpty else {
+            throw DeliveryError.missingLicense
+        }
+        let deviceID = DeviceIdentityStore.identifier()
+        guard !deviceID.isEmpty else { throw DeliveryError.missingDeviceID }
+        var request = URLRequest(url: try url(for: slot))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 100
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "key": key, "device_id": deviceID, "app_id": "3105"
+        ])
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        let session = URLSession(configuration: configuration)
+        let box = DownloadResult()
+        let signal = DispatchSemaphore(value: 0)
+        let task = session.dataTask(with: request) { data, response, error in
+            box.set(data, response, error)
+            signal.signal()
+        }
+        task.resume()
+        guard signal.wait(timeout: .now() + 110) == .success else {
+            task.cancel()
+            session.invalidateAndCancel()
+            throw DeliveryError.requestTimedOut
+        }
+        session.finishTasksAndInvalidate()
+        let (data, response, error) = box.get()
+        if error != nil { throw DeliveryError.transportFailure }
+        guard let response = response as? HTTPURLResponse else {
+            throw DeliveryError.transportFailure
+        }
+        if response.statusCode == 401 || response.statusCode == 403 {
+            throw DeliveryError.forbidden
+        }
+        guard response.statusCode == 200 else { throw DeliveryError.httpStatus(response.statusCode) }
+        guard let data = data, !data.isEmpty, data.count <= 32 * 1_024 * 1_024 else {
+            throw DeliveryError.invalidPayload
+        }
+        return data
+    }
+}
+
 /// Los parches de un mismo grupo comparten un archivo de destino. Mantener
 /// una sola opción activa por grupo protege las copias de restauración.
 enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky }
@@ -44,7 +152,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
 
     var hasUpdatedPackage: Bool {
         guard let updatedAssetName else { return false }
-        return NSDataAsset(name: updatedAssetName) != nil
+        return GREEGProtectedPatchDelivery.isEnabled || NSDataAsset(name: updatedAssetName) != nil
     }
 
     var legacyPackageID: UUID? {
@@ -93,6 +201,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     // Verificar también los paquetes divididos en siete recursos. Una opción
     // sin datos reales nunca se anuncia como disponible.
     var hasBundledAsset: Bool {
+        // El servidor es la autoridad de disponibilidad en modo protegido.
+        if GREEGProtectedPatchDelivery.isEnabled { return true }
         switch self {
         case .neblusa, .cuadros, .tocino:
             return (1...7).allSatisfy { index in
@@ -217,6 +327,8 @@ enum DRTBundledPatchService {
     /// Instala copias en la biblioteca de Parches que trae 3105, sin aplicar
     /// ningún reemplazo a Free Fire al iniciar la app.
     static func ensureInstalled(in group: DRTBundledPatchGroup? = nil) throws {
+        // Evitar copiar los bytes de una descarga privada a la biblioteca exportable.
+        if GREEGProtectedPatchDelivery.isEnabled { return }
         let installedIDs = Set(PatchProjectLibrary.load().map(\.id))
         for slot in DRTBundledPatchSlot.allCases where
             (group == nil || slot.group == group) && !installedIDs.contains(slot.packageID) {
@@ -274,9 +386,25 @@ enum DRTBundledPatchService {
     /// Devuelve true si quedó aplicado; false si se restauró el original.
     /// La restauración usa la copia de seguridad del motor original 3105.
     static func toggle(_ slot: DRTBundledPatchSlot) throws -> Bool {
+        // Antes de cambiar una opción activa, validar el paquete nuevo. Una
+        // pérdida de conexión o key vencida no debe destruir el estado anterior.
+        let remotePackage: (Data, DecodedPatchPackage)?
+        if GREEGProtectedPatchDelivery.isEnabled && activeSlot(in: slot.group) != slot {
+            remotePackage = try bundledPackage(slot)
+        } else {
+            remotePackage = nil
+        }
         try ensureInstalled(in: slot.group)
-        // No crear un destino nuevo si el recurso original del juego no existe.
-        try requireExistingGameTarget(for: slot.group)
+        // Para el modo protegido, usar la ruta verificada DENTRO del paquete.
+        // No es necesario conservar paths de juego en el binario de la IPA.
+        if let remotePackage {
+            guard let rule = remotePackage.1.project.rules.first else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            try requireExistingGameTarget(for: slot.group, relativePathOverride: rule.relativePath)
+        } else if !GREEGProtectedPatchDelivery.isEnabled {
+            try requireExistingGameTarget(for: slot.group)
+        }
         if let previouslyActive = activeSlot(in: slot.group) {
             guard let receipt = latestReceipt(for: previouslyActive)
             else { throw DRTBundledPatchError.unexpectedContents }
@@ -296,7 +424,12 @@ enum DRTBundledPatchService {
             if previouslyActive == slot { return false }
         }
 
-        let (_, package) = try bundledPackage(slot)
+        let package: DecodedPatchPackage
+        if let remotePackage {
+            package = remotePackage.1
+        } else {
+            package = try bundledPackage(slot).1
+        }
         _ = try DevicePatchService.apply(project: package.project)
         return true
     }
@@ -352,17 +485,24 @@ enum DRTBundledPatchService {
     /// El archivo se debe encontrar en el contenedor real antes de empezar.
     /// De lo contrario un paquete podría escribirse en una carpeta vacía
     /// y dar la impresión de haber activado un efecto que el juego no utiliza.
-    fileprivate static func requireExistingGameTarget(for group: DRTBundledPatchGroup) throws {
+    fileprivate static func requireExistingGameTarget(
+        for group: DRTBundledPatchGroup,
+        relativePathOverride: String? = nil
+    ) throws {
         guard let containerPath = ContainerStore.resolveAppContainerPath(bundleID: freeFireBundleID),
               ContainerStore.isApplicationContainerPath(containerPath)
         else {
             throw PatchPackageError.targetAppUnavailable(freeFireBundleID)
         }
         let relativePath: String
-        switch group {
-        case .avatar: relativePath = avatarPath
-        case .hologram: relativePath = hologramPath
-        case .sky: relativePath = skyPath
+        if let relativePathOverride {
+            relativePath = relativePathOverride
+        } else {
+            switch group {
+            case .avatar: relativePath = avatarPath
+            case .hologram: relativePath = hologramPath
+            case .sky: relativePath = skyPath
+            }
         }
         let root = URL(fileURLWithPath: containerPath, isDirectory: true)
         let target = try PatchPathValidator.resolveContainedTargetURL(
@@ -401,29 +541,33 @@ enum DRTBundledPatchService {
     private static func bundledPackage(
         _ slot: DRTBundledPatchSlot
     ) throws -> (Data, DecodedPatchPackage) {
-        let vault = try encryptedVaultData(for: slot)
         let data: Data
-        if slot == .greggPersonalizado || slot == .mencho || slot == .pablo || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
-            || slot == .neckAntenna || slot == .chestAntenna
-            || slot == .dragAntenna
-            || (slot.group == .sky && NSDataAsset(name: slot.assetName) == nil) {
-            // Ambos archivos .3105 originales se incluyen en NSDataAsset
-            // y tienen su propio SHA-256 y packageID. No usan el vault AES.
-            data = vault
+        if GREEGProtectedPatchDelivery.isEnabled {
+            // El servidor entrega el .3105 original. No se incluye clave AES.
+            data = try GREEGProtectedPatchDelivery.download(slot)
         } else {
-            do {
-                let sealed = try AES.GCM.SealedBox(combined: vault)
-                data = try AES.GCM.open(
-                    sealed,
-                    using: SymmetricKey(data: vaultKey),
-                    authenticating: Data((slot.group == .sky
-                        ? "DRTAssetSky/\(slot.rawValue)"
-                        : "DRTAssetVault/\(slot.rawValue)").utf8)
-                )
-            } catch {
-                throw DRTBundledPatchError.unexpectedContents
+            if slot == .greggPersonalizado || slot == .mencho || slot == .pablo || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
+                || slot == .neckAntenna || slot == .chestAntenna
+                || slot == .dragAntenna
+                || (slot.group == .sky && NSDataAsset(name: slot.assetName) == nil) {
+                // Ambos archivos .3105 originales se incluyen en NSDataAsset
+                // y tienen su propio SHA-256 y packageID. No usan el vault AES.
+                data = vault
+            } else {
+                do {
+                    let sealed = try AES.GCM.SealedBox(combined: vault)
+                    data = try AES.GCM.open(
+                        sealed,
+                        using: SymmetricKey(data: vaultKey),
+                        authenticating: Data((slot.group == .sky
+                            ? "DRTAssetSky/\(slot.rawValue)"
+                            : "DRTAssetVault/\(slot.rawValue)").utf8)
+                    )
+                } catch {
+                    throw DRTBundledPatchError.unexpectedContents
+                }
             }
-        }
+            }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else {
             throw DRTBundledPatchError.unexpectedContents
@@ -435,10 +579,22 @@ enum DRTBundledPatchService {
         let package = try PatchPackageCodec.decode(data, password: nil)
         let project = package.project
         let expectedPath: String
-        switch slot.group {
-        case .avatar: expectedPath = avatarPath
-        case .hologram: expectedPath = hologramPath
-        case .sky: expectedPath = skyPath
+        if GREEGProtectedPatchDelivery.isEnabled {
+            // Los paths solo llegan en paquetes autorizados con hash fijo.
+            // Validar además su raíz y rechazar rutas absolutas o externas.
+            guard let rule = project.rules.first,
+                  rule.relativePath.hasPrefix("Documents/contentcache/"),
+                  !rule.relativePath.contains(".."),
+                  !rule.relativePath.contains("\\"),
+                  !rule.relativePath.hasPrefix("/")
+            else { throw DRTBundledPatchError.unexpectedContents }
+            expectedPath = rule.relativePath
+        } else {
+            switch slot.group {
+            case .avatar: expectedPath = avatarPath
+            case .hologram: expectedPath = hologramPath
+            case .sky: expectedPath = skyPath
+            }
         }
         guard !project.isPrivate,
               project.rules.count == 1,
