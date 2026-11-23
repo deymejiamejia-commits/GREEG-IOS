@@ -1,0 +1,66 @@
+"""Server-only authenticated transport to private Supabase Storage.
+
+Only a Render service has the private Ed25519 seed. The IPA never receives
+that seed, a Storage secret key, or an unrestricted Storage URL.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import time
+from typing import Literal
+
+import httpx
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+
+def signed_request(
+    app_id: Literal["3105", "3106"], slot: str, action: str,
+    data: bytes | None = None, sha256: str | None = None
+) -> httpx.Response:
+    url = os.environ.get("VM_PRIVATE_STORAGE_BRIDGE_URL", "").strip()
+    seed = os.environ.get("VM_PRIVATE_STORAGE_SIGNING_SEED_B64", "").strip()
+    if not url.startswith("https://") or not seed:
+        raise RuntimeError("Private storage transport is not configured.")
+    if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
+        raise ValueError("Invalid private storage slot.")
+    key_bytes = base64.b64decode(seed, validate=True)
+    if len(key_bytes) != 32:
+        raise RuntimeError("Invalid private storage signing seed.")
+    payload: dict = {
+        "op": action, "app_id": app_id, "slot": slot,
+        "sent_at": int(time.time() * 1000)
+    }
+    if action == "upload":
+        if not data or len(data) > 4 * 1024 * 1024:
+            raise ValueError("Invalid private package size.")
+        payload["payload_b64"] = base64.b64encode(data).decode("ascii")
+        payload["sha256"] = sha256 or hashlib.sha256(data).hexdigest()
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    signature = base64.b64encode(
+        Ed25519PrivateKey.from_private_bytes(key_bytes).sign(raw)
+    ).decode("ascii")
+    response = httpx.post(
+        url, content=raw, headers={
+            "Content-Type": "application/json",
+            "X-VM-Signature": signature,
+            "Cache-Control": "no-store"
+        }, timeout=55.0, follow_redirects=False
+    )
+    response.raise_for_status()
+    return response
+
+
+def download_private(app_id: Literal["3105", "3106"], slot: str) -> bytes:
+    response = signed_request(app_id, slot, "download")
+    data = response.content
+    expected = response.headers.get("X-VM-SHA256", "")
+    actual = hashlib.sha256(data).hexdigest()
+    if not data or len(data) > 32 * 1024 * 1024:
+        raise ValueError("Invalid private download size.")
+    if len(expected) != 64 or not hmac.compare_digest(actual, expected):
+        raise ValueError("Downloaded package did not pass integrity validation.")
+    return data
