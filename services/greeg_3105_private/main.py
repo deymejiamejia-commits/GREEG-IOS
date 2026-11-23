@@ -28,6 +28,7 @@ SUPPORTED_SLOTS = frozenset({
     "pablo", "mencho", "neblusa", "cuadros", "tocino",
     "gregg_personalizado"
 })
+LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None)
 
 
@@ -85,10 +86,10 @@ def _validate_private_metadata(raw: bytes) -> bytes:
     try:
         payload = json.loads(raw)
         if (not isinstance(payload, dict) or payload.get("app_id") != "3105"
-                or payload.get("version") != 1):
+                or payload.get("version") != 2):
             raise ValueError("Unexpected metadata format.")
         slots = payload.get("slots")
-        if not isinstance(slots, dict) or set(slots) != SUPPORTED_SLOTS:
+        if not isinstance(slots, dict) or set(slots) != SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS:
             raise ValueError("Incomplete private catalog.")
         for key, entry in slots.items():
             if not isinstance(entry, dict):
@@ -110,7 +111,7 @@ async def get_protected_catalog(
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
-        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata")
+        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Private metadata unavailable.")
     raw = _validate_private_metadata(raw)
