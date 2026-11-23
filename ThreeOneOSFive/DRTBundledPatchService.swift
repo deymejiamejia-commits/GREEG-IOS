@@ -165,14 +165,31 @@ private enum GREEGProtectedPatchDelivery {
             .appendingPathComponent(slot.rawValue.lowercased())
     }
 
+    static func refreshCatalog() throws {
+        guard isEnabled, !DRTPrivatePatchMetadata.recentlyUpdated() else { return }
+        // Two levels are checked: the key server authorises the request, and
+        // private Storage holds the metadata and original package content.
+        let url = try url(for: .head)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("catalog")
+        let raw = try post(to: url, maximumBytes: 256 * 1024)
+        try DRTPrivatePatchMetadata.update(raw)
+    }
+
     static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
+        try refreshCatalog()
+        return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
+    }
+
+    private static func post(to endpoint: URL, maximumBytes: Int) throws -> Data {
         guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
         guard let key = AccessKeyStore.load(), !key.isEmpty else {
             throw DeliveryError.missingLicense
         }
         let deviceID = DeviceIdentityStore.identifier()
         guard !deviceID.isEmpty else { throw DeliveryError.missingDeviceID }
-        var request = URLRequest(url: try url(for: slot))
+        var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = 100
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -182,17 +199,17 @@ private enum GREEGProtectedPatchDelivery {
             "key": key, "device_id": deviceID, "app_id": "3105"
         ])
 
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.urlCache = nil
-        let session = URLSession(configuration: configuration)
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        let session = URLSession(configuration: config)
         let box = DownloadResult()
-        let signal = DispatchSemaphore(value: 0)
+        let semaphore = DispatchSemaphore(value: 0)
         let task = session.dataTask(with: request) { data, response, error in
             box.set(data, response, error)
-            signal.signal()
+            semaphore.signal()
         }
         task.resume()
-        guard signal.wait(timeout: .now() + 110) == .success else {
+        guard semaphore.wait(timeout: .now() + 110) == .success else {
             task.cancel()
             session.invalidateAndCancel()
             throw DeliveryError.requestTimedOut
@@ -206,8 +223,10 @@ private enum GREEGProtectedPatchDelivery {
         if response.statusCode == 401 || response.statusCode == 403 {
             throw DeliveryError.forbidden
         }
-        guard response.statusCode == 200 else { throw DeliveryError.httpStatus(response.statusCode) }
-        guard let data = data, !data.isEmpty, data.count <= 32 * 1_024 * 1_024 else {
+        guard response.statusCode == 200 else {
+            throw DeliveryError.httpStatus(response.statusCode)
+        }
+        guard let data = data, !data.isEmpty, data.count <= maximumBytes else {
             throw DeliveryError.invalidPayload
         }
         return data
