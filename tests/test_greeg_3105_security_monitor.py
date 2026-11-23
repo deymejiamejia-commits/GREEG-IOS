@@ -30,11 +30,14 @@ class SecurityMonitorTests(unittest.TestCase):
                 self.assertEqual(signed.call_args.kwargs["metadata"]["limit"], 45)
             response = httpx.Response(429, request=httpx.Request(
                 "POST", "https://private.invalid/"))
-            with patch.object(monitor, "signed_request",
-                              side_effect=httpx.HTTPStatusError(
-                                  "rate limited", request=response.request,
-                                  response=response)):
-                self.assertFalse(monitor._check_quota("key", "a" * 64, 45))
+            with patch.object(monitor, "_record") as warned:
+                with patch.object(monitor, "signed_request",
+                                  side_effect=httpx.HTTPStatusError(
+                                      "rate limited", request=response.request,
+                                      response=response)):
+                    self.assertFalse(monitor._check_quota("key", "a" * 64, 45))
+                warned.assert_called_once_with(
+                    "distributed_quota_exceeded", "a" * 64, "warning")
 
     def test_monitor_unavailable_keeps_local_limiter(self):
         with patch.dict(os.environ, {"VM_DISTRIBUTED_QUOTA_ENABLED": "1"}):
@@ -54,6 +57,18 @@ class SecurityMonitorTests(unittest.TestCase):
                     self.assertEqual(signed.call_args.kwargs["metadata"], {
                         "license_hash": "a" * 64, "device_hash": "b" * 64
                     })
+
+    def test_multi_device_anomaly_calls_administrator_alert(self):
+        with patch.dict(os.environ, {"VM_SECURITY_AUDIT_ENABLED": "1"}):
+            from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
+            with patch.object(monitor, "_device_observations",
+                              SlidingWindowLimiter(window_seconds=600)):
+                with patch.object(monitor, "signed_request",
+                                  return_value=Mock(json=lambda: {"anomaly": True})):
+                    with patch.object(monitor, "_record") as warned:
+                        monitor._observe_device("a" * 64, "b" * 64)
+                        warned.assert_called_once_with(
+                            "multiple_devices", "a" * 64, "warning")
 
     def test_reject_unknown_security_event(self):
         with self.assertRaises(ValueError):
