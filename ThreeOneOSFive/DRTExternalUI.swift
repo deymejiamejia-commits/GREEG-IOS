@@ -2402,8 +2402,8 @@ private enum DRTHologramChoice: String, CaseIterable {
     case greggPersonalizado = "GREGG PERZONALIZADO"
     case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
-    case tocino = "HOLOGRAMA MORTY"
-    case mencho = "HOLOGRAMA BICHO RARO"
+    case tocino = "HOLOGRAMA PEPE VERDE"
+    case mencho = "HOLOGRAMA MORTY"
     case pablo = "HOLOGRAMA NARCOS P"
 
     var previewAssetName: String {
