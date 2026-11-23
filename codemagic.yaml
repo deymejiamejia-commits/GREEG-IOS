@@ -90,6 +90,8 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
           if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
             : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
             python3 scripts/prepare_greeg_3105_protected_build.py \
@@ -194,6 +196,7 @@ workflows:
           echo "IPA verificada: ZIP integro, Payload/3105.app, ejecutable y cero enlaces simbolicos"
           /bin/ls -lh "$IPA_PATH"
           /usr/bin/shasum -a 256 "$IPA_PATH"
+          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --output "$OUTPUT_DIR/security-release-manifest.json"
           IPA_BYTES=$(stat -f%z "$OUTPUT_DIR/$IPA_NAME.ipa")
           echo "IPA comprimida: $IPA_BYTES bytes; objetivo 15 MiB = 15728640 bytes"
           if [ "$IPA_BYTES" -gt 15728640 ]; then
@@ -203,3 +206,4 @@ workflows:
 
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/ios/ipa/security-release-manifest.json
