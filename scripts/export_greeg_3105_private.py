@@ -17,7 +17,7 @@ from pathlib import Path
 # Add the checkout root so the isolated services package resolves on Render.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from services.greeg_3105_private.bridge import download_private, signed_request
+from services.greeg_3105_private.bridge import download_private, signed_request, upload_private
 
 APP_ID = "3105"
 SLOTS = (
@@ -33,6 +33,22 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
     if output == root or (output.is_relative_to(root)
             and not (disposable_build and output == allowed)):
         raise ValueError("Private cache output must be outside Git, or the ignored Render checkout directory.")
+    flag = root / "private_patch_updates" / "hologram_replacements" / "UPLOAD_ONCE.flag"
+    if flag.is_file():
+        manifest = json.loads((flag.parent / "manifest.json").read_text(encoding="utf-8"))
+        for slot in ("mencho", "tocino"):
+            entry = manifest["slots"][slot]
+            payload = (flag.parent / entry["payload_file"]).read_bytes()
+            digest = hashlib.sha256(payload).hexdigest()
+            if (digest != entry["sha256"] or len(payload) != entry["size_bytes"]
+                    or not payload.startswith(b"3105PATCH\x00")):
+                raise ValueError("Replacement package failed local integrity checks.")
+            upload_private(APP_ID, slot, payload, entry["packageID"], digest)
+            verified = download_private(APP_ID, slot)
+            if hashlib.sha256(verified).hexdigest() != digest:
+                raise ValueError("Private Storage did not return the replacement package.")
+            del payload, verified
+        print("Verified Bicho Raro and Morty replacements in private Storage.")
     # Verify private Storage using transient memory only.
     # No .3105 packages or manifests are written to Render deployment disk.
     count = 0
