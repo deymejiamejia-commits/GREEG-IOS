@@ -73,6 +73,8 @@ def main():
     export(args.root, args.output, disposable_build=args.ci_ephemeral)
     if os.environ.get("VM_PRIVATE_CATALOG_MIGRATION") == "1":
         subprocess.run([sys.executable, "-m", "scripts.migrate_private_catalog"], check=True)
+    if os.environ.get("VM_PRIVATE_CATALOG_V2_MIGRATION") == "1":
+        subprocess.run([sys.executable, "-m", "scripts.migrate_private_catalog_v2"], check=True)
 
 
 if __name__ == "__main__":
