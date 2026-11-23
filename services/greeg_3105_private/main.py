@@ -5,6 +5,7 @@ package enumeration endpoint or public filesystem mapping is provided.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -14,6 +15,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException
+from services.greeg_3105_private.bridge import download_private
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from typing import Literal
@@ -81,6 +83,19 @@ async def get_package(
     permitted = claims.get("allowed_slots")
     if permitted is not None and (not isinstance(permitted, list) or slot not in permitted):
         raise HTTPException(403, "Slot not permitted for this key.")
+    # Every request is independently license-checked above. Only the Render
+    # server holds the private signing key. Do NOT reveal Storage URLs/keys
+    # to the iOS application. The bridge is the canonical storage source.
+    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") == "bridge":
+        try:
+            data = await asyncio.to_thread(download_private, "3105", slot)
+        except (httpx.HTTPError, ValueError, RuntimeError):
+            raise HTTPException(503, "Private package storage unavailable.")
+        return Response(data, media_type="application/octet-stream", headers={
+            "Cache-Control": "no-store, private",
+            "Pragma": "no-cache",
+            "X-Content-Type-Options": "nosniff",
+        })
     root, slots = private_catalog()
     entry = slots.get(slot)
     if not isinstance(entry, dict):
