@@ -729,10 +729,26 @@ private struct DRTOriginalCharacterCutout: View {
 
 enum AccessKeyStore {
     private static let account = "gregg.hack.external.access-key"
-    // Short offline grace prevents a Render Free cold start from forcing the
-    // login screen; revocation and expiry are still checked with the server.
     private static let validatedAtKey = "gregg.hack.external.last-validation"
-    private static let offlineGrace: TimeInterval = 24 * 60 * 60
+    private static let expirationKey = "gregg.hack.external.key-expires-at"
+
+    // El servidor usa datetime.isoformat() con zona horaria; admite ambos
+    // formatos ISO-8601 con y sin fracciones de segundos.
+    private static func parseExpiration(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: raw) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: raw)
+    }
+
+    static func hasExpired() -> Bool {
+        guard let timestamp = UserDefaults.standard.object(forKey: expirationKey) as? TimeInterval
+        else { return false }
+        return Date().timeIntervalSince1970 >= timestamp
+    }
+
     static func load() -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account,
@@ -741,31 +757,37 @@ enum AccessKeyStore {
         var value: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess,
               let data = value as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let key = String(data: data, encoding: .utf8)
+        return key?.isEmpty == false ? key : nil
     }
-    @discardableResult static func save(_ key: String) -> Bool {
+
+    @discardableResult static func save(_ key: String, expiresAt: String?) -> Bool {
+        if let expiry = parseExpiration(expiresAt), expiry <= Date() { return false }
         remove()
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account,
                                 kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
                                 kSecValueData as String: Data(key.utf8)]
         let status = SecItemAdd(q as CFDictionary, nil)
-        if status == errSecSuccess { markValidated() }
+        if status == errSecSuccess { markValidated(expiresAt: expiresAt) }
         return status == errSecSuccess
     }
-    static func markValidated() {
+
+    // Nunca inventar una fecha de vencimiento si el servidor no la envía.
+    // La última fecha conocida se conserva durante fallos transitorios de red.
+    static func markValidated(expiresAt: String?) {
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: validatedAtKey)
+        if let expiration = parseExpiration(expiresAt) {
+            UserDefaults.standard.set(expiration.timeIntervalSince1970, forKey: expirationKey)
+        }
     }
-    static func hasRecentValidation() -> Bool {
-        let last = UserDefaults.standard.double(forKey: validatedAtKey)
-        let elapsed = Date().timeIntervalSince1970 - last
-        return last > 0 && elapsed >= 0 && elapsed <= offlineGrace
-    }
+
     static func remove() {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account]
         SecItemDelete(q as CFDictionary)
         UserDefaults.standard.removeObject(forKey: validatedAtKey)
+        UserDefaults.standard.removeObject(forKey: expirationKey)
     }
 }
 
@@ -844,14 +866,20 @@ struct DRTExternalRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorizedKey: String?
     @State private var restoring = true
+    @State private var authorizationNotified = false
+    @State private var validationInProgress = false
+
+    init(onAuthorized: @escaping () -> Void) {
+        self.onAuthorized = onAuthorized
+        // Restaurar la KEY sin esperar a que SwiftUI pinte la pantalla de
+        // acceso. Una sesión almacenada y no vencida entra directo al panel.
+        let cached = AccessKeyStore.load()
+        _authorizedKey = State(initialValue: AccessKeyStore.hasExpired() ? nil : cached)
+    }
+
     var body: some View {
         Group {
-            if restoring {
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    ProgressView("Verificando acceso…").tint(Neon.red)
-                }
-            } else if let authorizedKey {
+            if let authorizedKey {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 16) {
                         // Reveal the gold VM STORE logo and violet lightning
@@ -867,9 +895,14 @@ struct DRTExternalRootView: View {
                     .padding(.bottom, 30)
                 }
                 .background { VMStoreMainBackdrop() }
+            } else if restoring {
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    ProgressView("Verificando acceso…").tint(Neon.red)
+                }
             } else {
-                DRTExternalLogin(onAccepted: { key in
-                    guard AccessKeyStore.save(key) else { return false }
+                DRTExternalLogin(onAccepted: { key, expiresAt in
+                    guard AccessKeyStore.save(key, expiresAt: expiresAt) else { return false }
                     authorizedKey = key
                     return true
                 })
@@ -878,7 +911,8 @@ struct DRTExternalRootView: View {
         .preferredColorScheme(.dark)
         .task { await restore() }
         .onChange(of: authorizedKey) { newKey in
-            if newKey != nil { onAuthorized() }
+            if newKey != nil { notifyAuthorized() }
+            else { authorizationNotified = false }
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active && authorizedKey != nil {
@@ -886,42 +920,66 @@ struct DRTExternalRootView: View {
             }
         }
     }
+
+    @MainActor private func notifyAuthorized() {
+        guard !authorizationNotified else { return }
+        authorizationNotified = true
+        onAuthorized()
+    }
+
     @MainActor private func restore() async {
-        if let key = AccessKeyStore.load() {
-            if AccessKeyStore.hasRecentValidation() {
-                // Open immediately with a recently checked key. The online
-                // check runs independently and logs out revoked/expired keys.
-                authorizedKey = key
-                restoring = false
-                Task { await revalidate() }
-                return
-            }
-            do {
-                if try await AccessAPI.validate(key).valid {
-                    AccessKeyStore.markValidated()
-                    authorizedKey = key
-                } else { logout() }
-            } catch { /* Do not delete a valid key on a temporary outage. */ }
+        defer { restoring = false }
+        if AccessKeyStore.hasExpired() {
+            logout()
+            return
         }
-        restoring = false
+        guard let key = authorizedKey ?? AccessKeyStore.load() else { return }
+        authorizedKey = key
+        // Una key guardada abre la interfaz desde el primer frame;
+        // la comprobación con el servidor se hace sin bloquear la pantalla.
+        notifyAuthorized()
+        Task { await revalidate() }
     }
+
     @MainActor private func revalidate() async {
-        guard let key = authorizedKey else { return }
-        do {
-            if (try await AccessAPI.validate(key)).valid {
-                AccessKeyStore.markValidated()
-            } else { logout() }
+        guard !validationInProgress, let key = authorizedKey else { return }
+        if AccessKeyStore.hasExpired() {
+            logout()
+            return
         }
-        catch { /* Un fallo temporal de red no borra la KEY. */ }
+        validationInProgress = true
+        defer { validationInProgress = false }
+        do {
+            let response = try await AccessAPI.validate(key)
+            guard authorizedKey == key else { return }
+            if response.valid {
+                AccessKeyStore.markValidated(expiresAt: response.expires_at)
+                if AccessKeyStore.hasExpired() { logout() }
+            } else {
+                // Un timeout o un límite temporal del servidor no borra la key.
+                // Solo una denegación definitiva obliga a volver a ingresar.
+                switch response.state {
+                case "expired", "revoked", "device_mismatch",
+                     "not_found", "invalid_key", "app_invalid":
+                    logout()
+                default:
+                    break
+                }
+            }
+        } catch {
+            // Fallos de red/Render: conservar la sesión y reintentar al volver.
+        }
     }
-    private func logout() {
+
+    @MainActor private func logout() {
         AccessKeyStore.remove()
         authorizedKey = nil
+        authorizationNotified = false
     }
 }
 
 private struct DRTExternalLogin: View {
-    let onAccepted: (String) -> Bool
+    let onAccepted: (String, String?) -> Bool
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var key = ""
     @State private var showKey = false
@@ -956,7 +1014,7 @@ private struct DRTExternalLogin: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 announcer.announce("X TERMINIO, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
-                if !onAccepted(cleaned) {
+                if !onAccepted(cleaned, result.expires_at) {
                     granted = false
                     message = "El iPhone no pudo guardar la sesión. Revisa la firma de la app."
                 }
@@ -2522,7 +2580,7 @@ private struct DRTHologramWeaponsSheet: View {
 struct DRTExternalUIPreviews: PreviewProvider {
     static var previews: some View {
         Group {
-            DRTExternalLogin(onAccepted: { _ in true })
+            DRTExternalLogin(onAccepted: { _, _ in true })
                 .previewDevice("iPhone SE (3rd generation)")
             DRTExternalPanel()
                 .previewDevice("iPhone 15 Pro Max")
