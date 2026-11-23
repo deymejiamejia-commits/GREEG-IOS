@@ -1237,6 +1237,8 @@ private enum DRTCombinedPatchCoordinator {
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
+    @AppStorage("greeg.3105.selection.fps144") private var saved144FPS = false
+    @State private var prefers144FPS = false
     @State private var withAntenna = false
     @State private var busy = false
     @State private var feedback: String?
@@ -1266,7 +1268,17 @@ struct DRTSelectionWorkflow: View {
     }
 
     private var ready: Bool {
-        hologram != nil && chosenAim != nil
+        if hologram == nil && aim == nil {
+            return prefers144FPS != saved144FPS
+        }
+        return hologram != nil && chosenAim != nil
+    }
+
+    private var savedSummary: String? {
+        if let saved = DRTSavedPatchProfile.load() {
+            return "\(saved.hologramID) + \(saved.aimID)" + (saved144FPS ? " · 144 FPS" : "")
+        }
+        return saved144FPS ? "144 FPS" : nil
     }
 
     var body: some View {
@@ -1304,6 +1316,14 @@ struct DRTSelectionWorkflow: View {
                 }
             }
 
+            section("144 FPS", subtitle: "SOLO SE GUARDA EN ESTA APP", icon: "speedometer") {
+                optionButton("144 FPS", icon: "speedometer", selected: prefers144FPS,
+                             unselectedText: "SIN SELECCIONAR", identifier: "drt.option.fps144") {
+                    prefers144FPS.toggle()
+                    success = false
+                }
+            }
+
             Button(action: saveSelection) {
                 HStack(spacing: 12) {
                     Image(systemName: success ? "checkmark.shield.fill" : "square.and.arrow.down.fill")
@@ -1332,14 +1352,14 @@ struct DRTSelectionWorkflow: View {
             .disabled(!ready)
             .accessibilityIdentifier("drt.save.selection")
 
-            Text("GUARDA AQUÍ · ACTIVAR Y APAGAR DESDE ATAJOS DE iOS")
+            Text("ACTIVA O APAGA AIM Y HOLOGRAMAS DESDE ATAJOS DE iOS")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .tracking(0.5)
                 .foregroundStyle(Color.white.opacity(0.70))
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let saved = DRTSavedPatchProfile.load() {
-                Label("Guardado: \(saved.hologramID) + \(saved.aimID)",
+            if let savedSummary {
+                Label("Guardado: \(savedSummary)",
                       systemImage: "checkmark.circle.fill")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.green)
@@ -1359,6 +1379,8 @@ struct DRTSelectionWorkflow: View {
             Text(feedback ?? "")
         }
         .onAppear {
+            prefers144FPS = saved144FPS
+            success = saved144FPS
             guard let saved = DRTSavedPatchProfile.load(),
                   let h = saved.hologramSlot, let a = saved.aimSlot
             else { return }
@@ -1380,6 +1402,19 @@ struct DRTSelectionWorkflow: View {
     private func section(_ title: String, subtitle: String, icon: String,
                          slots: [DRTBundledPatchSlot], selected: DRTBundledPatchSlot?,
                          onSelect: @escaping (DRTBundledPatchSlot) -> Void) -> some View {
+        section(title, subtitle: subtitle, icon: icon) {
+            ForEach(slots, id: \.rawValue) { slot in
+                optionButton(titleFor(slot), icon: symbol(for: slot), selected: selected == slot,
+                             unselectedText: slot.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE",
+                             identifier: "drt.option." + slot.rawValue) {
+                    onSelect(slot)
+                }
+            }
+        }
+    }
+
+    private func section<Cards: View>(_ title: String, subtitle: String, icon: String,
+                                      @ViewBuilder cards: () -> Cards) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
@@ -1409,29 +1444,33 @@ struct DRTSelectionWorkflow: View {
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 11),
                                 GridItem(.flexible(), spacing: 11)], spacing: 11) {
-                ForEach(slots, id: \.rawValue) { slot in
-                    let active = selected == slot
-                    Button {
-                        onSelect(slot)
-                        UISelectionFeedbackGenerator().selectionChanged()
-                    } label: {
-                        optionCard(slot: slot, selected: active)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(busy)
-                    .accessibilityIdentifier("drt.option." + slot.rawValue)
-                    .accessibilityAddTraits(active ? .isSelected : [])
-                }
+                cards()
             }
         }
     }
 
+    private func optionButton(_ title: String, icon: String, selected: Bool,
+                              unselectedText: String, identifier: String,
+                              action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            UISelectionFeedbackGenerator().selectionChanged()
+        } label: {
+            optionCard(title, icon: icon, selected: selected, unselectedText: unselectedText)
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .accessibilityIdentifier(identifier)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     // Tarjetas negro/violeta de alto contraste con borde oro facetado.
     // Se conservan nombres, selecciones y acciones originales.
-    private func optionCard(slot: DRTBundledPatchSlot, selected: Bool) -> some View {
+    private func optionCard(_ title: String, icon: String, selected: Bool,
+                            unselectedText: String) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Image(systemName: symbol(for: slot))
+                Image(systemName: icon)
                     .font(.system(size: 22, weight: .black))
                     .foregroundStyle(DRTPatchUX.goldGradient)
                     .shadow(color: DRTPatchUX.gold.opacity(0.50), radius: 6)
@@ -1441,15 +1480,14 @@ struct DRTSelectionWorkflow: View {
                     .foregroundStyle(selected ? DRTPatchUX.goldLight : DRTPatchUX.gold.opacity(0.72))
             }
             Spacer(minLength: 0)
-            Text(titleFor(slot))
+            Text(title)
                 .font(.system(size: 12, weight: .black, design: .rounded))
                 .foregroundStyle(DRTPatchUX.goldGradient)
                 .shadow(color: DRTPatchUX.gold.opacity(selected ? 0.55 : 0.25), radius: 3)
                 .multilineTextAlignment(.leading)
                 .lineLimit(2)
                 .minimumScaleFactor(0.80)
-            Text(selected ? "SELECCIONADO"
-                 : (slot.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE"))
+            Text(selected ? "SELECCIONADO" : unselectedText)
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(selected ? DRTPatchUX.goldLight : DRTPatchUX.muted)
         }
@@ -1536,17 +1574,19 @@ struct DRTSelectionWorkflow: View {
     }
 
     private func saveSelection() {
-        guard let hologram, let aim = chosenAim else {
-            feedback = "Selecciona primero un holograma y un AIM."
-            return
+        guard ready else { return }
+        if let hologram, let aim = chosenAim {
+            guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
+                feedback = "No se pudo guardar la combinación en este iPhone."
+                return
+            }
+            feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue)" +
+                (prefers144FPS ? " · 144 FPS." : ".")
+        } else {
+            feedback = "Preferencia de 144 FPS guardada en este iPhone."
         }
-        guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
-            feedback = "No se pudo guardar la combinación en este iPhone."
-            return
-        }
+        saved144FPS = prefers144FPS
         success = true
-        feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue). " +
-            "Ahora usa los atajos ACTIVAR o APAGAR de esta app."
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
