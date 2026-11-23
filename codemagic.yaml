@@ -118,7 +118,12 @@ workflows:
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
           BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
           test "$DISPLAY_NAME" = "X TERMINIO" || { echo "Nombre visible incorrecto: $DISPLAY_NAME"; exit 1; }
-          test "$BUNDLE_NAME" = "X TERMINIO" || { echo "Nombre interno incorrecto: $BUNDLE_NAME"; exit 1; }
+          # CFBundleName puede ser el nombre técnico 3105 aunque el usuario
+          # vea X TERMINIO (CFBundleDisplayName). No cambiar el ejecutable.
+          case "$BUNDLE_NAME" in
+            3105|"X TERMINIO") echo "Nombre interno válido: $BUNDLE_NAME" ;;
+            *) echo "Nombre interno inesperado: $BUNDLE_NAME"; exit 1 ;;
+          esac
 
           echo "=== Datos reales de la aplicación compilada ==="
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
