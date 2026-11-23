@@ -112,6 +112,12 @@ enum DevicePatchService {
         operation: ([String: URL]) throws -> T
     ) throws -> T {
         var roots: [String: URL] = [:]
+        // Mantener vivo el permiso temporal durante la escritura/restauración.
+        // El acceso previo al catálogo no concede acceso permanente al destino.
+        var accessGrants: [Int64] = []
+        defer {
+            for grant in accessGrants { bad_query_release(grant) }
+        }
 
         for bundleID in bundleIDs {
             // Consultar antes de escribir: no confundir versión de iOS
@@ -124,6 +130,8 @@ enum DevicePatchService {
                 log("patch: invalid container location for \(bundleID); operation not started")
                 throw PatchPackageError.targetAppUnavailable(bundleID)
             }
+            let grant = ContainerStore.grantContainerAccess(path)
+            if grant >= 0 { accessGrants.append(grant) }
             roots[bundleID] = PatchPathValidator.canonicalFileURL(URL(fileURLWithPath: path, isDirectory: true))
         }
         return try operation(roots)
