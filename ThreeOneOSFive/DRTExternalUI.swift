@@ -727,7 +727,7 @@ private struct DRTOriginalCharacterCutout: View {
     }
 }
 
-private enum AccessKeyStore {
+enum AccessKeyStore {
     private static let account = "gregg.hack.external.access-key"
     // Short offline grace prevents a Render Free cold start from forcing the
     // login screen; revocation and expiry are still checked with the server.
@@ -771,7 +771,7 @@ private enum AccessKeyStore {
 
 /// Identidad aleatoria de esta instalación, protegida por el Keychain del iPhone.
 /// ThisDeviceOnly evita que se migre a otro teléfono mediante una copia de seguridad.
-private enum DeviceIdentityStore {
+enum DeviceIdentityStore {
     private static let service = "gregg.hack.external.device-license"
     private static let account = "device-id-v1"
 
