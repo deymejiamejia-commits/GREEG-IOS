@@ -740,9 +740,32 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
     }
 }
 
+// Diagnóstico: no lee contenedores, no aplica parches y no inicia UI.
+// Comprobarlo aisla si iOS trae al frente la app por App Intents
+// o si la acción de parche requiere un comportamiento incompatible.
+@available(iOS 16.0, *)
+struct DRTBackgroundProbeIntent: AppIntent {
+    static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"
+    static var description = IntentDescription(
+        "Comprueba el funcionamiento de Atajos en segundo plano sin cambiar el juego.")
+    static var openAppWhenRun: Bool = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        return .result(dialog: "Prueba completada. No se modificó ningún archivo.")
+    }
+}
+
 @available(iOS 16.0, *)
 struct DRTPatchAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: DRTBackgroundProbeIntent(),
+            phrases: ["Probar segundo plano con \\(.applicationName)"],
+            shortTitle: "PROBAR SIN ABRIR",
+            systemImageName: "checkmark.shield"
+        )
         AppShortcut(
             intent: DRTActivateSavedCombinationIntent(),
             phrases: ["Activar mi selección con \(.applicationName)"],
