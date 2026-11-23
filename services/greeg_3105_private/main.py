@@ -1,0 +1,108 @@
+"""Private package delivery for GREEG-IOS / X TERMINIO 3105.
+
+Server-side key verification is mandatory. No unlicensed raw .3105 access,
+package enumeration endpoint or public filesystem mapping is provided.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from typing import Literal
+
+MAX_PACKAGE_BYTES = 32 * 1024 * 1024
+SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
+app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None)
+
+
+class LicenseRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=256)
+    device_id: str = Field(min_length=1, max_length=128)
+    app_id: Literal["3105"]
+
+
+async def authorize(request: LicenseRequest) -> dict:
+    validator = os.environ.get("GREEG_3105_LICENSE_VALIDATE_URL", "")
+    url = urlsplit(validator)
+    if url.scheme != "https" or not url.hostname:
+        raise HTTPException(503, "License validation is not configured.")
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
+            result = await client.post(validator, json=request.model_dump())
+    except httpx.HTTPError:
+        raise HTTPException(503, "License validator unreachable.")
+    if result.status_code != 200:
+        raise HTTPException(403, "Not authorized.")
+    try:
+        claims = result.json()
+    except ValueError:
+        raise HTTPException(503, "License validator returned invalid JSON.")
+    if not isinstance(claims, dict) or claims.get("valid") is not True:
+        raise HTTPException(403, "Not authorized.")
+    return claims
+
+
+def private_catalog() -> tuple[Path, dict]:
+    directory = os.environ.get("GREEG_3105_PATCH_DIRECTORY", "")
+    manifest = os.environ.get("GREEG_3105_PATCH_MANIFEST", "")
+    if not directory or not manifest:
+        raise HTTPException(503, "Private storage not configured.")
+    try:
+        root = Path(directory).resolve(strict=True)
+        if not root.is_dir():
+            raise ValueError("Not a directory")
+        parsed = json.loads(Path(manifest).read_text(encoding="utf-8"))
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("slots"), dict):
+            raise ValueError("Malformed private catalog")
+        return root, parsed["slots"]
+    except (OSError, ValueError, TypeError):
+        raise HTTPException(503, "Private catalog unavailable.")
+
+
+@app.get("/health")
+async def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.post("/api/v1/patches/{slot}")
+async def get_package(
+    slot: str, request: LicenseRequest, claims: dict = Depends(authorize)
+) -> Response:
+    if SLOT_NAME.fullmatch(slot) is None:
+        raise HTTPException(404, "Unknown package.")
+    permitted = claims.get("allowed_slots")
+    if permitted is not None and (not isinstance(permitted, list) or slot not in permitted):
+        raise HTTPException(403, "Slot not permitted for this key.")
+    root, slots = private_catalog()
+    entry = slots.get(slot)
+    if not isinstance(entry, dict):
+        raise HTTPException(404, "Unknown package.")
+    filename, expected = entry.get("file"), entry.get("sha256")
+    if not isinstance(filename, str) or not filename.endswith(".3105"):
+        raise HTTPException(503, "Private catalog entry invalid.")
+    if not isinstance(expected, str) or re.fullmatch(r"[a-f0-9]{64}", expected) is None:
+        raise HTTPException(503, "Private digest invalid.")
+    target = (root / filename).resolve()
+    if not target.is_relative_to(root) or not target.is_file():
+        raise HTTPException(503, "Private package unavailable.")
+    try:
+        if not 0 < target.stat().st_size <= MAX_PACKAGE_BYTES:
+            raise ValueError("Package size invalid")
+        contents = target.read_bytes()
+    except (OSError, ValueError):
+        raise HTTPException(503, "Private package unavailable.")
+    if hashlib.sha256(contents).hexdigest() != expected:
+        raise HTTPException(503, "Package failed SHA-256 verification.")
+    return Response(contents, media_type="application/octet-stream", headers={
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    })
