@@ -43,6 +43,18 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         library.write_bytes(b"pretend dylib")
         self.assertTrue(scan(self.app))
 
+    def test_rejects_server_only_signing_material(self):
+        (self.app / "appbin").write_bytes(
+            b"client code: VM_PRIVATE_STORAGE_SIGNING_SEED_B64"
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_private_key_material(self):
+        (self.app / "appbin").write_bytes(
+            b"-----BEGIN PRIVATE KEY-----\\n"
+        )
+        self.assertTrue(scan(self.app))
+
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
