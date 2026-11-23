@@ -23,11 +23,12 @@ jobs:
           test -d ThreeOneOSFive.xcodeproj
           xcodebuild -list -project ThreeOneOSFive.xcodeproj
 
-      - name: Verificar mallas procedurales y catálogo UID local
+      - name: Verificar personaje ASD FBX fijo y paquete GREGG
         shell: bash
         run: |
           set -euo pipefail
-          test -s "ThreeOneOSFive/AlokModel/catalogo_ropa.json"
+          test -s "ThreeOneOSFive/Assets.xcassets/GreggCharacterMesh.dataset/mesh.bin"
+          test -s "ThreeOneOSFive/Assets.xcassets/DRTGreggPersonalizado.dataset/Holo-2.3105"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
 
       - name: Compilar VM EXTERNAL para iPhone
@@ -80,8 +81,8 @@ jobs:
               assert info.get("CFBundleDisplayName") == "VM EXTERNAL", f"Nombre visible incorrecto: {info.get('CFBundleDisplayName')}"
               exe = info.get("CFBundleExecutable", "3105")
               assert "Payload/3105.app/" + exe in names, f"Falta el ejecutable: {exe}"
-              # El catálogo UID se empaqueta; las mallas se generan en Swift.
-              assert "Payload/3105.app/AlokModel/catalogo_ropa.json" in names, "Falta catálogo UID en IPA"
+              # El personaje y el holograma son datos compilados en Assets.car.
+              assert "Payload/3105.app/Assets.car" in names, "Faltan malla FBX u holograma en Assets.car"
               for filename in ("rambut.jpg", "20210528_115100.jpg",
                                "kacamata.jpg", "kulit.jpg", "celana.jpg"):
                   texture = f"Payload/3105.app/AlokModel/Textures/{filename}"
