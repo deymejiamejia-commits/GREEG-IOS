@@ -13,7 +13,7 @@ class ProtectedShortcutPathTests(unittest.TestCase):
         self.assertIn("preloadedPackage: DecodedPatchPackage? = nil", PATCH)
         self.assertIn("prepared[slot] = verified", PATCH)
         self.assertIn("preloadedPackage: prepared[slot]", PATCH)
-        self.assertIn("relativePathOverride: path", PATCH)
+        self.assertIn("relativePathOverride: rule.relativePath", PATCH)
         self.assertIn("PatchPathValidator.canonicalRelativePath(", PATCH)
         self.assertIn("bundleIDOverride: rule.bundleID", PATCH)
         self.assertNotIn("com.dts.freefireth", PATCH)
