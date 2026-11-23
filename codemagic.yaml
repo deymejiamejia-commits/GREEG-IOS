@@ -92,6 +92,7 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
           if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
             : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
             python3 scripts/prepare_greeg_3105_protected_build.py \
@@ -100,6 +101,12 @@ workflows:
             echo "SEGURIDAD: se rechaza compilar una IPA con paquetes locales; protección requerida." >&2
             exit 1
           fi
+
+      - name: "2.8 - Minimizar metadatos visibles de la IPA"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
 
       - name: "3 - Compilar IPA sin firma"
         script: |
@@ -148,7 +155,7 @@ workflows:
           du -sh "$APP_PATH" || true
           find "$APP_PATH" -type f -print0 | xargs -0 stat -f '%z %N' | sort -nr | head -n 35 || true
           if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
-            /usr/libexec/PlistBuddy -c "Print :GREEG_3105_PATCH_API_URL" "$APP_PATH/Info.plist" | grep -Fx "${GREEG_3105_PATCH_API_URL%/}"
+            python3 -c 'import base64,plistlib,sys; x=plistlib.load(open(sys.argv[1],"rb")); assert base64.b64decode(x["E1"],validate=True).decode()==sys.argv[2]; assert "VM_STORE_LICENSE_URL" not in x' "$APP_PATH/Info.plist" "${GREEG_3105_PATCH_API_URL%/}"
             xcrun --find assetutil > /dev/null
             xcrun assetutil --info "$APP_PATH/Assets.car" > "$OUTPUT_DIR/greeg-3105-assets-audit.json"
             if grep -E '"Name"[[:space:]]*:[[:space:]]*"(DRTVault|DRTUpdated|DRTAntenna|DRTGreggPersonalizado|DRTLocal|CieloMod)' "$OUTPUT_DIR/greeg-3105-assets-audit.json"; then
