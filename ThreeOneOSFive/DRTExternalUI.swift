@@ -2208,7 +2208,8 @@ private enum DRTHologramChoice: String, CaseIterable {
     case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
     case tocino = "HOLOGRAMA TOCINO"
-    case pablo = "HOLOGRAMA PABLO ESCOBAR"
+    case mencho = "HOLOGRAMA NARCOS M"
+    case pablo = "HOLOGRAMA NARCOS P"
 
     var previewAssetName: String {
         switch self {
@@ -2216,6 +2217,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .cuadros: return "LucioHologramCuadro"
         case .neblusa: return "LucioHologramNeblusa"
         case .tocino: return "LucioHologramTocino"
+        case .mencho: return "LucioHologramMencho"
         case .pablo: return "LucioHologramPablo"
         }
     }
@@ -2226,6 +2228,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .cuadros: return "square.grid.2x2.fill"
         case .neblusa: return "cloud.fill"
         case .tocino: return "flame.fill"
+        case .mencho: return "person.crop.rectangle.stack.fill"
         case .pablo: return "person.2.fill"
         }
     }
@@ -2236,7 +2239,8 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .cuadros: return "02"
         case .neblusa: return "03"
         case .tocino: return "04"
-        case .pablo: return "05"
+        case .mencho: return "05"
+        case .pablo: return "06"
         }
     }
 
@@ -2246,6 +2250,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .cuadros: return .cuadros
         case .neblusa: return .neblusa
         case .tocino: return .tocino
+        case .mencho: return .mencho
         case .pablo: return .pablo
         }
     }
