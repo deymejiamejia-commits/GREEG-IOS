@@ -54,6 +54,9 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         raise ValueError("Configured endpoint is invalid; refusing protected build.")
     info["E0"] = base64.b64encode(license_url.encode()).decode("ascii")
     info["E1"] = base64.b64encode(patch_url.encode()).decode("ascii")
+    # Prevent direct Documents-directory sharing in protected releases.
+    # UIDocumentPicker import/export remains available to the app.
+    info["UIFileSharingEnabled"] = False
 
     files = sorted(directory.rglob("*.swift"))
     if len(files) < 15:
