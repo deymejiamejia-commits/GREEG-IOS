@@ -10,6 +10,8 @@ workflows:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
         IPA_NAME: "X-TERMINIO-3105"
+        GREEG_3105_PROTECTED_PATCHES: "0"
+        GREEG_3105_PATCH_API_URL: "https://greeg-3105-private-patches.onrender.com"
     scripts:
       - name: "1 - Verificar proyecto y esquema"
         script: |
@@ -76,6 +78,19 @@ workflows:
             echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
           fi
 
+      - name: "2.7 - Preparar parches privados de 3105"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
+          if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
+            : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
+            python3 scripts/prepare_greeg_3105_protected_build.py \
+              --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
+          else
+            echo "3105 legado: todos los parches originales se conservan."
+          fi
+
       - name: "3 - Compilar IPA sin firma"
         script: |
           set -euo pipefail
@@ -117,6 +132,20 @@ workflows:
           echo "=== Auditoría previa al ZIP: archivos más pesados ==="
           du -sh "$APP_PATH" || true
           find "$APP_PATH" -type f -print0 | xargs -0 stat -f '%z %N' | sort -nr | head -n 35 || true
+          if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
+            /usr/libexec/PlistBuddy -c "Print :GREEG_3105_PATCH_API_URL" "$APP_PATH/Info.plist" | grep -Fx "${GREEG_3105_PATCH_API_URL%/}"
+            xcrun --find assetutil > /dev/null
+            xcrun assetutil --info "$APP_PATH/Assets.car" > "$OUTPUT_DIR/greeg-3105-assets-audit.json"
+            if grep -E '"Name"[[:space:]]*:[[:space:]]*"(DRTVault|DRTUpdated|DRTAntenna|DRTGreggPersonalizado|DRTLocal|CieloMod)' "$OUTPUT_DIR/greeg-3105-assets-audit.json"; then
+              echo "ERROR: La IPA protegida contiene datasets de parches." >&2
+              exit 1
+            fi
+            if find "$APP_PATH" -type f -name "*.3105" | grep -q .; then
+              echo "ERROR: La IPA protegida contiene un .3105 sin protección." >&2
+              exit 1
+            fi
+            echo "Auditoría 3105: datos privados no encontrados en la IPA."
+          fi
           echo "=== Assets.car y Frameworks ==="
           du -sh "$APP_PATH/Assets.car" "$APP_PATH/Frameworks" 2>/dev/null || true
           mkdir -p "$OUTPUT_DIR/Payload"
