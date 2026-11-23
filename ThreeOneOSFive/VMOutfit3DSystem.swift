@@ -49,7 +49,7 @@ enum VMFixedCharacterRenderer {
             for n in stride(from: -256, to: 520, by: pattern == 2 ? 24 : 7) {
                 let y = CGFloat(n)
                 context.move(to: CGPoint(x: 0, y: y))
-                context.addLine(to: CGPoint(x: size, y: y + (pattern == 2 ? 82 : 24)))
+                context.addLine(to: CGPoint(x: CGFloat(size), y: y + (pattern == 2 ? 82 : 24)))
             }
             context.strokePath()
             if pattern == 1 {
@@ -68,7 +68,7 @@ enum VMFixedCharacterRenderer {
                 context.setFillColor(accent.withAlphaComponent(0.20).cgColor)
                 for x in stride(from: 0, to: size, by: 13) {
                     for y in stride(from: 0, to: size, by: 17) {
-                        context.fill(CGRect(x: x + (y % 9), y: y, width: 2, height: 2))
+                        context.fill(CGRect(x: CGFloat(x + (y % 9)), y: CGFloat(y), width: 2, height: 2))
                     }
                 }
             }
@@ -118,12 +118,10 @@ enum VMFixedCharacterRenderer {
     }
 
     private static func cone(_ top: CGFloat, _ bottom: CGFloat,
-                             _ height: CGFloat) -> SCNCylinder {
-        let cylinder = SCNCylinder(radius: bottom, height: height)
-        cylinder.topRadius = top
-        cylinder.bottomRadius = bottom
-        cylinder.radialSegmentCount = 28
-        return cylinder
+                             _ height: CGFloat) -> SCNCone {
+        let shape = SCNCone(topRadius: top, bottomRadius: bottom, height: height)
+        shape.radialSegmentCount = 28
+        return shape
     }
 
     private static func capsule(_ radius: CGFloat, _ height: CGFloat) -> SCNCapsule {
