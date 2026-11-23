@@ -64,6 +64,7 @@ let base = URL(string: endpoint),
                 with (directory / "Info.plist").open("rb") as file:
                     info = plistlib.load(file)
                 self.assertNotIn("VM_STORE_LICENSE_URL", info)
+                self.assertIs(info["UIFileSharingEnabled"], False)
                 self.assertEqual(
                     base64.b64decode(info["E0"]).decode(),
                     "https://vm-store-keys.onrender.com/api/validate"
