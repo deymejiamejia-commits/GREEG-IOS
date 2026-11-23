@@ -374,7 +374,6 @@ enum DRTBundledPatchService {
         }
     }
 
-    private static let freeFireBundleID = "com.dts.freefireth"
     private static let avatarPath = ""
     private static let hologramPath = ""
     private static let skyPath = ""
@@ -464,8 +463,10 @@ enum DRTBundledPatchService {
         }
         try ensureInstalled(in: slot.group)
         if !alreadyActive {
-            if let remotePackage, let path = remotePackage.project.rules.first?.relativePath {
-                try requireExistingGameTarget(for: slot.group, relativePathOverride: path)
+            if let remotePackage, let rule = remotePackage.project.rules.first {
+                try requireExistingGameTarget(for: slot.group,
+                                              relativePathOverride: rule.relativePath,
+                                              bundleIDOverride: rule.bundleID)
             } else if !GREEGProtectedPatchDelivery.isEnabled {
                 try requireExistingGameTarget(for: slot.group)
             } else {
@@ -561,10 +562,12 @@ enum DRTBundledPatchService {
             // Una sola descarga durante el preflight: el motor reutiliza
             // exactamente los bytes y el path ya verificados.
             let (_, package) = try bundledPackage(slot)
-            guard let path = package.project.rules.first?.relativePath else {
+            guard let rule = package.project.rules.first else {
                 throw DRTBundledPatchError.unexpectedContents
             }
-            try requireExistingGameTarget(for: slot.group, relativePathOverride: path)
+            try requireExistingGameTarget(for: slot.group,
+                                          relativePathOverride: rule.relativePath,
+                                          bundleIDOverride: rule.bundleID)
             return package
         }
         try requireExistingGameTarget(for: slot.group)
@@ -573,12 +576,16 @@ enum DRTBundledPatchService {
 
     fileprivate static func requireExistingGameTarget(
         for group: DRTBundledPatchGroup,
-        relativePathOverride: String? = nil
+        relativePathOverride: String? = nil,
+        bundleIDOverride: String? = nil
     ) throws {
-        guard let containerPath = ContainerStore.resolveAppContainerPath(bundleID: freeFireBundleID),
+        guard let bundleID = bundleIDOverride, !bundleID.isEmpty else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        guard let containerPath = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
               ContainerStore.isApplicationContainerPath(containerPath)
         else {
-            throw PatchPackageError.targetAppUnavailable(freeFireBundleID)
+            throw PatchPackageError.targetAppUnavailable(bundleID)
         }
         let relativePath: String
         if let relativePathOverride {
@@ -674,7 +681,7 @@ enum DRTBundledPatchService {
             // Los paths solo llegan en paquetes autorizados con hash fijo.
             // Validar además su raíz y rechazar rutas absolutas o externas.
             guard let rule = project.rules.first,
-                  rule.relativePath.hasPrefix("Documents/contentcache/"),
+                  (try? PatchPathValidator.canonicalRelativePath(rule.relativePath)) == rule.relativePath,
                   !rule.relativePath.contains(".."),
                   !rule.relativePath.contains("\\"),
                   !rule.relativePath.hasPrefix("/")
@@ -689,7 +696,7 @@ enum DRTBundledPatchService {
         }
         guard !project.isPrivate,
               project.rules.count == 1,
-              project.rules[0].bundleID == freeFireBundleID,
+              project.rules[0].bundleID == project.bundleIdentifiers.first,
               project.rules[0].relativePath == expectedPath else {
             throw DRTBundledPatchError.unexpectedContents
         }
