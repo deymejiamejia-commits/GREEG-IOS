@@ -88,6 +88,7 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
           if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
             : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
             python3 scripts/prepare_greeg_3105_protected_build.py \
@@ -154,6 +155,7 @@ workflows:
               echo "ERROR: La IPA protegida contiene un .3105 sin protección." >&2
               exit 1
             fi
+            python3 scripts/audit_protected_ipa.py --app "$APP_PATH"
             echo "Auditoría 3105: datos privados no encontrados en la IPA."
           fi
           echo "=== Assets.car y Frameworks ==="
