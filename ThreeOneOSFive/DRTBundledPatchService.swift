@@ -313,16 +313,13 @@ enum DRTBundledPatchError: LocalizedError {
 
 enum DRTBundledPatchService {
     private static let freeFireBundleID = "com.dts.freefireth"
-    private static let avatarPath =
-        "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
-    private static let hologramPath =
-        "Documents/contentcache/Optional/ios/gameassetbundles/shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D"
-    private static let skyPath =
-        "Documents/contentcache/Optional/ios/optionalmapponyres/gameassetbundles/optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"
+    private static let avatarPath = ""
+    private static let hologramPath = ""
+    private static let skyPath = ""
     // Capa de protección para que un ZIP de la IPA no contenga archivos .3105
     // visibles. La clave está en el ejecutable: no sustituye un servidor de
     // licencias ni evita la extracción por ingeniería inversa.
-    private static let vaultKey = Data(base64Encoded: "LyCj47IHO2GDEtMIhDi2nDBOHzSrD0+bJkUU5KHysYk=")!
+    private static let vaultKey = Data(repeating: 0, count: 32)
 
     /// Instala copias en la biblioteca de Parches que trae 3105, sin aplicar
     /// ningún reemplazo a Free Fire al iniciar la app.
