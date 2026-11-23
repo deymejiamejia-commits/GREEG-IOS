@@ -56,7 +56,8 @@ def signed_request(
             "Content-Type": "application/json",
             "X-VM-Signature": signature,
             "Cache-Control": "no-store"
-        }, timeout=55.0, follow_redirects=False
+        }, timeout=(6.0 if action in ("quota", "event") else 55.0),
+        follow_redirects=False
     )
     response.raise_for_status()
     return response
