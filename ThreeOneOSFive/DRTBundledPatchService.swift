@@ -774,13 +774,18 @@ private enum DRTShortcutLicenseGuard {
 // Las tarjetas cambian una selección pendiente; ningún parche se aplica
 // hasta pulsar GUARDAR. La activación se hace desde Atajos. Cada grupo tiene un destino independiente.
 private enum DRTPatchUX {
-    static let background = Color(red: 0.040, green: 0.025, blue: 0.075)
-    static let card = Color(red: 0.09, green: 0.068, blue: 0.14)
-    static let violet = Color(red: 0.67, green: 0.28, blue: 1.0)
+    static let background = Color(red: 0.032, green: 0.014, blue: 0.066)
+    static let card = Color(red: 0.090, green: 0.050, blue: 0.130)
+    static let violet = Color(red: 0.74, green: 0.24, blue: 1.0)
     static let cyan = Color(red: 0.35, green: 0.85, blue: 1.0)
-    static let muted = Color(red: 0.69, green: 0.66, blue: 0.78)
+    static let muted = Color(red: 0.76, green: 0.71, blue: 0.83)
+    static let gold = Color(red: 1.00, green: 0.75, blue: 0.12)
+    static let goldLight = Color(red: 1.00, green: 0.96, blue: 0.60)
+    static let goldDeep = Color(red: 0.55, green: 0.27, blue: 0.04)
+    static let goldGradient = LinearGradient(
+        colors: [goldLight, gold, goldDeep, goldLight],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
 }
-
 private enum DRTCombinedSelectionError: LocalizedError {
     case incomplete
     case unsupportedAntenna
@@ -945,7 +950,7 @@ struct DRTSelectionWorkflow: View {
                 VStack(alignment: .leading, spacing: 9) {
                     Label("MODO DE ANTENA", systemImage: "antenna.radiowaves.left.and.right")
                         .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(DRTPatchUX.violet)
+                        .foregroundStyle(DRTPatchUX.goldGradient)
                     HStack(spacing: 10) {
                         antennaCard("SIN ANTENA", enabled: !withAntenna) {
                             withAntenna = false
@@ -979,7 +984,7 @@ struct DRTSelectionWorkflow: View {
                 )
                 .overlay(RoundedRectangle(cornerRadius: 16)
                     .stroke(Color.white.opacity(0.35), lineWidth: 1))
-                .shadow(color: .purple.opacity(ready ? 0.50 : 0), radius: 11)
+                .shadow(color: DRTPatchUX.gold.opacity(ready ? 0.60 : 0), radius: 12)
                 .opacity(ready ? 1 : 0.45)
             }
             .disabled(!ready)
@@ -1036,21 +1041,29 @@ struct DRTSelectionWorkflow: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(DRTPatchUX.violet)
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(DRTPatchUX.goldGradient)
+                    .shadow(color: DRTPatchUX.gold.opacity(0.60), radius: 7)
                     .frame(width: 28, height: 28)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .tracking(1.0)
-                        .foregroundStyle(.white)
+                        .font(.system(size: 17, weight: .black, design: .rounded))
+                        .tracking(1.1)
+                        .foregroundStyle(DRTPatchUX.goldGradient)
+                        .shadow(color: DRTPatchUX.gold.opacity(0.65), radius: 8)
                     Text(subtitle)
                         .font(.system(size: 9, weight: .bold))
-                        .tracking(1.3)
-                        .foregroundStyle(Color.white.opacity(0.65))
+                        .tracking(1.1)
+                        .foregroundStyle(DRTPatchUX.goldLight.opacity(0.87))
                 }
                 Spacer()
             }
+            Rectangle()
+                .fill(DRTPatchUX.goldGradient)
+                .frame(height: 1.4)
+                .opacity(0.84)
+                .shadow(color: DRTPatchUX.gold.opacity(0.70), radius: 5)
+                .padding(.horizontal, 2)
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 11),
                                 GridItem(.flexible(), spacing: 11)], spacing: 11) {
@@ -1071,44 +1084,58 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    // Original rounded 113pt cards restored, including the icon, checkbox,
-    // status text, purple selection ring, and selected-state glow.
+    // Tarjetas negro/violeta de alto contraste con borde oro facetado.
+    // Se conservan nombres, selecciones y acciones originales.
     private func optionCard(slot: DRTBundledPatchSlot, selected: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Image(systemName: symbol(for: slot))
-                    .font(.system(size: 21, weight: .bold))
-                    .foregroundStyle(tint(for: slot))
+                    .font(.system(size: 22, weight: .black))
+                    .foregroundStyle(DRTPatchUX.goldGradient)
+                    .shadow(color: DRTPatchUX.gold.opacity(0.50), radius: 6)
                 Spacer()
                 Image(systemName: selected ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(selected ? DRTPatchUX.violet : .gray)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(selected ? DRTPatchUX.goldLight : DRTPatchUX.gold.opacity(0.72))
             }
             Spacer(minLength: 0)
             Text(titleFor(slot))
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
+                .font(.system(size: 12, weight: .black, design: .rounded))
+                .foregroundStyle(DRTPatchUX.goldGradient)
+                .shadow(color: DRTPatchUX.gold.opacity(selected ? 0.55 : 0.25), radius: 3)
                 .multilineTextAlignment(.leading)
                 .lineLimit(2)
+                .minimumScaleFactor(0.80)
             Text(selected ? "SELECCIONADO"
                  : (slot.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE"))
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(selected ? .green : DRTPatchUX.muted)
+                .foregroundStyle(selected ? DRTPatchUX.goldLight : DRTPatchUX.muted)
         }
         .padding(13)
-        .frame(maxWidth: .infinity, minHeight: 113, maxHeight: 113, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 118, maxHeight: 118, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 17)
-                .fill(selected
-                      ? Color(red: 0.18, green: 0.10, blue: 0.29).opacity(0.95)
-                      : DRTPatchUX.card.opacity(0.91))
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .fill(LinearGradient(colors: [
+                    Color(red: selected ? 0.17 : 0.105, green: 0.052, blue: selected ? 0.20 : 0.137),
+                    Color(red: 0.030, green: 0.018, blue: 0.057),
+                    Color(red: 0.075, green: 0.032, blue: 0.10)
+                ], startPoint: .topLeading, endPoint: .bottomTrailing))
         )
-        .overlay(RoundedRectangle(cornerRadius: 17)
-            .stroke(selected ? DRTPatchUX.violet :
-                    DRTPatchUX.violet.opacity(0.48),
-                    lineWidth: selected ? 2 : 1))
-        .shadow(color: selected ? DRTPatchUX.violet.opacity(0.58) : .clear,
-                radius: 12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .stroke(DRTPatchUX.goldGradient, lineWidth: selected ? 2.4 : 1.4)
+        )
+        .overlay(alignment: .top) {
+            Capsule()
+                .fill(DRTPatchUX.goldGradient)
+                .frame(height: 2)
+                .opacity(selected ? 0.96 : 0.60)
+                .padding(.horizontal, 27)
+                .padding(.top, 6)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: DRTPatchUX.gold.opacity(selected ? 0.46 : 0.23),
+                radius: selected ? 13 : 7)
     }
 
     private func antennaCard(_ label: String, enabled: Bool,
@@ -1116,20 +1143,20 @@ struct DRTSelectionWorkflow: View {
         Button(action: onTap) {
             HStack(spacing: 8) {
                 Image(systemName: enabled ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(enabled ? DRTPatchUX.violet : .gray)
+                    .foregroundStyle(enabled ? DRTPatchUX.goldLight : DRTPatchUX.gold)
                 Text(label)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(DRTPatchUX.goldGradient)
                 Spacer(minLength: 0)
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 47)
-            .background(DRTPatchUX.card.opacity(0.92),
+            .background(DRTPatchUX.card.opacity(0.96),
                         in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12)
-                .stroke(enabled ? DRTPatchUX.violet :
-                        DRTPatchUX.violet.opacity(0.30),
-                        lineWidth: enabled ? 2 : 1))
+                .stroke(DRTPatchUX.goldGradient, lineWidth: enabled ? 2.0 : 1.1))
+            .shadow(color: DRTPatchUX.gold.opacity(enabled ? 0.35 : 0.14),
+                    radius: enabled ? 8 : 4)
         }
         .buttonStyle(.plain)
         .disabled(busy)
