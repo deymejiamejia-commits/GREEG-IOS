@@ -111,64 +111,29 @@ private enum VMStoreTheme {
 /// Reuses the actual VM STORE VIP login artwork as a decorative backdrop.
 /// The baked-in key prompt starts around y=1138/1672; the crop stops
 /// above 52% of the artwork, hiding the key label, field and button.
+/// Imagen GREGG HACK como fondo oscuro detrás de HOLOGRAMAS y AIM.
 private struct VMStoreMainBackdrop: View {
     var body: some View {
-        GeometryReader { geo in
-            let artWidth = min(max(geo.size.width, 1), 540.0)
-            let artHeight = artWidth * (1672.0 / 941.0)
-            let cropHeight = min(artHeight * 0.52, max(geo.size.height * 0.42, 250))
-
-            ZStack(alignment: .top) {
+        GeometryReader { geometry in
+            ZStack {
                 Color.black
-
-                // Gold lettering and violet lightning from the VIP artwork,
-                // without displaying the key field or ENTRAR graphic.
-                Image("VMStoreVIPLogin")
+                Image("GreggHackBackground")
                     .resizable()
-                    .interpolation(.high)
-                    .saturation(1.47)
-                    .contrast(1.19)
-                    .frame(width: artWidth, height: artHeight)
-                    .frame(width: geo.size.width, height: cropHeight, alignment: .top)
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
-                    .mask(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .white, location: 0),
-                                .init(color: .white, location: 0.56),
-                                .init(color: .white.opacity(0.75), location: 0.75),
-                                .init(color: .clear, location: 1)
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    )
-                    .frame(maxHeight: .infinity, alignment: .top)
-
-                Ellipse()
-                    .fill(RadialGradient(
-                        colors: [Color(red: 0.52, green: 0.07, blue: 0.82).opacity(0.32),
-                                 Color.purple.opacity(0.10), .clear],
-                        center: .center, startRadius: 0, endRadius: 235
-                    ))
-                    .frame(width: geo.size.width * 1.65, height: 430)
-                    .blur(radius: 30)
-                    .offset(x: -geo.size.width * 0.21, y: geo.size.height * 0.40)
-
-                Ellipse()
-                    .fill(RadialGradient(
-                        colors: [Color(red: 0.68, green: 0.16, blue: 0.95).opacity(0.26),
-                                 .clear],
-                        center: .center, startRadius: 0, endRadius: 215
-                    ))
-                    .frame(width: geo.size.width * 1.3, height: 400)
-                    .blur(radius: 32)
-                    .offset(x: geo.size.width * 0.36, y: geo.size.height * 0.71)
-
-                LinearGradient(colors: [
-                    .clear, .black.opacity(0.16), .black.opacity(0.42)
-                ], startPoint: .top, endPoint: .bottom)
+                    .opacity(0.37)
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.28),
+                        Color.black.opacity(0.60),
+                        Color.black.opacity(0.80)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
         }
         .ignoresSafeArea()
@@ -177,6 +142,77 @@ private struct VMStoreMainBackdrop: View {
     }
 }
 
+/// Botón premium oscuro con relieve plateado, luz acentuada y letra
+/// condensada. Link deja el control de la navegación a iOS.
+private struct VMOfficialPurchaseButton: View {
+    let title: String
+    let caption: String
+    let symbol: String
+    let accent: Color
+    let destination: URL
+    let accessibilityText: String
+
+    var body: some View {
+        Link(destination: destination) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.system(size: 21, weight: .heavy))
+                    .foregroundColor(.white)
+                    .frame(width: 27, height: 30)
+                    .shadow(color: accent.opacity(0.94), radius: 7)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.custom("AvenirNextCondensed-Heavy", size: 19, relativeTo: .headline))
+                        .tracking(0.4)
+                        .foregroundStyle(LinearGradient(
+                            colors: [.white, Color(red: 0.72, green: 0.76, blue: 0.83), .white],
+                            startPoint: .top, endPoint: .bottom))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(caption)
+                        .font(.system(size: 8, weight: .bold, design: .rounded))
+                        .tracking(0.3)
+                        .foregroundColor(accent.opacity(0.96))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 11)
+            .frame(maxWidth: .infinity, minHeight: 63)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(LinearGradient(
+                        colors: [Color(red: 0.17, green: 0.18, blue: 0.22),
+                                 Color(red: 0.08, green: 0.07, blue: 0.11),
+                                 Color.black],
+                        startPoint: .topLeading, endPoint: .bottomTrailing))
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(LinearGradient(
+                        colors: [.white.opacity(0.92), accent.opacity(0.90),
+                                 accent.opacity(0.40), .white.opacity(0.65)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.6)
+            }
+            .overlay(alignment: .top) {
+                Capsule()
+                    .fill(LinearGradient(colors: [.clear, .white.opacity(0.62), .clear],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 1.5)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 3)
+            }
+            .shadow(color: accent.opacity(0.38), radius: 10, y: 3)
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityHint("Abre el perfil o conversación en su aplicación o navegador")
+    }
+}
+
+/// Login nativo: el león es el diseño; el campo KEY y ENTRAR funcionan por SwiftUI.
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
     let busy: Bool
@@ -185,37 +221,45 @@ private struct VMExternalExactLoginView: View {
     @FocusState private var keyFocused: Bool
 
     var body: some View {
-        GeometryReader { geo in
-            let artWidth = min(max(geo.size.width, 1), 540.0)
-            let scale = artWidth / 941.0
-            let artHeight = 1672.0 * scale
+        GeometryReader { geometry in
             let canEnter = !busy && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
             ZStack {
                 Color.black.ignoresSafeArea()
-                RadialGradient(
-                    colors: [Color(red: 0.19, green: 0.02, blue: 0.33), .black],
-                    center: .center, startRadius: 20, endRadius: 420
-                )
-                .ignoresSafeArea()
+                Image("GreggHackBackground")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                    .opacity(0.14)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
 
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        ZStack(alignment: .topLeading) {
-                            Image("VMStoreVIPLogin")
-                                .resizable()
-                                .interpolation(.high)
-                                .frame(width: artWidth, height: artHeight)
-                                .accessibilityHidden(true)
+                    VStack(spacing: 20) {
+                        Image("GreggHackBackground")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: min(max(geometry.size.width - 36, 1), 480))
+                            .shadow(color: Color.white.opacity(0.18), radius: 20)
+                            .accessibilityLabel("GREGG HACK")
 
-                            // El placeholder original permanece visible cuando
-                            // la key está vacía. Al editar, cubrimos SOLO el texto
-                            // impreso, para que no se superponga con el TextField.
-                            TextField("", text: $key)
-                                .font(.system(size: min(19, max(13, artWidth * 0.040)),
-                                              weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white)
-                                .tint(Color(red: 0.95, green: 0.75, blue: 1))
+                        VStack(spacing: 16) {
+                            Text("ACCESO VIP")
+                                .font(.system(size: 23, weight: .black, design: .rounded))
+                                .tracking(2)
+                                .foregroundStyle(VMStoreTheme.goldGradient)
+
+                            Text("INTRODUCE TU KEY")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .tracking(1.4)
+                                .foregroundColor(.white.opacity(0.82))
+
+                            TextField("INGRESA TU KEY", text: $key)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                .foregroundColor(.white)
+                                .tint(.white)
                                 .textInputAutocapitalization(.characters)
                                 .autocorrectionDisabled()
                                 .keyboardType(.asciiCapable)
@@ -226,62 +270,110 @@ private struct VMExternalExactLoginView: View {
                                     keyFocused = false
                                     onEnter()
                                 }
-                                .padding(.horizontal, 8 * scale)
-                                .frame(width: 552 * scale, height: 78 * scale)
-                                .background(
-                                    (key.isEmpty && !keyFocused
-                                     ? Color.clear
-                                     : Color(red: 0.055, green: 0.006, blue: 0.12).opacity(0.96)),
-                                    in: RoundedRectangle(cornerRadius: 11 * scale)
-                                )
-                                .contentShape(Rectangle())
-                                .position(x: 545 * scale, y: 1138 * scale)
+                                .padding(16)
+                                .background(Color(red: 0.065, green: 0.06, blue: 0.09),
+                                            in: RoundedRectangle(cornerRadius: 13))
+                                .overlay(RoundedRectangle(cornerRadius: 13)
+                                    .stroke(VMStoreTheme.gold.opacity(0.85), lineWidth: 1.5))
                                 .accessibilityLabel("KEY DE ACCESO")
+
+                            // Links oficiales: botones nativos y accesibles con
+                            // estética metálica inspirada en el logo GREGG HACK.
+                            VStack(spacing: 14) {
+                                HStack(spacing: 9) {
+                                    Rectangle()
+                                        .fill(LinearGradient(colors: [.clear, .white.opacity(0.65)],
+                                                             startPoint: .leading, endPoint: .trailing))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 1)
+                                    Text("COMPRAS EN MIS PERFILES OFICIALES")
+                                        .font(.custom("AvenirNextCondensed-Heavy", size: 17, relativeTo: .headline))
+                                        .tracking(0.8)
+                                        .foregroundStyle(LinearGradient(
+                                            colors: [.white, Color(red: 0.78, green: 0.80, blue: 0.86), .white],
+                                            startPoint: .top, endPoint: .bottom))
+                                        .multilineTextAlignment(.center)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .shadow(color: .white.opacity(0.20), radius: 5)
+                                    Rectangle()
+                                        .fill(LinearGradient(colors: [.white.opacity(0.65), .clear],
+                                                             startPoint: .leading, endPoint: .trailing))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 1)
+                                }
+
+                                HStack(spacing: 11) {
+                                    VMOfficialPurchaseButton(
+                                        title: "TIKTOK",
+                                        caption: "@GREGG_TOP",
+                                        symbol: "music.note",
+                                        accent: Color(red: 0.82, green: 0.35, blue: 0.90),
+                                        destination: URL(string: "https://www.tiktok.com/@gregg_top")!,
+                                        accessibilityText: "Abrir perfil oficial de TikTok gregg_top"
+                                    )
+                                    VMOfficialPurchaseButton(
+                                        title: "WHATSAPP",
+                                        caption: "CONTACTO DIRECTO",
+                                        symbol: "message.fill",
+                                        accent: Color(red: 0.20, green: 0.89, blue: 0.48),
+                                        destination: URL(string: "https://wa.me/51918681029?text=Hola%2C%20quiero%20comprar%20una%20key%20de%20X%20TERMINIO")!,
+                                        accessibilityText: "Abrir WhatsApp para consultar por una key al más cincuenta y uno, nueve uno ocho seis ocho uno cero dos nueve"
+                                    )
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .contain)
 
                             Button {
                                 guard canEnter else { return }
                                 keyFocused = false
                                 onEnter()
                             } label: {
-                                ZStack {
-                                    Color.clear
+                                HStack(spacing: 10) {
                                     if busy {
-                                        Color.black.opacity(0.55)
-                                        ProgressView().tint(.white)
+                                        ProgressView().tint(.black)
                                     }
+                                    Text(busy ? "VERIFICANDO KEY" : "ENTRAR")
+                                        .font(.system(size: 17, weight: .black, design: .rounded))
+                                        .tracking(1.3)
                                 }
-                                .frame(width: 690 * scale, height: 112 * scale)
-                                .contentShape(Rectangle())
+                                .foregroundColor(.black)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 54)
+                                .background(VMStoreTheme.goldGradient,
+                                            in: RoundedRectangle(cornerRadius: 13))
                             }
                             .buttonStyle(.plain)
                             .disabled(!canEnter)
-                            .position(x: 468 * scale, y: 1293 * scale)
-                            .accessibilityLabel(busy ? "VERIFICANDO KEY" : "ENTRAR")
+                            .opacity(canEnter ? 1 : 0.57)
 
                             if let errorMessage, !errorMessage.isEmpty {
                                 Text(errorMessage)
-                                    .font(.system(size: max(11, 24 * scale), weight: .semibold))
-                                    .foregroundStyle(.white)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(.white)
                                     .multilineTextAlignment(.center)
-                                    .padding(10)
-                                    .frame(width: 748 * scale)
-                                    .background(.black.opacity(0.93),
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity)
+                                    .background(Color.black.opacity(0.82),
                                                 in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke(.purple, lineWidth: 1)
-                                    }
-                                    .position(x: 470 * scale, y: 1484 * scale)
-                                    .accessibilityAddTraits(.updatesFrequently)
+                                    .overlay(RoundedRectangle(cornerRadius: 12)
+                                        .stroke(Color.red.opacity(0.75), lineWidth: 1))
                             }
                         }
-                        .frame(width: artWidth, height: artHeight)
+                        .padding(20)
+                        .background(Color.black.opacity(0.84),
+                                    in: RoundedRectangle(cornerRadius: 19))
+                        .overlay(RoundedRectangle(cornerRadius: 19)
+                            .stroke(VMStoreTheme.gold.opacity(0.58), lineWidth: 1))
+                        .padding(.horizontal, 18)
 
-                        // En pantallas altas, el diseño se mantiene centrado.
-                        // Con el teclado abierto, ScrollView permite editar.
+                        Spacer(minLength: 15)
                     }
+                    .frame(maxWidth: 510)
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: geo.size.height)
+                    .padding(.top, 22)
+                    .padding(.bottom, 28)
+                    .frame(minHeight: geometry.size.height)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
@@ -826,7 +918,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("VM EXTERNAL, acceso autorizado")
+                announcer.announce("X TERMINIO, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned) {
                     granted = false
@@ -1212,10 +1304,10 @@ private struct DRTExternalPanel: View {
             }
             .preferredColorScheme(.dark)
         }
-        .alert("VM EXTERNAL", isPresented: $showingLucioInfo) {
+        .alert("X TERMINIO", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("VM EXTERNAL 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -1848,7 +1940,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. VM EXTERNAL no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. X TERMINIO no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -2204,7 +2296,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("VM EXTERNAL")
+                                Text("X TERMINIO")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
@@ -2438,7 +2530,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en VM EXTERNAL y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 
