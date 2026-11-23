@@ -1728,7 +1728,7 @@ private struct DRTExternalPanel: View {
                 .padding(.horizontal, 5)
                 .padding(.vertical, 3)
         }
-        .accessibilityLabel("Vista previa real del diseño \(choice.rawValue)")
+        .accessibilityLabel("Vista previa ilustrativa de \(choice.rawValue)")
     }
 
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
@@ -1736,8 +1736,7 @@ private struct DRTExternalPanel: View {
         case .neblusa: return Color(red: 0.69, green: 0.13, blue: 1.0)
         case .tocino: return Color(red: 0.78, green: 0.17, blue: 1.0)
         case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
-        case .morado: return Color(red: 0.72, green: 0.14, blue: 1.0)
-        case .celeste: return Color(red: 0.13, green: 0.82, blue: 1.0)
+        case .greggPersonalizado: return Color(red: 0.80, green: 0.39, blue: 1.0)
         case .pablo: return Color(red: 0.82, green: 0.18, blue: 0.95)
         }
     }
@@ -2236,8 +2235,7 @@ private struct DRTExternalPanel: View {
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
-    case morado = "HOLOGRAMA MORADO"
-    case celeste = "HOLOGRAMA CELESTE"
+    case greggPersonalizado = "GREGG PERZONALIZADO"
     case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
     case tocino = "HOLOGRAMA TOCINO"
@@ -2245,8 +2243,7 @@ private enum DRTHologramChoice: String, CaseIterable {
 
     var previewAssetName: String {
         switch self {
-        case .morado: return "LucioHologramMorado"
-        case .celeste: return "LucioHologramCeleste"
+        case .greggPersonalizado: return "GreggWarriorHologram"
         case .cuadros: return "LucioHologramCuadro"
         case .neblusa: return "LucioHologramNeblusa"
         case .tocino: return "LucioHologramTocino"
@@ -2256,7 +2253,7 @@ private enum DRTHologramChoice: String, CaseIterable {
 
     var symbol: String {
         switch self {
-        case .morado, .celeste: return "sparkles"
+        case .greggPersonalizado: return "sparkles"
         case .cuadros: return "square.grid.2x2.fill"
         case .neblusa: return "cloud.fill"
         case .tocino: return "flame.fill"
@@ -2266,19 +2263,17 @@ private enum DRTHologramChoice: String, CaseIterable {
 
     var index: String {
         switch self {
-        case .morado: return "01"
-        case .celeste: return "02"
-        case .cuadros: return "03"
-        case .neblusa: return "04"
-        case .tocino: return "05"
-        case .pablo: return "06"
+        case .greggPersonalizado: return "01"
+        case .cuadros: return "02"
+        case .neblusa: return "03"
+        case .tocino: return "04"
+        case .pablo: return "05"
         }
     }
 
     var slot: DRTBundledPatchSlot {
         switch self {
-        case .morado: return .morado
-        case .celeste: return .celeste
+        case .greggPersonalizado: return .greggPersonalizado
         case .cuadros: return .cuadros
         case .neblusa: return .neblusa
         case .tocino: return .tocino
