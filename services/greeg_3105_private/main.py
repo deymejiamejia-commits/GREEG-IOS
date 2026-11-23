@@ -80,6 +80,47 @@ async def health() -> dict:
     return {"status": "ok"}
 
 
+def _validate_private_metadata(raw: bytes) -> bytes:
+    """Validate private Storage catalog; never accept client-supplied metadata."""
+    try:
+        payload = json.loads(raw)
+        if (not isinstance(payload, dict) or payload.get("app_id") != "3105"
+                or payload.get("version") != 1):
+            raise ValueError("Unexpected metadata format.")
+        slots = payload.get("slots")
+        if not isinstance(slots, dict) or set(slots) != SUPPORTED_SLOTS:
+            raise ValueError("Incomplete private catalog.")
+        for key, entry in slots.items():
+            if not isinstance(entry, dict):
+                raise ValueError("Malformed catalog entry.")
+            if re.fullmatch(r"[0-9a-fA-F-]{36}", str(entry.get("packageID", ""))) is None:
+                raise ValueError("Invalid package identity.")
+            if re.fullmatch(r"[a-f0-9]{64}", str(entry.get("sha256", ""))) is None:
+                raise ValueError("Invalid expected hash.")
+        return raw
+    except (UnicodeDecodeError, ValueError, TypeError):
+        raise HTTPException(503, "Private metadata unavailable.")
+
+
+@app.post("/api/v1/catalog")
+async def get_protected_catalog(
+    request: LicenseRequest, claims: dict = Depends(authorize)
+) -> Response:
+    """Authorised metadata only. No public endpoint lists UUIDs or hashes."""
+    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
+        raise HTTPException(503, "Private catalog backend unavailable.")
+    try:
+        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata")
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Private metadata unavailable.")
+    raw = _validate_private_metadata(raw)
+    return Response(raw, media_type="application/json", headers={
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @app.post("/api/v1/patches/{slot}")
 async def get_package(
     slot: str, request: LicenseRequest, claims: dict = Depends(authorize)
