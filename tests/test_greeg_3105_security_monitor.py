@@ -1,0 +1,51 @@
+"""Private telemetry never records keys and enforces distributed rate decisions."""
+import os
+import unittest
+from unittest.mock import patch, Mock
+
+import httpx
+
+from services.greeg_3105_private import security_monitor as monitor
+
+
+class SecurityMonitorTests(unittest.TestCase):
+    def test_fingerprint_hmac_changes_with_secret(self):
+        with patch.dict(os.environ, {"VM_SECURITY_HASH_PEPPER": "a" * 64}):
+            first = monitor.fingerprint("key:device")
+            self.assertEqual(len(first), 64)
+            self.assertNotIn("device", first)
+        with patch.dict(os.environ, {"VM_SECURITY_HASH_PEPPER": "b" * 64}):
+            self.assertNotEqual(first, monitor.fingerprint("key:device"))
+
+    def test_requires_secret(self):
+        with patch.dict(os.environ, {"VM_SECURITY_HASH_PEPPER": "weak"}):
+            with self.assertRaises(RuntimeError):
+                monitor.fingerprint("secret")
+
+    def test_signed_quota_allows_and_rejects(self):
+        with patch.dict(os.environ, {"VM_DISTRIBUTED_QUOTA_ENABLED": "1"}):
+            with patch.object(monitor, "signed_request",
+                              return_value=Mock(json=lambda: {"allowed": True})) as signed:
+                self.assertTrue(monitor._check_quota("key", "a" * 64, 45))
+                self.assertEqual(signed.call_args.kwargs["metadata"]["limit"], 45)
+            response = httpx.Response(429, request=httpx.Request(
+                "POST", "https://private.invalid/"))
+            with patch.object(monitor, "signed_request",
+                              side_effect=httpx.HTTPStatusError(
+                                  "rate limited", request=response.request,
+                                  response=response)):
+                self.assertFalse(monitor._check_quota("key", "a" * 64, 45))
+
+    def test_monitor_unavailable_keeps_local_limiter(self):
+        with patch.dict(os.environ, {"VM_DISTRIBUTED_QUOTA_ENABLED": "1"}):
+            with patch.object(monitor, "signed_request",
+                              side_effect=httpx.ConnectError("offline")):
+                self.assertTrue(monitor._check_quota("ip", "a" * 64, 120))
+
+    def test_reject_unknown_security_event(self):
+        with self.assertRaises(ValueError):
+            monitor._record("arbitrary_code", "a" * 64, "critical")
+
+
+if __name__ == "__main__":
+    unittest.main()
