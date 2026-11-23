@@ -78,8 +78,8 @@ private struct VMFixedCharacterPanel: View {
             VMCharacterModelView()
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
-                .accessibilityLabel("Visor de personaje 3D con rotación automática")
-            Text("MODELO TEMPORAL · PENDIENTE EL PERSONAJE NUEVO")
+                .accessibilityLabel("Personaje 3D fijo sin plataforma")
+            Text("PERSONAJE GREGG · MODELO 3D")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
                 .multilineTextAlignment(.center)
@@ -977,13 +977,7 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 /// Verified personaje OBJ plus a rotating neon podium. OBJ is generated at
 /// build time; never import a GLB in the running iOS app.
 private struct VMCharacterModelView: UIViewRepresentable {
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-
-    private static let turntableName = "vm-character-turntable"
-    private static let spinKey = "vm-character-360-spin"
-
+    // Escena estrictamente estática: sin pedestal, rotación ni gestos.
     func makeCoordinator() -> VMFixedCharacterCoordinator {
         VMFixedCharacterCoordinator()
     }
@@ -993,7 +987,6 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.isOpaque = false
         view.allowsCameraControl = false
-        // El SCNView es solo visual: sin arrastre, paneo ni gestos de cámara.
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling2X
@@ -1001,132 +994,45 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
-
-        // personaje and the platform share ONE pivot. Rotating the turntable
-        // rotates the avatar a full 360 degrees without orbiting the camera.
-        let turntable = SCNNode()
-        turntable.name = Self.turntableName
-        turntable.position = SCNVector3Zero // fijo: solo gira sobre Y
-        scene.rootNode.addChildNode(turntable)
-
-        let platformBase = SCNCylinder(radius: 1.48, height: 0.19)
-        let baseMaterial = SCNMaterial()
-        baseMaterial.lightingModel = .physicallyBased
-        baseMaterial.diffuse.contents = UIColor(red: 0.08, green: 0.055, blue: 0.16, alpha: 1)
-        baseMaterial.metalness.contents = 0.88
-        baseMaterial.roughness.contents = 0.28
-        platformBase.materials = [baseMaterial]
-        let pedestal = SCNNode(geometry: platformBase)
-        pedestal.name = "vm-rotating-pedestal"
-        pedestal.position = SCNVector3(0, -1.63, 0)
-        turntable.addChildNode(pedestal)
-
-        let topDisc = SCNCylinder(radius: 1.37, height: 0.035)
-        let topMaterial = SCNMaterial()
-        topMaterial.lightingModel = .physicallyBased
-        topMaterial.diffuse.contents = UIColor(red: 0.11, green: 0.09, blue: 0.21, alpha: 1)
-        topMaterial.metalness.contents = 0.76
-        topMaterial.roughness.contents = 0.32
-        topDisc.materials = [topMaterial]
-        let topNode = SCNNode(geometry: topDisc)
-        topNode.position = SCNVector3(0, -1.514, 0)
-        turntable.addChildNode(topNode)
-
-        let purpleRing = SCNTorus(ringRadius: 1.43, pipeRadius: 0.035)
-        let purple = SCNMaterial()
-        purple.lightingModel = .constant
-        purple.diffuse.contents = UIColor(red: 0.66, green: 0.12, blue: 1, alpha: 1)
-        purple.emission.contents = UIColor(red: 0.56, green: 0.12, blue: 1, alpha: 1)
-        purpleRing.materials = [purple]
-        let purpleNode = SCNNode(geometry: purpleRing)
-        purpleNode.name = "vm-neon-purple-rim"
-        purpleNode.position = SCNVector3(0, -1.55, 0)
-        turntable.addChildNode(purpleNode)
-
-        let goldRing = SCNTorus(ringRadius: 1.23, pipeRadius: 0.024)
-        let gold = SCNMaterial()
-        gold.lightingModel = .constant
-        gold.diffuse.contents = UIColor(red: 1, green: 0.74, blue: 0.18, alpha: 1)
-        gold.emission.contents = UIColor(red: 1, green: 0.58, blue: 0.09, alpha: 1)
-        goldRing.materials = [gold]
-        let goldNode = SCNNode(geometry: goldRing)
-        goldNode.name = "vm-neon-gold-rim"
-        goldNode.position = SCNVector3(0, -1.49, 0)
-        turntable.addChildNode(goldNode)
-
-        // Segmented gold markers make the 360-degree rotation visible even
-        // when the circular silhouette of the podium looks unchanged.
-        for index in 0..<12 {
-            let markerGeometry = SCNBox(width: 0.14, height: 0.022,
-                                        length: 0.08, chamferRadius: 0.018)
-            markerGeometry.materials = [gold]
-            let marker = SCNNode(geometry: markerGeometry)
-            let angle = Double(index) * 2 * Double.pi / 12
-            marker.position = SCNVector3(Float(cos(angle) * 1.33), -1.486,
-                                         Float(sin(angle) * 1.33))
-            marker.eulerAngles.y = Float(-angle)
-            turntable.addChildNode(marker)
-        }
-
-        // El modelo se instala desde CharacterModel o desde un maniquí temporal.
-        
         let camera = SCNNode()
         camera.camera = SCNCamera()
-        camera.camera?.fieldOfView = 38
+        camera.camera?.fieldOfView = 37
         camera.camera?.zNear = 0.1
-        camera.camera?.zFar = 80
-        camera.position = SCNVector3(0, 0.3, 5.8)
-        camera.look(at: SCNVector3(0, -0.04, 0))
+        camera.camera?.zFar = 60
+        camera.position = SCNVector3(0, 0, 5.0)
+        camera.look(at: SCNVector3Zero)
         scene.rootNode.addChildNode(camera)
 
-        let keyLight = SCNNode()
-        keyLight.light = SCNLight()
-        keyLight.light?.type = .omni
-        keyLight.light?.intensity = 950
-        keyLight.light?.color = UIColor(red: 1, green: 0.91, blue: 0.70, alpha: 1)
-        keyLight.position = SCNVector3(2.5, 3.7, 4.6)
-        scene.rootNode.addChildNode(keyLight)
+        let key = SCNNode()
+        key.light = SCNLight()
+        key.light?.type = .omni
+        key.light?.intensity = 1100
+        key.position = SCNVector3(2.3, 3.0, 4.0)
+        scene.rootNode.addChildNode(key)
 
-        let rimLight = SCNNode()
-        rimLight.light = SCNLight()
-        rimLight.light?.type = .omni
-        rimLight.light?.intensity = 620
-        rimLight.light?.color = UIColor(red: 0.68, green: 0.28, blue: 1, alpha: 1)
-        rimLight.position = SCNVector3(-2.6, 1.2, -2.3)
-        scene.rootNode.addChildNode(rimLight)
+        let fill = SCNNode()
+        fill.light = SCNLight()
+        fill.light?.type = .omni
+        fill.light?.intensity = 480
+        fill.position = SCNVector3(-2.0, 1.2, 2.5)
+        scene.rootNode.addChildNode(fill)
 
         let ambient = SCNNode()
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
-        ambient.light?.intensity = 250
+        ambient.light?.intensity = 210
         ambient.light?.color = UIColor.white
         scene.rootNode.addChildNode(ambient)
 
         view.scene = scene
         view.pointOfView = camera
-        updateUIView(view, context: context)
+        view.isPlaying = false
+        VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator)
         return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
-        // Suspend animation for Reduce Motion and while the app is inactive.
-        // The 360° rotation uses a SceneKit action, not a new view every frame.
-        guard let turntable = view.scene?.rootNode.childNode(
-            withName: Self.turntableName, recursively: false) else { return }
-        let animate = !reduceMotion && scenePhase == .active
-        if animate {
-            if turntable.action(forKey: Self.spinKey) == nil {
-                let spin = SCNAction.rotateBy(x: 0, y: CGFloat.pi * 2,
-                                              z: 0, duration: 12)
-                spin.timingMode = .linear
-                turntable.runAction(.repeatForever(spin), forKey: Self.spinKey)
-            }
-        } else {
-            turntable.removeAction(forKey: Self.spinKey)
-        }
-        view.isPlaying = animate
-
-        // Una única malla; no hay consultas de ropa ni cambios por UID.
+        view.isPlaying = false
         VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator)
     }
 }
@@ -1504,67 +1410,32 @@ private struct DRTExternalPanel: View {
 
     private var aimbotsSection: some View {
         lucioCard {
-            VStack(spacing: 0) {
-                lucioSectionTitle("AIMBOTS", subtitle: "Precisión y controles del personaje",
+            VStack(spacing: 12) {
+                lucioSectionTitle("AIMBOTS", subtitle: "Personaje fijo y opciones debajo",
                                   symbol: "scope")
+                VMCharacterModelView()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 320)
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("Personaje 3D estático sin plataforma")
                 GeometryReader { proxy in
-                    let w = proxy.size.width
-                    let h = proxy.size.height
-                    let buttonWidth = min(w * 0.40, 175)
-                    let headY = h * 0.30
-                    let neckY = h * 0.43
-                    let chestY = h * 0.59
-
-                    ZStack {
-                        Circle()
-                            .fill(RadialGradient(
-                                colors: [lucioViolet.opacity(0.15), .black.opacity(0.02), .clear],
-                                center: .center, startRadius: 0, endRadius: 180))
-                            .frame(width: w * 0.85, height: h * 0.83)
-                            .position(x: w * 0.50, y: h * 0.48)
-                            .allowsHitTesting(false)
-
-                        VMCharacterModelView()
-                            .frame(width: w * 0.62, height: h * 0.69)
-                            .position(x: w * 0.50, y: h * 0.48)
-                            .shadow(color: lucioViolet.opacity(0.55), radius: 12)
-                            .accessibilityLabel("Modelo 3D giratorio de VM EXTERNAL")
-                            .accessibilityHint("Arrastra el personaje para girarlo a los lados")
-
-                        lucioBeam(
-                            from: CGPoint(x: w - buttonWidth - 8, y: headY),
-                            to: CGPoint(x: w * 0.49, y: h * 0.28),
-                            active: activeTargets.contains(.head)
-                        )
-                        lucioBeam(
-                            from: CGPoint(x: buttonWidth + 8, y: neckY),
-                            to: CGPoint(x: w * 0.49, y: h * 0.38),
-                            active: activeTargets.contains(.neck)
-                        )
-                        lucioBeam(
-                            from: CGPoint(x: w - buttonWidth - 8, y: chestY),
-                            to: CGPoint(x: w * 0.51, y: h * 0.50),
-                            active: activeTargets.contains(.chest)
-                        )
-
-                        lucioTargetButton(.head, width: buttonWidth)
-                            .position(x: w - buttonWidth / 2 - 6, y: headY)
-                        lucioTargetButton(.neck, width: buttonWidth)
-                            .position(x: buttonWidth / 2 + 6, y: neckY)
-                        lucioTargetButton(.chest, width: buttonWidth)
-                            .position(x: w - buttonWidth / 2 - 6, y: chestY)
-
-                        HStack(spacing: 12) {
-                            lucioTargetButton(.magic, width: (w - 35) / 2)
-                            lucioTargetButton(.drag, width: (w - 35) / 2)
+                    let width = proxy.size.width
+                    let third = max(85, (width - 16) / 3)
+                    VStack(spacing: 10) {
+                        HStack(spacing: 8) {
+                            lucioTargetButton(.head, width: third)
+                            lucioTargetButton(.neck, width: third)
+                            lucioTargetButton(.chest, width: third)
                         }
-                        .position(x: w / 2, y: h * 0.87)
+                        HStack(spacing: 10) {
+                            lucioTargetButton(.magic, width: max(85, (width - 10) / 2))
+                            lucioTargetButton(.drag, width: max(85, (width - 10) / 2))
+                        }
                     }
-                    .frame(width: w, height: h)
                 }
-                .frame(height: 460)
+                .frame(height: 128)
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, 12)
         }
     }
 
