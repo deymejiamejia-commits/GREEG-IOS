@@ -91,6 +91,7 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
+          python3 -m pip install 'httpx==0.28.1'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
           if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
