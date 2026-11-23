@@ -904,7 +904,11 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
     static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        try await DRTSavedPatchShortcutCoordinator.shared.activate()
+        // AppIntents puede iniciar en el executor principal. La descarga
+        // protegida y las operaciones de archivo no deben bloquearlo.
+        try await Task.detached(priority: .userInitiated) {
+            try await DRTSavedPatchShortcutCoordinator.shared.activate()
+        }.value
         return .result(dialog: "Configuración guardada aplicada y comprobada.")
     }
 }
@@ -921,7 +925,9 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let count = try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
+        let count = try await Task.detached(priority: .userInitiated) {
+            try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
+        }.value
         if count == 0 {
             return .result(dialog: "La combinación guardada no estaba activada.")
         }
@@ -934,33 +940,39 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
 // o si la acción de parche requiere un comportamiento incompatible.
 @available(iOS 16.0, *)
 struct DRTBackgroundProbeIntent: AppIntent {
-    static var title: LocalizedStringResource = "DIAGNÓSTICO (NO ACTIVA)"
+    static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"
     static var description = IntentDescription(
-        "Prueba el funcionamiento de Atajos sin activar opciones. Para activar la selección usa ACTIVAR combinación guardada.")
+        "Comprueba el funcionamiento de Atajos en segundo plano sin cambiar el juego.")
     static var openAppWhenRun: Bool = false
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        return .result(dialog: "Solo diagnóstico: no se activó ninguna opción. En Atajos usa ACTIVAR combinación guardada.")
+        return .result(dialog: "Prueba completada. No se modificó ningún archivo.")
     }
 }
 
 @available(iOS 16.0, *)
 struct DRTPatchAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        // ACTIVAR es la primera acción publicada; el diagnóstico no es un
-        // atajo recomendado porque no altera el estado de ninguna opción.
+        // El diagnóstico histórico sigue publicado: algunos atajos personales
+        // lo usan para verificar el modo en segundo plano, sin abrir la app.
+        AppShortcut(
+            intent: DRTBackgroundProbeIntent(),
+            phrases: ["Probar segundo plano con \(.applicationName)"],
+            shortTitle: "PROBAR SIN ABRIR",
+            systemImageName: "checkmark.shield"
+        )
         AppShortcut(
             intent: DRTActivateSavedCombinationIntent(),
             phrases: ["Activar mi selección con \(.applicationName)"],
-            shortTitle: "ACTIVAR HOLO + AIM",
+            shortTitle: "ACTIVAR",
             systemImageName: "bolt.shield.fill"
         )
         AppShortcut(
             intent: DRTDeactivateSavedCombinationIntent(),
             phrases: ["Apagar mi selección con \(.applicationName)"],
-            shortTitle: "DESACTIVAR",
+            shortTitle: "APAGAR",
             systemImageName: "power"
         )
     }
