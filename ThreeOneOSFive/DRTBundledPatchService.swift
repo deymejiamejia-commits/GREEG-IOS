@@ -696,7 +696,8 @@ enum DRTBundledPatchService {
         }
         guard !project.isPrivate,
               project.rules.count == 1,
-              project.rules[0].bundleID == project.bundleIdentifiers.first,
+              (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID))
+                  == project.rules[0].bundleID,
               project.rules[0].relativePath == expectedPath else {
             throw DRTBundledPatchError.unexpectedContents
         }
