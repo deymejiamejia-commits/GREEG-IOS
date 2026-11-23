@@ -74,14 +74,16 @@ private struct VMFixedCharacterPanel: View {
         VStack(spacing: 8) {
             Text("PERSONAJE 3D")
                 .font(.system(size: 14, weight: .black, design: .rounded))
-                .foregroundStyle(VMStoreTheme.gold)
+                .foregroundStyle(VMStoreTheme.goldGradient)
+                .shadow(color: VMStoreTheme.gold.opacity(0.65), radius: 7)
             VMCharacterModelView()
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
                 .accessibilityLabel("Personaje 3D fijo sin plataforma")
-            Text("VAQUERO · RECREACIÓN 3D")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.75))
+            Text("PERSONAJE ORIGINAL · FBX 3D")
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .tracking(0.65)
+                .foregroundStyle(VMStoreTheme.goldGradient)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 12)
@@ -973,7 +975,7 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 // El cargador rigged previo puede recuperarse del historial de Git.
 /// Static personaje geometry is converted on Codemagic from the verified GLB.
 //// SceneKit receives only OBJ, avoiding the crashing GLB importer on iOS 27 beta.
-/// This is the REAL personaje base mesh, not the previous placeholder avatar.
+/// Personaje FBX original verificado: 6 submallas con UV del modelo ASD.
 /// Verified personaje OBJ plus a rotating neon podium. OBJ is generated at
 /// build time; never import a GLB in the running iOS app.
 private struct VMCharacterModelView: UIViewRepresentable {
@@ -989,7 +991,8 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.allowsCameraControl = false
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
-        view.antialiasingMode = .multisampling2X
+        view.antialiasingMode = .multisampling4X
+        view.contentScaleFactor = UIScreen.main.scale
         view.preferredFramesPerSecond = 30
 
         let scene = SCNScene()
@@ -1085,8 +1088,8 @@ private struct DRTExternalPanel: View {
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
-                .saturation(1.35)
-                .contrast(1.18)
+                .saturation(1.52)
+                .contrast(1.25)
                 .clipped()
                 .ignoresSafeArea()
                 .overlay(Color.black.opacity(0.23).ignoresSafeArea())
