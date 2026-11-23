@@ -37,8 +37,8 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     if not assets.is_dir() or not service_path.is_file() or not info_path.is_file():
         raise FileNotFoundError("Required 3105 Assets, Swift service or Info.plist missing.")
     datasets = sorted(p for p in assets.iterdir() if p.is_dir() and is_private_dataset(p.name))
-    if len(datasets) < 20:
-        raise ValueError(f"Expected >=20 private datasets; found {len(datasets)}.")
+    if 0 < len(datasets) < 20:
+        raise ValueError("Incomplete patch dataset removal; refusing protected build.")
     if any(p.is_symlink() or p.parent != assets for p in datasets):
         raise ValueError("Unsafe dataset path.")
     source = service_path.read_text(encoding="utf-8")
@@ -47,13 +47,19 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
         'private static let vaultKey = Data(repeating: 0, count: 32)',
         source,
     )
-    if count != 1:
-        raise ValueError("Expected exactly one old client vault key.")
+    if count == 0 and "Data(repeating: 0, count: 32)" not in source:
+        raise ValueError("Missing safely disabled legacy vault declaration.")
+    if count > 1:
+        raise ValueError("Unexpected repeated vault declaration.")
     for path_name in TARGET_PATH_NAMES:
         regex = r'(private static let ' + path_name + r'\s*=\s*)' + r'"Documents/contentcache/[^"]+"'
         source, count = re.subn(regex, lambda m: m.group(1) + '""', source)
-        if count != 1:
-            raise ValueError(f"Expected exactly one client game path: {path_name}.")
+        if count == 0 and not re.search(
+            r'private static let ' + path_name + r'\s*=\s*""', source
+        ):
+            raise ValueError(f"Missing disabled target declaration: {path_name}.")
+        if count > 1:
+            raise ValueError(f"Repeated legacy target declaration: {path_name}.")
     with info_path.open("rb") as f:
         info = plistlib.load(f)
     info["GREEG_3105_PATCH_API_URL"] = endpoint.rstrip("/")
