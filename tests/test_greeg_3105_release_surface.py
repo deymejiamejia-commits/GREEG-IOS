@@ -34,7 +34,7 @@ let endpoint = "VM_STORE_PATCH_API_URL"
 let configured = "VM_STORE_LICENSE_URL"
 guard let url = URL(string: configured ?? "https://vm-store-keys.onrender.com/api/validate")
 let base = URL(string: endpoint),
-""".replace("APP", app),
+""".replace("APP", app).replace("VM_STORE_PATCH_API_URL", PATCH_KEYS[app]),
                 encoding="utf-8"
             )
         with (directory / "Info.plist").open("wb") as file:
