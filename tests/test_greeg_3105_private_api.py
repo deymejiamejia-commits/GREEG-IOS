@@ -64,6 +64,31 @@ class Private3105APITests(unittest.TestCase):
         (self.root / "head.3105").write_bytes(b"modified")
         self.assertEqual(self.fetch("head").status_code, 503)
 
+    def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
+        from unittest.mock import patch
+        os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
+        invalid = json.dumps({"version":1,"app_id":"3105","slots":{}}).encode()
+        with patch("services.greeg_3105_private.main.download_private", return_value=invalid):
+            response = self.client.post("/api/v1/catalog", json={
+                "key":"TEST", "device_id":"test-device", "app_id":"3105"
+            })
+        self.assertEqual(response.status_code, 503)
+
+    def test_private_catalog_requires_authorization_and_bridge(self) -> None:
+        from unittest.mock import patch
+        os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "local"
+        response = self.client.post("/api/v1/catalog", json={
+            "key":"TEST", "device_id":"test-device", "app_id":"3105"
+        })
+        self.assertEqual(response.status_code, 503)
+        os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
+        app.dependency_overrides[authorize] = lambda: {"valid":False}
+        with patch("services.greeg_3105_private.main.download_private", side_effect=RuntimeError("unreachable")):
+            response = self.client.post("/api/v1/catalog", json={
+                "key":"TEST", "device_id":"test-device", "app_id":"3105"
+            })
+        self.assertEqual(response.status_code, 503)
+
     def test_private_storage_bridge_does_not_depend_on_bundled_files(self) -> None:
         from unittest.mock import patch
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
