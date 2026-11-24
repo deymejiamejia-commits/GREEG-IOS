@@ -17,7 +17,11 @@ class DeniedValidator:
 
     async def post(self, url, json):
         request = httpx.Request("POST", url)
-        return httpx.Response(403, request=request)
+        return httpx.Response(
+            200,
+            json={"valid": False, "state": "invalid"},
+            request=request,
+        )
 
 
 class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
