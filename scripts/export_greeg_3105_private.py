@@ -47,7 +47,7 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
         payload = (staging / entry["payload_file"]).read_bytes()
         digest = hashlib.sha256(payload).hexdigest()
         if (digest != entry["sha256"] or len(payload) != entry["size_bytes"]
-                or not payload.startswith(b"3105PATCH\\x00")):
+                or not payload.startswith(b"3105PATCH" + bytes([0]))):
             raise ValueError("Replacement package failed local integrity checks.")
         try:
             current = download_private(APP_ID, slot)
