@@ -103,9 +103,10 @@ async def authorize(request: LicenseRequest) -> dict:
     except httpx.HTTPError:
         raise HTTPException(503, "License validator unreachable.")
     if result.status_code != 200:
-        if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
-            await security_monitor.record("license_denied", private_fingerprint)
-        raise HTTPException(403, detail={"message": "Not authorized.", "state": "invalid"})
+        if result.status_code == 429:
+            raise HTTPException(429, "License validation rate limited.",
+                                headers={"Retry-After": "60"})
+        raise HTTPException(503, "License validator authentication or service failure.")
     try:
         claims = result.json()
     except ValueError:
