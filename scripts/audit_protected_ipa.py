@@ -26,10 +26,11 @@ RAW_PATTERNS = (
 # correctly configured protected build fail even though they reveal no target
 # path, package bytes, signing material or server credential.
 DESCRIPTIVE_CLIENT_MARKERS = (
+    b"VM_STORE_LICENSE_URL",
+    b"VM_STORE_PATCH_API_URL",
+    b"GREEG_3105_PATCH_API_URL",
     b"PatchProjectStore",
     b"PatchWorkspaceService",
-    b"VM_STORE_PATCH_API_URL",
-    b"VM_STORE_LICENSE_URL",
     b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
 )
