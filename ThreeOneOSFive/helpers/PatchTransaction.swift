@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import Security
 
 struct PatchTransactionReceipt: Equatable, Identifiable {
     let id: UUID
@@ -1021,11 +1022,28 @@ enum PatchTransaction {
     private static func writeJournal(_ journal: Journal, to url: URL) throws {
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        try encoder.encode(journal).write(to: url, options: .atomic)
+        let plaintext = try encoder.encode(journal)
+        let protected = try PatchJournalCipher.seal(plaintext)
+        try protected.write(to: url, options: .atomic)
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: url.path
+        )
     }
 
     private static func readJournal(_ url: URL) throws -> Journal {
-        try PropertyListDecoder().decode(Journal.self, from: Data(contentsOf: url))
+        let stored = try Data(contentsOf: url)
+        let plaintext: Data
+        if PatchJournalCipher.isProtected(stored) {
+            plaintext = try PatchJournalCipher.open(stored)
+        } else {
+            // Compatibilidad: diarios antiguos en plist sin cifrar se migran
+            // inmediatamente al formato autenticado al poder abrirlos.
+            let legacy = try PropertyListDecoder().decode(Journal.self, from: stored)
+            try writeJournal(legacy, to: url)
+            return legacy
+        }
+        return try PropertyListDecoder().decode(Journal.self, from: plaintext)
     }
 
     private static func digest(_ data: Data) -> Data {
@@ -1044,5 +1062,77 @@ enum PatchTransaction {
 
     private static func containerFingerprint(_ url: URL) -> Data {
         digest(Data(PatchPathValidator.canonicalFileURL(url).path.utf8))
+    }
+}
+
+
+/// Cifra el diario local con AES-256-GCM. La clave aleatoria nunca se guarda
+/// junto al diario: permanece en Keychain y está ligada al dispositivo.
+private enum PatchJournalCipher {
+    private static let magic = Data("GJNL1".utf8)
+    private static let service = "com.apple.mobile.MobileHouseArrest.patch-journal"
+    private static let account = "journal-encryption-key-v1"
+
+    static func isProtected(_ data: Data) -> Bool {
+        data.starts(with: magic)
+    }
+
+    static func seal(_ plaintext: Data) throws -> Data {
+        let keyData = try loadOrCreateKey()
+        let key = SymmetricKey(data: keyData)
+        let box = try AES.GCM.seal(plaintext, using: key, authenticating: magic)
+        guard let combined = box.combined else {
+            throw PatchPackageError.keychainFailed
+        }
+        return magic + combined
+    }
+
+    static func open(_ stored: Data) throws -> Data {
+        guard isProtected(stored), stored.count > magic.count else {
+            throw PatchPackageError.restoreFailed
+        }
+        let keyData = try loadOrCreateKey(createIfMissing: false)
+        let box = try AES.GCM.SealedBox(combined: Data(stored.dropFirst(magic.count)))
+        return try AES.GCM.open(
+            box,
+            using: SymmetricKey(data: keyData),
+            authenticating: magic
+        )
+    }
+
+    private static func loadOrCreateKey(createIfMissing: Bool = true) throws -> Data {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecSuccess, let data = result as? Data, data.count == 32 {
+            return data
+        }
+        guard status == errSecItemNotFound, createIfMissing else {
+            throw PatchPackageError.keychainFailed
+        }
+
+        let generated = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+        var item = query
+        item.removeValue(forKey: kSecReturnData as String)
+        item.removeValue(forKey: kSecMatchLimit as String)
+        item[kSecValueData as String] = generated
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let addStatus = SecItemAdd(item as CFDictionary, nil)
+        if addStatus == errSecSuccess { return generated }
+        if addStatus == errSecDuplicateItem {
+            var retry: CFTypeRef?
+            guard SecItemCopyMatching(query as CFDictionary, &retry) == errSecSuccess,
+                  let data = retry as? Data, data.count == 32 else {
+                throw PatchPackageError.keychainFailed
+            }
+            return data
+        }
+        throw PatchPackageError.keychainFailed
     }
 }
