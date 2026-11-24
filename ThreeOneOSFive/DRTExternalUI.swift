@@ -1060,7 +1060,7 @@ struct DRTExternalRootView: View {
                 // Solo una denegación definitiva obliga a volver a ingresar.
                 switch response.state {
                 case "expired", "revoked", "device_mismatch",
-                     "not_found", "invalid_key", "app_invalid":
+                     "not_found", "invalid_key", "invalid", "app_invalid":
                     logout()
                 default:
                     break
