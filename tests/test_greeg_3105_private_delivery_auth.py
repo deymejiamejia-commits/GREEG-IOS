@@ -60,13 +60,40 @@ class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
                         "device_id": "test-device",
                         "app_id": "3105",
                     }
+                    validation = await client.post("/api/v1/validate", json=payload)
                     catalog = await client.post("/api/v1/catalog", json=payload)
                     package = await client.post("/api/v1/patches/head", json=payload)
 
+        self.assertEqual(validation.status_code, 200)
+        self.assertFalse(validation.json()["valid"])
+        self.assertNotIn(b'"slots"', validation.content)
         self.assertEqual(catalog.status_code, 403)
         self.assertEqual(package.status_code, 403)
         self.assertNotIn(b'"slots"', catalog.content)
         self.assertNotIn(b'packageID', catalog.content)
+        self.assertEqual(private_download.call_count, 0)
+
+    async def test_valid_license_proxy_returns_access_status_without_package_data(self):
+        transport = httpx.ASGITransport(app=main.app)
+        client = httpx.AsyncClient(transport=transport, base_url="http://testserver")
+        self.addAsyncCleanup(client.aclose)
+        env = {
+            "GREEG_3105_LICENSE_VALIDATE_URL": "https://validator.example/api/validate",
+            "GREEG_3105_LICENSE_VALIDATOR_TOKEN": "test-validator-token",
+            "VM_SECURITY_LOCKDOWN": "0",
+            "VM_SECURITY_AUDIT_ENABLED": "0",
+            "VM_DISTRIBUTED_QUOTA_ENABLED": "0",
+        }
+        with patch.dict(os.environ, env):
+            with patch.object(main.httpx, "AsyncClient", return_value=RestrictedValidator()):
+                with patch.object(main, "download_private") as private_download:
+                    response = await client.post("/api/v1/validate", json={
+                        "key": "valid-test-key", "device_id": "test-device", "app_id": "3105",
+                    })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["valid"])
+        self.assertEqual(response.json()["state"], "active")
+        self.assertNotIn(b'"slots"', response.content)
         self.assertEqual(private_download.call_count, 0)
 
     async def test_missing_validator_secret_fails_closed(self):
