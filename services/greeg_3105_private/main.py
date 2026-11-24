@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -15,7 +16,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private
+from services.greeg_3105_private.bridge import download_private, upload_private
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -249,3 +250,71 @@ async def get_package(
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+# Temporary, narrowly scoped publisher for the two approved hologram payloads.
+# It is disabled unless VM_PRIVATE_PUBLISH_TOKEN is set in the Render environment.
+_PRIVATE_PUBLISH_ITEMS = {
+    "morty": {
+        "packageID": "D91E48BD-8344-415B-92E8-567ACDBA4D45",
+        "sha256": "002e3cf3f2ab513bd2cb9aa13f20e6dde89bcdf24f15de90451b43588ccb3f57",
+        "size": 1488266,
+    },
+    "bicho_verde": {
+        "packageID": "8A11203C-A26D-4702-A379-10EEC8DEEBA8",
+        "sha256": "41737f11eddea8d068c3e017934d4de9e8e2a96b4f15440eb31f63367226e8d1",
+        "size": 1488272,
+    },
+}
+
+
+@app.post("/internal/private-publish/{slot}")
+async def internal_private_publish(slot: str, request: Request) -> dict:
+    configured = os.environ.get("VM_PRIVATE_PUBLISH_TOKEN", "")
+    supplied = request.headers.get("X-VM-Publish-Token", "")
+    if not configured or not supplied or not hmac.compare_digest(configured, supplied):
+        raise HTTPException(404, "Not found.")
+    item = _PRIVATE_PUBLISH_ITEMS.get(slot)
+    if item is None:
+        raise HTTPException(404, "Unknown package.")
+    payload = await request.body()
+    if (len(payload) != item["size"]
+            or not payload.startswith(b"3105PATCH" + bytes([0]))
+            or not hmac.compare_digest(hashlib.sha256(payload).hexdigest(), item["sha256"])):
+        raise HTTPException(400, "Package integrity check failed.")
+    try:
+        await asyncio.to_thread(
+            upload_private, "3105", slot, payload,
+            item["packageID"], item["sha256"]
+        )
+        # Do not publish catalog metadata until both package objects are
+        # present and match the pinned package identities.
+        for candidate, expected in _PRIVATE_PUBLISH_ITEMS.items():
+            downloaded = await asyncio.to_thread(download_private, "3105", candidate)
+            if not hmac.compare_digest(hashlib.sha256(downloaded).hexdigest(), expected["sha256"]):
+                raise ValueError("Stored package integrity check failed.")
+        raw_catalog = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
+        catalog = json.loads(raw_catalog)
+        if (not isinstance(catalog, dict)
+                or catalog.get("version") != 2
+                or catalog.get("app_id") != "3105"
+                or not isinstance(catalog.get("slots"), dict)
+                or set(catalog["slots"]) != SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS):
+            raise ValueError("Existing private catalog does not match the app allowlist.")
+        for candidate, expected in _PRIVATE_PUBLISH_ITEMS.items():
+            catalog["slots"][candidate] = {
+                "packageID": expected["packageID"],
+                "sha256": expected["sha256"],
+            }
+        updated = json.dumps(catalog, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        digest = hashlib.sha256(updated).hexdigest()
+        await asyncio.to_thread(
+            upload_private, "3105", "catalog_metadata_v2",
+            updated, "catalog_metadata_v2", digest
+        )
+        verified = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
+        if not hmac.compare_digest(hashlib.sha256(verified).hexdigest(), digest):
+            raise ValueError("Updated catalog verification failed.")
+    except (httpx.HTTPError, ValueError, RuntimeError, KeyError, TypeError):
+        raise HTTPException(503, "Private publish operation failed.")
+    return {"ok": True, "uploaded": slot, "catalog_updated": True}
