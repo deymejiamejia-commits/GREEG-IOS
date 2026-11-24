@@ -28,9 +28,7 @@ private enum DRTPrivatePatchMetadata {
         private var current: Catalog?
         private var refreshedAt: Date?
 
-        // Build the Keychain namespace at runtime so its descriptive internal
-        // marker is not embedded as one contiguous string in the client binary.
-        private let service = ["com.vmstore.", "private-patch-metadata.", "3105"].joined()
+        private let service = "com.vmstore.private-patch-metadata.3105"
         private let account = "authorized-catalog"
 
         func get(_ name: String) -> Entry? {
