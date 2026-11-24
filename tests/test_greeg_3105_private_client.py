@@ -37,6 +37,19 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("!rule.relativePath.contains(\"..\")", SOURCE)
         self.assertIn("!rule.relativePath.hasPrefix(\"/\")", SOURCE)
 
+    def test_license_login_uses_private_delivery_proxy(self):
+        import plistlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with (root / "ThreeOneOSFive/Info.plist").open("rb") as stream:
+            info = plistlib.load(stream)
+        self.assertEqual(
+            info["VM_STORE_LICENSE_URL"],
+            "https://drt-3105-private-delivery.onrender.com/api/v1/validate",
+        )
+        external_ui = (root / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
+        self.assertIn('object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL")', external_ui)
+        self.assertNotIn("drt-3105-license-validator.onrender.com", external_ui)
+
     def test_transaction_journal_is_encrypted_and_legacy_is_migrated(self):
         transaction = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
         self.assertIn("PatchJournalCipher.seal(plaintext)", transaction)
