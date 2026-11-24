@@ -11,6 +11,15 @@ UI = Path(__file__).resolve().parents[1] / "ThreeOneOSFive" / "DRTExternalUI.swi
 
 
 class HologramSwitchCompleteness(unittest.TestCase):
+    def test_replaced_hologram_labels_and_slots(self):
+        source = UI.read_text(encoding="utf-8")
+        enum = source.split("private enum DRTHologramChoice:", 1)[1].split("var previewAssetName:", 1)[0]
+        self.assertIn('case morty = "HOLOGRAMA MORTY"', enum)
+        self.assertIn('case bichoVerde = "HOLOGRAMA BICHO VERDE"', enum)
+        self.assertNotIn("PEPE VERDE", enum)
+        self.assertNotIn("case mencho", enum)
+        self.assertNotIn("case tocino", enum)
+
     def test_all_hologram_choices_have_color(self):
         source = UI.read_text(encoding="utf-8")
         enum = source.split("private enum DRTHologramChoice:", 1)[1].split("var previewAssetName:", 1)[0]
