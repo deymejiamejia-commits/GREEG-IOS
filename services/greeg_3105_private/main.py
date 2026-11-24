@@ -88,12 +88,17 @@ async def authorize(request: LicenseRequest) -> dict:
             raise HTTPException(429, "Rate limit exceeded.",
                                 headers={"Retry-After": "60"})
     validator = os.environ.get("GREEG_3105_LICENSE_VALIDATE_URL", "")
+    validator_token = os.environ.get("GREEG_3105_LICENSE_VALIDATOR_TOKEN", "").strip()
     url = urlsplit(validator)
-    if url.scheme != "https" or not url.hostname:
+    if url.scheme != "https" or not url.hostname or len(validator_token) < 32:
         raise HTTPException(503, "License validation is not configured.")
     try:
         async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
-            result = await client.post(validator, json=request.model_dump())
+            result = await client.post(
+                validator,
+                json=request.model_dump(),
+                headers={"Authorization": "Bearer " + validator_token},
+            )
     except httpx.HTTPError:
         raise HTTPException(503, "License validator unreachable.")
     if result.status_code != 200:
