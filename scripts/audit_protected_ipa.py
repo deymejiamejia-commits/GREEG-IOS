@@ -33,6 +33,7 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"PatchWorkspaceService",
     b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
+    b"drt-3105-license-validator.onrender.com",
 )
 SERVER_SECRET_MARKERS = (
     b"SUPABASE_SERVICE_ROLE_KEY",
