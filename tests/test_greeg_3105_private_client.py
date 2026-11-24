@@ -37,6 +37,17 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("!rule.relativePath.contains(\"..\")", SOURCE)
         self.assertIn("!rule.relativePath.hasPrefix(\"/\")", SOURCE)
 
+    def test_transaction_journal_is_encrypted_and_legacy_is_migrated(self):
+        transaction = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        self.assertIn("PatchJournalCipher.seal(plaintext)", transaction)
+        self.assertIn("PatchJournalCipher.open(stored)", transaction)
+        self.assertIn("AES.GCM.seal", transaction)
+        self.assertIn("AES.GCM.open", transaction)
+        self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", transaction)
+        self.assertIn("FileProtectionType.completeUntilFirstUserAuthentication", transaction)
+        self.assertIn("try writeJournal(legacy, to: url)", transaction)
+        self.assertNotIn("try encoder.encode(journal).write(to: url, options: .atomic)", transaction)
+
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
         self.assertIn("try DRTBundledPatchService.ensureRemoteCatalog()", SOURCE)
