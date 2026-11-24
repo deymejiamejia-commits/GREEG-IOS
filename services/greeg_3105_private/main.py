@@ -27,10 +27,10 @@ SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag", "magic",
     "neck_antena", "body_antena", "drag_antena",
-    "pablo", "mencho", "neblusa", "cuadros", "tocino",
+    "pablo", "morty", "bicho_verde", "neblusa", "cuadros",
     "gregg_personalizado"
 })
-LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
+LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas", "mencho", "tocino"})
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
