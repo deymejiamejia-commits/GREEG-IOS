@@ -18,7 +18,7 @@
     "bicho_verde": {
       "display_name": "HOLOGRAMA BICHO VERDE",
       "source_filename": "BICHO VERDE(1).3105",
-      "payload_file": "bicho_raro.3105",
+      "payload_file": "bicho_verde.3105",
       "packageID": "8A11203C-A26D-4702-A379-10EEC8DEEBA8",
       "sha256": "41737f11eddea8d068c3e017934d4de9e8e2a96b4f15440eb31f63367226e8d1",
       "size_bytes": 1488272,
