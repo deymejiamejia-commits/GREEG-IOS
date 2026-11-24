@@ -30,6 +30,13 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
         self.assertIn("manifest.slots.count == 21", SOURCE)
 
+    def test_protected_target_path_is_not_embedded_in_client(self):
+        self.assertNotIn("expectedProtectedRelativePath", SOURCE)
+        self.assertNotIn("shaders.P0K3UG2", SOURCE)
+        self.assertIn("PatchPathValidator.canonicalRelativePath(rule.relativePath)", SOURCE)
+        self.assertIn("!rule.relativePath.contains(\"..\")", SOURCE)
+        self.assertIn("!rule.relativePath.hasPrefix(\"/\")", SOURCE)
+
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
         self.assertIn("try DRTBundledPatchService.ensureRemoteCatalog()", SOURCE)
