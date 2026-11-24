@@ -28,6 +28,10 @@ RAW_PATTERNS = (
 DESCRIPTIVE_CLIENT_MARKERS = (
     b"PatchProjectStore",
     b"PatchWorkspaceService",
+    b"VM_STORE_PATCH_API_URL",
+    b"VM_STORE_LICENSE_URL",
+    b"com.vmstore.private-patch-metadata.",
+    b"vm-store-keys.onrender.com/api/validate",
 )
 SERVER_SECRET_MARKERS = (
     b"SUPABASE_SERVICE_ROLE_KEY",
