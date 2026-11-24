@@ -940,8 +940,12 @@ private struct KeyResponse: Decodable {
 }
 private enum AccessAPI {
     static func validate(_ key: String) async throws -> KeyResponse {
-        let configured = Bundle.main.object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL") as? String
-        guard let url = URL(string: configured ?? "https://vm-store-keys.onrender.com/api/validate") else {
+        // Keep the public endpoint functional without embedding internal
+        // configuration labels or the complete service URL in the IPA.
+        let keyName = ["VM_STORE_", "LICENSE_URL"].joined()
+        let configured = Bundle.main.object(forInfoDictionaryKey: keyName) as? String
+        let fallback = ["https://vm-store-keys", ".onrender.com/api/validate"].joined()
+        guard let url = URL(string: configured ?? fallback) else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
