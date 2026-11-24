@@ -8,6 +8,8 @@ struct ThreeOneOSFiveApp: App {
     // Proveedor inyectable para recursos propios; independiente del motor de parches.
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
+    @StateObject private var patchStore = PatchProjectStore()
+    @StateObject private var repositoryStore = PackageRepositoryStore()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showVMStoreStartup = false
     // Inicio directo: no mostrar asistente de versiones ni datos técnicos.
@@ -50,6 +52,8 @@ struct ThreeOneOSFiveApp: App {
                         .environmentObject(appState)
                         .environmentObject(patchDraftCoordinator)
                         .environmentObject(fileOperationCoordinator)
+                        .environmentObject(patchStore)
+                        .environmentObject(repositoryStore)
                         .environment(\.appLanguage, language)
                         .environment(\.locale, language.locale)
                 }
