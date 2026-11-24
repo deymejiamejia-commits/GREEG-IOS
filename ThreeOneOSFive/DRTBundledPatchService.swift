@@ -260,6 +260,16 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case scarface = "SCARFACE"
     case cartas = "CARTAS"
 
+    /// Morty y Bicho Verde comparten el destino real de los hologramas.
+    var expectedProtectedRelativePath: String? {
+        switch self {
+        case .morty, .bichoVerde, .mencho, .tocino:
+            return "Documents/contentcache/Optional/ios/gameassetbundles/shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D"
+        default:
+            return nil
+        }
+    }
+
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
     var updatedAssetName: String? {
@@ -688,6 +698,10 @@ enum DRTBundledPatchService {
                   !rule.relativePath.contains("\\"),
                   !rule.relativePath.hasPrefix("/")
             else { throw DRTBundledPatchError.unexpectedContents }
+            if let requiredPath = slot.expectedProtectedRelativePath,
+               rule.relativePath != requiredPath {
+                throw DRTBundledPatchError.unexpectedContents
+            }
             expectedPath = rule.relativePath
         } else {
             switch slot.group {
