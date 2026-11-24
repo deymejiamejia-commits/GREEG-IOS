@@ -877,7 +877,7 @@ struct DRTSavedPatchProfile: Codable {
     }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [
-        .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo
+        .greggPersonalizado, .cuadros, .neblusa, .morty, .bichoVerde, .pablo
     ]
     private static let validAims: Set<DRTBundledPatchSlot> = [
         .head, .neck, .neckAntenna, .chest, .chestAntenna,
@@ -1247,7 +1247,7 @@ struct DRTSelectionWorkflow: View {
     @State private var success = false
 
     private let holograms: [DRTBundledPatchSlot] = [
-        .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo
+        .greggPersonalizado, .cuadros, .neblusa, .morty, .bichoVerde, .pablo
     ]
     private let aims: [DRTBundledPatchSlot] = [
         .head, .neck, .chest, .drag, .magic
@@ -1563,9 +1563,11 @@ struct DRTSelectionWorkflow: View {
         case .greggPersonalizado: return "GREGG PERZONALIZADO"
         case .cuadros: return "HOLOGRAMA CUADROS"
         case .neblusa: return "HOLOGRAMA NEBLUSA"
-        case .tocino: return "HOLOGRAMA MORTY"
+        case .morty: return "HOLOGRAMA MORTY"
+        case .bichoVerde: return "HOLOGRAMA BICHO VERDE"
+        case .tocino: return "HOLOGRAMA TOCINO" // Recibo heredado.
         case .pablo: return "HOLOGRAMA NARCOS P"
-        case .mencho: return "HOLOGRAMA BICHO RARO"
+        case .mencho: return "HOLOGRAMA MENCHO" // Recibo heredado.
         case .head: return "HEAD"
         case .neck: return "NECK"
         case .chest: return "BODY"
