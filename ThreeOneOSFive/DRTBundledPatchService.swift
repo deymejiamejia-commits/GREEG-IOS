@@ -63,7 +63,7 @@ private enum DRTPrivatePatchMetadata {
         private func isValid(_ manifest: Catalog) -> Bool {
             guard manifest.version == 2,
                   manifest.app_id == "3105",
-                  manifest.slots.count == 19 else { return false }
+                  manifest.slots.count == 21 else { return false }
             for (_, item) in manifest.slots {
                 guard item.sha256.utf8.count == 64,
                       item.sha256.utf8.allSatisfy({
@@ -247,10 +247,12 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case chestAntenna = "BODY_ANTENA"
     case dragAntenna = "DRAG_ANTENA"
     case pablo = "PABLO"
-    case mencho = "MENCHO"
+    case morty = "MORTY"
+    case bichoVerde = "BICHO_VERDE"
+    case mencho = "MENCHO" // Compatibilidad de recibos anteriores; no se ofrece en UI.
     case neblusa = "NEBLUSA"
     case cuadros = "CUADROS"
-    case tocino = "TOCINO"
+    case tocino = "TOCINO" // Compatibilidad de recibos anteriores; no se ofrece en UI.
     case morado = "MORADO"
     case celeste = "CELESTE" // Solo recibos antiguos; no se ofrece en el menú.
     case greggPersonalizado = "GREGG_PERSONALIZADO"
@@ -330,7 +332,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .neck, .chest, .magic, .drag, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
+        case .pablo, .morty, .bichoVerde, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
         case .mia, .scarface, .cartas: return .sky
         }
     }
@@ -644,7 +646,7 @@ enum DRTBundledPatchService {
             data = try GREEGProtectedPatchDelivery.download(slot)
         } else {
             let vault = try encryptedVaultData(for: slot)
-            if slot == .greggPersonalizado || slot == .mencho || slot == .pablo || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
+            if slot == .greggPersonalizado || slot == .mencho || slot == .tocino || slot == .morty || slot == .bichoVerde || slot == .pablo || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
                 || slot == .neckAntenna || slot == .chestAntenna
                 || slot == .dragAntenna
                 || (slot.group == .sky && NSDataAsset(name: slot.assetName) == nil) {
