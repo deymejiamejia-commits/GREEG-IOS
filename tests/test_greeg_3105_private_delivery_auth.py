@@ -69,6 +69,25 @@ class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(b'packageID', catalog.content)
         self.assertEqual(private_download.call_count, 0)
 
+    async def test_missing_validator_secret_fails_closed(self):
+        transport = httpx.ASGITransport(app=main.app)
+        client = httpx.AsyncClient(transport=transport, base_url="http://testserver")
+        self.addAsyncCleanup(client.aclose)
+        with patch.dict(os.environ, {
+            "GREEG_3105_LICENSE_VALIDATE_URL": "https://validator.example/api/validate",
+            "VM_SECURITY_LOCKDOWN": "0",
+        }, clear=True):
+            with patch.object(main.httpx, "AsyncClient") as validator_client:
+                with patch.object(main, "download_private") as private_download:
+                    response = await client.post("/api/v1/catalog", json={
+                        "key": "valid-test-key",
+                        "device_id": "test-device",
+                        "app_id": "3105",
+                    })
+        self.assertEqual(response.status_code, 503)
+        validator_client.assert_not_called()
+        self.assertEqual(private_download.call_count, 0)
+
     async def test_valid_license_cannot_download_unassigned_slot(self):
         transport = httpx.ASGITransport(app=main.app)
         client = httpx.AsyncClient(transport=transport, base_url="http://testserver")
