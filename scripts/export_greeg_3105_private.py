@@ -109,7 +109,6 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
             raise RuntimeError("Distributed security gate did not pass its health check.")
         print("Signed distributed quota check passed.")
     if os.environ.get("VM_SECURITY_ALERT_SMOKE_TEST") == "1":
-        import httpx
         from urllib.parse import urlsplit
         destination = os.environ.get("VM_SECURITY_ALERT_WEBHOOK_URL", "")
         credential = os.environ.get("VM_SECURITY_ALERT_WEBHOOK_TOKEN", "")
