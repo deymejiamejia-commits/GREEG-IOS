@@ -97,7 +97,9 @@ def main():
            and "GUARDAR SELECCIÓN" in patch,
            "Falta el acabado metálico dorado o la configuración guardada")
     verify("PERSONAJE ORIGINAL · FBX 3D" in ui,
-        # Gregg Personalizado se entrega por el canal privado: exigir que el
+           "Falta el título del personaje 3D")
+
+    # Gregg Personalizado se entrega por el canal privado: exigir que el
     # slot exista y que el paquete remoto pase SHA-256 y PackageID al descargar.
     verify('case greggPersonalizado = "GREGG_PERSONALIZADO"' in patch,
            "Falta el slot privado de Gregg Personalizado")
@@ -109,8 +111,6 @@ def main():
     verify("digest == slot.bundledSHA256" in patch
            and "summary.packageID == slot.packageID" in patch,
            "Falta la validación SHA-256 y PackageID del paquete privado")
-A382",
-           "PackageID del holograma incorrecto")
 
     verify("VMFixedCharacterRenderer.install" in ui,
            "Falta el visor del personaje estático")
