@@ -1,0 +1,55 @@
+"""The private delivery API must fail closed before touching private Storage."""
+import os
+import unittest
+from unittest.mock import patch
+
+import httpx
+
+from services.greeg_3105_private import main
+
+
+class DeniedValidator:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
+
+    async def post(self, url, json):
+        request = httpx.Request("POST", url)
+        return httpx.Response(403, request=request)
+
+
+class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_license_gets_no_catalog_or_package_bytes(self):
+        transport = httpx.ASGITransport(app=main.app)
+        client = httpx.AsyncClient(transport=transport, base_url="http://testserver")
+        self.addAsyncCleanup(client.aclose)
+
+        env = {
+            "GREEG_3105_LICENSE_VALIDATE_URL": "https://validator.example/api/validate",
+            "VM_PRIVATE_STORAGE_BACKEND": "bridge",
+            "VM_SECURITY_LOCKDOWN": "0",
+            "VM_SECURITY_AUDIT_ENABLED": "0",
+            "VM_DISTRIBUTED_QUOTA_ENABLED": "0",
+        }
+        with patch.dict(os.environ, env):
+            with patch.object(main.httpx, "AsyncClient", return_value=DeniedValidator()):
+                with patch.object(main, "download_private") as private_download:
+                    payload = {
+                        "key": "invalid-test-key",
+                        "device_id": "test-device",
+                        "app_id": "3105",
+                    }
+                    catalog = await client.post("/api/v1/catalog", json=payload)
+                    package = await client.post("/api/v1/patches/head", json=payload)
+
+        self.assertEqual(catalog.status_code, 403)
+        self.assertEqual(package.status_code, 403)
+        self.assertNotIn(b'"slots"', catalog.content)
+        self.assertNotIn(b'packageID', catalog.content)
+        self.assertEqual(private_download.call_count, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
