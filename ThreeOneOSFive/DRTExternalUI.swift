@@ -1881,15 +1881,24 @@ private struct DRTExternalPanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 14)
                     .stroke(lucioViolet.opacity(0.38), lineWidth: 1))
 
-            Image(choice.previewAssetName)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .saturation(1.62)
-                .contrast(1.20)
-                .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 3)
+            if choice.previewAssetName.isEmpty {
+                Image(systemName: choice.symbol)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(lucioHologramTint(choice))
+                    .shadow(color: lucioHologramTint(choice).opacity(0.72), radius: 15)
+                    .padding(44)
+            } else {
+                Image(choice.previewAssetName)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .saturation(1.62)
+                    .contrast(1.20)
+                    .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+            }
         }
         .accessibilityLabel("Vista previa ilustrativa de \(choice.rawValue)")
     }
@@ -2411,8 +2420,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return "GreggWarriorHologram"
         case .cuadros: return "LucioHologramCuadro"
         case .neblusa: return "LucioHologramNeblusa"
-        case .bichoVerde: return "LucioHologramTocino"
-        case .morty: return "LucioHologramMencho"
+        case .bichoVerde, .morty: return ""
         case .pablo: return "LucioHologramPablo"
         }
     }
