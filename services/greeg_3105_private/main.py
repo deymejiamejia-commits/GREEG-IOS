@@ -6,6 +6,7 @@ package enumeration endpoint or public filesystem mapping is provided.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -103,22 +104,22 @@ async def authorize(request: LicenseRequest) -> dict:
         raise HTTPException(503, "License validator unreachable.")
     if result.status_code != 200:
         if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
-            await security_monitor.record(
-                "device_mismatch" if (isinstance(locals().get("claims"), dict)
-                    and claims.get("state") == "device_mismatch") else "license_denied",
-                private_fingerprint)
-        raise HTTPException(403, "Not authorized.")
+            await security_monitor.record("license_denied", private_fingerprint)
+        raise HTTPException(403, detail={"message": "Not authorized.", "state": "invalid"})
     try:
         claims = result.json()
     except ValueError:
         raise HTTPException(503, "License validator returned invalid JSON.")
     if not isinstance(claims, dict) or claims.get("valid") is not True:
+        state = claims.get("state") if isinstance(claims, dict) else "invalid"
         if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
             await security_monitor.record(
-                "device_mismatch" if (isinstance(locals().get("claims"), dict)
-                    and claims.get("state") == "device_mismatch") else "license_denied",
+                "device_mismatch" if state == "device_mismatch" else "license_denied",
                 private_fingerprint)
-        raise HTTPException(403, "Not authorized.")
+        raise HTTPException(403, detail={
+            "message": "Not authorized.",
+            "state": state if isinstance(state, str) else "invalid",
+        })
     if os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
         await security_monitor.observe_device(request.key, request.device_id)
     return claims
@@ -144,6 +145,47 @@ def private_catalog() -> tuple[Path, dict]:
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
+
+
+@app.post("/api/v1/validate")
+async def validate_license(request: LicenseRequest) -> Response:
+    """Mobile license proxy; validator credentials remain server-side."""
+    try:
+        claims = await authorize(request)
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            raise
+        detail = exc.detail if isinstance(exc.detail, dict) else {}
+        state = detail.get("state", "invalid")
+        if state not in {"invalid", "expired", "revoked", "device_mismatch",
+                         "device_required", "not_found", "invalid_key"}:
+            state = "invalid"
+        return JSONResponse(
+            {"valid": False, "state": state},
+            headers={
+                "Cache-Control": "no-store",
+                "Pragma": "no-cache",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    payload = {
+        "valid": True,
+        "state": claims.get("state") if isinstance(claims.get("state"), str) else "active",
+    }
+    expires = claims.get("expires")
+    if isinstance(expires, (int, float)) and expires > 0:
+        payload["expires_at"] = datetime.fromtimestamp(
+            expires / 1000, tz=timezone.utc
+        ).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return JSONResponse(
+        payload,
+        headers={
+            "Cache-Control": "no-store",
+            "Pragma": "no-cache",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 def _validate_private_metadata(raw: bytes) -> bytes:
