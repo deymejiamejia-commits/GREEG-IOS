@@ -28,7 +28,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        self.assertIn("manifest.slots.count == 19", SOURCE)
+        self.assertIn("manifest.slots.count == 21", SOURCE)
 
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
