@@ -16,6 +16,16 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.bridge import download_private
+
+# One-shot private package publication; disable immediately after verification.
+if os.environ.get("VM_PUBLISH_HOLOGRAMS_ON_START") == "1":
+    from scripts.export_greeg_3105_private import export as _publish_holograms
+    _repo_root = Path(__file__).resolve().parents[2]
+    _publish_holograms(
+        _repo_root,
+        _repo_root / "services" / "greeg_3105_private" / "_private_payloads",
+        disposable_build=True,
+    )
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
