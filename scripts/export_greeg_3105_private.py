@@ -10,6 +10,7 @@ import argparse
 import json
 import hashlib
 import os
+import httpx
 import uuid
 import sys
 from pathlib import Path
@@ -23,8 +24,11 @@ from services.greeg_3105_private.bridge import download_private, signed_request,
 APP_ID = "3105"
 SLOTS = (
     "head", "neck", "chest", "drag", "magic", "neck_antena",
-    "body_antena", "drag_antena", "pablo", "mencho", "neblusa",
-    "cuadros", "tocino", "gregg_personalizado"
+    "body_antena", "drag_antena", "pablo", "morty", "bicho_verde", "neblusa",
+    "cuadros", "gregg_personalizado"
+)
+LEGACY_RECEIPT_SLOTS = (
+    "morado", "celeste", "mia", "scarface", "cartas", "mencho", "tocino"
 )
 
 
@@ -34,22 +38,55 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
     if output == root or (output.is_relative_to(root)
             and not (disposable_build and output == allowed)):
         raise ValueError("Private cache output must be outside Git, or the ignored Render checkout directory.")
-    flag = root / "private_patch_updates" / "hologram_replacements" / "UPLOAD_ONCE.flag"
-    if flag.is_file():
-        manifest = json.loads((flag.parent / "manifest.json").read_text(encoding="utf-8"))
-        for slot in ("mencho", "tocino"):
-            entry = manifest["slots"][slot]
-            payload = (flag.parent / entry["payload_file"]).read_bytes()
-            digest = hashlib.sha256(payload).hexdigest()
-            if (digest != entry["sha256"] or len(payload) != entry["size_bytes"]
-                    or not payload.startswith(b"3105PATCH\x00")):
-                raise ValueError("Replacement package failed local integrity checks.")
+    # Publish the two new slots and extend the authorised catalog without
+    # deleting legacy receipt identities. Old slot names remain metadata-only.
+    staging = root / "private_patch_updates" / "hologram_replacements"
+    manifest = json.loads((staging / "manifest.json").read_text(encoding="utf-8"))
+    for slot in ("morty", "bicho_verde"):
+        entry = manifest["slots"][slot]
+        payload = (staging / entry["payload_file"]).read_bytes()
+        digest = hashlib.sha256(payload).hexdigest()
+        if (digest != entry["sha256"] or len(payload) != entry["size_bytes"]
+                or not payload.startswith(b"3105PATCH\\x00")):
+            raise ValueError("Replacement package failed local integrity checks.")
+        try:
+            current = download_private(APP_ID, slot)
+        except httpx.HTTPError:
+            current = b""
+        if hashlib.sha256(current).hexdigest() != digest:
             upload_private(APP_ID, slot, payload, entry["packageID"], digest)
-            verified = download_private(APP_ID, slot)
-            if hashlib.sha256(verified).hexdigest() != digest:
-                raise ValueError("Private Storage did not return the replacement package.")
-            del payload, verified
-        print("Verified Bicho Raro and Morty replacements in private Storage.")
+        verified = download_private(APP_ID, slot)
+        if hashlib.sha256(verified).hexdigest() != digest:
+            raise ValueError("Private Storage did not return the replacement package.")
+        del payload, verified, current
+
+    catalog_raw = download_private(APP_ID, "catalog_metadata_v2")
+    catalog = json.loads(catalog_raw)
+    if (not isinstance(catalog, dict) or catalog.get("version") != 2
+            or catalog.get("app_id") != APP_ID or not isinstance(catalog.get("slots"), dict)):
+        raise ValueError("Existing private catalog is malformed.")
+    for slot in ("morty", "bicho_verde"):
+        entry = manifest["slots"][slot]
+        catalog["slots"][slot] = {
+            "packageID": entry["packageID"],
+            "sha256": entry["sha256"],
+        }
+    expected_slots = set(SLOTS) | set(LEGACY_RECEIPT_SLOTS)
+    if set(catalog["slots"]) != expected_slots:
+        raise ValueError("Private catalog slots do not match the 3105 allowlist.")
+    updated_catalog = json.dumps(
+        catalog, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    catalog_digest = hashlib.sha256(updated_catalog).hexdigest()
+    if updated_catalog != catalog_raw:
+        upload_private(
+            APP_ID, "catalog_metadata_v2", updated_catalog,
+            "catalog_metadata_v2", catalog_digest
+        )
+    verified_catalog = download_private(APP_ID, "catalog_metadata_v2")
+    if hashlib.sha256(verified_catalog).hexdigest() != catalog_digest:
+        raise ValueError("Private Storage did not confirm the updated catalog.")
+    print("Verified Morty and Bicho Verde in private Storage and authorised catalog.")
     # Verify private Storage using transient memory only.
     # No .3105 packages or manifests are written to Render deployment disk.
     count = 0
