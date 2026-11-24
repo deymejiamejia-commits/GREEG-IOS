@@ -82,7 +82,7 @@ class Private3105APITests(unittest.TestCase):
         from services.greeg_3105_private.main import SUPPORTED_SLOTS, LEGACY_RECEIPT_SLOTS
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
         names = SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS
-        assert len(names) == 19
+        assert len(names) == 21
         document = {
             "version": 2, "app_id": "3105", "slots": {
                 slot: {
@@ -97,7 +97,7 @@ class Private3105APITests(unittest.TestCase):
                 "key":"TEST", "device_id":"test-device", "app_id":"3105"
             })
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(len(result.json()["slots"]), 19)
+        self.assertEqual(len(result.json()["slots"]), 21)
         self.assertIn("no-store", result.headers.get("cache-control", ""))
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
