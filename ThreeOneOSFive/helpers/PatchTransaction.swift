@@ -1084,7 +1084,9 @@ private enum PatchJournalCipher {
         guard let combined = box.combined else {
             throw PatchPackageError.keychainFailed
         }
-        return magic + combined
+        var protected = magic
+        protected.append(combined)
+        return protected
     }
 
     static func open(_ stored: Data) throws -> Data {
