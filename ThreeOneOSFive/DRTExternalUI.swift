@@ -1897,11 +1897,11 @@ private struct DRTExternalPanel: View {
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
         case .neblusa: return Color(red: 0.69, green: 0.13, blue: 1.0)
-        case .tocino: return Color(red: 0.78, green: 0.17, blue: 1.0)
+        case .bichoVerde: return Color(red: 0.18, green: 0.88, blue: 0.34)
         case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
         case .greggPersonalizado: return Color(red: 0.80, green: 0.39, blue: 1.0)
         case .pablo: return Color(red: 0.82, green: 0.18, blue: 0.95)
-        case .mencho: return Color(red: 0.70, green: 0.16, blue: 0.98)
+        case .morty: return Color(red: 0.70, green: 0.16, blue: 0.98)
         }
     }
 
@@ -2402,8 +2402,8 @@ private enum DRTHologramChoice: String, CaseIterable {
     case greggPersonalizado = "GREGG PERZONALIZADO"
     case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
-    case tocino = "HOLOGRAMA PEPE VERDE"
-    case mencho = "HOLOGRAMA MORTY"
+    case bichoVerde = "HOLOGRAMA BICHO VERDE"
+    case morty = "HOLOGRAMA MORTY"
     case pablo = "HOLOGRAMA NARCOS P"
 
     var previewAssetName: String {
@@ -2411,8 +2411,8 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return "GreggWarriorHologram"
         case .cuadros: return "LucioHologramCuadro"
         case .neblusa: return "LucioHologramNeblusa"
-        case .tocino: return "LucioHologramTocino"
-        case .mencho: return "LucioHologramMencho"
+        case .bichoVerde: return "LucioHologramTocino"
+        case .morty: return "LucioHologramMencho"
         case .pablo: return "LucioHologramPablo"
         }
     }
@@ -2422,8 +2422,8 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return "sparkles"
         case .cuadros: return "square.grid.2x2.fill"
         case .neblusa: return "cloud.fill"
-        case .tocino: return "flame.fill"
-        case .mencho: return "person.crop.rectangle.stack.fill"
+        case .bichoVerde: return "leaf.fill"
+        case .morty: return "person.crop.rectangle.stack.fill"
         case .pablo: return "person.2.fill"
         }
     }
@@ -2433,8 +2433,8 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return "01"
         case .cuadros: return "02"
         case .neblusa: return "03"
-        case .tocino: return "04"
-        case .mencho: return "05"
+        case .bichoVerde: return "04"
+        case .morty: return "05"
         case .pablo: return "06"
         }
     }
@@ -2444,8 +2444,8 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return .greggPersonalizado
         case .cuadros: return .cuadros
         case .neblusa: return .neblusa
-        case .tocino: return .tocino
-        case .mencho: return .mencho
+        case .bichoVerde: return .bichoVerde
+        case .morty: return .morty
         case .pablo: return .pablo
         }
     }
@@ -2745,7 +2745,7 @@ private struct DRTOfflineWorkshopView: View {
                                     }
                                 }
                                 Section("HOLOGRAMAS") {
-                                    ForEach([DRTBundledPatchSlot.neblusa, .tocino, .cuadros], id: \.rawValue) { slot in
+                                    ForEach([DRTBundledPatchSlot.neblusa, .morty, .bichoVerde, .cuadros], id: \.rawValue) { slot in
                                         Text(slot.rawValue).tag(slot.rawValue)
                                     }
                                 }
