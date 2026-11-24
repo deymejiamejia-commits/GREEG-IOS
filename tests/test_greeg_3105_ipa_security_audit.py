@@ -49,6 +49,18 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         )
         self.assertTrue(scan(self.app))
 
+    def test_rejects_server_to_server_credentials(self):
+        for value in (
+            b"GREEG_3105_LICENSE_VALIDATOR_TOKEN",
+            b"VALIDATOR_API_TOKEN",
+            b"BOT_ADMIN_SECRET",
+            b"DATABASE_URL",
+            b"SUPABASE_SECRET_KEYS",
+        ):
+            with self.subTest(marker=value):
+                (self.app / "payload").write_bytes(value)
+                self.assertTrue(scan(self.app))
+
     def test_rejects_private_key_material(self):
         (self.app / "appbin").write_bytes(
             b"-----BEGIN PRIVATE KEY-----\\n"
