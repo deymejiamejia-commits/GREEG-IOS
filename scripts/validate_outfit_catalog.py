@@ -3,7 +3,6 @@
 from __future__ import annotations
 import hashlib
 import pathlib
-import plistlib
 import shutil
 import struct
 import subprocess
@@ -25,8 +24,9 @@ def main():
     renderer = base / "VMOutfit3DSystem.swift"
     patcher = base / "DRTBundledPatchService.swift"
     project = root / (target + ".xcodeproj") / "project.pbxproj"
-    hologram = base / "Assets.xcassets/DRTGreggPersonalizado.dataset/Holo-2.3105"
-    for resource in (screen, renderer, patcher, project, hologram):
+    # Los paquetes .3105 privados ya no se incluyen en Assets.xcassets.
+    # En la IPA protegida se descargan bajo autorización desde el servidor.
+    for resource in (screen, renderer, patcher, project):
         verify(resource.is_file(), "Falta recurso: " + str(resource))
 
     ui = screen.read_text(encoding="utf-8")
@@ -97,16 +97,19 @@ def main():
            and "GUARDAR SELECCIÓN" in patch,
            "Falta el acabado metálico dorado o la configuración guardada")
     verify("PERSONAJE ORIGINAL · FBX 3D" in ui,
-           "El visor aún se describe como una recreación")
-
-    bundle = hologram.read_bytes()
-    verify(bundle.startswith(b"3105PATCH\x00"), "Paquete .3105 inválido")
-    verify(hashlib.sha256(bundle).hexdigest() ==
-           "e7d8321f487e0d4fa1f1d718eed4e8395bbecac4b446b89b59a365c902aa0ce6",
-           "El holograma no coincide con Holo-2(1).3105")
-    obj = plistlib.loads(bundle[len(b"3105PATCH\x00"):])
-    verify(str(obj.get("packageID")).upper() ==
-           "287F92E9-1F78-41CD-9E04-AE0A6730A382",
+        # Gregg Personalizado se entrega por el canal privado: exigir que el
+    # slot exista y que el paquete remoto pase SHA-256 y PackageID al descargar.
+    verify('case greggPersonalizado = "GREGG_PERSONALIZADO"' in patch,
+           "Falta el slot privado de Gregg Personalizado")
+    verify("static func download(_ slot: DRTBundledPatchSlot) throws -> Data" in patch
+           and 'appendingPathComponent(slot.rawValue.lowercased())' in patch,
+           "Falta la ruta de descarga privada por slot")
+    verify("data = try GREEGProtectedPatchDelivery.download(slot)" in patch,
+           "El slot no utiliza la entrega privada protegida")
+    verify("digest == slot.bundledSHA256" in patch
+           and "summary.packageID == slot.packageID" in patch,
+           "Falta la validación SHA-256 y PackageID del paquete privado")
+A382",
            "PackageID del holograma incorrecto")
 
     verify("VMFixedCharacterRenderer.install" in ui,
@@ -147,7 +150,7 @@ def main():
         verify(process.returncode == 0,
                "Swift parse falló:\n" + process.stderr[-5000:])
     print(f"OK {target}: FBX original (6 mallas UV, 6 PNG), inmóvil, sin base, "
-          "holograma Gregg verificado, controles conservados")
+          "holograma Gregg con entrega privada verificada, controles conservados")
 
 
 if __name__ == "__main__":
