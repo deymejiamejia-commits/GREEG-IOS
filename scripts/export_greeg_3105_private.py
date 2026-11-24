@@ -7,6 +7,9 @@ paths are stored in GitHub. An unavailable bucket fails the deployment closed.
 from __future__ import annotations
 
 import argparse
+import base64
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 import json
 import hashlib
 import os
@@ -42,6 +45,13 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
     # deleting legacy receipt identities. Old slot names remain metadata-only.
     staging = root / "private_patch_updates" / "hologram_replacements"
     manifest = json.loads((staging / "manifest.json").read_text(encoding="utf-8"))
+    seed_text = os.environ.get("VM_PRIVATE_STORAGE_SIGNING_SEED_B64", "").strip()
+    if seed_text:
+        seed = base64.b64decode(seed_text, validate=True)
+        public_key = Ed25519PrivateKey.from_private_bytes(seed).public_key().public_bytes(
+            Encoding.Raw, PublicFormat.Raw
+        )
+        print("3105 signer fingerprint:", base64.b64encode(public_key).decode("ascii"), flush=True)
     for slot in ("morty", "bicho_verde"):
         entry = manifest["slots"][slot]
         payload = (staging / entry["payload_file"]).read_bytes()
