@@ -39,6 +39,14 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("DRTShortcutFailureDialog.message(", deactivate)
         self.assertIn("errorDescription", SOURCE)
 
+    def test_dynamic_shortcut_dialogs_use_intent_dialog(self):
+        self.assertEqual(
+            SOURCE.count("IntentDialog(stringLiteral:"),
+            2,
+            "Both dynamic shortcut error messages must be wrapped as IntentDialog."
+        )
+        self.assertIn("DRTShortcutFailureDialog.message(", SOURCE)
+
     def test_3105_uses_actual_license_expiry(self):
         guard = SOURCE.split("private enum DRTShortcutLicenseGuard", 1)[1].split("// MARK: - Selección guiada", 1)[0]
         self.assertIn("AccessKeyStore.hasExpired()", guard)
