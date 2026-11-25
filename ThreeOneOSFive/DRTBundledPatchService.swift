@@ -523,6 +523,26 @@ enum DRTBundledPatchService {
     }
 
 
+    /// Restaura una activación concreta durante una reversión transaccional.
+    /// Nunca cambia a otra opción ni elimina el recibo o la copia de seguridad.
+    fileprivate static func restoreActive(_ slot: DRTBundledPatchSlot) throws {
+        guard activeSlot(in: slot.group) == slot,
+              let receipt = latestReceipt(for: slot) else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
+        if inspection.changedTargets.isEmpty {
+            try DevicePatchService.restore(receipt: receipt)
+        } else {
+            guard try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) else {
+                throw DRTBundledPatchError.changedTarget
+            }
+        }
+        guard activeSlot(in: slot.group) == nil else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+    }
+
     /// Restaura TODOS los grupos que tengan un comprobante pendiente,
     /// aunque la selección visual haya cambiado o se haya reiniciado la app.
     /// Usa los respaldos originales; no necesita que el paquete modificado
@@ -1247,10 +1267,8 @@ private enum DRTCombinedPatchCoordinator {
                 let current = DRTBundledPatchService.activeSlot(in: selected.group)
                 guard current != baseline[index] else { continue }
                 do {
-                    if let previous = baseline[index] {
-                        _ = try DRTBundledPatchService.toggle(previous)
-                    } else if let current {
-                        _ = try DRTBundledPatchService.toggle(current)
+                    if let current {
+                        try DRTBundledPatchService.restoreActive(current)
                     }
                 } catch {
                     let name: String
