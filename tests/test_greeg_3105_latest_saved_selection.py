@@ -31,14 +31,22 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn('guard !slots.isEmpty else', activate)
         self.assertIn('DRTCombinedPatchCoordinator.apply(slots)', activate)
 
-    def test_apagar_restores_actual_active_hologram_and_aim(self):
+    def test_apagar_delegates_to_verified_restore_of_all_active_groups(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("struct DRTActivateSavedCombinationIntent", 1)[0]
         deactivate = actor.split("func deactivate() throws -> Int {", 1)[1].split("\n    }\n}", 1)[0]
-        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .fps]", deactivate)
-        self.assertIn("let active = DRTBundledPatchService.activeSlot(in: group)", deactivate)
-        self.assertIn("DRTBundledPatchService.toggle(active)", deactivate)
+        self.assertIn("return try DRTBundledPatchService.deactivateAll()", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
-        self.assertNotIn("DRTBundledPatchGroup.sky", deactivate)
+
+        restore = SOURCE.split("static func deactivateAll() throws -> Int {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn("(.hologram, \"Holograma\")", restore)
+        self.assertIn("(.avatar, \"Aim\")", restore)
+        self.assertIn("(.fps, \"144 FPS\")", restore)
+        self.assertIn("for entry in groups", restore)
+        self.assertIn("activeSlot(in: entry.group)", restore)
+        self.assertIn("DevicePatchService.inspectRestore(receipt: receipt)", restore)
+        self.assertIn("DevicePatchService.restore(receipt: receipt)", restore)
+        self.assertIn("DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt)", restore)
+        self.assertIn("guard activeSlot(in: entry.group) == nil", restore)
 
     def test_ui_save_uses_newly_selected_values(self):
         ui = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
