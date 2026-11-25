@@ -98,7 +98,25 @@ class Private3105APITests(unittest.TestCase):
             })
         self.assertEqual(result.status_code, 200)
         self.assertEqual(len(result.json()["slots"]), 22)
+        self.assertIn("fps144", result.json()["slots"])
         self.assertIn("no-store", result.headers.get("cache-control", ""))
+
+    def test_legacy_catalog_without_optional_fps_slot_remains_accepted(self) -> None:
+        from unittest.mock import patch
+        from services.greeg_3105_private.main import SUPPORTED_SLOTS, LEGACY_RECEIPT_SLOTS
+        os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
+        names = (SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS) - {"fps144"}
+        document = {"version": 2, "app_id": "3105", "slots": {
+            slot: {"packageID": "00000000-0000-4000-8000-000000000001", "sha256": "a" * 64}
+            for slot in names
+        }}
+        with patch("services.greeg_3105_private.main.download_private",
+                   return_value=json.dumps(document).encode("utf-8")):
+            result = self.client.post("/api/v1/catalog", json={
+                "key": "TEST", "device_id": "test-device", "app_id": "3105"
+            })
+        self.assertEqual(result.status_code, 200)
+        self.assertNotIn("fps144", result.json()["slots"])
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
         from unittest.mock import patch
