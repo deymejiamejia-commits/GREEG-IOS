@@ -31,9 +31,20 @@ class ProtectedShortcutPathTests(unittest.TestCase):
         self.assertIn("let grant = ContainerStore.grantContainerAccess(containerPath)", PATCH)
         self.assertIn("if grant >= 0 { bad_query_release(grant) }", PATCH)
 
-    def test_shortcuts_remain_background_and_diagnostic_is_available(self):
-        self.assertIn("static var openAppWhenRun: Bool = false", PATCH)
-        self.assertIn("supportedModes: IntentModes { .background }", PATCH)
+    def test_mutating_shortcuts_open_app_and_probe_remains_background(self):
+        activate = PATCH.split("struct DRTActivateSavedCombinationIntent", 1)[1].split(
+            "struct DRTDeactivateSavedCombinationIntent", 1
+        )[0]
+        deactivate = PATCH.split("struct DRTDeactivateSavedCombinationIntent", 1)[1].split(
+            "struct DRTBackgroundProbeIntent", 1
+        )[0]
+        probe = PATCH.split("struct DRTBackgroundProbeIntent", 1)[1].split(
+            "struct DRTPatchAppShortcuts", 1
+        )[0]
+        self.assertIn("static var openAppWhenRun: Bool = true", activate)
+        self.assertIn("static var openAppWhenRun: Bool = true", deactivate)
+        self.assertIn("static var openAppWhenRun: Bool = false", probe)
+        self.assertIn("supportedModes: IntentModes { .background }", probe)
         self.assertIn("intent: DRTBackgroundProbeIntent()", PATCH)
         self.assertIn("try await Task.detached(priority: .userInitiated)", PATCH)
 
