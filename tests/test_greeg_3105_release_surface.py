@@ -37,6 +37,20 @@ let base = URL(string: endpoint),
 """.replace("APP", app).replace("VM_STORE_PATCH_API_URL", PATCH_KEYS[app]),
                 encoding="utf-8"
             )
+        if app == "3105":
+            (directory / "helpers").mkdir()
+            (directory / "helpers" / "PatchProjectStore.swift").write_text(
+                "final class PatchProjectStore {}\\n", encoding="utf-8"
+            )
+            (directory / "helpers" / "PatchWorkspaceService.swift").write_text(
+                "enum PatchWorkspaceService {}\\n", encoding="utf-8"
+            )
+            project = self.root / "ThreeOneOSFive.xcodeproj"
+            project.mkdir()
+            (project / "project.pbxproj").write_text(
+                "path = PatchProjectStore.swift;\\npath = PatchWorkspaceService.swift;\\n",
+                encoding="utf-8",
+            )
         with (directory / "Info.plist").open("wb") as file:
             plistlib.dump({
                 "VM_STORE_LICENSE_URL":
@@ -51,7 +65,15 @@ let base = URL(string: endpoint),
             with self.subTest(app=app):
                 directory = self.build_fixture(app)
                 changed = convert(self.root, app, disposable_build=True)
-                self.assertEqual(changed, 16)
+                self.assertEqual(changed, 18 if app == "3105" else 16)
+                if app == "3105":
+                    self.assertFalse((directory / "helpers" / "PatchProjectStore.swift").exists())
+                    self.assertFalse((directory / "helpers" / "PatchWorkspaceService.swift").exists())
+                    self.assertTrue((directory / "helpers" / "VXStoreA.swift").is_file())
+                    self.assertTrue((directory / "helpers" / "VXStoreB.swift").is_file())
+                    project_text = (self.root / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text()
+                    self.assertNotIn("PatchProjectStore.swift", project_text)
+                    self.assertNotIn("PatchWorkspaceService.swift", project_text)
                 text = (directory / "f0.swift").read_text(encoding="utf-8")
                 self.assertNotIn("PatchProjectStore", text)
                 self.assertNotIn("PatchWorkspaceService", text)
