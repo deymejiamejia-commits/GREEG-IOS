@@ -74,11 +74,26 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertLess(112, 120)
 
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
-        self.assertIn("try ensureRemoteCatalog()", SOURCE)
-        self.assertIn("try DRTBundledPatchService.ensureRemoteCatalog()", SOURCE)
         self.assertIn("static func refreshCatalog() throws", SOURCE)
         self.assertIn('appendingPathComponent("catalog")', SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.update(raw)", SOURCE)
+        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1]
+        self.assertIn("try DRTBundledPatchService.ensureRemoteCatalog()", coordinator)
+
+        toggle = SOURCE.split("static func toggle(", 1)[1].split(
+            "static func deactivateAll()", 1
+        )[0]
+        self.assertIn("let alreadyActive = activeSlot(in: slot.group) == slot", toggle)
+        self.assertIn("if !alreadyActive {\n            try ensureRemoteCatalog()", toggle)
+
+        deactivate_all = SOURCE.split("static func deactivateAll() throws -> Int {", 1)[1].split(
+            "\n    static func", 1
+        )[0]
+        self.assertNotIn("ensureRemoteCatalog()", deactivate_all)
+        shortcut_deactivate = SOURCE.split("func deactivate() throws -> Int {", 1)[1].split(
+            "\n    }\n}", 1
+        )[0]
+        self.assertNotIn("ensureRemoteCatalog()", shortcut_deactivate)
         self.assertIn("static var openAppWhenRun: Bool = false", SOURCE)
 
 if __name__ == "__main__":
