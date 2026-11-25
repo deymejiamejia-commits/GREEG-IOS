@@ -500,14 +500,15 @@ enum DRTBundledPatchService {
                 throw DRTBundledPatchError.unexpectedContents
             }
             let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
-            if !inspection.changedTargets.isEmpty {
-                // Conciliar únicamente si el archivo actual es idéntico al original.
-                guard try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) else {
-                    throw DRTBundledPatchError.changedTarget
-                }
+            if inspection.changedTargets.isEmpty {
+                // La opción sigue aplicada y sus destinos coinciden con el parche.
+                // ACTIVAR repetido es idempotente: nunca debe apagarla.
                 return false
             }
-            try DevicePatchService.restore(receipt: receipt)
+            // Conciliar únicamente si el archivo actual es idéntico al original.
+            guard try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) else {
+                throw DRTBundledPatchError.changedTarget
+            }
             return false
         }
 
