@@ -61,6 +61,18 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("try writeJournal(legacy, to: url)", transaction)
         self.assertNotIn("try encoder.encode(journal).write(to: url, options: .atomic)", transaction)
 
+    def test_ios_timeout_covers_validator_retry_budget(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        backend = (root / "services/greeg_3105_private/main.py").read_text(encoding="utf-8")
+        self.assertIn("request.timeoutInterval = 112", SOURCE)
+        self.assertIn("semaphore.wait(timeout: .now() + 120)", SOURCE)
+        self.assertIn("retry_delays = (12.0, 15.0, 18.0, 20.0)", backend)
+        self.assertIn("httpx.Timeout(8.0, connect=5.0)", backend)
+        worst_case = 5 * 8 + sum((12, 15, 18, 20))
+        self.assertEqual(worst_case, 105)
+        self.assertLess(worst_case, 112)
+        self.assertLess(112, 120)
+
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
         self.assertIn("try DRTBundledPatchService.ensureRemoteCatalog()", SOURCE)
