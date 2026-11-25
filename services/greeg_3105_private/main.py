@@ -106,12 +106,12 @@ async def authorize(request: LicenseRequest) -> dict:
         raise HTTPException(503, "License validation is not configured.")
 
     # Render Free web services sleep after 15 minutes idle and can need
-    # about a minute to wake. The iOS client allows 100 seconds, so use a
-    # bounded retry window that fits inside that budget without weakening
+    # about a minute to wake. The iOS client allows a 112-second request
+    # and a 120-second local wait, without weakening authorization or
     # authorization or accepting any non-200 validator response.
     # A sleeping Render Free validator may need close to a minute to wake.
     # Five short attempts cover that cold-start window while keeping the
-    # complete operation under the iOS client's 110-second wait limit:
+    # complete operation under the iOS client's 112-second request limit:
     # 5 x 8s request budget + 65s backoff = 105s worst case.
     retry_delays = (12.0, 15.0, 18.0, 20.0)
     result = None
