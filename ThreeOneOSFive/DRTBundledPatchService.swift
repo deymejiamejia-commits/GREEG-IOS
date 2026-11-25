@@ -1024,8 +1024,10 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
         } catch {
             // Mostrar el motivo real en Atajos en lugar del mensaje genérico
             // "error desconocido". Los errores locales no incluyen rutas privadas.
-            return .result(dialog: DRTShortcutFailureDialog.message(
-                error, operation: "activar la combinación guardada"
+            return .result(dialog: IntentDialog(stringLiteral:
+                DRTShortcutFailureDialog.message(
+                    error, operation: "activar la combinación guardada"
+                )
             ))
         }
     }
@@ -1050,8 +1052,10 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
             }
             return .result(dialog: "Se restauraron los archivos originales.")
         } catch {
-            return .result(dialog: DRTShortcutFailureDialog.message(
-                error, operation: "apagar la combinación guardada"
+            return .result(dialog: IntentDialog(stringLiteral:
+                DRTShortcutFailureDialog.message(
+                    error, operation: "apagar la combinación guardada"
+                )
             ))
         }
     }
