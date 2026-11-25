@@ -992,6 +992,18 @@ private actor DRTSavedPatchShortcutCoordinator {
 
 // Los atajos abren 3105 para ejecutar las operaciones de archivos
 // en el contexto de la app y solicitar el permiso temporal del contenedor.
+private enum DRTShortcutFailureDialog {
+    static func message(_ error: Error, operation: String) -> String {
+        if let localized = error as? LocalizedError,
+           let description = localized.errorDescription,
+           !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return String(("No se pudo " + operation + ": " + description).prefix(280))
+        }
+        return "No se pudo " + operation
+            + ". Abre X TERMINIO y revisa el estado de los parches antes de volver a intentarlo."
+    }
+}
+
 @available(iOS 16.0, *)
 struct DRTActivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
@@ -1001,13 +1013,21 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
     // sigue sujeto al permiso temporal y a las protecciones de iOS.
     static var openAppWhenRun: Bool = true
 
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async -> some IntentResult & ProvidesDialog {
         // AppIntents puede iniciar en el executor principal. La descarga
         // protegida y las operaciones de archivo no deben bloquearlo.
-        try await Task.detached(priority: .userInitiated) {
-            try await DRTSavedPatchShortcutCoordinator.shared.activate()
-        }.value
-        return .result(dialog: "Configuración guardada aplicada y comprobada.")
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try await DRTSavedPatchShortcutCoordinator.shared.activate()
+            }.value
+            return .result(dialog: "Configuración guardada aplicada y comprobada.")
+        } catch {
+            // Mostrar el motivo real en Atajos en lugar del mensaje genérico
+            // "error desconocido". Los errores locales no incluyen rutas privadas.
+            return .result(dialog: DRTShortcutFailureDialog.message(
+                error, operation: "activar la combinación guardada"
+            ))
+        }
     }
 }
 
@@ -1020,14 +1040,20 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
     // sigue sujeto al permiso temporal y a las protecciones de iOS.
     static var openAppWhenRun: Bool = true
 
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let count = try await Task.detached(priority: .userInitiated) {
-            try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
-        }.value
-        if count == 0 {
-            return .result(dialog: "La combinación guardada no estaba activada.")
+    func perform() async -> some IntentResult & ProvidesDialog {
+        do {
+            let count = try await Task.detached(priority: .userInitiated) {
+                try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
+            }.value
+            if count == 0 {
+                return .result(dialog: "La combinación guardada no estaba activada.")
+            }
+            return .result(dialog: "Se restauraron los archivos originales.")
+        } catch {
+            return .result(dialog: DRTShortcutFailureDialog.message(
+                error, operation: "apagar la combinación guardada"
+            ))
         }
-        return .result(dialog: "Se restauraron los archivos originales.")
     }
 }
 
