@@ -991,7 +991,7 @@ private actor DRTSavedPatchShortcutCoordinator {
 }
 
 // Los atajos ejecutan las operaciones en segundo plano; no fuerzan abrir la interfaz.
- // La operación sigue requiriendo los permisos de contenedor ya disponibles.
+// La operación sigue requiriendo los permisos de contenedor ya disponibles.
 private enum DRTShortcutFailureDialog {
     static func message(_ error: Error, operation: String) -> String {
         if let localized = error as? LocalizedError,
@@ -1040,8 +1040,8 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "APAGAR combinación guardada"
     static var description = IntentDescription(
         "Restaura únicamente la combinación previamente guardada.")
-    // iOS trae 3105 al frente durante la operación; el acceso al contenedor
-    // sigue sujeto al permiso temporal y a las protecciones de iOS.
+    // Ejecutar la restauración en segundo plano sin omitir el permiso temporal.
+    // Si iOS no concede el acceso, la operación se detiene sin escribir.
     static var openAppWhenRun: Bool = false
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .background }
