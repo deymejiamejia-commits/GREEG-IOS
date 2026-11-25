@@ -33,7 +33,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
 
     def test_apagar_restores_actual_active_hologram_and_aim(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
-        deactivate = actor.split("func deactivate() throws -> Int {", 1)[1]
+        deactivate = actor.split("func deactivate() throws -> Int {", 1)[1].split("\\n    }\\n}", 1)[0]
         self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .fps]", deactivate)
         self.assertIn("let active = DRTBundledPatchService.activeSlot(in: group)", deactivate)
         self.assertIn("DRTBundledPatchService.toggle(active)", deactivate)
