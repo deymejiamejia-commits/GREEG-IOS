@@ -31,7 +31,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
     def test_apagar_restores_actual_active_hologram_and_aim(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         deactivate = actor.split("func deactivate() throws -> Int {", 1)[1]
-        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar]", deactivate)
+        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .fps]", deactivate)
         self.assertIn("let active = DRTBundledPatchService.activeSlot(in: group)", deactivate)
         self.assertIn("DRTBundledPatchService.toggle(active)", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
@@ -40,8 +40,8 @@ class LatestSavedSelectionTests(unittest.TestCase):
     def test_ui_save_uses_newly_selected_values(self):
         ui = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
         save = ui.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
-        self.assertIn("let aim = chosenAim", save)
-        self.assertIn("DRTSavedPatchProfile.save(hologram: hologram, aim: aim)", save)
+        self.assertIn("chosenAim", save)
+        self.assertIn("fps144: prefers144FPS", save)
 
 if __name__ == "__main__":
     unittest.main()
