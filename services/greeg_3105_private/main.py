@@ -9,6 +9,7 @@ import asyncio
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -33,6 +34,7 @@ SUPPORTED_SLOTS = frozenset({
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas", "mencho", "tocino"})
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+logger = logging.getLogger("private_delivery.auth")
 
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.
@@ -71,6 +73,7 @@ class LicenseRequest(BaseModel):
 
 async def authorize(request: LicenseRequest) -> dict:
     if os.environ.get("VM_SECURITY_LOCKDOWN") == "1":
+        logger.warning("license_validation_blocked reason=security_lockdown")
         raise HTTPException(503, "Service temporarily suspended.")
     subject = f"{request.app_id}:{request.device_id}:{request.key}"
     fingerprint = hashlib.sha256(subject.encode("utf-8")).hexdigest()
@@ -83,6 +86,7 @@ async def authorize(request: LicenseRequest) -> dict:
         try:
             private_fingerprint = security_monitor.fingerprint(subject)
         except RuntimeError:
+            logger.error("license_validation_unavailable reason=security_hash_pepper_missing")
             raise HTTPException(503, "Security control unavailable.")
     if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1":
         if not await security_monitor.allow("key", private_fingerprint, 45):
@@ -92,20 +96,66 @@ async def authorize(request: LicenseRequest) -> dict:
     validator_token = os.environ.get("GREEG_3105_LICENSE_VALIDATOR_TOKEN", "").strip()
     url = urlsplit(validator)
     if url.scheme != "https" or not url.hostname or len(validator_token) < 32:
+        logger.error(
+            "license_validator_configuration_invalid",
+            extra={
+                "https_url_configured": url.scheme == "https" and bool(url.hostname),
+                "validator_token_configured": len(validator_token) >= 32,
+            },
+        )
         raise HTTPException(503, "License validation is not configured.")
-    try:
-        async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
-            result = await client.post(
-                validator,
-                json=request.model_dump(),
-                headers={"Authorization": "Bearer " + validator_token},
+
+    # Render Free web services sleep after 15 minutes idle and can need
+    # about a minute to wake. The iOS client allows 100 seconds, so use a
+    # bounded retry window that fits inside that budget without weakening
+    # authorization or accepting any non-200 validator response.
+    retry_delays = (18.0, 28.0)
+    result = None
+    for attempt in range(3):
+        try:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(16.0, connect=8.0),
+                follow_redirects=False,
+            ) as client:
+                result = await client.post(
+                    validator,
+                    json=request.model_dump(),
+                    headers={"Authorization": "Bearer " + validator_token},
+                )
+        except httpx.HTTPError as exc:
+            if attempt < 2:
+                logger.warning(
+                    "license_validator_transport_retry",
+                    extra={"attempt": attempt + 1, "error_type": type(exc).__name__},
+                )
+                await asyncio.sleep(retry_delays[attempt])
+                continue
+            logger.error(
+                "license_validator_unreachable",
+                extra={"error_type": type(exc).__name__},
             )
-    except httpx.HTTPError:
+            raise HTTPException(503, "License validator unreachable.")
+
+        if result.status_code in {500, 502, 503, 504} and attempt < 2:
+            logger.warning(
+                "license_validator_transient_status",
+                extra={"attempt": attempt + 1, "status_code": result.status_code},
+            )
+            await asyncio.sleep(retry_delays[attempt])
+            continue
+        break
+
+    if result is None:
+        logger.error("license_validator_unreachable reason=no_response")
         raise HTTPException(503, "License validator unreachable.")
     if result.status_code != 200:
         if result.status_code == 429:
             raise HTTPException(429, "License validation rate limited.",
                                 headers={"Retry-After": "60"})
+        logger.error(
+            "license_validator_rejected_request",
+            extra={"status_code": result.status_code},
+        )
         raise HTTPException(503, "License validator authentication or service failure.")
     try:
         claims = result.json()
