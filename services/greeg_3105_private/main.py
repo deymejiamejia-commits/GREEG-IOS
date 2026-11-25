@@ -108,7 +108,7 @@ async def authorize(request: LicenseRequest) -> dict:
     # Render Free web services sleep after 15 minutes idle and can need
     # about a minute to wake. The iOS client allows a 112-second request
     # and a 120-second local wait, without weakening authorization or
-    # authorization or accepting any non-200 validator response.
+    # accepting any non-200 validator response.
     # A sleeping Render Free validator may need close to a minute to wake.
     # Five short attempts cover that cold-start window while keeping the
     # complete operation under the iOS client's 112-second request limit:
