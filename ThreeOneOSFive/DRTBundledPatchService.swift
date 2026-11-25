@@ -769,7 +769,7 @@ extension DRTBundledPatchService {
         case .avatar: expectedPrefix = "assetindexer."
         case .hologram: expectedPrefix = "shaders."
         case .sky: expectedPrefix = "optionalmap_pony."
-        case .fps: throw DRTOfflinePreparationError.unexpectedFilename("com.dts.freefireth.plist")
+        case .fps: throw DRTOfflinePreparationError.unexpectedFilename("archivo de preferencias FPS144")
         }
 
         let name = source.lastPathComponent
