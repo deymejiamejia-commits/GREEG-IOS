@@ -55,7 +55,7 @@ class WakingValidator:
         assert headers is not None
         assert headers.get("Authorization") == "Bearer test-validator-token-3105-ci-secret"
         request = httpx.Request("POST", url)
-        if self.calls < 3:
+        if self.calls < 5:
             return httpx.Response(503, json={"error": "waking"}, request=request)
         return httpx.Response(200, json={"valid": True, "state": "active"}, request=request)
 
@@ -142,7 +142,7 @@ class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["valid"])
-        self.assertEqual(validator.calls, 3)
+        self.assertEqual(validator.calls, 5)
 
     async def test_missing_validator_secret_fails_closed(self):
         transport = httpx.ASGITransport(app=main.app)
