@@ -21,7 +21,9 @@ class ShortcutActionTests(unittest.TestCase):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTShortcutLicenseGuard.canActivate()", coordinator)
         self.assertIn("DRTSavedPatchProfile.load()", coordinator)
-        self.assertIn("DRTCombinedPatchCoordinator.apply([hologram, aim])", coordinator)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", coordinator)
+        self.assertIn("selection.fps144Enabled", coordinator)
+        self.assertIn("slots.append(.fps144)", coordinator)
         self.assertIn("try await Task.detached(priority: .userInitiated)", SOURCE)
 
     def test_3105_uses_actual_license_expiry(self):
