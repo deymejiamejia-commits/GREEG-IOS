@@ -373,9 +373,9 @@ enum DRTBundledPatchError: LocalizedError {
         case .unexpectedContents:
             return "El paquete no coincide con su firma o contenido esperado. No se aplicó ningún cambio."
         case .changedTarget:
-        case .groupAlreadyActive(let name):
-            return "Ya hay otra opción activa en este grupo (\\(name)). Primero usa APAGAR y después vuelve a activar."
             return "El archivo del juego cambió desde la última activación. Se detuvo la operación para proteger el respaldo."
+        case .groupAlreadyActive(let name):
+            return "Ya hay otra opción activa en este grupo (\(name)). Primero usa APAGAR y después vuelve a activar."
         case .targetMissing:
             return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
         }
