@@ -1016,10 +1016,8 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "APAGAR combinación guardada"
     static var description = IntentDescription(
         "Restaura únicamente la combinación previamente guardada.")
-    // Mantener el juego en primer plano. El acceso a otros contenedores
-    // sigue sujeto al sandbox y permisos normales de iOS.
-    // La escritura en el contenedor del juego requiere ejecutarse en el
-    // proceso principal de 3105, no en modo background de AppIntents.
+    // iOS trae 3105 al frente durante la operación; el acceso al contenedor
+    // sigue sujeto al permiso temporal y a las protecciones de iOS.
     static var openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
