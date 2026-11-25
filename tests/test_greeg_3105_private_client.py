@@ -28,7 +28,14 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        self.assertIn("manifest.slots.count == 19", SOURCE)
+        self.assertIn("let requiredSlots: Set<String>", SOURCE)
+        self.assertIn('"bicho_verde"', SOURCE)
+        self.assertIn('"morty"', SOURCE)
+        self.assertIn('"mencho"', SOURCE)
+        self.assertIn('"tocino"', SOURCE)
+        self.assertIn('requiredSlots.union(["fps144"])', SOURCE)
+        self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
+        self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
 
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
