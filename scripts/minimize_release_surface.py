@@ -28,6 +28,12 @@ TYPES = {
     "PatchWorkspaceService": "VXComponentB",
     "DRTPrivatePatchMetadata": "VXComponentC",
 }
+# Xcode can embed source filenames in Release debug metadata. Rename only in
+# the disposable CI checkout so the original project remains readable.
+SOURCE_FILE_RENAMES = {
+    "PatchProjectStore.swift": "VXComponentA.swift",
+    "PatchWorkspaceService.swift": "VXComponentB.swift",
+}
 
 
 def _valid(url: str) -> bool:
@@ -54,8 +60,6 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         raise ValueError("Configured endpoint is invalid; refusing protected build.")
     info["E0"] = base64.b64encode(license_url.encode()).decode("ascii")
     info["E1"] = base64.b64encode(patch_url.encode()).decode("ascii")
-    # Prevent direct Documents-directory sharing in protected releases.
-    # UIDocumentPicker import/export remains available to the app.
     info["UIFileSharingEnabled"] = False
 
     files = sorted(directory.rglob("*.swift"))
@@ -73,8 +77,6 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         ).replace("VM_STORE_LICENSE_URL", "E0")
         revised = revised.replace(PATCH_KEYS[app], "E1")
 
-        # Fail closed when no endpoint exists. The old fallback embedded a
-        # directly readable validation URL in the Mach-O executable.
         for local_name in ("configured", "configuredURL"):
             old = ('URL(string: ' + local_name +
                    ' ?? "https://vm-store-keys.onrender.com/api/validate")')
@@ -82,7 +84,6 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
                    + local_name +
                    ' ?? "") ?? Data(), encoding: .utf8) ?? "")')
             revised = revised.replace(old, new)
-        # The private patch service reads the same encoded config field.
         for local_name in ("endpoint", "configured"):
             old = "let base = URL(string: " + local_name + "),"
             new = ('let base = URL(string: String(data: Data(base64Encoded: '
@@ -113,12 +114,28 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
     if any(marker.encode() in encoded_plist for marker in BANNED):
         raise ValueError("Release Info.plist still contains descriptive metadata")
 
-    # All checks succeed before replacing the files. This only modifies the
-    # disposable CI checkout after the original source-based unit tests pass.
-    for file, content in changed.items():
-        file.write_text(content, encoding="utf-8")
+    # Validate and update Xcode file references before touching source files.
+    project_file = root / (BASE[app] + ".xcodeproj") / "project.pbxproj"
+    project_text = project_file.read_text(encoding="utf-8")
+    rename_targets = []
+    for old_name, new_name in SOURCE_FILE_RENAMES.items():
+        matches = list(directory.rglob(old_name))
+        if len(matches) != 1:
+            raise ValueError("Expected exactly one source file to rename: " + old_name)
+        if old_name not in project_text:
+            raise ValueError("Xcode project reference missing: " + old_name)
+        project_text = project_text.replace(old_name, new_name)
+        rename_targets.append((matches[0], matches[0].with_name(new_name)))
+
+    # All checks succeed before replacing files. This only mutates disposable CI.
+    for file, revised in changed.items():
+        file.write_text(revised, encoding="utf-8")
+    for old_path, new_path in rename_targets:
+        old_path.rename(new_path)
+    project_file.write_text(project_text, encoding="utf-8")
     info_path.write_bytes(encoded_plist)
-    print(f"Release surface minimized for {app}: {len(changed)} Swift sources.")
+    print(f"Release surface minimized for {app}: {len(changed)} Swift sources; "
+          f"{len(rename_targets)} source filenames anonymized.")
     return len(changed)
 
 
