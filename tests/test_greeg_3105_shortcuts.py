@@ -39,6 +39,17 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("DRTShortcutFailureDialog.message(", deactivate)
         self.assertIn("errorDescription", SOURCE)
 
+    def test_activation_and_deactivation_run_in_background_without_opening_app(self):
+        activate = SOURCE.split("struct DRTActivateSavedCombinationIntent", 1)[1].split(
+            "struct DRTDeactivateSavedCombinationIntent", 1
+        )[0]
+        deactivate = SOURCE.split("struct DRTDeactivateSavedCombinationIntent", 1)[1].split(
+            "struct DRTBackgroundProbeIntent", 1
+        )[0]
+        for intent in (activate, deactivate):
+            self.assertIn("static var openAppWhenRun: Bool = false", intent)
+            self.assertIn("static var supportedModes: IntentModes { .background }", intent)
+
     def test_dynamic_shortcut_dialogs_use_intent_dialog(self):
         self.assertEqual(
             SOURCE.count("IntentDialog(stringLiteral:"),
