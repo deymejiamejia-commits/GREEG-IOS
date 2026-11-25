@@ -63,7 +63,7 @@ private enum DRTPrivatePatchMetadata {
         private func isValid(_ manifest: Catalog) -> Bool {
             guard manifest.version == 2,
                   manifest.app_id == "3105",
-                  manifest.slots.count == 21 else { return false }
+                  manifest.slots.count == 22 else { return false }
             for (_, item) in manifest.slots {
                 guard item.sha256.utf8.count == 64,
                       item.sha256.utf8.allSatisfy({
@@ -235,7 +235,7 @@ private enum GREEGProtectedPatchDelivery {
 
 /// Los parches de un mismo grupo comparten un archivo de destino. Mantener
 /// una sola opción activa por grupo protege las copias de restauración.
-enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky }
+enum DRTBundledPatchGroup: Hashable { case avatar, hologram, sky, fps }
 
 enum DRTBundledPatchSlot: String, CaseIterable {
     case head = "HEAD"
@@ -259,6 +259,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case mia = "MIA"
     case scarface = "SCARFACE"
     case cartas = "CARTAS"
+    case fps144 = "FPS144"
 
     // En modo protegido, el destino se valida desde el paquete autorizado
     // y su SHA-256 remoto; no se incrusta una ruta concreta del juego en la IPA.
@@ -337,6 +338,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .head, .neck, .chest, .magic, .drag, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .morty, .bichoVerde, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
         case .mia, .scarface, .cartas: return .sky
+        case .fps144: return .fps
         }
     }
 
@@ -517,7 +519,8 @@ enum DRTBundledPatchService {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
-            (.sky, "Cielos Mod")
+            (.sky, "Cielos Mod"),
+            (.fps, "144 FPS")
         ]
         var restored = 0
         var failures: [String] = []
@@ -575,6 +578,7 @@ enum DRTBundledPatchService {
                                           bundleIDOverride: rule.bundleID)
             return package
         }
+        if slot.group == .fps { throw DRTBundledPatchError.missingFile }
         try requireExistingGameTarget(for: slot.group)
         return nil
     }
@@ -600,6 +604,7 @@ enum DRTBundledPatchService {
             case .avatar: relativePath = avatarPath
             case .hologram: relativePath = hologramPath
             case .sky: relativePath = skyPath
+            case .fps: throw DRTBundledPatchError.targetMissing
             }
         }
         // La verificación de rutas utiliza el mismo permiso temporal que
@@ -697,6 +702,7 @@ enum DRTBundledPatchService {
             case .avatar: expectedPath = avatarPath
             case .hologram: expectedPath = hologramPath
             case .sky: expectedPath = skyPath
+            case .fps: throw DRTBundledPatchError.missingFile
             }
         }
         guard !project.isPrivate,
@@ -758,6 +764,7 @@ extension DRTBundledPatchService {
         case .avatar: expectedPrefix = "assetindexer."
         case .hologram: expectedPrefix = "shaders."
         case .sky: expectedPrefix = "optionalmap_pony."
+        case .fps: throw DRTOfflinePreparationError.unexpectedFilename("com.dts.freefireth.plist")
         }
 
         let name = source.lastPathComponent
@@ -861,89 +868,64 @@ extension DRTBundledPatchService {
 // MARK: - Configuración local de Holograma + AIM para Atajos de iOS
 // GUARDAR solo persiste preferencias. No aplica parches.
 struct DRTSavedPatchProfile: Codable {
-    // 3105 usa su propio registro. El anterior solo se lee para recuperar
-    // selecciones existentes al actualizar, nunca para sobrescribir una nueva.
     private static let legacyStorageKey = "vm.saved-combination.v1"
     private static let storageKey = "greeg.3105.saved-combination.v2"
     private static let filename = "greeg-3105-current-combination.json"
-
-    let hologramID: String
-    let aimID: String
+    let hologramID: String?
+    let aimID: String?
+    let fps144: Bool?
     let savedAt: Date
-
-    var hologramSlot: DRTBundledPatchSlot? {
-        DRTBundledPatchSlot(rawValue: hologramID)
-    }
-
-    var aimSlot: DRTBundledPatchSlot? {
-        DRTBundledPatchSlot(rawValue: aimID)
-    }
-
-    private static let validHolograms: Set<DRTBundledPatchSlot> = [
-        .greggPersonalizado, .cuadros, .neblusa, .morty, .bichoVerde, .pablo
-    ]
-    private static let validAims: Set<DRTBundledPatchSlot> = [
-        .head, .neck, .neckAntenna, .chest, .chestAntenna,
-        .drag, .dragAntenna, .magic
-    ]
-
+    var hologramSlot: DRTBundledPatchSlot? { hologramID.flatMap(DRTBundledPatchSlot.init(rawValue:)) }
+    var aimSlot: DRTBundledPatchSlot? { aimID.flatMap(DRTBundledPatchSlot.init(rawValue:)) }
+    var fps144Enabled: Bool { fps144 ?? UserDefaults.standard.bool(forKey: "greeg.3105.selection.fps144") }
+    private static let validHolograms: Set<DRTBundledPatchSlot> = [.greggPersonalizado, .cuadros, .neblusa, .morty, .bichoVerde, .pablo]
+    private static let validAims: Set<DRTBundledPatchSlot> = [.head, .neck, .neckAntenna, .chest, .chestAntenna, .drag, .dragAntenna, .magic]
     private var valid: Bool {
-        guard let h = hologramSlot, let a = aimSlot else { return false }
-        return Self.validHolograms.contains(h) && Self.validAims.contains(a)
+        switch (hologramSlot, aimSlot) {
+        case let (h?, a?): return Self.validHolograms.contains(h) && Self.validAims.contains(a)
+        case (nil, nil): return fps144Enabled
+        default: return false
+        }
     }
-
     private static func profileURL() -> URL? {
-        guard let root = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask
-        ).first else { return nil }
+        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         return root.appendingPathComponent(filename, isDirectory: false)
     }
-
-    /// Siempre lee la selección actual desde disco. No utiliza un perfil
-    /// capturado al crear el atajo ni una copia de la sesión de SwiftUI.
     static func load() -> DRTSavedPatchProfile? {
         if let url = profileURL(), FileManager.default.fileExists(atPath: url.path) {
-            // Si el registro nuevo está corrupto, fallar de forma explícita:
-            // volver al registro legado reactivaría una selección antigua.
-            guard let data = try? Data(contentsOf: url),
-                  let item = try? JSONDecoder().decode(Self.self, from: data),
-                  item.valid else { return nil }
+            guard let data = try? Data(contentsOf: url), let item = try? JSONDecoder().decode(Self.self, from: data), item.valid else { return nil }
             return item
         }
-        for key in [storageKey, legacyStorageKey] {
-            if let data = UserDefaults.standard.data(forKey: key),
-               let item = try? JSONDecoder().decode(Self.self, from: data),
-               item.valid { return item }
+        for key in [storageKey, legacyStorageKey] { 
+            if let data = UserDefaults.standard.data(forKey: key), let item = try? JSONDecoder().decode(Self.self, from: data), item.valid { return item }
         }
         return nil
     }
-
     @discardableResult
-    static func save(hologram: DRTBundledPatchSlot,
-                     aim: DRTBundledPatchSlot) -> Bool {
-        guard validHolograms.contains(hologram),
-              validAims.contains(aim),
-              let url = profileURL() else { return false }
-        let item = Self(hologramID: hologram.rawValue,
-                        aimID: aim.rawValue, savedAt: Date())
+    static func save(hologram: DRTBundledPatchSlot?, aim: DRTBundledPatchSlot?, fps144: Bool) -> Bool {
+        guard (hologram == nil) == (aim == nil) else { return false }
+        if let hologram, !validHolograms.contains(hologram) { return false }
+        if let aim, !validAims.contains(aim) { return false }
+        guard let url = profileURL() else { return false }
+        if hologram == nil && !fps144 {
+            do {
+                if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+                UserDefaults.standard.removeObject(forKey: storageKey)
+                UserDefaults.standard.removeObject(forKey: legacyStorageKey)
+                return load() == nil
+            } catch { return false }
+        }
+        let item = Self(hologramID: hologram?.rawValue, aimID: aim?.rawValue, fps144: fps144, savedAt: Date())
         guard let data = try? JSONEncoder().encode(item) else { return false }
         do {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            // Escritura atómica: el atajo ve la selección anterior completa
-            // o la nueva completa, nunca media combinación.
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
-            guard let reloaded = load(),
-                  reloaded.hologramID == item.hologramID,
-                  reloaded.aimID == item.aimID,
-                  reloaded.savedAt == item.savedAt else { return false }
+            guard let raw = try? Data(contentsOf: url), let reloaded = try? JSONDecoder().decode(Self.self, from: raw),
+                  reloaded.valid, reloaded.hologramID == item.hologramID, reloaded.aimID == item.aimID,
+                  reloaded.fps144 == item.fps144, reloaded.savedAt == item.savedAt else { return false }
             UserDefaults.standard.set(data, forKey: storageKey)
             return true
-        } catch {
-            return false
-        }
+        } catch { return false }
     }
 }
 
@@ -973,12 +955,13 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard DRTShortcutLicenseGuard.canActivate() else {
             throw DRTSavedPatchShortcutError.notAuthorized
         }
-        guard let selection = DRTSavedPatchProfile.load(),
-              let hologram = selection.hologramSlot,
-              let aim = selection.aimSlot else {
-            throw DRTSavedPatchShortcutError.noSelection
-        }
-        try DRTCombinedPatchCoordinator.apply([hologram, aim])
+        guard let selection = DRTSavedPatchProfile.load() else { throw DRTSavedPatchShortcutError.noSelection }
+        var slots: [DRTBundledPatchSlot] = []
+        if let hologram = selection.hologramSlot { slots.append(hologram) }
+        if let aim = selection.aimSlot { slots.append(aim) }
+        if selection.fps144Enabled { slots.append(.fps144) }
+        guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
+        try DRTCombinedPatchCoordinator.apply(slots)
     }
 
     func deactivate() throws -> Int {
@@ -987,7 +970,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         // sustituyó la selección para la próxima activación del atajo.
         // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
         var restored = 0
-        for group in [DRTBundledPatchGroup.hologram, .avatar] {
+        for group in [DRTBundledPatchGroup.hologram, .avatar, .fps] {
             guard let active = DRTBundledPatchService.activeSlot(in: group) else {
                 continue
             }
@@ -1008,7 +991,7 @@ private actor DRTSavedPatchShortcutCoordinator {
 struct DRTActivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
     static var description = IntentDescription(
-        "Ejecuta el holograma y el AIM guardados, cuando la app tenga acceso.")
+        "Ejecuta el holograma, el AIM y 144 FPS guardados, cuando la app tenga acceso.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
@@ -1158,11 +1141,11 @@ private enum DRTCombinedSelectionError: LocalizedError {
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         try DRTBundledPatchService.ensureRemoteCatalog()
-        guard slots.count == 2,
-              slots[0].group == .hologram,
-              slots[1].group == .avatar else {
-            throw DRTCombinedSelectionError.incomplete
-        }
+        let rank: [DRTBundledPatchGroup: Int] = [.hologram: 0, .avatar: 1, .fps: 2]
+        guard !slots.isEmpty, slots.count <= 3,
+              Set(slots.map(\.group)).count == slots.count,
+              slots == slots.sorted(by: { rank[$0.group, default: 99] < rank[$1.group, default: 99] })
+        else { throw DRTCombinedSelectionError.incomplete }
 
         // Comprobar recursos y destinos de los tres grupos ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
@@ -1174,6 +1157,7 @@ private enum DRTCombinedPatchCoordinator {
             case .hologram: label = "Holograma"
             case .avatar: label = "AIM"
             case .sky: label = "Cielos Mod"
+            case .fps: label = "144 FPS"
             }
             if !slot.hasBundledAsset {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
@@ -1223,8 +1207,14 @@ private enum DRTCombinedPatchCoordinator {
                         _ = try DRTBundledPatchService.toggle(current)
                     }
                 } catch {
-                    failedRestorations.append(selected.group == .avatar
-                        ? "AIM" : (selected.group == .hologram ? "Holograma" : "Cielos Mod"))
+                    let name: String
+                    switch selected.group {
+                    case .avatar: name = "AIM"
+                    case .hologram: name = "Holograma"
+                    case .sky: name = "Cielos Mod"
+                    case .fps: name = "144 FPS"
+                    }
+                    failedRestorations.append(name)
                 }
             }
             if !failedRestorations.isEmpty {
@@ -1281,7 +1271,9 @@ struct DRTSelectionWorkflow: View {
 
     private var savedSummary: String? {
         if let saved = DRTSavedPatchProfile.load() {
-            return "\(saved.hologramID) + \(saved.aimID)" + (saved144FPS ? " · 144 FPS" : "")
+            var parts = [saved.hologramID, saved.aimID].compactMap { $0 }
+            if saved.fps144Enabled { parts.append("144 FPS") }
+            return parts.joined(separator: " + ")
         }
         return saved144FPS ? "144 FPS" : nil
     }
@@ -1321,7 +1313,7 @@ struct DRTSelectionWorkflow: View {
                 }
             }
 
-            section("144 FPS", subtitle: "SOLO SE GUARDA EN ESTA APP", icon: "speedometer") {
+            section("144 FPS", subtitle: "SE APLICA Y RESTAURA CON LOS ATAJOS", icon: "speedometer") {
                 optionButton("144 FPS", icon: "speedometer", selected: prefers144FPS,
                              unselectedText: "SIN SELECCIONAR", identifier: "drt.option.fps144") {
                     prefers144FPS.toggle()
@@ -1384,23 +1376,23 @@ struct DRTSelectionWorkflow: View {
             Text(feedback ?? "")
         }
         .onAppear {
-            prefers144FPS = saved144FPS
-            success = saved144FPS
-            guard let saved = DRTSavedPatchProfile.load(),
-                  let h = saved.hologramSlot, let a = saved.aimSlot
-            else { return }
-            hologram = h
-            switch a {
-            case .neckAntenna:
-                aim = .neck; withAntenna = true
-            case .chestAntenna:
-                aim = .chest; withAntenna = true
-            case .dragAntenna:
-                aim = .drag; withAntenna = true
-            default:
-                aim = a; withAntenna = false
+            if let saved = DRTSavedPatchProfile.load() {
+                prefers144FPS = saved.fps144 ?? saved144FPS
+                saved144FPS = prefers144FPS
+                if let h = saved.hologramSlot { hologram = h }
+                if let a = saved.aimSlot {
+                    switch a {
+                    case .neckAntenna: aim = .neck; withAntenna = true
+                    case .chestAntenna: aim = .chest; withAntenna = true
+                    case .dragAntenna: aim = .drag; withAntenna = true
+                    default: aim = a; withAntenna = false
+                    }
+                }
+                success = true
+            } else {
+                prefers144FPS = saved144FPS
+                success = saved144FPS
             }
-            success = true
         }
     }
 
@@ -1556,6 +1548,7 @@ struct DRTSelectionWorkflow: View {
         case .hologram: return slot == .celeste ? DRTPatchUX.cyan : DRTPatchUX.violet
         case .avatar: return Color(red: 1, green: 0.78, blue: 0.26)
         case .sky: return DRTPatchUX.cyan
+        case .fps: return DRTPatchUX.gold
         }
     }
 
@@ -1582,16 +1575,13 @@ struct DRTSelectionWorkflow: View {
 
     private func saveSelection() {
         guard ready else { return }
-        if let hologram, let aim = chosenAim {
-            guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
-                feedback = "No se pudo guardar la combinación en este iPhone."
-                return
-            }
-            feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue)" +
-                (prefers144FPS ? " · 144 FPS." : ".")
-        } else {
-            feedback = "Preferencia de 144 FPS guardada en este iPhone."
+        guard DRTSavedPatchProfile.save(hologram: hologram, aim: chosenAim, fps144: prefers144FPS) else {
+            feedback = "No se pudo guardar la combinación en este iPhone."
+            return
         }
+        var parts = [hologram?.rawValue, chosenAim?.rawValue].compactMap { $0 }
+        if prefers144FPS { parts.append("144 FPS") }
+        feedback = parts.isEmpty ? "Se eliminó la selección guardada." : "Guardado: " + parts.joined(separator: " + ") + "."
         saved144FPS = prefers144FPS
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
