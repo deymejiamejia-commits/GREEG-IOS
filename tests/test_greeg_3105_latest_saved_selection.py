@@ -48,6 +48,15 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt)", restore)
         self.assertIn("guard activeSlot(in: entry.group) == nil", restore)
 
+    def test_active_slot_ignores_prepared_and_restored_journals(self):
+        active = SOURCE.split("static func activeSlot(in", 1)[1].split(
+            "static func confirmedActiveSlot(in", 1
+        )[0]
+        self.assertIn("confirmedReceipt(for: slot)", active)
+        self.assertIn("DevicePatchService.inspectRestore(receipt: receipt)", active)
+        self.assertIn("inspection.changedTargets.isEmpty", active)
+        self.assertNotIn("latestReceipt(for: slot) != nil", active)
+
     def test_activation_is_idempotent_and_never_replaces_an_active_group(self):
         toggle = SOURCE.split("static func toggle(", 1)[1].split(
             "static func restoreActive(", 1
