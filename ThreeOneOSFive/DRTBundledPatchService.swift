@@ -456,8 +456,8 @@ enum DRTBundledPatchService {
         return nil
     }
 
-    /// Devuelve true si quedó aplicado; false si se restauró el original.
-    /// La restauración usa la copia de seguridad del motor original 3105.
+    /// Devuelve true si aplicó el parche; false si ya estaba aplicado o ya estaba restaurado.
+    /// ACTIVAR es idempotente; la restauración explícita se realiza con APAGAR.
     static func toggle(
         _ slot: DRTBundledPatchSlot,
         preloadedPackage: DecodedPatchPackage? = nil
