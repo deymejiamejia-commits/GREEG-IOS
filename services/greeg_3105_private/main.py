@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private
+from services.greeg_3105_private.bridge import download_private, upload_private
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -298,3 +298,54 @@ async def get_package(
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+
+@app.on_event("startup")
+async def publish_fps144_catalog_entry() -> None:
+    """Publish FPS144 metadata only after the private object passes integrity checks."""
+    package_id = os.environ.get("VM_FPS144_PACKAGE_ID", "").strip()
+    expected_sha256 = os.environ.get("VM_FPS144_SHA256", "").strip().lower()
+    if not package_id and not expected_sha256:
+        return
+    if (re.fullmatch(r"[0-9a-fA-F-]{36}", package_id) is None
+            or re.fullmatch(r"[a-f0-9]{64}", expected_sha256) is None):
+        raise RuntimeError("FPS144 catalog metadata is not configured correctly.")
+
+    package = await asyncio.to_thread(download_private, "3105", "fps144")
+    if (len(package) != 166889
+            or not package.startswith(b"3105PATCH\\x00")
+            or hashlib.sha256(package).hexdigest() != expected_sha256):
+        raise RuntimeError("FPS144 private package failed integrity verification.")
+
+    current_catalog = await asyncio.to_thread(
+        download_private, "3105", "catalog_metadata_v2"
+    )
+    _validate_private_metadata(current_catalog)
+    catalog = json.loads(current_catalog)
+    catalog["slots"]["fps144"] = {
+        "packageID": package_id,
+        "sha256": expected_sha256,
+    }
+    updated_catalog = json.dumps(
+        catalog, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    catalog_sha256 = hashlib.sha256(updated_catalog).hexdigest()
+
+    if updated_catalog != current_catalog:
+        await asyncio.to_thread(
+            upload_private, "3105", "catalog_metadata_v2",
+            updated_catalog, "catalog_metadata_v2", catalog_sha256
+        )
+
+    verified_catalog = await asyncio.to_thread(
+        download_private, "3105", "catalog_metadata_v2"
+    )
+    _validate_private_metadata(verified_catalog)
+    if verified_catalog != updated_catalog:
+        raise RuntimeError("FPS144 catalog update was not confirmed.")
+
+    verified_package = await asyncio.to_thread(download_private, "3105", "fps144")
+    if hashlib.sha256(verified_package).hexdigest() != expected_sha256:
+        raise RuntimeError("FPS144 package verification failed after catalog publication.")
+    print("FPS144 private package and catalog entry verified for 3105.")
