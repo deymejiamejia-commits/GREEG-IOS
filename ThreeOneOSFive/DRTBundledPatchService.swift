@@ -61,9 +61,23 @@ private enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
+            // Debe coincidir con CATALOG_REQUIRED_SLOTS y
+            // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
+            // El catálogo canónico incluye los alias de Storage y fps144.
+            let requiredSlots: Set<String> = [
+                "head", "neck", "chest", "drag", "magic",
+                "neck_antena", "body_antena", "drag_antena", "pablo",
+                "morty", "bicho_verde", "neblusa", "cuadros",
+                "gregg_personalizado", "morado", "celeste", "mia",
+                "scarface", "cartas", "mencho", "tocino"
+            ]
+            let allowedSlots = requiredSlots.union(["fps144"])
             guard manifest.version == 2,
                   manifest.app_id == "3105",
-                  manifest.slots.count == 19 else { return false }
+                  requiredSlots.isSubset(of: Set(manifest.slots.keys)),
+                  Set(manifest.slots.keys).isSubset(of: allowedSlots) else {
+                return false
+            }
             for (_, item) in manifest.slots {
                 guard item.sha256.utf8.count == 64,
                       item.sha256.utf8.allSatisfy({
