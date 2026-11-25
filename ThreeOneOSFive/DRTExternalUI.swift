@@ -697,8 +697,7 @@ private final class DRTAudioAnnouncer: NSObject, ObservableObject, AVAudioPlayer
 
     func announce(_ phrase: String) {
         speaker.stopSpeaking(at: .immediate)
-        recordedPlayer?.stop()
-        recordedPlayer = nil
+        recordedPlayer?.stop()        recordedPlayer = nil
         // Permite oír el aviso incluso si el iPhone está en modo silencio.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default,
                                                          options: [.duckOthers])
@@ -1397,8 +1396,7 @@ private struct DRTExternalPanel: View {
 
                         if let patchDiagnostic {
                             VStack(alignment: .leading, spacing: 8) {
-                                Label("No se pudo completar la operación", systemImage: "exclamationmark.triangle.fill")
-                                    .font(.system(size: 13, weight: .bold))
+                                Label("No se pudo completar la operación", systemImage: "exclamationmark.triangle.fill")                                    .font(.system(size: 13, weight: .bold))
                                     .foregroundStyle(.orange)
                                 Text(patchDiagnostic)
                                     .font(.system(size: 12))
@@ -2097,8 +2095,7 @@ private struct DRTExternalPanel: View {
                     refreshPatchSelections()
                     patchBusy = false
                     activationBoltName = title
-                    activationBoltCount += 1
-                    announcer.announce("\(title) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
+                    activationBoltCount += 1                    announcer.announce("\(title) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
             } catch {
@@ -2137,6 +2134,7 @@ private struct DRTExternalPanel: View {
             case .missingFile: return "Falta un recurso protegido del parche en esta IPA."
             case .unexpectedContents: return "El archivo .3105 no coincide con el esperado."
             case .changedTarget: return "El archivo del juego cambió desde la última aplicación."
+            case .groupAlreadyActive(let name): return "Ya hay otra opción activa en este grupo (\\(name)). Primero usa APAGAR y después vuelve a activar."
             case .targetMissing: return "No se encontró el archivo real del juego en la ruta esperada. No se aplicó ningún cambio; revisa la versión y los permisos de acceso."
             }
         }
@@ -2797,8 +2795,7 @@ private struct DRTOfflineWorkshopView: View {
                                     .font(.caption.weight(.black))
                                     .foregroundStyle(violet)
                                 Text("Original conservado: \(prepared.originalURL.lastPathComponent)")
-                                    .font(.caption)
-                                    .foregroundStyle(.white)
+                                    .font(.caption)                                    .foregroundStyle(.white)
                                 Text("SHA-256 original: \(prepared.originalSHA256)")
                                     .font(.system(size: 10, design: .monospaced))
                                     .textSelection(.enabled)
