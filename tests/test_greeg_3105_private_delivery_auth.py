@@ -17,7 +17,7 @@ class DeniedValidator:
 
     async def post(self, url, json, headers=None):
         assert headers is not None
-        assert headers.get("Authorization") == "Bearer test-validator-token"
+        assert headers.get("Authorization") == "Bearer test-validator-token-3105-ci-secret"
         request = httpx.Request("POST", url)
         return httpx.Response(
             200,
@@ -30,7 +30,7 @@ class DeniedValidator:
 class RestrictedValidator(DeniedValidator):
     async def post(self, url, json, headers=None):
         assert headers is not None
-        assert headers.get("Authorization") == "Bearer test-validator-token"
+        assert headers.get("Authorization") == "Bearer test-validator-token-3105-ci-secret"
         request = httpx.Request("POST", url)
         return httpx.Response(
             200,
@@ -46,7 +46,7 @@ class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
 
         env = {
             "GREEG_3105_LICENSE_VALIDATE_URL": "https://validator.example/api/validate",
-            "GREEG_3105_LICENSE_VALIDATOR_TOKEN": "test-validator-token",
+            "GREEG_3105_LICENSE_VALIDATOR_TOKEN": "test-validator-token-3105-ci-secret",
             "VM_PRIVATE_STORAGE_BACKEND": "bridge",
             "VM_SECURITY_LOCKDOWN": "0",
             "VM_SECURITY_AUDIT_ENABLED": "0",
@@ -79,7 +79,7 @@ class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(client.aclose)
         env = {
             "GREEG_3105_LICENSE_VALIDATE_URL": "https://validator.example/api/validate",
-            "GREEG_3105_LICENSE_VALIDATOR_TOKEN": "test-validator-token",
+            "GREEG_3105_LICENSE_VALIDATOR_TOKEN": "test-validator-token-3105-ci-secret",
             "VM_SECURITY_LOCKDOWN": "0",
             "VM_SECURITY_AUDIT_ENABLED": "0",
             "VM_DISTRIBUTED_QUOTA_ENABLED": "0",
@@ -121,7 +121,7 @@ class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(client.aclose)
         env = {
             "GREEG_3105_LICENSE_VALIDATE_URL": "https://validator.example/api/validate",
-            "GREEG_3105_LICENSE_VALIDATOR_TOKEN": "test-validator-token",
+            "GREEG_3105_LICENSE_VALIDATOR_TOKEN": "test-validator-token-3105-ci-secret",
             "VM_PRIVATE_STORAGE_BACKEND": "bridge",
             "VM_SECURITY_LOCKDOWN": "0",
             "VM_SECURITY_AUDIT_ENABLED": "0",
