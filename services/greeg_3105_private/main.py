@@ -29,7 +29,7 @@ SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag", "magic",
     "neck_antena", "body_antena", "drag_antena",
     "pablo", "morty", "bicho_verde", "neblusa", "cuadros",
-    "gregg_personalizado"
+    "gregg_personalizado", "fps144"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas", "mencho", "tocino"})
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
@@ -197,7 +197,8 @@ def _validate_private_metadata(raw: bytes) -> bytes:
                 or payload.get("version") != 2):
             raise ValueError("Unexpected metadata format.")
         slots = payload.get("slots")
-        if not isinstance(slots, dict) or set(slots) != SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS:
+        expected_slots = SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS
+        if not isinstance(slots, dict) or set(slots) not in (expected_slots, expected_slots - {"fps144"}):
             raise ValueError("Incomplete private catalog.")
         for key, entry in slots.items():
             if not isinstance(entry, dict):
