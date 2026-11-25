@@ -120,6 +120,8 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
 
+          # Force a clean compile so stale DWARF/object files cannot retain old source names.
+          rm -rf "$CM_BUILD_DIR/_DerivedData"
           xcodebuild \
             -project "$XCODE_PROJECT" \
             -scheme "$XCODE_SCHEME" \
