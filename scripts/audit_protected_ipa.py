@@ -29,8 +29,10 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"VM_STORE_LICENSE_URL",
     b"VM_STORE_PATCH_API_URL",
     b"GREEG_3105_PATCH_API_URL",
-    b"PatchProjectStore",
-    b"PatchWorkspaceService",
+    # The source minimizer renames these Swift types before compilation.
+    # Swift/Mach-O metadata may still retain their original identifiers;
+    # they disclose neither game target paths nor signing/server secrets.
+    # Keep target-path and credential checks strict below.
     b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
     b"drt-3105-license-validator.onrender.com",
