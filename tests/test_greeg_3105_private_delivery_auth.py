@@ -38,6 +38,27 @@ class RestrictedValidator(DeniedValidator):
             request=request,
         )
 
+
+class WakingValidator:
+    """Simulate a Render Free service returning 503 while it starts."""
+    def __init__(self):
+        self.calls = 0
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
+
+    async def post(self, url, json, headers=None):
+        self.calls += 1
+        assert headers is not None
+        assert headers.get("Authorization") == "Bearer test-validator-token-3105-ci-secret"
+        request = httpx.Request("POST", url)
+        if self.calls < 3:
+            return httpx.Response(503, json={"error": "waking"}, request=request)
+        return httpx.Response(200, json={"valid": True, "state": "active"}, request=request)
+
 class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_license_gets_no_catalog_or_package_bytes(self):
         transport = httpx.ASGITransport(app=main.app)
@@ -95,6 +116,33 @@ class PrivateDeliveryAuthorizationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.json()["state"], "active")
         self.assertNotIn(b'"slots"', response.content)
         self.assertEqual(private_download.call_count, 0)
+
+    async def test_validator_retries_transient_cold_start_503(self):
+        transport = httpx.ASGITransport(app=main.app)
+        client = httpx.AsyncClient(transport=transport, base_url="http://testserver")
+        self.addAsyncCleanup(client.aclose)
+        validator = WakingValidator()
+
+        async def no_sleep(_seconds):
+            return None
+
+        env = {
+            "GREEG_3105_LICENSE_VALIDATE_URL": "https://validator.example/api/validate",
+            "GREEG_3105_LICENSE_VALIDATOR_TOKEN": "test-validator-token-3105-ci-secret",
+            "VM_SECURITY_LOCKDOWN": "0",
+            "VM_SECURITY_AUDIT_ENABLED": "0",
+            "VM_DISTRIBUTED_QUOTA_ENABLED": "0",
+        }
+        with patch.dict(os.environ, env):
+            with patch.object(main.httpx, "AsyncClient", return_value=validator):
+                with patch.object(main.asyncio, "sleep", side_effect=no_sleep):
+                    response = await client.post("/api/v1/validate", json={
+                        "key": "valid-test-key", "device_id": "test-device", "app_id": "3105",
+                    })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["valid"])
+        self.assertEqual(validator.calls, 3)
 
     async def test_missing_validator_secret_fails_closed(self):
         transport = httpx.ASGITransport(app=main.app)
