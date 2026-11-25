@@ -113,7 +113,10 @@ workflows:
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
+          mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
 
+          # Guardar el log completo aunque xcodebuild falle, para diagnosticar
+          # errores reales de Swift/Xcode desde los artefactos de Codemagic.
           xcodebuild \
             -project "$XCODE_PROJECT" \
             -scheme "$XCODE_SCHEME" \
@@ -121,8 +124,9 @@ workflows:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$CM_BUILD_DIR/_DerivedData" \
+            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee "$CM_BUILD_DIR/build/ios/ipa/xcodebuild-release.log"
 
       - name: "4 - Empaquetar Payload en IPA"
         script: |
@@ -215,3 +219,7 @@ workflows:
     artifacts:
       - build/ios/ipa/*.ipa
       - build/ios/ipa/security-release-manifest.json
+      - build/ios/ipa/greeg-3105-assets-audit.json
+      - build/ios/ipa/*.log
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
