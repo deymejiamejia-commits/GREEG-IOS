@@ -91,7 +91,7 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         (self.app / "appbin").write_bytes(b"prefix " + marker + b" suffix")
         violations = scan(self.app)
         self.assertEqual(len(violations), 1)
-        self.assertIn("PatchProjectStore", violations[0])
+        self.assertIn("VM_STORE_PATCH_API_URL", violations[0])
 
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
