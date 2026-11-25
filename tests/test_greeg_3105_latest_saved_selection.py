@@ -21,7 +21,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn('reloaded.savedAt == item.savedAt', profile)
 
     def test_activate_reads_saved_selection_when_run_not_when_created(self):
-        actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
+        actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("struct DRTActivateSavedCombinationIntent", 1)[0]
         activate = actor.split("func activate() throws {", 1)[1].split("func deactivate() throws -> Int", 1)[0]
         self.assertIn('guard let selection = DRTSavedPatchProfile.load()', activate)
         self.assertIn('var slots: [DRTBundledPatchSlot] = []', activate)
@@ -32,7 +32,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn('DRTCombinedPatchCoordinator.apply(slots)', activate)
 
     def test_apagar_restores_actual_active_hologram_and_aim(self):
-        actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
+        actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("struct DRTActivateSavedCombinationIntent", 1)[0]
         deactivate = actor.split("func deactivate() throws -> Int {", 1)[1].split("\n    }\n}", 1)[0]
         self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .fps]", deactivate)
         self.assertIn("let active = DRTBundledPatchService.activeSlot(in: group)", deactivate)
