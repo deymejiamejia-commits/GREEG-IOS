@@ -63,7 +63,7 @@ private enum DRTPrivatePatchMetadata {
         private func isValid(_ manifest: Catalog) -> Bool {
             guard manifest.version == 2,
                   manifest.app_id == "3105",
-                  manifest.slots.count == 22 else { return false }
+                  (manifest.slots.count == 21 || manifest.slots.count == 22) else { return false }
             for (_, item) in manifest.slots {
                 guard item.sha256.utf8.count == 64,
                       item.sha256.utf8.allSatisfy({
@@ -319,7 +319,12 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     // sin datos reales nunca se anuncia como disponible.
     var hasBundledAsset: Bool {
         // El servidor es la autoridad de disponibilidad en modo protegido.
-        if GREEGProtectedPatchDelivery.isEnabled { return true }
+        if GREEGProtectedPatchDelivery.isEnabled {
+            if self == .fps144 {
+                return DRTPrivatePatchMetadata.entry(for: rawValue) != nil
+            }
+            return true
+        }
         switch self {
         case .neblusa, .cuadros, .tocino:
             return (1...7).allSatisfy { index in
@@ -1315,7 +1320,12 @@ struct DRTSelectionWorkflow: View {
 
             section("144 FPS", subtitle: "SE APLICA Y RESTAURA CON LOS ATAJOS", icon: "speedometer") {
                 optionButton("144 FPS", icon: "speedometer", selected: prefers144FPS,
-                             unselectedText: "SIN SELECCIONAR", identifier: "drt.option.fps144") {
+                             unselectedText: DRTBundledPatchSlot.fps144.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE",
+                             identifier: "drt.option.fps144") {
+                    guard DRTBundledPatchSlot.fps144.hasBundledAsset else {
+                        feedback = "El paquete privado de 144 FPS aún no está publicado."
+                        return
+                    }
                     prefers144FPS.toggle()
                     success = false
                 }
