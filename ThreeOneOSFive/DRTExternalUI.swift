@@ -2887,6 +2887,7 @@ private struct DRTOfflineWorkshopView: View {
         case .avatar: return "assetindexer.*"
         case .hologram: return "shaders.*"
         case .sky: return "optionalmap_pony.*"
+        case .fps: return "FPS144 se gestiona mediante el paquete privado"
         }
     }
 
