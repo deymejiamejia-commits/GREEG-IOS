@@ -459,8 +459,10 @@ enum DRTBundledPatchService {
         _ slot: DRTBundledPatchSlot,
         preloadedPackage: DecodedPatchPackage? = nil
     ) throws -> Bool {
-        try ensureRemoteCatalog()
         let alreadyActive = activeSlot(in: slot.group) == slot
+        if !alreadyActive {
+            try ensureRemoteCatalog()
+        }
         // Para restaurar, usar solo el recibo original; no volver a descargar
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
         let remotePackage: DecodedPatchPackage?
@@ -520,7 +522,6 @@ enum DRTBundledPatchService {
     /// Usa los respaldos originales; no necesita que el paquete modificado
     /// continúe disponible en Assets ni fuerza restauraciones incompatibles.
     static func deactivateAll() throws -> Int {
-        try ensureRemoteCatalog()
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
@@ -970,7 +971,6 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        try DRTBundledPatchService.ensureRemoteCatalog()
         // Restaurar los recibos realmente activos, incluso si GUARDAR ya
         // sustituyó la selección para la próxima activación del atajo.
         // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
