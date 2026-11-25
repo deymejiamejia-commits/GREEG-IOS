@@ -418,7 +418,11 @@ enum DRTBundledPatchService {
 
     static func activeSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
         DRTBundledPatchSlot.allCases.first { slot in
-            slot.group == group && latestReceipt(for: slot) != nil
+            guard slot.group == group,
+                  let receipt = confirmedReceipt(for: slot),
+                  let inspection = try? DevicePatchService.inspectRestore(receipt: receipt)
+            else { return false }
+            return inspection.changedTargets.isEmpty
         }
     }
 
