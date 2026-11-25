@@ -87,7 +87,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("if !alreadyActive {\n            try ensureRemoteCatalog()", toggle)
 
         deactivate_all = SOURCE.split("static func deactivateAll() throws -> Int {", 1)[1].split(
-            "\n    static func", 1
+            "\n    fileprivate static func", 1
         )[0]
         self.assertNotIn("ensureRemoteCatalog()", deactivate_all)
         shortcut_deactivate = SOURCE.split("func deactivate() throws -> Int {", 1)[1].split(
