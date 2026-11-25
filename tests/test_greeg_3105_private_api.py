@@ -71,7 +71,7 @@ class Private3105APITests(unittest.TestCase):
         self.assertEqual(self.fetch("head").status_code, 403)
 
     def test_fps144_is_a_separately_authorized_private_slot(self) -> None:
-        payload = b"3105PATCH\\x00fps144"
+        payload = b"3105PATCH\x00fps144"
         (self.root / "fps144.3105").write_bytes(payload)
         self.manifest.write_text(json.dumps({"slots": {
             "fps144": {"file": "fps144.3105", "sha256": hashlib.sha256(payload).hexdigest()}
