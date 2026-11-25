@@ -109,6 +109,11 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
+          test -f ThreeOneOSFive/helpers/VXStoreA.swift
+          test -f ThreeOneOSFive/helpers/VXStoreB.swift
+          test ! -e ThreeOneOSFive/helpers/PatchProjectStore.swift
+          test ! -e ThreeOneOSFive/helpers/PatchWorkspaceService.swift
+          ! grep -R -F -e 'PatchProjectStore.swift' -e 'PatchWorkspaceService.swift' ThreeOneOSFive.xcodeproj
 
       - name: "3 - Compilar IPA sin firma"
         script: |
