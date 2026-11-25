@@ -116,23 +116,28 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
 
     # Validate and update Xcode file references before touching source files.
     project_file = root / (BASE[app] + ".xcodeproj") / "project.pbxproj"
-    project_text = project_file.read_text(encoding="utf-8")
     rename_targets = []
-    for old_name, new_name in SOURCE_FILE_RENAMES.items():
-        matches = list(directory.rglob(old_name))
-        if len(matches) != 1:
-            raise ValueError("Expected exactly one source file to rename: " + old_name)
-        if old_name not in project_text:
-            raise ValueError("Xcode project reference missing: " + old_name)
-        project_text = project_text.replace(old_name, new_name)
-        rename_targets.append((matches[0], matches[0].with_name(new_name)))
+    project_text = None
+    # Unit-test fixtures and non-Xcode source audits may not include an .xcodeproj.
+    # In a real Xcode checkout, require and update every expected reference.
+    if project_file.exists():
+        project_text = project_file.read_text(encoding="utf-8")
+        for old_name, new_name in SOURCE_FILE_RENAMES.items():
+            matches = list(directory.rglob(old_name))
+            if len(matches) != 1:
+                raise ValueError("Expected exactly one source file to rename: " + old_name)
+            if old_name not in project_text:
+                raise ValueError("Xcode project reference missing: " + old_name)
+            project_text = project_text.replace(old_name, new_name)
+            rename_targets.append((matches[0], matches[0].with_name(new_name)))
 
     # All checks succeed before replacing files. This only mutates disposable CI.
     for file, revised in changed.items():
         file.write_text(revised, encoding="utf-8")
     for old_path, new_path in rename_targets:
         old_path.rename(new_path)
-    project_file.write_text(project_text, encoding="utf-8")
+    if project_text is not None:
+        project_file.write_text(project_text, encoding="utf-8")
     info_path.write_bytes(encoded_plist)
     print(f"Release surface minimized for {app}: {len(changed)} Swift sources; "
           f"{len(rename_targets)} source filenames anonymized.")
