@@ -191,7 +191,7 @@ private enum GREEGProtectedPatchDelivery {
         guard !deviceID.isEmpty else { throw DeliveryError.missingDeviceID }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.timeoutInterval = 100
+        request.timeoutInterval = 112
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
@@ -209,7 +209,7 @@ private enum GREEGProtectedPatchDelivery {
             semaphore.signal()
         }
         task.resume()
-        guard semaphore.wait(timeout: .now() + 110) == .success else {
+        guard semaphore.wait(timeout: .now() + 120) == .success else {
             task.cancel()
             session.invalidateAndCancel()
             throw DeliveryError.requestTimedOut
