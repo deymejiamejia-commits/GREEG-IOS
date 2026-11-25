@@ -18,8 +18,8 @@ class Private3105APITests(unittest.TestCase):
         self.root = Path(self.folder.name)
         self.raw = b"3105PATCH\x00test"
         (self.root / "head.3105").write_bytes(self.raw)
-        manifest = self.root / "manifest.json"
-        manifest.write_text(json.dumps({"slots": {
+        self.manifest = self.root / "manifest.json"
+        self.manifest.write_text(json.dumps({"slots": {
             "head": {"file": "head.3105", "sha256": hashlib.sha256(self.raw).hexdigest()}
         }}))
         self.previous = {k: os.environ.get(k) for k in (
