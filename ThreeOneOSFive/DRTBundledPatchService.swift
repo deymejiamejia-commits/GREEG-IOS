@@ -1175,7 +1175,16 @@ private enum DRTCombinedPatchCoordinator {
               slots == slots.sorted(by: { rank[$0.group, default: 99] < rank[$1.group, default: 99] })
         else { throw DRTCombinedSelectionError.incomplete }
 
-        // Comprobar recursos y destinos de los tres grupos ANTES de escribir.
+        // ACTIVAR no sustituye ni apaga una opción distinta del mismo grupo.
+        // Repetir la misma selección es idempotente y conserva el recibo activo.
+        for slot in slots {
+            if let active = DRTBundledPatchService.activeSlot(in: slot.group),
+               active != slot {
+                throw DRTBundledPatchError.groupAlreadyActive(active.rawValue)
+            }
+        }
+
+        // Comprobar recursos y destinos de los grupos que aún no están activos.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
         var issues: [String] = []
         var prepared: [DRTBundledPatchSlot: DecodedPatchPackage] = [:]
@@ -1191,6 +1200,9 @@ private enum DRTCombinedPatchCoordinator {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
             }
             do {
+                if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
+                    continue
+                }
                 if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
                     prepared[slot] = verified
                 }
@@ -1212,6 +1224,11 @@ private enum DRTCombinedPatchCoordinator {
         do {
             for slot in slots {
                 if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
+                    continue
+                }
+                if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
+                    guard DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot
+                    else { throw DRTCombinedSelectionError.unexpectedState }
                     continue
                 }
                 let enabled = try DRTBundledPatchService.toggle(
