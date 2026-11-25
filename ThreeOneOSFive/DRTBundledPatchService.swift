@@ -478,7 +478,9 @@ enum DRTBundledPatchService {
         } else {
             remotePackage = nil
         }
-        try ensureInstalled(in: slot.group)
+        if !alreadyActive {
+            try ensureInstalled(in: slot.group)
+        }
         if !alreadyActive {
             if let remotePackage, let rule = remotePackage.project.rules.first {
                 try requireExistingGameTarget(for: slot.group,
@@ -1188,12 +1190,15 @@ private enum DRTCombinedSelectionError: LocalizedError {
 /// Aplica únicamente hologram y avatar. Cielos Mod fue retirado del menú.
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
-        try DRTBundledPatchService.ensureRemoteCatalog()
         let rank: [DRTBundledPatchGroup: Int] = [.hologram: 0, .avatar: 1, .fps: 2]
         guard !slots.isEmpty, slots.count <= 3,
               Set(slots.map(\.group)).count == slots.count,
               slots == slots.sorted(by: { rank[$0.group, default: 99] < rank[$1.group, default: 99] })
         else { throw DRTCombinedSelectionError.incomplete }
+
+        if slots.contains(where: { DRTBundledPatchService.activeSlot(in: $0.group) != $0 }) {
+            try DRTBundledPatchService.ensureRemoteCatalog()
+        }
 
         // ACTIVAR no sustituye ni apaga una opción distinta del mismo grupo.
         // Repetir la misma selección es idempotente y conserva el recibo activo.
@@ -1244,9 +1249,6 @@ private enum DRTCombinedPatchCoordinator {
         let baseline = slots.map { DRTBundledPatchService.activeSlot(in: $0.group) }
         do {
             for slot in slots {
-                if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
-                    continue
-                }
                 if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
                     guard DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot
                     else { throw DRTCombinedSelectionError.unexpectedState }
