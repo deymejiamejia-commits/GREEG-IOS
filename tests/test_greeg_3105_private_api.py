@@ -79,10 +79,14 @@ class Private3105APITests(unittest.TestCase):
 
     def test_authorized_catalog_loads_verified_private_v2(self) -> None:
         from unittest.mock import patch
-        from services.greeg_3105_private.main import SUPPORTED_SLOTS, LEGACY_RECEIPT_SLOTS
+        from services.greeg_3105_private.main import (
+            CATALOG_REQUIRED_SLOTS, CATALOG_OPTIONAL_SLOTS
+        )
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
-        names = SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS
-        assert len(names) == 19
+        # Mirror the canonical private-bridge catalog: 21 required entries
+        # plus the optional fps144 compatibility entry.
+        names = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
+        assert len(names) == 22
         document = {
             "version": 2, "app_id": "3105", "slots": {
                 slot: {
@@ -97,7 +101,7 @@ class Private3105APITests(unittest.TestCase):
                 "key":"TEST", "device_id":"test-device", "app_id":"3105"
             })
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(len(result.json()["slots"]), 19)
+        self.assertEqual(len(result.json()["slots"]), 22)
         self.assertIn("no-store", result.headers.get("cache-control", ""))
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
