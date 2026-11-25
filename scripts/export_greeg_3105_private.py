@@ -72,7 +72,8 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
             "sha256": entry["sha256"],
         }
     expected_slots = set(SLOTS) | set(LEGACY_RECEIPT_SLOTS)
-    if set(catalog["slots"]) != expected_slots:
+    allowed_catalog_slots = (expected_slots, expected_slots | {"fps144"})
+    if set(catalog["slots"]) not in allowed_catalog_slots:
         raise ValueError("Private catalog slots do not match the 3105 allowlist.")
     updated_catalog = json.dumps(
         catalog, sort_keys=True, separators=(",", ":")
@@ -90,13 +91,14 @@ def export(root: Path, output: Path, *, disposable_build: bool = False) -> dict:
     # Verify private Storage using transient memory only.
     # No .3105 packages or manifests are written to Render deployment disk.
     count = 0
-    for slot in SLOTS:
+    slots_to_verify = SLOTS + (("fps144",) if "fps144" in catalog["slots"] else ())
+    for slot in slots_to_verify:
         payload = download_private(APP_ID, slot)
         if not payload.startswith(b"3105PATCH\x00") or len(payload) > 32 * 1024 * 1024:
             raise ValueError("Invalid package delivered by private Storage.")
         count += 1
         del payload
-    if count != len(SLOTS):
+    if count != len(slots_to_verify):
         raise ValueError("Private package catalog incomplete.")
     # Fail a new Render deployment if signed global throttling is broken.
     # A random synthetic identity is never associated with any real key.
