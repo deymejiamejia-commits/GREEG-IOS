@@ -3,7 +3,7 @@ name: VM EXTERNAL · Compilar 3105
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/x-terminio-3105-vm-sync]
 
 permissions:
   contents: read
