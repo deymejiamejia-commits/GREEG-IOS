@@ -48,6 +48,30 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt)", restore)
         self.assertIn("guard activeSlot(in: entry.group) == nil", restore)
 
+    def test_activation_is_idempotent_and_never_replaces_an_active_group(self):
+        toggle = SOURCE.split("static func toggle(", 1)[1].split(
+            "static func restoreActive(", 1
+        )[0]
+        self.assertIn("if inspection.changedTargets.isEmpty", toggle)
+        self.assertIn("return false", toggle)
+        self.assertIn("groupAlreadyActive(previouslyActive.rawValue)", toggle)
+        self.assertNotIn("DevicePatchService.restore(receipt: receipt)", toggle)
+
+        combined = SOURCE.split("static func apply(_ slots: [DRTBundledPatchSlot])", 1)[1].split(
+            "struct DRTSelectionWorkflow", 1
+        )[0]
+        self.assertIn("active != slot", combined)
+        self.assertIn("confirmedActiveSlot(in: slot.group) == slot", combined)
+        self.assertIn("restoreActive(current)", combined)
+
+    def test_transaction_rollback_uses_verified_restore_not_toggle(self):
+        combined = SOURCE.split("static func apply(_ slots: [DRTBundledPatchSlot])", 1)[1].split(
+            "struct DRTSelectionWorkflow", 1
+        )[0]
+        self.assertIn("restoreActive(current)", combined)
+        self.assertNotIn("toggle(previous)", combined)
+        self.assertNotIn("toggle(current)", combined)
+
     def test_ui_save_uses_newly_selected_values(self):
         ui = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
         save = ui.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
