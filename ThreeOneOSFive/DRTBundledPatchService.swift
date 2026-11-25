@@ -999,9 +999,9 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
         "Ejecuta el holograma, el AIM y 144 FPS guardados, cuando la app tenga acceso.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
-    static var openAppWhenRun: Bool = false
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .background }
+    // La escritura en el contenedor del juego requiere ejecutarse en el
+    // proceso principal de 3105, no en modo background de AppIntents.
+    static var openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         // AppIntents puede iniciar en el executor principal. La descarga
@@ -1020,9 +1020,9 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
         "Restaura únicamente la combinación previamente guardada.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
-    static var openAppWhenRun: Bool = false
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .background }
+    // La escritura en el contenedor del juego requiere ejecutarse en el
+    // proceso principal de 3105, no en modo background de AppIntents.
+    static var openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let count = try await Task.detached(priority: .userInitiated) {
