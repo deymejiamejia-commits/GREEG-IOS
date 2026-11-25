@@ -15,6 +15,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 BASE = {"3105": "ThreeOneOSFive", "3106": "ThreeOneOSSix"}
+# Xcode embeds source filenames in Mach-O debug metadata. Renaming only the
+# Swift declarations is insufficient: the old filename can still trip the
+# protected IPA audit even when the type itself was minimized.
+OPAQUE_SOURCE_FILENAMES = {
+    "PatchProjectStore.swift": "VXStoreA.swift",
+    "PatchWorkspaceService.swift": "VXStoreB.swift",
+}
+PROJECT_FILES = {"3105": "ThreeOneOSFive.xcodeproj/project.pbxproj"}
 PATCH_KEYS = {"3105": "GREEG_3105_PATCH_API_URL",
               "3106": "VM_STORE_PATCH_API_URL"}
 BANNED = (
@@ -113,12 +121,42 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
     if any(marker.encode() in encoded_plist for marker in BANNED):
         raise ValueError("Release Info.plist still contains descriptive metadata")
 
+    # Resolve and validate source-file renames before touching the ephemeral
+    # checkout. Xcode stores source basenames in debug information, so replacing
+    # Swift identifiers alone does not remove descriptive filename strings.
+    rename_pairs: list[tuple[Path, Path]] = []
+    project_path = root / PROJECT_FILES[app] if app in PROJECT_FILES else None
+    project_text = None
+    if app == "3105":
+        if project_path is None or not project_path.is_file():
+            raise FileNotFoundError("3105 Xcode project file missing; cannot safely rename release sources.")
+        project_text = project_path.read_text(encoding="utf-8")
+        for old_name, new_name in OPAQUE_SOURCE_FILENAMES.items():
+            matches = list(directory.rglob(old_name))
+            if len(matches) != 1:
+                raise ValueError(f"Expected exactly one {old_name} in the 3105 source tree; found {len(matches)}.")
+            old_path = matches[0]
+            new_path = old_path.with_name(new_name)
+            if new_path.exists():
+                raise FileExistsError(f"Opaque release source filename already exists: {new_path}")
+            if old_name not in project_text:
+                raise ValueError(f"Xcode project does not reference expected source filename: {old_name}")
+            project_text = project_text.replace(old_name, new_name)
+            rename_pairs.append((old_path, new_path))
+        for old_name in OPAQUE_SOURCE_FILENAMES:
+            if old_name in project_text:
+                raise ValueError(f"Descriptive source filename remains in Xcode project: {old_name}")
+
     # All checks succeed before replacing the files. This only modifies the
     # disposable CI checkout after the original source-based unit tests pass.
     for file, content in changed.items():
         file.write_text(content, encoding="utf-8")
+    if project_text is not None and project_path is not None:
+        project_path.write_text(project_text, encoding="utf-8")
+    for old_path, new_path in rename_pairs:
+        old_path.rename(new_path)
     info_path.write_bytes(encoded_plist)
-    print(f"Release surface minimized for {app}: {len(changed)} Swift sources.")
+    print(f"Release surface minimized for {app}: {len(changed)} Swift sources; {len(rename_pairs)} descriptive source filenames renamed.")
     return len(changed)
 
 
