@@ -990,17 +990,15 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 }
 
-// Los App Intents pueden encontrarse en Atajos y solicitan ejecutarse
-// en segundo plano sin traer nuestra app al frente del juego.
+// Los atajos abren 3105 para ejecutar las operaciones de archivos
+// en el contexto de la app y solicitar el permiso temporal del contenedor.
 @available(iOS 16.0, *)
 struct DRTActivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
     static var description = IntentDescription(
         "Ejecuta el holograma, el AIM y 144 FPS guardados, cuando la app tenga acceso.")
-    // Mantener el juego en primer plano. El acceso a otros contenedores
-    // sigue sujeto al sandbox y permisos normales de iOS.
-    // La escritura en el contenedor del juego requiere ejecutarse en el
-    // proceso principal de 3105, no en modo background de AppIntents.
+    // iOS trae 3105 al frente durante la operación; el acceso al contenedor
+    // sigue sujeto al permiso temporal y a las protecciones de iOS.
     static var openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
