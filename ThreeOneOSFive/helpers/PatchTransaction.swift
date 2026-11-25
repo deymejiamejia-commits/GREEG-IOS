@@ -1070,7 +1070,8 @@ enum PatchTransaction {
 /// junto al diario: permanece en Keychain y está ligada al dispositivo.
 private enum PatchJournalCipher {
     private static let magic = Data("GJNL1".utf8)
-    private static let service = "com.apple.mobile.MobileHouseArrest.patch-journal"
+    private static let service = "com.greeg.ios.3105.patch-journal"
+    private static let legacyService = "com.apple.mobile.MobileHouseArrest.patch-journal"
     private static let account = "journal-encryption-key-v1"
 
     static func isProtected(_ data: Data) -> Bool {
@@ -1103,34 +1104,70 @@ private enum PatchJournalCipher {
     }
 
     private static func loadOrCreateKey(createIfMissing: Bool = true) throws -> Data {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecSuccess, let data = result as? Data, data.count == 32 {
+        func read(serviceName: String) -> (OSStatus, Data?) {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: serviceName,
+                kSecAttrAccount as String: account,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne
+            ]
+            var result: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            return (status, result as? Data)
+        }
+
+        let (status, current) = read(serviceName: service)
+        if status == errSecSuccess, let data = current, data.count == 32 {
             return data
         }
-        guard status == errSecItemNotFound, createIfMissing else {
+        guard status == errSecItemNotFound else {
+            throw PatchPackageError.keychainFailed
+        }
+
+        // Preserve existing encrypted journals by migrating their AES key
+        // from the legacy service into this app-specific Keychain namespace.
+        let (legacyStatus, legacy) = read(serviceName: legacyService)
+        if legacyStatus == errSecSuccess, let data = legacy, data.count == 32 {
+            var item: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecValueData as String: data,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            ]
+            let addStatus = SecItemAdd(item as CFDictionary, nil)
+            if addStatus != errSecSuccess && addStatus != errSecDuplicateItem {
+                throw PatchPackageError.keychainFailed
+            }
+            let legacyQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: legacyService,
+                kSecAttrAccount as String: account
+            ]
+            let deleteStatus = SecItemDelete(legacyQuery as CFDictionary)
+            guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+                throw PatchPackageError.keychainFailed
+            }
+            return data
+        }
+        guard legacyStatus == errSecItemNotFound, createIfMissing else {
             throw PatchPackageError.keychainFailed
         }
 
         let generated = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
-        var item = query
-        item.removeValue(forKey: kSecReturnData as String)
-        item.removeValue(forKey: kSecMatchLimit as String)
-        item[kSecValueData as String] = generated
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let item: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecValueData as String: generated,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
         let addStatus = SecItemAdd(item as CFDictionary, nil)
         if addStatus == errSecSuccess { return generated }
         if addStatus == errSecDuplicateItem {
-            var retry: CFTypeRef?
-            guard SecItemCopyMatching(query as CFDictionary, &retry) == errSecSuccess,
-                  let data = retry as? Data, data.count == 32 else {
+            let (retryStatus, retry) = read(serviceName: service)
+            guard retryStatus == errSecSuccess, let data = retry, data.count == 32 else {
                 throw PatchPackageError.keychainFailed
             }
             return data
