@@ -129,10 +129,10 @@ def main():
         verify(payload.is_file(), "Falta paquete privado: " + str(payload))
         bundle = payload.read_bytes()
         verify(len(bundle) == expected["size_bytes"]
-               and bundle.startswith(b"3105PATCH\\x00")
+               and bundle.startswith(b"3105PATCH\x00")
                and hashlib.sha256(bundle).hexdigest() == expected["sha256"],
                "Paquete privado ausente o modificado: " + expected["payload_file"])
-        obj = plistlib.loads(bundle[len(b"3105PATCH\\x00"):])
+        obj = plistlib.loads(bundle[len(b"3105PATCH\x00"):])
         verify(str(obj.get("packageID")).upper() == expected["packageID"],
                "PackageID incorrecto: " + expected["payload_file"])
 
