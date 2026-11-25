@@ -314,7 +314,7 @@ async def publish_fps144_catalog_entry() -> None:
 
     package = await asyncio.to_thread(download_private, "3105", "fps144")
     if (len(package) != 166889
-            or not package.startswith(b"3105PATCH\\x00")
+            or not package.startswith(b"3105PATCH\x00")
             or hashlib.sha256(package).hexdigest() != expected_sha256):
         raise RuntimeError("FPS144 private package failed integrity verification.")
 
