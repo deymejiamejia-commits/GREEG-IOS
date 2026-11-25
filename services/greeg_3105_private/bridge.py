@@ -68,7 +68,20 @@ def signed_request(
         }, timeout=(6.0 if action in ("quota", "event") else 55.0),
         follow_redirects=False
     )
-    response.raise_for_status()
+    if response.is_error:
+        # Log only a fixed-format error code returned by the Edge Function.
+        # Never include request bodies, signatures, credentials, or package bytes.
+        code = "rejected"
+        try:
+            candidate = response.json().get("error")
+            if isinstance(candidate, str) and candidate.isascii() and candidate.replace("_", "").isalnum() and len(candidate) <= 50:
+                code = candidate
+        except (ValueError, AttributeError):
+            pass
+        raise RuntimeError(
+            f"Private storage bridge rejected {action} for {app_id}/{slot} "
+            f"(HTTP {response.status_code}; code={code})."
+        )
     return response
 
 
