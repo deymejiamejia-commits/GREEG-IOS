@@ -109,12 +109,16 @@ async def authorize(request: LicenseRequest) -> dict:
     # about a minute to wake. The iOS client allows 100 seconds, so use a
     # bounded retry window that fits inside that budget without weakening
     # authorization or accepting any non-200 validator response.
-    retry_delays = (18.0, 28.0)
+    # A sleeping Render Free validator may need close to a minute to wake.
+    # Five short attempts cover that cold-start window while keeping the
+    # complete operation under the iOS client's 110-second wait limit:
+    # 5 x 8s request budget + 65s backoff = 105s worst case.
+    retry_delays = (12.0, 15.0, 18.0, 20.0)
     result = None
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             async with httpx.AsyncClient(
-                timeout=httpx.Timeout(16.0, connect=8.0),
+                timeout=httpx.Timeout(8.0, connect=5.0),
                 follow_redirects=False,
             ) as client:
                 result = await client.post(
@@ -123,23 +127,23 @@ async def authorize(request: LicenseRequest) -> dict:
                     headers={"Authorization": "Bearer " + validator_token},
                 )
         except httpx.HTTPError as exc:
-            if attempt < 2:
+            if attempt < 4:
                 logger.warning(
-                    "license_validator_transport_retry",
-                    extra={"attempt": attempt + 1, "error_type": type(exc).__name__},
+                    "license_validator_transport_retry attempt=%s error_type=%s",
+                    attempt + 1, type(exc).__name__,
                 )
                 await asyncio.sleep(retry_delays[attempt])
                 continue
             logger.error(
-                "license_validator_unreachable",
-                extra={"error_type": type(exc).__name__},
+                "license_validator_unreachable error_type=%s",
+                type(exc).__name__,
             )
             raise HTTPException(503, "License validator unreachable.")
 
-        if result.status_code in {500, 502, 503, 504} and attempt < 2:
+        if result.status_code in {500, 502, 503, 504} and attempt < 4:
             logger.warning(
-                "license_validator_transient_status",
-                extra={"attempt": attempt + 1, "status_code": result.status_code},
+                "license_validator_transient_status status_code=%s attempt=%s",
+                result.status_code, attempt + 1,
             )
             await asyncio.sleep(retry_delays[attempt])
             continue
@@ -153,8 +157,8 @@ async def authorize(request: LicenseRequest) -> dict:
             raise HTTPException(429, "License validation rate limited.",
                                 headers={"Retry-After": "60"})
         logger.error(
-            "license_validator_rejected_request",
-            extra={"status_code": result.status_code},
+            "license_validator_rejected_request status_code=%s",
+            result.status_code,
         )
         raise HTTPException(503, "License validator authentication or service failure.")
     try:
