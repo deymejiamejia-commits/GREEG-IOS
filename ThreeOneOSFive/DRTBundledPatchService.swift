@@ -1196,11 +1196,12 @@ private enum DRTCombinedPatchCoordinator {
             case .sky: label = "Cielos Mod"
             case .fps: label = "144 FPS"
             }
-            if !slot.hasBundledAsset {
-                issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
-            }
             do {
                 if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
+                    continue
+                }
+                if !slot.hasBundledAsset {
+                    issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
                     continue
                 }
                 if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
