@@ -87,7 +87,7 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
                 self.assertEqual(scan(self.app), [])
 
     def test_reports_exact_descriptive_marker(self):
-        marker = b"PatchProjectStore"
+        marker = b"VM_STORE_PATCH_API_URL"
         (self.app / "appbin").write_bytes(b"prefix " + marker + b" suffix")
         violations = scan(self.app)
         self.assertEqual(len(violations), 1)
