@@ -363,6 +363,7 @@ enum DRTBundledPatchError: LocalizedError {
     case missingFile
     case unexpectedContents
     case changedTarget
+    case groupAlreadyActive(String)
     case targetMissing
 
     var errorDescription: String? {
@@ -372,6 +373,8 @@ enum DRTBundledPatchError: LocalizedError {
         case .unexpectedContents:
             return "El paquete no coincide con su firma o contenido esperado. No se aplicó ningún cambio."
         case .changedTarget:
+        case .groupAlreadyActive(let name):
+            return "Ya hay otra opción activa en este grupo (\\(name)). Primero usa APAGAR y después vuelve a activar."
             return "El archivo del juego cambió desde la última activación. Se detuvo la operación para proteger el respaldo."
         case .targetMissing:
             return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
@@ -488,22 +491,24 @@ enum DRTBundledPatchService {
             }
         }
         if let previouslyActive = activeSlot(in: slot.group) {
-            guard let receipt = latestReceipt(for: previouslyActive)
-            else { throw DRTBundledPatchError.unexpectedContents }
+            // No sustituir una opción activa desde ACTIVAR. La restauración
+            // pertenece exclusivamente a APAGAR; así nunca se pierde el original.
+            guard previouslyActive == slot else {
+                throw DRTBundledPatchError.groupAlreadyActive(previouslyActive.rawValue)
+            }
+            guard let receipt = latestReceipt(for: previouslyActive) else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
             let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
-            guard inspection.changedTargets.isEmpty else {
-                // Si el juego YA recuperó el respaldo original, solo cerramos
-                // el diario. No escribimos ni reactivamos nada automáticamente.
-                // El usuario podrá seleccionar de nuevo el efecto si desea.
-                if try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) {
-                    return false
+            if !inspection.changedTargets.isEmpty {
+                // Conciliar únicamente si el archivo actual es idéntico al original.
+                guard try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) else {
+                    throw DRTBundledPatchError.changedTarget
                 }
-                // Si el archivo no coincide con el parche NI con el respaldo,
-                // bloquear para no sobrescribir una versión distinta.
-                throw DRTBundledPatchError.changedTarget
+                return false
             }
             try DevicePatchService.restore(receipt: receipt)
-            if previouslyActive == slot { return false }
+            return false
         }
 
         let package: DecodedPatchPackage
@@ -971,22 +976,9 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        // Restaurar los recibos realmente activos, incluso si GUARDAR ya
-        // sustituyó la selección para la próxima activación del atajo.
-        // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
-        var restored = 0
-        for group in [DRTBundledPatchGroup.hologram, .avatar, .fps] {
-            guard let active = DRTBundledPatchService.activeSlot(in: group) else {
-                continue
-            }
-            let enabled = try DRTBundledPatchService.toggle(active)
-            guard !enabled,
-                  DRTBundledPatchService.activeSlot(in: group) != active else {
-                throw DRTSavedPatchShortcutError.unchanged
-            }
-            restored += 1
-        }
-        return restored
+        // APAGAR es la única ruta que restaura. Incluye todos los grupos
+        // activos y conserva las verificaciones de cada recibo y respaldo.
+        return try DRTBundledPatchService.deactivateAll()
     }
 }
 
