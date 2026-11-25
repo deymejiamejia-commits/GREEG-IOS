@@ -26,6 +26,19 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("slots.append(.fps144)", coordinator)
         self.assertIn("try await Task.detached(priority: .userInitiated)", SOURCE)
 
+    def test_shortcut_intents_show_actionable_errors(self):
+        activate = SOURCE.split("struct DRTActivateSavedCombinationIntent", 1)[1].split(
+            "struct DRTDeactivateSavedCombinationIntent", 1
+        )[0]
+        deactivate = SOURCE.split("struct DRTDeactivateSavedCombinationIntent", 1)[1].split(
+            "struct DRTBackgroundProbeIntent", 1
+        )[0]
+        self.assertIn("catch {", activate)
+        self.assertIn("DRTShortcutFailureDialog.message(", activate)
+        self.assertIn("catch {", deactivate)
+        self.assertIn("DRTShortcutFailureDialog.message(", deactivate)
+        self.assertIn("errorDescription", SOURCE)
+
     def test_3105_uses_actual_license_expiry(self):
         guard = SOURCE.split("private enum DRTShortcutLicenseGuard", 1)[1].split("// MARK: - Selección guiada", 1)[0]
         self.assertIn("AccessKeyStore.hasExpired()", guard)
