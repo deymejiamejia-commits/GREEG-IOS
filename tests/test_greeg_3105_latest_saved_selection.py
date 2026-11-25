@@ -23,10 +23,13 @@ class LatestSavedSelectionTests(unittest.TestCase):
     def test_activate_reads_saved_selection_when_run_not_when_created(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         activate = actor.split("func activate() throws {", 1)[1].split("func deactivate() throws -> Int", 1)[0]
-        self.assertIn('let selection = DRTSavedPatchProfile.load()', activate)
-        self.assertIn('let hologram = selection.hologramSlot', activate)
-        self.assertIn('let aim = selection.aimSlot', activate)
-        self.assertIn('DRTCombinedPatchCoordinator.apply([hologram, aim])', activate)
+        self.assertIn('guard let selection = DRTSavedPatchProfile.load()', activate)
+        self.assertIn('var slots: [DRTBundledPatchSlot] = []', activate)
+        self.assertIn('if let hologram = selection.hologramSlot { slots.append(hologram) }', activate)
+        self.assertIn('if let aim = selection.aimSlot { slots.append(aim) }', activate)
+        self.assertIn('if selection.fps144Enabled { slots.append(.fps144) }', activate)
+        self.assertIn('guard !slots.isEmpty else', activate)
+        self.assertIn('DRTCombinedPatchCoordinator.apply(slots)', activate)
 
     def test_apagar_restores_actual_active_hologram_and_aim(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
