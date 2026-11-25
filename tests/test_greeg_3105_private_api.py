@@ -26,7 +26,7 @@ class Private3105APITests(unittest.TestCase):
             "GREEG_3105_PATCH_DIRECTORY", "GREEG_3105_PATCH_MANIFEST", "VM_PRIVATE_STORAGE_BACKEND", "VM_TEST_LOCAL_PATCHES", "VM_DISTRIBUTED_QUOTA_ENABLED", "VM_SECURITY_AUDIT_ENABLED", "VM_SECURITY_LOCKDOWN"
         )}
         os.environ["GREEG_3105_PATCH_DIRECTORY"] = str(self.root)
-        os.environ["GREEG_3105_PATCH_MANIFEST"] = str(manifest)
+        os.environ["GREEG_3105_PATCH_MANIFEST"] = str(self.manifest)
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "local"
         os.environ["VM_TEST_LOCAL_PATCHES"] = "1"
         os.environ["VM_DISTRIBUTED_QUOTA_ENABLED"] = "0"
