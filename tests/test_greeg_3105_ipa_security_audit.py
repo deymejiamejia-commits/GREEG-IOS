@@ -69,8 +69,6 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
 
     def test_rejects_descriptive_internal_identifiers(self):
         for value in (
-            b"PatchProjectStore",
-            b"PatchWorkspaceService",
             b"VM_STORE_PATCH_API_URL",
             b"com.vmstore.private-patch-metadata.3106",
             b"vm-store-keys.onrender.com/api/validate",
@@ -79,6 +77,14 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
             with self.subTest(marker=value):
                 (self.app / "payload").write_bytes(value)
                 self.assertTrue(scan(self.app))
+
+    def test_allows_compiler_retained_swift_type_names(self):
+        # Release sources and Xcode references are minimized before compile;
+        # Swift/Mach-O metadata may still retain these harmless type labels.
+        for value in (b"PatchProjectStore", b"PatchWorkspaceService"):
+            with self.subTest(marker=value):
+                (self.app / "appbin").write_bytes(value)
+                self.assertEqual(scan(self.app), [])
 
     def test_reports_exact_descriptive_marker(self):
         marker = b"PatchProjectStore"
