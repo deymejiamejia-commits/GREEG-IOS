@@ -131,7 +131,17 @@ enum DevicePatchService {
                 throw PatchPackageError.targetAppUnavailable(bundleID)
             }
             let grant = ContainerStore.grantContainerAccess(path)
-            if grant >= 0 { accessGrants.append(grant) }
+            if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+                // En iOS 26+ no se debe intentar restaurar/escribir si el
+                // permiso temporal del contenedor no fue concedido.
+                guard grant >= 0 else {
+                    log("patch: container access grant denied for \(bundleID); operation stopped before file access")
+                    throw PatchPackageError.targetAppUnavailable(bundleID)
+                }
+                accessGrants.append(grant)
+            } else if grant >= 0 {
+                accessGrants.append(grant)
+            }
             roots[bundleID] = PatchPathValidator.canonicalFileURL(URL(fileURLWithPath: path, isDirectory: true))
         }
         return try operation(roots)
