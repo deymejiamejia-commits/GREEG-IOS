@@ -80,6 +80,13 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
                 (self.app / "payload").write_bytes(value)
                 self.assertTrue(scan(self.app))
 
+    def test_reports_exact_descriptive_marker(self):
+        marker = b"PatchProjectStore"
+        (self.app / "appbin").write_bytes(b"prefix " + marker + b" suffix")
+        violations = scan(self.app)
+        self.assertEqual(len(violations), 1)
+        self.assertIn("PatchProjectStore", violations[0])
+
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
