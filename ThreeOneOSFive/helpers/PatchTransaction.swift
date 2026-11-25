@@ -1137,7 +1137,12 @@ private enum PatchJournalCipher {
                 kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             ]
             let addStatus = SecItemAdd(item as CFDictionary, nil)
-            if addStatus != errSecSuccess && addStatus != errSecDuplicateItem {
+            if addStatus == errSecDuplicateItem {
+                let (retryStatus, retryData) = read(serviceName: service)
+                guard retryStatus == errSecSuccess, let retryData, retryData == data else {
+                    throw PatchPackageError.keychainFailed
+                }
+            } else if addStatus != errSecSuccess {
                 throw PatchPackageError.keychainFailed
             }
             let legacyQuery: [String: Any] = [
