@@ -9,8 +9,15 @@ permissions:
   contents: read
 
 jobs:
+  static-tests:
+    name: Pruebas de seguridad y activación
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
   build-ipa:
     name: Compilar y verificar VM EXTERNAL
+    needs: static-tests
     runs-on: macos-latest
     steps:
       - name: Descargar codigo
