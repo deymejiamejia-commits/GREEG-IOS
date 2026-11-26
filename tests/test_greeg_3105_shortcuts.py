@@ -62,5 +62,14 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("recoverable.append(item)", restore)
         self.assertIn("throw PatchPackageError.restoreTargetsChanged(", restore)
 
+    def test_restore_inspection_preserves_failure_stage_for_shortcuts(self):
+        transaction = (Path(__file__).resolve().parents[1] /
+                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        inspection = transaction.split("static func inspectRestore(", 1)[1].split(
+            "/// Detecta una restauración", 1)[0]
+        self.assertIn("Inspección de restauración detenida en etapa", inspection)
+        self.assertIn("GREEG3105.PatchRestoreInspection", inspection)
+        self.assertNotIn("throw PatchPackageError.restoreFailed", inspection)
+
 if __name__ == "__main__":
     unittest.main()
