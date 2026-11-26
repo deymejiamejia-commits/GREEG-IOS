@@ -51,6 +51,12 @@ _private_request_limiter = SlidingWindowLimiter()
 @app.middleware("http")
 async def limit_untrusted_api_calls(request: Request, call_next):
     if request.url.path.startswith("/api/v1/"):
+        if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") != "1":
+            return JSONResponse(
+                status_code=503,
+                content={"error": "distributed_security_quota_not_configured"},
+                headers={"Cache-Control": "no-store"},
+            )
         client = request.client.host if request.client is not None else "unknown"
         ip_fingerprint = hashlib.sha256(client.encode("utf-8")).hexdigest()
         if not _private_request_limiter.allow("ip:" + ip_fingerprint, limit=120):
@@ -180,7 +186,7 @@ def _validate_private_metadata(raw: bytes) -> bytes:
 
 async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
     if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") != "1":
-        return
+        raise HTTPException(503, "Distributed security quota is not configured.")
     key_hash = security_monitor.fingerprint(
         request.app_id + ":" + request.device_id + ":" + request.key
     )
