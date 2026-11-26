@@ -223,7 +223,7 @@ async def get_package(
     # non-empty per-license package allowlist from the trusted validator.
     allowed_slots = claims.get("allowed_slots")
     if (not isinstance(allowed_slots, list) or not allowed_slots
-            or any(not isinstance(item, str) or item not in SUPPORTED_SLOTS
+            or any(not isinstance(item, str) or item not in (SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS)
                    for item in allowed_slots)
             or slot not in allowed_slots):
         raise HTTPException(403, "Slot not permitted for this key.")
