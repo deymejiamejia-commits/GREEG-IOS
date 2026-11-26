@@ -10,7 +10,7 @@
 		DRTSEC000000000000000005 /* ConfidentialKit */ = {isa = XCSwiftPackageProductDependency; package = DRTSEC000000000000000006; productName = ConfidentialKit; };
 /* End XCSwiftPackageProductDependency section */
 /* Begin XCRemoteSwiftPackageReference section */
-		DRTSEC000000000000000006 /* XCRemoteSwiftPackageReference "swift-confidential" */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/securevale/swift-confidential.git"; requirement = {kind = upToNextMinorVersion; minimumVersion = 0.5.0; }; };
+		DRTSEC000000000000000006 /* XCRemoteSwiftPackageReference "swift-confidential" */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/securevale/swift-confidential.git"; requirement = {kind = exactVersion; version = 0.5.2; }; };
 /* End XCRemoteSwiftPackageReference section */
 /* Begin PBXBuildFile section */
 		VM3D0001 /* VMOutfit3DSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = VM3D0002; };
