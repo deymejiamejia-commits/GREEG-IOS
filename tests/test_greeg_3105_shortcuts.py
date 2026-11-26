@@ -36,6 +36,20 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("recoverInterruptedTransactions(in: [.hologram, .avatar])", coordinator)
         self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar]", coordinator)
 
+    def test_toggle_uses_per_target_restore_for_mixed_original_and_replacement_files(self):
+        service = SOURCE.split("static func toggle(", 1)[1].split(
+            "static func deactivateAll()", 1)[0]
+        self.assertIn("try DevicePatchService.restore(receipt: receipt)", service)
+        self.assertNotIn("inspectRestore(receipt: receipt)", service)
+        self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
+
+    def test_deactivate_all_uses_same_verified_transactional_restore(self):
+        service = SOURCE.split("static func deactivateAll()", 1)[1].split(
+            "fileprivate static func preflightTarget", 1)[0]
+        self.assertIn("try DevicePatchService.restore(receipt: receipt)", service)
+        self.assertNotIn("inspectRestore(receipt: receipt)", service)
+        self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
+
     def test_3105_uses_actual_license_expiry(self):
         guard = SOURCE.split("private enum DRTShortcutLicenseGuard", 1)[1].split("// MARK: - Selección guiada", 1)[0]
         self.assertIn("AccessKeyStore.hasExpired()", guard)
