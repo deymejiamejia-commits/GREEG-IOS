@@ -15,8 +15,8 @@ from pathlib import Path
 # package files. Bare "shaders" and generic source-code diagnostics are not
 # secrets and are deliberately not treated as a leak.
 RAW_PATTERNS = (
-    re.compile(rb"Documents/contentcache/(?:Compulsory|Optional)/ios/"),
-    re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}"),
+    re.compile(rb"Documents/contentcache/(?:Compulsory|Optional)/ios/", re.IGNORECASE),
+    re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}", re.IGNORECASE),
 )
 # Server credentials and private signing material must NEVER be compiled into
 # the distributed iOS application. URLs remain public connection metadata.
@@ -39,17 +39,29 @@ SERVER_SECRET_MARKERS = (
     b"VM_SECURITY_HASH_PEPPER",
     b"VM_SECURITY_ALERT_WEBHOOK_TOKEN",
     b"-----BEGIN PRIVATE KEY-----",
+    b"-----BEGIN ENCRYPTED PRIVATE KEY-----",
     b"-----BEGIN RSA PRIVATE KEY-----",
     b"-----BEGIN EC PRIVATE KEY-----",
+    b"-----BEGIN OPENSSH PRIVATE KEY-----",
 )
-SECRET_PATTERNS = tuple(re.compile(re.escape(marker)) for marker in SERVER_SECRET_MARKERS)
-CLIENT_MARKER_PATTERNS = tuple(re.compile(re.escape(marker)) for marker in DESCRIPTIVE_CLIENT_MARKERS)
+SECRET_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in SERVER_SECRET_MARKERS)
+CLIENT_MARKER_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in DESCRIPTIVE_CLIENT_MARKERS)
+_PATH_MARKERS = (
+    b"Documents/contentcache/Compulsory/ios/",
+    b"Documents/contentcache/Optional/ios/",
+)
 UTF16_PATTERNS = tuple(
-    re.compile(b"".join(bytes((x, 0)) for x in pattern))
-    for pattern in (
-        b"Documents/contentcache/Compulsory/ios/",
-        b"Documents/contentcache/Optional/ios/",
+    re.compile(encoded, re.IGNORECASE)
+    for marker in _PATH_MARKERS
+    for encoded in (
+        b"".join(bytes((byte, 0)) for byte in marker),
+        b"".join(bytes((0, byte)) for byte in marker),
     )
+)
+INSTRUMENTATION_MARKERS = (
+    "fridagadget", "libcycript", "mobilesubstrate.dylib",
+    "substitute-inserter", "revealserver.framework", "ellekit",
+    "libhooker",
 )
 
 
@@ -65,10 +77,8 @@ def scan(app: Path) -> list[str]:
         if not path.is_file():
             continue
         relative = path.relative_to(app)
-        if any(component in relative.as_posix().lower() for component in (
-            "fridagadget", "libcycript", "mobilesubstrate.dylib",
-            "substitute-inserter", "revealserver.framework"
-        )):
+        relative_lower = relative.as_posix().lower()
+        if any(marker in relative_lower for marker in INSTRUMENTATION_MARKERS):
             violations.append(f"Unexpected instrumentation library: {relative}")
             continue
         if path.suffix.lower() == ".3105":
