@@ -81,7 +81,7 @@ enum DRTSoftwareDeviceKey {
     }
 
     static func publicKeyData(reason: String) throws -> Data {
-        privateKey().publicKey.x963Representation
+        try privateKey().publicKey.x963Representation
     }
 
     static func sign(_ challenge: Data, reason: String) throws -> Data {
