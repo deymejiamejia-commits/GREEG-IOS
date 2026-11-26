@@ -129,7 +129,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         raise HTTPException(503, "License validation is not configured.")
     try:
         async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
-            result = await client.post(validator, json=request.model_dump())
+            result = await client.post(validator, json=request.model_dump(exclude={"attestation"}))
     except httpx.HTTPError:
         raise HTTPException(503, "License validator unreachable.")
     if result.status_code != 200:
