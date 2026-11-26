@@ -7,15 +7,17 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import os
 import re
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private
+from services.greeg_3105_private.bridge import download_private, signed_request
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -72,10 +74,41 @@ async def limit_untrusted_api_calls(request: Request, call_next):
     return await call_next(request)
 
 
+class ClientAttestationProof(BaseModel):
+    key_id: str = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    challenge_id: str = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    challenge: str = Field(pattern=r"^[a-f0-9]{64}$")
+    request_scope: str = Field(min_length=1, max_length=120)
+    body_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    sent_at_ms: int
+    client_signature: str = Field(min_length=80, max_length=128)
+
+
 class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
     app_id: Literal["3105"]
+    attestation: ClientAttestationProof | None = None
+
+
+class AttestationChallengeRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=256)
+    device_id: str = Field(min_length=1, max_length=128)
+    app_id: Literal["3105"]
+    purpose: Literal["enroll", "request"]
+    request_scope: str = Field(min_length=1, max_length=120)
+    key_id: str | None = None
+
+
+class AttestationRegisterRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=256)
+    device_id: str = Field(min_length=1, max_length=128)
+    app_id: Literal["3105"]
+    challenge_id: str = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    challenge: str = Field(pattern=r"^[a-f0-9]{64}$")
+    key_id: str = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    public_key_b64: str = Field(min_length=80, max_length=200)
+    client_signature: str = Field(min_length=80, max_length=128)
 
 
 async def authorize(request: LicenseRequest) -> dict:
@@ -103,7 +136,7 @@ async def authorize(request: LicenseRequest) -> dict:
         raise HTTPException(503, "License validation is not configured.")
     try:
         async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
-            result = await client.post(validator, json=request.model_dump())
+            result = await client.post(validator, json=request.model_dump(include={"key", "device_id", "app_id"}))
     except httpx.HTTPError:
         raise HTTPException(503, "License validator unreachable.")
     if result.status_code != 200:
@@ -127,6 +160,92 @@ async def authorize(request: LicenseRequest) -> dict:
     if os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
         await security_monitor.observe_device(request.key, request.device_id)
     return claims
+
+
+def _client_hash(value: str) -> str:
+    # The client signs SHA-256(raw license/device ID), so the server must use
+    # the same deterministic digest for the registered key identity.
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _attestation_bridge(action: str, metadata: dict) -> dict:
+    try:
+        response = signed_request("3105", "security", action, metadata=metadata)
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid attestation bridge response.")
+        return payload
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status in (400, 403, 409):
+            raise HTTPException(status, "Client attestation rejected.")
+        raise HTTPException(503, "Attestation service unavailable.")
+    except (httpx.HTTPError, OSError, ValueError, RuntimeError):
+        raise HTTPException(503, "Attestation service unavailable.")
+
+
+@app.post("/api/v1/attestation/challenge")
+async def create_client_attestation_challenge(request: AttestationChallengeRequest) -> dict:
+    await authorize(request)
+    if request.purpose == "enroll" and request.key_id is not None:
+        raise HTTPException(400, "Invalid enrollment request.")
+    if request.purpose == "request" and not request.key_id:
+        raise HTTPException(400, "Missing registered key identifier.")
+    return _attestation_bridge("attest_challenge", {
+        "purpose": request.purpose,
+        "request_scope": request.request_scope,
+        "key_id": request.key_id,
+        "license_hash": _client_hash(request.key),
+        "device_hash": _client_hash(request.device_id),
+    })
+
+
+@app.post("/api/v1/attestation/register")
+async def register_client_attestation_key(request: AttestationRegisterRequest) -> dict:
+    await authorize(request)
+    return _attestation_bridge("attest_register", {
+        "license_hash": _client_hash(request.key),
+        "device_hash": _client_hash(request.device_id),
+        "key_id": request.key_id.lower(),
+        "challenge_id": request.challenge_id.lower(),
+        "challenge": request.challenge,
+        "public_key_b64": request.public_key_b64,
+        "client_signature": request.client_signature,
+    })
+
+
+async def verify_client_attestation(
+    request: LicenseRequest, raw_request: Request
+) -> None:
+    proof = request.attestation
+    if proof is None:
+        raise HTTPException(401, "Client attestation required.")
+    expected_scope = raw_request.url.path
+    if proof.request_scope != expected_scope:
+        raise HTTPException(403, "Attestation scope mismatch.")
+    canonical_body = json.dumps({
+        "app_id": request.app_id,
+        "device_id": request.device_id,
+        "key": request.key,
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    expected_hash = hashlib.sha256(canonical_body).hexdigest()
+    if not hmac.compare_digest(proof.body_sha256, expected_hash):
+        raise HTTPException(403, "Attestation body hash mismatch.")
+    if abs(int(time.time() * 1000) - proof.sent_at_ms) > 90_000:
+        raise HTTPException(403, "Attestation timestamp expired.")
+    _attestation_bridge("attest_verify", {
+        "license_hash": _client_hash(request.key),
+        "device_hash": _client_hash(request.device_id),
+        "key_id": proof.key_id.lower(),
+        "challenge_id": proof.challenge_id.lower(),
+        "challenge": proof.challenge,
+        "request_scope": proof.request_scope,
+        "method": raw_request.method,
+        "path": expected_scope,
+        "body_sha256": proof.body_sha256,
+        "sent_at_ms": proof.sent_at_ms,
+        "client_signature": proof.client_signature,
+    })
 
 
 def private_catalog() -> tuple[Path, dict]:
@@ -192,9 +311,10 @@ async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
 
 @app.post("/api/v1/catalog")
 async def get_protected_catalog(
-    request: LicenseRequest, claims: dict = Depends(authorize)
+    request: LicenseRequest, raw_request: Request, claims: dict = Depends(authorize)
 ) -> Response:
     """Authorised metadata only. No public endpoint lists UUIDs or hashes."""
+    await verify_client_attestation(request, raw_request)
     await require_resource_quota(request, "catalog")
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
@@ -212,8 +332,10 @@ async def get_protected_catalog(
 
 @app.post("/api/v1/patches/{slot}")
 async def get_package(
-    slot: str, request: LicenseRequest, claims: dict = Depends(authorize)
+    slot: str, request: LicenseRequest, raw_request: Request,
+    claims: dict = Depends(authorize)
 ) -> Response:
+    await verify_client_attestation(request, raw_request)
     await require_resource_quota(request, "download")
     if SLOT_NAME.fullmatch(slot) is None:
         raise HTTPException(404, "Unknown package.")
