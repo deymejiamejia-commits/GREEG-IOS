@@ -488,6 +488,13 @@ enum PatchTransaction {
                 var unverifiedChanges: [PatchTargetChange] = []
                 for item in resolved {
                     guard fileManager.fileExists(atPath: item.target.path) else {
+                        // A missing file under a newly identified container is
+                        // not proof that this is the same game installation.
+                        // Never transplant an old backup into that unknown target.
+                        if relocatedBundleIDs.contains(item.record.bundleID),
+                           item.record.originalExisted {
+                            throw PatchPackageError.restoreFailed
+                        }
                         if item.record.originalExisted {
                             recoverable.append(item)
                         }
@@ -530,6 +537,10 @@ enum PatchTransaction {
                 var recoverable: [ResolvedRecord] = []
                 for item in resolved {
                     let exists = fileManager.fileExists(atPath: item.target.path)
+                    if relocatedBundleIDs.contains(item.record.bundleID),
+                       item.record.originalExisted, !exists {
+                        throw PatchPackageError.restoreFailed
+                    }
                     if item.record.originalExisted {
                         if exists {
                             let currentDigest = try digestFile(item.target)
