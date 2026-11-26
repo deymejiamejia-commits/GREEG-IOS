@@ -41,6 +41,24 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
         raise ValueError("Incomplete patch dataset removal; refusing protected build.")
     if any(p.is_symlink() or p.parent != assets for p in datasets):
         raise ValueError("Unsafe dataset path.")
+    # Remove catalogs that must not be shipped to the client. Before
+    # deletion, scan Swift sources and fail closed if the app still references
+    # them; a protected build must not silently lose a live feature.
+    swift_sources = list((root / "ThreeOneOSFive").rglob("*.swift"))
+    source_texts = [p.read_text(encoding="utf-8") for p in swift_sources]
+    outfit_catalog = assets / "VMOutfitCatalog.dataset"
+    if outfit_catalog.exists():
+        if any("VMOutfitCatalog" in text for text in source_texts):
+            raise ValueError("VMOutfitCatalog is still referenced by Swift; migrate it before removal.")
+        if outfit_catalog.is_symlink() or outfit_catalog.parent != assets:
+            raise ValueError("Unsafe outfit catalog path.")
+    clothing_catalog = root / "ThreeOneOSFive" / "AlokModel" / "catalogo_ropa.json"
+    if clothing_catalog.exists():
+        if any("catalogo_ropa" in text for text in source_texts):
+            raise ValueError("catalogo_ropa is still referenced by Swift; move it behind authenticated server delivery first.")
+        if clothing_catalog.is_symlink() or clothing_catalog.parent != (root / "ThreeOneOSFive" / "AlokModel"):
+            raise ValueError("Unsafe clothing catalog path.")
+
     source = service_path.read_text(encoding="utf-8")
     source, count = re.subn(
         r'private static let vaultKey = Data\(base64Encoded: "[A-Za-z0-9+/=]+"\)!',
@@ -67,6 +85,10 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     # Apply only after all validation succeeds.
     for folder in datasets:
         shutil.rmtree(folder)
+    if outfit_catalog.exists():
+        shutil.rmtree(outfit_catalog)
+    if clothing_catalog.exists():
+        clothing_catalog.unlink()
     service_path.write_text(source, encoding="utf-8")
     with info_path.open("wb") as f:
         plistlib.dump(info, f, sort_keys=False)
