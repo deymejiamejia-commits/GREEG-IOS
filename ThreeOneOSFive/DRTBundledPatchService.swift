@@ -1209,8 +1209,21 @@ private enum DRTCombinedPatchCoordinator {
         do {
             for slot in slots {
                 if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
-                    continue
+                    if DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot {
+                        continue
+                    }
+
+                    // Un recibo "prepared" no demuestra que el AIM esté activo.
+                    // Conciliarlo usando el respaldo verificado antes de volver
+                    // a aplicar la selección guardada desde Atajos.
+                    let reconciled = try DRTBundledPatchService.toggle(
+                        slot, preloadedPackage: prepared[slot]
+                    )
+                    guard !reconciled,
+                          DRTBundledPatchService.activeSlot(in: slot.group) != slot
+                    else { throw DRTCombinedSelectionError.unexpectedState }
                 }
+
                 let enabled = try DRTBundledPatchService.toggle(
                     slot, preloadedPackage: prepared[slot]
                 )
