@@ -520,8 +520,10 @@ enum DRTBundledPatchService {
         } else {
             remotePackage = nil
         }
-        try ensureInstalled(in: slot.group)
         if !alreadyActive {
+            // La instalación/importación de paquetes solo es necesaria para
+            // activar. Restaurar un recibo no debe depender de Assets ni del catálogo.
+            try ensureInstalled(in: slot.group)
             if let remotePackage, let rule = remotePackage.project.rules.first {
                 try requireExistingGameTarget(for: slot.group,
                                               relativePathOverride: rule.relativePath,
