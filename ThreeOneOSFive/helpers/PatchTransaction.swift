@@ -457,12 +457,51 @@ enum PatchTransaction {
             stage = "compare-current-targets"
             let recordsToRestore: [ResolvedRecord]
             if journal.status == .applied {
-                let changes = try changedTargets(in: resolved, fileManager: fileManager)
-                let modifiedTargets = changes.filter { $0.kind == .modified }
-                if !modifiedTargets.isEmpty, !allowChangedTargets {
-                    throw PatchPackageError.restoreTargetsChanged(modifiedTargets.map(\.displayPath))
+                // A target may already contain the exact original bytes (for
+                // example, the game restored it itself after an interrupted
+                // shortcut run). Treat that as completed restoration, not as
+                // an unknown modification. Never rewrite such a target.
+                //
+                // Only our exact replacement, or a missing target with a
+                // verified original backup, is automatically recoverable.
+                // Unknown contents still require explicit confirmation.
+                var recoverable: [ResolvedRecord] = []
+                var unverifiedChanges: [PatchTargetChange] = []
+                for item in resolved {
+                    guard fileManager.fileExists(atPath: item.target.path) else {
+                        if item.record.originalExisted {
+                            recoverable.append(item)
+                        }
+                        continue
+                    }
+
+                    let currentDigest = try digestFile(item.target)
+                    if currentDigest == item.record.replacementDigest {
+                        recoverable.append(item)
+                        continue
+                    }
+                    if item.record.originalExisted,
+                       let originalDigest = item.record.originalDigest,
+                       currentDigest == originalDigest {
+                        // Exact original is already in place. Leave it untouched.
+                        continue
+                    }
+
+                    unverifiedChanges.append(PatchTargetChange(
+                        bundleID: item.record.bundleID,
+                        relativePath: item.record.relativePath,
+                        kind: .modified
+                    ))
+                    if allowChangedTargets {
+                        recoverable.append(item)
+                    }
                 }
-                recordsToRestore = resolved
+                if !unverifiedChanges.isEmpty, !allowChangedTargets {
+                    throw PatchPackageError.restoreTargetsChanged(
+                        unverifiedChanges.map(\\.displayPath)
+                    )
+                }
+                recordsToRestore = recoverable
             } else {
                 // A prepared journal may represent a partially completed apply.
                 // Never treat an arbitrary current file as disposable: each target
