@@ -247,8 +247,7 @@ enum PatchTransaction {
                     ruleID: resolved.rule.id,
                     bundleID: resolved.rule.bundleID,
                     relativePath: resolved.rule.relativePath,
-                    containerFingerprint: containerFingerprint(resolved.containerRoot),
-                    originalExisted: existed,
+                    containerFingerprint: containerFingerprint(resolved.containerRoot),                    originalExisted: existed,
                     backupFilename: backupFilename,
                     originalDigest: originalDigest,
                     replacementDigest: replacementDigest,
@@ -459,11 +458,15 @@ enum PatchTransaction {
                 containerResolver: containerResolver,
                 allowContainerRelocation: true
             )
-            let relocatedBundleIDs = Set(journal.records.compactMap { record in
-                guard let root = roots[record.bundleID],
-                      containerFingerprint(root) != record.containerFingerprint else { return nil }
-                return record.bundleID
-            })
+            let relocatedBundleIDs: Set<String> = Set(
+                journal.records.compactMap { record -> String? in
+                    guard let root = roots[record.bundleID],
+                          containerFingerprint(root) != record.containerFingerprint else {
+                        return nil
+                    }
+                    return record.bundleID
+                }
+            )
             stage = "verify-targets-and-original-backups"
             let resolved = try resolvedRecords(
                 journal.records,
@@ -497,8 +500,7 @@ enum PatchTransaction {
                         }
                         if item.record.originalExisted {
                             recoverable.append(item)
-                        }
-                        continue
+                        }                        continue
                     }
 
                     let currentDigest = try digestFile(item.target)
@@ -747,8 +749,7 @@ enum PatchTransaction {
                   journal.status == .applied || journal.status == .prepared else { return nil }
             return (journal, url)
         }
-        .sorted { $0.0.createdAt > $1.0.createdAt }
-        .first
+        .sorted { $0.0.createdAt > $1.0.createdAt }        .first
         .map {
             PatchTransactionReceipt(
                 id: $0.0.transactionID,
@@ -997,8 +998,7 @@ enum PatchTransaction {
             throw error
         }
 
-        do {
-            try operation()
+        do {            try operation()
         } catch {
             do {
                 for snapshot in snapshots.reversed() {
@@ -1247,8 +1247,7 @@ enum PatchTransaction {
             if let protection = current[.protectionKey] { attributes[.protectionKey] = protection }
         }
         guard fileManager.createFile(atPath: staging.path, contents: data, attributes: attributes) else {
-            throw PatchPackageError.applyFailed
-        }
+            throw PatchPackageError.applyFailed        }
         defer { try? fileManager.removeItem(at: staging) }
         let handle = try FileHandle(forWritingTo: staging)
         try handle.synchronize()
