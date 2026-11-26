@@ -8,7 +8,6 @@ server-side access control. Does NOT run on the only copy of a source tree.
 from __future__ import annotations
 
 import argparse
-import base64
 import plistlib
 import re
 from pathlib import Path
@@ -21,7 +20,6 @@ BANNED = (
     "VM_STORE_LICENSE_URL", "GREEG_3105_PATCH_API_URL",
     "VM_STORE_PATCH_API_URL", "PatchProjectStore",
     "PatchWorkspaceService", "com.vmstore.private-patch-metadata.",
-    "vm-store-keys.onrender.com/api/validate",
 )
 TYPES = {
     "PatchProjectStore": "VXComponentA",
@@ -58,8 +56,6 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         raise ValueError("Both original network endpoints must be set by protected build.")
     if not _valid(license_url) or not _valid(patch_url):
         raise ValueError("Configured endpoint is invalid; refusing protected build.")
-    info["E0"] = base64.b64encode(license_url.encode()).decode("ascii")
-    info["E1"] = base64.b64encode(patch_url.encode()).decode("ascii")
     info["UIFileSharingEnabled"] = False
 
     files = sorted(directory.rglob("*.swift"))
@@ -98,17 +94,22 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         raise ValueError("Workspace symbol not replaced")
     if not any("VXComponentC" in code for code in changed.values()):
         raise ValueError("Remote metadata symbol not replaced")
-    if not any('Data(base64Encoded: endpoint)' in code
-               or 'Data(base64Encoded: configured)' in code
-               for code in changed.values()):
-        raise ValueError("Patch service has not been configured to decode the endpoint")
-    if not any('Data(base64Encoded: configured ?? "")' in code
-               or 'Data(base64Encoded: configuredURL ?? "")' in code
-               for code in changed.values()):
-        raise ValueError("License validation still contains a readable fallback URL")
-    for file, content in changed.items():
+    source_after_rewrite = {
+        file: changed.get(file, file.read_text(encoding="utf-8"))
+        for file in files
+    }
+    if not any("DRTObfuscatedEndpoints.$patchAPIURL" in code
+               for code in source_after_rewrite.values()):
+        raise ValueError("Private patch service does not use the obfuscated endpoint")
+    if app == "3105" and not any("DRTObfuscatedEndpoints.$licenseValidationURL" in code
+                                  for code in source_after_rewrite.values()):
+        raise ValueError("3105 license validation does not use the obfuscated endpoint")
+    for file, content in source_after_rewrite.items():
         if any(token in content for token in BANNED):
             raise ValueError("Release source still contains descriptive metadata: " +
+                             file.name)
+        if file.name != "DRTServerTrustPinning.swift" and "vm-store-keys.onrender.com/api/validate" in content:
+            raise ValueError("License endpoint appears outside the obfuscated literal namespace: " +
                              file.name)
     encoded_plist = plistlib.dumps(info, sort_keys=False)
     if any(marker.encode() in encoded_plist for marker in BANNED):
