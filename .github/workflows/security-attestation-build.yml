@@ -12,9 +12,9 @@ permissions:
   contents: read
 
 jobs:
-  ios-release-build:
-    runs-on: macos-latest
-    timeout-minutes: 120
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,6 +27,13 @@ jobs:
           python -m unittest discover -s tests -p 'test_greeg_3105_private_client.py' -v
           python -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py' -v
           python -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py' -v
+
+  ios-release-build:
+    needs: unit-tests
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
       - name: Inspect Xcode project
         run: xcodebuild -list -project ThreeOneOSFive.xcodeproj
       - name: Compile iOS Release without signing
