@@ -1715,6 +1715,26 @@ struct DRTSelectionWorkflow: View {
         } message: {
             Text(feedback ?? "")
         }
+        .task {
+            remoteOptionSelection = Set(
+                DRTRemotePatchSelectionStore.loadIDs(appID: "3105")
+            )
+            do {
+                let loaded = try await Task.detached(priority: .utility) {
+                    try DRTBundledPatchService.fetchRemoteConfiguration()
+                }.value
+                guard loaded.appID == "3105" else {
+                    throw DRTBundledPatchError.unexpectedContents
+                }
+                remoteConfiguration = loaded
+                remoteConfigError = nil
+                remoteOptionSelection.formIntersection(
+                    Set(loaded.catalog.options.filter { $0.enabled }.map(\\.id))
+                )
+            } catch {
+                remoteConfigError = error.localizedDescription
+            }
+        }
         .onAppear {
             prefers144FPS = saved144FPS
             success = saved144FPS
