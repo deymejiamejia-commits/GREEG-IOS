@@ -513,18 +513,24 @@ enum DRTBundledPatchService {
             guard let receipt = latestReceipt(for: previouslyActive)
             else { throw DRTBundledPatchError.unexpectedContents }
             let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
-            guard inspection.changedTargets.isEmpty else {
-                // Si el juego YA recuperó el respaldo original, solo cerramos
-                // el diario. No escribimos ni reactivamos nada automáticamente.
-                // El usuario podrá seleccionar de nuevo el efecto si desea.
-                if try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) {
-                    return false
+            if !inspection.changedTargets.isEmpty {
+                let onlyMissingTargets = inspection.changedTargets.allSatisfy {
+                    $0.kind == .missing
                 }
-                // Si el archivo no coincide con el parche NI con el respaldo,
-                // bloquear para no sobrescribir una versión distinta.
-                throw DRTBundledPatchError.changedTarget
+                if onlyMissingTargets {
+                    // Un destino ausente no contiene datos que puedan sobrescribirse.
+                    // El motor reconstruye el original desde el respaldo SHA-256 verificado.
+                    try DevicePatchService.restore(receipt: receipt)
+                } else if try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) {
+                    // El juego ya restauró exactamente todos los originales.
+                    return false
+                } else {
+                    // Un destino existente y modificado nunca se sobrescribe sin verificar.
+                    throw DRTBundledPatchError.changedTarget
+                }
+            } else {
+                try DevicePatchService.restore(receipt: receipt)
             }
-            try DevicePatchService.restore(receipt: receipt)
             if previouslyActive == slot { return false }
         }
 
@@ -562,11 +568,14 @@ enum DRTBundledPatchService {
                     throw DRTBundledPatchError.unexpectedContents
                 }
                 let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
-                if inspection.changedTargets.isEmpty {
+                if inspection.changedTargets.isEmpty
+                    || inspection.changedTargets.allSatisfy({ $0.kind == .missing }) {
+                    // Si faltan los destinos, se reconstruyen únicamente desde
+                    // respaldos originales cuya integridad SHA-256 fue verificada.
                     try DevicePatchService.restore(receipt: receipt)
                 } else {
-                    // Puede que el juego ya haya restaurado el original por
-                    // su cuenta. Conciliar el diario solo cuando sea idéntico.
+                    // Si el juego ya restauró el original, conciliar solo cuando
+                    // todos los destinos coinciden exactamente con los respaldos.
                     guard try DevicePatchService.acknowledgeAlreadyRestored(receipt: receipt) else {
                         throw DRTBundledPatchError.changedTarget
                     }
