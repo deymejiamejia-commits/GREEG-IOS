@@ -343,6 +343,7 @@ enum PatchTransaction {
                 journal.records,
                 transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
                 roots: roots,
+                allowMissingParents: true,
                 fileManager: fileManager
             )
             stage = "compare-current-targets"
@@ -364,27 +365,36 @@ enum PatchTransaction {
         containerResolver: (String) throws -> URL,
         fileManager: FileManager = .default
     ) throws -> Bool {
+        var stage = "read-journal"
         do {
             var journal = try activeJournal(for: receipt)
             guard journal.status == .applied,
                   !journal.records.isEmpty else { return false }
 
+            stage = "resolve-container-identities"
             let roots = try resolvedRoots(
                 journal: journal, containerResolver: containerResolver
             )
+            stage = "verify-targets-and-original-backups"
             let resolved = try resolvedRecords(
                 journal.records,
                 transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
                 roots: roots,
+                allowMissingParents: true,
                 fileManager: fileManager
             )
-            // Si otro instalador actualizó el archivo, faltan respaldos o
-            // su contenido no coincide, conservar el registro sin alterar nada.
+            // Aceptar solo el estado original exacto: los archivos que existían
+            // deben coincidir por SHA-256; los que no existían deben seguir ausentes.
+            // Un target ausente o cambiado nunca se sobrescribe durante esta conciliación.
+            stage = "verify-already-restored-targets"
             for item in resolved {
-                guard item.record.originalExisted,
-                      let digest = item.record.originalDigest,
-                      fileManager.fileExists(atPath: item.target.path),
-                      try digestFile(item.target) == digest else {
+                if item.record.originalExisted {
+                    guard let digest = item.record.originalDigest,
+                          fileManager.fileExists(atPath: item.target.path),
+                          try digestFile(item.target) == digest else {
+                        return false
+                    }
+                } else if fileManager.fileExists(atPath: item.target.path) {
                     return false
                 }
             }
@@ -394,6 +404,7 @@ enum PatchTransaction {
             // TODOS los originales y esos directorios quedaron vacíos.
             // Solo conciliamos el diario si cada directorio creado está
             // ausente o vacío; nunca eliminamos ni sobrescribimos contenido.
+            stage = "validate-created-directories"
             let createdDirectories = try resolvedCreatedDirectories(
                 journal.createdDirectories ?? [],
                 roots: roots,
@@ -404,12 +415,15 @@ enum PatchTransaction {
                 guard contents.isEmpty else { return false }
             }
 
+            stage = "commit-restored-journal"
             journal.status = .restored
             try writeJournal(journal, to: receipt.journalURL)
             return true
         } catch let error as PatchPackageError {
+            log("patch: already-restored reconciliation failed at \(stage) (\(String(describing: error)))")
             throw error
         } catch {
+            log("patch: already-restored reconciliation failed at \(stage) (\(String(describing: error)))")
             throw PatchPackageError.restoreFailed
         }
     }
