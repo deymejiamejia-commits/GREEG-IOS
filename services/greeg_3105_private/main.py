@@ -219,8 +219,13 @@ async def get_package(
         raise HTTPException(404, "Unknown package.")
     if slot not in SUPPORTED_SLOTS:
         raise HTTPException(404, "Unknown package.")
-    permitted = claims.get("allowed_slots")
-    if permitted is not None and (not isinstance(permitted, list) or slot not in permitted):
+    # Fail closed: a valid license is not sufficient without an explicit,
+    # non-empty per-license package allowlist from the trusted validator.
+    allowed_slots = claims.get("allowed_slots")
+    if (not isinstance(allowed_slots, list) or not allowed_slots
+            or any(not isinstance(item, str) or item not in SUPPORTED_SLOTS
+                   for item in allowed_slots)
+            or slot not in allowed_slots):
         raise HTTPException(403, "Slot not permitted for this key.")
     # Every request is independently license-checked above. Only the Render
     # server holds the private signing key. Do NOT reveal Storage URLs/keys
