@@ -2675,6 +2675,7 @@ private struct DRTOfflineWorkshopView: View {
         case .avatar: return "assetindexer.*"
         case .hologram: return "shaders.*"
         case .sky: return "optionalmap_pony.*"
+        case .fps: return "No disponible en modo Archivos"
         }
     }
 
