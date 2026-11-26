@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest.mock import AsyncMock, patch
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -33,6 +34,12 @@ class Private3105APITests(unittest.TestCase):
         os.environ["VM_SECURITY_AUDIT_ENABLED"] = "0"
         os.environ["VM_SECURITY_LOCKDOWN"] = "0"
         app.dependency_overrides[authorize] = lambda: {"valid": True}
+        self.attestation_patch = patch(
+            "services.greeg_3105_private.main.verify_client_attestation",
+            new=AsyncMock()
+        )
+        self.attestation_patch.start()
+        self.addCleanup(self.attestation_patch.stop)
         self.client = TestClient(app)
 
     def tearDown(self) -> None:
@@ -48,6 +55,12 @@ class Private3105APITests(unittest.TestCase):
         return self.client.post("/api/v1/patches/" + slot, json={
             "key": "TEST-KEY", "device_id": "test-3105", "app_id": "3105"
         })
+
+    def test_protected_route_rejects_missing_client_attestation(self) -> None:
+        self.attestation_patch.stop()
+        response = self.fetch("head")
+        self.assertEqual(response.status_code, 401)
+        self.attestation_patch.start()
 
     def test_openapi_schema_not_public(self) -> None:
         self.assertEqual(self.client.get("/openapi.json").status_code, 404)
