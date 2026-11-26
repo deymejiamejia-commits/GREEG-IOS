@@ -38,6 +38,9 @@ class IOSSupportPolicyTests(unittest.TestCase):
         self.assertIn("if major == 26 { return minor == 0 }", body)
         self.assertNotRegex(body, r"major\s*>=\s*27")
 
+    def test_26_range_label_matches_verified_offsets(self):
+        self.assertIn('static let verifiedIOS26Range = "26.0.x"', self.source)
+
     def test_is_supported_does_not_claim_future_ios_versions(self):
         body = function_body(
             self.source,
