@@ -70,21 +70,12 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         revised = revised.replace(
             "com.vmstore.private-patch-metadata." + app,
             "net.vx.s." + app
-        ).replace("VM_STORE_LICENSE_URL", "E0")
-        revised = revised.replace(PATCH_KEYS[app], "E1")
-
-        for local_name in ("configured", "configuredURL"):
-            old = ('URL(string: ' + local_name +
-                   ' ?? "https://vm-store-keys.onrender.com/api/validate")')
-            new = ('URL(string: String(data: Data(base64Encoded: '
-                   + local_name +
-                   ' ?? "") ?? Data(), encoding: .utf8) ?? "")')
-            revised = revised.replace(old, new)
-        for local_name in ("endpoint", "configured"):
-            old = "let base = URL(string: " + local_name + "),"
-            new = ('let base = URL(string: String(data: Data(base64Encoded: '
-                   + local_name + ') ?? Data(), encoding: .utf8) ?? ""),')
-            revised = revised.replace(old, new)
+        )
+        if file.name == "DRTServerTrustPinning.swift":
+            if "__LICENSE_VALIDATION_URL__" not in revised or "__PATCH_API_URL__" not in revised:
+                raise ValueError("Obfuscated endpoint placeholders are missing")
+            revised = revised.replace("__LICENSE_VALIDATION_URL__", license_url)
+            revised = revised.replace("__PATCH_API_URL__", patch_url)
         if revised != source:
             changed[file] = revised
 
