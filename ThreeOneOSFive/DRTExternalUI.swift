@@ -953,7 +953,15 @@ private enum AccessAPI {
             "device_id": DeviceIdentityStore.identifier(),
             "app_id": "3105"
         ])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let host = url.host, !host.isEmpty else { throw URLError(.badURL) }
+        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: host)
+        let session = URLSession(
+            configuration: .ephemeral,
+            delegate: pinningDelegate,
+            delegateQueue: nil
+        )
+        let (data, response) = try await session.data(for: request)
+        session.finishTasksAndInvalidate()
         guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }
