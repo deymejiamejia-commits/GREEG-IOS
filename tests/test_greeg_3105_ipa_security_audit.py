@@ -85,6 +85,20 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
                 (self.app / "payload").write_bytes(value)
                 self.assertTrue(scan(self.app))
 
+
+    def test_tls_pinning_is_wired_to_private_patch_delivery(self):
+        root = Path(__file__).resolve().parents[1]
+        pinning = (root / "ThreeOneOSFive" / "DRTServerTrustPinning.swift").read_text(encoding="utf-8")
+        delivery = (root / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
+        project = (root / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
+        self.assertIn("#Obfuscate", pinning)
+        self.assertIn("SecTrustEvaluateWithError", pinning)
+        self.assertIn("SecPolicyCreateSSL(true, expectedHost", pinning)
+        self.assertIn("SecTrustCopyCertificateChain", pinning)
+        self.assertIn("delegate: pinningDelegate", delivery)
+        self.assertIn("ConfidentialKit", project)
+        self.assertIn("DRTServerTrustPinning.swift", project)
+
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
