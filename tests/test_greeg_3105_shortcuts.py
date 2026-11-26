@@ -42,5 +42,25 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('forKey: "gregg.hack.external.key-expires-at"', guard)
         self.assertIn("return expiration > now", guard)
 
+    def test_restore_accepts_exact_original_without_overwriting_it(self):
+        transaction = (Path(__file__).resolve().parents[1] /
+                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        restore = transaction.split("static func restore(", 1)[1].split(
+            "static func resetToAppliedState(", 1)[0]
+        self.assertIn("currentDigest == item.record.replacementDigest", restore)
+        self.assertIn("currentDigest == originalDigest", restore)
+        self.assertIn("Exact original is already in place. Leave it untouched.", restore)
+        self.assertIn("if !unverifiedChanges.isEmpty, !allowChangedTargets", restore)
+        self.assertIn("unverifiedChanges.map(\\.displayPath)", restore)
+
+    def test_restore_never_automatically_overwrites_unknown_targets(self):
+        transaction = (Path(__file__).resolve().parents[1] /
+                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        restore = transaction.split("static func restore(", 1)[1].split(
+            "static func resetToAppliedState(", 1)[0]
+        self.assertIn("if allowChangedTargets {", restore)
+        self.assertIn("recoverable.append(item)", restore)
+        self.assertIn("throw PatchPackageError.restoreTargetsChanged(", restore)
+
 if __name__ == "__main__":
     unittest.main()
