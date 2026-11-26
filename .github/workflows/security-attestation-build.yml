@@ -1,4 +1,4 @@
-name: Verify 3105 Secure Enclave attestation
+name: Verify 3105 software-key attestation
 
 on:
   push:
