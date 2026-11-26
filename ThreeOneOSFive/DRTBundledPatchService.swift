@@ -1661,6 +1661,19 @@ struct DRTSelectionWorkflow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if let title = remoteConfiguration?.ui.screens["options"]?.title, !title.isEmpty {
+                Text(title)
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(DRTPatchUX.goldGradient)
+            }
+            if let subtitle = remoteConfiguration?.ui.screens["options"]?.subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(remoteColor(
+                        remoteConfiguration?.ui.screens["options"]?.textColor,
+                        fallback: DRTPatchUX.muted
+                    ))
+            }
             section("HOLOGRAMAS", subtitle: "SELECCIONA TU EFECTO",
                     icon: "sparkles", slots: holograms, selected: hologram) { slot in
                 hologram = slot
@@ -1787,10 +1800,13 @@ struct DRTSelectionWorkflow: View {
                 } placeholder: {
                     Color.clear
                 }
+            } else if let color = remoteConfiguration?.ui.screens["options"]?.backgroundColor {
+                remoteColor(color, fallback: .clear)
             } else {
                 Color.clear
             }
         }
+        .tint(remoteColor(remoteConfiguration?.ui.screens["options"]?.accentColor, fallback: DRTPatchUX.gold))
         .alert("RESULTADO", isPresented: Binding(
             get: { feedback != nil },
             set: { if !$0 { feedback = nil } }
@@ -2012,6 +2028,16 @@ struct DRTSelectionWorkflow: View {
         case .magic: return "BALAS MÁGICAS"
         default: return slot.rawValue
         }
+    }
+
+    private func remoteColor(_ hex: String?, fallback: Color) -> Color {
+        guard let hex, hex.hasPrefix("#"),
+              let value = UInt64(hex.dropFirst(), radix: 16) else { return fallback }
+        return Color(.sRGB,
+            red: Double((value >> 16) & 0xff) / 255,
+            green: Double((value >> 8) & 0xff) / 255,
+            blue: Double(value & 0xff) / 255,
+            opacity: 1)
     }
 
     private func saveRemoteOptions() {
