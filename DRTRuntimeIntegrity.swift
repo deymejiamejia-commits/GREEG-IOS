@@ -1,9 +1,7 @@
 import CryptoKit
-import CoreFoundation
 import Darwin
 import Foundation
 import MachO
-import Security
 
 /// Release-only runtime checks for sensitive patch operations.
 /// This is a risk signal, not proof that a device is compromised.
@@ -47,144 +45,70 @@ enum DRTRuntimeIntegrityError: Error {
     case instrumentationDetected
 }
 
-/// Non-exportable P-256 signing key protected by Secure Enclave and the
-/// device passcode. No Face ID or Touch ID authentication is requested.
-enum DRTBiometricDeviceKey {
-    private static let applicationTag = Data("com.drt.runtime-attestation.p256.v2".utf8)
+/// P-256 software signing key stored in the app-private Application Support directory.
+/// This implementation does not use Keychain, LocalAuthentication, or Secure Enclave.
+enum DRTSoftwareDeviceKey {
+    private static let keyFileName = "client-private-key.p256"
 
-    static func publicKeyData(reason: String) throws -> Data {
-        let key = try privateKey()
-        guard let publicKey = SecKeyCopyPublicKey(key),
-              let external = SecKeyCopyExternalRepresentation(publicKey, nil)
-        else { throw KeyError.publicKeyUnavailable }
-        return external as Data
+    static func storageURL(fileName: String) throws -> URL {
+        let root = try FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true)
+        let directory = root.appendingPathComponent("DRTAttestation", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        try? FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: directory.path)
+        return directory.appendingPathComponent(fileName, isDirectory: false)
     }
 
-    static func sign(_ challenge: Data, reason: String) throws -> Data {
-        let key = try privateKey()
-        var error: Unmanaged<CFError>?
-        guard let signature = SecKeyCreateSignature(
-            key, .ecdsaSignatureMessageX962SHA256, challenge as CFData, &error
-        ) else {
-            if let error { throw error.takeRetainedValue() as Error }
-            throw KeyError.signatureFailed
+    private static func privateKey() throws -> P256.Signing.PrivateKey {
+        let url = try storageURL(fileName: keyFileName)
+        if let data = try? Data(contentsOf: url),
+           let key = try? P256.Signing.PrivateKey(rawRepresentation: data) {
+            return key
         }
-        return try P256.Signing.ECDSASignature(derRepresentation: signature as Data).rawRepresentation
-    }
-
-
-    /// Removes the previous Secure Enclave key so the next access creates a
-    /// fresh P-256 key during the 47-hour renewal window.
-    static func rotate() throws {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassKey,
-            kSecAttrApplicationTag as String: applicationTag,
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
-            kSecAttrKeyClass as String: kSecAttrKeyClassPrivate
-        ]
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeyError.keychain(status)
-        }
-    }
-
-    private static func privateKey() throws -> SecKey {
-        var query: [String: Any] = [
-            kSecClass as String: kSecClassKey,
-            kSecAttrApplicationTag as String: applicationTag,
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
-            kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecReturnRef as String: true
-        ]
-
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecSuccess {
-            guard let item else {
-                throw KeyError.keychainReturnedNoItem
-            }
-            let actualTypeID = CFGetTypeID(item)
-            let expectedTypeID = SecKeyGetTypeID()
-            guard actualTypeID == expectedTypeID else {
-                throw KeyError.invalidKeychainItem(
-                    expectedTypeID: expectedTypeID,
-                    actualTypeID: actualTypeID
-                )
-            }
-            // SecItemCopyMatching returns a retained CF object. Once the
-            // runtime type ID is verified, bridge it directly instead of
-            // relying on conditional Swift casting of CFTypeRef.
-            return unsafeBitCast(item, to: SecKey.self)
-        }
-        guard status == errSecItemNotFound else { throw KeyError.keychain(status) }
-
-        var accessError: Unmanaged<CFError>?
-        guard let access = SecAccessControlCreateWithFlags(
-            nil,
-            kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-            [.privateKeyUsage, .devicePasscode],
-            &accessError
-        ) else {
-            if let accessError { throw accessError.takeRetainedValue() as Error }
-            throw KeyError.accessControlFailed
-        }
-
-        let attributes: [String: Any] = [
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
-            kSecAttrKeySizeInBits as String: 256,
-            kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
-            kSecPrivateKeyAttrs as String: [
-                kSecAttrIsPermanent as String: true,
-                kSecAttrApplicationTag as String: applicationTag,
-                kSecAttrAccessControl as String: access
-            ]
-        ]
-        var creationError: Unmanaged<CFError>?
-        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, &creationError) else {
-            if let creationError {
-                let underlying = creationError.takeRetainedValue()
-                throw KeyError.secureEnclaveCreationFailed(
-                    code: CFErrorGetCode(underlying),
-                    message: CFErrorCopyDescription(underlying) as String? ?? "Sin descripción"
-                )
-            }
-            throw KeyError.secureEnclaveUnavailable
+        let key = P256.Signing.PrivateKey()
+        do {
+            try key.rawRepresentation.write(to: url, options: [.atomic])
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: url.path)
+        } catch {
+            throw KeyError.persistence(error.localizedDescription)
         }
         return key
     }
 
+    static func publicKeyData(reason: String) throws -> Data {
+        privateKey().publicKey.x963Representation
+    }
+
+    static func sign(_ challenge: Data, reason: String) throws -> Data {
+        try privateKey().signature(for: challenge).rawRepresentation
+    }
+
+    static func rotate() throws {
+        let url = try storageURL(fileName: keyFileName)
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch let error as NSError where error.code == NSFileNoSuchFileError {
+            return
+        } catch {
+            throw KeyError.persistence(error.localizedDescription)
+        }
+    }
+
     enum KeyError: Error {
-        case publicKeyUnavailable
-        case signatureFailed
-        case accessControlFailed
-        case secureEnclaveUnavailable
-        case secureEnclaveCreationFailed(code: Int, message: String)
-        case keychainReturnedNoItem
-        case invalidKeychainItem(expectedTypeID: CFTypeID, actualTypeID: CFTypeID)
-        case keychain(OSStatus)
+        case persistence(String)
     }
 }
 
-extension DRTBiometricDeviceKey.KeyError: LocalizedError {
+extension DRTSoftwareDeviceKey.KeyError: LocalizedError {
     var errorDescription: String? {
         switch self {
-        case .publicKeyUnavailable:
-            return "La clave protegida existe, pero no se pudo obtener su clave pública."
-        case .signatureFailed:
-            return "Secure Enclave no pudo firmar el desafío."
-        case .accessControlFailed:
-            return "iOS no pudo crear la política de acceso mediante código del dispositivo."
-        case .secureEnclaveUnavailable:
-            return "Secure Enclave no está disponible para crear la clave."
-        case let .secureEnclaveCreationFailed(code, message):
-            return "No se pudo crear la clave Secure Enclave (CFError \(code)): \(message)"
-        case .keychainReturnedNoItem:
-            return "Keychain indicó éxito, pero no devolvió ningún objeto de clave."
-        case let .invalidKeychainItem(expectedTypeID, actualTypeID):
-            return "Keychain devolvió un objeto inesperado (tipo \(actualTypeID); se esperaba SecKey \(expectedTypeID))."
-        case let .keychain(status):
-            return "Error de Keychain (OSStatus \(status))."
+        case let .persistence(message):
+            return "No se pudo guardar la clave local de atestación: " + message
         }
     }
 }
