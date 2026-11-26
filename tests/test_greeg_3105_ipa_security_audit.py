@@ -33,6 +33,18 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         )
         self.assertTrue(scan(self.app))
 
+    def test_rejects_utf16_big_endian_target_path(self):
+        (self.app / "appbin").write_bytes(
+            "Documents/contentcache/Optional/ios/a.bundle".encode("utf-16be")
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_case_variant_target_path(self):
+        (self.app / "appbin").write_bytes(
+            b"documents/CONTENTCACHE/optional/IOS/private.bundle"
+        )
+        self.assertTrue(scan(self.app))
+
     def test_rejects_randomized_filename_without_folder(self):
         (self.app / "appbin").write_bytes(b"assetindexer.ABCDEFGHIJKLMNOPQRSTUV")
         self.assertTrue(scan(self.app))
@@ -41,6 +53,12 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         library = self.app / "Frameworks" / "FridaGadget.dylib"
         library.parent.mkdir()
         library.write_bytes(b"pretend dylib")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_instrumentation_directory_case_insensitively(self):
+        library = self.app / "Frameworks" / "ELLEKIT.framework" / "stub"
+        library.parent.mkdir(parents=True)
+        library.write_bytes(b"pretend framework")
         self.assertTrue(scan(self.app))
 
     def test_rejects_server_only_signing_material(self):
