@@ -43,16 +43,12 @@ private struct WindowLongPressView: UIViewRepresentable {
         }
 
         func installIfNeeded(hostView: UIView) {
-            let allWindows: [UIWindow] = {
-                let sceneWindows = UIApplication.shared.connectedScenes
-                    .compactMap({ $0 as? UIWindowScene }).flatMap({ $0.windows })
-                if !sceneWindows.isEmpty { return sceneWindows }
-                // Fallback for edge cases
-                return UIApplication.shared.windows
-            }()
+            // Resolve windows only from the scene containing this view.
+            // If SwiftUI has not attached the view yet, retry below.
+            let sceneWindows = hostView.window?.windowScene?.windows ?? []
             let win = hostView.window
-                ?? allWindows.first(where: { $0.isKeyWindow })
-                ?? allWindows.first
+                ?? sceneWindows.first(where: { $0.isKeyWindow })
+                ?? sceneWindows.first
             guard let win else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak hostView] in
                     guard let hv = hostView else { return }

@@ -220,10 +220,6 @@ private enum GREEGProtectedPatchDelivery {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "key": key, "device_id": deviceID, "app_id": "3105"
-        ])
-
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         guard let expectedHost = endpoint.host, !expectedHost.isEmpty else {
@@ -234,6 +230,13 @@ private enum GREEGProtectedPatchDelivery {
             configuration: config,
             delegate: pinningDelegate,
             delegateQueue: nil
+        )
+        request.httpBody = try JSONSerialization.data(
+            withJSONObject: DRTClientAttestation.attestedPayload(
+                endpoint: endpoint, appID: "3105", license: key,
+                deviceID: deviceID, session: session
+            ),
+            options: [.sortedKeys]
         )
         let box = DownloadResult()
         let semaphore = DispatchSemaphore(value: 0)

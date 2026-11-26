@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private
+from services.greeg_3105_private.bridge import download_private, client_attestation_request
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -72,13 +72,39 @@ async def limit_untrusted_api_calls(request: Request, call_next):
     return await call_next(request)
 
 
+class ClientAttestationProof(BaseModel):
+    key_id: str
+    challenge_id: str
+    challenge: str
+    request_scope: str
+    body_sha256: str
+    sent_at_ms: int
+    client_signature: str
+
+
 class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
     app_id: Literal["3105"]
+    attestation: ClientAttestationProof | None = None
 
 
-async def authorize(request: LicenseRequest) -> dict:
+
+class AttestationChallengeRequest(LicenseRequest):
+    purpose: Literal["enroll", "request"]
+    request_scope: str = Field(min_length=1, max_length=120)
+    key_id: str | None = None
+
+
+class AttestationRegistrationRequest(LicenseRequest):
+    challenge_id: str
+    challenge: str
+    key_id: str
+    public_key_b64: str
+    client_signature: str
+
+
+async def authorize(request: LicenseRequest, http_request: Request = None) -> dict:
     if os.environ.get("VM_SECURITY_LOCKDOWN") == "1":
         raise HTTPException(503, "Service temporarily suspended.")
     subject = f"{request.app_id}:{request.device_id}:{request.key}"
@@ -103,7 +129,7 @@ async def authorize(request: LicenseRequest) -> dict:
         raise HTTPException(503, "License validation is not configured.")
     try:
         async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
-            result = await client.post(validator, json=request.model_dump())
+            result = await client.post(validator, json=request.model_dump(exclude={"attestation"}))
     except httpx.HTTPError:
         raise HTTPException(503, "License validator unreachable.")
     if result.status_code != 200:
@@ -124,6 +150,42 @@ async def authorize(request: LicenseRequest) -> dict:
                     and claims.get("state") == "device_mismatch") else "license_denied",
                 private_fingerprint)
         raise HTTPException(403, "Not authorized.")
+    if (http_request is not None
+            and http_request.url.path.startswith("/api/v1/")
+            and not http_request.url.path.startswith("/api/v1/attestation/")
+            and os.environ.get("VM_CLIENT_ATTESTATION_REQUIRED") == "1"):
+        proof = request.attestation
+        if proof is None or proof.request_scope != http_request.url.path:
+            raise HTTPException(403, "Client attestation required.")
+        canonical_body = json.dumps({
+            "app_id": request.app_id,
+            "device_id": request.device_id,
+            "key": request.key,
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        expected_body_hash = hashlib.sha256(canonical_body).hexdigest()
+        if proof.body_sha256 != expected_body_hash:
+            raise HTTPException(403, "Client attestation body mismatch.")
+        metadata = {
+            "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+            "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+            "key_id": proof.key_id,
+            "challenge_id": proof.challenge_id,
+            "challenge": proof.challenge,
+            "request_scope": proof.request_scope,
+            "method": http_request.method,
+            "path": http_request.url.path,
+            "body_sha256": proof.body_sha256,
+            "sent_at_ms": proof.sent_at_ms,
+            "client_signature": proof.client_signature,
+        }
+        try:
+            result = await asyncio.to_thread(
+                client_attestation_request, "3105", "attest_verify", metadata
+            )
+        except (httpx.HTTPError, ValueError, RuntimeError):
+            raise HTTPException(503, "Client attestation service unavailable.")
+        if result.get("attested") is not True:
+            raise HTTPException(403, "Client attestation rejected.")
     if os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
         await security_monitor.observe_device(request.key, request.device_id)
     return claims
@@ -188,6 +250,57 @@ async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
     if not await security_monitor.allow(kind, key_hash, limit):
         raise HTTPException(429, "Download limit exceeded.",
                             headers={"Retry-After": "60"})
+
+
+
+@app.post("/api/v1/attestation/challenge")
+async def create_client_attestation_challenge(
+    request: AttestationChallengeRequest
+) -> dict:
+    claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
+    if request.purpose == "enroll":
+        if request.key_id is not None or request.request_scope != "register":
+            raise HTTPException(400, "Invalid enrollment challenge.")
+    else:
+        if not request.key_id or request.request_scope not in {
+            "/api/v1/catalog"
+        } and not request.request_scope.startswith("/api/v1/patches/"):
+            raise HTTPException(400, "Invalid protected request scope.")
+    metadata = {
+        "purpose": request.purpose,
+        "request_scope": request.request_scope,
+        "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+        "key_id": request.key_id,
+    }
+    try:
+        return await asyncio.to_thread(
+            client_attestation_request, "3105", "attest_challenge", metadata
+        )
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Attestation challenge service unavailable.")
+
+
+@app.post("/api/v1/attestation/register")
+async def register_client_attestation_key(
+    request: AttestationRegistrationRequest
+) -> dict:
+    claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
+    metadata = {
+        "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+        "key_id": request.key_id,
+        "challenge_id": request.challenge_id,
+        "challenge": request.challenge,
+        "public_key_b64": request.public_key_b64,
+        "client_signature": request.client_signature,
+    }
+    try:
+        return await asyncio.to_thread(
+            client_attestation_request, "3105", "attest_register", metadata
+        )
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Attestation registration unavailable.")
 
 
 @app.post("/api/v1/catalog")

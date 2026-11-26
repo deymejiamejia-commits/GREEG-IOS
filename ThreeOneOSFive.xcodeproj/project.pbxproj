@@ -11,6 +11,8 @@
 		A10A10A10A10A10A10A10A10 /* AlokModel in Resources */ = {isa = PBXBuildFile; fileRef = A10A10A10A10A10A10A10A11; };
 		DRT90001 /* DRTExternalUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90002; };
 		DRT90003 /* DRTBundledPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90004; };
+		D7A7B1000000000000000001 /* DRTRuntimeIntegrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A7B1000000000000000002; };
+		D7A7B1000000000000000003 /* DRTClientAttestation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A7B1000000000000000004; };
 		3105A200 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A020; };
 		3105A201 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A021; };
 		3105A203 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A023; };
@@ -89,6 +91,8 @@
 		A10A10A10A10A10A10A10A11 /* AlokModel */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AlokModel; sourceTree = "<group>"; };
 		DRT90002 /* DRTExternalUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTExternalUI.swift; sourceTree = "<group>"; };
 		DRT90004 /* DRTBundledPatchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTBundledPatchService.swift; sourceTree = "<group>"; };
+		D7A7B1000000000000000002 /* DRTRuntimeIntegrity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../DRTRuntimeIntegrity.swift; sourceTree = "<group>"; };
+		D7A7B1000000000000000004 /* DRTClientAttestation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTClientAttestation.swift; sourceTree = "<group>"; };
 		3105A010 /* 3105.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "3105.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3105A020 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		3105A021 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -210,6 +214,8 @@
 				DRT90002 /* DRTExternalUI.swift */,
 				A10A10A10A10A10A10A10A11 /* AlokModel */,
 				DRT90004 /* DRTBundledPatchService.swift */,
+				D7A7B1000000000000000002 /* DRTRuntimeIntegrity.swift */,
+				D7A7B1000000000000000004 /* DRTClientAttestation.swift */,
 				DRTSEC000000000000000002 /* DRTServerTrustPinning.swift */,
 				DRT93999 /* DRTPatches */,
 				DRT94000 /* DRTBackgroundVideos */,
@@ -422,7 +428,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3105A200, 3105A201, VM3D0001, DRT90001, DRT90003, 3105A203, 3105A204,
+				3105A200, 3105A201, VM3D0001, DRT90001, DRT90003, D7A7B1000000000000000001, D7A7B1000000000000000003, 3105A203, 3105A204,
 				3105A205, 3105A206, 3105A207, 3105A209,
 				3105A210, 3105A220, 3105A221, 3105A222, 3105A223,
 				3105A224, 3105A225,

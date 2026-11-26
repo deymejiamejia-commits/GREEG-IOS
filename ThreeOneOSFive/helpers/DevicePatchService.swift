@@ -2,6 +2,9 @@ import Foundation
 
 enum DevicePatchService {
     static func apply(project: PatchProject) throws -> PatchTransactionReceipt {
+        guard DRTRuntimeIntegrity.isAcceptableForSensitiveOperation else {
+            throw DRTRuntimeIntegrityError.instrumentationDetected
+        }
         let bundleIDs = orderedBundleIdentifiers(in: project)
         return try withResolvedContainers(bundleIDs: bundleIDs) { roots in
             try PatchTransaction.apply(
