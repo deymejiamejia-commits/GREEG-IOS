@@ -28,7 +28,7 @@ SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag", "magic",
     "neck_antena", "body_antena", "drag_antena",
     "pablo", "mencho", "neblusa", "cuadros", "tocino",
-    "gregg_personalizado"
+    "gregg_personalizado", "fps144"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Keep this allowlist in sync with vmstore-private-bridge's catalog upload
