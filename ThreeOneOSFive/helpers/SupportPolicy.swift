@@ -7,7 +7,7 @@ enum ExploitSupportPolicy {
 
     static let verifiedIOS17Range = "17.0–17.7.x"
     static let verifiedIOS18Range = "18.0–18.7.1"
-    static let verifiedIOS26Range = "26.0–26.6.1"
+    static let verifiedIOS26Range = "26.0.x"
 
     static let ios27PublicTestVersions = ["27.0", "27.0.1", "27.1", "27.2", "27.2.1", "27.3"]
 
@@ -108,16 +108,15 @@ enum ExploitSupportPolicy {
         guard minor >= 0, patch >= 0 else { return false }
         if major == 17 { return minor <= 7 }
         if major == 18 { return minor < 7 || (minor == 7 && patch <= 1) }
-        return major >= 27
+
+        // offsets_init() in kexploit/offsets.m rejects every version >= 26.1.
+        // Keep this chain limited to the actual 26.0.x offset table; iOS 27+
+        // may still launch the app, but must not be reported as exploit-ready.
+        if major == 26 { return minor == 0 }
+        return false
     }
 
     static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        if major >= 27 { return true }
-        if supportsKernelExploit(major: major, minor: minor, patch: patch) { return true }
-        if major == 26 {
-            guard minor >= 0, patch >= 0 else { return false }
-            return minor < 6 || (minor == 6 && patch <= 1)
-        }
-        return false
+        supportsKernelExploit(major: major, minor: minor, patch: patch)
     }
 }
