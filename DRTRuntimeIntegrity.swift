@@ -2,7 +2,6 @@ import CryptoKit
 import CoreFoundation
 import Darwin
 import Foundation
-import LocalAuthentication
 import MachO
 import Security
 
@@ -49,15 +48,12 @@ enum DRTRuntimeIntegrityError: Error {
 }
 
 /// Non-exportable P-256 signing key protected by Secure Enclave and the
-/// current biometric enrollment. Biometrics authorize signing; they are
-/// never treated as cryptographic key material or as a nonce.
+/// device passcode. No Face ID or Touch ID authentication is requested.
 enum DRTBiometricDeviceKey {
     private static let applicationTag = Data("com.drt.runtime-attestation.p256.v1".utf8)
 
     static func publicKeyData(reason: String) throws -> Data {
-        let context = LAContext()
-        context.localizedReason = reason
-        let key = try privateKey(authenticationContext: context)
+        let key = try privateKey()
         guard let publicKey = SecKeyCopyPublicKey(key),
               let external = SecKeyCopyExternalRepresentation(publicKey, nil)
         else { throw KeyError.publicKeyUnavailable }
@@ -65,9 +61,7 @@ enum DRTBiometricDeviceKey {
     }
 
     static func sign(_ challenge: Data, reason: String) throws -> Data {
-        let context = LAContext()
-        context.localizedReason = reason
-        let key = try privateKey(authenticationContext: context)
+        let key = try privateKey()
         var error: Unmanaged<CFError>?
         guard let signature = SecKeyCreateSignature(
             key, .ecdsaSignatureMessageX962SHA256, challenge as CFData, &error
@@ -94,7 +88,7 @@ enum DRTBiometricDeviceKey {
         }
     }
 
-    private static func privateKey(authenticationContext: LAContext?) throws -> SecKey {
+    private static func privateKey() throws -> SecKey {
         var query: [String: Any] = [
             kSecClass as String: kSecClassKey,
             kSecAttrApplicationTag as String: applicationTag,
@@ -103,9 +97,6 @@ enum DRTBiometricDeviceKey {
             kSecMatchLimit as String: kSecMatchLimitOne,
             kSecReturnRef as String: true
         ]
-        if let authenticationContext {
-            query[kSecUseAuthenticationContext as String] = authenticationContext
-        }
 
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
@@ -132,7 +123,7 @@ enum DRTBiometricDeviceKey {
         guard let access = SecAccessControlCreateWithFlags(
             nil,
             kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-            [.privateKeyUsage, .biometryCurrentSet],
+            [.privateKeyUsage, .devicePasscode],
             &accessError
         ) else {
             if let accessError { throw accessError.takeRetainedValue() as Error }
@@ -179,11 +170,11 @@ extension DRTBiometricDeviceKey.KeyError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .publicKeyUnavailable:
-            return "La clave biométrica existe, pero no se pudo obtener su clave pública."
+            return "La clave protegida existe, pero no se pudo obtener su clave pública."
         case .signatureFailed:
             return "Secure Enclave no pudo firmar el desafío."
         case .accessControlFailed:
-            return "iOS no pudo crear la política de acceso biométrico."
+            return "iOS no pudo crear la política de acceso mediante código del dispositivo."
         case .secureEnclaveUnavailable:
             return "Secure Enclave no está disponible para crear la clave."
         case let .secureEnclaveCreationFailed(code, message):
