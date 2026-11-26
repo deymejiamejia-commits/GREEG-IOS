@@ -109,11 +109,16 @@ enum DRTBiometricDeviceKey {
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecSuccess {
-            // Security returns an opaque CFTypeRef. Use Swift's conditional
-            // bridge rather than assuming every successful result is a SecKey;
-            // this also accommodates the SecKey wrapper returned by iOS.
-            guard let item, let key = item as? SecKey else {
-                throw KeyError.invalidKeychainItem
+            guard let item else {
+                throw KeyError.keychainReturnedNoItem
+            }
+            let actualTypeID = CFGetTypeID(item)
+            let expectedTypeID = SecKeyGetTypeID()
+            guard actualTypeID == expectedTypeID, let key = item as? SecKey else {
+                throw KeyError.invalidKeychainItem(
+                    expectedTypeID: expectedTypeID,
+                    actualTypeID: actualTypeID
+                )
             }
             return key
         }
@@ -151,7 +156,29 @@ enum DRTBiometricDeviceKey {
         case signatureFailed
         case accessControlFailed
         case secureEnclaveUnavailable
-        case invalidKeychainItem
+        case keychainReturnedNoItem
+        case invalidKeychainItem(expectedTypeID: CFTypeID, actualTypeID: CFTypeID)
         case keychain(OSStatus)
+    }
+}
+
+extension DRTBiometricDeviceKey.KeyError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .publicKeyUnavailable:
+            return "La clave biométrica existe, pero no se pudo obtener su clave pública."
+        case .signatureFailed:
+            return "Secure Enclave no pudo firmar el desafío."
+        case .accessControlFailed:
+            return "iOS no pudo crear la política de acceso biométrico."
+        case .secureEnclaveUnavailable:
+            return "Secure Enclave no está disponible para crear la clave."
+        case .keychainReturnedNoItem:
+            return "Keychain indicó éxito, pero no devolvió ningún objeto de clave."
+        case let .invalidKeychainItem(expectedTypeID, actualTypeID):
+            return "Keychain devolvió un objeto inesperado (tipo \(actualTypeID); se esperaba SecKey \(expectedTypeID))."
+        case let .keychain(status):
+            return "Error de Keychain (OSStatus \(status))."
+        }
     }
 }
