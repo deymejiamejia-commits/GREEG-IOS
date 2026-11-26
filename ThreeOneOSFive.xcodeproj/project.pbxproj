@@ -6,12 +6,6 @@
 	objectVersion = 56;
 	objects = {
 
-/* Begin XCSwiftPackageProductDependency section */
-		DRTSEC000000000000000005 /* ConfidentialKit */ = {isa = XCSwiftPackageProductDependency; package = DRTSEC000000000000000006; productName = ConfidentialKit; };
-/* End XCSwiftPackageProductDependency section */
-/* Begin XCRemoteSwiftPackageReference section */
-		DRTSEC000000000000000006 /* XCRemoteSwiftPackageReference "swift-confidential" */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/securevale/swift-confidential.git"; requirement = {kind = exactVersion; version = 0.5.2; }; };
-/* End XCRemoteSwiftPackageReference section */
 /* Begin PBXBuildFile section */
 		VM3D0001 /* VMOutfit3DSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = VM3D0002; };
 		A10A10A10A10A10A10A10A10 /* AlokModel in Resources */ = {isa = PBXBuildFile; fileRef = A10A10A10A10A10A10A10A11; };
@@ -88,7 +82,6 @@
 		3105A228 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3105A120; };
 		3105A211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3105A031; };
 		DRTSEC000000000000000001 /* DRTServerTrustPinning.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRTSEC000000000000000002; };
-		DRTSEC000000000000000003 /* ConfidentialKit in Frameworks */ = {isa = PBXBuildFile; productRef = DRTSEC000000000000000005; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -192,7 +185,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				DRTSEC000000000000000003 /* ConfidentialKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -378,9 +370,6 @@
 			name = 3105;
 			productName = 3105;
 			productReference = 3105A010;
-            packageProductDependencies = (
-                DRTSEC000000000000000005 /* ConfidentialKit */,
-            );
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -404,9 +393,6 @@
 				Base,
 			);
 			mainGroup = 3105A400;
-            packageReferences = (
-                DRTSEC000000000000000006 /* XCRemoteSwiftPackageReference "swift-confidential" */,
-            );
 			productRefGroup = 3105A402;
 			projectDirPath = "";
 			projectRoot = "";
