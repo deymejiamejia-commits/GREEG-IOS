@@ -23,6 +23,21 @@ BANNED = (
     "PatchWorkspaceService", "com.vmstore.private-patch-metadata.",
     "vm-store-keys.onrender.com/api/validate",
 )
+ASSET_RENAMES = {
+    "GreggCharacterMesh": "VXAssetA",
+    "GreggAtlasFace": "VXAssetB",
+    "GreggAtlasFootwear": "VXAssetC",
+    "GreggAtlasHair": "VXAssetD",
+    "GreggAtlasJacket": "VXAssetE",
+    "LucioHologramCuadro": "VXPreviewA",
+    "LucioHologramNeblusa": "VXPreviewB",
+    "LucioHologramTocino": "VXPreviewC",
+    "LucioHologramMencho": "VXPreviewD",
+    "LucioHologramPablo": "VXPreviewE"
+}
+
+BANNED += tuple(ASSET_RENAMES)
+
 TYPES = {
     "PatchProjectStore": "VXComponentA",
     "PatchWorkspaceService": "VXComponentB",
@@ -76,6 +91,8 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
             "net.vx.s." + app
         ).replace("VM_STORE_LICENSE_URL", "E0")
         revised = revised.replace(PATCH_KEYS[app], "E1")
+        for old_asset, new_asset in ASSET_RENAMES.items():
+            revised = revised.replace(old_asset, new_asset)
 
         for local_name in ("configured", "configuredURL"):
             old = ('URL(string: ' + local_name +
@@ -131,6 +148,23 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
             project_text = project_text.replace(old_name, new_name)
             rename_targets.append((matches[0], matches[0].with_name(new_name)))
 
+    # Rename embedded asset-catalog identifiers in the disposable build.
+    # The resource bytes remain available to the UI; this only removes descriptive
+    # names from the compiled asset catalog and corresponding Swift references.
+    asset_renames: list[tuple[Path, Path]] = []
+    assets_directory = directory / "Assets.xcassets"
+    if assets_directory.is_dir():
+        for old_asset, new_asset in ASSET_RENAMES.items():
+            for extension in ("dataset", "imageset"):
+                old_path = assets_directory / (old_asset + "." + extension)
+                new_path = assets_directory / (new_asset + "." + extension)
+                if old_path.exists():
+                    if old_path.is_symlink() or old_path.parent != assets_directory:
+                        raise ValueError("Unsafe asset catalog path: " + old_asset)
+                    if new_path.exists():
+                        raise ValueError("Asset rename target already exists: " + new_asset)
+                    asset_renames.append((old_path, new_path))
+
     # All checks succeed before replacing files. This only mutates disposable CI.
     for file, revised in changed.items():
         file.write_text(revised, encoding="utf-8")
@@ -138,6 +172,8 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         old_path.rename(new_path)
     if project_text is not None:
         project_file.write_text(project_text, encoding="utf-8")
+    for old_path, new_path in asset_renames:
+        old_path.rename(new_path)
     info_path.write_bytes(encoded_plist)
     print(f"Release surface minimized for {app}: {len(changed)} Swift sources; "
           f"{len(rename_targets)} source filenames anonymized.")
