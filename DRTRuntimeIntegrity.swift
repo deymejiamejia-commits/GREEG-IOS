@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 import LocalAuthentication
@@ -73,7 +74,23 @@ enum DRTBiometricDeviceKey {
             if let error { throw error.takeRetainedValue() as Error }
             throw KeyError.signatureFailed
         }
-        return signature as Data
+        return try P256.Signing.ECDSASignature(derRepresentation: signature as Data).rawRepresentation
+    }
+
+
+    /// Removes the previous Secure Enclave key so the next access creates a
+    /// fresh P-256 key during the 47-hour renewal window.
+    static func rotate() throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassKey,
+            kSecAttrApplicationTag as String: applicationTag,
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPrivate
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeyError.keychain(status)
+        }
     }
 
     private static func privateKey(authenticationContext: LAContext?) throws -> SecKey {
