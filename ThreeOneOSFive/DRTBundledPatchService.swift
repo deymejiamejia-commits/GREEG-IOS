@@ -277,6 +277,10 @@ private enum GREEGProtectedPatchDelivery {
         return base.appendingPathComponent("api/v1/public-ui")
     }
 
+    static func fetchRemoteConfiguration() throws -> DRTRemoteAppConfiguration {
+        try GREEGProtectedPatchDelivery.fetchRemoteConfiguration()
+    }
+
     static func fetchPublicUI() throws -> DRTRemotePublicUI {
         let raw = try get(to: publicUIURL(), maximumBytes: 128 * 1024)
         let decoder = JSONDecoder()
