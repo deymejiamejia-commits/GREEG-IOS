@@ -50,6 +50,14 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("inspectRestore(receipt: receipt)", service)
         self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
 
+    def test_deactivation_uses_active_receipts_not_the_new_saved_selection(self):
+        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
+            "// Los App Intents", 1)[0]
+        deactivate = coordinator.split("func deactivate()", 1)[1]
+        self.assertIn("activeSlot(in: group)", deactivate)
+        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar]", deactivate)
+        self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
+
     def test_3105_uses_actual_license_expiry(self):
         guard = SOURCE.split("private enum DRTShortcutLicenseGuard", 1)[1].split("// MARK: - Selección guiada", 1)[0]
         self.assertIn("AccessKeyStore.hasExpired()", guard)
