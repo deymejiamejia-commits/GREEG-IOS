@@ -163,14 +163,12 @@ private enum GREEGProtectedPatchDelivery {
     }
 
     static var isEnabled: Bool {
-        guard let url = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String
-        else { return false }
-        return !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard let url = URL(string: DRTObfuscatedEndpoints.$patchAPIURL) else { return false }
+        return url.scheme?.lowercased() == "https" && url.host != nil
     }
 
     private static func url(for slot: DRTBundledPatchSlot) throws -> URL {
-        guard let endpoint = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String,
-              let base = URL(string: endpoint),
+        guard let base = URL(string: DRTObfuscatedEndpoints.$patchAPIURL),
               base.scheme?.lowercased() == "https",
               base.host != nil, base.user == nil, base.password == nil,
               base.query == nil, base.fragment == nil
