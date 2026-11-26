@@ -1285,7 +1285,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         }
         return restored
     }
-}}
+}
 
 // Los App Intents pueden encontrarse en Atajos y solicitan ejecutarse
 // en segundo plano sin traer nuestra app al frente del juego.
