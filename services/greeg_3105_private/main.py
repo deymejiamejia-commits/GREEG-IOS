@@ -72,10 +72,21 @@ async def limit_untrusted_api_calls(request: Request, call_next):
     return await call_next(request)
 
 
+class ClientAttestationProof(BaseModel):
+    key_id: str
+    challenge_id: str
+    challenge: str
+    request_scope: str
+    body_sha256: str
+    sent_at_ms: int
+    client_signature: str
+
+
 class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
     app_id: Literal["3105"]
+    attestation: ClientAttestationProof | None = None
 
 
 
@@ -93,7 +104,7 @@ class AttestationRegistrationRequest(LicenseRequest):
     client_signature: str
 
 
-async def authorize(request: LicenseRequest) -> dict:
+async def authorize(request: LicenseRequest, http_request: Request | None = None) -> dict:
     if os.environ.get("VM_SECURITY_LOCKDOWN") == "1":
         raise HTTPException(503, "Service temporarily suspended.")
     subject = f"{request.app_id}:{request.device_id}:{request.key}"
@@ -139,6 +150,42 @@ async def authorize(request: LicenseRequest) -> dict:
                     and claims.get("state") == "device_mismatch") else "license_denied",
                 private_fingerprint)
         raise HTTPException(403, "Not authorized.")
+    if (http_request is not None
+            and http_request.url.path.startswith("/api/v1/")
+            and not http_request.url.path.startswith("/api/v1/attestation/")
+            and os.environ.get("VM_CLIENT_ATTESTATION_REQUIRED") == "1"):
+        proof = request.attestation
+        if proof is None or proof.request_scope != http_request.url.path:
+            raise HTTPException(403, "Client attestation required.")
+        canonical_body = json.dumps({
+            "app_id": request.app_id,
+            "device_id": request.device_id,
+            "key": request.key,
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        expected_body_hash = hashlib.sha256(canonical_body).hexdigest()
+        if proof.body_sha256 != expected_body_hash:
+            raise HTTPException(403, "Client attestation body mismatch.")
+        metadata = {
+            "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+            "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+            "key_id": proof.key_id,
+            "challenge_id": proof.challenge_id,
+            "challenge": proof.challenge,
+            "request_scope": proof.request_scope,
+            "method": http_request.method,
+            "path": http_request.url.path,
+            "body_sha256": proof.body_sha256,
+            "sent_at_ms": proof.sent_at_ms,
+            "client_signature": proof.client_signature,
+        }
+        try:
+            result = await asyncio.to_thread(
+                client_attestation_request, "3105", "attest_verify", metadata
+            )
+        except (httpx.HTTPError, ValueError, RuntimeError):
+            raise HTTPException(503, "Client attestation service unavailable.")
+        if result.get("attested") is not True:
+            raise HTTPException(403, "Client attestation rejected.")
     if os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
         await security_monitor.observe_device(request.key, request.device_id)
     return claims
