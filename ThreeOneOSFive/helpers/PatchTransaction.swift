@@ -81,6 +81,12 @@ enum PatchTransaction {
         let target: URL
     }
 
+    private struct CurrentFileSnapshot {
+        let target: URL
+        let existed: Bool
+        let snapshotURL: URL?
+    }
+
     private enum AppliedSource {
         case file(URL)
         case data(Data)
@@ -916,6 +922,68 @@ enum PatchTransaction {
                   contents.isEmpty else { continue }
             try? fileManager.removeItem(at: directory)
         }
+    }
+
+    // Used by resetToAppliedState, whose purpose is to reapply a known patch.
+    // The ordinary restore path is intentionally resumable and does not roll
+    // targets back after a partial restore.
+    private static func withCurrentStateRecovery(
+        _ resolved: [ResolvedRecord],
+        transactionDirectory: URL,
+        fileManager: FileManager,
+        operation: () throws -> Void
+    ) throws {
+        let recoveryDirectory = transactionDirectory.appendingPathComponent(
+            ".recovery-\(UUID().uuidString)",
+            isDirectory: true
+        )
+        try fileManager.createDirectory(at: recoveryDirectory, withIntermediateDirectories: false)
+        var snapshots: [CurrentFileSnapshot] = []
+        do {
+            for (index, item) in resolved.enumerated() {
+                guard fileManager.fileExists(atPath: item.target.path) else {
+                    snapshots.append(CurrentFileSnapshot(
+                        target: item.target,
+                        existed: false,
+                        snapshotURL: nil
+                    ))
+                    continue
+                }
+                let snapshotURL = recoveryDirectory.appendingPathComponent("\(index).current")
+                try fileManager.copyItem(at: item.target, to: snapshotURL)
+                guard try digestFile(snapshotURL) == digestFile(item.target) else {
+                    throw PatchPackageError.restoreFailed
+                }
+                snapshots.append(CurrentFileSnapshot(
+                    target: item.target,
+                    existed: true,
+                    snapshotURL: snapshotURL
+                ))
+            }
+        } catch {
+            try? fileManager.removeItem(at: recoveryDirectory)
+            throw error
+        }
+
+        do {
+            try operation()
+        } catch {
+            do {
+                for snapshot in snapshots.reversed() {
+                    if snapshot.existed, let snapshotURL = snapshot.snapshotURL {
+                        try atomicCopy(snapshotURL, to: snapshot.target, fileManager: fileManager)
+                    } else if fileManager.fileExists(atPath: snapshot.target.path) {
+                        try fileManager.removeItem(at: snapshot.target)
+                    }
+                }
+                try? fileManager.removeItem(at: recoveryDirectory)
+            } catch {
+                // Keep the recovery directory when rollback cannot complete.
+                throw PatchPackageError.restoreFailed
+            }
+            throw error
+        }
+        try? fileManager.removeItem(at: recoveryDirectory)
     }
 
     private static func restoreRecords(
