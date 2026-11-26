@@ -55,6 +55,13 @@ struct DRTRemoteUI: Decodable, Sendable {
     let screens: [String: DRTRemoteUIScreen]
 }
 
+struct DRTRemotePublicUI: Decodable, Sendable {
+    let appID: String
+    let version: Int
+    let ui: DRTRemoteUI
+    let publishedAt: String?
+}
+
 struct DRTRemoteAppConfiguration: Decodable, Sendable {
     let appID: String
     let version: Int
@@ -253,6 +260,79 @@ private enum GREEGProtectedPatchDelivery {
             .appendingPathComponent("catalog")
         let raw = try post(to: url, maximumBytes: 256 * 1024)
         try DRTPrivatePatchMetadata.update(raw)
+    }
+
+    private static func publicUIURL() throws -> URL {
+        #if DEBUG
+        let configured = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String
+        let candidate = URL(string: configured ?? "")
+        #else
+        let candidate = URL(string: DRTObfuscatedEndpoints.$patchAPIURL)
+        #endif
+        guard let base = candidate,
+              base.scheme?.lowercased() == "https",
+              base.host != nil, base.user == nil, base.password == nil,
+              base.query == nil, base.fragment == nil
+        else { throw DeliveryError.invalidConfiguration }
+        return base.appendingPathComponent("api/v1/public-ui")
+    }
+
+    static func fetchPublicUI() throws -> DRTRemotePublicUI {
+        let raw = try get(to: publicUIURL(), maximumBytes: 128 * 1024)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let result = try decoder.decode(DRTRemotePublicUI.self, from: raw)
+        guard result.appID == "3105", result.version >= 0,
+              result.ui.schemaVersion == 1 else {
+            throw DeliveryError.invalidPayload
+        }
+        return result
+    }
+
+    private static func get(to endpoint: URL, maximumBytes: Int) throws -> Data {
+        guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 25
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        let session: URLSession
+        #if true
+        guard let expectedHost = endpoint.host, !expectedHost.isEmpty else {
+            throw DeliveryError.invalidConfiguration
+        }
+        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: expectedHost)
+        session = URLSession(configuration: configuration, delegate: pinningDelegate, delegateQueue: nil)
+        #else
+        session = URLSession(configuration: configuration)
+        #endif
+        let box = DownloadResult()
+        let semaphore = DispatchSemaphore(value: 0)
+        let task = session.dataTask(with: request) { data, response, error in
+            box.set(data, response, error)
+            semaphore.signal()
+        }
+        task.resume()
+        guard semaphore.wait(timeout: .now() + 30) == .success else {
+            task.cancel()
+            session.invalidateAndCancel()
+            throw DeliveryError.requestTimedOut
+        }
+        session.finishTasksAndInvalidate()
+        let (data, response, error) = box.get()()
+        if error != nil { throw DeliveryError.transportFailure }
+        guard let response = response as? HTTPURLResponse else {
+            throw DeliveryError.transportFailure
+        }
+        guard response.statusCode == 200 else {
+            throw DeliveryError.httpStatus(response.statusCode)
+        }
+        guard let data, !data.isEmpty, data.count <= maximumBytes else {
+            throw DeliveryError.invalidPayload
+        }
+        return data
     }
 
     private static func remoteConfigurationURL() throws -> URL {
