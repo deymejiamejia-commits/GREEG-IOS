@@ -5,7 +5,6 @@ audited. Opaque names and base64 are NOT cryptographic security controls.
 """
 from __future__ import annotations
 
-import base64
 import plistlib
 import tempfile
 import unittest
@@ -30,9 +29,9 @@ final class PatchProjectStore {}
 enum PatchWorkspaceService {}
 enum DRTPrivatePatchMetadata {}
 let service = "com.vmstore.private-patch-metadata.APP"
-let endpoint = "VM_STORE_PATCH_API_URL"
-let configured = "VM_STORE_LICENSE_URL"
-guard let url = URL(string: configured ?? "https://vm-store-keys.onrender.com/api/validate")
+let endpoint = DRTObfuscatedEndpoints.$patchAPIURL
+let configured = DRTObfuscatedEndpoints.$licenseValidationURL
+guard let url = URL(string: configured)
 let base = URL(string: endpoint),
 """.replace("APP", app).replace("VM_STORE_PATCH_API_URL", PATCH_KEYS[app]),
                 encoding="utf-8"
@@ -44,6 +43,17 @@ let base = URL(string: endpoint),
                 PATCH_KEYS[app]:
                     "https://private.example.invalid"
             }, file)
+        (directory / "DRTServerTrustPinning.swift").write_text(
+            """
+enum DRTObfuscatedEndpoints {
+    static #Obfuscate {
+        let licenseValidationURL = "__LICENSE_VALIDATION_URL__"
+        let patchAPIURL = "__PATCH_API_URL__"
+    }
+}
+""",
+            encoding="utf-8"
+        )
         return directory
 
     def test_rewrites_sources_and_config_without_plain_urls(self) -> None:
@@ -51,7 +61,7 @@ let base = URL(string: endpoint),
             with self.subTest(app=app):
                 directory = self.build_fixture(app)
                 changed = convert(self.root, app, disposable_build=True)
-                self.assertEqual(changed, 16)
+                self.assertEqual(changed, 17)
                 text = (directory / "f0.swift").read_text(encoding="utf-8")
                 self.assertNotIn("PatchProjectStore", text)
                 self.assertNotIn("PatchWorkspaceService", text)
@@ -60,19 +70,21 @@ let base = URL(string: endpoint),
                 self.assertNotIn("VM_STORE_PATCH_API_URL", text)
                 self.assertNotIn("vm-store-keys.onrender.com", text)
                 self.assertIn("VXComponentA", text)
-                self.assertIn("Data(base64Encoded: endpoint)", text)
+                self.assertIn("DRTObfuscatedEndpoints.$patchAPIURL", text)
+                self.assertIn("DRTObfuscatedEndpoints.$licenseValidationURL", text)
+                pinning = (directory / "DRTServerTrustPinning.swift").read_text(encoding="utf-8")
+                self.assertIn("https://vm-store-keys.onrender.com/api/validate", pinning)
+                self.assertIn("https://private.example.invalid", pinning)
+                self.assertNotIn("__LICENSE_VALIDATION_URL__", pinning)
+                self.assertNotIn("__PATCH_API_URL__", pinning)
                 with (directory / "Info.plist").open("rb") as file:
                     info = plistlib.load(file)
                 self.assertNotIn("VM_STORE_LICENSE_URL", info)
                 self.assertIs(info["UIFileSharingEnabled"], False)
-                self.assertEqual(
-                    base64.b64decode(info["E0"]).decode(),
-                    "https://vm-store-keys.onrender.com/api/validate"
-                )
-                self.assertEqual(
-                    base64.b64decode(info["E1"]).decode(),
-                    "https://private.example.invalid"
-                )
+                self.assertNotIn("E0", info)
+                self.assertNotIn("E1", info)
+                self.assertNotIn("https://vm-store-keys.onrender.com/api/validate", str(info))
+                self.assertNotIn("https://private.example.invalid", str(info))
 
     def test_refuses_to_touch_persistent_checkout(self) -> None:
         self.build_fixture("3105")
