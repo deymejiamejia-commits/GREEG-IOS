@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private, signed_request, fetch_remote_config
+from services.greeg_3105_private.bridge import download_private, fetch_public_ui, signed_request, fetch_remote_config
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -326,6 +326,19 @@ async def get_protected_catalog(
     return Response(raw, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
         "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
+@app.get("/api/v1/public-ui")
+async def get_public_ui() -> Response:
+    """Expose only published visual tokens/assets; never expose catalog paths or licenses."""
+    try:
+        payload = await asyncio.to_thread(fetch_public_ui, "3105")
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Public UI configuration unavailable.")
+    return JSONResponse(payload, headers={
+        "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
     })
 
