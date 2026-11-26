@@ -24,6 +24,18 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("DRTCombinedPatchCoordinator.apply([hologram, aim])", coordinator)
         self.assertIn("try await Task.detached(priority: .userInitiated)", SOURCE)
 
+
+    def test_activation_recovers_interrupted_journals_before_applying(self):
+        service = SOURCE.split("enum DRTBundledPatchService", 1)[1].split("private enum DRTSavedPatchShortcutError", 1)[0]
+        self.assertIn("slot.group == group && confirmedReceipt(for: slot) != nil", service)
+        self.assertIn("static func recoverInterruptedTransactions", service)
+        self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
+
+    def test_shortcut_deactivation_recovers_only_its_saved_groups(self):
+        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
+        self.assertIn("recoverInterruptedTransactions(in: [.hologram, .avatar])", coordinator)
+        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar]", coordinator)
+
     def test_3105_uses_actual_license_expiry(self):
         guard = SOURCE.split("private enum DRTShortcutLicenseGuard", 1)[1].split("// MARK: - Selección guiada", 1)[0]
         self.assertIn("AccessKeyStore.hasExpired()", guard)
