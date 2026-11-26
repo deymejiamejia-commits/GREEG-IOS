@@ -970,12 +970,13 @@ enum PatchTransaction {
                             throw PatchPackageError.restoreFailed
                         }
                     }
-                } else {
-                    guard !targetExists
-                            || (try digestFile(target)) == record.replacementDigest else {
+                } else if targetExists {
+                    let currentDigest = try digestFile(target)
+                    guard currentDigest == record.replacementDigest else {
                         throw PatchPackageError.restoreFailed
                     }
-                    if !targetExists { continue }
+                } else {
+                    continue
                 }
             }
             resolvedTargets.append((record, target))
