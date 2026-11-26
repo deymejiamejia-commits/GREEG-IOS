@@ -26,6 +26,10 @@ TYPES = {
     "PatchWorkspaceService": "VXComponentB",
     "DRTPrivatePatchMetadata": "VXComponentC",
 }
+SOURCE_FILE_RENAMES = {
+    "PatchProjectStore.swift": "VXComponentA.swift",
+    "PatchWorkspaceService.swift": "VXComponentB.swift",
+}
 
 def _valid(url: str) -> bool:
     parsed = urlsplit(url)
@@ -134,10 +138,27 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
     if license_url.encode() in encoded_plist or patch_url.encode() in encoded_plist:
         raise ValueError("Release Info.plist still contains a readable network endpoint")
 
+    project_file = root / (BASE[app] + ".xcodeproj") / "project.pbxproj"
+    project_text = None
+    rename_targets = []
+    if app == "3105" and project_file.exists():
+        project_text = project_file.read_text(encoding="utf-8")
+        for old_name, new_name in SOURCE_FILE_RENAMES.items():
+            matches = list(directory.rglob(old_name))
+            if len(matches) != 1 or old_name not in project_text:
+                raise ValueError("Expected exactly one Xcode source reference: " + old_name)
+            project_text = project_text.replace(old_name, new_name)
+            rename_targets.append((matches[0], matches[0].with_name(new_name)))
+
     for file, revised in changed.items():
         file.write_text(revised, encoding="utf-8")
+    for old_path, new_path in rename_targets:
+        old_path.rename(new_path)
+    if project_text is not None:
+        project_file.write_text(project_text, encoding="utf-8")
     info_path.write_bytes(encoded_plist)
-    print(f"Release surface minimized for {app}: {len(changed)} Swift sources; endpoints XOR-obfuscated.")
+    print(f"Release surface minimized for {app}: {len(changed)} Swift sources; "
+          f"{len(rename_targets)} filenames anonymized; endpoints XOR-obfuscated.")
     return len(changed)
 
 if __name__ == "__main__":
