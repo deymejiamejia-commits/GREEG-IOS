@@ -450,18 +450,27 @@ enum PatchTransaction {
             var journal = try activeJournal(for: receipt)
             let transactionDirectory = receipt.journalURL.deletingLastPathComponent()
             stage = "resolve-container-identities"
+            // A game container UUID can change after reinstall/update. A restore may
+            // follow that relocation only when every existing target is independently
+            // proven to contain this transaction's exact original or replacement bytes.
+            // Missing targets in a relocated container remain blocked.
             let roots = try resolvedRoots(
                 journal: journal,
-                containerResolver: containerResolver
+                containerResolver: containerResolver,
+                allowContainerRelocation: true
             )
+            let relocatedBundleIDs = Set(journal.records.compactMap { record in
+                guard let root = roots[record.bundleID],
+                      containerFingerprint(root) != record.containerFingerprint else { return nil }
+                return record.bundleID
+            })
             stage = "verify-targets-and-original-backups"
             let resolved = try resolvedRecords(
                 journal.records,
                 transactionDirectory: transactionDirectory,
                 roots: roots,
-                // A missing target or parent is recoverable from a verified backup.
-                // Existing targets still undergo strict path and symlink validation.
                 allowMissingParents: true,
+                allowContainerRelocation: true,
                 fileManager: fileManager
             )
             stage = "compare-current-targets"
@@ -544,8 +553,15 @@ enum PatchTransaction {
                 recordsToRestore = recoverable
             }
             stage = "validate-created-directories"
+            // Do not remove directories recorded under an old container identity.
+            // File restoration is verified above; directory cleanup is optional.
+            let safeCreatedDirectories = (journal.createdDirectories ?? []).filter { item in
+                guard let root = roots[item.bundleID] else { return false }
+                return !relocatedBundleIDs.contains(item.bundleID)
+                    && containerFingerprint(root) == item.containerFingerprint
+            }
             let createdDirectoryURLs = try resolvedCreatedDirectories(
-                journal.createdDirectories ?? [],
+                safeCreatedDirectories,
                 roots: roots,
                 fileManager: fileManager
             )
@@ -799,20 +815,23 @@ enum PatchTransaction {
 
     private static func resolvedRoots(
         journal: Journal,
-        containerResolver: (String) throws -> URL
+        containerResolver: (String) throws -> URL,
+        allowContainerRelocation: Bool = false
     ) throws -> [String: URL] {
         var roots: [String: URL] = [:]
         let identities = journal.records.map { ($0.bundleID, $0.containerFingerprint) }
             + (journal.createdDirectories ?? []).map { ($0.bundleID, $0.containerFingerprint) }
         for (bundleID, expectedFingerprint) in identities {
             if let root = roots[bundleID] {
-                guard containerFingerprint(root) == expectedFingerprint else {
+                guard allowContainerRelocation
+                    || containerFingerprint(root) == expectedFingerprint else {
                     throw PatchPackageError.restoreFailed
                 }
                 continue
             }
             let root = PatchPathValidator.canonicalFileURL(try containerResolver(bundleID))
-            guard containerFingerprint(root) == expectedFingerprint else {
+            guard allowContainerRelocation
+                || containerFingerprint(root) == expectedFingerprint else {
                 throw PatchPackageError.restoreFailed
             }
             roots[bundleID] = root
@@ -825,11 +844,13 @@ enum PatchTransaction {
         transactionDirectory: URL,
         roots: [String: URL],
         allowMissingParents: Bool = false,
+        allowContainerRelocation: Bool = false,
         fileManager: FileManager
     ) throws -> [ResolvedRecord] {
         try records.map { record in
             guard let root = roots[record.bundleID],
-                  containerFingerprint(root) == record.containerFingerprint else {
+                  (allowContainerRelocation
+                    || containerFingerprint(root) == record.containerFingerprint) else {
                 throw PatchPackageError.restoreFailed
             }
             let target = try PatchPathValidator.resolveContainedTargetURL(
