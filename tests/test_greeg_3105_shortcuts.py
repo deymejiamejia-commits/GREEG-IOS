@@ -93,6 +93,17 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("if !unverifiedChanges.isEmpty, !allowChangedTargets", restore)
         self.assertIn("unverifiedChanges.map(\\.displayPath)", restore)
 
+    def test_restore_rechecks_target_and_backup_digests_before_each_write(self):
+        transaction = (Path(__file__).resolve().parents[1] /
+                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        restore = transaction.split("static func restore(", 1)[1].split(
+            "static func resetToAppliedState(", 1)[0]
+        write_loop = restore.split("for (index, item) in recordsToRestore.reversed().enumerated()", 1)[1]
+        self.assertIn("let currentDigest = try digestFile(item.target)", write_loop)
+        self.assertIn("currentDigest == item.record.replacementDigest", write_loop)
+        self.assertIn("try digestFile(backup) == originalDigest", write_loop)
+        self.assertIn("PatchPackageError.restoreTargetsChanged", write_loop)
+
     def test_restore_never_automatically_overwrites_unknown_targets(self):
         transaction = (Path(__file__).resolve().parents[1] /
                        "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
