@@ -32,7 +32,7 @@ class Private3105APITests(unittest.TestCase):
         os.environ["VM_DISTRIBUTED_QUOTA_ENABLED"] = "0"
         os.environ["VM_SECURITY_AUDIT_ENABLED"] = "0"
         os.environ["VM_SECURITY_LOCKDOWN"] = "0"
-        app.dependency_overrides[authorize] = lambda: {"valid": True}
+        app.dependency_overrides[authorize] = lambda: {"valid": True, "allowed_slots": ["head"]}
         self.client = TestClient(app)
 
     def tearDown(self) -> None:
@@ -72,6 +72,12 @@ class Private3105APITests(unittest.TestCase):
 
     def test_unknown_slot_rejected(self) -> None:
         self.assertEqual(self.fetch("missing").status_code, 404)
+    def test_missing_or_empty_entitlements_fail_closed(self) -> None:
+        for claims in ({"valid": True}, {"valid": True, "allowed_slots": []},
+                       {"valid": True, "allowed_slots": ["unknown"]}):
+            app.dependency_overrides[authorize] = lambda claims=claims: claims
+            self.assertEqual(self.fetch("head").status_code, 403)
+
 
     def test_modified_package_rejected(self) -> None:
         (self.root / "head.3105").write_bytes(b"modified")
