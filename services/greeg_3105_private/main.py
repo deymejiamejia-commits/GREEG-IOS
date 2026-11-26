@@ -146,6 +146,7 @@ def private_catalog() -> tuple[Path, dict]:
         raise HTTPException(503, "Private catalog unavailable.")
 
 
+@app.get("/")
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
