@@ -27,6 +27,7 @@ struct DRTRemoteCatalogOption: Decodable, Identifiable, Sendable {
     let bundleID: String?
     let contentBase64: String?
     let assetURL: URL?
+    let content: String?
 }
 
 struct DRTRemoteCatalog: Decodable, Sendable {
@@ -298,6 +299,15 @@ private enum GREEGProtectedPatchDelivery {
                   validPaths else { throw DeliveryError.invalidPayload }
             if let assetURL = option.assetURL, assetURL.scheme?.lowercased() != "https" {
                 throw DeliveryError.invalidPayload
+            }
+            if !option.paths.isEmpty {
+                guard let bundleID = option.bundleID,
+                      bundleID.range(of: "^[A-Za-z0-9-]+(?:\\\\.[A-Za-z0-9-]+)+$",
+                                     options: .regularExpression) != nil,
+                      let content = option.content, !content.isEmpty,
+                      content.utf8.count <= 100_000 else {
+                    throw DeliveryError.invalidPayload
+                }
             }
             if let sha256 = option.sha256,
                sha256.range(of: "^[a-f0-9]{64}$", options: .regularExpression) == nil {
@@ -1094,6 +1104,111 @@ struct DRTSavedPatchProfile: Codable {
         } catch {
             return false
         }
+    }
+}
+
+private enum DRTRemotePatchSelectionStore {
+    static func loadIDs(appID: String) -> [String] {
+        UserDefaults.standard.stringArray(forKey: "drt.\\(appID).remote-option-ids") ?? []
+    }
+
+    static func saveIDs(_ ids: [String], appID: String) {
+        UserDefaults.standard.set(Array(Set(ids)).sorted(),
+                                  forKey: "drt.\\(appID).remote-option-ids")
+    }
+
+    private static func activeKey(_ appID: String) -> String {
+        "drt.\\(appID).remote-project-active"
+    }
+
+    private static func projectIDKey(_ appID: String) -> String {
+        "drt.\\(appID).remote-project-id"
+    }
+
+    static func activate(configuration: DRTRemoteAppConfiguration) throws -> Bool {
+        let selectedIDs = loadIDs(appID: configuration.appID)
+        guard !selectedIDs.isEmpty else { return false }
+        guard configuration.version > 0 else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        let selected = configuration.catalog.options.filter {
+            selectedIDs.contains($0.id) && $0.enabled
+        }
+        guard selected.count == selectedIDs.count else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        guard !UserDefaults.standard.bool(forKey: activeKey(configuration.appID)) else {
+            throw DRTBundledPatchError.changedTarget
+        }
+
+        var rules: [PatchRule] = []
+        var bundleIDs = Set<String>()
+        var targets = Set<String>()
+        for option in selected {
+            guard let suppliedBundleID = option.bundleID,
+                  let content = option.content,
+                  !content.isEmpty, content.utf8.count <= 100_000,
+                  !option.paths.isEmpty else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            let bundleID = try PatchPathValidator.canonicalBundleIdentifier(suppliedBundleID)
+            bundleIDs.insert(bundleID)
+            let replacement = Data(content.utf8)
+            for suppliedPath in option.paths {
+                let relativePath = try PatchPathValidator.canonicalRelativePath(suppliedPath)
+                let target = bundleID + "/" + relativePath
+                guard targets.insert(target).inserted else {
+                    throw DRTBundledPatchError.changedTarget
+                }
+                rules.append(PatchRule(
+                    bundleID: bundleID,
+                    relativePath: relativePath,
+                    replacementFilename: "remote-\\(option.id).dat",
+                    replacementData: replacement
+                ))
+            }
+        }
+        guard !rules.isEmpty, !bundleIDs.isEmpty else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+
+        let defaults = UserDefaults.standard
+        let idKey = projectIDKey(configuration.appID)
+        let projectID = defaults.string(forKey: idKey).flatMap(UUID.init(uuidString:)) ?? UUID()
+        defaults.set(projectID.uuidString, forKey: idKey)
+        defaults.set(true, forKey: activeKey(configuration.appID))
+        let project = PatchProject(
+            id: projectID,
+            name: "Remote configuration \\(configuration.appID)",
+            author: "VM STORE",
+            isPrivate: true,
+            bundleIdentifiers: bundleIDs.sorted(),
+            rules: rules
+        )
+        do {
+            _ = try DevicePatchService.apply(project: project)
+            return true
+        } catch {
+            defaults.set(false, forKey: activeKey(configuration.appID))
+            throw error
+        }
+    }
+
+    static func deactivate(appID: String) throws -> Bool {
+        let defaults = UserDefaults.standard
+        let active = activeKey(appID)
+        guard defaults.bool(forKey: active) else { return false }
+        guard let rawID = defaults.string(forKey: projectIDKey(appID)),
+              let projectID = UUID(uuidString: rawID),
+              let receipt = DevicePatchService.latestReceipt(projectID: projectID) else {
+            defaults.set(false, forKey: active)
+            defaults.removeObject(forKey: projectIDKey(appID))
+            return false
+        }
+        try DevicePatchService.restore(receipt: receipt)
+        defaults.set(false, forKey: active)
+        defaults.removeObject(forKey: projectIDKey(appID))
+        return true
     }
 }
 
