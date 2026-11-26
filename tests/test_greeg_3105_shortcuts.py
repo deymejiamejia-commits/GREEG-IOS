@@ -104,6 +104,17 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("try digestFile(backup) == originalDigest", write_loop)
         self.assertIn("PatchPackageError.restoreTargetsChanged", write_loop)
 
+    def test_restore_keeps_applied_journal_until_all_targets_are_restored(self):
+        transaction = (Path(__file__).resolve().parents[1] /
+                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        restore = transaction.split("static func restore(", 1)[1].split(
+            "static func resetToAppliedState(", 1)[0]
+        writes = restore.index("for (index, item) in recordsToRestore.reversed().enumerated()")
+        commit = restore.index("journal.status = .restored")
+        self.assertLess(writes, commit)
+        self.assertNotIn("withCurrentStateRecovery", restore)
+        self.assertIn("the next", restore)
+
     def test_restore_never_automatically_overwrites_unknown_targets(self):
         transaction = (Path(__file__).resolve().parents[1] /
                        "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
