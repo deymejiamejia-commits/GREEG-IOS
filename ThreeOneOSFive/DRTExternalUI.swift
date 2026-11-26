@@ -940,8 +940,7 @@ private struct KeyResponse: Decodable {
 }
 private enum AccessAPI {
     static func validate(_ key: String) async throws -> KeyResponse {
-        let configured = Bundle.main.object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL") as? String
-        guard let url = URL(string: configured ?? "https://vm-store-keys.onrender.com/api/validate") else {
+        guard let url = URL(string: DRTObfuscatedEndpoints.$licenseValidationURL) else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
