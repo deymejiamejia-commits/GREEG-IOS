@@ -95,7 +95,7 @@ jobs:
           case "$BUNDLE_NAME" in 3105|"X TERMINIO") ;; *) exit 1 ;; esac
           OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
           mkdir -p "$OUTPUT_DIR/Payload"
-          python3 -c 'import base64,plistlib,sys; x=plistlib.load(open(sys.argv[1],"rb")); assert base64.b64decode(x["E1"],validate=True).decode()==sys.argv[2]; assert "VM_STORE_LICENSE_URL" not in x' "$APP_PATH/Info.plist" "${GREEG_3105_PATCH_API_URL%/}"
+          python3 -c 'import plistlib,sys; p=sys.argv[1]; x=plistlib.load(open(p,"rb")); raw=open(p,"rb").read(); assert "E0" not in x and "E1" not in x; assert sys.argv[2].encode() not in raw; assert b"VM_STORE_LICENSE_URL" not in raw' "$APP_PATH/Info.plist" "${GREEG_3105_PATCH_API_URL%/}"
           xcrun --find assetutil >/dev/null
           xcrun assetutil --info "$APP_PATH/Assets.car" > "$OUTPUT_DIR/greeg-3105-assets-audit.json"
           if grep -E '"Name"[[:space:]]*:[[:space:]]*"(DRTVault|DRTUpdated|DRTAntenna|DRTGreggPersonalizado|DRTLocal|CieloMod)' "$OUTPUT_DIR/greeg-3105-assets-audit.json"; then exit 1; fi
