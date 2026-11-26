@@ -455,12 +455,44 @@ enum PatchTransaction {
                 fileManager: fileManager
             )
             stage = "compare-current-targets"
-            let changes = journal.status == .applied
-                ? try changedTargets(in: resolved, fileManager: fileManager)
-                : []
-            let modifiedTargets = changes.filter { $0.kind == .modified }
-            if !modifiedTargets.isEmpty, !allowChangedTargets {
-                throw PatchPackageError.restoreTargetsChanged(modifiedTargets.map(\.displayPath))
+            let recordsToRestore: [ResolvedRecord]
+            if journal.status == .applied {
+                let changes = try changedTargets(in: resolved, fileManager: fileManager)
+                let modifiedTargets = changes.filter { $0.kind == .modified }
+                if !modifiedTargets.isEmpty, !allowChangedTargets {
+                    throw PatchPackageError.restoreTargetsChanged(modifiedTargets.map(\.displayPath))
+                }
+                recordsToRestore = resolved
+            } else {
+                // A prepared journal may represent a partially completed apply.
+                // Never treat an arbitrary current file as disposable: each target
+                // must be exactly the original, exactly our replacement, or absent.
+                // Leave already-original targets untouched and restore only targets
+                // that still contain our replacement (or are missing).
+                var recoverable: [ResolvedRecord] = []
+                for item in resolved {
+                    let exists = fileManager.fileExists(atPath: item.target.path)
+                    if item.record.originalExisted {
+                        if exists {
+                            let currentDigest = try digestFile(item.target)
+                            if let originalDigest = item.record.originalDigest,
+                               currentDigest == originalDigest {
+                                continue
+                            }
+                            guard currentDigest == item.record.replacementDigest else {
+                                throw PatchPackageError.restoreFailed
+                            }
+                        }
+                        recoverable.append(item)
+                    } else {
+                        guard exists else { continue }
+                        guard try digestFile(item.target) == item.record.replacementDigest else {
+                            throw PatchPackageError.restoreFailed
+                        }
+                        recoverable.append(item)
+                    }
+                }
+                recordsToRestore = recoverable
             }
             stage = "validate-created-directories"
             let createdDirectoryURLs = try resolvedCreatedDirectories(
@@ -471,11 +503,11 @@ enum PatchTransaction {
 
             stage = "snapshot-and-restore-original-files"
             try withCurrentStateRecovery(
-                resolved,
+                recordsToRestore,
                 transactionDirectory: transactionDirectory,
                 fileManager: fileManager
             ) {
-                for (index, item) in resolved.reversed().enumerated() {
+                for (index, item) in recordsToRestore.reversed().enumerated() {
                     try beforeWrite?(index)
                     if item.record.originalExisted {
                         let backup = transactionDirectory.appendingPathComponent(
