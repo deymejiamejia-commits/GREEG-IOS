@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private, signed_request
+from services.greeg_3105_private.bridge import download_private, signed_request, fetch_remote_config
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -324,6 +324,24 @@ async def get_protected_catalog(
         raise HTTPException(503, "Private metadata unavailable.")
     raw = _validate_private_metadata(raw)
     return Response(raw, media_type="application/json", headers={
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
+@app.post("/api/v1/remote-config")
+async def get_remote_app_config(
+    request: LicenseRequest, raw_request: Request, claims: dict = Depends(authorize)
+) -> Response:
+    """Return the published declarative catalog and UI after license + P-256 attestation."""
+    await verify_client_attestation(request, raw_request)
+    await require_resource_quota(request, "catalog")
+    try:
+        payload = await asyncio.to_thread(fetch_remote_config, "3105")
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Remote app configuration unavailable.")
+    return JSONResponse(payload, headers={
         "Cache-Control": "no-store, private",
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
