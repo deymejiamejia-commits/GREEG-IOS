@@ -742,6 +742,7 @@ enum DRTOfflinePreparationError: LocalizedError {
     case sourceTooLarge
     case emptyReplacement
     case documentsUnavailable
+    case unsupportedFPS
 
     var errorDescription: String? {
         switch self {
@@ -755,6 +756,8 @@ enum DRTOfflinePreparationError: LocalizedError {
             return "El paquete no contiene un archivo de reemplazo valido."
         case .documentsUnavailable:
             return "No se pudo crear la carpeta local de exportacion."
+        case .unsupportedFPS:
+            return "144 FPS se activa desde ACTIVAR combinación guardada; no se exporta desde modo Archivos."
         }
     }
 }
@@ -772,7 +775,7 @@ extension DRTBundledPatchService {
         case .avatar: expectedPrefix = "assetindexer."
         case .hologram: expectedPrefix = "shaders."
         case .sky: expectedPrefix = "optionalmap_pony."
-        case .fps: throw DRTOfflinePreparationError.unexpectedFilename("fps")
+        case .fps: throw DRTOfflinePreparationError.unsupportedFPS
         }
 
         let name = source.lastPathComponent
