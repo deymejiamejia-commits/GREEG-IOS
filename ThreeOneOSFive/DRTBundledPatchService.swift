@@ -992,7 +992,7 @@ private enum DRTSavedPatchShortcutError: LocalizedError {
 private actor DRTSavedPatchShortcutCoordinator {
     static let shared = DRTSavedPatchShortcutCoordinator()
 
-    func activate() throws {
+    func activate() throws -> String? {
         guard DRTShortcutLicenseGuard.canActivate() else {
             throw DRTSavedPatchShortcutError.notAuthorized
         }
@@ -1001,7 +1001,7 @@ private actor DRTSavedPatchShortcutCoordinator {
               let aim = selection.aimSlot else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        try DRTCombinedPatchCoordinator.apply([hologram, aim] +
+        return try DRTCombinedPatchCoordinator.apply([hologram, aim] +
             (selection.fps144Enabled == true ? [.fps144] : []))
     }
 
@@ -1042,10 +1042,13 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         // AppIntents puede iniciar en el executor principal. La descarga
         // protegida y las operaciones de archivo no deben bloquearlo.
-        try await Task.detached(priority: .userInitiated) {
+        let warning = try await Task.detached(priority: .userInitiated) {
             try await DRTSavedPatchShortcutCoordinator.shared.activate()
         }.value
-        return .result(dialog: "Configuración guardada aplicada y comprobada.")
+        if let warning {
+            return .result(dialog: warning)
+        }
+        return .result(dialog: "AIM, holograma y estado de 144 FPS aplicados y comprobados.")
     }
 }
 
@@ -1180,7 +1183,9 @@ private enum DRTCombinedSelectionError: LocalizedError {
 
 /// Aplica únicamente hologram y avatar. Cielos Mod fue retirado del menú.
 private enum DRTCombinedPatchCoordinator {
-    static func apply(_ slots: [DRTBundledPatchSlot]) throws {
+    /// AIM + holograma se aplican como núcleo atómico. FPS se intenta aparte:
+    /// un fallo en ese tercer paquete no deshace los dos parches principales.
+    static func apply(_ slots: [DRTBundledPatchSlot]) throws -> String? {
         try DRTBundledPatchService.ensureRemoteCatalog()
         guard (slots.count == 2 || slots.count == 3),
               slots[0].group == .hologram,
@@ -1189,86 +1194,45 @@ private enum DRTCombinedPatchCoordinator {
             throw DRTCombinedSelectionError.incomplete
         }
 
-        // Comprobar recursos y destinos de los tres grupos ANTES de escribir.
-        // El error informa la categoría sin exponer rutas privadas del iPhone.
-        var issues: [String] = []
-        var prepared: [DRTBundledPatchSlot: DecodedPatchPackage] = [:]
-        for slot in slots {
-            let label: String
-            switch slot.group {
-            case .hologram: label = "Holograma"
-            case .avatar: label = "AIM"
-            case .sky: label = "Cielos Mod"
-            case .fps: label = "144 FPS"
+        let coreSlots = Array(slots.prefix(2))
+        var preparedCore: [DRTBundledPatchSlot: DecodedPatchPackage] = [:]
+        for slot in coreSlots {
+            guard slot.hasBundledAsset else {
+                throw DRTBundledPatchError.missingFile
             }
-            if !slot.hasBundledAsset {
-                issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
-            }
-            do {
-                if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
-                    prepared[slot] = verified
-                }
-            } catch let error as DRTBundledPatchError {
-                switch error {
-                case .targetMissing:
-                    issues.append("\(label): archivo original no encontrado o inaccesible")
-                default:
-                    issues.append("\(label): " + error.localizedDescription)
-                }
-            } catch {
-                issues.append("\(label): no se pudo acceder al contenedor del juego")
+            if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
+                preparedCore[slot] = verified
             }
         }
-        if !issues.isEmpty {
-            throw DRTCombinedSelectionError.preflightFailed(issues.joined(separator: "\n"))
-        }
-        // FPS siempre forma parte de la transacción, incluso cuando está apagado.
-        let transactionGroups: [DRTBundledPatchGroup] = [.hologram, .avatar, .fps]
-        let baseline = transactionGroups.map {
-            DRTBundledPatchService.confirmedActiveSlot(in: $0)
+
+        let baselineCore = coreSlots.map {
+            DRTBundledPatchService.confirmedActiveSlot(in: $0.group)
         }
         do {
-            for slot in slots {
+            for slot in coreSlots {
                 if DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot {
                     continue
                 }
                 let enabled = try DRTBundledPatchService.toggle(
-                    slot, preloadedPackage: prepared[slot]
+                    slot, preloadedPackage: preparedCore[slot]
                 )
                 guard enabled,
                       DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot
                 else { throw DRTCombinedSelectionError.unexpectedState }
             }
-            // Si 144 FPS no está seleccionado, quitar una activación anterior.
-            if !slots.contains(.fps144),
-               let activeFPS = DRTBundledPatchService.confirmedActiveSlot(in: .fps) {
-                let enabled = try DRTBundledPatchService.toggle(activeFPS)
-                guard !enabled,
-                      DRTBundledPatchService.confirmedActiveSlot(in: .fps) == nil
-                else { throw DRTCombinedSelectionError.unexpectedState }
-            }
         } catch {
-            // Revertir en orden inverso a la última combinación conocida.
-            // No se borra ninguna copia de respaldo ni se falsifica un éxito.
             var failedRestorations: [String] = []
-            for (index, group) in transactionGroups.enumerated().reversed() {
-                let current = DRTBundledPatchService.confirmedActiveSlot(in: group)
-                guard current != baseline[index] else { continue }
+            for (index, selected) in coreSlots.enumerated().reversed() {
+                let current = DRTBundledPatchService.confirmedActiveSlot(in: selected.group)
+                guard current != baselineCore[index] else { continue }
                 do {
-                    if let previous = baseline[index] {
+                    if let previous = baselineCore[index] {
                         _ = try DRTBundledPatchService.toggle(previous)
                     } else if let current {
                         _ = try DRTBundledPatchService.toggle(current)
                     }
                 } catch {
-                    let label: String
-                    switch group {
-                    case .avatar: label = "AIM"
-                    case .hologram: label = "Holograma"
-                    case .sky: label = "Cielos Mod"
-                    case .fps: label = "144 FPS"
-                    }
-                    failedRestorations.append(label)
+                    failedRestorations.append(selected.group == .avatar ? "AIM" : "Holograma")
                 }
             }
             if !failedRestorations.isEmpty {
@@ -1277,6 +1241,56 @@ private enum DRTCombinedPatchCoordinator {
             }
             throw error
         }
+
+        // El tercer parche nunca bloquea la activación del AIM ni del holograma.
+        let fpsBaseline = DRTBundledPatchService.confirmedActiveSlot(in: .fps)
+        if slots.contains(.fps144) {
+            if fpsBaseline == .fps144 { return nil }
+            do {
+                guard DRTBundledPatchSlot.fps144.hasBundledAsset else {
+                    throw DRTBundledPatchError.missingFile
+                }
+                let preparedFPS = try DRTBundledPatchService.preflightTarget(for: .fps144)
+                let enabled = try DRTBundledPatchService.toggle(
+                    .fps144, preloadedPackage: preparedFPS
+                )
+                guard enabled,
+                      DRTBundledPatchService.confirmedActiveSlot(in: .fps) == .fps144
+                else { throw DRTCombinedSelectionError.unexpectedState }
+                return nil
+            } catch {
+                let activationError = error.localizedDescription
+                var restorationError: String?
+                do {
+                    if let current = DRTBundledPatchService.confirmedActiveSlot(in: .fps),
+                       current != fpsBaseline {
+                        if let previous = fpsBaseline {
+                            _ = try DRTBundledPatchService.toggle(previous)
+                        } else {
+                            _ = try DRTBundledPatchService.toggle(current)
+                        }
+                    }
+                } catch {
+                    restorationError = error.localizedDescription
+                }
+                let suffix = restorationError.map {
+                    " Además, no se pudo restaurar el estado FPS anterior: \($0)"
+                } ?? ""
+                return "El AIM y el holograma quedaron activos, pero 144 FPS no se aplicó: \(activationError)." + suffix
+            }
+        }
+
+        if let activeFPS = fpsBaseline {
+            do {
+                let enabled = try DRTBundledPatchService.toggle(activeFPS)
+                guard !enabled,
+                      DRTBundledPatchService.confirmedActiveSlot(in: .fps) == nil
+                else { throw DRTCombinedSelectionError.unexpectedState }
+            } catch {
+                return "El AIM y el holograma quedaron activos, pero no se pudo apagar 144 FPS: \(error.localizedDescription)"
+            }
+        }
+        return nil
     }
 }
 
