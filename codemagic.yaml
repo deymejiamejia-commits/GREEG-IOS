@@ -188,13 +188,12 @@ workflows:
           du -sh "$APP_PATH/Assets.car" "$APP_PATH/Frameworks" 2>/dev/null || true
           mkdir -p "$OUTPUT_DIR/Payload"
           /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
-          # Usar el empaquetador nativo de macOS para producir un ZIP IPA
-          # estándar con Payload como carpeta raíz y metadatos de archivo
-          # conservados. --norsrc evita archivos AppleDouble/._ que algunos
-          # instaladores de terceros no interpretan correctamente.
+          # ESign y algunos importadores antiguos son sensibles a ciertos
+          # metadatos/métodos ZIP. Crear una IPA ZIP clásica, sin compresión
+          # (método STORE), con Payload como única carpeta raíz.
           (
             cd "$OUTPUT_DIR"
-            /usr/bin/ditto -c -k --norsrc --keepParent Payload "$IPA_NAME.ipa"
+            /usr/bin/zip -X -r -q -0 "$IPA_NAME.ipa" Payload
           )
 
           # Validar el artefacto final, incluida su extracción completa.
