@@ -31,6 +31,14 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
 )
+PRIVATE_CATALOG_MARKERS = (
+    b"catalogo_ropa",
+    b"VMOutfitCatalog",
+    b"wardrobe.json",
+)
+PRIVATE_CATALOG_PATTERNS = tuple(
+    re.compile(re.escape(marker)) for marker in PRIVATE_CATALOG_MARKERS
+)
 SERVER_SECRET_MARKERS = (
     b"SUPABASE_SERVICE_ROLE_KEY",
     b"VM_PRIVATE_STORAGE_SIGNING_SEED_B64",
@@ -86,6 +94,9 @@ def scan(app: Path) -> list[str]:
                 buffer = previous + part
                 if any(pattern.search(buffer) for pattern in CLIENT_MARKER_PATTERNS):
                     violations.append(f"Descriptive internal identifier found: {relative}")
+                    break
+                if any(pattern.search(buffer) for pattern in PRIVATE_CATALOG_PATTERNS):
+                    violations.append(f"Private catalog metadata present: {relative}")
                     break
                 if any(pattern.search(buffer) for pattern in SECRET_PATTERNS):
                     violations.append(f"Server-only credential marker present: {relative}")
