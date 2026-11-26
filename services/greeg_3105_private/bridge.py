@@ -29,7 +29,7 @@ def signed_request(
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
-    if action not in ("download", "quota", "event", "device", "upload"):
+    if action not in ("download", "quota", "event", "device", "upload", "attest_challenge", "attest_register", "attest_verify"):
         raise ValueError("Unsupported signed storage operation.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
@@ -45,6 +45,9 @@ def signed_request(
             "event": {"event_code", "subject_hash", "severity"},
             "device": {"license_hash", "device_hash"},
             "upload": {"package_id"},
+            "attest_challenge": {"purpose", "request_scope", "license_hash", "device_hash", "key_id"},
+            "attest_register": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "public_key_b64", "client_signature"},
+            "attest_verify": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "request_scope", "method", "path", "body_sha256", "sent_at_ms", "client_signature"},
         }.get(action, set())
         if set(metadata) != allowed:
             raise ValueError("Invalid signed security metadata fields.")
@@ -98,3 +101,22 @@ def upload_private(
     receipt = response.json()
     if receipt.get("ok") is not True or receipt.get("sha256") != expected_sha256:
         raise ValueError("Private storage did not confirm the uploaded package.")
+
+
+
+def client_attestation_request(
+    app_id: Literal["3105", "3106"], operation: Literal["attest_challenge", "attest_register", "attest_verify"],
+    metadata: dict,
+) -> dict:
+    """Call the private Supabase bridge for a client Secure Enclave proof.
+
+    The bridge's Ed25519 service signature authenticates Render to Supabase;
+    the payload carries the independently verifiable P-256 client proof.
+    """
+    if operation not in ("attest_challenge", "attest_register", "attest_verify"):
+        raise ValueError("Unsupported client attestation operation.")
+    response = signed_request(app_id, "security", operation, metadata=metadata)
+    value = response.json()
+    if not isinstance(value, dict):
+        raise ValueError("Invalid attestation service response.")
+    return value
