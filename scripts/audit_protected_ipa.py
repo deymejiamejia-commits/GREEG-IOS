@@ -30,6 +30,16 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"PatchWorkspaceService",
     b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
+    b"GreggCharacterMesh",
+    b"GreggAtlasFace",
+    b"GreggAtlasFootwear",
+    b"GreggAtlasHair",
+    b"GreggAtlasJacket",
+    b"LucioHologramCuadro",
+    b"LucioHologramNeblusa",
+    b"LucioHologramTocino",
+    b"LucioHologramMencho",
+    b"LucioHologramPablo",
 )
 PRIVATE_CATALOG_MARKERS = (
     b"catalogo_ropa",
