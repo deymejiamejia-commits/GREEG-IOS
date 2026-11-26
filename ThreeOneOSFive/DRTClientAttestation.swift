@@ -234,9 +234,9 @@ extension DRTClientAttestation.AttestationError: LocalizedError {
             return "El servidor devolvió un desafío de atestación con formato inválido."
         case let .invalidPublicKey(length, firstByte):
             let prefix = firstByte.map { String($0) } ?? "ausente"
-            return "La clave pública Secure Enclave tiene formato inesperado: longitud=" + String(length) + ", primerByte=" + prefix + "; se esperaban 65 bytes y primer byte 4 (X9.63 P-256)."
+            return "La clave pública P-256 tiene formato inesperado: longitud=" + String(length) + ", primerByte=" + prefix + "; se esperaban 65 bytes y primer byte 4 (X9.63 P-256)."
         case .invalidSignatureEncoding:
-            return "Secure Enclave devolvió una firma con formato inesperado."
+            return "La clave P-256 devolvió una firma con formato inesperado."
         case .mainThreadRequired:
             return "La atestación debe ejecutarse fuera del hilo principal."
         case .timeout:
