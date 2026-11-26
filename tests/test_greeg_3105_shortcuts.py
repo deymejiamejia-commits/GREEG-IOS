@@ -70,6 +70,11 @@ class ShortcutActionTests(unittest.TestCase):
             "// Los App Intents", 1)[0]
         deactivate = coordinator.split("func deactivate()", 1)[1]
         self.assertNotIn("ensureRemoteCatalog()", deactivate)
+        toggle = SOURCE.split("static func toggle(", 1)[1].split(
+            "static func deactivateAll()", 1)[0]
+        active_restore = toggle.split("if let previouslyActive", 1)[1].split(
+            "let package: DecodedPatchPackage", 1)[0]
+        self.assertNotIn("ensureInstalled(in:", active_restore)
 
     def test_3105_uses_actual_license_expiry(self):
         guard = SOURCE.split("private enum DRTShortcutLicenseGuard", 1)[1].split("// MARK: - Selección guiada", 1)[0]
