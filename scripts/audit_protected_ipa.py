@@ -35,6 +35,8 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"GreggAtlasFootwear",
     b"GreggAtlasHair",
     b"GreggAtlasJacket",
+    b"GreggAtlasSkinDetail",
+    b"GreggAtlasSkinStylized",
     b"LucioHologramCuadro",
     b"LucioHologramNeblusa",
     b"LucioHologramTocino",
