@@ -449,15 +449,18 @@ enum PatchTransaction {
                 journal.records,
                 transactionDirectory: transactionDirectory,
                 roots: roots,
-                allowMissingParents: journal.status == .prepared,
+                // A missing target or parent is recoverable from a verified backup.
+                // Existing targets still undergo strict path and symlink validation.
+                allowMissingParents: true,
                 fileManager: fileManager
             )
             stage = "compare-current-targets"
             let changes = journal.status == .applied
                 ? try changedTargets(in: resolved, fileManager: fileManager)
                 : []
-            if !changes.isEmpty, !allowChangedTargets {
-                throw PatchPackageError.restoreTargetsChanged(changes.map(\.displayPath))
+            let modifiedTargets = changes.filter { $0.kind == .modified }
+            if !modifiedTargets.isEmpty, !allowChangedTargets {
+                throw PatchPackageError.restoreTargetsChanged(modifiedTargets.map(\.displayPath))
             }
             stage = "validate-created-directories"
             let createdDirectoryURLs = try resolvedCreatedDirectories(
@@ -477,6 +480,12 @@ enum PatchTransaction {
                     if item.record.originalExisted {
                         let backup = transactionDirectory.appendingPathComponent(
                             item.record.backupFilename!
+                        )
+                        try ensureSafeParentDirectories(
+                            for: item.target,
+                            relativePath: item.record.relativePath,
+                            containerRoot: roots[item.record.bundleID]!,
+                            fileManager: fileManager
                         )
                         try atomicCopy(backup, to: item.target, fileManager: fileManager)
                     } else if fileManager.fileExists(atPath: item.target.path) {
@@ -932,6 +941,48 @@ enum PatchTransaction {
             if contents.isEmpty {
                 try fileManager.removeItem(at: target)
             }
+        }
+    }
+
+    /// Recreate only the already-validated parent path of a target whose
+    /// original file is present in the verified transaction backup. Existing
+    /// components must be real directories, never symbolic links.
+    private static func ensureSafeParentDirectories(
+        for target: URL,
+        relativePath: String,
+        containerRoot: URL,
+        fileManager: FileManager
+    ) throws {
+        let components = try PatchPathValidator.canonicalRelativePath(relativePath)
+            .split(separator: "/")
+            .map(String.init)
+        guard !components.isEmpty else { throw PatchPackageError.restoreFailed }
+        var cursor = PatchPathValidator.canonicalFileURL(containerRoot)
+        for component in components.dropLast() {
+            cursor.appendPathComponent(component, isDirectory: true)
+            if fileManager.fileExists(atPath: cursor.path) {
+                let values = try cursor.resourceValues(
+                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+                )
+                guard values.isSymbolicLink != true, values.isDirectory == true else {
+                    throw PatchPackageError.restoreFailed
+                }
+            } else {
+                try fileManager.createDirectory(
+                    at: cursor,
+                    withIntermediateDirectories: false
+                )
+                let values = try cursor.resourceValues(
+                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+                )
+                guard values.isSymbolicLink != true, values.isDirectory == true else {
+                    throw PatchPackageError.restoreFailed
+                }
+            }
+        }
+        guard target.deletingLastPathComponent().standardizedFileURL
+            == cursor.standardizedFileURL else {
+            throw PatchPackageError.restoreFailed
         }
     }
 
