@@ -439,7 +439,25 @@ enum DRTBundledPatchService {
 
     static func activeSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
         DRTBundledPatchSlot.allCases.first { slot in
-            slot.group == group && latestReceipt(for: slot) != nil
+            slot.group == group && confirmedReceipt(for: slot) != nil
+        }
+    }
+
+    /// Recover interrupted "prepared" journals before a new activation or
+    /// deactivation. PatchTransaction.restore validates each current target
+    /// against its original/replacement digest and refuses unknown contents.
+    static func recoverInterruptedTransactions(in groups: [DRTBundledPatchGroup]) throws {
+        for slot in DRTBundledPatchSlot.allCases where groups.contains(slot.group) {
+            guard let receipt = latestReceipt(for: slot) else { continue }
+            if confirmedReceipt(for: slot)?.id == receipt.id { continue }
+
+            try DevicePatchService.restore(receipt: receipt)
+
+            // A recovered journal must no longer be reported as the latest
+            // pending/applied transaction. Fail closed if it remains present.
+            guard latestReceipt(for: slot)?.id != receipt.id else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
         }
     }
 
@@ -484,6 +502,7 @@ enum DRTBundledPatchService {
         preloadedPackage: DecodedPatchPackage? = nil
     ) throws -> Bool {
         try ensureRemoteCatalog()
+        try recoverInterruptedTransactions(in: [slot.group])
         let alreadyActive = activeSlot(in: slot.group) == slot
         // Para restaurar, usar solo el recibo original; no volver a descargar
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
@@ -1023,6 +1042,7 @@ private actor DRTSavedPatchShortcutCoordinator {
 
     func deactivate() throws -> Int {
         try DRTBundledPatchService.ensureRemoteCatalog()
+        try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar])
         // Restaurar los recibos realmente activos, incluso si GUARDAR ya
         // sustituyó la selección para la próxima activación del atajo.
         // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
@@ -1198,6 +1218,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         try DRTBundledPatchService.ensureRemoteCatalog()
+        try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         guard slots.count == 2,
               slots[0].group == .hologram,
               slots[1].group == .avatar else {
