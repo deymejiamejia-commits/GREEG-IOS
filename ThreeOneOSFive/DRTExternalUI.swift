@@ -326,9 +326,11 @@ private struct VMExternalExactLoginView: View {
                         Text(subtitle).font(.system(size: 13, weight: .semibold, design: .rounded))
                             .multilineTextAlignment(.center)
                     }
-                    officialLinks
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: 510)
+                    if remoteUI?.showBranding != false {
+                        officialLinks
+                            .padding(.horizontal, 14)
+                            .frame(maxWidth: 510)
+                    }
 
                     loginArtwork(width: width)
 
