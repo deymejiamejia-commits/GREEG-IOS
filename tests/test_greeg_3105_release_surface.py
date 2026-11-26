@@ -50,10 +50,9 @@ let debugPatchKey = "VM_STORE_PATCH_API_URL"
         (directory / "DRTServerTrustPinning.swift").write_text(
             """
 enum DRTObfuscatedEndpoints {
-    static #Obfuscate {
-        let licenseValidationURL = "__LICENSE_VALIDATION_URL__"
-        let patchAPIURL = "__PATCH_API_URL__"
-    }
+    // Values are injected by minimize_release_surface.py in the disposable Release checkout.
+    static let licenseValidationURL = ""
+    static let patchAPIURL = ""
 }
 """,
             encoding="utf-8"
@@ -77,10 +76,11 @@ enum DRTObfuscatedEndpoints {
                 self.assertIn("DRTObfuscatedEndpoints.$patchAPIURL", text)
                 self.assertIn("DRTObfuscatedEndpoints.$licenseValidationURL", text)
                 pinning = (directory / "DRTServerTrustPinning.swift").read_text(encoding="utf-8")
-                self.assertIn("https://vm-store-keys.onrender.com/api/validate", pinning)
-                self.assertIn("https://private.example.invalid", pinning)
-                self.assertNotIn("__LICENSE_VALIDATION_URL__", pinning)
-                self.assertNotIn("__PATCH_API_URL__", pinning)
+                self.assertNotIn("https://vm-store-keys.onrender.com/api/validate", pinning)
+                self.assertNotIn("https://private.example.invalid", pinning)
+                self.assertIn("static let licenseValidationURL = decode(", pinning)
+                self.assertIn("static let patchAPIURL = decode(", pinning)
+                self.assertIn("@inline(never)", pinning)
                 with (directory / "Info.plist").open("rb") as file:
                     info = plistlib.load(file)
                 self.assertNotIn("VM_STORE_LICENSE_URL", info)
