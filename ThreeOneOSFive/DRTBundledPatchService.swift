@@ -599,6 +599,10 @@ enum DRTBundledPatchError: LocalizedError {
 }
 
 enum DRTBundledPatchService {
+    static func fetchPublicUI() throws -> DRTRemotePublicUI {
+        try GREEGProtectedPatchDelivery.fetchPublicUI()
+    }
+
     static func ensureRemoteCatalog() throws {
         if GREEGProtectedPatchDelivery.isEnabled {
             try GREEGProtectedPatchDelivery.refreshCatalog()
