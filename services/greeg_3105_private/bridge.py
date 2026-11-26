@@ -30,7 +30,7 @@ def signed_request(
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
     if action not in ("download", "quota", "event", "device", "upload",
-                       "attest_challenge", "attest_register", "attest_verify", "remote_config"):
+                       "attest_challenge", "attest_register", "attest_verify", "remote_config", "public_ui"):
         raise ValueError("Unsupported signed storage operation.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
@@ -112,4 +112,15 @@ def fetch_remote_config(app_id: Literal["3105", "3106"]) -> dict:
         raise ValueError("Remote app configuration did not match the requested app.")
     if not isinstance(payload.get("catalog"), dict) or not isinstance(payload.get("ui"), dict):
         raise ValueError("Remote app configuration is malformed.")
+    return payload
+
+
+def fetch_public_ui(app_id: Literal["3105", "3106"]) -> dict:
+    """Fetch the non-sensitive, public login/menu presentation manifest."""
+    response = signed_request(app_id, "security", "public_ui")
+    payload = response.json()
+    if not isinstance(payload, dict) or payload.get("app_id") != app_id:
+        raise ValueError("Public UI configuration did not match the requested app.")
+    if not isinstance(payload.get("ui"), dict):
+        raise ValueError("Public UI configuration is malformed.")
     return payload
