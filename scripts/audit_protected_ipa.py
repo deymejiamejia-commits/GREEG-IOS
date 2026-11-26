@@ -101,11 +101,27 @@ def scan(app: Path) -> list[str]:
                 if not part:
                     break
                 buffer = previous + part
-                if any(pattern.search(buffer) for pattern in CLIENT_MARKER_PATTERNS):
-                    violations.append(f"Descriptive internal identifier found: {relative}")
+                client_match = next(
+                    (marker for marker in DESCRIPTIVE_CLIENT_MARKERS
+                     if marker.lower() in buffer.lower()),
+                    None,
+                )
+                if client_match is not None:
+                    violations.append(
+                        f"Descriptive internal identifier found in {relative}: "
+                        f"{client_match.decode('utf-8', errors='replace')}"
+                    )
                     break
-                if any(pattern.search(buffer) for pattern in SECRET_PATTERNS):
-                    violations.append(f"Server-only credential marker present: {relative}")
+                secret_match = next(
+                    (marker for marker in SERVER_SECRET_MARKERS
+                     if marker.lower() in buffer.lower()),
+                    None,
+                )
+                if secret_match is not None:
+                    violations.append(
+                        f"Server-only credential marker present in {relative}: "
+                        f"{secret_match.decode('utf-8', errors='replace')}"
+                    )
                     break
                 if any(pattern.search(buffer) for pattern in RAW_PATTERNS + UTF16_PATTERNS):
                     violations.append(f"Embedded game target literal: {relative}")
