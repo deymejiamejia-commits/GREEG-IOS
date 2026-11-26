@@ -7,9 +7,7 @@ import Security
 /// Release-only runtime checks for sensitive patch operations.
 /// This is a risk signal, not proof that a device is compromised.
 enum DRTRuntimeIntegrity {
-    static let indicators = [
-        "frida", "fridaGadget", "cycript", "lldb", "flexloader"
-    ]
+    static let indicators = ["frida", "fridagadget", "cycript", "lldb", "flexloader"]
 
     static func loadedImagePaths() -> [String] {
         (0..<_dyld_image_count()).compactMap { index in
@@ -22,20 +20,19 @@ enum DRTRuntimeIntegrity {
         var processInfo = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
-        let result = sysctl(&mib, u_int(mib.count), &processInfo, &size, nil, 0)
-        guard result == 0 else { return false }
+        guard sysctl(&mib, u_int(mib.count), &processInfo, &size, nil, 0) == 0 else {
+            return false
+        }
         return (processInfo.kp_proc.p_flag & P_TRACED) != 0
     }
 
     static func detectedIndicators(imagePaths: [String]? = nil) -> [String] {
         let paths = imagePaths ?? loadedImagePaths()
-        return indicators.filter { indicator in
-            paths.contains { $0.contains(indicator.lowercased()) }
-        }
+        return indicators.filter { indicator in paths.contains { $0.contains(indicator) } }
     }
 
-    /// Debug builds remain usable under Xcode. Release builds deny only the
-    /// sensitive operation; they do not forcibly terminate the whole app.
+    /// Debug builds remain usable under Xcode. Release builds deny the
+    /// sensitive operation rather than forcibly terminating the application.
     static var isAcceptableForSensitiveOperation: Bool {
         #if DEBUG
         return true
@@ -49,18 +46,20 @@ enum DRTRuntimeIntegrityError: Error {
     case instrumentationDetected
 }
 
-/// A non-exportable P-256 signing key protected by Secure Enclave and the
-/// current biometric set. The biometric authorizes each signature; it is not
-/// used as key material or as a nonce.
+/// Non-exportable P-256 signing key protected by Secure Enclave and the
+/// current biometric enrollment. Biometrics authorize signing; they are
+/// never treated as cryptographic key material or as a nonce.
 enum DRTBiometricDeviceKey {
     private static let applicationTag = Data("com.drt.runtime-attestation.p256.v1".utf8)
 
-    static func publicKeyData() throws -> Data {
-        let key = try privateKey(authenticationContext: nil)
+    static func publicKeyData(reason: String) throws -> Data {
+        let context = LAContext()
+        context.localizedReason = reason
+        let key = try privateKey(authenticationContext: context)
         guard let publicKey = SecKeyCopyPublicKey(key),
-              let data = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?
+              let external = SecKeyCopyExternalRepresentation(publicKey, nil)
         else { throw KeyError.publicKeyUnavailable }
-        return data
+        return external as Data
     }
 
     static func sign(_ challenge: Data, reason: String) throws -> Data {
@@ -69,14 +68,12 @@ enum DRTBiometricDeviceKey {
         let key = try privateKey(authenticationContext: context)
         var error: Unmanaged<CFError>?
         guard let signature = SecKeyCreateSignature(
-            key,
-            .ecdsaSignatureMessageX962SHA256,
-            challenge as CFData,
-            &error
-        ) as Data? else {
-            throw error?.takeRetainedValue() ?? KeyError.signatureFailed as CFError
+            key, .ecdsaSignatureMessageX962SHA256, challenge as CFData, &error
+        ) else {
+            if let error { throw error.takeRetainedValue() as Error }
+            throw KeyError.signatureFailed
         }
-        return signature
+        return signature as Data
     }
 
     private static func privateKey(authenticationContext: LAContext?) throws -> SecKey {
@@ -93,7 +90,7 @@ enum DRTBiometricDeviceKey {
 
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecSuccess, let key = item as! SecKey? { return key }
+        if status == errSecSuccess, let key = item as? SecKey { return key }
         guard status == errSecItemNotFound else { throw KeyError.keychain(status) }
 
         var accessError: Unmanaged<CFError>?
@@ -103,7 +100,8 @@ enum DRTBiometricDeviceKey {
             [.privateKeyUsage, .biometryCurrentSet],
             &accessError
         ) else {
-            throw accessError?.takeRetainedValue() ?? KeyError.accessControlFailed as CFError
+            if let accessError { throw accessError.takeRetainedValue() as Error }
+            throw KeyError.accessControlFailed
         }
 
         let attributes: [String: Any] = [
