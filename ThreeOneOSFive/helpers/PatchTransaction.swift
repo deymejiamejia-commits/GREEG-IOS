@@ -508,7 +508,7 @@ enum PatchTransaction {
                 }
                 if !unverifiedChanges.isEmpty, !allowChangedTargets {
                     throw PatchPackageError.restoreTargetsChanged(
-                        unverifiedChanges.map(\\.displayPath)
+                        unverifiedChanges.map(\.displayPath)
                     )
                 }
                 recordsToRestore = recoverable
