@@ -67,6 +67,12 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
                 (self.app / "payload").write_bytes(value)
                 self.assertTrue(scan(self.app))
 
+    def test_rejects_private_catalog_metadata(self):
+        for marker in (b"catalogo_ropa", b"VMOutfitCatalog", b"wardrobe.json"):
+            with self.subTest(marker=marker):
+                (self.app / "catalog").write_bytes(marker)
+                self.assertTrue(scan(self.app))
+
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
