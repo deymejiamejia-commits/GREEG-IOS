@@ -1,4 +1,5 @@
 import CryptoKit
+import CoreFoundation
 import Darwin
 import Foundation
 import LocalAuthentication
@@ -107,7 +108,14 @@ enum DRTBiometricDeviceKey {
 
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecSuccess, let key = item as? SecKey { return key }
+        if status == errSecSuccess {
+            guard let item, CFGetTypeID(item) == SecKeyGetTypeID() else {
+                throw KeyError.invalidKeychainItem
+            }
+            // The Core Foundation type ID check above validates the runtime
+            // type before bridging the opaque keychain result to SecKey.
+            return item as! SecKey
+        }
         guard status == errSecItemNotFound else { throw KeyError.keychain(status) }
 
         var accessError: Unmanaged<CFError>?
@@ -142,6 +150,7 @@ enum DRTBiometricDeviceKey {
         case signatureFailed
         case accessControlFailed
         case secureEnclaveUnavailable
+        case invalidKeychainItem
         case keychain(OSStatus)
     }
 }
