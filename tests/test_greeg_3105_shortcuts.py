@@ -58,6 +58,19 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar]", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
+    def test_deactivation_does_not_require_remote_catalog(self):
+        service = SOURCE.split("static func toggle(", 1)[1].split(
+            "static func deactivateAll()", 1)[0]
+        self.assertLess(service.index("if !alreadyActive"),
+                        service.index("try ensureRemoteCatalog()"))
+        deactivate_all = SOURCE.split("static func deactivateAll()", 1)[1].split(
+            "fileprivate static func preflightTarget", 1)[0]
+        self.assertNotIn("ensureRemoteCatalog()", deactivate_all)
+        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
+            "// Los App Intents", 1)[0]
+        deactivate = coordinator.split("func deactivate()", 1)[1]
+        self.assertNotIn("ensureRemoteCatalog()", deactivate)
+
     def test_3105_uses_actual_license_expiry(self):
         guard = SOURCE.split("private enum DRTShortcutLicenseGuard", 1)[1].split("// MARK: - Selección guiada", 1)[0]
         self.assertIn("AccessKeyStore.hasExpired()", guard)
