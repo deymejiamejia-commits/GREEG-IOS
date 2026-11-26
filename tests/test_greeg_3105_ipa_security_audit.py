@@ -80,6 +80,12 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
             b"VM_STORE_PATCH_API_URL",
             b"com.vmstore.private-patch-metadata.3106",
             b"vm-store-keys.onrender.com/api/validate",
+            b"96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
+            b"69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470",
+            b"d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf",
+            b"8d25cd97229dbf70356bda4eb3cc734031e24cf00fafcfd32dc76eb5841c7ea8",
+            b"34d8a73ee208d9bcdb0d956520934b4e40e69482596e8b6f73c8426b010a6f48",
+            b"349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d",
         ):
             with self.subTest(marker=value):
                 (self.app / "payload").write_bytes(value)
