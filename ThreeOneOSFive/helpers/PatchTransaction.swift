@@ -327,25 +327,30 @@ enum PatchTransaction {
         containerResolver: (String) throws -> URL,
         fileManager: FileManager = .default
     ) throws -> PatchRestoreInspection {
+        var stage = "read-journal"
         do {
             let journal = try activeJournal(for: receipt)
             guard journal.status == .applied else {
                 return PatchRestoreInspection(changedTargets: [])
             }
+            stage = "resolve-container-identities"
             let roots = try resolvedRoots(
                 journal: journal,
                 containerResolver: containerResolver
             )
+            stage = "verify-targets-and-original-backups"
             let resolved = try resolvedRecords(
                 journal.records,
                 transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
                 roots: roots,
                 fileManager: fileManager
             )
+            stage = "compare-current-targets"
             return PatchRestoreInspection(
                 changedTargets: try changedTargets(in: resolved, fileManager: fileManager)
             )
         } catch {
+            log("patch: restore inspection failed at \(stage) (\(String(describing: error)))")
             throw PatchPackageError.restoreFailed
         }
     }
@@ -416,13 +421,16 @@ enum PatchTransaction {
         beforeWrite: ((Int) throws -> Void)? = nil,
         fileManager: FileManager = .default
     ) throws {
+        var stage = "read-journal"
         do {
             var journal = try activeJournal(for: receipt)
             let transactionDirectory = receipt.journalURL.deletingLastPathComponent()
+            stage = "resolve-container-identities"
             let roots = try resolvedRoots(
                 journal: journal,
                 containerResolver: containerResolver
             )
+            stage = "verify-targets-and-original-backups"
             let resolved = try resolvedRecords(
                 journal.records,
                 transactionDirectory: transactionDirectory,
@@ -430,18 +438,21 @@ enum PatchTransaction {
                 allowMissingParents: journal.status == .prepared,
                 fileManager: fileManager
             )
+            stage = "compare-current-targets"
             let changes = journal.status == .applied
                 ? try changedTargets(in: resolved, fileManager: fileManager)
                 : []
             if !changes.isEmpty, !allowChangedTargets {
                 throw PatchPackageError.restoreTargetsChanged(changes.map(\.displayPath))
             }
+            stage = "validate-created-directories"
             let createdDirectoryURLs = try resolvedCreatedDirectories(
                 journal.createdDirectories ?? [],
                 roots: roots,
                 fileManager: fileManager
             )
 
+            stage = "snapshot-and-restore-original-files"
             try withCurrentStateRecovery(
                 resolved,
                 transactionDirectory: transactionDirectory,
@@ -458,15 +469,19 @@ enum PatchTransaction {
                         try fileManager.removeItem(at: item.target)
                     }
                 }
+                stage = "commit-restored-journal"
                 journal.status = .restored
                 try writeJournal(journal, to: receipt.journalURL)
             }
 
+            stage = "remove-empty-created-directories"
             removeEmptyCreatedDirectories(createdDirectoryURLs, fileManager: fileManager)
         } catch let error as PatchPackageError {
+            log("patch: restore failed at \(stage) (\(String(describing: error)))")
             if case .restoreTargetsChanged = error { throw error }
             throw PatchPackageError.restoreFailed
         } catch {
+            log("patch: restore failed at \(stage) (\(String(describing: error)))")
             throw PatchPackageError.restoreFailed
         }
     }
