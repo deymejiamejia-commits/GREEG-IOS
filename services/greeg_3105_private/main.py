@@ -208,8 +208,9 @@ async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
 
 @app.post("/api/v1/attestation/challenge")
 async def create_client_attestation_challenge(
-    request: AttestationChallengeRequest, claims: dict = Depends(authorize)
+    request: AttestationChallengeRequest
 ) -> dict:
+    claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
     if request.purpose == "enroll":
         if request.key_id is not None or request.request_scope != "register":
             raise HTTPException(400, "Invalid enrollment challenge.")
@@ -235,8 +236,9 @@ async def create_client_attestation_challenge(
 
 @app.post("/api/v1/attestation/register")
 async def register_client_attestation_key(
-    request: AttestationRegistrationRequest, claims: dict = Depends(authorize)
+    request: AttestationRegistrationRequest
 ) -> dict:
+    claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
     metadata = {
         "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
         "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
