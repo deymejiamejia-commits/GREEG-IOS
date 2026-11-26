@@ -1238,35 +1238,54 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard DRTShortcutLicenseGuard.canActivate() else {
             throw DRTSavedPatchShortcutError.notAuthorized
         }
-        guard let selection = DRTSavedPatchProfile.load(),
-              let hologram = selection.hologramSlot,
-              let aim = selection.aimSlot else {
+        let remoteIDs = DRTRemotePatchSelectionStore.loadIDs(appID: "3105")
+        let selection = DRTSavedPatchProfile.load()
+        let staticSlots: [DRTBundledPatchSlot]?
+        if let selection, let hologram = selection.hologramSlot, let aim = selection.aimSlot {
+            staticSlots = [hologram, aim]
+        } else {
+            staticSlots = nil
+        }
+        guard staticSlots != nil || !remoteIDs.isEmpty else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        try DRTCombinedPatchCoordinator.apply([hologram, aim])
+        let remoteConfiguration = remoteIDs.isEmpty
+            ? nil : try DRTBundledPatchService.fetchRemoteConfiguration()
+        if let staticSlots {
+            try DRTCombinedPatchCoordinator.apply(staticSlots)
+        }
+        if let remoteConfiguration {
+            do {
+                _ = try DRTRemotePatchSelectionStore.activate(configuration: remoteConfiguration)
+            } catch {
+                if let staticSlots {
+                    for slot in staticSlots.reversed()
+                    where DRTBundledPatchService.activeSlot(in: slot.group) == slot {
+                        _ = try? DRTBundledPatchService.toggle(slot)
+                    }
+                }
+                throw error
+            }
+        }
     }
 
     func deactivate() throws -> Int {
-        // Desactivar usa únicamente los recibos y respaldos locales verificados.
-        try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar])
-        // Restaurar los recibos realmente activos, incluso si GUARDAR ya
-        // sustituyó la selección para la próxima activación del atajo.
-        // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
         var restored = 0
+        if try DRTRemotePatchSelectionStore.deactivate(appID: "3105") {
+            restored += 1
+        }
+        try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar])
         for group in [DRTBundledPatchGroup.hologram, .avatar] {
-            guard let active = DRTBundledPatchService.activeSlot(in: group) else {
-                continue
-            }
+            guard let active = DRTBundledPatchService.activeSlot(in: group) else { continue }
             let enabled = try DRTBundledPatchService.toggle(active)
-            guard !enabled,
-                  DRTBundledPatchService.activeSlot(in: group) != active else {
+            guard !enabled, DRTBundledPatchService.activeSlot(in: group) != active else {
                 throw DRTSavedPatchShortcutError.unchanged
             }
             restored += 1
         }
         return restored
     }
-}
+}}
 
 // Los App Intents pueden encontrarse en Atajos y solicitan ejecutarse
 // en segundo plano sin traer nuestra app al frente del juego.
