@@ -462,7 +462,7 @@ enum DRTBundledPatchService {
         preloadedPackage: DecodedPatchPackage? = nil
     ) throws -> Bool {
         try ensureRemoteCatalog()
-        let alreadyActive = activeSlot(in: slot.group) == slot
+        let alreadyActive = confirmedActiveSlot(in: slot.group) == slot
         // Para restaurar, usar solo el recibo original; no volver a descargar
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
         let remotePackage: DecodedPatchPackage?
@@ -503,7 +503,7 @@ enum DRTBundledPatchService {
                 throw DRTBundledPatchError.changedTarget
             }
             try DevicePatchService.restore(receipt: receipt)
-            if previouslyActive == slot { return false }
+            if previouslyActive == slot && alreadyActive { return false }
         }
 
         let package: DecodedPatchPackage
@@ -1205,10 +1205,10 @@ private enum DRTCombinedPatchCoordinator {
         if !issues.isEmpty {
             throw DRTCombinedSelectionError.preflightFailed(issues.joined(separator: "\n"))
         }
-        let baseline = slots.map { DRTBundledPatchService.activeSlot(in: $0.group) }
+        let baseline = slots.map { DRTBundledPatchService.confirmedActiveSlot(in: $0.group) }
         do {
             for slot in slots {
-                if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
+                if DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot {
                     continue
                 }
                 let enabled = try DRTBundledPatchService.toggle(
@@ -1223,7 +1223,7 @@ private enum DRTCombinedPatchCoordinator {
             // No se borra ninguna copia de respaldo ni se falsifica un éxito.
             var failedRestorations: [String] = []
             for (index, selected) in slots.enumerated().reversed() {
-                let current = DRTBundledPatchService.activeSlot(in: selected.group)
+                let current = DRTBundledPatchService.confirmedActiveSlot(in: selected.group)
                 guard current != baseline[index] else { continue }
                 do {
                     if let previous = baseline[index] {
