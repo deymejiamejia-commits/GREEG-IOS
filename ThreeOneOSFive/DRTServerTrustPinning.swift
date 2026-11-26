@@ -1,3 +1,4 @@
+import ConfidentialKit
 import CryptoKit
 import Foundation
 import Security
@@ -8,14 +9,22 @@ import Security
 final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
     private let expectedHost: String
 
-    private static let trustedIssuerCertificateSHA256: Set<String> = [
-        "96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6", // ISRG Root X1
-        "69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470", // ISRG Root X2
-        "d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf", // GTS Root R1
-        "8d25cd97229dbf70356bda4eb3cc734031e24cf00fafcfd32dc76eb5841c7ea8", // GTS Root R2
-        "34d8a73ee208d9bcdb0d956520934b4e40e69482596e8b6f73c8426b010a6f48", // GTS Root R3
-        "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"  // GTS Root R4
-    ]
+    private enum ObfuscatedTrustAnchors {
+        static #Obfuscate {
+            let trustedIssuerCertificateSHA256 = [
+                "96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
+                "69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470",
+                "d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf",
+                "8d25cd97229dbf70356bda4eb3cc734031e24cf00fafcfd32dc76eb5841c7ea8",
+                "34d8a73ee208d9bcdb0d956520934b4e40e69482596e8b6f73c8426b010a6f48",
+                "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
+            ]
+        }
+    }
+
+    private static var trustedIssuerCertificateSHA256: Set<String> {
+        Set(ObfuscatedTrustAnchors.$trustedIssuerCertificateSHA256)
+    }
 
     init(expectedHost: String) {
         self.expectedHost = expectedHost.lowercased()
