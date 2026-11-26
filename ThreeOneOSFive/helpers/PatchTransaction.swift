@@ -558,10 +558,37 @@ enum PatchTransaction {
             ) {
                 for (index, item) in recordsToRestore.reversed().enumerated() {
                     try beforeWrite?(index)
+
+                    // Re-check immediately before mutation. A game process may
+                    // change a file after the initial planning/snapshot phase.
+                    // Never replace or delete bytes that are no longer our patch.
+                    let targetExists = fileManager.fileExists(atPath: item.target.path)
+                    if targetExists {
+                        let currentDigest = try digestFile(item.target)
+                        if item.record.originalExisted,
+                           let originalDigest = item.record.originalDigest,
+                           currentDigest == originalDigest {
+                            // The game restored it between planning and writing.
+                            continue
+                        }
+                        guard currentDigest == item.record.replacementDigest else {
+                            throw PatchPackageError.restoreTargetsChanged([
+                                item.record.bundleID + "/" + item.record.relativePath
+                            ])
+                        }
+                    } else if !item.record.originalExisted {
+                        // This target had no original and is already absent.
+                        continue
+                    }
+
                     if item.record.originalExisted {
                         let backup = transactionDirectory.appendingPathComponent(
                             item.record.backupFilename!
                         )
+                        guard let originalDigest = item.record.originalDigest,
+                              try digestFile(backup) == originalDigest else {
+                            throw PatchPackageError.restoreFailed
+                        }
                         try ensureSafeParentDirectories(
                             for: item.target,
                             relativePath: item.record.relativePath,
@@ -569,7 +596,7 @@ enum PatchTransaction {
                             fileManager: fileManager
                         )
                         try atomicCopy(backup, to: item.target, fileManager: fileManager)
-                    } else if fileManager.fileExists(atPath: item.target.path) {
+                    } else if targetExists {
                         try fileManager.removeItem(at: item.target)
                     }
                 }
