@@ -96,16 +96,27 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
     if app == "3105" and not any("DRTObfuscatedEndpoints.$licenseValidationURL" in code
                                   for code in source_after_rewrite.values()):
         raise ValueError("3105 license validation does not use the obfuscated endpoint")
+    pinning_source = next(
+        (content for file, content in source_after_rewrite.items()
+         if file.name == "DRTServerTrustPinning.swift"),
+        ""
+    )
+    if license_url not in pinning_source or patch_url not in pinning_source:
+        raise ValueError("Configured endpoints were not inserted into the obfuscated literal namespace")
     for file, content in source_after_rewrite.items():
         if any(token in content for token in BANNED):
             raise ValueError("Release source still contains descriptive metadata: " +
                              file.name)
-        if file.name != "DRTServerTrustPinning.swift" and "vm-store-keys.onrender.com/api/validate" in content:
-            raise ValueError("License endpoint appears outside the obfuscated literal namespace: " +
+        if file.name != "DRTServerTrustPinning.swift" and (
+            license_url in content or patch_url in content
+        ):
+            raise ValueError("A configured endpoint appears outside the obfuscated literal namespace: " +
                              file.name)
     encoded_plist = plistlib.dumps(info, sort_keys=False)
     if any(marker.encode() in encoded_plist for marker in BANNED):
         raise ValueError("Release Info.plist still contains descriptive metadata")
+    if license_url.encode() in encoded_plist or patch_url.encode() in encoded_plist:
+        raise ValueError("Release Info.plist still contains a readable network endpoint")
 
     # Validate and update Xcode file references before touching source files.
     project_file = root / (BASE[app] + ".xcodeproj") / "project.pbxproj"
