@@ -66,18 +66,6 @@ workflows:
           find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
           echo "Pantalla: fondo negro, sin fotos ni cielos mod; personaje modular 3D: generado por código"
 
-      - name: "2.5 - Aplicar parches de compatibilidad iOS 17/18/27"
-        script: |
-          set -euo pipefail
-          cd "$CM_BUILD_DIR"
-          PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
-          if [ -f "$PATCH_PATH" ]; then
-            echo "Aplicando parche de soporte avanzado..."
-            git apply "$PATCH_PATH" || echo "Aviso: El parche ya fue aplicado o requiere integración manual."
-          else
-            echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
-          fi
-
       - name: "2.7 - Preparar parches privados de 3105"
         script: |
           set -euo pipefail
@@ -89,6 +77,7 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_support_policy.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
           python3 -m pip install 'httpx==0.28.1'
