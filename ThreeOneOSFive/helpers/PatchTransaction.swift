@@ -500,7 +500,8 @@ enum PatchTransaction {
                         }
                         if item.record.originalExisted {
                             recoverable.append(item)
-                        }                        continue
+                        }
+                        continue
                     }
 
                     let currentDigest = try digestFile(item.target)
