@@ -6,6 +6,13 @@ import Security
 /// Enforces normal Apple TLS validation plus an issuer-certificate allowlist.
 /// Pins are public trust anchors used by Render (Let's Encrypt / Google Trust Services);
 /// hostname validation remains mandatory. This is CA pinning, not a secret.
+enum DRTObfuscatedEndpoints {
+    static #Obfuscate {
+        let licenseValidationURL = "__LICENSE_VALIDATION_URL__"
+        let patchAPIURL = "__PATCH_API_URL__"
+    }
+}
+
 final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
     private let expectedHost: String
 
