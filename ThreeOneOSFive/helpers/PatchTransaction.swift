@@ -81,12 +81,6 @@ enum PatchTransaction {
         let target: URL
     }
 
-    private struct CurrentFileSnapshot {
-        let target: URL
-        let existed: Bool
-        let snapshotURL: URL?
-    }
-
     private enum AppliedSource {
         case file(URL)
         case data(Data)
@@ -550,60 +544,57 @@ enum PatchTransaction {
                 fileManager: fileManager
             )
 
-            stage = "snapshot-and-restore-original-files"
-            try withCurrentStateRecovery(
-                recordsToRestore,
-                transactionDirectory: transactionDirectory,
-                fileManager: fileManager
-            ) {
-                for (index, item) in recordsToRestore.reversed().enumerated() {
-                    try beforeWrite?(index)
+            stage = "restore-original-files"
+            // Each write is atomic and the journal remains .applied until every
+            // target has been processed. If execution is interrupted, the next
+            // restore call safely resumes from the mixed original/replacement/
+            // missing state; it must not roll back files the game may have changed.
+            for (index, item) in recordsToRestore.reversed().enumerated() {
+                try beforeWrite?(index)
 
-                    // Re-check immediately before mutation. A game process may
-                    // change a file after the initial planning/snapshot phase.
-                    // Never replace or delete bytes that are no longer our patch.
-                    let targetExists = fileManager.fileExists(atPath: item.target.path)
-                    if targetExists {
-                        let currentDigest = try digestFile(item.target)
-                        if item.record.originalExisted,
-                           let originalDigest = item.record.originalDigest,
-                           currentDigest == originalDigest {
-                            // The game restored it between planning and writing.
-                            continue
-                        }
-                        guard currentDigest == item.record.replacementDigest else {
-                            throw PatchPackageError.restoreTargetsChanged([
-                                item.record.bundleID + "/" + item.record.relativePath
-                            ])
-                        }
-                    } else if !item.record.originalExisted {
-                        // This target had no original and is already absent.
+                // Re-check immediately before mutation. A game process may
+                // change a file after the initial planning phase.
+                let targetExists = fileManager.fileExists(atPath: item.target.path)
+                if targetExists {
+                    let currentDigest = try digestFile(item.target)
+                    if item.record.originalExisted,
+                       let originalDigest = item.record.originalDigest,
+                       currentDigest == originalDigest {
+                        // The game restored it between planning and writing.
                         continue
                     }
-
-                    if item.record.originalExisted {
-                        let backup = transactionDirectory.appendingPathComponent(
-                            item.record.backupFilename!
-                        )
-                        guard let originalDigest = item.record.originalDigest,
-                              try digestFile(backup) == originalDigest else {
-                            throw PatchPackageError.restoreFailed
-                        }
-                        try ensureSafeParentDirectories(
-                            for: item.target,
-                            relativePath: item.record.relativePath,
-                            containerRoot: roots[item.record.bundleID]!,
-                            fileManager: fileManager
-                        )
-                        try atomicCopy(backup, to: item.target, fileManager: fileManager)
-                    } else if targetExists {
-                        try fileManager.removeItem(at: item.target)
+                    guard currentDigest == item.record.replacementDigest else {
+                        throw PatchPackageError.restoreTargetsChanged([
+                            item.record.bundleID + "/" + item.record.relativePath
+                        ])
                     }
+                } else if !item.record.originalExisted {
+                    // This target had no original and is already absent.
+                    continue
                 }
-                stage = "commit-restored-journal"
-                journal.status = .restored
-                try writeJournal(journal, to: receipt.journalURL)
+
+                if item.record.originalExisted {
+                    let backup = transactionDirectory.appendingPathComponent(
+                        item.record.backupFilename!
+                    )
+                    guard let originalDigest = item.record.originalDigest,
+                          try digestFile(backup) == originalDigest else {
+                        throw PatchPackageError.restoreFailed
+                    }
+                    try ensureSafeParentDirectories(
+                        for: item.target,
+                        relativePath: item.record.relativePath,
+                        containerRoot: roots[item.record.bundleID]!,
+                        fileManager: fileManager
+                    )
+                    try atomicCopy(backup, to: item.target, fileManager: fileManager)
+                } else if targetExists {
+                    try fileManager.removeItem(at: item.target)
+                }
             }
+            stage = "commit-restored-journal"
+            journal.status = .restored
+            try writeJournal(journal, to: receipt.journalURL)
 
             stage = "remove-empty-created-directories"
             removeEmptyCreatedDirectories(createdDirectoryURLs, fileManager: fileManager)
@@ -908,65 +899,6 @@ enum PatchTransaction {
             }
             return target
         }
-    }
-
-    private static func withCurrentStateRecovery(
-        _ resolved: [ResolvedRecord],
-        transactionDirectory: URL,
-        fileManager: FileManager,
-        operation: () throws -> Void
-    ) throws {
-        let recoveryDirectory = transactionDirectory.appendingPathComponent(
-            ".recovery-\(UUID().uuidString)",
-            isDirectory: true
-        )
-        try fileManager.createDirectory(at: recoveryDirectory, withIntermediateDirectories: false)
-        var snapshots: [CurrentFileSnapshot] = []
-        do {
-            for (index, item) in resolved.enumerated() {
-                guard fileManager.fileExists(atPath: item.target.path) else {
-                    snapshots.append(CurrentFileSnapshot(
-                        target: item.target,
-                        existed: false,
-                        snapshotURL: nil
-                    ))
-                    continue
-                }
-                let snapshotURL = recoveryDirectory.appendingPathComponent("\(index).current")
-                try fileManager.copyItem(at: item.target, to: snapshotURL)
-                guard try digestFile(snapshotURL) == digestFile(item.target) else {
-                    throw PatchPackageError.restoreFailed
-                }
-                snapshots.append(CurrentFileSnapshot(
-                    target: item.target,
-                    existed: true,
-                    snapshotURL: snapshotURL
-                ))
-            }
-        } catch {
-            try? fileManager.removeItem(at: recoveryDirectory)
-            throw error
-        }
-
-        do {
-            try operation()
-        } catch {
-            do {
-                for snapshot in snapshots.reversed() {
-                    if snapshot.existed, let snapshotURL = snapshot.snapshotURL {
-                        try atomicCopy(snapshotURL, to: snapshot.target, fileManager: fileManager)
-                    } else if fileManager.fileExists(atPath: snapshot.target.path) {
-                        try fileManager.removeItem(at: snapshot.target)
-                    }
-                }
-                try? fileManager.removeItem(at: recoveryDirectory)
-            } catch {
-                // Keep the recovery directory when rollback cannot complete.
-                throw PatchPackageError.restoreFailed
-            }
-            throw error
-        }
-        try? fileManager.removeItem(at: recoveryDirectory)
     }
 
     private static func removeEmptyCreatedDirectories(
