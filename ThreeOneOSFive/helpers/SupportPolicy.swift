@@ -7,7 +7,7 @@ enum ExploitSupportPolicy {
 
     static let verifiedIOS17Range = "17.0–17.7.x"
     static let verifiedIOS18Range = "18.0–18.7.1"
-    static let verifiedIOS26Range = "26.0–26.6.1"
+    static let verifiedIOS26Range = "26.0.x"
 
     static let ios27PublicTestVersions = ["27.0", "27.0.1", "27.1", "27.2", "27.2.1", "27.3"]
 
