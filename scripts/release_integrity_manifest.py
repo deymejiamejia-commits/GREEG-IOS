@@ -62,8 +62,8 @@ def inspect(ipa: pathlib.Path, display_name: str) -> dict:
             raise ValueError("Main executable is not Mach-O")
         if any(part.endswith(".3105") for part in files):
             raise ValueError("Unprotected package embedded in IPA")
-        debug_suffixes = (".dSYM/", ".bcsymbolmap", ".profraw", ".gcda", ".gcno", ".xccheckout", ".xcuserstate")
-        if any(name.endswith(debug_suffixes) or "/.git/" in name or "/DerivedData/" in name for name in files):
+        debug_markers = (".dSYM/", ".bcsymbolmap", ".profraw", ".gcda", ".gcno", ".xccheckout", ".xcuserstate", ".dwarf")
+        if any(any(marker in name for marker in debug_markers) or "/.git/" in name or "/DerivedData/" in name for name in files):
             raise ValueError("Development/debug artifact embedded in IPA")
         if any(info.filename.startswith("/") or "../" in info.filename
                or (info.external_attr >> 16) & 0o170000 == 0o120000
