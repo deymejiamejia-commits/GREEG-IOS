@@ -104,7 +104,7 @@ class AttestationRegistrationRequest(LicenseRequest):
     client_signature: str
 
 
-async def authorize(request: LicenseRequest, http_request: Request | None = None) -> dict:
+async def authorize(request: LicenseRequest, http_request: Request = None) -> dict:
     if os.environ.get("VM_SECURITY_LOCKDOWN") == "1":
         raise HTTPException(503, "Service temporarily suspended.")
     subject = f"{request.app_id}:{request.device_id}:{request.key}"
