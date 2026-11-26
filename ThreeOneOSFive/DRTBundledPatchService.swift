@@ -10,6 +10,58 @@ import SwiftUI
 //
 // La app mantiene una copia en Keychain únicamente después de recibirla del
 // servidor con una key autorizada. Los bytes NO se incorporan a la IPA.
+// Declarative configuration delivered by the authenticated remote control plane.
+// These models contain data only; the app never downloads or executes Swift/HTML/JS.
+struct DRTRemoteCatalogOption: Decodable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    let operation: String
+    let group: String
+    let paths: [String]
+    let enabled: Bool
+    let subtitle: String?
+    let icon: String?
+    let resourceID: String?
+    let sha256: String?
+    let fps: Int?
+    let bundleID: String?
+    let contentBase64: String?
+    let assetURL: URL?
+}
+
+struct DRTRemoteCatalog: Decodable, Sendable {
+    let schemaVersion: Int
+    let options: [DRTRemoteCatalogOption]
+}
+
+struct DRTRemoteUIScreen: Decodable, Sendable {
+    let title: String?
+    let subtitle: String?
+    let logoURL: URL?
+    let backgroundURL: URL?
+    let backgroundColor: String?
+    let accentColor: String?
+    let textColor: String?
+    let buttonTitle: String?
+    let fields: [String]?
+    let showBranding: Bool?
+    let backgroundMode: String?
+    let cardOpacity: Double?
+}
+
+struct DRTRemoteUI: Decodable, Sendable {
+    let schemaVersion: Int
+    let screens: [String: DRTRemoteUIScreen]
+}
+
+struct DRTRemoteAppConfiguration: Decodable, Sendable {
+    let appID: String
+    let version: Int
+    let catalog: DRTRemoteCatalog
+    let ui: DRTRemoteUI
+    let publishedAt: String?
+}
+
 private enum DRTPrivatePatchMetadata {
     struct Entry: Decodable {
         let packageID: UUID
@@ -200,6 +252,59 @@ private enum GREEGProtectedPatchDelivery {
             .appendingPathComponent("catalog")
         let raw = try post(to: url, maximumBytes: 256 * 1024)
         try DRTPrivatePatchMetadata.update(raw)
+    }
+
+    private static func remoteConfigurationURL() throws -> URL {
+        #if DEBUG
+        let configured = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String
+        let candidate = URL(string: configured ?? "")
+        #else
+        let candidate = URL(string: DRTObfuscatedEndpoints.$patchAPIURL)
+        #endif
+        guard let base = candidate,
+              base.scheme?.lowercased() == "https",
+              base.host != nil, base.user == nil, base.password == nil,
+              base.query == nil, base.fragment == nil
+        else { throw DeliveryError.invalidConfiguration }
+        return base.appendingPathComponent("api/v1/remote-config")
+    }
+
+    static func fetchRemoteConfiguration() throws -> DRTRemoteAppConfiguration {
+        let raw = try post(to: remoteConfigurationURL(), maximumBytes: 512 * 1024)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let configuration = try decoder.decode(DRTRemoteAppConfiguration.self, from: raw)
+        guard configuration.appID == "3105",
+              configuration.version >= 0,
+              configuration.catalog.schemaVersion == 1,
+              configuration.ui.schemaVersion == 1,
+              configuration.catalog.options.count <= 100 else {
+            throw DeliveryError.invalidPayload
+        }
+        var identifiers = Set<String>()
+        for option in configuration.catalog.options {
+            let validID = !option.id.isEmpty && option.id.count <= 40
+                && option.id.range(of: "^[a-z][a-z0-9_]{1,39}$", options: .regularExpression) != nil
+            let validPaths = option.paths.count <= 8 && option.paths.allSatisfy { path in
+                !path.isEmpty && path.count <= 512 && !path.hasPrefix("/")
+                    && !path.hasPrefix("~") && !path.contains("\\")
+                    && !path.split(separator: "/", omittingEmptySubsequences: false)
+                        .contains(where: { $0 == "." || $0 == ".." })
+            }
+            guard validID, identifiers.insert(option.id).inserted,
+                  !option.title.isEmpty, option.title.count <= 48,
+                  ["replace_resource", "fps_profile", "toggle_flag"].contains(option.operation),
+                  ["avatar", "hologram", "texture", "general"].contains(option.group),
+                  validPaths else { throw DeliveryError.invalidPayload }
+            if let assetURL = option.assetURL, assetURL.scheme?.lowercased() != "https" {
+                throw DeliveryError.invalidPayload
+            }
+            if let sha256 = option.sha256,
+               sha256.range(of: "^[a-f0-9]{64}$", options: .regularExpression) == nil {
+                throw DeliveryError.invalidPayload
+            }
+        }
+        return configuration
     }
 
     static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
