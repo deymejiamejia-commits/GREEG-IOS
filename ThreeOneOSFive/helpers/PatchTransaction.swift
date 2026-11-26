@@ -351,8 +351,18 @@ enum PatchTransaction {
                 changedTargets: try changedTargets(in: resolved, fileManager: fileManager)
             )
         } catch {
-            log("patch: restore inspection failed at \(stage) (\(String(describing: error)))")
-            throw PatchPackageError.restoreFailed
+            // Do not collapse an inspection failure into the generic restore
+            // error: Shortcuts calls inspectRestore before it attempts a write.
+            // The stage plus NSError domain/code identifies the failing check
+            // without exposing private container paths in the user-facing dialog.
+            let underlying = error as NSError
+            let detail = "Inspección de restauración detenida en etapa \(stage) (\(underlying.domain), código \(underlying.code))."
+            log("patch: restore inspection failed at \(stage) (\(underlying.domain), \(underlying.code): \(underlying.localizedDescription))")
+            throw NSError(
+                domain: "GREEG3105.PatchRestoreInspection",
+                code: underlying.code == 0 ? 1 : underlying.code,
+                userInfo: [NSLocalizedDescriptionKey: detail]
+            )
         }
     }
 
