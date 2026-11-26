@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Minimize descriptive strings in a disposable iOS Release checkout.
+"""Minimize Release metadata and obfuscate endpoint literals in disposable CI only.
 
-This is metadata minimization, not encryption. iOS requires public app IDs and
-network observers can discover destinations. Never mistake string hiding for
-server-side access control. Does NOT run on the only copy of a source tree.
+The XOR transformation is reverse-engineerable and is NOT encryption or a secret.
+It avoids a Swift macro/SPM dependency so Xcode can resolve the project offline.
 """
 from __future__ import annotations
 
 import argparse
 import plistlib
 import re
+import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -26,13 +26,6 @@ TYPES = {
     "PatchWorkspaceService": "VXComponentB",
     "DRTPrivatePatchMetadata": "VXComponentC",
 }
-# Xcode can embed source filenames in Release debug metadata. Rename only in
-# the disposable CI checkout so the original project remains readable.
-SOURCE_FILE_RENAMES = {
-    "PatchProjectStore.swift": "VXComponentA.swift",
-    "PatchWorkspaceService.swift": "VXComponentB.swift",
-}
-
 
 def _valid(url: str) -> bool:
     parsed = urlsplit(url)
@@ -40,6 +33,30 @@ def _valid(url: str) -> bool:
             and parsed.username is None and parsed.password is None
             and parsed.fragment == "" and parsed.query == "")
 
+def _byte_array(values: bytes) -> str:
+    return "[" + ", ".join(f"0x{value:02x}" for value in values) + "]"
+
+def _encode_literal(value: str) -> tuple[str, str]:
+    raw = value.encode("utf-8")
+    key = secrets.token_bytes(16)
+    encoded = bytes(byte ^ key[index % len(key)] for index, byte in enumerate(raw))
+    return _byte_array(encoded), _byte_array(key)
+
+def _endpoint_enum(license_url: str, patch_url: str) -> str:
+    license_data, license_key = _encode_literal(license_url)
+    patch_data, patch_key = _encode_literal(patch_url)
+    return f'''enum DRTObfuscatedEndpoints {{
+    @inline(never)
+    private static func decode(_ bytes: [UInt8], key: [UInt8]) -> String {{
+        let decoded = bytes.enumerated().map {{ pair in
+            pair.element ^ key[pair.offset % key.count]
+        }}
+        return String(decoding: decoded, as: UTF8.self)
+    }}
+
+    static let licenseValidationURL = decode({license_data}, key: {license_key})
+    static let patchAPIURL = decode({patch_data}, key: {patch_key})
+}}'''
 
 def convert(root: Path, app: str, *, disposable_build: bool) -> int:
     if not disposable_build:
@@ -72,11 +89,15 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
             "net.vx.s." + app
         ).replace("VM_STORE_LICENSE_URL", "E0")
         revised = revised.replace(PATCH_KEYS[app], "E1")
+        revised = revised.replace("DRTObfuscatedEndpoints.$patchAPIURL",
+                                  "DRTObfuscatedEndpoints.patchAPIURL")
+        revised = revised.replace("DRTObfuscatedEndpoints.$licenseValidationURL",
+                                  "DRTObfuscatedEndpoints.licenseValidationURL")
         if file.name == "DRTServerTrustPinning.swift":
-            if "__LICENSE_VALIDATION_URL__" not in revised or "__PATCH_API_URL__" not in revised:
-                raise ValueError("Obfuscated endpoint placeholders are missing")
-            revised = revised.replace("__LICENSE_VALIDATION_URL__", license_url)
-            revised = revised.replace("__PATCH_API_URL__", patch_url)
+            marker = "enum DRTObfuscatedEndpoints {\n    // Values are injected by minimize_release_surface.py in the disposable Release checkout.\n    static let licenseValidationURL = \"\"\n    static let patchAPIURL = \"\"\n}"
+            if marker not in revised:
+                raise ValueError("Endpoint enum injection marker is missing")
+            revised = revised.replace(marker, _endpoint_enum(license_url, patch_url))
         if revised != source:
             changed[file] = revised
 
@@ -90,63 +111,34 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         file: changed.get(file, file.read_text(encoding="utf-8"))
         for file in files
     }
-    if not any("DRTObfuscatedEndpoints.$patchAPIURL" in code
-               for code in source_after_rewrite.values()):
-        raise ValueError("Private patch service does not use the obfuscated endpoint")
-    if app == "3105" and not any("DRTObfuscatedEndpoints.$licenseValidationURL" in code
-                                  for code in source_after_rewrite.values()):
-        raise ValueError("3105 license validation does not use the obfuscated endpoint")
     pinning_source = next(
         (content for file, content in source_after_rewrite.items()
-         if file.name == "DRTServerTrustPinning.swift"),
-        ""
+         if file.name == "DRTServerTrustPinning.swift"), ""
     )
-    if license_url not in pinning_source or patch_url not in pinning_source:
-        raise ValueError("Configured endpoints were not inserted into the obfuscated literal namespace")
+    if "static let patchAPIURL = decode(" not in pinning_source:
+        raise ValueError("Patch endpoint was not transformed into runtime-obfuscated bytes")
+    if "static let licenseValidationURL = decode(" not in pinning_source:
+        raise ValueError("License endpoint was not transformed into runtime-obfuscated bytes")
     for file, content in source_after_rewrite.items():
         if any(token in content for token in BANNED):
-            raise ValueError("Release source still contains descriptive metadata: " +
-                             file.name)
-        if file.name != "DRTServerTrustPinning.swift" and (
-            license_url in content or patch_url in content
-        ):
-            raise ValueError("A configured endpoint appears outside the obfuscated literal namespace: " +
-                             file.name)
+            raise ValueError("Release source still contains descriptive metadata: " + file.name)
+        if "https://" in content and file.name != "DRTServerTrustPinning.swift":
+            # Other public service endpoints may exist; reject only the configured values.
+            if license_url in content or patch_url in content:
+                raise ValueError("Configured endpoint appears outside endpoint decoder: " + file.name)
+        if file.name == "DRTServerTrustPinning.swift" and (license_url in content or patch_url in content):
+            raise ValueError("A plaintext endpoint remains in the pinning source")
     encoded_plist = plistlib.dumps(info, sort_keys=False)
     if any(marker.encode() in encoded_plist for marker in BANNED):
         raise ValueError("Release Info.plist still contains descriptive metadata")
     if license_url.encode() in encoded_plist or patch_url.encode() in encoded_plist:
         raise ValueError("Release Info.plist still contains a readable network endpoint")
 
-    # Validate and update Xcode file references before touching source files.
-    project_file = root / (BASE[app] + ".xcodeproj") / "project.pbxproj"
-    rename_targets = []
-    project_text = None
-    # Unit-test fixtures and non-Xcode source audits may not include an .xcodeproj.
-    # In a real Xcode checkout, require and update every expected reference.
-    if project_file.exists():
-        project_text = project_file.read_text(encoding="utf-8")
-        for old_name, new_name in SOURCE_FILE_RENAMES.items():
-            matches = list(directory.rglob(old_name))
-            if len(matches) != 1:
-                raise ValueError("Expected exactly one source file to rename: " + old_name)
-            if old_name not in project_text:
-                raise ValueError("Xcode project reference missing: " + old_name)
-            project_text = project_text.replace(old_name, new_name)
-            rename_targets.append((matches[0], matches[0].with_name(new_name)))
-
-    # All checks succeed before replacing files. This only mutates disposable CI.
     for file, revised in changed.items():
         file.write_text(revised, encoding="utf-8")
-    for old_path, new_path in rename_targets:
-        old_path.rename(new_path)
-    if project_text is not None:
-        project_file.write_text(project_text, encoding="utf-8")
     info_path.write_bytes(encoded_plist)
-    print(f"Release surface minimized for {app}: {len(changed)} Swift sources; "
-          f"{len(rename_targets)} source filenames anonymized.")
+    print(f"Release surface minimized for {app}: {len(changed)} Swift sources; endpoints XOR-obfuscated.")
     return len(changed)
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
