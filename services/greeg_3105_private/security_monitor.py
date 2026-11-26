@@ -57,9 +57,9 @@ def _check_quota(kind: str, identity_hash: str, limit: int) -> bool:
         logger.warning("distributed_quota_unreachable", extra={"app": APP_ID})
     except (httpx.HTTPError, OSError, ValueError, RuntimeError, KeyError):
         logger.warning("distributed_quota_unreachable", extra={"app": APP_ID})
-    # Local limiter remains mandatory; do not introduce a new network outage
-    # that prevents an existing license from working.
-    return True
+    # Security-sensitive distributed quotas fail closed. The caller will
+    # reject the request rather than silently bypassing cross-instance limits.
+    return False
 
 
 async def allow(kind: str, identity_hash: str, limit: int) -> bool:
