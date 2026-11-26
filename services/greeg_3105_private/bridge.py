@@ -29,7 +29,8 @@ def signed_request(
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
-    if action not in ("download", "quota", "event", "device", "upload"):
+    if action not in ("download", "quota", "event", "device", "upload",
+                       "attest_challenge", "attest_register", "attest_verify"):
         raise ValueError("Unsupported signed storage operation.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
@@ -45,6 +46,9 @@ def signed_request(
             "event": {"event_code", "subject_hash", "severity"},
             "device": {"license_hash", "device_hash"},
             "upload": {"package_id"},
+            "attest_challenge": {"purpose", "request_scope", "key_id", "license_hash", "device_hash"},
+            "attest_register": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "public_key_b64", "client_signature"},
+            "attest_verify": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "request_scope", "method", "path", "body_sha256", "sent_at_ms", "client_signature"},
         }.get(action, set())
         if set(metadata) != allowed:
             raise ValueError("Invalid signed security metadata fields.")
