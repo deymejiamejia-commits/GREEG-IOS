@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private
+from services.greeg_3105_private.bridge import download_private, client_attestation_request
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -76,6 +76,21 @@ class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
     app_id: Literal["3105"]
+
+
+
+class AttestationChallengeRequest(LicenseRequest):
+    purpose: Literal["enroll", "request"]
+    request_scope: str = Field(min_length=1, max_length=120)
+    key_id: str | None = None
+
+
+class AttestationRegistrationRequest(LicenseRequest):
+    challenge_id: str
+    challenge: str
+    key_id: str
+    public_key_b64: str
+    client_signature: str
 
 
 async def authorize(request: LicenseRequest) -> dict:
@@ -188,6 +203,55 @@ async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
     if not await security_monitor.allow(kind, key_hash, limit):
         raise HTTPException(429, "Download limit exceeded.",
                             headers={"Retry-After": "60"})
+
+
+
+@app.post("/api/v1/attestation/challenge")
+async def create_client_attestation_challenge(
+    request: AttestationChallengeRequest, claims: dict = Depends(authorize)
+) -> dict:
+    if request.purpose == "enroll":
+        if request.key_id is not None or request.request_scope != "register":
+            raise HTTPException(400, "Invalid enrollment challenge.")
+    else:
+        if not request.key_id or request.request_scope not in {
+            "/api/v1/catalog"
+        } and not request.request_scope.startswith("/api/v1/patches/"):
+            raise HTTPException(400, "Invalid protected request scope.")
+    metadata = {
+        "purpose": request.purpose,
+        "request_scope": request.request_scope,
+        "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+        "key_id": request.key_id,
+    }
+    try:
+        return await asyncio.to_thread(
+            client_attestation_request, "3105", "attest_challenge", metadata
+        )
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Attestation challenge service unavailable.")
+
+
+@app.post("/api/v1/attestation/register")
+async def register_client_attestation_key(
+    request: AttestationRegistrationRequest, claims: dict = Depends(authorize)
+) -> dict:
+    metadata = {
+        "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+        "key_id": request.key_id,
+        "challenge_id": request.challenge_id,
+        "challenge": request.challenge,
+        "public_key_b64": request.public_key_b64,
+        "client_signature": request.client_signature,
+    }
+    try:
+        return await asyncio.to_thread(
+            client_attestation_request, "3105", "attest_register", metadata
+        )
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Attestation registration unavailable.")
 
 
 @app.post("/api/v1/catalog")
