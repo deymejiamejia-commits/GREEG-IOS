@@ -1109,20 +1109,20 @@ struct DRTSavedPatchProfile: Codable {
 
 private enum DRTRemotePatchSelectionStore {
     static func loadIDs(appID: String) -> [String] {
-        UserDefaults.standard.stringArray(forKey: "drt.\\(appID).remote-option-ids") ?? []
+        UserDefaults.standard.stringArray(forKey: "drt.\(appID).remote-option-ids") ?? []
     }
 
     static func saveIDs(_ ids: [String], appID: String) {
         UserDefaults.standard.set(Array(Set(ids)).sorted(),
-                                  forKey: "drt.\\(appID).remote-option-ids")
+                                  forKey: "drt.\(appID).remote-option-ids")
     }
 
     private static func activeKey(_ appID: String) -> String {
-        "drt.\\(appID).remote-project-active"
+        "drt.\(appID).remote-project-active"
     }
 
     private static func projectIDKey(_ appID: String) -> String {
-        "drt.\\(appID).remote-project-id"
+        "drt.\(appID).remote-project-id"
     }
 
     static func activate(configuration: DRTRemoteAppConfiguration) throws -> Bool {
@@ -1163,7 +1163,7 @@ private enum DRTRemotePatchSelectionStore {
                 rules.append(PatchRule(
                     bundleID: bundleID,
                     relativePath: relativePath,
-                    replacementFilename: "remote-\\(option.id).dat",
+                    replacementFilename: "remote-\(option.id).dat",
                     replacementData: replacement
                 ))
             }
@@ -1179,7 +1179,7 @@ private enum DRTRemotePatchSelectionStore {
         defaults.set(true, forKey: activeKey(configuration.appID))
         let project = PatchProject(
             id: projectID,
-            name: "Remote configuration \\(configuration.appID)",
+            name: "Remote configuration \(configuration.appID)",
             author: "VM STORE",
             isPrivate: true,
             bundleIdentifiers: bundleIDs.sorted(),
