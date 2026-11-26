@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +14,13 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.app = Path(self.temporary.name) / "Release.app"
         self.app.mkdir()
-        (self.app / "Info.plist").write_bytes(b"test plist")
+        with (self.app / "Info.plist").open("wb") as info_file:
+            plistlib.dump({"UIFileSharingEnabled": False}, info_file)
+
+    def test_rejects_enabled_document_file_sharing(self):
+        with (self.app / "Info.plist").open("wb") as info_file:
+            plistlib.dump({"UIFileSharingEnabled": True}, info_file)
+        self.assertTrue(scan(self.app))
 
     def test_allows_normal_ui_media_and_server_url(self):
         (self.app / "appbin").write_bytes(b"generic user interface text")
