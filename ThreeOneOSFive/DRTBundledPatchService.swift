@@ -249,7 +249,7 @@ private enum GREEGProtectedPatchDelivery {
 
 /// Los parches de un mismo grupo comparten un archivo de destino. Mantener
 /// una sola opción activa por grupo protege las copias de restauración.
-enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky }
+enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky, fps }
 
 enum DRTBundledPatchSlot: String, CaseIterable {
     case head = "HEAD"
@@ -271,6 +271,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case mia = "MIA"
     case scarface = "SCARFACE"
     case cartas = "CARTAS"
+    case fps144 = "FPS144"
 
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
@@ -346,6 +347,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .head, .neck, .chest, .magic, .drag, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
         case .mia, .scarface, .cartas: return .sky
+        case .fps144: return .fps
         }
     }
 
@@ -526,7 +528,8 @@ enum DRTBundledPatchService {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
-            (.sky, "Cielos Mod")
+            (.sky, "Cielos Mod"),
+            (.fps, "144 FPS")
         ]
         var restored = 0
         var failures: [String] = []
@@ -609,6 +612,7 @@ enum DRTBundledPatchService {
             case .avatar: relativePath = avatarPath
             case .hologram: relativePath = hologramPath
             case .sky: relativePath = skyPath
+            case .fps: throw DRTBundledPatchError.unexpectedContents
             }
         }
         // La verificación de rutas utiliza el mismo permiso temporal que
@@ -706,6 +710,7 @@ enum DRTBundledPatchService {
             case .avatar: expectedPath = avatarPath
             case .hologram: expectedPath = hologramPath
             case .sky: expectedPath = skyPath
+            case .fps: throw DRTBundledPatchError.unexpectedContents
             }
         }
         guard !project.isPrivate,
@@ -767,6 +772,7 @@ extension DRTBundledPatchService {
         case .avatar: expectedPrefix = "assetindexer."
         case .hologram: expectedPrefix = "shaders."
         case .sky: expectedPrefix = "optionalmap_pony."
+        case .fps: throw DRTOfflinePreparationError.unexpectedFilename("fps")
         }
 
         let name = source.lastPathComponent
@@ -878,6 +884,7 @@ struct DRTSavedPatchProfile: Codable {
 
     let hologramID: String
     let aimID: String
+    let fps144Enabled: Bool?
     let savedAt: Date
 
     var hologramSlot: DRTBundledPatchSlot? {
@@ -886,6 +893,10 @@ struct DRTSavedPatchProfile: Codable {
 
     var aimSlot: DRTBundledPatchSlot? {
         DRTBundledPatchSlot(rawValue: aimID)
+    }
+
+    var fps144Slot: DRTBundledPatchSlot? {
+        fps144Enabled == true ? .fps144 : nil
     }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [
@@ -929,12 +940,14 @@ struct DRTSavedPatchProfile: Codable {
 
     @discardableResult
     static func save(hologram: DRTBundledPatchSlot,
-                     aim: DRTBundledPatchSlot) -> Bool {
+                     aim: DRTBundledPatchSlot,
+                     fps144Enabled: Bool = false) -> Bool {
         guard validHolograms.contains(hologram),
               validAims.contains(aim),
               let url = profileURL() else { return false }
         let item = Self(hologramID: hologram.rawValue,
-                        aimID: aim.rawValue, savedAt: Date())
+                        aimID: aim.rawValue, fps144Enabled: fps144Enabled,
+                        savedAt: Date())
         guard let data = try? JSONEncoder().encode(item) else { return false }
         do {
             try FileManager.default.createDirectory(
@@ -947,6 +960,7 @@ struct DRTSavedPatchProfile: Codable {
             guard let reloaded = load(),
                   reloaded.hologramID == item.hologramID,
                   reloaded.aimID == item.aimID,
+                  reloaded.fps144Enabled == item.fps144Enabled,
                   reloaded.savedAt == item.savedAt else { return false }
             UserDefaults.standard.set(data, forKey: storageKey)
             return true
@@ -987,7 +1001,8 @@ private actor DRTSavedPatchShortcutCoordinator {
               let aim = selection.aimSlot else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        try DRTCombinedPatchCoordinator.apply([hologram, aim])
+        try DRTCombinedPatchCoordinator.apply([hologram, aim] +
+            (selection.fps144Enabled == true ? [.fps144] : []))
     }
 
     func deactivate() throws -> Int {
@@ -996,7 +1011,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         // sustituyó la selección para la próxima activación del atajo.
         // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
         var restored = 0
-        for group in [DRTBundledPatchGroup.hologram, .avatar] {
+        for group in [DRTBundledPatchGroup.hologram, .avatar, .fps] {
             guard let active = DRTBundledPatchService.activeSlot(in: group) else {
                 continue
             }
@@ -1167,9 +1182,10 @@ private enum DRTCombinedSelectionError: LocalizedError {
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         try DRTBundledPatchService.ensureRemoteCatalog()
-        guard slots.count == 2,
+        guard (slots.count == 2 || slots.count == 3),
               slots[0].group == .hologram,
-              slots[1].group == .avatar else {
+              slots[1].group == .avatar,
+              (slots.count == 2 || slots[2] == .fps144) else {
             throw DRTCombinedSelectionError.incomplete
         }
 
@@ -1183,6 +1199,7 @@ private enum DRTCombinedPatchCoordinator {
             case .hologram: label = "Holograma"
             case .avatar: label = "AIM"
             case .sky: label = "Cielos Mod"
+            case .fps: label = "144 FPS"
             }
             if !slot.hasBundledAsset {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
@@ -1232,8 +1249,14 @@ private enum DRTCombinedPatchCoordinator {
                         _ = try DRTBundledPatchService.toggle(current)
                     }
                 } catch {
-                    failedRestorations.append(selected.group == .avatar
-                        ? "AIM" : (selected.group == .hologram ? "Holograma" : "Cielos Mod"))
+                    let label: String
+                    switch selected.group {
+                    case .avatar: label = "AIM"
+                    case .hologram: label = "Holograma"
+                    case .sky: label = "Cielos Mod"
+                    case .fps: label = "144 FPS"
+                    }
+                    failedRestorations.append(label)
                 }
             }
             if !failedRestorations.isEmpty {
@@ -1565,6 +1588,7 @@ struct DRTSelectionWorkflow: View {
         case .hologram: return slot == .celeste ? DRTPatchUX.cyan : DRTPatchUX.violet
         case .avatar: return Color(red: 1, green: 0.78, blue: 0.26)
         case .sky: return DRTPatchUX.cyan
+        case .fps: return DRTPatchUX.cyan
         }
     }
 
@@ -1590,7 +1614,8 @@ struct DRTSelectionWorkflow: View {
     private func saveSelection() {
         guard ready else { return }
         if let hologram, let aim = chosenAim {
-            guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
+            guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim,
+                                             fps144Enabled: prefers144FPS) else {
                 feedback = "No se pudo guardar la combinación en este iPhone."
                 return
             }
