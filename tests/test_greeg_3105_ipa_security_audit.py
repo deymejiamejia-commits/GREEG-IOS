@@ -63,6 +63,7 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
             b"com.vmstore.private-patch-metadata.3106",
             b"vm-store-keys.onrender.com/api/validate",
             b"GreggCharacterMesh", b"LucioHologramMencho",
+            b"GreggAtlasSkinDetail",
         ):
             with self.subTest(marker=value):
                 (self.app / "payload").write_bytes(value)
