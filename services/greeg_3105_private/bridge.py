@@ -30,7 +30,7 @@ def signed_request(
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
     if action not in ("download", "quota", "event", "device", "upload",
-                       "attest_challenge", "attest_register", "attest_verify"):
+                       "attest_challenge", "attest_register", "attest_verify", "remote_config"):
         raise ValueError("Unsupported signed storage operation.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
@@ -102,3 +102,14 @@ def upload_private(
     receipt = response.json()
     if receipt.get("ok") is not True or receipt.get("sha256") != expected_sha256:
         raise ValueError("Private storage did not confirm the uploaded package.")
+
+
+def fetch_remote_config(app_id: Literal["3105", "3106"]) -> dict:
+    """Fetch the published, declarative app manifest through the signed bridge."""
+    response = signed_request(app_id, "security", "remote_config")
+    payload = response.json()
+    if not isinstance(payload, dict) or payload.get("app_id") != app_id:
+        raise ValueError("Remote app configuration did not match the requested app.")
+    if not isinstance(payload.get("catalog"), dict) or not isinstance(payload.get("ui"), dict):
+        raise ValueError("Remote app configuration is malformed.")
+    return payload
