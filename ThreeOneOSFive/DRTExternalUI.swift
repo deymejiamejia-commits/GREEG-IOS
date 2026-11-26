@@ -302,219 +302,150 @@ private struct VMExternalExactLoginView: View {
     let onEnter: () -> Void
     @FocusState private var keyFocused: Bool
 
+    private var canEnter: Bool {
+        !busy && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func submitKey() {
+        guard canEnter else { return }
+        keyFocused = false
+        onEnter()
+    }
+
     var body: some View {
         GeometryReader { geometry in
-            let canEnter = !busy && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let width = min(geometry.size.width, 760)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 14) {
+                    officialLinks
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: 510)
 
-            ZStack {
-                Color.black.ignoresSafeArea()
-                // Fondo continuo: no repetir la foto a pantalla completa.
-                // Así desaparece el enorme logotipo fantasma detrás del panel.
-                RadialGradient(
-                    colors: [
-                        Color(red: 0.13, green: 0.10, blue: 0.15),
-                        Color(red: 0.035, green: 0.025, blue: 0.05),
-                        .black
-                    ],
-                    center: .init(x: 0.50, y: 0.26),
-                    startRadius: 0,
-                    endRadius: max(geometry.size.width, geometry.size.height) * 0.70
-                )
-                .ignoresSafeArea()
+                    loginArtwork(width: width)
+
+                    if busy {
+                        HStack(spacing: 8) {
+                            ProgressView().tint(.white)
+                            Text("VERIFICANDO KEY")
+                        }
+                    }
+                    if let errorMessage, !errorMessage.isEmpty {
+                        Text(errorMessage)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal)
+                    }
+                }
+                .foregroundColor(.white)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: geometry.size.height)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+
+    private func loginArtwork(width: CGFloat) -> some View {
+        // Coordenadas de la imagen original (1672 × 941). En iPhone solo
+        // recortamos los rayos laterales para ampliar los dos controles.
+        let visibleWidth = min(1672, max(1300, width * 3))
+        let sx = width / visibleWidth
+        let sy = max(sx, 44 / 156)
+        let artWidth = 1672 * sx
+        let artHeight = 941 * sy
+
+        return ZStack {
+            Image("GreggLionKeyLogin")
+                .resizable()
+                .accessibilityHidden(true)
                 .allowsHitTesting(false)
 
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 20) {
-                        // Screen-blending: los píxeles negros del JPEG no oscurecen
-                        // el fondo; solo resaltan el león plateado y el emblema.
-                        Image("GreggHackBackground")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: min(max(geometry.size.width - 12, 1), 500))
-                            .mask(
-                                RadialGradient(
-                                    colors: [.white, .white, .white.opacity(0.97), .clear],
-                                    center: .center,
-                                    startRadius: geometry.size.width * 0.42,
-                                    endRadius: geometry.size.width * 0.77
-                                )
-                            )
-                            .blendMode(.screen)
-                            .shadow(color: .white.opacity(0.12), radius: 16)
-                            .accessibilityLabel("GREGG HACK")
+            // Toda la placa abre el teclado, incluido el icono de la llave.
+            Color.clear
+                .frame(width: 1180 * sx, height: max(44, 144 * sy))
+                .contentShape(Rectangle())
+                .onTapGesture { keyFocused = true }
+                .position(x: 836 * sx, y: 646 * sy)
+                .accessibilityHidden(true)
 
-                        VStack(spacing: 16) {
-                            VStack(spacing: 6) {
-                                HStack(spacing: 9) {
-                                    Image(systemName: "crown.fill")
-                                    Text("MEMBRESÍA PREMIUM")
-                                        .tracking(2.0)
-                                    Image(systemName: "crown.fill")
-                                }
-                                .font(.system(size: 10, weight: .heavy, design: .rounded))
-                                .foregroundColor(VMStoreTheme.goldLight.opacity(0.84))
+            TextField("", text: $key)
+                .textFieldStyle(.plain)
+                .font(.system(size: min(24, max(16, 48 * sy)), weight: .semibold, design: .rounded))
+                .foregroundColor(.white)
+                .tint(.yellow)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.asciiCapable)
+                .submitLabel(.go)
+                .focused($keyFocused)
+                .onSubmit { submitKey() }
+                .padding(.horizontal, 6)
+                .frame(width: 690 * sx, height: 96 * sy)
+                .background((keyFocused || !key.isEmpty) ? Color(red: 0.01, green: 0.03, blue: 0.08) : .clear)
+                .position(x: 915 * sx, y: 645 * sy)
+                .accessibilityLabel("Ingresa tu key")
 
-                                Text("ACCESO VIP")
-                                    .font(.custom("AvenirNextCondensed-Heavy",
-                                                  size: 35, relativeTo: .largeTitle))
-                                    .tracking(2.4)
-                                    .foregroundStyle(VMStoreTheme.goldGradient)
-                                    .shadow(color: VMStoreTheme.gold.opacity(0.48), radius: 11, y: 3)
-                                    .shadow(color: .black.opacity(0.85), radius: 1, y: 2)
-                                    .minimumScaleFactor(0.75)
-                                    .lineLimit(1)
+            Button(action: submitKey) {
+                Color.clear
+                    .frame(width: 940 * sx, height: max(44, 148 * sy))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canEnter)
+            .accessibilityLabel("Entrar")
+            .position(x: 836 * sx, y: 802 * sy)
+        }
+        .frame(width: artWidth, height: artHeight)
+        .frame(width: width, height: artHeight)
+        .clipped()
+    }
 
-                                HStack(spacing: 8) {
-                                    Capsule()
-                                        .fill(VMStoreTheme.goldGradient)
-                                        .frame(width: 52, height: 1)
-                                    Image(systemName: "diamond.fill")
-                                        .font(.system(size: 9))
-                                        .foregroundColor(VMStoreTheme.goldLight)
-                                        .shadow(color: VMStoreTheme.gold, radius: 7)
-                                    Capsule()
-                                        .fill(VMStoreTheme.goldGradient)
-                                        .frame(width: 52, height: 1)
-                                }
-                                .padding(.bottom, 4)
-                            }
-
-                            Text("INTRODUCE TU KEY")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .tracking(1.4)
-                                .foregroundColor(.white.opacity(0.82))
-
-                            TextField("INGRESA TU KEY", text: $key)
-                                .textFieldStyle(.plain)
-                                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                                .foregroundColor(.white)
-                                .tint(.white)
-                                .textInputAutocapitalization(.characters)
-                                .autocorrectionDisabled()
-                                .keyboardType(.asciiCapable)
-                                .submitLabel(.go)
-                                .focused($keyFocused)
-                                .onSubmit {
-                                    guard canEnter else { return }
-                                    keyFocused = false
-                                    onEnter()
-                                }
-                                .padding(16)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(LinearGradient(
-                                            colors: [Color.white.opacity(0.13),
-                                                     Color.black.opacity(0.22),
-                                                     Color.white.opacity(0.06)],
-                                            startPoint: .topLeading, endPoint: .bottomTrailing))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .stroke(VMStoreTheme.goldGradient, lineWidth: 1.7)
-                                )
-                                .shadow(color: VMStoreTheme.gold.opacity(0.21), radius: 7)
-                                .accessibilityLabel("KEY DE ACCESO")
-
-                            // Links oficiales: botones nativos y accesibles con
-                            // estética metálica inspirada en el logo GREGG HACK.
-                            VStack(spacing: 14) {
-                                HStack(spacing: 9) {
-                                    Rectangle()
-                                        .fill(LinearGradient(colors: [.clear, .white.opacity(0.65)],
-                                                             startPoint: .leading, endPoint: .trailing))
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 1)
-                                    Text("COMPRAS EN MIS PERFILES OFICIALES")
-                                        .font(.custom("AvenirNextCondensed-Heavy", size: 17, relativeTo: .headline))
-                                        .tracking(0.8)
-                                        .foregroundStyle(LinearGradient(
-                                            colors: [.white, Color(red: 0.78, green: 0.80, blue: 0.86), .white],
-                                            startPoint: .top, endPoint: .bottom))
-                                        .multilineTextAlignment(.center)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .shadow(color: .white.opacity(0.20), radius: 5)
-                                    Rectangle()
-                                        .fill(LinearGradient(colors: [.white.opacity(0.65), .clear],
-                                                             startPoint: .leading, endPoint: .trailing))
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 1)
-                                }
-
-                                HStack(spacing: 11) {
-                                    VMOfficialPurchaseButton(
-                                        title: "TIKTOK",
-                                        caption: "@GREGG_TOP",
-                                        symbol: "music.note",
-                                        accent: Color(red: 1.0, green: 0.08, blue: 0.97),
-                                        destination: URL(string: "https://www.tiktok.com/@gregg_top")!,
-                                        accessibilityText: "Abrir perfil oficial de TikTok gregg_top"
-                                    )
-                                    VMOfficialPurchaseButton(
-                                        title: "WHATSAPP",
-                                        caption: "CONTACTO DIRECTO",
-                                        symbol: "message.fill",
-                                        accent: Color(red: 0.05, green: 1.0, blue: 0.39),
-                                        destination: URL(string: "https://wa.me/51918681029?text=Hola%2C%20quiero%20comprar%20una%20key%20de%20X%20TERMINIO")!,
-                                        accessibilityText: "Abrir WhatsApp para consultar por una key al más cincuenta y uno, nueve uno ocho seis ocho uno cero dos nueve"
-                                    )
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .contain)
-
-                            Button {
-                                guard canEnter else { return }
-                                keyFocused = false
-                                onEnter()
-                            } label: {
-                                HStack(spacing: 10) {
-                                    if busy {
-                                        ProgressView().tint(.black)
-                                    }
-                                    Text(busy ? "VERIFICANDO KEY" : "ENTRAR")
-                                        .font(.system(size: 17, weight: .black, design: .rounded))
-                                        .tracking(1.3)
-                                }
-                                .foregroundColor(.black)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 54)
-                                .background(VMStoreTheme.goldGradient,
-                                            in: RoundedRectangle(cornerRadius: 13))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(!canEnter)
-                            .opacity(canEnter ? 1 : 0.57)
-
-                            if let errorMessage, !errorMessage.isEmpty {
-                                Text(errorMessage)
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(.white)
-                                    .multilineTextAlignment(.center)
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity)
-                                    .background(Color.black.opacity(0.82),
-                                                in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay(RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Color.red.opacity(0.75), lineWidth: 1))
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 27)
-                        .background { VMGoldVIPPanelBackground() }
-                        .padding(.horizontal, 18)
-
-                        Spacer(minLength: 15)
-                    }
-                    .frame(maxWidth: 510)
+    private var officialLinks: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 9) {
+                Rectangle()
+                    .fill(LinearGradient(colors: [.clear, .white.opacity(0.65)],
+                                         startPoint: .leading, endPoint: .trailing))
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 22)
-                    .padding(.bottom, 28)
-                    .frame(minHeight: geometry.size.height)
-                }
-                .scrollDismissesKeyboard(.interactively)
+                    .frame(height: 1)
+                Text("COMPRAS EN MIS PERFILES OFICIALES")
+                    .font(.custom("AvenirNextCondensed-Heavy", size: 17, relativeTo: .headline))
+                    .tracking(0.8)
+                    .foregroundStyle(LinearGradient(
+                        colors: [.white, Color(red: 0.78, green: 0.80, blue: 0.86), .white],
+                        startPoint: .top, endPoint: .bottom))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .shadow(color: .white.opacity(0.20), radius: 5)
+                Rectangle()
+                    .fill(LinearGradient(colors: [.white.opacity(0.65), .clear],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 1)
+            }
+
+            HStack(spacing: 11) {
+                VMOfficialPurchaseButton(
+                    title: "TIKTOK",
+                    caption: "@GREGG_TOP",
+                    symbol: "music.note",
+                    accent: Color(red: 1.0, green: 0.08, blue: 0.97),
+                    destination: URL(string: "https://www.tiktok.com/@gregg_top")!,
+                    accessibilityText: "Abrir perfil oficial de TikTok gregg_top"
+                )
+                VMOfficialPurchaseButton(
+                    title: "WHATSAPP",
+                    caption: "CONTACTO DIRECTO",
+                    symbol: "message.fill",
+                    accent: Color(red: 0.05, green: 1.0, blue: 0.39),
+                    destination: URL(string: "https://wa.me/51918681029?text=Hola%2C%20quiero%20comprar%20una%20key%20de%20X%20TERMINIO")!,
+                    accessibilityText: "Abrir WhatsApp para consultar por una key al más cincuenta y uno, nueve uno ocho seis ocho uno cero dos nueve"
+                )
             }
         }
-        .preferredColorScheme(.dark)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
     }
 }
 

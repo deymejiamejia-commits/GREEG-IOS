@@ -61,7 +61,7 @@ workflows:
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
           # Conservar recursos del login GREGG HACK, además del icono y el fondo VIP.
-          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' -exec rm -rf {} +
+          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' ! -name 'GreggLionKeyLogin.imageset' -exec rm -rf {} +
           # Retirar videos/fotografías empaquetadas como datasets y los
           # antiguos datos del avatar sustituido. Mantener datos de patches.
           find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
