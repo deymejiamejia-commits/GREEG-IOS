@@ -61,8 +61,7 @@ class ShortcutActionTests(unittest.TestCase):
     def test_deactivation_does_not_require_remote_catalog(self):
         service = SOURCE.split("static func toggle(", 1)[1].split(
             "static func deactivateAll()", 1)[0]
-        self.assertLess(service.index("if !alreadyActive"),
-                        service.index("try ensureRemoteCatalog()"))
+        self.assertIn("if !alreadyActive {\n            try ensureRemoteCatalog()\n        }", service)
         deactivate_all = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
         self.assertNotIn("ensureRemoteCatalog()", deactivate_all)
