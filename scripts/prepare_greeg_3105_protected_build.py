@@ -46,6 +46,16 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     # them; a protected build must not silently lose a live feature.
     swift_sources = list((root / "ThreeOneOSFive").rglob("*.swift"))
     source_texts = [p.read_text(encoding="utf-8") for p in swift_sources]
+    unused_texture_variants = (
+        assets / "GreggAtlasSkinDetail.dataset",
+        assets / "GreggAtlasSkinStylized.dataset",
+    )
+    for unused_asset in unused_texture_variants:
+        if unused_asset.exists():
+            if unused_asset.name.removesuffix(".dataset") in " ".join(source_texts):
+                raise ValueError("Unused texture variant is referenced by Swift: " + unused_asset.name)
+            if unused_asset.is_symlink() or unused_asset.parent != assets:
+                raise ValueError("Unsafe unused texture asset path.")
     outfit_catalog = assets / "VMOutfitCatalog.dataset"
     if outfit_catalog.exists():
         if any("VMOutfitCatalog" in text for text in source_texts):
@@ -87,6 +97,9 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
         shutil.rmtree(folder)
     if outfit_catalog.exists():
         shutil.rmtree(outfit_catalog)
+    for unused_asset in unused_texture_variants:
+        if unused_asset.exists():
+            shutil.rmtree(unused_asset)
     if clothing_catalog.exists():
         clothing_catalog.unlink()
     service_path.write_text(source, encoding="utf-8")
