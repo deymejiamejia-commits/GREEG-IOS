@@ -50,7 +50,7 @@ enum DRTRuntimeIntegrityError: Error {
 /// Non-exportable P-256 signing key protected by Secure Enclave and the
 /// device passcode. No Face ID or Touch ID authentication is requested.
 enum DRTBiometricDeviceKey {
-    private static let applicationTag = Data("com.drt.runtime-attestation.p256.v1".utf8)
+    private static let applicationTag = Data("com.drt.runtime-attestation.p256.v2".utf8)
 
     static func publicKeyData(reason: String) throws -> Data {
         let key = try privateKey()
