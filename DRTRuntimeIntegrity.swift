@@ -100,6 +100,7 @@ enum DRTBiometricDeviceKey {
             kSecAttrApplicationTag as String: applicationTag,
             kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
             kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
+            kSecMatchLimit as String: kSecMatchLimitOne,
             kSecReturnRef as String: true
         ]
         if let authenticationContext {
@@ -114,13 +115,16 @@ enum DRTBiometricDeviceKey {
             }
             let actualTypeID = CFGetTypeID(item)
             let expectedTypeID = SecKeyGetTypeID()
-            guard actualTypeID == expectedTypeID, let key = item as? SecKey else {
+            guard actualTypeID == expectedTypeID else {
                 throw KeyError.invalidKeychainItem(
                     expectedTypeID: expectedTypeID,
                     actualTypeID: actualTypeID
                 )
             }
-            return key
+            // SecItemCopyMatching returns a retained CF object. Once the
+            // runtime type ID is verified, bridge it directly instead of
+            // relying on conditional Swift casting of CFTypeRef.
+            return unsafeBitCast(item, to: SecKey.self)
         }
         guard status == errSecItemNotFound else { throw KeyError.keychain(status) }
 
@@ -145,7 +149,15 @@ enum DRTBiometricDeviceKey {
                 kSecAttrAccessControl as String: access
             ]
         ]
-        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, nil) else {
+        var creationError: Unmanaged<CFError>?
+        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, &creationError) else {
+            if let creationError {
+                let underlying = creationError.takeRetainedValue()
+                throw KeyError.secureEnclaveCreationFailed(
+                    code: CFErrorGetCode(underlying),
+                    message: CFErrorCopyDescription(underlying) as String? ?? "Sin descripción"
+                )
+            }
             throw KeyError.secureEnclaveUnavailable
         }
         return key
@@ -156,6 +168,7 @@ enum DRTBiometricDeviceKey {
         case signatureFailed
         case accessControlFailed
         case secureEnclaveUnavailable
+        case secureEnclaveCreationFailed(code: Int, message: String)
         case keychainReturnedNoItem
         case invalidKeychainItem(expectedTypeID: CFTypeID, actualTypeID: CFTypeID)
         case keychain(OSStatus)
@@ -173,6 +186,8 @@ extension DRTBiometricDeviceKey.KeyError: LocalizedError {
             return "iOS no pudo crear la política de acceso biométrico."
         case .secureEnclaveUnavailable:
             return "Secure Enclave no está disponible para crear la clave."
+        case let .secureEnclaveCreationFailed(code, message):
+            return "No se pudo crear la clave Secure Enclave (CFError \(code)): \(message)"
         case .keychainReturnedNoItem:
             return "Keychain indicó éxito, pero no devolvió ningún objeto de clave."
         case let .invalidKeychainItem(expectedTypeID, actualTypeID):
