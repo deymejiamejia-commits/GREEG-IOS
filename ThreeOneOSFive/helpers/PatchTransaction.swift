@@ -362,8 +362,7 @@ enum PatchTransaction {
         do {
             var journal = try activeJournal(for: receipt)
             guard journal.status == .applied,
-                  !journal.records.isEmpty,
-                  (journal.createdDirectories ?? []).isEmpty else { return false }
+                  !journal.records.isEmpty else { return false }
 
             let roots = try resolvedRoots(
                 journal: journal, containerResolver: containerResolver
@@ -384,6 +383,22 @@ enum PatchTransaction {
                     return false
                 }
             }
+
+            // Las versiones anteriores rechazaban cualquier transacción que
+            // hubiese creado directorios, incluso si el juego ya restauró
+            // TODOS los originales y esos directorios quedaron vacíos.
+            // Solo conciliamos el diario si cada directorio creado está
+            // ausente o vacío; nunca eliminamos ni sobrescribimos contenido.
+            let createdDirectories = try resolvedCreatedDirectories(
+                journal.createdDirectories ?? [],
+                roots: roots,
+                fileManager: fileManager
+            )
+            for directory in createdDirectories where fileManager.fileExists(atPath: directory.path) {
+                let contents = try fileManager.contentsOfDirectory(atPath: directory.path)
+                guard contents.isEmpty else { return false }
+            }
+
             journal.status = .restored
             try writeJournal(journal, to: receipt.journalURL)
             return true
