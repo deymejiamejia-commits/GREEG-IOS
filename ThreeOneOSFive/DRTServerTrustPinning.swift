@@ -1,36 +1,30 @@
-import ConfidentialKit
 import CryptoKit
 import Foundation
 import Security
 
-/// Enforces normal Apple TLS validation plus an issuer-certificate allowlist.
-/// Pins are public trust anchors used by Render (Let's Encrypt / Google Trust Services);
-/// hostname validation remains mandatory. This is CA pinning, not a secret.
+/// Apple PKI and hostname validation remain mandatory; issuer allowlisting is defense in depth.
 enum DRTObfuscatedEndpoints {
-    static #Obfuscate {
-        let licenseValidationURL = "__LICENSE_VALIDATION_URL__"
-        let patchAPIURL = "__PATCH_API_URL__"
-    }
+    // Values are injected by minimize_release_surface.py in the disposable Release checkout.
+    static let licenseValidationURL = ""
+    static let patchAPIURL = ""
 }
 
 final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
     private let expectedHost: String
 
     private enum ObfuscatedTrustAnchors {
-        static #Obfuscate {
-            let trustedIssuerCertificateSHA256 = [
-                "96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
-                "69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470",
-                "d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf",
-                "8d25cd97229dbf70356bda4eb3cc734031e24cf00fafcfd32dc76eb5841c7ea8",
-                "34d8a73ee208d9bcdb0d956520934b4e40e69482596e8b6f73c8426b010a6f48",
-                "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
-            ]
-        }
+        static let trustedIssuerCertificateSHA256: [String] = [
+            "96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
+            "69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470",
+            "d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf",
+            "8d25cd97229dbf70356bda4eb3cc734031e24cf00fafcfd32dc76eb5841c7ea8",
+            "34d8a73ee208d9bcdb0d956520934b4e40e69482596e8b6f73c8426b010a6f48",
+            "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
+        ]
     }
 
     private static var trustedIssuerCertificateSHA256: Set<String> {
-        Set(ObfuscatedTrustAnchors.$trustedIssuerCertificateSHA256)
+        Set(ObfuscatedTrustAnchors.trustedIssuerCertificateSHA256)
     }
 
     init(expectedHost: String) {
@@ -51,7 +45,6 @@ final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
             return
         }
 
-        // Keep Apple's normal PKI and hostname checks; pinning only tightens trust.
         let policy = SecPolicyCreateSSL(true, expectedHost as CFString)
         guard SecTrustSetPolicies(trust, policy) == errSecSuccess,
               SecTrustEvaluateWithError(trust, nil),
