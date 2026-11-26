@@ -162,7 +162,7 @@ enum DRTClientAttestation {
             reason: "Registrar este dispositivo para proteger los paquetes privados"
         )
         guard publicKey.count == 65, publicKey.first == 0x04 else {
-            throw AttestationError.invalidPublicKey
+            throw AttestationError.invalidPublicKey(length: publicKey.count, firstByte: publicKey.first.map { Int($0) })
         }
         let publicKeyB64 = publicKey.base64EncodedString()
         let enrollment = try challenge(
@@ -236,8 +236,36 @@ enum DRTClientAttestation {
     }
 
     enum AttestationError: Error {
-        case invalidURL, invalidChallenge, invalidPublicKey, invalidSignatureEncoding
+        case invalidURL, invalidChallenge
+        case invalidPublicKey(length: Int, firstByte: Int?)
+        case invalidSignatureEncoding
         case mainThreadRequired, timeout, transport
         case serverRejected(Int), keyState(OSStatus)
+    }
+}
+
+extension DRTClientAttestation.AttestationError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL:
+            return "La URL de atestación no es HTTPS válida."
+        case .invalidChallenge:
+            return "El servidor devolvió un desafío de atestación con formato inválido."
+        case let .invalidPublicKey(length, firstByte):
+            let prefix = firstByte.map { String($0) } ?? "ausente"
+            return "La clave pública Secure Enclave tiene formato inesperado: longitud=" + String(length) + ", primerByte=" + prefix + "; se esperaban 65 bytes y primer byte 4 (X9.63 P-256)."
+        case .invalidSignatureEncoding:
+            return "Secure Enclave devolvió una firma con formato inesperado."
+        case .mainThreadRequired:
+            return "La atestación debe ejecutarse fuera del hilo principal."
+        case .timeout:
+            return "Se agotó el tiempo de espera al solicitar la atestación."
+        case .transport:
+            return "Falló la conexión durante la atestación."
+        case let .serverRejected(status):
+            return "El servidor rechazó la atestación (HTTP " + String(status) + ")."
+        case let .keyState(status):
+            return "No se pudo guardar el estado de la clave de atestación (Keychain OSStatus " + String(status) + ")."
+        }
     }
 }
