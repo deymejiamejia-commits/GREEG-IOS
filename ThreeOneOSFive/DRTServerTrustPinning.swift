@@ -32,6 +32,7 @@ final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
         super.init()
     }
 
+    @inline(never)
     func urlSession(
         _ session: URLSession,
         didReceive challenge: URLAuthenticationChallenge,
