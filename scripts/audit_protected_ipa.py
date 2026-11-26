@@ -30,6 +30,7 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"PatchWorkspaceService",
     b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
+    b"greeg-3105-private-patches-v2.onrender.com",
     b"96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
     b"69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470",
     b"d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf",
