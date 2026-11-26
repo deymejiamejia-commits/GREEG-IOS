@@ -70,7 +70,8 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         revised = revised.replace(
             "com.vmstore.private-patch-metadata." + app,
             "net.vx.s." + app
-        )
+        ).replace("VM_STORE_LICENSE_URL", "E0")
+        revised = revised.replace(PATCH_KEYS[app], "E1")
         if file.name == "DRTServerTrustPinning.swift":
             if "__LICENSE_VALIDATION_URL__" not in revised or "__PATCH_API_URL__" not in revised:
                 raise ValueError("Obfuscated endpoint placeholders are missing")
