@@ -936,8 +936,9 @@ enum PatchTransaction {
                 fileManager: fileManager
             )
 
+            let targetExists = fileManager.fileExists(atPath: target.path)
             if requirePatchedDigest {
-                guard fileManager.fileExists(atPath: target.path),
+                guard targetExists,
                       try digestFile(target) == record.replacementDigest else {
                     throw PatchPackageError.restoreFailed
                 }
@@ -951,6 +952,30 @@ enum PatchTransaction {
                 guard fileManager.fileExists(atPath: backup.path),
                       try digestFile(backup) == expectedDigest else {
                     throw PatchPackageError.restoreFailed
+                }
+            }
+
+            if !requirePatchedDigest {
+                // Rollback after a partially completed apply: accept only a
+                // verified original, our exact replacement, or a missing file.
+                // Preserve originals already in place and reject third-party data.
+                if record.originalExisted {
+                    if targetExists {
+                        let currentDigest = try digestFile(target)
+                        if let originalDigest = record.originalDigest,
+                           currentDigest == originalDigest {
+                            continue
+                        }
+                        guard currentDigest == record.replacementDigest else {
+                            throw PatchPackageError.restoreFailed
+                        }
+                    }
+                } else {
+                    guard !targetExists
+                            || (try digestFile(target)) == record.replacementDigest else {
+                        throw PatchPackageError.restoreFailed
+                    }
+                    if !targetExists { continue }
                 }
             }
             resolvedTargets.append((record, target))
