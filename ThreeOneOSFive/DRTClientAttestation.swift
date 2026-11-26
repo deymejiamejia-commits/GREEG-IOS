@@ -1,32 +1,22 @@
 import CryptoKit
 import Foundation
-import Security
 
 /// Client-side challenge/signature protocol for the Render -> Supabase bridge.
-/// Each protected API call gets a fresh, one-use challenge. No shared secret is
-/// embedded in the application; only a non-exportable Secure Enclave key signs.
+/// Each protected API call gets a fresh, one-use challenge. A per-installation
+/// software P-256 key signs requests and is stored in the app-private directory.
 enum DRTClientAttestation {
     private struct State: Codable {
         var keyID: String
         var registeredAt: TimeInterval?
     }
 
-    private static let service = "com.drt.client-attestation.state.v1"
-    private static let account = "device-key"
+    private static let stateFileName = "client-attestation-state.json"
     private static let lock = NSLock()
     private static let renewalInterval: TimeInterval = 47 * 60 * 60
 
     private static func state() throws -> State {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var item: CFTypeRef?
-        if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-           let data = item as? Data,
+        let url = try DRTSoftwareDeviceKey.storageURL(fileName: stateFileName)
+        if let data = try? Data(contentsOf: url),
            let value = try? JSONDecoder().decode(State.self, from: data) {
             return value
         }
@@ -35,23 +25,14 @@ enum DRTClientAttestation {
 
     private static func save(_ value: State) throws {
         let data = try JSONEncoder().encode(value)
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        let attributes: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        ]
-        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if status == errSecItemNotFound {
-            var insert = query
-            attributes.forEach { insert[$0.key] = $0.value }
-            let addStatus = SecItemAdd(insert as CFDictionary, nil)
-            guard addStatus == errSecSuccess else { throw AttestationError.keyState(addStatus) }
-        } else if status != errSecSuccess {
-            throw AttestationError.keyState(status)
+        let url = try DRTSoftwareDeviceKey.storageURL(fileName: stateFileName)
+        do {
+            try data.write(to: url, options: [.atomic])
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: url.path)
+        } catch {
+            throw AttestationError.statePersistence(error.localizedDescription)
         }
     }
 
@@ -118,7 +99,7 @@ enum DRTClientAttestation {
     }
 
     private static func sign(_ message: String, reason: String) throws -> String {
-        let signature = try DRTBiometricDeviceKey.sign(Data(message.utf8), reason: reason)
+        let signature = try DRTSoftwareDeviceKey.sign(Data(message.utf8), reason: reason)
         guard signature.count == 64 else { throw AttestationError.invalidSignatureEncoding }
         return signature.base64EncodedString()
     }
@@ -153,12 +134,12 @@ enum DRTClientAttestation {
         }
 
         if current.registeredAt != nil {
-            try DRTBiometricDeviceKey.rotate()
+            try DRTSoftwareDeviceKey.rotate()
             current = State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
             try save(current)
         }
 
-        let publicKey = try DRTBiometricDeviceKey.publicKeyData(
+        let publicKey = try DRTSoftwareDeviceKey.publicKeyData(
             reason: "Registrar este dispositivo para proteger los paquetes privados"
         )
         guard publicKey.count == 65, publicKey.first == 0x04 else {
@@ -240,7 +221,7 @@ enum DRTClientAttestation {
         case invalidPublicKey(length: Int, firstByte: Int?)
         case invalidSignatureEncoding
         case mainThreadRequired, timeout, transport
-        case serverRejected(Int), keyState(OSStatus)
+        case serverRejected(Int), statePersistence(String)
     }
 }
 
@@ -264,8 +245,8 @@ extension DRTClientAttestation.AttestationError: LocalizedError {
             return "Falló la conexión durante la atestación."
         case let .serverRejected(status):
             return "El servidor rechazó la atestación (HTTP " + String(status) + ")."
-        case let .keyState(status):
-            return "No se pudo guardar el estado de la clave de atestación (Keychain OSStatus " + String(status) + ")."
+        case let .statePersistence(message):
+            return "No se pudo guardar el estado local de atestación: " + message
         }
     }
 }
