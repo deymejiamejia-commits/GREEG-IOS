@@ -123,6 +123,25 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("recoverable.append(item)", restore)
         self.assertIn("throw PatchPackageError.restoreTargetsChanged(", restore)
 
+    def test_restore_can_verify_a_relocated_game_container_without_trusting_its_path(self):
+        transaction = (Path(__file__).resolve().parents[1] /
+                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        restore = transaction.split("static func restore(", 1)[1].split(
+            "static func resetToAppliedState(", 1)[0]
+        self.assertIn("allowContainerRelocation: true", restore)
+        self.assertIn("relocatedBundleIDs", restore)
+        self.assertIn("currentDigest == item.record.replacementDigest", restore)
+        self.assertIn("currentDigest == originalDigest", restore)
+
+    def test_restore_blocks_missing_originals_and_skips_old_directory_cleanup_after_relocation(self):
+        transaction = (Path(__file__).resolve().parents[1] /
+                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        restore = transaction.split("static func restore(", 1)[1].split(
+            "static func resetToAppliedState(", 1)[0]
+        self.assertIn("A missing file under a newly identified container", restore)
+        self.assertIn("safeCreatedDirectories", restore)
+        self.assertIn("!relocatedBundleIDs.contains(item.bundleID)", restore)
+
     def test_restore_inspection_preserves_failure_stage_for_shortcuts(self):
         transaction = (Path(__file__).resolve().parents[1] /
                        "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
