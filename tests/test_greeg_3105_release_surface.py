@@ -33,6 +33,10 @@ let endpoint = DRTObfuscatedEndpoints.$patchAPIURL
 let configured = DRTObfuscatedEndpoints.$licenseValidationURL
 guard let url = URL(string: configured)
 let base = URL(string: endpoint),
+#if DEBUG
+let debugLicenseKey = "VM_STORE_LICENSE_URL"
+let debugPatchKey = "VM_STORE_PATCH_API_URL"
+#endif
 """.replace("APP", app).replace("VM_STORE_PATCH_API_URL", PATCH_KEYS[app]),
                 encoding="utf-8"
             )
