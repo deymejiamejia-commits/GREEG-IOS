@@ -500,12 +500,22 @@ enum PatchTransaction {
             stage = "remove-empty-created-directories"
             removeEmptyCreatedDirectories(createdDirectoryURLs, fileManager: fileManager)
         } catch let error as PatchPackageError {
+            let detail = "Restauración bloqueada en etapa \(stage): \(String(describing: error))"
             log("patch: restore failed at \(stage) (\(String(describing: error)))")
             if case .restoreTargetsChanged = error { throw error }
-            throw PatchPackageError.restoreFailed
+            throw NSError(
+                domain: "GREEG3105.PatchRestore",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: detail]
+            )
         } catch {
+            let detail = "Restauración bloqueada en etapa \(stage): \(String(describing: error))"
             log("patch: restore failed at \(stage) (\(String(describing: error)))")
-            throw PatchPackageError.restoreFailed
+            throw NSError(
+                domain: "GREEG3105.PatchRestore",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: detail]
+            )
         }
     }
 
