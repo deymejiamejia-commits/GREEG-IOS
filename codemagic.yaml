@@ -126,6 +126,15 @@ workflows:
             -derivedDataPath "$CM_BUILD_DIR/_DerivedData" \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
+            SWIFT_OPTIMIZATION_LEVEL=-Osize \
+            SWIFT_COMPILATION_MODE=wholemodule \
+            DEAD_CODE_STRIPPING=YES \
+            STRIP_INSTALLED_PRODUCT=YES \
+            STRIP_STYLE=non-global \
+            COPY_PHASE_STRIP=YES \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            ENABLE_NS_ASSERTIONS=NO \
+            GCC_SYMBOLS_PRIVATE_EXTERN=YES \
             build 2>&1 | tee "$CM_BUILD_DIR/build/ios/ipa/xcodebuild-release.log"
 
       - name: "4 - Empaquetar Payload en IPA"
