@@ -501,9 +501,13 @@ enum DRTBundledPatchService {
         _ slot: DRTBundledPatchSlot,
         preloadedPackage: DecodedPatchPackage? = nil
     ) throws -> Bool {
-        try ensureRemoteCatalog()
         try recoverInterruptedTransactions(in: [slot.group])
         let alreadyActive = activeSlot(in: slot.group) == slot
+        // La desactivación es una operación local basada en el recibo y el
+        // backup verificado. No debe depender de que el catálogo remoto responda.
+        if !alreadyActive {
+            try ensureRemoteCatalog()
+        }
         // Para restaurar, usar solo el recibo original; no volver a descargar
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
         let remotePackage: DecodedPatchPackage?
@@ -558,7 +562,7 @@ enum DRTBundledPatchService {
     /// Usa los respaldos originales; no necesita que el paquete modificado
     /// continúe disponible en Assets ni fuerza restauraciones incompatibles.
     static func deactivateAll() throws -> Int {
-        try ensureRemoteCatalog()
+        // Restaurar recibos locales no requiere consultar el catálogo remoto.
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
@@ -1021,7 +1025,7 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        try DRTBundledPatchService.ensureRemoteCatalog()
+        // Desactivar usa únicamente los recibos y respaldos locales verificados.
         try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar])
         // Restaurar los recibos realmente activos, incluso si GUARDAR ya
         // sustituyó la selección para la próxima activación del atajo.
