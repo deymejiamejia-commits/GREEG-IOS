@@ -39,11 +39,11 @@ class SecurityMonitorTests(unittest.TestCase):
                 warned.assert_called_once_with(
                     "distributed_quota_exceeded", "a" * 64, "warning")
 
-    def test_monitor_unavailable_keeps_local_limiter(self):
+    def test_monitor_unavailable_fails_closed(self):
         with patch.dict(os.environ, {"VM_DISTRIBUTED_QUOTA_ENABLED": "1"}):
             with patch.object(monitor, "signed_request",
                               side_effect=httpx.ConnectError("offline")):
-                self.assertTrue(monitor._check_quota("ip", "a" * 64, 120))
+                self.assertFalse(monitor._check_quota("ip", "a" * 64, 120))
 
     def test_device_anomaly_report_is_throttled(self):
         from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
