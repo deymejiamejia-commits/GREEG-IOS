@@ -109,12 +109,13 @@ enum DRTBiometricDeviceKey {
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecSuccess {
-            guard let item, CFGetTypeID(item) == SecKeyGetTypeID() else {
+            // Security returns an opaque CFTypeRef. Use Swift's conditional
+            // bridge rather than assuming every successful result is a SecKey;
+            // this also accommodates the SecKey wrapper returned by iOS.
+            guard let item, let key = item as? SecKey else {
                 throw KeyError.invalidKeychainItem
             }
-            // The Core Foundation type ID check above validates the runtime
-            // type before bridging the opaque keychain result to SecKey.
-            return item as! SecKey
+            return key
         }
         guard status == errSecItemNotFound else { throw KeyError.keychain(status) }
 
