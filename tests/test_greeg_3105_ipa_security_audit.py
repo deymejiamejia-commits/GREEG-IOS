@@ -98,12 +98,16 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         pinning = (root / "ThreeOneOSFive" / "DRTServerTrustPinning.swift").read_text(encoding="utf-8")
         delivery = (root / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
         project = (root / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
-        self.assertIn("#Obfuscate", pinning)
+        self.assertIn("static let patchAPIURL", pinning)
+        self.assertIn("static let licenseValidationURL", pinning)
+        self.assertIn("@inline(never)", pinning)
         self.assertIn("SecTrustEvaluateWithError", pinning)
         self.assertIn("SecPolicyCreateSSL(true, expectedHost", pinning)
         self.assertIn("SecTrustCopyCertificateChain", pinning)
         self.assertIn("delegate: pinningDelegate", delivery)
-        self.assertIn("ConfidentialKit", project)
+        self.assertNotIn("ConfidentialKit", project)
+        self.assertNotIn("swift-confidential", project)
+        self.assertIn("DRTServerTrustPinning.swift", project)
         self.assertIn("DRTServerTrustPinning.swift", project)
 
     def test_rejects_unprotected_package(self):
