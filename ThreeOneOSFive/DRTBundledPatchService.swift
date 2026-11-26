@@ -1222,7 +1222,11 @@ private enum DRTCombinedPatchCoordinator {
         if !issues.isEmpty {
             throw DRTCombinedSelectionError.preflightFailed(issues.joined(separator: "\n"))
         }
-        let baseline = slots.map { DRTBundledPatchService.confirmedActiveSlot(in: $0.group) }
+        // FPS siempre forma parte de la transacción, incluso cuando está apagado.
+        let transactionGroups: [DRTBundledPatchGroup] = [.hologram, .avatar, .fps]
+        let baseline = transactionGroups.map {
+            DRTBundledPatchService.confirmedActiveSlot(in: $0)
+        }
         do {
             for slot in slots {
                 if DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot {
@@ -1235,12 +1239,20 @@ private enum DRTCombinedPatchCoordinator {
                       DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot
                 else { throw DRTCombinedSelectionError.unexpectedState }
             }
+            // Si 144 FPS no está seleccionado, quitar una activación anterior.
+            if !slots.contains(.fps144),
+               let activeFPS = DRTBundledPatchService.confirmedActiveSlot(in: .fps) {
+                let enabled = try DRTBundledPatchService.toggle(activeFPS)
+                guard !enabled,
+                      DRTBundledPatchService.confirmedActiveSlot(in: .fps) == nil
+                else { throw DRTCombinedSelectionError.unexpectedState }
+            }
         } catch {
             // Revertir en orden inverso a la última combinación conocida.
             // No se borra ninguna copia de respaldo ni se falsifica un éxito.
             var failedRestorations: [String] = []
-            for (index, selected) in slots.enumerated().reversed() {
-                let current = DRTBundledPatchService.confirmedActiveSlot(in: selected.group)
+            for (index, group) in transactionGroups.enumerated().reversed() {
+                let current = DRTBundledPatchService.confirmedActiveSlot(in: group)
                 guard current != baseline[index] else { continue }
                 do {
                     if let previous = baseline[index] {
@@ -1250,7 +1262,7 @@ private enum DRTCombinedPatchCoordinator {
                     }
                 } catch {
                     let label: String
-                    switch selected.group {
+                    switch group {
                     case .avatar: label = "AIM"
                     case .hologram: label = "Holograma"
                     case .sky: label = "Cielos Mod"
