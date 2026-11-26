@@ -46,7 +46,7 @@ enum DRTRuntimeIntegrityError: Error {
 }
 
 /// P-256 software signing key stored in the app-private Application Support directory.
-/// This implementation does not use Keychain, LocalAuthentication, or Secure Enclave.
+/// This implementation uses only an app-private software key file.
 enum DRTSoftwareDeviceKey {
     private static let keyFileName = "client-private-key.p256"
 
