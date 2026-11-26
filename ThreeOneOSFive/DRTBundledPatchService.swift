@@ -1534,6 +1534,9 @@ struct DRTSelectionWorkflow: View {
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
+    @State private var remoteConfiguration: DRTRemoteAppConfiguration?
+    @State private var remoteOptionSelection: Set<String> = []
+    @State private var remoteConfigError: String?
 
     private let holograms: [DRTBundledPatchSlot] = [
         .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo
@@ -1615,6 +1618,39 @@ struct DRTSelectionWorkflow: View {
                 }
             }
 
+            if let remoteConfiguration {
+                let publishedOptions = remoteConfiguration.catalog.options.filter { $0.enabled }
+                if !publishedOptions.isEmpty {
+                    section("OPCIONES REMOTAS", subtitle: "PUBLICADAS DESDE EL SERVIDOR",
+                            icon: "cloud") {
+                        ForEach(publishedOptions) { option in
+                            optionButton(
+                                option.title,
+                                icon: option.icon ?? "cloud",
+                                selected: remoteOptionSelection.contains(option.id),
+                                unselectedText: "REMOTA",
+                                identifier: "drt.remote." + option.id
+                            ) {
+                                if !remoteOptionSelection.insert(option.id).inserted {
+                                    remoteOptionSelection.remove(option.id)
+                                }
+                                success = false
+                            }
+                        }
+                        Button("GUARDAR OPCIONES REMOTAS", action: saveRemoteOptions)
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .foregroundStyle(DRTPatchUX.gold)
+                            .accessibilityIdentifier("drt.remote.save")
+                    }
+                }
+            }
+            if let remoteConfigError {
+                Text("No se pudo actualizar el catálogo remoto: " + remoteConfigError)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             Button(action: saveSelection) {
                 HStack(spacing: 12) {
                     Image(systemName: success ? "checkmark.shield.fill" : "square.and.arrow.down.fill")
@@ -1660,7 +1696,17 @@ struct DRTSelectionWorkflow: View {
         .padding(.vertical, 15)
         // The background belongs to the parent screen; do not cover the
         // VIP lightning artwork with an opaque fullscreen color here.
-        .background(Color.clear)
+        .background {
+            if let url = remoteConfiguration?.ui.screens["options"]?.backgroundURL {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            } else {
+                Color.clear
+            }
+        }
         .alert("RESULTADO", isPresented: Binding(
             get: { feedback != nil },
             set: { if !$0 { feedback = nil } }
@@ -1862,6 +1908,18 @@ struct DRTSelectionWorkflow: View {
         case .magic: return "BALAS MÁGICAS"
         default: return slot.rawValue
         }
+    }
+
+    private func saveRemoteOptions() {
+        let allowed = Set(remoteConfiguration?.catalog.options
+            .filter { $0.enabled }.map(\.id) ?? [])
+        let selected = remoteOptionSelection.intersection(allowed)
+        DRTRemotePatchSelectionStore.saveIDs(Array(selected), appID: "3105")
+        feedback = selected.isEmpty
+            ? "Se retiraron las opciones remotas guardadas."
+            : "Se guardaron \\(selected.count) opciones remotas. ACTIVAR y DESACTIVAR las usarán desde Atajos."
+        success = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
     private func saveSelection() {
