@@ -62,9 +62,17 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
             b"VM_STORE_PATCH_API_URL",
             b"com.vmstore.private-patch-metadata.3106",
             b"vm-store-keys.onrender.com/api/validate",
+            b"GreggCharacterMesh", b"LucioHologramMencho",
+            b"GreggAtlasSkinDetail",
         ):
             with self.subTest(marker=value):
                 (self.app / "payload").write_bytes(value)
+                self.assertTrue(scan(self.app))
+
+    def test_rejects_private_catalog_metadata(self):
+        for marker in (b"catalogo_ropa", b"VMOutfitCatalog", b"wardrobe.json"):
+            with self.subTest(marker=marker):
+                (self.app / "catalog").write_bytes(marker)
                 self.assertTrue(scan(self.app))
 
     def test_rejects_unprotected_package(self):

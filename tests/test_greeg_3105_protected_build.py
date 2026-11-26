@@ -27,6 +27,14 @@ class Protected3105BuildTests(unittest.TestCase):
             'private static let hologramPath = "Documents/contentcache/Optional/ios/gameassetbundles/shaders.P0K3UG2"\n'
             'private static let skyPath = "Documents/contentcache/Optional/ios/gameassetbundles/optionalmap_pony.aDRiwWZ"\n'
         )
+        (base / "AlokModel").mkdir()
+        (base / "AlokModel" / "catalogo_ropa.json").write_text('{"items":{"private-id":{}}}')
+        for name in ("GreggAtlasSkinDetail", "GreggAtlasSkinStylized"):
+            folder = assets / f"{name}.dataset"
+            folder.mkdir()
+            (folder / "contents.bin").write_bytes(b"unused texture")
+        (assets / "VMOutfitCatalog.dataset").mkdir()
+        (assets / "VMOutfitCatalog.dataset" / "wardrobe.json").write_text('{"items":{}}')
         with (base / "Info.plist").open("wb") as out:
             plistlib.dump({"CFBundleDisplayName": "X TERMINIO"}, out)
 
@@ -39,6 +47,14 @@ class Protected3105BuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare(self.root, "http://example.com", disposable_build=True)
         self.assertTrue((self.root / "ThreeOneOSFive/Assets.xcassets/DRTVaultExample0.dataset").exists())
+
+    def test_private_build_removes_unused_catalogs(self) -> None:
+        prepare(self.root, "https://private.example.com", disposable_build=True)
+        base = self.root / "ThreeOneOSFive"
+        self.assertFalse((base / "AlokModel" / "catalogo_ropa.json").exists())
+        self.assertFalse((base / "Assets.xcassets" / "VMOutfitCatalog.dataset").exists())
+        self.assertFalse((base / "Assets.xcassets" / "GreggAtlasSkinDetail.dataset").exists())
+        self.assertFalse((base / "Assets.xcassets" / "GreggAtlasSkinStylized.dataset").exists())
 
     def test_private_build_removes_only_patch_data(self) -> None:
         count = prepare(self.root, "https://private.example.com", disposable_build=True)

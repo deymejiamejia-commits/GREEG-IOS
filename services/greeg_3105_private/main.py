@@ -51,6 +51,12 @@ _private_request_limiter = SlidingWindowLimiter()
 @app.middleware("http")
 async def limit_untrusted_api_calls(request: Request, call_next):
     if request.url.path.startswith("/api/v1/"):
+        if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") != "1":
+            return JSONResponse(
+                status_code=503,
+                content={"error": "distributed_security_quota_not_configured"},
+                headers={"Cache-Control": "no-store"},
+            )
         client = request.client.host if request.client is not None else "unknown"
         ip_fingerprint = hashlib.sha256(client.encode("utf-8")).hexdigest()
         if not _private_request_limiter.allow("ip:" + ip_fingerprint, limit=120):
@@ -180,7 +186,7 @@ def _validate_private_metadata(raw: bytes) -> bytes:
 
 async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
     if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") != "1":
-        return
+        raise HTTPException(503, "Distributed security quota is not configured.")
     key_hash = security_monitor.fingerprint(
         request.app_id + ":" + request.device_id + ":" + request.key
     )
@@ -219,8 +225,13 @@ async def get_package(
         raise HTTPException(404, "Unknown package.")
     if slot not in SUPPORTED_SLOTS:
         raise HTTPException(404, "Unknown package.")
-    permitted = claims.get("allowed_slots")
-    if permitted is not None and (not isinstance(permitted, list) or slot not in permitted):
+    # Fail closed: a valid license is not sufficient without an explicit,
+    # non-empty per-license package allowlist from the trusted validator.
+    allowed_slots = claims.get("allowed_slots")
+    if (not isinstance(allowed_slots, list) or not allowed_slots
+            or any(not isinstance(item, str) or item not in (SUPPORTED_SLOTS | LEGACY_RECEIPT_SLOTS)
+                   for item in allowed_slots)
+            or slot not in allowed_slots):
         raise HTTPException(403, "Slot not permitted for this key.")
     # Every request is independently license-checked above. Only the Render
     # server holds the private signing key. Do NOT reveal Storage URLs/keys

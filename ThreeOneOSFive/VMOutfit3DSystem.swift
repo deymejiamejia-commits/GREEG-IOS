@@ -73,8 +73,7 @@ enum VMFixedCharacterRenderer {
     // El FBX exporta seis submallas, incluidas dos piezas de calzado con
     // el mismo atlas UV. Materiales originales conservados donde coinciden
     // con las coordenadas UV del binario convertido.
-    // GreggAtlasSkinStylized/Detail siguen incluidos para usos futuros,
-    // no se proyectan arbitrariamente sobre mallas con UV incompatibles.
+    // Variantes de textura no utilizadas se excluyen de la compilación Release.
     private static func textureAsset(for mesh: String) -> String? {
         switch mesh {
         case "footwear": return "GreggAtlasFootwear"   // Tex_0000

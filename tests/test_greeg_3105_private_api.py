@@ -23,16 +23,24 @@ class Private3105APITests(unittest.TestCase):
             "head": {"file": "head.3105", "sha256": hashlib.sha256(self.raw).hexdigest()}
         }}))
         self.previous = {k: os.environ.get(k) for k in (
-            "GREEG_3105_PATCH_DIRECTORY", "GREEG_3105_PATCH_MANIFEST", "VM_PRIVATE_STORAGE_BACKEND", "VM_TEST_LOCAL_PATCHES", "VM_DISTRIBUTED_QUOTA_ENABLED", "VM_SECURITY_AUDIT_ENABLED", "VM_SECURITY_LOCKDOWN"
+            "GREEG_3105_PATCH_DIRECTORY", "GREEG_3105_PATCH_MANIFEST", "VM_PRIVATE_STORAGE_BACKEND", "VM_TEST_LOCAL_PATCHES", "VM_DISTRIBUTED_QUOTA_ENABLED", "VM_SECURITY_AUDIT_ENABLED", "VM_SECURITY_LOCKDOWN", "VM_SECURITY_HASH_PEPPER"
         )}
         os.environ["GREEG_3105_PATCH_DIRECTORY"] = str(self.root)
         os.environ["GREEG_3105_PATCH_MANIFEST"] = str(manifest)
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "local"
         os.environ["VM_TEST_LOCAL_PATCHES"] = "1"
-        os.environ["VM_DISTRIBUTED_QUOTA_ENABLED"] = "0"
+        os.environ["VM_DISTRIBUTED_QUOTA_ENABLED"] = "1"
+        os.environ["VM_SECURITY_HASH_PEPPER"] = "test-only-pepper-32-bytes-minimum!!"
         os.environ["VM_SECURITY_AUDIT_ENABLED"] = "0"
         os.environ["VM_SECURITY_LOCKDOWN"] = "0"
-        app.dependency_overrides[authorize] = lambda: {"valid": True}
+        app.dependency_overrides[authorize] = lambda: {"valid": True, "allowed_slots": ["head"]}
+        from unittest.mock import AsyncMock, patch
+        quota_patch = patch(
+            "services.greeg_3105_private.security_monitor.allow",
+            new=AsyncMock(return_value=True),
+        )
+        quota_patch.start()
+        self.addCleanup(quota_patch.stop)
         self.client = TestClient(app)
 
     def tearDown(self) -> None:
@@ -48,6 +56,10 @@ class Private3105APITests(unittest.TestCase):
         return self.client.post("/api/v1/patches/" + slot, json={
             "key": "TEST-KEY", "device_id": "test-3105", "app_id": "3105"
         })
+
+    def test_distributed_quota_must_be_configured(self) -> None:
+        os.environ["VM_DISTRIBUTED_QUOTA_ENABLED"] = "0"
+        self.assertEqual(self.fetch("head").status_code, 503)
 
     def test_openapi_schema_not_public(self) -> None:
         self.assertEqual(self.client.get("/openapi.json").status_code, 404)
@@ -72,6 +84,12 @@ class Private3105APITests(unittest.TestCase):
 
     def test_unknown_slot_rejected(self) -> None:
         self.assertEqual(self.fetch("missing").status_code, 404)
+    def test_missing_or_empty_entitlements_fail_closed(self) -> None:
+        for claims in ({"valid": True}, {"valid": True, "allowed_slots": []},
+                       {"valid": True, "allowed_slots": ["unknown"]}):
+            app.dependency_overrides[authorize] = lambda claims=claims: claims
+            self.assertEqual(self.fetch("head").status_code, 403)
+
 
     def test_modified_package_rejected(self) -> None:
         (self.root / "head.3105").write_bytes(b"modified")

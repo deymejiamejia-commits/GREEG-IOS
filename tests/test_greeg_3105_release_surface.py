@@ -37,6 +37,13 @@ let base = URL(string: endpoint),
 """.replace("APP", app).replace("VM_STORE_PATCH_API_URL", PATCH_KEYS[app]),
                 encoding="utf-8"
             )
+        assets = directory / "Assets.xcassets"
+        assets.mkdir()
+        for asset, ext in (("GreggCharacterMesh", "dataset"),
+                           ("LucioHologramMencho", "imageset")):
+            folder = assets / f"{asset}.{ext}"
+            folder.mkdir()
+            (folder / "Contents.json").write_text('{"info":{"version":1}}')
         with (directory / "Info.plist").open("wb") as file:
             plistlib.dump({
                 "VM_STORE_LICENSE_URL":
@@ -60,6 +67,13 @@ let base = URL(string: endpoint),
                 self.assertNotIn("VM_STORE_PATCH_API_URL", text)
                 self.assertNotIn("vm-store-keys.onrender.com", text)
                 self.assertIn("VXComponentA", text)
+                self.assertIn("VXAssetA", text)
+                self.assertIn("VXPreviewD", text)
+                assets = directory / "Assets.xcassets"
+                self.assertTrue((assets / "VXAssetA.dataset").exists())
+                self.assertTrue((assets / "VXPreviewD.imageset").exists())
+                self.assertFalse((assets / "GreggCharacterMesh.dataset").exists())
+                self.assertFalse((assets / "LucioHologramMencho.imageset").exists())
                 self.assertIn("Data(base64Encoded: endpoint)", text)
                 with (directory / "Info.plist").open("rb") as file:
                     info = plistlib.load(file)
