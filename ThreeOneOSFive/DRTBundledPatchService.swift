@@ -1368,9 +1368,8 @@ struct DRTSelectionWorkflow: View {
             section("AIM", subtitle: "ELIGE UNA OPCIÓN",
                     icon: "scope", slots: aims, selected: aim) { slot in
                 aim = slot
-                // Switching between antenna-capable and regular slots
-                // must not preserve an invalid antenna choice.
-                if slot != .neck && slot != .chest && slot != .drag {
+                // Never keep antenna mode when the selected slot has no enabled variant.
+                if !antennaAllowed {
                     withAntenna = false
                 }
                 success = false
