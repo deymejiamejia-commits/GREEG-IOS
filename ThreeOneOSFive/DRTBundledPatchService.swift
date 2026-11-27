@@ -2050,7 +2050,7 @@ struct DRTSelectionWorkflow: View {
         DRTRemotePatchSelectionStore.saveIDs(Array(selected), appID: "3105")
         feedback = selected.isEmpty
             ? "Se retiraron las opciones remotas guardadas."
-            : "Se guardaron \\(selected.count) opciones remotas. ACTIVAR y DESACTIVAR las usarán desde Atajos."
+            : "Se guardaron \(selected.count) opciones remotas. ACTIVAR y DESACTIVAR las usarán desde Atajos."
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
