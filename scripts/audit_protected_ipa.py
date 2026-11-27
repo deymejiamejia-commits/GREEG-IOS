@@ -20,7 +20,9 @@ RAW_PATTERNS = (
 )
 # Server credentials and private signing material must NEVER be compiled into
 # the distributed iOS application. URLs remain public connection metadata.
-# These internal implementation labels must be absent from compiled Release.
+# Internal implementation labels that expose private architecture must be absent from compiled Release.
+# The Keychain service namespace com.vmstore.private-patch-metadata.<app-id> is intentionally
+# retained: it is a non-secret local storage namespace required by the app, not a path or credential.
 # Public iOS metadata and network destinations cannot be made secret.
 DESCRIPTIVE_CLIENT_MARKERS = (
     b"VM_STORE_LICENSE_URL",
@@ -28,7 +30,6 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"GREEG_3105_PATCH_API_URL",
     b"PatchProjectStore",
     b"PatchWorkspaceService",
-    b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
     b"greeg-3105-private-patches-v2.onrender.com",
     b"96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
