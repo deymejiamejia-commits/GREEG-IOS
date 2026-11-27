@@ -308,7 +308,6 @@ private enum GREEGProtectedPatchDelivery {
         }
         let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: expectedHost)
         session = URLSession(configuration: configuration, delegate: pinningDelegate, delegateQueue: nil)
-        session = URLSession(configuration: configuration)
         let box = DownloadResult()
         let semaphore = DispatchSemaphore(value: 0)
         let task = session.dataTask(with: request) { data, response, error in
@@ -322,7 +321,7 @@ private enum GREEGProtectedPatchDelivery {
             throw DeliveryError.requestTimedOut
         }
         session.finishTasksAndInvalidate()
-        let (data, response, error) = box.get()()
+        let (data, response, error) = box.get()
         if error != nil { throw DeliveryError.transportFailure }
         guard let response = response as? HTTPURLResponse else {
             throw DeliveryError.transportFailure
