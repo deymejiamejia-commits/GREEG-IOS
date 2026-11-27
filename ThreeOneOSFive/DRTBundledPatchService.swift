@@ -572,19 +572,20 @@ enum DRTBundledPatchService {
     /// La restauración usa la copia de seguridad del motor original 3105.
     static func toggle(
         _ slot: DRTBundledPatchSlot,
-        preloadedPackage: DecodedPatchPackage? = nil
+        preloadedPackage: DecodedPatchPackage? = nil,
+        forceReapply: Bool = false
     ) throws -> Bool {
         try recoverInterruptedTransactions(in: [slot.group])
         let alreadyActive = activeSlot(in: slot.group) == slot
         // La desactivación es una operación local basada en el recibo y el
         // backup verificado. No debe depender de que el catálogo remoto responda.
-        if !alreadyActive {
+        if !alreadyActive || forceReapply {
             try ensureRemoteCatalog()
         }
         // Para restaurar, usar solo el recibo original; no volver a descargar
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
         let remotePackage: DecodedPatchPackage?
-        if GREEGProtectedPatchDelivery.isEnabled && !alreadyActive {
+        if GREEGProtectedPatchDelivery.isEnabled && (!alreadyActive || forceReapply) {
             if let preloadedPackage {
                 remotePackage = preloadedPackage
             } else {
@@ -593,7 +594,7 @@ enum DRTBundledPatchService {
         } else {
             remotePackage = nil
         }
-        if !alreadyActive {
+        if !alreadyActive || forceReapply {
             // La instalación/importación de paquetes solo es necesaria para
             // activar. Restaurar un recibo no debe depender de Assets ni del catálogo.
             try ensureInstalled(in: slot.group)
@@ -618,7 +619,7 @@ enum DRTBundledPatchService {
             // No usar inspectRestore como veto previo: su lista de cambios
             // también incluye originales ya restaurados y estados mixtos válidos.
             try DevicePatchService.restore(receipt: receipt)
-            if previouslyActive == slot { return false }
+            if previouslyActive == slot && !forceReapply { return false }
         }
 
         let package: DecodedPatchPackage
