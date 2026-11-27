@@ -113,16 +113,28 @@ private enum VMStoreTheme {
 /// above 52% of the artwork, hiding the key label, field and button.
 /// Imagen GREGG HACK como fondo oscuro detrás de HOLOGRAMAS y AIM.
 private struct VMStoreMainBackdrop: View {
+    @State private var remoteBackgroundURL: URL?
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 Color.black
-                Image("GreggHackBackground")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
-                    .opacity(0.37)
+                Group {
+                    if let remoteBackgroundURL {
+                        AsyncImage(url: remoteBackgroundURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                Image("GreggHackBackground").resizable().scaledToFill()
+                            }
+                        }
+                    } else {
+                        Image("GreggHackBackground").resizable().scaledToFill()
+                    }
+                }
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                .clipped()
+                .opacity(0.37)
                 LinearGradient(
                     colors: [
                         Color.black.opacity(0.28),
@@ -139,6 +151,25 @@ private struct VMStoreMainBackdrop: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .task {
+            await refreshRemoteBackground()
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 35_000_000_000)
+                if !Task.isCancelled {
+                    await refreshRemoteBackground()
+                }
+            }
+        }
+    }
+
+    @MainActor private func refreshRemoteBackground() async {
+        _ = await Task.detached(priority: .utility) {
+            try? DRTBundledPatchService.ensureRemoteCatalog()
+        }.value
+        let next = DRTPrivatePatchMetadata.backgroundImageURL()
+        if next != remoteBackgroundURL {
+            remoteBackgroundURL = next
+        }
     }
 }
 
