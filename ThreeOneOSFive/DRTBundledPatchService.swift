@@ -1413,17 +1413,28 @@ struct DRTSelectionWorkflow: View {
 
     private var antennaAllowed: Bool {
         guard let aim else { return false }
-        return aim == .neck || aim == .chest || aim == .drag
+        switch aim {
+        case .neck: return DRTPrivatePatchMetadata.isEnabled(.neckAntenna)
+        case .chest: return DRTPrivatePatchMetadata.isEnabled(.chestAntenna)
+        case .drag: return DRTPrivatePatchMetadata.isEnabled(.dragAntenna)
+        default: return false
+        }
     }
 
     private var chosenAim: DRTBundledPatchSlot? {
         guard let aim else { return nil }
-        guard withAntenna else { return aim }
+        guard withAntenna else {
+            return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
+        }
         switch aim {
-        case .neck: return .neckAntenna
-        case .chest: return .chestAntenna
-        case .drag: return .dragAntenna
-        default: return nil
+        case .neck:
+            return DRTPrivatePatchMetadata.isEnabled(.neckAntenna) ? .neckAntenna : nil
+        case .chest:
+            return DRTPrivatePatchMetadata.isEnabled(.chestAntenna) ? .chestAntenna : nil
+        case .drag:
+            return DRTPrivatePatchMetadata.isEnabled(.dragAntenna) ? .dragAntenna : nil
+        default:
+            return nil
         }
     }
 
