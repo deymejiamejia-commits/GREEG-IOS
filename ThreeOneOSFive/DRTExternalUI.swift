@@ -407,7 +407,7 @@ private struct VMExternalExactLoginView: View {
             TextField("", text: $key)
                 .textFieldStyle(.plain)
                 .font(.system(size: min(24, max(16, 48 * sy)), weight: .semibold, design: .rounded))
-                .foregroundColor(.white)
+                .foregroundColor(remoteColor(remoteUI?.textColor, fallback: .white))
                 .tint(remoteColor(remoteUI?.accentColor, fallback: .yellow))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
