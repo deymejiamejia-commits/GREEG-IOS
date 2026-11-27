@@ -74,7 +74,7 @@ private enum DRTPrivatePatchMetadata {
                 "gregg_personalizado", "morado", "celeste", "mia",
                 "scarface", "cartas", "mencho", "tocino"
             ]
-            let allowedSlots = requiredSlots.union(["fps144"])
+            let allowedSlots = requiredSlots.union(["fps144", "aim_custom"])
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: Set(manifest.slots.keys)),
