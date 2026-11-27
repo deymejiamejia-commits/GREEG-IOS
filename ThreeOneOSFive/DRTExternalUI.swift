@@ -300,6 +300,7 @@ private struct VMExternalExactLoginView: View {
     let busy: Bool
     let errorMessage: String?
     let onEnter: () -> Void
+    var remoteUI: DRTRemoteUIScreen? = nil
     @FocusState private var keyFocused: Bool
 
     private var canEnter: Bool {
@@ -317,9 +318,19 @@ private struct VMExternalExactLoginView: View {
             let width = min(geometry.size.width, 760)
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 14) {
-                    officialLinks
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: 510)
+                    if let title = remoteUI?.title, !title.isEmpty {
+                        Text(title).font(.system(size: 25, weight: .black, design: .rounded))
+                            .multilineTextAlignment(.center)
+                    }
+                    if let subtitle = remoteUI?.subtitle, !subtitle.isEmpty {
+                        Text(subtitle).font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .multilineTextAlignment(.center)
+                    }
+                    if remoteUI?.showBranding != false {
+                        officialLinks
+                            .padding(.horizontal, 14)
+                            .frame(maxWidth: 510)
+                    }
 
                     loginArtwork(width: width)
 
@@ -335,15 +346,25 @@ private struct VMExternalExactLoginView: View {
                             .padding(.horizontal)
                     }
                 }
-                .foregroundColor(.white)
+                .foregroundColor(remoteColor(remoteUI?.textColor, fallback: .white))
                 .padding(.vertical, 16)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: geometry.size.height)
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(remoteColor(remoteUI?.backgroundColor, fallback: .black).ignoresSafeArea())
         .preferredColorScheme(.dark)
+    }
+
+    private func remoteColor(_ hex: String?, fallback: Color) -> Color {
+        guard let hex, hex.hasPrefix("#"),
+              let value = UInt64(hex.dropFirst(), radix: 16) else { return fallback }
+        return Color(.sRGB,
+            red: Double((value >> 16) & 0xff) / 255,
+            green: Double((value >> 8) & 0xff) / 255,
+            blue: Double(value & 0xff) / 255,
+            opacity: 1)
     }
 
     private func loginArtwork(width: CGFloat) -> some View {
@@ -356,10 +377,24 @@ private struct VMExternalExactLoginView: View {
         let artHeight = 941 * sy
 
         return ZStack {
-            Image("GreggLionKeyLogin")
-                .resizable()
+            if let artworkURL = remoteUI?.backgroundURL {
+                AsyncImage(url: artworkURL) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: { Color.clear }
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
+            } else if let logoURL = remoteUI?.logoURL {
+                AsyncImage(url: logoURL) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: { Color.clear }
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+            } else {
+                Image("GreggLionKeyLogin")
+                    .resizable()
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
 
             // Toda la placa abre el teclado, incluido el icono de la llave.
             Color.clear
@@ -372,8 +407,8 @@ private struct VMExternalExactLoginView: View {
             TextField("", text: $key)
                 .textFieldStyle(.plain)
                 .font(.system(size: min(24, max(16, 48 * sy)), weight: .semibold, design: .rounded))
-                .foregroundColor(.white)
-                .tint(.yellow)
+                .foregroundColor(remoteColor(remoteUI?.textColor, fallback: .white))
+                .tint(remoteColor(remoteUI?.accentColor, fallback: .yellow))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.asciiCapable)
@@ -395,6 +430,13 @@ private struct VMExternalExactLoginView: View {
             .disabled(!canEnter)
             .accessibilityLabel("Entrar")
             .position(x: 836 * sx, y: 802 * sy)
+            if let buttonTitle = remoteUI?.buttonTitle, !buttonTitle.isEmpty {
+                Text(buttonTitle)
+                    .font(.system(size: min(24, max(14, 42 * sy)), weight: .black, design: .rounded))
+                    .foregroundColor(remoteColor(remoteUI?.textColor, fallback: .white))
+                    .allowsHitTesting(false)
+                    .position(x: 836 * sx, y: 802 * sy)
+            }
         }
         .frame(width: artWidth, height: artHeight)
         .frame(width: width, height: artHeight)
@@ -1029,6 +1071,7 @@ private struct DRTExternalLogin: View {
     @State private var loading = false
     @State private var granted = false
     @State private var message = ""
+    @State private var remoteLoginUI: DRTRemoteUIScreen?
     @FocusState private var keyboardFocused: Bool
 
     var body: some View {
@@ -1036,8 +1079,19 @@ private struct DRTExternalLogin: View {
             key: $key,
             busy: loading,
             errorMessage: granted ? nil : message,
-            onEnter: { Task { await checkKey() } }
+            onEnter: { Task { await checkKey() } },
+            remoteUI: remoteLoginUI
         )
+        .task {
+            do {
+                let config = try await Task.detached(priority: .utility) {
+                    try DRTBundledPatchService.fetchPublicUI()
+                }.value
+                remoteLoginUI = config.ui.screens["login"]
+            } catch {
+                // Keep the bundled login if the public presentation service is unavailable.
+            }
+        }
     }
 
     @MainActor private func checkKey() async {

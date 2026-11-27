@@ -10,6 +10,66 @@ import SwiftUI
 //
 // La app mantiene una copia en Keychain únicamente después de recibirla del
 // servidor con una key autorizada. Los bytes NO se incorporan a la IPA.
+// Declarative configuration delivered by the authenticated remote control plane.
+// These models contain data only; the app never downloads or executes Swift/HTML/JS.
+struct DRTRemoteCatalogOption: Decodable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    let operation: String
+    let group: String
+    let paths: [String]
+    let enabled: Bool
+    let subtitle: String?
+    let icon: String?
+    let resourceID: String?
+    let sha256: String?
+    let fps: Int?
+    let bundleID: String?
+    let contentBase64: String?
+    let assetURL: URL?
+    let content: String?
+}
+
+struct DRTRemoteCatalog: Decodable, Sendable {
+    let schemaVersion: Int
+    let options: [DRTRemoteCatalogOption]
+}
+
+struct DRTRemoteUIScreen: Decodable, Sendable {
+    let title: String?
+    let subtitle: String?
+    let logoURL: URL?
+    let backgroundURL: URL?
+    let backgroundColor: String?
+    let accentColor: String?
+    let textColor: String?
+    let buttonTitle: String?
+    let fields: [String]?
+    let showBranding: Bool?
+    let backgroundMode: String?
+    let cardOpacity: Double?
+}
+
+struct DRTRemoteUI: Decodable, Sendable {
+    let schemaVersion: Int
+    let screens: [String: DRTRemoteUIScreen]
+}
+
+struct DRTRemotePublicUI: Decodable, Sendable {
+    let appID: String
+    let version: Int
+    let ui: DRTRemoteUI
+    let publishedAt: String?
+}
+
+struct DRTRemoteAppConfiguration: Decodable, Sendable {
+    let appID: String
+    let version: Int
+    let catalog: DRTRemoteCatalog
+    let ui: DRTRemoteUI
+    let publishedAt: String?
+}
+
 private enum DRTPrivatePatchMetadata {
     struct Entry: Decodable {
         let packageID: UUID
@@ -200,6 +260,141 @@ private enum GREEGProtectedPatchDelivery {
             .appendingPathComponent("catalog")
         let raw = try post(to: url, maximumBytes: 256 * 1024)
         try DRTPrivatePatchMetadata.update(raw)
+    }
+
+    private static func publicUIURL() throws -> URL {
+        #if DEBUG
+        let configured = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String
+        let candidate = URL(string: configured ?? "")
+        #else
+        let candidate = URL(string: DRTObfuscatedEndpoints.$patchAPIURL)
+        #endif
+        guard let base = candidate,
+              base.scheme?.lowercased() == "https",
+              base.host != nil, base.user == nil, base.password == nil,
+              base.query == nil, base.fragment == nil
+        else { throw DeliveryError.invalidConfiguration }
+        return base.appendingPathComponent("api/v1/public-ui")
+    }
+
+    static func fetchRemoteConfiguration() throws -> DRTRemoteAppConfiguration {
+        try GREEGProtectedPatchDelivery.fetchRemoteConfiguration()
+    }
+
+    static func fetchPublicUI() throws -> DRTRemotePublicUI {
+        let raw = try get(to: publicUIURL(), maximumBytes: 128 * 1024)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let result = try decoder.decode(DRTRemotePublicUI.self, from: raw)
+        guard result.appID == "3105", result.version >= 0,
+              result.ui.schemaVersion == 1 else {
+            throw DeliveryError.invalidPayload
+        }
+        return result
+    }
+
+    private static func get(to endpoint: URL, maximumBytes: Int) throws -> Data {
+        guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 25
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        let session: URLSession
+        guard let expectedHost = endpoint.host, !expectedHost.isEmpty else {
+            throw DeliveryError.invalidConfiguration
+        }
+        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: expectedHost)
+        session = URLSession(configuration: configuration, delegate: pinningDelegate, delegateQueue: nil)
+        let box = DownloadResult()
+        let semaphore = DispatchSemaphore(value: 0)
+        let task = session.dataTask(with: request) { data, response, error in
+            box.set(data, response, error)
+            semaphore.signal()
+        }
+        task.resume()
+        guard semaphore.wait(timeout: .now() + 30) == .success else {
+            task.cancel()
+            session.invalidateAndCancel()
+            throw DeliveryError.requestTimedOut
+        }
+        session.finishTasksAndInvalidate()
+        let (data, response, error) = box.get()
+        if error != nil { throw DeliveryError.transportFailure }
+        guard let response = response as? HTTPURLResponse else {
+            throw DeliveryError.transportFailure
+        }
+        guard response.statusCode == 200 else {
+            throw DeliveryError.httpStatus(response.statusCode)
+        }
+        guard let data, !data.isEmpty, data.count <= maximumBytes else {
+            throw DeliveryError.invalidPayload
+        }
+        return data
+    }
+
+    private static func remoteConfigurationURL() throws -> URL {
+        #if DEBUG
+        let configured = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String
+        let candidate = URL(string: configured ?? "")
+        #else
+        let candidate = URL(string: DRTObfuscatedEndpoints.$patchAPIURL)
+        #endif
+        guard let base = candidate,
+              base.scheme?.lowercased() == "https",
+              base.host != nil, base.user == nil, base.password == nil,
+              base.query == nil, base.fragment == nil
+        else { throw DeliveryError.invalidConfiguration }
+        return base.appendingPathComponent("api/v1/remote-config")
+    }
+
+    static func fetchRemoteConfiguration() throws -> DRTRemoteAppConfiguration {
+        let raw = try post(to: remoteConfigurationURL(), maximumBytes: 512 * 1024)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let configuration = try decoder.decode(DRTRemoteAppConfiguration.self, from: raw)
+        guard configuration.appID == "3105",
+              configuration.version >= 0,
+              configuration.catalog.schemaVersion == 1,
+              configuration.ui.schemaVersion == 1,
+              configuration.catalog.options.count <= 100 else {
+            throw DeliveryError.invalidPayload
+        }
+        var identifiers = Set<String>()
+        for option in configuration.catalog.options {
+            let validID = !option.id.isEmpty && option.id.count <= 40
+                && option.id.range(of: "^[a-z][a-z0-9_]{1,39}$", options: .regularExpression) != nil
+            let validPaths = option.paths.count <= 8 && option.paths.allSatisfy { path in
+                !path.isEmpty && path.count <= 512 && !path.hasPrefix("/")
+                    && !path.hasPrefix("~") && !path.contains("\\")
+                    && !path.split(separator: "/", omittingEmptySubsequences: false)
+                        .contains(where: { $0 == "." || $0 == ".." })
+            }
+            guard validID, identifiers.insert(option.id).inserted,
+                  !option.title.isEmpty, option.title.count <= 48,
+                  ["replace_resource", "fps_profile", "toggle_flag"].contains(option.operation),
+                  ["avatar", "hologram", "texture", "general"].contains(option.group),
+                  validPaths else { throw DeliveryError.invalidPayload }
+            if let assetURL = option.assetURL, assetURL.scheme?.lowercased() != "https" {
+                throw DeliveryError.invalidPayload
+            }
+            if !option.paths.isEmpty {
+                guard let bundleID = option.bundleID,
+                      bundleID.range(of: "^[A-Za-z0-9-]+(?:\\\\.[A-Za-z0-9-]+)+$",
+                                     options: .regularExpression) != nil,
+                      let content = option.content, !content.isEmpty,
+                      content.utf8.count <= 100_000 else {
+                    throw DeliveryError.invalidPayload
+                }
+            }
+            if let sha256 = option.sha256,
+               sha256.range(of: "^[a-f0-9]{64}$", options: .regularExpression) == nil {
+                throw DeliveryError.invalidPayload
+            }
+        }
+        return configuration
     }
 
     static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
@@ -404,6 +599,10 @@ enum DRTBundledPatchError: LocalizedError {
 }
 
 enum DRTBundledPatchService {
+    static func fetchPublicUI() throws -> DRTRemotePublicUI {
+        try GREEGProtectedPatchDelivery.fetchPublicUI()
+    }
+
     static func ensureRemoteCatalog() throws {
         if GREEGProtectedPatchDelivery.isEnabled {
             try GREEGProtectedPatchDelivery.refreshCatalog()
@@ -992,6 +1191,111 @@ struct DRTSavedPatchProfile: Codable {
     }
 }
 
+private enum DRTRemotePatchSelectionStore {
+    static func loadIDs(appID: String) -> [String] {
+        UserDefaults.standard.stringArray(forKey: "drt.\(appID).remote-option-ids") ?? []
+    }
+
+    static func saveIDs(_ ids: [String], appID: String) {
+        UserDefaults.standard.set(Array(Set(ids)).sorted(),
+                                  forKey: "drt.\(appID).remote-option-ids")
+    }
+
+    private static func activeKey(_ appID: String) -> String {
+        "drt.\(appID).remote-project-active"
+    }
+
+    private static func projectIDKey(_ appID: String) -> String {
+        "drt.\(appID).remote-project-id"
+    }
+
+    static func activate(configuration: DRTRemoteAppConfiguration) throws -> Bool {
+        let selectedIDs = loadIDs(appID: configuration.appID)
+        guard !selectedIDs.isEmpty else { return false }
+        guard configuration.version > 0 else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        let selected = configuration.catalog.options.filter {
+            selectedIDs.contains($0.id) && $0.enabled
+        }
+        guard selected.count == selectedIDs.count else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        guard !UserDefaults.standard.bool(forKey: activeKey(configuration.appID)) else {
+            throw DRTBundledPatchError.changedTarget
+        }
+
+        var rules: [PatchRule] = []
+        var bundleIDs = Set<String>()
+        var targets = Set<String>()
+        for option in selected {
+            guard let suppliedBundleID = option.bundleID,
+                  let content = option.content,
+                  !content.isEmpty, content.utf8.count <= 100_000,
+                  !option.paths.isEmpty else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            let bundleID = try PatchPathValidator.canonicalBundleIdentifier(suppliedBundleID)
+            bundleIDs.insert(bundleID)
+            let replacement = Data(content.utf8)
+            for suppliedPath in option.paths {
+                let relativePath = try PatchPathValidator.canonicalRelativePath(suppliedPath)
+                let target = bundleID + "/" + relativePath
+                guard targets.insert(target).inserted else {
+                    throw DRTBundledPatchError.changedTarget
+                }
+                rules.append(PatchRule(
+                    bundleID: bundleID,
+                    relativePath: relativePath,
+                    replacementFilename: "remote-\(option.id).dat",
+                    replacementData: replacement
+                ))
+            }
+        }
+        guard !rules.isEmpty, !bundleIDs.isEmpty else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+
+        let defaults = UserDefaults.standard
+        let idKey = projectIDKey(configuration.appID)
+        let projectID = defaults.string(forKey: idKey).flatMap(UUID.init(uuidString:)) ?? UUID()
+        defaults.set(projectID.uuidString, forKey: idKey)
+        defaults.set(true, forKey: activeKey(configuration.appID))
+        let project = PatchProject(
+            id: projectID,
+            name: "Remote configuration \(configuration.appID)",
+            author: "VM STORE",
+            isPrivate: true,
+            bundleIdentifiers: bundleIDs.sorted(),
+            rules: rules
+        )
+        do {
+            _ = try DevicePatchService.apply(project: project)
+            return true
+        } catch {
+            defaults.set(false, forKey: activeKey(configuration.appID))
+            throw error
+        }
+    }
+
+    static func deactivate(appID: String) throws -> Bool {
+        let defaults = UserDefaults.standard
+        let active = activeKey(appID)
+        guard defaults.bool(forKey: active) else { return false }
+        guard let rawID = defaults.string(forKey: projectIDKey(appID)),
+              let projectID = UUID(uuidString: rawID),
+              let receipt = DevicePatchService.latestReceipt(projectID: projectID) else {
+            defaults.set(false, forKey: active)
+            defaults.removeObject(forKey: projectIDKey(appID))
+            return false
+        }
+        try DevicePatchService.restore(receipt: receipt)
+        defaults.set(false, forKey: active)
+        defaults.removeObject(forKey: projectIDKey(appID))
+        return true
+    }
+}
+
 private enum DRTSavedPatchShortcutError: LocalizedError {
     case noSelection
     case notAuthorized
@@ -1018,28 +1322,47 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard DRTShortcutLicenseGuard.canActivate() else {
             throw DRTSavedPatchShortcutError.notAuthorized
         }
-        guard let selection = DRTSavedPatchProfile.load(),
-              let hologram = selection.hologramSlot,
-              let aim = selection.aimSlot else {
+        let remoteIDs = DRTRemotePatchSelectionStore.loadIDs(appID: "3105")
+        let selection = DRTSavedPatchProfile.load()
+        let staticSlots: [DRTBundledPatchSlot]?
+        if let selection, let hologram = selection.hologramSlot, let aim = selection.aimSlot {
+            staticSlots = [hologram, aim]
+        } else {
+            staticSlots = nil
+        }
+        guard staticSlots != nil || !remoteIDs.isEmpty else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        try DRTCombinedPatchCoordinator.apply([hologram, aim])
+        let remoteConfiguration = remoteIDs.isEmpty
+            ? nil : try DRTBundledPatchService.fetchRemoteConfiguration()
+        if let staticSlots {
+            try DRTCombinedPatchCoordinator.apply(staticSlots)
+        }
+        if let remoteConfiguration {
+            do {
+                _ = try DRTRemotePatchSelectionStore.activate(configuration: remoteConfiguration)
+            } catch {
+                if let staticSlots {
+                    for slot in staticSlots.reversed()
+                    where DRTBundledPatchService.activeSlot(in: slot.group) == slot {
+                        _ = try? DRTBundledPatchService.toggle(slot)
+                    }
+                }
+                throw error
+            }
+        }
     }
 
     func deactivate() throws -> Int {
-        // Desactivar usa únicamente los recibos y respaldos locales verificados.
-        try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar])
-        // Restaurar los recibos realmente activos, incluso si GUARDAR ya
-        // sustituyó la selección para la próxima activación del atajo.
-        // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
         var restored = 0
+        if try DRTRemotePatchSelectionStore.deactivate(appID: "3105") {
+            restored += 1
+        }
+        try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar])
         for group in [DRTBundledPatchGroup.hologram, .avatar] {
-            guard let active = DRTBundledPatchService.activeSlot(in: group) else {
-                continue
-            }
+            guard let active = DRTBundledPatchService.activeSlot(in: group) else { continue }
             let enabled = try DRTBundledPatchService.toggle(active)
-            guard !enabled,
-                  DRTBundledPatchService.activeSlot(in: group) != active else {
+            guard !enabled, DRTBundledPatchService.activeSlot(in: group) != active else {
                 throw DRTSavedPatchShortcutError.unchanged
             }
             restored += 1
@@ -1295,6 +1618,9 @@ struct DRTSelectionWorkflow: View {
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
+    @State private var remoteConfiguration: DRTRemoteAppConfiguration?
+    @State private var remoteOptionSelection: Set<String> = []
+    @State private var remoteConfigError: String?
 
     private let holograms: [DRTBundledPatchSlot] = [
         .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo
@@ -1335,6 +1661,19 @@ struct DRTSelectionWorkflow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if let title = remoteConfiguration?.ui.screens["options"]?.title, !title.isEmpty {
+                Text(title)
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(DRTPatchUX.goldGradient)
+            }
+            if let subtitle = remoteConfiguration?.ui.screens["options"]?.subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(remoteColor(
+                        remoteConfiguration?.ui.screens["options"]?.textColor,
+                        fallback: DRTPatchUX.muted
+                    ))
+            }
             section("HOLOGRAMAS", subtitle: "SELECCIONA TU EFECTO",
                     icon: "sparkles", slots: holograms, selected: hologram) { slot in
                 hologram = slot
@@ -1374,6 +1713,39 @@ struct DRTSelectionWorkflow: View {
                     prefers144FPS.toggle()
                     success = false
                 }
+            }
+
+            if let remoteConfiguration {
+                let publishedOptions = remoteConfiguration.catalog.options.filter { $0.enabled }
+                if !publishedOptions.isEmpty {
+                    section("OPCIONES REMOTAS", subtitle: "PUBLICADAS DESDE EL SERVIDOR",
+                            icon: "cloud") {
+                        ForEach(publishedOptions) { option in
+                            optionButton(
+                                option.title,
+                                icon: option.icon ?? "cloud",
+                                selected: remoteOptionSelection.contains(option.id),
+                                unselectedText: "REMOTA",
+                                identifier: "drt.remote." + option.id
+                            ) {
+                                if !remoteOptionSelection.insert(option.id).inserted {
+                                    remoteOptionSelection.remove(option.id)
+                                }
+                                success = false
+                            }
+                        }
+                        Button("GUARDAR OPCIONES REMOTAS", action: saveRemoteOptions)
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .foregroundStyle(DRTPatchUX.gold)
+                            .accessibilityIdentifier("drt.remote.save")
+                    }
+                }
+            }
+            if let remoteConfigError {
+                Text("No se pudo actualizar el catálogo remoto: " + remoteConfigError)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Button(action: saveSelection) {
@@ -1421,7 +1793,20 @@ struct DRTSelectionWorkflow: View {
         .padding(.vertical, 15)
         // The background belongs to the parent screen; do not cover the
         // VIP lightning artwork with an opaque fullscreen color here.
-        .background(Color.clear)
+        .background {
+            if let url = remoteConfiguration?.ui.screens["options"]?.backgroundURL {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            } else if let color = remoteConfiguration?.ui.screens["options"]?.backgroundColor {
+                remoteColor(color, fallback: .clear)
+            } else {
+                Color.clear
+            }
+        }
+        .tint(remoteColor(remoteConfiguration?.ui.screens["options"]?.accentColor, fallback: DRTPatchUX.gold))
         .alert("RESULTADO", isPresented: Binding(
             get: { feedback != nil },
             set: { if !$0 { feedback = nil } }
@@ -1429,6 +1814,29 @@ struct DRTSelectionWorkflow: View {
             Button("ACEPTAR", role: .cancel) { feedback = nil }
         } message: {
             Text(feedback ?? "")
+        }
+        .task {
+            remoteOptionSelection = Set(
+                DRTRemotePatchSelectionStore.loadIDs(appID: "3105")
+            )
+            do {
+                let loaded = try await Task.detached(priority: .utility) {
+                    try DRTBundledPatchService.fetchRemoteConfiguration()
+                }.value
+                guard loaded.appID == "3105" else {
+                    throw DRTBundledPatchError.unexpectedContents
+                }
+                remoteConfiguration = loaded
+                remoteConfigError = nil
+                remoteOptionSelection.formIntersection(
+                    Set(loaded.catalog.options.filter { $0.enabled }.map(\.id))
+                )
+                DRTRemotePatchSelectionStore.saveIDs(
+                    Array(remoteOptionSelection), appID: "3105"
+                )
+            } catch {
+                remoteConfigError = error.localizedDescription
+            }
         }
         .onAppear {
             prefers144FPS = saved144FPS
@@ -1623,6 +2031,28 @@ struct DRTSelectionWorkflow: View {
         case .magic: return "BALAS MÁGICAS"
         default: return slot.rawValue
         }
+    }
+
+    private func remoteColor(_ hex: String?, fallback: Color) -> Color {
+        guard let hex, hex.hasPrefix("#"),
+              let value = UInt64(hex.dropFirst(), radix: 16) else { return fallback }
+        return Color(.sRGB,
+            red: Double((value >> 16) & 0xff) / 255,
+            green: Double((value >> 8) & 0xff) / 255,
+            blue: Double(value & 0xff) / 255,
+            opacity: 1)
+    }
+
+    private func saveRemoteOptions() {
+        let allowed = Set(remoteConfiguration?.catalog.options
+            .filter { $0.enabled }.map(\.id) ?? [])
+        let selected = remoteOptionSelection.intersection(allowed)
+        DRTRemotePatchSelectionStore.saveIDs(Array(selected), appID: "3105")
+        feedback = selected.isEmpty
+            ? "Se retiraron las opciones remotas guardadas."
+            : "Se guardaron \(selected.count) opciones remotas. ACTIVAR y DESACTIVAR las usarán desde Atajos."
+        success = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
     private func saveSelection() {
