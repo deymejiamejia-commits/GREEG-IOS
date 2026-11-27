@@ -262,8 +262,8 @@ private enum GREEGProtectedPatchDelivery {
             .appendingPathComponent(slot.rawValue.lowercased())
     }
 
-    static func refreshCatalog() throws {
-        guard isEnabled, !DRTPrivatePatchMetadata.recentlyUpdated() else { return }
+    static func refreshCatalog(force: Bool = false) throws {
+        guard isEnabled, force || !DRTPrivatePatchMetadata.recentlyUpdated() else { return }
         // Two levels are checked: the key server authorises the request, and
         // private Storage holds the metadata and original package content.
         let url = try url(for: .head)
@@ -482,6 +482,12 @@ enum DRTBundledPatchService {
     static func ensureRemoteCatalog() throws {
         if GREEGProtectedPatchDelivery.isEnabled {
             try GREEGProtectedPatchDelivery.refreshCatalog()
+        }
+    }
+
+    static func refreshRemoteCatalogNow() throws {
+        if GREEGProtectedPatchDelivery.isEnabled {
+            try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
         }
     }
 
@@ -1107,7 +1113,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard DRTShortcutLicenseGuard.canActivate() else {
             throw DRTSavedPatchShortcutError.notAuthorized
         }
-        try DRTBundledPatchService.ensureRemoteCatalog()
+        try DRTBundledPatchService.refreshRemoteCatalogNow()
         guard let selection = DRTSavedPatchProfile.load(),
               let hologram = selection.hologramSlot,
               let aim = selection.aimSlot else {
