@@ -19,6 +19,7 @@ enum DRTPrivatePatchMetadata {
         let imageURL: String?
         let enabled: Bool?
         let deleted: Bool?
+        let generation: Int?
     }
 
     private struct Catalog: Decodable {
@@ -133,6 +134,7 @@ enum DRTPrivatePatchMetadata {
                           url.scheme?.lowercased() == "https",
                           url.host != nil else { return false }
                 }
+                if let generation = item.generation, generation < 0 { return false }
             }
             return true
         }
@@ -988,6 +990,8 @@ struct DRTSavedPatchProfile: Codable {
 
     let hologramID: String
     let aimID: String
+    let hologramGeneration: Int?
+    let aimGeneration: Int?
     let savedAt: Date
 
     var hologramSlot: DRTBundledPatchSlot? {
@@ -1007,8 +1011,12 @@ struct DRTSavedPatchProfile: Codable {
     ]
 
     private var valid: Bool {
-        guard let h = hologramSlot, let a = aimSlot else { return false }
-        return Self.validHolograms.contains(h) && Self.validAims.contains(a)
+        guard let h = hologramSlot, let a = aimSlot,
+              Self.validHolograms.contains(h), Self.validAims.contains(a) else { return false }
+        let currentHologramGeneration = DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation
+        let currentAimGeneration = DRTPrivatePatchMetadata.entry(for: a.rawValue)?.generation
+        return hologramGeneration == currentHologramGeneration
+            && aimGeneration == currentAimGeneration
     }
 
     private static func profileURL() -> URL? {
@@ -1043,8 +1051,13 @@ struct DRTSavedPatchProfile: Codable {
         guard validHolograms.contains(hologram),
               validAims.contains(aim),
               let url = profileURL() else { return false }
-        let item = Self(hologramID: hologram.rawValue,
-                        aimID: aim.rawValue, savedAt: Date())
+        let item = Self(
+            hologramID: hologram.rawValue,
+            aimID: aim.rawValue,
+            hologramGeneration: DRTPrivatePatchMetadata.entry(for: hologram.rawValue)?.generation,
+            aimGeneration: DRTPrivatePatchMetadata.entry(for: aim.rawValue)?.generation,
+            savedAt: Date()
+        )
         guard let data = try? JSONEncoder().encode(item) else { return false }
         do {
             try FileManager.default.createDirectory(
@@ -1057,6 +1070,8 @@ struct DRTSavedPatchProfile: Codable {
             guard let reloaded = load(),
                   reloaded.hologramID == item.hologramID,
                   reloaded.aimID == item.aimID,
+                  reloaded.hologramGeneration == item.hologramGeneration,
+                  reloaded.aimGeneration == item.aimGeneration,
                   reloaded.savedAt == item.savedAt else { return false }
             UserDefaults.standard.set(data, forKey: storageKey)
             return true
@@ -1092,6 +1107,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard DRTShortcutLicenseGuard.canActivate() else {
             throw DRTSavedPatchShortcutError.notAuthorized
         }
+        try DRTBundledPatchService.ensureRemoteCatalog()
         guard let selection = DRTSavedPatchProfile.load(),
               let hologram = selection.hologramSlot,
               let aim = selection.aimSlot else {
