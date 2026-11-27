@@ -103,7 +103,7 @@ enum DRTPrivatePatchMetadata {
                 "gregg_personalizado", "morado", "celeste", "mia",
                 "scarface", "cartas", "mencho", "tocino"
             ]
-            let allowedSlots = requiredSlots.union(["fps144"])
+            let allowedSlots = requiredSlots.union(["fps144", "aim_custom"])
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: Set(manifest.slots.keys)),
@@ -351,6 +351,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case chest = "CHEST"
     case magic = "MAGIC"
     case drag = "DRAG"
+    case aimCustom = "AIM_CUSTOM"
     case neckAntenna = "NECK_ANTENA"
     case chestAntenna = "BODY_ANTENA"
     case dragAntenna = "DRAG_ANTENA"
@@ -437,7 +438,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
 
     var group: DRTBundledPatchGroup {
         switch self {
-        case .head, .neck, .chest, .magic, .drag, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
+        case .head, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
         case .mia, .scarface, .cartas: return .sky
         }
