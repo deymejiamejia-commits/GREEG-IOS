@@ -10,7 +10,7 @@ import SwiftUI
 //
 // La app mantiene una copia en Keychain únicamente después de recibirla del
 // servidor con una key autorizada. Los bytes NO se incorporan a la IPA.
-private enum DRTPrivatePatchMetadata {
+enum DRTPrivatePatchMetadata {
     struct Entry: Decodable {
         let packageID: UUID
         let sha256: String
@@ -18,12 +18,14 @@ private enum DRTPrivatePatchMetadata {
         let displayName: String?
         let imageURL: String?
         let enabled: Bool?
+        let deleted: Bool?
     }
 
     private struct Catalog: Decodable {
         let version: Int
         let app_id: String
         let slots: [String: Entry]
+        let backgroundImageURL: String?
     }
 
     private final class Cache: @unchecked Sendable {
@@ -56,6 +58,32 @@ private enum DRTPrivatePatchMetadata {
             return current?.slots[name.lowercased()]
         }
 
+        func backgroundImageURL() -> URL? {
+            lock.lock()
+            defer { lock.unlock() }
+            if current == nil {
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecReturnData as String: true
+                ]
+                var item: CFTypeRef?
+                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                   let raw = item as? Data,
+                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
+                   isValid(parsed) {
+                    current = parsed
+                }
+            }
+            guard let value = current?.backgroundImageURL,
+                  let url = URL(string: value),
+                  url.scheme?.lowercased() == "https",
+                  url.host != nil else { return nil }
+            return url
+        }
+
         func fresh(maxAge: TimeInterval) -> Bool {
             lock.lock()
             defer { lock.unlock() }
@@ -80,6 +108,12 @@ private enum DRTPrivatePatchMetadata {
                   requiredSlots.isSubset(of: Set(manifest.slots.keys)),
                   Set(manifest.slots.keys).isSubset(of: allowedSlots) else {
                 return false
+            }
+            if let rawBackground = manifest.backgroundImageURL {
+                guard rawBackground.utf8.count <= 1_500,
+                      let url = URL(string: rawBackground),
+                      url.scheme?.lowercased() == "https",
+                      url.host != nil else { return false }
             }
             for (_, item) in manifest.slots {
                 guard item.sha256.utf8.count == 64,
@@ -134,6 +168,7 @@ private enum DRTPrivatePatchMetadata {
 
     static func entry(for name: String) -> Entry? { shared.get(name) }
     static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 30) }
+    static func backgroundImageURL() -> URL? { shared.backgroundImageURL() }
     static func update(_ raw: Data) throws { try shared.update(raw) }
 
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
@@ -151,7 +186,8 @@ private enum DRTPrivatePatchMetadata {
     }
 
     static func isEnabled(_ slot: DRTBundledPatchSlot) -> Bool {
-        entry(for: slot.rawValue)?.enabled != false
+        let metadata = entry(for: slot.rawValue)
+        return metadata?.enabled != false && metadata?.deleted != true
     }
 }
 
@@ -422,6 +458,7 @@ enum DRTBundledPatchError: LocalizedError {
     case unexpectedContents
     case changedTarget
     case targetMissing
+    case optionUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -433,6 +470,8 @@ enum DRTBundledPatchError: LocalizedError {
             return "El archivo del juego cambió desde la última activación. Se detuvo la operación para proteger el respaldo."
         case .targetMissing:
             return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
+        case .optionUnavailable:
+            return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde Atajos."
         }
     }
 }
@@ -959,7 +998,7 @@ struct DRTSavedPatchProfile: Codable {
     }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [
-        .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo
+        .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo, .morado
     ]
     private static let validAims: Set<DRTBundledPatchSlot> = [
         .head, .neck, .neckAntenna, .chest, .chestAntenna,
@@ -1244,6 +1283,9 @@ private enum DRTCombinedPatchCoordinator {
               slots[1].group == .avatar else {
             throw DRTCombinedSelectionError.incomplete
         }
+        guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
+            throw DRTBundledPatchError.optionUnavailable
+        }
 
         // Comprobar recursos y destinos de los tres grupos ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
@@ -1332,7 +1374,7 @@ struct DRTSelectionWorkflow: View {
     @State private var catalogRevision = 0
 
     private var holograms: [DRTBundledPatchSlot] {
-        [.greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo]
+        [.greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo, .morado]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
