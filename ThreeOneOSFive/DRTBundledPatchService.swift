@@ -1320,30 +1320,59 @@ private enum DRTCombinedPatchCoordinator {
             throw DRTCombinedSelectionError.preflightFailed(issues.joined(separator: "\n"))
         }
         let baseline = slots.map { DRTBundledPatchService.activeSlot(in: $0.group) }
+        let baselineHashes = baseline.map { previous in
+            previous.flatMap { UserDefaults.standard.string(forKey: activeHashKey(for: $0)) }
+        }
         do {
             for slot in slots {
-                if DRTBundledPatchService.activeSlot(in: slot.group) == slot {
-                    continue
+                let currentlyActive = DRTBundledPatchService.activeSlot(in: slot.group)
+                if currentlyActive == slot {
+                    let appliedHash = UserDefaults.standard.string(forKey: activeHashKey(for: slot))
+                    if appliedHash == slot.bundledSHA256 {
+                        continue
+                    }
+                    // A deleted/reused native slot can keep an old local receipt
+                    // with the same packageID. Restore that verified receipt first.
+                    _ = try DRTBundledPatchService.toggle(slot)
+                    UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
+                    guard DRTBundledPatchService.activeSlot(in: slot.group) != slot else {
+                        throw DRTCombinedSelectionError.unexpectedState
+                    }
                 }
+                let previous = DRTBundledPatchService.activeSlot(in: slot.group)
                 let enabled = try DRTBundledPatchService.toggle(
                     slot, preloadedPackage: prepared[slot]
                 )
                 guard enabled,
                       DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot
                 else { throw DRTCombinedSelectionError.unexpectedState }
+                if let previous, previous != slot {
+                    UserDefaults.standard.removeObject(forKey: activeHashKey(for: previous))
+                }
+                UserDefaults.standard.set(slot.bundledSHA256, forKey: activeHashKey(for: slot))
             }
         } catch {
-            // Revertir en orden inverso a la última combinación conocida.
-            // No se borra ninguna copia de respaldo ni se falsifica un éxito.
+            // Roll back only to a package version whose hash was recorded locally.
+            // If a slot was replaced remotely, restore its verified original instead
+            // of pretending the previous package version is still available.
             var failedRestorations: [String] = []
             for (index, selected) in slots.enumerated().reversed() {
                 let current = DRTBundledPatchService.activeSlot(in: selected.group)
-                guard current != baseline[index] else { continue }
+                let currentHash = current.flatMap {
+                    UserDefaults.standard.string(forKey: activeHashKey(for: $0))
+                }
+                let previous = baseline[index]
+                let previousHash = baselineHashes[index]
+                if current == previous && currentHash == previousHash {
+                    continue
+                }
                 do {
-                    if let previous = baseline[index] {
+                    if let previous, previousHash == previous.bundledSHA256 {
                         _ = try DRTBundledPatchService.toggle(previous)
+                        UserDefaults.standard.set(previousHash, forKey: activeHashKey(for: previous))
                     } else if let current {
                         _ = try DRTBundledPatchService.toggle(current)
+                        UserDefaults.standard.removeObject(forKey: activeHashKey(for: current))
                     }
                 } catch {
                     failedRestorations.append(selected.group == .avatar
@@ -1356,6 +1385,10 @@ private enum DRTCombinedPatchCoordinator {
             }
             throw error
         }
+    }
+
+    private static func activeHashKey(for slot: DRTBundledPatchSlot) -> String {
+        "vmstore.active-package-sha256.\(slot.rawValue.lowercased())"
     }
 }
 
