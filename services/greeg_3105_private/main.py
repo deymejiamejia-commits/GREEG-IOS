@@ -35,14 +35,14 @@ SUPPORTED_SLOTS = frozenset({
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Keep this allowlist in sync with vmstore-private-bridge's catalog upload
 # validator. Both legacy route aliases and canonical Storage slots are present
-# in the signed catalog; fps144 is an optional compatibility entry.
+# in the signed catalog; fps144 and aim_custom are optional compatibility entries.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag", "magic", "neck_antena",
     "body_antena", "drag_antena", "pablo", "morty", "bicho_verde",
     "neblusa", "cuadros", "gregg_personalizado", "morado", "celeste",
     "mia", "scarface", "cartas", "mencho", "tocino",
 })
-CATALOG_OPTIONAL_SLOTS = frozenset({"fps144"})
+CATALOG_OPTIONAL_SLOTS = frozenset({"fps144", "aim_custom"})
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
