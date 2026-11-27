@@ -1363,7 +1363,7 @@ private enum DRTCombinedPatchCoordinator {
                     continue
                 }
                 do {
-                    if let previous, previousHash == previous.bundledSHA256 {
+                    if let previous, previous != current, previousHash == previous.bundledSHA256 {
                         _ = try DRTBundledPatchService.toggle(previous)
                         UserDefaults.standard.set(previousHash, forKey: activeHashKey(for: previous))
                     } else if let current {
