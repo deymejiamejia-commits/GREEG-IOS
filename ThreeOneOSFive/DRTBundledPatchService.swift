@@ -1328,8 +1328,8 @@ private enum DRTCombinedPatchCoordinator {
             for slot in slots {
                 let previous = DRTBundledPatchService.activeSlot(in: slot.group)
                 let appliedHash = UserDefaults.standard.string(forKey: activeHashKey(for: slot))
-                let forceReapply = previous == slot && appliedHash != slot.bundledSHA256
-                if previous == slot && !forceReapply {
+                let forceReapply = previous == Optional(slot) && appliedHash != Optional(slot.bundledSHA256)
+                if previous == Optional(slot) && !forceReapply {
                     continue
                 }
                 // A reused native slot can have an old receipt with the same
@@ -1363,7 +1363,7 @@ private enum DRTCombinedPatchCoordinator {
                     continue
                 }
                 do {
-                    if let previous, previous != current, previousHash == previous.bundledSHA256 {
+                    if let previous, previous != current, previousHash == Optional(previous.bundledSHA256) {
                         _ = try DRTBundledPatchService.toggle(previous)
                         UserDefaults.standard.set(previousHash, forKey: activeHashKey(for: previous))
                     } else if let current {
