@@ -1326,23 +1326,18 @@ private enum DRTCombinedPatchCoordinator {
         }
         do {
             for slot in slots {
-                let currentlyActive = DRTBundledPatchService.activeSlot(in: slot.group)
-                if currentlyActive == slot {
-                    let appliedHash = UserDefaults.standard.string(forKey: activeHashKey(for: slot))
-                    if appliedHash == slot.bundledSHA256 {
-                        continue
-                    }
-                    // A deleted/reused native slot can keep an old local receipt
-                    // with the same packageID. Restore that verified receipt first.
-                    _ = try DRTBundledPatchService.toggle(slot)
-                    UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
-                    guard DRTBundledPatchService.activeSlot(in: slot.group) != slot else {
-                        throw DRTCombinedSelectionError.unexpectedState
-                    }
-                }
                 let previous = DRTBundledPatchService.activeSlot(in: slot.group)
+                let appliedHash = UserDefaults.standard.string(forKey: activeHashKey(for: slot))
+                let forceReapply = previous == slot && appliedHash != slot.bundledSHA256
+                if previous == slot && !forceReapply {
+                    continue
+                }
+                // A reused native slot can have an old receipt with the same
+                // packageID. Force a verified restore followed by the new package.
                 let enabled = try DRTBundledPatchService.toggle(
-                    slot, preloadedPackage: prepared[slot]
+                    slot,
+                    preloadedPackage: prepared[slot],
+                    forceReapply: forceReapply
                 )
                 guard enabled,
                       DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot
