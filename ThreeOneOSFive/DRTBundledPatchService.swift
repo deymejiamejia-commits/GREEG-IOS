@@ -303,15 +303,12 @@ private enum GREEGProtectedPatchDelivery {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         let session: URLSession
-        #if true
         guard let expectedHost = endpoint.host, !expectedHost.isEmpty else {
             throw DeliveryError.invalidConfiguration
         }
         let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: expectedHost)
         session = URLSession(configuration: configuration, delegate: pinningDelegate, delegateQueue: nil)
-        #else
         session = URLSession(configuration: configuration)
-        #endif
         let box = DownloadResult()
         let semaphore = DispatchSemaphore(value: 0)
         let task = session.dataTask(with: request) { data, response, error in
