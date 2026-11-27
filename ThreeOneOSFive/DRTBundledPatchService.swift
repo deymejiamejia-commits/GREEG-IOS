@@ -1659,7 +1659,7 @@ struct DRTSelectionWorkflow: View {
         switch slot {
         case .morado: return "HOLOGRAMA MORADO"
         case .celeste: return "HOLOGRAMA CELESTE" // Solo diagnóstico de versiones anteriores.
-        case .greggPersonalizado: return "GREGG PERZONALIZADO"
+        case .greggPersonalizado: return "GREGG PERSONALIZADO"
         case .cuadros: return "HOLOGRAMA CUADROS"
         case .neblusa: return "HOLOGRAMA NEBLUSA"
         case .tocino: return "HOLOGRAMA MORTY"
