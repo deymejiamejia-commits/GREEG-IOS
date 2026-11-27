@@ -15,6 +15,9 @@ private enum DRTPrivatePatchMetadata {
         let packageID: UUID
         let sha256: String
         let legacyID: UUID?
+        let displayName: String?
+        let imageURL: String?
+        let enabled: Bool?
     }
 
     private struct Catalog: Decodable {
@@ -83,6 +86,19 @@ private enum DRTPrivatePatchMetadata {
                       item.sha256.utf8.allSatisfy({
                         ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102)
                       }) else { return false }
+                if let name = item.displayName {
+                    guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                          name.utf8.count <= 48,
+                          name.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
+                        return false
+                    }
+                }
+                if let rawURL = item.imageURL {
+                    guard rawURL.utf8.count <= 1_500,
+                          let url = URL(string: rawURL),
+                          url.scheme?.lowercased() == "https",
+                          url.host != nil else { return false }
+                }
             }
             return true
         }
@@ -119,6 +135,24 @@ private enum DRTPrivatePatchMetadata {
     static func entry(for name: String) -> Entry? { shared.get(name) }
     static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 30) }
     static func update(_ raw: Data) throws { try shared.update(raw) }
+
+    static func displayName(for slot: DRTBundledPatchSlot) -> String? {
+        guard let value = entry(for: slot.rawValue)?.displayName?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        return value
+    }
+
+    static func imageURL(for slot: DRTBundledPatchSlot) -> URL? {
+        guard let value = entry(for: slot.rawValue)?.imageURL,
+              let url = URL(string: value), url.scheme?.lowercased() == "https", url.host != nil else {
+            return nil
+        }
+        return url
+    }
+
+    static func isEnabled(_ slot: DRTBundledPatchSlot) -> Bool {
+        entry(for: slot.rawValue)?.enabled != false
+    }
 }
 
 // MARK: - 3105: distribución privada de paquetes (optativa)
@@ -1276,13 +1310,16 @@ struct DRTSelectionWorkflow: View {
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
+    @State private var catalogRevision = 0
 
-    private let holograms: [DRTBundledPatchSlot] = [
-        .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo
-    ]
-    private let aims: [DRTBundledPatchSlot] = [
-        .head, .neck, .chest, .drag, .magic
-    ]
+    private var holograms: [DRTBundledPatchSlot] {
+        [.greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo]
+            .filter { DRTPrivatePatchMetadata.isEnabled($0) }
+    }
+    private var aims: [DRTBundledPatchSlot] {
+        [.head, .neck, .chest, .drag, .magic]
+            .filter { DRTPrivatePatchMetadata.isEnabled($0) }
+    }
 
     private var antennaAllowed: Bool {
         guard let aim else { return false }
@@ -1430,6 +1467,13 @@ struct DRTSelectionWorkflow: View {
             }
             success = true
         }
+        .task {
+            await Task.detached(priority: .utility) {
+                try? GREEGProtectedPatchDelivery.refreshCatalog()
+            }.value
+            catalogRevision &+= 1
+        }
+        .animation(.none, value: catalogRevision)
     }
 
     private func section(_ title: String, subtitle: String, icon: String,
@@ -1437,7 +1481,7 @@ struct DRTSelectionWorkflow: View {
                          onSelect: @escaping (DRTBundledPatchSlot) -> Void) -> some View {
         section(title, subtitle: subtitle, icon: icon) {
             ForEach(slots, id: \.rawValue) { slot in
-                optionButton(titleFor(slot), icon: symbol(for: slot), selected: selected == slot,
+                optionButton(titleFor(slot), icon: symbol(for: slot), imageURL: DRTPrivatePatchMetadata.imageURL(for: slot), selected: selected == slot,
                              unselectedText: slot.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE",
                              identifier: "drt.option." + slot.rawValue) {
                     onSelect(slot)
@@ -1482,14 +1526,14 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    private func optionButton(_ title: String, icon: String, selected: Bool,
+    private func optionButton(_ title: String, icon: String, imageURL: URL? = nil, selected: Bool,
                               unselectedText: String, identifier: String,
                               action: @escaping () -> Void) -> some View {
         Button {
             action()
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
-            optionCard(title, icon: icon, selected: selected, unselectedText: unselectedText)
+            optionCard(title, icon: icon, imageURL: imageURL, selected: selected, unselectedText: unselectedText)
         }
         .buttonStyle(.plain)
         .disabled(busy)
@@ -1499,14 +1543,26 @@ struct DRTSelectionWorkflow: View {
 
     // Tarjetas negro/violeta de alto contraste con borde oro facetado.
     // Se conservan nombres, selecciones y acciones originales.
-    private func optionCard(_ title: String, icon: String, selected: Bool,
+    private func optionCard(_ title: String, icon: String, imageURL: URL? = nil, selected: Bool,
                             unselectedText: String) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: .black))
-                    .foregroundStyle(DRTPatchUX.goldGradient)
-                    .shadow(color: DRTPatchUX.gold.opacity(0.50), radius: 6)
+                if let imageURL {
+                    AsyncImage(url: imageURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Image(systemName: icon)
+                            .font(.system(size: 22, weight: .black))
+                            .foregroundStyle(DRTPatchUX.goldGradient)
+                    }
+                    .frame(width: 30, height: 30)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                } else {
+                    Image(systemName: icon)
+                        .font(.system(size: 22, weight: .black))
+                        .foregroundStyle(DRTPatchUX.goldGradient)
+                        .shadow(color: DRTPatchUX.gold.opacity(0.50), radius: 6)
+                }
                 Spacer()
                 Image(systemName: selected ? "checkmark.square.fill" : "square")
                     .font(.system(size: 20, weight: .semibold))
@@ -1588,6 +1644,9 @@ struct DRTSelectionWorkflow: View {
     }
 
     private func titleFor(_ slot: DRTBundledPatchSlot) -> String {
+        if let remoteName = DRTPrivatePatchMetadata.displayName(for: slot) {
+            return remoteName
+        }
         switch slot {
         case .morado: return "HOLOGRAMA MORADO"
         case .celeste: return "HOLOGRAMA CELESTE" // Solo diagnóstico de versiones anteriores.
