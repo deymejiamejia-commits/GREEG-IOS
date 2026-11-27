@@ -23,7 +23,7 @@ class ProtectedShortcutPathTests(unittest.TestCase):
         self.assertIn("let alreadyActive = activeSlot(in: slot.group) == slot", PATCH)
         self.assertIn("!alreadyActive", PATCH)
         self.assertIn("DevicePatchService.restore(receipt: receipt)", PATCH)
-        self.assertIn("if previouslyActive == slot { return false }", PATCH)
+        self.assertIn("if previouslyActive == slot && !forceReapply { return false }", PATCH)
 
     def test_grant_is_retained_while_accessing_target(self):
         self.assertIn("accessGrants.append(grant)", DEVICE)
