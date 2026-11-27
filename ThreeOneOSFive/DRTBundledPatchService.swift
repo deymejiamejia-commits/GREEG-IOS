@@ -1430,7 +1430,7 @@ struct DRTSelectionWorkflow: View {
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
-        [.head, .neck, .chest, .drag, .magic]
+        [.head, .neck, .chest, .drag, .magic, .aimCustom]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
 
