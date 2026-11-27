@@ -57,7 +57,7 @@ SECRET_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker 
 # other app targets (including 3106) if they leak into the 3105 binary.
 CLIENT_MARKER_PATTERNS = (
     tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in DESCRIPTIVE_CLIENT_MARKERS)
-    + (re.compile(rb"com\\.vmstore\\.private-patch-metadata\\.(?!3105(?:\\D|$))[A-Za-z0-9._-]+", re.IGNORECASE),)
+    + (re.compile(rb"com\.vmstore\.private-patch-metadata\.(?!3105(?:\D|$))[A-Za-z0-9._-]+", re.IGNORECASE),)
 )
 _PATH_MARKERS = (
     b"Documents/contentcache/Compulsory/ios/",
