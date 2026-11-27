@@ -1321,20 +1321,26 @@ struct DRTSelectionWorkflow: View {
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
 
-    private var antennaAllowed: Bool {
-        guard let aim else { return false }
-        return aim == .neck || aim == .chest || aim == .drag
-    }
-
-    private var chosenAim: DRTBundledPatchSlot? {
+    private var antennaSlot: DRTBundledPatchSlot? {
         guard let aim else { return nil }
-        guard withAntenna else { return aim }
         switch aim {
         case .neck: return .neckAntenna
         case .chest: return .chestAntenna
         case .drag: return .dragAntenna
         default: return nil
         }
+    }
+
+    private var antennaAllowed: Bool {
+        guard let antennaSlot else { return false }
+        return DRTPrivatePatchMetadata.isEnabled(antennaSlot)
+    }
+
+    private var chosenAim: DRTBundledPatchSlot? {
+        guard let aim else { return nil }
+        guard withAntenna else { return aim }
+        guard let antennaSlot, DRTPrivatePatchMetadata.isEnabled(antennaSlot) else { return nil }
+        return antennaSlot
     }
 
     private var ready: Bool {
@@ -1471,6 +1477,9 @@ struct DRTSelectionWorkflow: View {
             await Task.detached(priority: .utility) {
                 try? GREEGProtectedPatchDelivery.refreshCatalog()
             }.value
+            if withAntenna && !antennaAllowed {
+                withAntenna = false
+            }
             catalogRevision &+= 1
         }
         .animation(.none, value: catalogRevision)
