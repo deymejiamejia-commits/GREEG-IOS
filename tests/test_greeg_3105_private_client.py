@@ -33,7 +33,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('"morty"', SOURCE)
         self.assertIn('"mencho"', SOURCE)
         self.assertIn('"tocino"', SOURCE)
-        self.assertIn('requiredSlots.union(["fps144", "aim_custom"])', SOURCE)
+        self.assertIn('let allowedSlots = requiredSlots.union(["fps144", "aim_custom"])', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
 
