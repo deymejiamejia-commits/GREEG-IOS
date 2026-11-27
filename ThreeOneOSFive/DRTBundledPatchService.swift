@@ -1473,13 +1473,23 @@ struct DRTSelectionWorkflow: View {
             success = true
         }
         .task {
-            await Task.detached(priority: .utility) {
-                try? GREEGProtectedPatchDelivery.refreshCatalog()
-            }.value
-            if withAntenna && !antennaAllowed {
-                withAntenna = false
+            // Mantener el catálogo visual sincronizado mientras la pantalla está abierta.
+            // El servidor solo devuelve metadatos autorizados; no modifica el motor de Activar/Desactivar.
+            while !Task.isCancelled {
+                await Task.detached(priority: .utility) {
+                    try? GREEGProtectedPatchDelivery.refreshCatalog()
+                }.value
+                if Task.isCancelled { break }
+                if withAntenna && !antennaAllowed {
+                    withAntenna = false
+                }
+                catalogRevision &+= 1
+                do {
+                    try await Task.sleep(nanoseconds: 35_000_000_000)
+                } catch {
+                    break
+                }
             }
-            catalogRevision &+= 1
         }
         .animation(.none, value: catalogRevision)
     }
