@@ -73,6 +73,12 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         )
         self.assertTrue(scan(self.app))
 
+    def test_allows_own_keychain_namespace(self):
+        (self.app / "payload").write_bytes(
+            b"com.vmstore.private-patch-metadata.3105"
+        )
+        self.assertEqual(scan(self.app), [])
+
     def test_rejects_descriptive_internal_identifiers(self):
         for value in (
             b"PatchProjectStore",
