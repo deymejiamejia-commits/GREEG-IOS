@@ -33,14 +33,14 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('"morty"', SOURCE)
         self.assertIn('"mencho"', SOURCE)
         self.assertIn('"tocino"', SOURCE)
-        self.assertIn('requiredSlots.union(["fps144"])', SOURCE)
+        self.assertIn('requiredSlots.union(["fps144", "aim_custom"])', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
 
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
         self.assertIn("try DRTBundledPatchService.ensureRemoteCatalog()", SOURCE)
-        self.assertIn("static func refreshCatalog() throws", SOURCE)
+        self.assertIn("static func refreshCatalog(force: Bool = false) throws", SOURCE)
         self.assertIn('appendingPathComponent("catalog")', SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.update(raw)", SOURCE)
         self.assertIn("static var openAppWhenRun: Bool = false", SOURCE)
