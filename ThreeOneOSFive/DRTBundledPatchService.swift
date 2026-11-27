@@ -1829,7 +1829,10 @@ struct DRTSelectionWorkflow: View {
                 remoteConfiguration = loaded
                 remoteConfigError = nil
                 remoteOptionSelection.formIntersection(
-                    Set(loaded.catalog.options.filter { $0.enabled }.map(\\.id))
+                    Set(loaded.catalog.options.filter { $0.enabled }.map(\.id))
+                )
+                DRTRemotePatchSelectionStore.saveIDs(
+                    Array(remoteOptionSelection), appID: "3105"
                 )
             } catch {
                 remoteConfigError = error.localizedDescription
