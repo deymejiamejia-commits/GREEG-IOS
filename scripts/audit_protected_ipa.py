@@ -53,7 +53,12 @@ SERVER_SECRET_MARKERS = (
     b"-----BEGIN OPENSSH PRIVATE KEY-----",
 )
 SECRET_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in SERVER_SECRET_MARKERS)
-CLIENT_MARKER_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in DESCRIPTIVE_CLIENT_MARKERS)
+# Keep this app's required Keychain namespace, but reject namespaces owned by
+# other app targets (including 3106) if they leak into the 3105 binary.
+CLIENT_MARKER_PATTERNS = (
+    tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in DESCRIPTIVE_CLIENT_MARKERS)
+    + (re.compile(rb"com\\.vmstore\\.private-patch-metadata\\.(?!3105(?:\\D|$))[A-Za-z0-9._-]+", re.IGNORECASE),)
+)
 _PATH_MARKERS = (
     b"Documents/contentcache/Compulsory/ios/",
     b"Documents/contentcache/Optional/ios/",
