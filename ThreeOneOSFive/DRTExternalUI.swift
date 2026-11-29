@@ -1439,7 +1439,7 @@ private struct DRTExternalPanel: View {
         .alert("X TERMINIO", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \\(AppInfo.osVersion).")
+            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
