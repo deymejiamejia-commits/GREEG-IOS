@@ -1345,7 +1345,20 @@ private struct DRTExternalPanel: View {
             return
         }
         selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
-        guard let url = Bundle.main.url(forResource: "DRTLucioStarfield", withExtension: "mp4") else {
+        guard let data = NSDataAsset(name: "DRTBackdropEstrellas")?.data else {
+            backdropPlayer = nil
+            backdropLooper = nil
+            return
+        }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DRTBackdropEstrellas-3105.mp4")
+        do {
+            if !FileManager.default.fileExists(atPath: url.path) {
+                try data.write(to: url, options: .atomic)
+            }
+        } catch {
+            backdropPlayer = nil
+            backdropLooper = nil
             return
         }
         let player = AVQueuePlayer()
