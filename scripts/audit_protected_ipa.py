@@ -131,8 +131,8 @@ def audit(app: Path) -> None:
     if violations:
         for problem in violations:
             print(f"SECURITY AUDIT FAILED: {problem}")
-        raise ValueError("Protected IPA contains target-path evidence; refusing to package.")
-    print("Protected IPA audit passed: no full target paths or loose .3105 files found.")
+        raise ValueError("Protected IPA contains forbidden local metadata; refusing to package.")
+    print("Protected IPA audit passed: no game paths, outfit catalog or loose .3105 files found.")
 
 
 def main() -> None:
