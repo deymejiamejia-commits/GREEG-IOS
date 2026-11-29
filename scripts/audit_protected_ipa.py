@@ -15,7 +15,7 @@ from pathlib import Path
 # package files. Bare "shaders" and generic source-code diagnostics are not
 # secrets and are deliberately not treated as a leak.
 RAW_PATTERNS = (
-    re.compile(rb"Documents/contentcache/(?:Compulsory|Optional)/ios/", re.IGNORECASE),
+    re.compile(rb"Documents/contentcache/", re.IGNORECASE),
     re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}", re.IGNORECASE),
 )
 # Server credentials and private signing material must NEVER be compiled into
@@ -48,8 +48,7 @@ SERVER_SECRET_MARKERS = (
 SECRET_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in SERVER_SECRET_MARKERS)
 CLIENT_MARKER_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in DESCRIPTIVE_CLIENT_MARKERS)
 _PATH_MARKERS = (
-    b"Documents/contentcache/Compulsory/ios/",
-    b"Documents/contentcache/Optional/ios/",
+    b"Documents/contentcache/",
 )
 UTF16_PATTERNS = tuple(
     re.compile(encoded, re.IGNORECASE)
