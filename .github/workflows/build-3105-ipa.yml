@@ -89,6 +89,13 @@ jobs:
           APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
           test -d "$APP_PATH"
           test -s "$APP_PATH/Info.plist"
+          # AlokModel contains a local clothing catalog and CDN option URLs.
+          # Keep the source copy private; do not ship it inside the IPA.
+          rm -rf "$APP_PATH/AlokModel"
+          if find "$APP_PATH" -name "catalogo_ropa.json" -o -path "*/AlokModel/*" | grep -q .; then
+            echo "FAIL: local outfit catalog/resources remain in the IPA." >&2
+            exit 1
+          fi
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
           BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
           test "$DISPLAY_NAME" = "X TERMINIO"
