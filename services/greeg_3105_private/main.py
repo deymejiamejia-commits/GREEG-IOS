@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.bridge import download_private, fetch_public_ui, signed_request, fetch_remote_config
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
-from fastapi.responses import Response, JSONResponse
+from fastapi.responses import Response, JSONResponse, HTMLResponse
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -271,6 +271,21 @@ def private_catalog() -> tuple[Path, dict]:
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/nexus-ui", response_class=HTMLResponse)
+async def get_nexus_remote_interface() -> HTMLResponse:
+    """Serve the remotely hosted NEXUS interface; no private catalog data is embedded."""
+    try:
+        page = Path(__file__).with_name("nexus_ui.html").read_text(encoding="utf-8")
+    except OSError:
+        raise HTTPException(503, "Remote interface unavailable.")
+    return HTMLResponse(page, headers={
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+    })
 
 
 def _validate_private_metadata(raw: bytes) -> bytes:
