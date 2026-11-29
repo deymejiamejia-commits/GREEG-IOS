@@ -44,6 +44,7 @@ nav button.active{background:#24163c;border-color:var(--violet);box-shadow:0 0 1
 .login-note{margin-top:16px;color:var(--muted);font-size:11px;line-height:1.5}
 .status{margin-top:12px;padding:10px;border-radius:12px;background:#0c0b13;color:var(--muted);font-size:11px;min-height:34px}
 @media(min-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.model .silhouette,.model small{opacity:0}
 </style>
 </head>
 <body>
@@ -93,7 +94,7 @@ const APP_ID="3105";
 const mode=new URLSearchParams(window.location.search).get('mode')||'app';
 function submitLogin(){const field=document.getElementById('loginKey');const value=(field?.value||'').trim();const note=document.getElementById('loginNote');if(!value){if(note)note.textContent='Introduce tu KEY para continuar.';return;}send('login',{name:value});if(note)note.textContent='Enviando KEY para validación…';}
 function toggleMenu(){document.getElementById('menu').classList.toggle('open')}
-function openSection(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));document.getElementById('menu').classList.remove('open');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.id==='nav-'+id))}
+function openSection(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));document.getElementById('menu').classList.remove('open');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.id==='nav-'+id));send('section',{name:id})}
 function send(action,data){const msg={app_id:APP_ID,action,...data};const s=document.getElementById('status');try{if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.nexus){window.webkit.messageHandlers.nexus.postMessage(msg);if(s)s.textContent='Solicitud enviada a la aplicación.'}else{if(s)s.textContent='Abre esta interfaz desde la aplicación NEXUS HACKS.'}}catch(e){if(s)s.textContent='No se pudo enviar la solicitud.'}}
 if(mode==='login'){openSection('login');const nav=document.querySelector('nav');if(nav)nav.style.display='none';const menu=document.querySelector('.icon');if(menu)menu.style.display='none';document.getElementById('loginKey')?.addEventListener('keydown',e=>{if(e.key==='Enter')submitLogin()});}
 window.nexusNative={setStatus(value){const s=document.getElementById('status');if(s)s.textContent=String(value)},setStats(value){const s=document.getElementById('statsState');if(s)s.textContent=String(value)},setSelected(name,active){document.querySelectorAll('button').forEach(b=>{if(b.textContent.trim()===name)b.dataset.active=active?'1':'0'})}};
