@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05050a">
+<title>NEXUS HACKS 3105</title>
+<style>
+:root{color-scheme:dark;--bg:#05050a;--panel:#101018;--line:#29243b;--violet:#8b5cf6;--blue:#2563eb;--green:#22c55e;--muted:#a1a1aa}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(82px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 0%,#21113d 0,transparent 42%),var(--bg)}
+header{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #ffffff12}
+.brand{font-weight:900;letter-spacing:2px;font-size:19px}.brand span{color:#a78bfa}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.icon{width:42px;height:42px;border:1px solid var(--line);border-radius:14px;background:#0c0b13;font-size:20px}
+main{max-width:560px;margin:auto;padding:16px 14px}
+.screen{display:none}.screen.active{display:block}
+.hero{border:1px solid #6d28d955;border-radius:24px;background:linear-gradient(145deg,#171022,#08080e 68%);padding:18px;box-shadow:0 0 28px #7c3aed22}
+.kicker{font-size:10px;letter-spacing:2px;color:#c4b5fd;font-weight:800}
+h1{font-size:25px;margin:8px 0 4px;letter-spacing:.5px}p{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
+.model{height:250px;margin:14px 0 12px;border:1px solid #6d28d966;border-radius:18px;background:radial-gradient(ellipse at 50% 45%,#43306b55,transparent 55%),#08080d;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.model:before{content:"";position:absolute;width:155px;height:155px;border:1px solid #a78bfa55;border-radius:50%;box-shadow:0 0 35px #7c3aed55}
+.model .silhouette{font-size:104px;filter:drop-shadow(0 0 16px #8b5cf6);z-index:1}
+.model small{position:absolute;bottom:12px;color:#a78bfa;font-size:10px;letter-spacing:2px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.control,.tile{background:linear-gradient(145deg,#15131e,#0b0b11);border:1px solid var(--line);border-radius:16px;padding:15px;text-align:left;min-height:65px}
+.control strong,.tile strong{display:block;font-size:12px;letter-spacing:1px}.control small,.tile small{display:block;color:var(--muted);font-size:10px;margin-top:5px}
+.control:active,.tile:active{border-color:var(--violet);background:#1b1430}
+.section-title{display:flex;align-items:end;justify-content:space-between;margin:6px 2px 14px}.section-title h1{font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.tile{min-height:132px;display:flex;flex-direction:column;justify-content:space-between}
+.art{height:70px;border-radius:11px;background:radial-gradient(circle at 50% 35%,#8b5cf655,transparent 60%),#08080e;display:grid;place-items:center;font-size:34px}
+.action{margin-top:10px;width:100%;height:38px;border-radius:11px;background:#251544;border:1px solid #8b5cf6;color:#ddd6fe;font-weight:800;font-size:10px;letter-spacing:1px}
+nav{position:fixed;bottom:0;left:0;right:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#07070cee;border-top:1px solid #ffffff17;display:flex;justify-content:center;gap:12px;backdrop-filter:blur(16px)}
+nav button{width:min(44%,220px);height:48px;border-radius:14px;background:#111019;border:1px solid var(--line);font-size:11px;font-weight:900;letter-spacing:1.2px}
+nav button.active{background:#24163c;border-color:var(--violet);box-shadow:0 0 18px #7c3aed33}
+.menu{display:none;position:fixed;right:14px;top:62px;width:210px;padding:8px;border:1px solid var(--line);border-radius:16px;background:#111019;box-shadow:0 12px 35px #000b;z-index:5}
+.menu.open{display:block}.menu button{display:block;width:100%;padding:13px;text-align:left;border-radius:10px;background:transparent;font-size:12px;font-weight:800}.menu button:active{background:#24163c}
+.status{margin-top:12px;padding:10px;border-radius:12px;background:#0c0b13;color:var(--muted);font-size:11px;min-height:34px}
+@media(min-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div class="brand">NEXUS <span>HACKS</span></div><button class="icon" aria-label="Menú" onclick="toggleMenu()">⋮</button></header>
+<div class="menu" id="menu">
+<button onclick="openSection('stats')">ESTADÍSTICAS</button>
+<button onclick="openSection('sky')">CIELO MOD</button>
+<button onclick="openSection('textures')">TEXTURAS</button>
+</div>
+<main>
+<section id="home" class="screen active">
+<div class="hero">
+<div class="kicker">PANEL REMOTO · 3105</div><h1>INICIO</h1><p>Centro de control NEXUS HACKS</p>
+<div class="model"><div class="silhouette">◈</div><small>PERSONAJE 3D · VISTA REMOTA</small></div>
+<div class="controls">
+<button class="control" onclick="send('toggle',{name:'HEAD'})"><strong>HEAD</strong><small>Zona de cabeza</small></button>
+<button class="control" onclick="send('toggle',{name:'NECK'})"><strong>NECK</strong><small>Zona del cuello</small></button>
+<button class="control" onclick="send('toggle',{name:'CHEST'})"><strong>CHEST</strong><small>Zona del pecho</small></button>
+<button class="control" onclick="send('toggle',{name:'DRAG'})"><strong>DRAG</strong><small>Control de arrastre</small></button>
+</div><div class="status" id="status">Conectando con la aplicación…</div>
+</div>
+</section>
+<section id="holograms" class="screen">
+<div class="section-title"><div><div class="kicker">CATÁLOGO INDEPENDIENTE</div><h1>HOLOGRAMAS</h1><p>Selecciona un holograma o personaje.</p></div></div>
+<div class="grid">
+<article class="tile"><div class="art">◈</div><div><strong>GREGG PERSONALIZADO</strong><button class="action" onclick="send('hologram',{name:'GREGG PERSONALIZADO'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">▦</div><div><strong>HOLOGRAMA CUADROS</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA CUADROS'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">✧</div><div><strong>HOLOGRAMA NEBLUSA</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA NEBLUSA'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">☄</div><div><strong>HOLOGRAMA MORTY</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA MORTY'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">⚡</div><div><strong>HOLOGRAMA BICHO RARO</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA BICHO RARO'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">♛</div><div><strong>HOLOGRAMA PABLO ESCOBAR</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA PABLO ESCOBAR'})">SELECCIONAR</button></div></article>
+</div>
+</section>
+<section id="stats" class="screen"><div class="kicker">NEXUS HACKS</div><h1>ESTADÍSTICAS</h1><p>Datos de estado suministrados por la aplicación.</p><div class="status" id="statsState">Esperando datos del dispositivo…</div></section>
+<section id="sky" class="screen"><div class="kicker">PERSONALIZACIÓN</div><h1>CIELO MOD</h1><p>Selecciona un fondo publicado por el servidor.</p><div class="grid"><button class="tile" onclick="send('sky',{name:'ESTRELLAS'})"><div class="art">✦</div><strong>ESTRELLAS</strong></button><button class="tile" onclick="send('sky',{name:'GALAXIA'})"><div class="art">✦</div><strong>GALAXIA</strong></button><button class="tile" onclick="send('sky',{name:'NEBULOSA'})"><div class="art">✦</div><strong>NEBULOSA</strong></button></div></section>
+<section id="textures" class="screen"><div class="kicker">PERSONALIZACIÓN</div><h1>TEXTURAS</h1><p>Catálogo de texturas administrado desde el servidor.</p><div class="status">El catálogo se sincronizará con los recursos publicados.</div></section>
+</main>
+<nav><button id="nav-home" class="active" onclick="openSection('home')">INICIO</button><button id="nav-holograms" onclick="openSection('holograms')">HOLOGRAMAS</button></nav>
+<script>
+const APP_ID="3105";
+function toggleMenu(){document.getElementById('menu').classList.toggle('open')}
+function openSection(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));document.getElementById('menu').classList.remove('open');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.id==='nav-'+id))}
+function send(action,data){const msg={app_id:APP_ID,action,...data};const s=document.getElementById('status');try{if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.nexus){window.webkit.messageHandlers.nexus.postMessage(msg);if(s)s.textContent='Solicitud enviada a la aplicación.'}else{if(s)s.textContent='Abre esta interfaz desde la aplicación NEXUS HACKS.'}}catch(e){if(s)s.textContent='No se pudo enviar la solicitud.'}}
+window.nexusNative={setStatus(value){const s=document.getElementById('status');if(s)s.textContent=String(value)},setStats(value){const s=document.getElementById('statsState');if(s)s.textContent=String(value)},setSelected(name,active){document.querySelectorAll('button').forEach(b=>{if(b.textContent.trim()===name)b.dataset.active=active?'1':'0'})}};
+</script>
+</body></html>
