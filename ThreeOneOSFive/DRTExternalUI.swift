@@ -1053,7 +1053,7 @@ private struct DRTExternalLogin: View {
     var body: some View {
         NexusRemoteWebView(
             appID: "3105",
-            url: URL(string: DRTObfuscatedEndpoints.patchAPIURL + "/nexus-ui?mode=login")!
+            url: NexusRemoteUIEndpoint.url(mode: "login")
         ) { action, submittedKey in
             guard action == "login" else { return }
             key = submittedKey
@@ -1379,7 +1379,7 @@ private struct DRTExternalPanel: View {
             }
             NexusRemoteWebView(
             appID: "3105",
-            url: URL(string: DRTObfuscatedEndpoints.patchAPIURL + "/nexus-ui")!
+            url: NexusRemoteUIEndpoint.url()
         ) { action, name in
             switch action {
             case "section":
@@ -2953,5 +2953,19 @@ private struct NexusRemoteWebView: UIViewRepresentable {
             }
             decisionHandler(.allow)
         }
+    }
+}
+
+
+private enum NexusRemoteUIEndpoint {
+    static func url(mode: String? = nil) -> URL {
+        let protected = DRTObfuscatedEndpoints.patchAPIURL
+        let debugKey = ["GREEG_3105_", "PATCH_API_URL"].joined()
+        let configured = protected.isEmpty
+            ? (Bundle.main.object(forInfoDictionaryKey: debugKey) as? String ?? "")
+            : protected
+        let base = configured.hasSuffix("/") ? String(configured.dropLast()) : configured
+        let suffix = mode == "login" ? "/nexus-ui?mode=login" : "/nexus-ui"
+        return URL(string: base + suffix) ?? URL(fileURLWithPath: "/")
     }
 }
