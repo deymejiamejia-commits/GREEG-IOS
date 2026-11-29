@@ -1072,6 +1072,7 @@ private struct DRTExternalLogin: View {
                 .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 14))
                 .padding(.horizontal, 18).padding(.bottom, 24)
             }
+        .background(Color.black.ignoresSafeArea())
         }
     }
 
