@@ -78,7 +78,7 @@ def scan(app: Path) -> list[str]:
             continue
         relative = path.relative_to(app)
         relative_lower = relative.as_posix().lower()
-        if relative_lower.startswith("alokmodel/") or "catalogo_ropa.json" in relative_lower:
+        if any(part.lower() == "alokmodel" for part in relative.parts) or "catalogo_ropa.json" in relative_lower:
             violations.append(f"Local outfit catalog/resource bundle found in IPA: {relative}")
             continue
         if any(marker in relative_lower for marker in INSTRUMENTATION_MARKERS):
