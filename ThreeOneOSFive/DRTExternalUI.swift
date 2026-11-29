@@ -955,21 +955,7 @@ struct DRTExternalRootView: View {
     var body: some View {
         Group {
             if authorizedKey != nil {
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 16) {
-                        // Reveal the gold VM STORE logo and violet lightning
-                        // on the reused VIP backdrop before the UID/personaje panel.
-                        Color.clear.frame(height: 132)
-                        VMFixedCharacterPanel()
-                            .padding(.horizontal, 11)
-                        DRTSelectionWorkflow()
-                    }
-                    .frame(maxWidth: 620)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-                    .padding(.bottom, 30)
-                }
-                .background { VMStoreMainBackdrop() }
+                DRTExternalPanel()
             } else if restoring {
                 ZStack {
                     Color.black.ignoresSafeArea()
@@ -1320,6 +1306,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
 }
 
 private struct DRTExternalPanel: View {
+    @State private var remoteSection = "home"
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
     @EnvironmentObject private var appState: AppState
@@ -1347,11 +1334,14 @@ private struct DRTExternalPanel: View {
     private let lucioDeepViolet = Color(red: 0.36, green: 0.015, blue: 0.58)
 
     var body: some View {
-        NexusRemoteWebView(
+        ZStack(alignment: .top) {
+            NexusRemoteWebView(
             appID: "3105",
             url: URL(string: "https://greeg-3105-private-patches-v2.onrender.com/nexus-ui")!
         ) { action, name in
             switch action {
+            case "section":
+                remoteSection = name
             case "toggle":
                 let targetName = name == "CHEST" ? "BODY" : name
                 if let target = Target(rawValue: targetName) { togglePatch(target) }
@@ -1377,6 +1367,13 @@ private struct DRTExternalPanel: View {
                 showingLegacyTools = true
             default:
                 break
+            }
+            }
+            if remoteSection == "home" {
+                VMCharacterModelView()
+                    .frame(width: 260, height: 238)
+                    .padding(.top, 126)
+                    .allowsHitTesting(false)
             }
         }
         .preferredColorScheme(.dark)
@@ -2901,7 +2898,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "toggle", "hologram", "stats", "sky", "textures"].contains(action),
+                  ["login", "section", "toggle", "hologram", "stats", "sky", "textures"].contains(action),
                   name.count <= 80 else { return }
             onAction(action, name)
         }
