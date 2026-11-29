@@ -7,6 +7,7 @@ import Vision
 import CoreImage
 import CoreVideo
 import UniformTypeIdentifiers
+import WebKit
 
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
@@ -849,82 +850,30 @@ private struct DRTExternalPanel: View {
     private let lucioDeepViolet = Color(red: 0.36, green: 0.015, blue: 0.58)
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Group {
-                    if selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue,
-                       NSDataAsset(name: "DRTBackdropEstrellas") != nil {
-                        DRTLoopingBackdropView(
-                            videoName: "DRTBackdropEstrellas",
-                            isPlaying: scenePhase == .active
-                        )
-                        
-                    } else {
-                        // El fondo original conserva la estética X TERMINIO IOS:
-                        // universo violeta de alta definición y paneles negros nativos.
-                        Image("XterminioPurpleOriginal")
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFill()
-                    }
+        NexusRemoteWebView(
+            appID: "3105",
+            url: URL(string: "https://greeg-3105-private-patches-v2.onrender.com/nexus-ui")!
+        ) { action, name in
+            switch action {
+            case "toggle":
+                if let target = Target(rawValue: name) { togglePatch(target) }
+            case "hologram":
+                let slot: DRTBundledPatchSlot?
+                switch name {
+                case "GREGG PERSONALIZADO": slot = .greggPersonalizado
+                case "HOLOGRAMA CUADRO", "HOLOGRAMA CUADROS": slot = .cuadros
+                case "HOLOGRAMA NEBLUSA": slot = .neblusa
+                case "HOLOGRAMA MORTY", "HOLOGRAMA TOCINO": slot = .tocino
+                case "HOLOGRAMA BICHO RARO": slot = .mencho
+                case "HOLOGRAMA PABLO ESCOBAR": slot = .pablo
+                default: slot = nil
                 }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .saturation(1.35)
-                .contrast(1.18)
-                .clipped()
-                .ignoresSafeArea()
-                .overlay(Color.black.opacity(0.23).ignoresSafeArea())
-                .allowsHitTesting(false)
-
-                lucioAtmosphere
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 13) {
-                        lucioHeader
-                        compassNavigation
-                        aimbotsSection
-                        weaponsSection
-                        hologramsSection
-
-                        if let patchDiagnostic {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Label("No se pudo completar la operación", systemImage: "exclamationmark.triangle.fill")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(.orange)
-                                Text(patchDiagnostic)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(.white)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Button("Copiar diagnóstico") {
-                                    UIPasteboard.general.string = patchDiagnostic
-                                }
-                                .font(.system(size: 12, weight: .bold))
-                                .tint(lucioViolet)
-                            }
-                            .padding(15)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 18))
-                            .overlay(RoundedRectangle(cornerRadius: 18)
-                                .stroke(.orange.opacity(0.7), lineWidth: 1))
-                        }
-                    }
-                    .padding(.horizontal, 13)
-                    .padding(.top, 10)
-                    .padding(.bottom, 20)
-                    .frame(maxWidth: 540)
-                    .frame(maxWidth: .infinity)
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    lucioNavigation
-                        .padding(.horizontal, 10)
-                        .padding(.top, 5)
-                        .padding(.bottom, 4)
-                        .background(.black.opacity(0.84))
-                }
+                if let slot { toggleLucioSlot(slot, title: name) }
+            case "stats": showingLogs = true
+            case "sky": selectedBackdrop = name == "ESTRELLAS" ? DRTAvatarBackdrop.starfield.rawValue : DRTAvatarBackdrop.original.rawValue
+            case "textures": showingLegacyTools = true
+            default: break
             }
-            .background(.black)
         }
         .preferredColorScheme(.dark)
         .onAppear {
@@ -933,8 +882,7 @@ private struct DRTExternalPanel: View {
                 do {
                     try DRTBundledPatchService.ensureInstalled(in: .avatar)
                     try DRTBundledPatchService.ensureInstalled(in: .hologram)
-                }
-                catch { /* Se informará el error cuando se seleccione una opción. */ }
+                } catch { }
                 await MainActor.run { if !patchBusy { refreshPatchSelections() } }
             }
         }
@@ -942,48 +890,38 @@ private struct DRTExternalPanel: View {
             if phase == .active && !patchBusy { refreshPatchSelections() }
         }
         .sheet(isPresented: $showingDiagnostics) {
-            SettingsView()
-                .environmentObject(appState)
-                .presentationDragIndicator(.visible)
+            SettingsView().environmentObject(appState).presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingOfflineWorkshop) {
-            DRTOfflineWorkshopView()
-                .presentationDragIndicator(.visible)
+            DRTOfflineWorkshopView().presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingLogs) {
-            LogView()
-                .presentationDragIndicator(.visible)
+            LogView().presentationDragIndicator(.visible)
         }
         .fullScreenCover(isPresented: $showingLegacyTools) {
             ZStack(alignment: .topTrailing) {
                 ContentView()
                 Button { showingLegacyTools = false } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 29))
-                        .foregroundStyle(.white)
-                        .padding(16)
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 29))
+                        .foregroundStyle(.white).padding(16)
                 }
                 .accessibilityLabel("Cerrar herramientas 3105")
-            }
-            .preferredColorScheme(.dark)
+            }.preferredColorScheme(.dark)
         }
         .fullScreenCover(isPresented: $showingCompass) {
             ZStack(alignment: .topTrailing) {
                 CompassEntryGate { showingCompass = false }
                 Button { showingCompass = false } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 29))
-                        .foregroundStyle(.white)
-                        .padding(16)
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 29))
+                        .foregroundStyle(.white).padding(16)
                 }
                 .accessibilityLabel("Cerrar brújula")
-            }
-            .preferredColorScheme(.dark)
+            }.preferredColorScheme(.dark)
         }
         .alert("LUCIO CHEATS", isPresented: $showingLucioInfo) {
-            Button("Cerrar", role: .cancel) {}
+            Button("Cerrar", role: .cancel) { }
         } message: {
-            Text("Lucio Cheats con el motor de parches 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("Lucio Cheats con el motor de parches 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \\(AppInfo.osVersion).")
         }
     }
 
@@ -2697,6 +2635,81 @@ private struct DRTOfflineWorkshopView: View {
                     feedback = "No se pudo preparar el archivo: \(error.localizedDescription)"
                 }
             }
+        }
+    }
+}
+
+
+/// Remote NEXUS UI. The HTML/CSS/JS stays on the private Render service;
+/// this native bridge exposes only the small set of approved device actions.
+private struct NexusRemoteWebView: UIViewRepresentable {
+    let appID: String
+    let url: URL
+    let onAction: (String, String) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(appID: appID, host: url.host ?? "", onAction: onAction)
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let content = WKUserContentController()
+        content.add(context.coordinator, name: "nexus")
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController = content
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
+        view.isOpaque = false
+        view.backgroundColor = .black
+        view.scrollView.backgroundColor = .black
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
+                             timeoutInterval: 30))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {
+        context.coordinator.onAction = onAction
+    }
+
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "nexus")
+        view.navigationDelegate = nil
+        view.stopLoading()
+    }
+
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        let appID: String
+        let host: String
+        var onAction: (String, String) -> Void
+
+        init(appID: String, host: String, onAction: @escaping (String, String) -> Void) {
+            self.appID = appID
+            self.host = host
+            self.onAction = onAction
+        }
+
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage) {
+            guard message.name == "nexus",
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  message.frameInfo.securityOrigin.host == host,
+                  let body = message.body as? [String: Any],
+                  body["app_id"] as? String == appID,
+                  let action = body["action"] as? String,
+                  let name = body["name"] as? String,
+                  ["toggle", "hologram", "stats", "sky", "textures"].contains(action),
+                  name.count <= 80 else { return }
+            onAction(action, name)
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let target = navigationAction.request.url,
+                  target.scheme == "https", target.host == host else {
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
         }
     }
 }
