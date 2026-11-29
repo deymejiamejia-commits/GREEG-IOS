@@ -1053,7 +1053,7 @@ private struct DRTExternalLogin: View {
     var body: some View {
         NexusRemoteWebView(
             appID: "3105",
-            url: URL(string: "https://greeg-3105-private-patches-v2.onrender.com/nexus-ui?mode=login")!
+            url: URL(string: DRTObfuscatedEndpoints.patchAPIURL + "/nexus-ui?mode=login")!
         ) { action, submittedKey in
             guard action == "login" else { return }
             key = submittedKey
@@ -1379,7 +1379,7 @@ private struct DRTExternalPanel: View {
             }
             NexusRemoteWebView(
             appID: "3105",
-            url: URL(string: "https://greeg-3105-private-patches-v2.onrender.com/nexus-ui")!
+            url: URL(string: DRTObfuscatedEndpoints.patchAPIURL + "/nexus-ui")!
         ) { action, name in
             switch action {
             case "section":
