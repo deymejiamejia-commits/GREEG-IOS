@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 import SceneKit
 import CryptoKit
 import UIKit
@@ -1063,12 +1064,28 @@ private struct DRTExternalLogin: View {
     @FocusState private var keyboardFocused: Bool
 
     var body: some View {
-        VMExternalExactLoginView(
-            key: $key,
-            busy: loading,
-            errorMessage: granted ? nil : message,
-            onEnter: { Task { await checkKey() } }
-        )
+        NexusRemoteWebView(
+            appID: "3105",
+            url: URL(string: "https://greeg-3105-private-patches-v2.onrender.com/nexus-ui?mode=login")!
+        ) { action, submittedKey in
+            guard action == "login" else { return }
+            key = submittedKey
+            Task { await checkKey() }
+        }
+        .overlay(alignment: .bottom) {
+            if loading || !message.isEmpty {
+                VStack(spacing: 8) {
+                    if loading { ProgressView().tint(.white) }
+                    if !message.isEmpty {
+                        Text(message).font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white).multilineTextAlignment(.center)
+                    }
+                }
+                .padding(14).frame(maxWidth: .infinity)
+                .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 14))
+                .padding(.horizontal, 18).padding(.bottom, 24)
+            }
+        }
     }
 
     @MainActor private func checkKey() async {
@@ -1330,82 +1347,37 @@ private struct DRTExternalPanel: View {
     private let lucioDeepViolet = Color(red: 0.36, green: 0.015, blue: 0.58)
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Group {
-                    if selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue,
-                       NSDataAsset(name: "DRTBackdropEstrellas") != nil {
-                        DRTLoopingBackdropView(
-                            videoName: "DRTBackdropEstrellas",
-                            isPlaying: scenePhase == .active
-                        )
-                        
-                    } else {
-                        // El fondo original conserva la estética X TERMINIO IOS:
-                        // universo violeta de alta definición y paneles negros nativos.
-                        Image("XterminioPurpleOriginal")
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFill()
-                    }
+        NexusRemoteWebView(
+            appID: "3105",
+            url: URL(string: "https://greeg-3105-private-patches-v2.onrender.com/nexus-ui")!
+        ) { action, name in
+            switch action {
+            case "toggle":
+                let targetName = name == "CHEST" ? "BODY" : name
+                if let target = Target(rawValue: targetName) { togglePatch(target) }
+            case "hologram":
+                let slot: DRTBundledPatchSlot?
+                switch name {
+                case "GREGG PERSONALIZADO": slot = .greggPersonalizado
+                case "HOLOGRAMA CUADRO", "HOLOGRAMA CUADROS": slot = .cuadros
+                case "HOLOGRAMA NEBLUSA": slot = .neblusa
+                case "HOLOGRAMA MORTY", "HOLOGRAMA TOCINO": slot = .tocino
+                case "HOLOGRAMA BICHO RARO": slot = .mencho
+                case "HOLOGRAMA PABLO ESCOBAR": slot = .pablo
+                default: slot = nil
                 }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .saturation(1.52)
-                .contrast(1.25)
-                .clipped()
-                .ignoresSafeArea()
-                .overlay(Color.black.opacity(0.23).ignoresSafeArea())
-                .allowsHitTesting(false)
-
-                lucioAtmosphere
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 13) {
-                        lucioHeader
-                        VMFixedCharacterPanel()
-                        aimbotsSection
-                        weaponsSection
-                        hologramsSection
-
-                        if let patchDiagnostic {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Label("No se pudo completar la operación", systemImage: "exclamationmark.triangle.fill")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(.orange)
-                                Text(patchDiagnostic)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(.white)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Button("Copiar diagnóstico") {
-                                    UIPasteboard.general.string = patchDiagnostic
-                                }
-                                .font(.system(size: 12, weight: .bold))
-                                .tint(lucioViolet)
-                            }
-                            .padding(15)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 18))
-                            .overlay(RoundedRectangle(cornerRadius: 18)
-                                .stroke(.orange.opacity(0.7), lineWidth: 1))
-                        }
-                    }
-                    .padding(.horizontal, 13)
-                    .padding(.top, 10)
-                    .padding(.bottom, 20)
-                    .frame(maxWidth: 540)
-                    .frame(maxWidth: .infinity)
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    lucioNavigation
-                        .padding(.horizontal, 10)
-                        .padding(.top, 5)
-                        .padding(.bottom, 4)
-                        .background(.black.opacity(0.84))
-                }
+                if let slot { toggleLucioSlot(slot, title: name) }
+            case "stats":
+                showingLogs = true
+            case "sky":
+                selectedBackdrop = name == "ESTRELLAS"
+                    ? DRTAvatarBackdrop.starfield.rawValue
+                    : DRTAvatarBackdrop.original.rawValue
+            case "textures":
+                showingLegacyTools = true
+            default:
+                break
             }
-            .background(.black)
         }
         .preferredColorScheme(.dark)
         .confirmationDialog(
@@ -1438,8 +1410,7 @@ private struct DRTExternalPanel: View {
                 do {
                     try DRTBundledPatchService.ensureInstalled(in: .avatar)
                     try DRTBundledPatchService.ensureInstalled(in: .hologram)
-                }
-                catch { /* Se informará el error cuando se seleccione una opción. */ }
+                } catch { }
                 await MainActor.run { if !patchBusy { refreshPatchSelections() } }
             }
         }
@@ -1447,35 +1418,28 @@ private struct DRTExternalPanel: View {
             if phase == .active && !patchBusy { refreshPatchSelections() }
         }
         .sheet(isPresented: $showingDiagnostics) {
-            SettingsView()
-                .environmentObject(appState)
-                .presentationDragIndicator(.visible)
+            SettingsView().environmentObject(appState).presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingOfflineWorkshop) {
-            DRTOfflineWorkshopView()
-                .presentationDragIndicator(.visible)
+            DRTOfflineWorkshopView().presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingLogs) {
-            LogView()
-                .presentationDragIndicator(.visible)
+            LogView().presentationDragIndicator(.visible)
         }
         .fullScreenCover(isPresented: $showingLegacyTools) {
             ZStack(alignment: .topTrailing) {
                 ContentView()
                 Button { showingLegacyTools = false } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 29))
-                        .foregroundStyle(.white)
-                        .padding(16)
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 29))
+                        .foregroundStyle(.white).padding(16)
                 }
                 .accessibilityLabel("Cerrar herramientas 3105")
-            }
-            .preferredColorScheme(.dark)
+            }.preferredColorScheme(.dark)
         }
         .alert("X TERMINIO", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \\(AppInfo.osVersion).")
         }
     }
 
@@ -2876,6 +2840,80 @@ private struct DRTOfflineWorkshopView: View {
                     feedback = "No se pudo preparar el archivo: \(error.localizedDescription)"
                 }
             }
+        }
+    }
+}
+
+
+/// Puente mínimo: la interfaz visual se descarga desde el servicio privado.
+private struct NexusRemoteWebView: UIViewRepresentable {
+    let appID: String
+    let url: URL
+    let onAction: (String, String) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(appID: appID, host: url.host ?? "", onAction: onAction)
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let controller = WKUserContentController()
+        controller.add(context.coordinator, name: "nexus")
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController = controller
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = context.coordinator
+        webView.isOpaque = false
+        webView.backgroundColor = .black
+        webView.scrollView.backgroundColor = .black
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
+                                timeoutInterval: 30))
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.onAction = onAction
+    }
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "nexus")
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+    }
+
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        let appID: String
+        let host: String
+        var onAction: (String, String) -> Void
+
+        init(appID: String, host: String, onAction: @escaping (String, String) -> Void) {
+            self.appID = appID
+            self.host = host
+            self.onAction = onAction
+        }
+
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage) {
+            guard message.name == "nexus",
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  message.frameInfo.securityOrigin.host == host,
+                  let body = message.body as? [String: Any],
+                  body["app_id"] as? String == appID,
+                  let action = body["action"] as? String,
+                  let name = body["name"] as? String,
+                  ["login", "toggle", "hologram", "stats", "sky", "textures"].contains(action),
+                  name.count <= 80 else { return }
+            onAction(action, name)
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let target = navigationAction.request.url,
+                  target.scheme == "https", target.host == host else {
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
         }
     }
 }
