@@ -2,7 +2,7 @@ name: Build protected 3105 IPA
 
 on:
   push:
-    branches: ["feature/x-terminio-3105-vm-sync"]
+    branches: ["feature/x-terminio-3105-vm-sync", "redesign/3105-new-interface"]
   workflow_dispatch:
 
 permissions:
