@@ -5,6 +5,7 @@ import CryptoKit
 import UIKit
 import Security
 import AVFoundation
+import AVKit
 import Vision
 import CoreImage
 import CoreVideo
@@ -1307,6 +1308,8 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
 private struct DRTExternalPanel: View {
     @State private var remoteSection = "home"
+    @State private var backdropPlayer: AVQueuePlayer?
+    @State private var backdropLooper: AVPlayerLooper?
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
     @EnvironmentObject private var appState: AppState
@@ -1333,8 +1336,33 @@ private struct DRTExternalPanel: View {
     private let lucioViolet = Color(red: 0.68, green: 0.10, blue: 1.0)
     private let lucioDeepViolet = Color(red: 0.36, green: 0.015, blue: 0.58)
 
+    private func setRemoteBackdrop(_ name: String) {
+        guard name == "ESTRELLAS" else {
+            backdropPlayer?.pause()
+            backdropLooper = nil
+            backdropPlayer = nil
+            selectedBackdrop = DRTAvatarBackdrop.original.rawValue
+            return
+        }
+        selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
+        guard let url = Bundle.main.url(forResource: "DRTLucioStarfield", withExtension: "mp4") else {
+            return
+        }
+        let player = AVQueuePlayer()
+        backdropLooper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        backdropPlayer = player
+        player.play()
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
+            Color.black.ignoresSafeArea()
+            if let backdropPlayer {
+                VideoPlayer(player: backdropPlayer)
+                    .ignoresSafeArea()
+                    .opacity(0.42)
+                    .allowsHitTesting(false)
+            }
             NexusRemoteWebView(
             appID: "3105",
             url: URL(string: "https://greeg-3105-private-patches-v2.onrender.com/nexus-ui")!
@@ -1360,9 +1388,7 @@ private struct DRTExternalPanel: View {
             case "stats":
                 showingLogs = true
             case "sky":
-                selectedBackdrop = name == "ESTRELLAS"
-                    ? DRTAvatarBackdrop.starfield.rawValue
-                    : DRTAvatarBackdrop.original.rawValue
+                setRemoteBackdrop(name)
             case "textures":
                 showingLegacyTools = true
             default:
@@ -1402,6 +1428,7 @@ private struct DRTExternalPanel: View {
             Text("Selecciona la versión de \(antennaMenuTarget?.rawValue ?? "la opción"). Solo se activa una por grupo.")
         }
         .onAppear {
+            setRemoteBackdrop(selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue ? "ESTRELLAS" : "ORIGINAL")
             refreshPatchSelections()
             Task.detached(priority: .utility) {
                 do {
