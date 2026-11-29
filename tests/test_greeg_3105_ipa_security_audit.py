@@ -45,6 +45,12 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         )
         self.assertTrue(scan(self.app))
 
+    def test_rejects_local_outfit_catalog_bundle(self):
+        catalog = self.app / "AlokModel" / "catalogo_ropa.json"
+        catalog.parent.mkdir(parents=True)
+        catalog.write_text('{"items":{}}', encoding="utf-8")
+        self.assertTrue(scan(self.app))
+
     def test_rejects_randomized_filename_without_folder(self):
         (self.app / "appbin").write_bytes(b"assetindexer.ABCDEFGHIJKLMNOPQRSTUV")
         self.assertTrue(scan(self.app))
