@@ -36,6 +36,12 @@ nav button{width:min(44%,220px);height:48px;border-radius:14px;background:#11101
 nav button.active{background:#24163c;border-color:var(--violet);box-shadow:0 0 18px #7c3aed33}
 .menu{display:none;position:fixed;right:14px;top:62px;width:210px;padding:8px;border:1px solid var(--line);border-radius:16px;background:#111019;box-shadow:0 12px 35px #000b;z-index:5}
 .menu.open{display:block}.menu button{display:block;width:100%;padding:13px;text-align:left;border-radius:10px;background:transparent;font-size:12px;font-weight:800}.menu button:active{background:#24163c}
+.login-shell{max-width:440px;margin:8vh auto 0;padding:26px 20px;border:1px solid #6d28d966;border-radius:24px;background:linear-gradient(145deg,#171022,#08080e 72%);box-shadow:0 0 36px #7c3aed22;text-align:center}
+.login-mark{font-weight:950;font-size:24px;letter-spacing:2px;margin-bottom:38px}.login-mark span{color:#a78bfa}
+.login-shell h1{font-size:28px;margin:10px 0}.login-field{margin:26px 0 12px;padding:0 14px;height:54px;display:flex;align-items:center;gap:12px;border:1px solid #51416f;border-radius:14px;background:#08080d}
+.login-field span{font-size:10px;letter-spacing:1px;color:#c4b5fd;font-weight:900}.login-field input{min-width:0;flex:1;background:transparent;color:#fff;border:0;outline:0;font:inherit;font-size:14px}
+.login-submit{width:100%;height:50px;border-radius:14px;background:linear-gradient(100deg,#6d28d9,#2563eb);font-weight:950;letter-spacing:1.5px}
+.login-note{margin-top:16px;color:var(--muted);font-size:11px;line-height:1.5}
 .status{margin-top:12px;padding:10px;border-radius:12px;background:#0c0b13;color:var(--muted);font-size:11px;min-height:34px}
 @media(min-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
@@ -48,6 +54,17 @@ nav button.active{background:#24163c;border-color:var(--violet);box-shadow:0 0 1
 <button onclick="openSection('textures')">TEXTURAS</button>
 </div>
 <main>
+<section id="login" class="screen">
+<div class="login-shell">
+<div class="login-mark">NEXUS <span>HACKS</span></div>
+<div class="kicker">ACCESO PRIVADO · 3105</div>
+<h1>BIENVENIDO</h1>
+<p>Introduce tu KEY para validar el acceso.</p>
+<div class="login-field"><span>KEY</span><input id="loginKey" type="password" autocomplete="off" autocapitalize="characters" placeholder="Introduce tu KEY" maxlength="80"></div>
+<button class="login-submit" onclick="submitLogin()">ENTRAR</button>
+<div class="login-note" id="loginNote">La validación se realiza de forma segura en la aplicación.</div>
+</div>
+</section>
 <section id="home" class="screen active">
 <div class="hero">
 <div class="kicker">PANEL REMOTO · 3105</div><h1>INICIO</h1><p>Centro de control NEXUS HACKS</p>
@@ -66,16 +83,19 @@ nav button.active{background:#24163c;border-color:var(--violet);box-shadow:0 0 1
 <article class="tile"><div class="art">◈</div><div><strong>GREGG PERSONALIZADO</strong><button class="action" onclick="send('hologram',{name:'GREGG PERSONALIZADO'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">▦</div><div><strong>HOLOGRAMA CUADROS</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA CUADROS'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">✧</div><div><strong>HOLOGRAMA NEBLUSA</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA NEBLUSA'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">☄</div><div><strong>HOLOGRAMA MORTY</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA MORTY'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">⚡</div><div><strong>HOLOGRAMA BICHO RARO</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA BICHO RARO'})">SELECCIONAR</button></div></article><article class="tile"><div class="art">♛</div><div><strong>HOLOGRAMA PABLO ESCOBAR</strong><button class="action" onclick="send('hologram',{name:'HOLOGRAMA PABLO ESCOBAR'})">SELECCIONAR</button></div></article>
 </div>
 </section>
-<section id="stats" class="screen"><div class="kicker">NEXUS HACKS</div><h1>ESTADÍSTICAS</h1><p>Datos de estado suministrados por la aplicación.</p><div class="status" id="statsState">Esperando datos del dispositivo…</div></section>
-<section id="sky" class="screen"><div class="kicker">PERSONALIZACIÓN</div><h1>CIELO MOD</h1><p>Selecciona un fondo publicado por el servidor.</p><div class="grid"><button class="tile" onclick="send('sky',{name:'ESTRELLAS'})"><div class="art">✦</div><strong>ESTRELLAS</strong></button><button class="tile" onclick="send('sky',{name:'GALAXIA'})"><div class="art">✦</div><strong>GALAXIA</strong></button><button class="tile" onclick="send('sky',{name:'NEBULOSA'})"><div class="art">✦</div><strong>NEBULOSA</strong></button></div></section>
-<section id="textures" class="screen"><div class="kicker">PERSONALIZACIÓN</div><h1>TEXTURAS</h1><p>Catálogo de texturas administrado desde el servidor.</p><div class="status">El catálogo se sincronizará con los recursos publicados.</div></section>
+<section id="stats" class="screen"><div class="kicker">DIAGNÓSTICO DEL DISPOSITIVO</div><h1>ESTADÍSTICAS</h1><p>Consulta el registro técnico y el resultado real de las operaciones desde la aplicación.</p><div class="hero"><div class="status" id="statsState">El registro se abrirá en el módulo seguro del dispositivo.</div><button class="action" onclick="send('stats',{name:'open'})">ABRIR REGISTRO TÉCNICO</button></div></section>
+<section id="sky" class="screen"><div class="kicker">PERSONALIZACIÓN</div><h1>CIELO MOD</h1><p>Selecciona uno de los fondos disponibles en esta versión.</p><div class="grid"><button class="tile" onclick="send('sky',{name:'ESTRELLAS'})"><div class="art">✦</div><strong>ESTRELLAS</strong></button><button class="tile" onclick="send('sky',{name:'ORIGINAL'})"><div class="art">◈</div><strong>ORIGINAL</strong></button></div></section>
+<section id="textures" class="screen"><div class="kicker">CATÁLOGO PRIVADO</div><h1>TEXTURAS</h1><p>Abre el catálogo de recursos que la aplicación carga después de validar la licencia y las comprobaciones de seguridad.</p><div class="hero"><div class="art">▧</div><div class="status">Los archivos y sus identificadores no se publican en esta página.</div><button class="action" onclick="send('textures',{name:'open'})">ABRIR CATÁLOGO DE TEXTURAS</button></div></section>
 </main>
 <nav><button id="nav-home" class="active" onclick="openSection('home')">INICIO</button><button id="nav-holograms" onclick="openSection('holograms')">HOLOGRAMAS</button></nav>
 <script>
 const APP_ID="3105";
+const mode=new URLSearchParams(window.location.search).get('mode')||'app';
+function submitLogin(){const field=document.getElementById('loginKey');const value=(field?.value||'').trim();const note=document.getElementById('loginNote');if(!value){if(note)note.textContent='Introduce tu KEY para continuar.';return;}send('login',{name:value});if(note)note.textContent='Enviando KEY para validación…';}
 function toggleMenu(){document.getElementById('menu').classList.toggle('open')}
 function openSection(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));document.getElementById('menu').classList.remove('open');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.id==='nav-'+id))}
 function send(action,data){const msg={app_id:APP_ID,action,...data};const s=document.getElementById('status');try{if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.nexus){window.webkit.messageHandlers.nexus.postMessage(msg);if(s)s.textContent='Solicitud enviada a la aplicación.'}else{if(s)s.textContent='Abre esta interfaz desde la aplicación NEXUS HACKS.'}}catch(e){if(s)s.textContent='No se pudo enviar la solicitud.'}}
+if(mode==='login'){openSection('login');const nav=document.querySelector('nav');if(nav)nav.style.display='none';const menu=document.querySelector('.icon');if(menu)menu.style.display='none';document.getElementById('loginKey')?.addEventListener('keydown',e=>{if(e.key==='Enter')submitLogin()});}
 window.nexusNative={setStatus(value){const s=document.getElementById('status');if(s)s.textContent=String(value)},setStats(value){const s=document.getElementById('statsState');if(s)s.textContent=String(value)},setSelected(name,active){document.querySelectorAll('button').forEach(b=>{if(b.textContent.trim()===name)b.dataset.active=active?'1':'0'})}};
 </script>
 </body></html>
