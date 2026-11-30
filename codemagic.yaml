@@ -67,18 +67,6 @@ workflows:
           find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
           echo "Pantalla: fondo negro, sin fotos ni cielos mod; personaje modular 3D: generado por código"
 
-      - name: "2.5 - Aplicar parches de compatibilidad iOS 17/18/27"
-        script: |
-          set -euo pipefail
-          cd "$CM_BUILD_DIR"
-          PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
-          if [ -f "$PATCH_PATH" ]; then
-            echo "Aplicando parche de soporte avanzado..."
-            git apply "$PATCH_PATH" || echo "Aviso: El parche ya fue aplicado o requiere integración manual."
-          else
-            echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
-          fi
-
       - name: "2.7 - Preparar parches privados de 3105"
         script: |
           set -euo pipefail
@@ -90,6 +78,7 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_support_policy.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
           python3 -m pip install 'httpx==0.28.1'
@@ -126,6 +115,15 @@ workflows:
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$CM_BUILD_DIR/_DerivedData" \
             -showBuildTimingSummary \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
+            STRIP_INSTALLED_PRODUCT=YES \
+            COPY_PHASE_STRIP=YES \
+            DEPLOYMENT_POSTPROCESSING=YES \
+            SWIFT_OPTIMIZATION_LEVEL=-O \
+            SWIFT_COMPILATION_MODE=wholemodule \
+            ENABLE_NS_ASSERTIONS=NO \
+            VALIDATE_PRODUCT=YES \
             CODE_SIGNING_ALLOWED=NO \
             SWIFT_OPTIMIZATION_LEVEL=-Osize \
             SWIFT_COMPILATION_MODE=wholemodule \
@@ -210,6 +208,7 @@ workflows:
           EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
           test -n "$EXECUTABLE"
           test -s "$EXTRACTED_APP/$EXECUTABLE"
+          python3 scripts/audit_protected_ipa.py --app "$EXTRACTED_APP"
           SYMLINKS=$(find "$EXTRACTED_APP" -type l | wc -l | tr -d '[:space:]')
           if [ "$SYMLINKS" != "0" ]; then
             echo "ERROR: la IPA extraida contiene $SYMLINKS enlaces simbolicos"
@@ -228,8 +227,4 @@ workflows:
 
     artifacts:
       - build/ios/ipa/*.ipa
-      - build/ios/ipa/security-release-manifest.json
-      - build/ios/ipa/greeg-3105-assets-audit.json
-      - build/ios/ipa/*.log
-      - /tmp/xcodebuild_logs/*.log
-      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
+      # Entregar únicamente la IPA; logs, auditorías y .app quedan internos en CI.
