@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		VM3D0001 /* VMOutfit3DSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = VM3D0002; };
-		A10A10A10A10A10A10A10A10 /* AlokModel in Resources */ = {isa = PBXBuildFile; fileRef = A10A10A10A10A10A10A10A11; };
 		DRT90001 /* DRTExternalUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90002; };
 		DRT90003 /* DRTBundledPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90004; };
 		D7A7B1000000000000000001 /* DRTRuntimeIntegrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A7B1000000000000000002; };
@@ -416,7 +415,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				3105A211,
-				A10A10A10A10A10A10A10A10 /* AlokModel in Resources */,
 				3105A228,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
