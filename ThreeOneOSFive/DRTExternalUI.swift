@@ -2882,6 +2882,7 @@ private struct DRTOfflineWorkshopView: View {
         case .avatar: return "assetindexer.*"
         case .hologram: return "shaders.*"
         case .sky: return "optionalmap_pony.*"
+        case .textures: return "archivo de textura .3105"
         }
     }
 
@@ -3016,31 +3017,42 @@ private struct DRTTextureOptionsSheet: View {
         DRTTextureOption(slot: .maduroPreso2, title: "Maduro Preso-2.3105")
     ]
 
+    private func textureOptionRow(_ option: DRTTextureOption, active: Bool) -> some View {
+        Button {
+            onSelect(option.slot, option.title)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(active ? Color.black : VMStoreTheme.gold)
+                Text(option.title)
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .foregroundStyle(Color.white)
+                Spacer()
+                Text(active ? "ACTIVA" : "ACTIVAR")
+                    .font(.system(size: 10, weight: .black))
+                    .foregroundStyle(active ? Color.black : VMStoreTheme.gold)
+            }
+            .padding(16)
+            .background(
+                active ? VMStoreTheme.gold : Color.black.opacity(0.8),
+                in: RoundedRectangle(cornerRadius: 14)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(VMStoreTheme.gold.opacity(0.85), lineWidth: 1.2)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(isBusy)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
                     ForEach(options.filter { DRTBundledPatchService.isEnabled($0.slot) }) { option in
-                        let active = activeSlots.contains(option.slot.rawValue)
-                        Button { onSelect(option.slot, option.title) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 20, weight: .bold))
-                                    .foregroundStyle(active ? .black : VMStoreTheme.gold)
-                                Text(option.title)
-                                    .font(.system(size: 15, weight: .black, design: .rounded))
-                                    .foregroundStyle(.white)
-                                Spacer()
-                                Text(active ? "ACTIVA" : "ACTIVAR")
-                                    .font(.system(size: 10, weight: .black))
-                                    .foregroundStyle(active ? .black : VMStoreTheme.gold)
-                            }
-                            .padding(16)
-                            .background(active ? VMStoreTheme.gold : Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(VMStoreTheme.gold.opacity(0.85), lineWidth: 1.2))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(isBusy)
+                        textureOptionRow(option, active: activeSlots.contains(option.slot.rawValue))
                     }
                 }
                 .padding(18)
