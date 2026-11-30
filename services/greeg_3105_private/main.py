@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private, client_attestation_request
+from services.greeg_3105_private.bridge import download_private, client_attestation_request, license_validate
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -119,33 +119,14 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         if not await security_monitor.allow("key", private_fingerprint, 45):
             raise HTTPException(429, "Rate limit exceeded.",
                                 headers={"Retry-After": "60"})
-    validator = os.environ.get("GREEG_3105_LICENSE_VALIDATE_URL", "")
-    url = urlsplit(validator)
-    if url.scheme != "https" or not url.hostname:
-        raise HTTPException(503, "License validation is not configured.")
     try:
-        async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
-            result = await client.post(validator, json=request.model_dump(exclude={"attestation"}))
-    except httpx.HTTPError:
-        raise HTTPException(503, "License validator unreachable.")
-    if result.status_code != 200:
-        if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
-            await security_monitor.record(
-                "device_mismatch" if (isinstance(locals().get("claims"), dict)
-                    and claims.get("state") == "device_mismatch") else "license_denied",
-                private_fingerprint)
-        raise HTTPException(403, "Not authorized.")
-    try:
-        claims = result.json()
-    except ValueError:
-        raise HTTPException(503, "License validator returned invalid JSON.")
+        claims = await asyncio.to_thread(license_validate, request.app_id, request.key, request.device_id)
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "License validation service unavailable.")
     if not isinstance(claims, dict) or claims.get("valid") is not True:
         if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
-            await security_monitor.record(
-                "device_mismatch" if (isinstance(locals().get("claims"), dict)
-                    and claims.get("state") == "device_mismatch") else "license_denied",
-                private_fingerprint)
-        raise HTTPException(403, "Not authorized.")
+            await security_monitor.record("license_denied", private_fingerprint)
+        raise HTTPException(403, "License denied.")
     if (http_request is not None
             and http_request.url.path.startswith("/api/v1/")
             and not http_request.url.path.startswith("/api/v1/attestation/")
