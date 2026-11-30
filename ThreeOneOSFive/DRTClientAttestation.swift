@@ -180,15 +180,32 @@ enum DRTClientAttestation {
         lock.lock()
         defer { lock.unlock() }
 
-        let current = try registerIfNeeded(
+        var current = try registerIfNeeded(
             endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
             state: state(), session: session
         )
         let scope = endpoint.path
-        let requestChallenge = try challenge(
-            endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
-            purpose: "request", scope: scope, keyID: current.keyID, session: session
-        )
+        var requestChallenge: (id: String, token: String)
+        do {
+            requestChallenge = try challenge(
+                endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
+                purpose: "request", scope: scope, keyID: current.keyID, session: session
+            )
+        } catch AttestationError.serverRejected(let status) where status == 403 {
+            // The isolated server may not know a key registered on the former server.
+            // Rotate once and enroll it on the new isolated registry.
+            try DRTSoftwareDeviceKey.rotate()
+            current = State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
+            try save(current)
+            current = try registerIfNeeded(
+                endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
+                state: current, session: session
+            )
+            requestChallenge = try challenge(
+                endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
+                purpose: "request", scope: scope, keyID: current.keyID, session: session
+            )
+        }
         let base: [String: Any] = [
             "app_id": appID, "device_id": deviceID, "key": license
         ]
