@@ -956,7 +956,7 @@ struct DRTExternalRootView: View {
     var body: some View {
         Group {
             if authorizedKey != nil {
-                NexusLocalInterface()
+                DRTExternalPanel()
             } else if restoring {
                 ZStack {
                     Color.black.ignoresSafeArea()
@@ -1380,10 +1380,7 @@ private struct DRTExternalPanel: View {
                     .opacity(0.42)
                     .allowsHitTesting(false)
             }
-            NexusRemoteWebView(
-            appID: "3105",
-            url: NexusRemoteUIEndpoint.url()
-        ) { action, name in
+            NexusLocalInterface(appID: "3105") { action, name in
             switch action {
             case "section":
                 remoteSection = name
@@ -3095,25 +3092,20 @@ private struct DRTTextureOptionsSheet: View {
 }
 
 
-// Local NEXUS presentation only. No native script-message handlers or patch callbacks.
+// Interfaz NEXUS local con puente limitado a acciones nativas autorizadas.
 private struct NexusLocalInterface: UIViewRepresentable {
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        var resourceURL: URL?
-        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            guard let url = navigationAction.request.url else {
-                decisionHandler(.cancel)
-                return
-            }
-            let allowed = url == resourceURL || url.absoluteString == "about:blank"
-            decisionHandler(allowed ? .allow : .cancel)
-        }
+    let appID: String
+    let onAction: (String, String) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(appID: appID, onAction: onAction)
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
     func makeUIView(context: Context) -> WKWebView {
+        let controller = WKUserContentController()
+        controller.add(context.coordinator, name: "nexus")
         let configuration = WKWebViewConfiguration()
+        configuration.userContentController = controller
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
         let webView = WKWebView(frame: .zero, configuration: configuration)
@@ -3124,7 +3116,7 @@ private struct NexusLocalInterface: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
         if let url = Bundle.main.url(forResource: "NexusInterface", withExtension: "html") {
             context.coordinator.resourceURL = url
-            webView.loadFileURL(url, allowingReadAccessTo: url)
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
             webView.loadHTMLString("<html><body style='background:#000;color:white'>NEXUS: recurso no disponible.</body></html>", baseURL: nil)
         }
@@ -3132,4 +3124,47 @@ private struct NexusLocalInterface: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "nexus")
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+    }
+
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        let appID: String
+        var onAction: (String, String) -> Void
+        var resourceURL: URL?
+
+        init(appID: String, onAction: @escaping (String, String) -> Void) {
+            self.appID = appID
+            self.onAction = onAction
+        }
+
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage) {
+            guard message.name == "nexus",
+                  message.frameInfo.isMainFrame,
+                  let body = message.body as? [String: Any],
+                  body["app_id"] as? String == appID,
+                  let action = body["action"] as? String,
+                  let name = body["name"] as? String,
+                  ["login", "section", "toggle", "hologram", "stats", "sky", "textures"].contains(action),
+                  name.count <= 80 else { return }
+            onAction(action, name)
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let target = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            if target.isFileURL || target.absoluteString == "about:blank" {
+                decisionHandler(.allow)
+            } else {
+                decisionHandler(.cancel)
+            }
+        }
+    }
 }
