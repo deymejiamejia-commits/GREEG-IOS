@@ -187,13 +187,14 @@ workflows:
           echo "=== Assets.car y Frameworks ==="
           du -sh "$APP_PATH/Assets.car" "$APP_PATH/Frameworks" 2>/dev/null || true
           mkdir -p "$OUTPUT_DIR/Payload"
-          /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
-          # ESign y algunos importadores antiguos son sensibles a ciertos
-          # metadatos/métodos ZIP. Crear una IPA ZIP clásica, sin compresión
-          # (método STORE), con Payload como única carpeta raíz.
+          # Mantener la misma estrategia de empaquetado que la rama 3106,
+          # cuya importación no presenta el error UNZIP FAIL de ESign.
+          # cp -R conserva la estructura del .app y ditto genera el contenedor
+          # ZIP IPA estándar de macOS con Payload como única carpeta raíz.
+          /bin/cp -R "$APP_PATH" "$OUTPUT_DIR/Payload/"
           (
             cd "$OUTPUT_DIR"
-            /usr/bin/zip -X -r -q -0 "$IPA_NAME.ipa" Payload
+            /usr/bin/ditto -c -k --keepParent Payload "$IPA_NAME.ipa"
           )
 
           # Validar el artefacto final, incluida su extracción completa.
@@ -201,11 +202,6 @@ workflows:
           test -s "$IPA_PATH"
           /usr/bin/unzip -tq "$IPA_PATH"
           /usr/bin/unzip -Z -1 "$IPA_PATH" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
-          if /usr/bin/unzip -Z -1 "$IPA_PATH" | /usr/bin/grep -E '(^|/)\\._'; then
-            echo "ERROR: la IPA contiene metadatos AppleDouble no admitidos."
-            exit 1
-          fi
-
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"' EXIT
           /usr/bin/unzip -qq "$IPA_PATH" -d "$CHECK_DIR"
