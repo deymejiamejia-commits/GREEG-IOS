@@ -1325,6 +1325,8 @@ private struct DRTExternalPanel: View {
     @State private var showingOfflineWorkshop = false
     @State private var showingLogs = false
     @State private var showingLegacyTools = false
+    @State private var showingTextureOptions = false
+    @State private var activeTextureSlots: Set<String> = []
     @State private var characterFacingFrame = 0
     @State private var characterDragStartFrame = 0
     @State private var activeHologram: DRTHologramChoice?
@@ -1404,7 +1406,7 @@ private struct DRTExternalPanel: View {
             case "sky":
                 setRemoteBackdrop(name)
             case "textures":
-                showingLegacyTools = true
+                showingTextureOptions = true
             default:
                 break
             }
@@ -1463,6 +1465,11 @@ private struct DRTExternalPanel: View {
         }
         .sheet(isPresented: $showingLogs) {
             LogView().presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingTextureOptions) {
+            DRTTextureOptionsSheet(activeSlots: activeTextureSlots, isBusy: patchBusy) { slot, title in
+                toggleLucioSlot(slot, title: title)
+            }
         }
         .fullScreenCover(isPresented: $showingLegacyTools) {
             ZStack(alignment: .topTrailing) {
@@ -2046,6 +2053,10 @@ private struct DRTExternalPanel: View {
             activeTargets = []
         }
         activeHologram = DRTHologramChoice.allCases.first { $0.slot == hologram }
+        let textureSlots: [DRTBundledPatchSlot] = [.goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2]
+        activeTextureSlots = Set(textureSlots.compactMap { slot in
+            DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot ? slot.rawValue : nil
+        })
         if let activeHologram,
            let index = DRTHologramChoice.allCases.firstIndex(of: activeHologram) {
             weaponIndex = index
@@ -2967,5 +2978,68 @@ private enum NexusRemoteUIEndpoint {
         let base = configured.hasSuffix("/") ? String(configured.dropLast()) : configured
         let suffix = mode == "login" ? "/nexus-ui?mode=login" : "/nexus-ui"
         return URL(string: base + suffix) ?? URL(fileURLWithPath: "/")
+    }
+}
+
+
+private struct DRTTextureOption: Identifiable {
+    let slot: DRTBundledPatchSlot
+    let title: String
+    var id: String { slot.rawValue }
+}
+
+private struct DRTTextureOptionsSheet: View {
+    @Environment(\\.dismiss) private var dismiss
+    let activeSlots: Set<String>
+    let isBusy: Bool
+    let onSelect: (DRTBundledPatchSlot, String) -> Void
+    private let options: [DRTTextureOption] = [
+        DRTTextureOption(slot: .goku, title: "Goku.3105"),
+        DRTTextureOption(slot: .gordo, title: "Gordo.3105"),
+        DRTTextureOption(slot: .zelikaGordo, title: "Zelika Gordo.3105"),
+        DRTTextureOption(slot: .javierMiller, title: "Javier Miller.3105"),
+        DRTTextureOption(slot: .maduroPreso2, title: "Maduro Preso-2.3105")
+    ]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(options) { option in
+                        let active = activeSlots.contains(option.slot.rawValue)
+                        Button { onSelect(option.slot, option.title) } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundStyle(active ? .black : DRTPatchUX.gold)
+                                Text(option.title)
+                                    .font(.system(size: 15, weight: .black, design: .rounded))
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                Text(active ? "ACTIVA" : "ACTIVAR")
+                                    .font(.system(size: 10, weight: .black))
+                                    .foregroundStyle(active ? .black : DRTPatchUX.gold)
+                            }
+                            .padding(16)
+                            .background(active ? DRTPatchUX.gold : Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(DRTPatchUX.gold.opacity(0.85), lineWidth: 1.2))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isBusy)
+                    }
+                }
+                .padding(18)
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("TEXTURAS")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Cerrar") { dismiss() }
+                        .foregroundStyle(DRTPatchUX.gold)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
     }
 }
