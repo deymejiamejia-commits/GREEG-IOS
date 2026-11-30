@@ -125,8 +125,15 @@ def client_attestation_request(
 
 def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
     """Validate a license and bind the device through the isolated Supabase bridge."""
+    hash_secret = os.environ.get("KEY_HASH_SECRET", "")
+    if not hash_secret:
+        raise RuntimeError("License hash secret is not configured.")
     metadata = {
-        "license_hash": hashlib.sha256(key.encode("utf-8")).hexdigest(),
+        "license_hash": hmac.new(
+            hash_secret.encode("utf-8"),
+            key.strip().upper().encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest(),
         "device_hash": hashlib.sha256(device_id.encode("utf-8")).hexdigest(),
     }
     response = signed_request(app_id, "security", "license", metadata=metadata)
