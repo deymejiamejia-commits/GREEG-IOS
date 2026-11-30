@@ -45,6 +45,100 @@ nav button.active{background:#24163c;border-color:var(--violet);box-shadow:0 0 1
 .status{margin-top:12px;padding:10px;border-radius:12px;background:#0c0b13;color:var(--muted);font-size:11px;min-height:34px}
 @media(min-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .model .silhouette,.model small{opacity:0}
+
+/* Responsive presentation: window width, not device model. */
+:root {
+  --ui-edge: clamp(12px, 3vw, 32px);
+  --ui-gap: clamp(10px, 1.8vw, 20px);
+  --ui-content: 1120px;
+}
+html { -webkit-text-size-adjust: 100%; }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+}
+header {
+  min-height: 64px;
+  height: auto;
+  padding: 10px max(var(--ui-edge), env(safe-area-inset-right, 0px)) 10px max(var(--ui-edge), env(safe-area-inset-left, 0px));
+  gap: 12px;
+}
+.brand { font-size: clamp(17px, 3vw, 24px); overflow-wrap: anywhere; }
+.icon { flex: 0 0 44px; width: 44px; height: 44px; }
+main {
+  width: 100%;
+  max-width: var(--ui-content);
+  padding: clamp(12px, 2.2vw, 26px) max(var(--ui-edge), env(safe-area-inset-right, 0px)) 18px max(var(--ui-edge), env(safe-area-inset-left, 0px));
+}
+.screen, .hero, .tile, .control, .login-shell { min-width: 0; }
+.hero { padding: clamp(14px, 2.4vw, 28px); }
+h1 { font-size: clamp(22px, 4vw, 32px); overflow-wrap: anywhere; }
+p { font-size: clamp(13px, 1.65vw, 16px); overflow-wrap: anywhere; }
+.model {
+  height: clamp(150px, min(66vw, 35vh), 380px);
+  height: clamp(150px, min(66vw, 35dvh), 380px);
+  width: 100%;
+}
+.model:before { width: clamp(120px, 30vw, 248px); height: clamp(120px, 30vw, 248px); }
+.controls, .grid { gap: var(--ui-gap); }
+.control, .tile { padding: clamp(12px, 1.7vw, 20px); overflow-wrap: anywhere; }
+.control { min-height: 72px; }
+.control strong, .tile strong { font-size: clamp(12px, 1.55vw, 16px); }
+.control small, .tile small { font-size: clamp(11px, 1.25vw, 13px); }
+.tile { min-height: 150px; gap: 10px; }
+.art { height: clamp(70px, 13vw, 145px); }
+.action { min-height: 44px; height: auto; padding: 10px 8px; white-space: normal; line-height: 1.3; }
+.status { font-size: clamp(12px, 1.4vw, 14px); overflow-wrap: anywhere; }
+nav {
+  z-index: 4;
+  padding-left: max(var(--ui-edge), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--ui-edge), env(safe-area-inset-right, 0px));
+  gap: var(--ui-gap);
+}
+nav button { flex: 1 1 0; width: auto; min-width: 0; max-width: 300px; min-height: 48px; height: auto; padding: 10px 6px; font-size: clamp(11px, 1.5vw, 14px); overflow-wrap: anywhere; }
+.menu {
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  right: max(var(--ui-edge), env(safe-area-inset-right, 0px));
+  width: min(260px, calc(100vw - 2 * var(--ui-edge)));
+  max-height: calc(100vh - 84px);
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+}
+.menu button { min-height: 44px; overflow-wrap: anywhere; }
+.login-shell { width: 100%; max-width: 520px; margin: clamp(12px, 7vh, 72px) auto 0; padding: clamp(20px, 4vw, 40px); }
+.login-mark { font-size: clamp(20px, 4vw, 32px); margin-bottom: clamp(18px, 5vh, 38px); overflow-wrap: anywhere; }
+.login-field input { font-size: 16px; width: 100%; }
+.login-submit { min-height: 50px; height: auto; padding: 12px; }
+body:has(#login.active) { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 359px) {
+  .hero { padding: 12px; }
+  .grid { grid-template-columns: 1fr; }
+  .control { padding: 10px; }
+  .brand { letter-spacing: 1px; }
+  nav button { letter-spacing: .5px; }
+}
+@media (min-width: 600px) {
+  main { padding-top: 22px; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .control { min-height: 84px; }
+  .tile { min-height: 175px; }
+}
+@media (min-width: 900px) {
+  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .login-shell { max-width: 560px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  header { padding-top: 6px; padding-bottom: 6px; min-height: 56px; }
+  main { padding-top: 10px; }
+  .model { height: clamp(120px, 40vh, 205px); }
+  .login-shell { margin-top: 6px; }
+  .login-mark { margin-bottom: 12px; }
+  .login-field { margin-top: 14px; }
+  .menu { top: calc(56px + env(safe-area-inset-top, 0px)); }
+}
 </style>
 </head>
 <body>
