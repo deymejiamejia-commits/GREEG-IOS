@@ -29,7 +29,7 @@ def signed_request(
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
-    if action not in ("download", "quota", "event", "device", "upload", "attest_challenge", "attest_register", "attest_verify"):
+    if action not in ("download", "quota", "event", "device", "upload", "attest_challenge", "attest_register", "attest_verify", "license"):
         raise ValueError("Unsupported signed storage operation.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
@@ -48,6 +48,7 @@ def signed_request(
             "attest_challenge": {"purpose", "request_scope", "license_hash", "device_hash", "key_id"},
             "attest_register": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "public_key_b64", "client_signature"},
             "attest_verify": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "request_scope", "method", "path", "body_sha256", "sent_at_ms", "client_signature"},
+            "license": {"license_hash", "device_hash"},
         }.get(action, set())
         if set(metadata) != allowed:
             raise ValueError("Invalid signed security metadata fields.")
@@ -119,4 +120,17 @@ def client_attestation_request(
     value = response.json()
     if not isinstance(value, dict):
         raise ValueError("Invalid attestation service response.")
+    return value
+
+
+def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
+    """Validate a license and bind the device through the isolated Supabase bridge."""
+    metadata = {
+        "license_hash": hashlib.sha256(key.encode("utf-8")).hexdigest(),
+        "device_hash": hashlib.sha256(device_id.encode("utf-8")).hexdigest(),
+    }
+    response = signed_request(app_id, "security", "license", metadata=metadata)
+    value = response.json()
+    if not isinstance(value, dict):
+        raise ValueError("Invalid license service response.")
     return value
