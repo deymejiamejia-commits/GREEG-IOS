@@ -1398,6 +1398,7 @@ private struct DRTExternalPanel: View {
                 case "HOLOGRAMA MORTY", "HOLOGRAMA TOCINO": slot = .tocino
                 case "HOLOGRAMA BICHO RARO": slot = .mencho
                 case "HOLOGRAMA PABLO ESCOBAR": slot = .pablo
+                case "HOLOGRAMA PERSONAJE": slot = .holoPersonaje
                 default: slot = nil
                 }
                 if let slot { toggleLucioSlot(slot, title: name) }
@@ -2392,6 +2393,7 @@ private enum DRTHologramChoice: String, CaseIterable {
     case tocino = "HOLOGRAMA MORTY"
     case mencho = "HOLOGRAMA BICHO RARO"
     case pablo = "HOLOGRAMA NARCOS P"
+    case holoPersonaje = "HOLOGRAMA PERSONAJE"
 
     var previewAssetName: String {
         switch self {
@@ -2401,6 +2403,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .tocino: return "LucioHologramTocino"
         case .mencho: return "LucioHologramMencho"
         case .pablo: return "LucioHologramPablo"
+        case .holoPersonaje: return "HoloPersonaje"
         }
     }
 
@@ -2412,6 +2415,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .tocino: return "flame.fill"
         case .mencho: return "person.crop.rectangle.stack.fill"
         case .pablo: return "person.2.fill"
+        case .holoPersonaje: return "person.crop.rectangle.fill"
         }
     }
 
@@ -2423,6 +2427,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .tocino: return "04"
         case .mencho: return "05"
         case .pablo: return "06"
+        case .holoPersonaje: return "07"
         }
     }
 
@@ -2434,6 +2439,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .tocino: return .tocino
         case .mencho: return .mencho
         case .pablo: return .pablo
+        case .holoPersonaje: return .holoPersonaje
         }
     }
 }
