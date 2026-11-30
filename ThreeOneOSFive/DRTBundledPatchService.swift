@@ -103,7 +103,7 @@ enum DRTPrivatePatchMetadata {
                 "gregg_personalizado", "morado", "celeste", "mia",
                 "scarface", "cartas", "mencho", "tocino"
             ]
-            let allowedSlots = requiredSlots.union(["fps144", "aim_custom"])
+            let allowedSlots = requiredSlots.union(["fps144", "aim_custom", "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2"])
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: Set(manifest.slots.keys)),
@@ -343,7 +343,7 @@ private enum GREEGProtectedPatchDelivery {
 
 /// Los parches de un mismo grupo comparten un archivo de destino. Mantener
 /// una sola opción activa por grupo protege las copias de restauración.
-enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky }
+enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky, textureGoku, textureGordo, textureZelikaGordo, textureJavierMiller, textureMaduroPreso2 }
 
 enum DRTBundledPatchSlot: String, CaseIterable {
     case head = "HEAD"
@@ -366,6 +366,11 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case mia = "MIA"
     case scarface = "SCARFACE"
     case cartas = "CARTAS"
+    case goku = "GOKU"
+    case gordo = "GORDO"
+    case zelikaGordo = "ZELIKA_GORDO"
+    case javierMiller = "JAVIER_MILLER"
+    case maduroPreso2 = "MADURO_PRESO_2"
 
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
@@ -440,7 +445,12 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         switch self {
         case .head, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
-        case .mia, .scarface, .cartas: return .sky
+                case .mia, .scarface, .cartas: return .sky
+        case .goku: return .textureGoku
+        case .gordo: return .textureGordo
+        case .zelikaGordo: return .textureZelikaGordo
+        case .javierMiller: return .textureJavierMiller
+        case .maduroPreso2: return .textureMaduroPreso2
         }
     }
 
@@ -728,6 +738,7 @@ enum DRTBundledPatchService {
             case .avatar: relativePath = avatarPath
             case .hologram: relativePath = hologramPath
             case .sky: relativePath = skyPath
+            case .textureGoku, .textureGordo, .textureZelikaGordo, .textureJavierMiller, .textureMaduroPreso2: throw DRTBundledPatchError.optionUnavailable
             }
         }
         // La verificación de rutas utiliza el mismo permiso temporal que
@@ -825,6 +836,7 @@ enum DRTBundledPatchService {
             case .avatar: expectedPath = avatarPath
             case .hologram: expectedPath = hologramPath
             case .sky: expectedPath = skyPath
+            case .textureGoku, .textureGordo, .textureZelikaGordo, .textureJavierMiller, .textureMaduroPreso2: expectedPath = project.rules.first?.relativePath ?? ""
             }
         }
         guard !project.isPrivate,
@@ -886,6 +898,7 @@ extension DRTBundledPatchService {
         case .avatar: expectedPrefix = "assetindexer."
         case .hologram: expectedPrefix = "shaders."
         case .sky: expectedPrefix = "optionalmap_pony."
+        case .textureGoku, .textureGordo, .textureZelikaGordo, .textureJavierMiller, .textureMaduroPreso2: throw DRTBundledPatchError.optionUnavailable
         }
 
         let name = source.lastPathComponent
@@ -1321,6 +1334,7 @@ private enum DRTCombinedPatchCoordinator {
             case .hologram: label = "Holograma"
             case .avatar: label = "AIM"
             case .sky: label = "Cielos Mod"
+            case .textureGoku, .textureGordo, .textureZelikaGordo, .textureJavierMiller, .textureMaduroPreso2: label = "Textura"
             }
             if !slot.hasBundledAsset {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
@@ -1760,6 +1774,7 @@ struct DRTSelectionWorkflow: View {
         case .hologram: return slot == .celeste ? DRTPatchUX.cyan : DRTPatchUX.violet
         case .avatar: return Color(red: 1, green: 0.78, blue: 0.26)
         case .sky: return DRTPatchUX.cyan
+        case .textureGoku, .textureGordo, .textureZelikaGordo, .textureJavierMiller, .textureMaduroPreso2: return DRTPatchUX.gold
         }
     }
 
