@@ -1,4 +1,10 @@
-<!doctype html>
+from fastapi.responses import HTMLResponse
+
+
+def render_nexus_ui(app_id: str) -> HTMLResponse:
+    if app_id not in {"3105", "3106"}:
+        raise ValueError("Unsupported app")
+    html = r'''<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -18,7 +24,7 @@ main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px
 .hero-art{position:absolute;inset:7% 3% 4%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#2469a644,transparent 65%)}
 .hero-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 15px #138bff99)}
 .hero-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:#a9d9ff;font-weight:900;letter-spacing:3px;text-shadow:0 0 16px #168cff}
-.target{position:absolute;min-width:86px;padding:8px 10px;border-radius:22px;background:#06101deF;border:1.5px solid #51c9ff;box-shadow:0 0 10px #138dff88;color:#fff;font-size:10px;font-weight:900;letter-spacing:.8px}
+.target{position:absolute;min-width:86px;padding:8px 10px;border-radius:22px;background:#06101def;border:1.5px solid #51c9ff;box-shadow:0 0 10px #138dff88;color:#fff;font-size:10px;font-weight:900;letter-spacing:.8px}
 .target.on,.item.selected,.holo.selected{border-color:var(--green);box-shadow:0 0 15px #00f58a99;color:#b9ffdf;background:#05251b}
 #head{left:4%;top:16%}#drag{right:4%;top:12%}#chest{left:4%;bottom:19%}#neck{right:4%;bottom:42%}
 .section-title{font-size:16px;font-weight:1000;letter-spacing:1.2px;margin:4px 2px 12px;text-shadow:0 0 10px #168cff77}
@@ -67,11 +73,12 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <nav><button class="active" data-page="home">◎<br>Inicio</button><button data-page="holograms">⬡<br>Hologramas</button></nav>
 </div>
 <script>
-(()=>{const appId=document.documentElement.dataset.app||document.body.dataset.app||"3105";const pages=["home","holograms","skies","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0}
+(()=>{const appId="3105";const pages=["home","holograms","skies","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0}
 function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:appId,action,name})}catch(e){}}
-document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
+document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 document.getElementById("dots").addEventListener("click",()=>document.getElementById("menu").classList.toggle("open"));
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.page);if(b.dataset.page==="stats")send("stats","OPEN")}));
 document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;el.classList.toggle("selected");if(el.classList.contains("target"))el.classList.toggle("on");send(a,n)}));
 })();
-</script></body></html>
+</script></body></html>'''
+    return HTMLResponse(content=html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
