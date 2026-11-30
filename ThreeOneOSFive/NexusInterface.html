@@ -168,7 +168,18 @@ function tick(){if(deadline===null)return;const sec=Math.max(0,Math.ceil((deadli
 function startCountdown(){if(deadline===null){try{const saved=Number(localStorage.getItem('nexus.stats.deadline.v1'));if(saved>0)deadline=saved;}catch{}if(deadline===null){deadline=Date.now()+86400000;try{localStorage.setItem('nexus.stats.deadline.v1',String(deadline));}catch{}}}tick();}
 stats.addEventListener('click',()=>{stats.closest('details').open=false;startCountdown();select('statsPanel');});
 setInterval(tick,250);document.addEventListener('visibilitychange',tick);
-const options=Array.from(document.querySelectorAll('.callout,.holoCard,.textureCard'));
-options.forEach(btn=>{btn.setAttribute('aria-pressed','false');btn.addEventListener('click',()=>{const was=btn.getAttribute('aria-pressed')==='true';options.forEach(item=>item.setAttribute('aria-pressed',String(item===btn&&!was)));});});
+const optionGroups=[
+  Array.from(document.querySelectorAll('.callout')),
+  Array.from(document.querySelectorAll('.holoCard:not(.skyCard)')),
+  Array.from(document.querySelectorAll('.skyCard')),
+  Array.from(document.querySelectorAll('.textureCard'))
+];
+optionGroups.forEach(group=>group.forEach(btn=>{
+  btn.setAttribute('aria-pressed','false');
+  btn.addEventListener('click',()=>{
+    const was=btn.getAttribute('aria-pressed')==='true';
+    group.forEach(item=>item.setAttribute('aria-pressed',String(item===btn&&!was)));
+  });
+}));
 select('homePanel');
-})();</script></body></html>
+})();</script><script>(()=>{const APP_ID="3105";function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:APP_ID,action,name:String(name||"").trim().slice(0,80)});}catch(e){}}function label(el){const strong=el.querySelector("strong");return (strong?strong.textContent:el.textContent||"").replace(/\\s+/g," ").trim().toUpperCase();}document.addEventListener("click",event=>{const target=event.target instanceof Element?event.target:null;if(!target)return;const control=target.closest(".callout");if(control){send("toggle",label(control));return;}const texture=target.closest(".textureCard");if(texture){const shown=label(texture);const aliases={"JAVIER":"Javier Miller.3105","MADURO PRESO":"Maduro Preso-2.3105","ZELIKA":"Zelika Gordo.3105","GOKU":"Goku.3105","GORDO":"Gordo.3105","PRESIDENTE DEL SALVADOR":"Presidente del Salvador.3105"};send("texture",aliases[shown]||shown);return;}const sky=target.closest(".skyCard");if(sky){send("sky",label(sky));return;}const hologram=target.closest(".holoCard");if(hologram){send("hologram",label(hologram));}},true);})();</script></body></html>
