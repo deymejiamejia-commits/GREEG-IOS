@@ -371,6 +371,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case zelikaGordo = "ZELIKA_GORDO"
     case javierMiller = "JAVIER_MILLER"
     case maduroPreso2 = "MADURO_PRESO_2"
+    case holoPersonaje = "HOLO_PERSONAJE"
 
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
@@ -444,7 +445,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje: return .hologram
                 case .mia, .scarface, .cartas: return .sky
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2: return .textures
         }
