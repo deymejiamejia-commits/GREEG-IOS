@@ -2989,7 +2989,7 @@ private struct DRTTextureOption: Identifiable {
 }
 
 private struct DRTTextureOptionsSheet: View {
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
     let activeSlots: Set<String>
     let isBusy: Bool
     let onSelect: (DRTBundledPatchSlot, String) -> Void
