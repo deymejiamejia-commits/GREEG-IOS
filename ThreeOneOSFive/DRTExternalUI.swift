@@ -2053,10 +2053,9 @@ private struct DRTExternalPanel: View {
             activeTargets = []
         }
         activeHologram = DRTHologramChoice.allCases.first { $0.slot == hologram }
-        let textureSlots: [DRTBundledPatchSlot] = [.goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2]
-        activeTextureSlots = Set(textureSlots.compactMap { slot in
-            DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot ? slot.rawValue : nil
-        })
+        activeTextureSlots = Set(
+            DRTBundledPatchService.confirmedActiveSlot(in: .textures).map { [$0.rawValue] } ?? []
+        )
         if let activeHologram,
            let index = DRTHologramChoice.allCases.firstIndex(of: activeHologram) {
             weaponIndex = index
