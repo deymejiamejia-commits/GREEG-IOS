@@ -96,10 +96,10 @@ class Private3105APITests(unittest.TestCase):
             CATALOG_REQUIRED_SLOTS, CATALOG_OPTIONAL_SLOTS
         )
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
-        # Mirror the canonical private-bridge catalog: 21 required entries
-        # plus optional fps144 and aim_custom compatibility entries.
+        # Mirror the canonical private-bridge catalog: 21 required entries,
+        # two compatibility entries, and five optional texture slots.
         names = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
-        assert len(names) == 23
+        assert len(names) == 28
         document = {
             "version": 2, "app_id": "3105", "slots": {
                 slot: {
@@ -114,7 +114,7 @@ class Private3105APITests(unittest.TestCase):
                 "key":"TEST", "device_id":"test-device", "app_id":"3105"
             })
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(len(result.json()["slots"]), 23)
+        self.assertEqual(len(result.json()["slots"]), 28)
         self.assertIn("aim_custom", result.json()["slots"])
         self.assertIn("no-store", result.headers.get("cache-control", ""))
 
