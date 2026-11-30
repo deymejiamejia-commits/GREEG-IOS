@@ -956,7 +956,7 @@ struct DRTExternalRootView: View {
     var body: some View {
         Group {
             if authorizedKey != nil {
-                DRTExternalPanel()
+                NexusLocalInterface()
             } else if restoring {
                 ZStack {
                     Color.black.ignoresSafeArea()
@@ -3092,4 +3092,44 @@ private struct DRTTextureOptionsSheet: View {
         }
         .preferredColorScheme(.dark)
     }
+}
+
+
+// Local NEXUS presentation only. No native script-message handlers or patch callbacks.
+private struct NexusLocalInterface: UIViewRepresentable {
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        var resourceURL: URL?
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            let allowed = url == resourceURL || url.absoluteString == "about:blank"
+            decisionHandler(allowed ? .allow : .cancel)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.isOpaque = false
+        webView.backgroundColor = .black
+        webView.scrollView.backgroundColor = .black
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.navigationDelegate = context.coordinator
+        if let url = Bundle.main.url(forResource: "NexusInterface", withExtension: "html") {
+            context.coordinator.resourceURL = url
+            webView.loadFileURL(url, allowingReadAccessTo: url)
+        } else {
+            webView.loadHTMLString("<html><body style='background:#000;color:white'>NEXUS: recurso no disponible.</body></html>", baseURL: nil)
+        }
+        return webView
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
