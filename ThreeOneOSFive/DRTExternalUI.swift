@@ -3011,18 +3011,18 @@ private struct DRTTextureOptionsSheet: View {
                             HStack(spacing: 12) {
                                 Image(systemName: "sparkles")
                                     .font(.system(size: 20, weight: .bold))
-                                    .foregroundStyle(active ? .black : DRTPatchUX.gold)
+                                    .foregroundStyle(active ? .black : VMStoreTheme.gold)
                                 Text(option.title)
                                     .font(.system(size: 15, weight: .black, design: .rounded))
                                     .foregroundStyle(.white)
                                 Spacer()
                                 Text(active ? "ACTIVA" : "ACTIVAR")
                                     .font(.system(size: 10, weight: .black))
-                                    .foregroundStyle(active ? .black : DRTPatchUX.gold)
+                                    .foregroundStyle(active ? .black : VMStoreTheme.gold)
                             }
                             .padding(16)
-                            .background(active ? DRTPatchUX.gold : Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(DRTPatchUX.gold.opacity(0.85), lineWidth: 1.2))
+                            .background(active ? VMStoreTheme.gold : Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(VMStoreTheme.gold.opacity(0.85), lineWidth: 1.2))
                         }
                         .buttonStyle(.plain)
                         .disabled(isBusy)
@@ -3036,7 +3036,7 @@ private struct DRTTextureOptionsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Cerrar") { dismiss() }
-                        .foregroundStyle(DRTPatchUX.gold)
+                        .foregroundStyle(VMStoreTheme.gold)
                 }
             }
         }
