@@ -1865,15 +1865,24 @@ private struct DRTExternalPanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 14)
                     .stroke(lucioViolet.opacity(0.38), lineWidth: 1))
 
-            Image(choice.previewAssetName)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .saturation(1.62)
-                .contrast(1.20)
-                .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 3)
+            if choice == .holoPersonaje {
+                Image(systemName: "person.crop.rectangle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(lucioHologramTint(choice))
+                    .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
+                    .padding(24)
+            } else {
+                Image(choice.previewAssetName)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .saturation(1.62)
+                    .contrast(1.20)
+                    .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+            }
         }
         .accessibilityLabel("Vista previa ilustrativa de \(choice.rawValue)")
     }
