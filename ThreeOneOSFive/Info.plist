@@ -6,6 +6,8 @@
 	<string>en</string>
 	<key>VM_STORE_LICENSE_URL</key>
 	<string>https://nexus-seguridad-3105.onrender.com/api/validate</string>
+	<key>GREEG_3105_PATCH_API_URL</key>
+	<string>https://nexus-seguridad-3105.onrender.com</string>
     <key>CFBundleDisplayName</key>
 	<string>X TERMINIO</string>
 	<key>CFBundleExecutable</key>
