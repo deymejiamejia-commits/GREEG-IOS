@@ -1400,6 +1400,17 @@ private struct DRTExternalPanel: View {
                 default: slot = nil
                 }
                 if let slot { toggleLucioSlot(slot, title: name) }
+            case "texture":
+                let slot: DRTBundledPatchSlot?
+                switch name {
+                case "Goku.3105": slot = .goku
+                case "Gordo.3105": slot = .gordo
+                case "Zelika Gordo.3105": slot = .zelikaGordo
+                case "Javier Miller.3105": slot = .javierMiller
+                case "Maduro Preso-2.3105": slot = .maduroPreso2
+                default: slot = nil
+                }
+                if let slot { toggleLucioSlot(slot, title: name) }
             case "stats":
                 showingLogs = true
             case "sky":
@@ -2986,7 +2997,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "stats", "sky", "textures"].contains(action),
+                  ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures"].contains(action),
                   name.count <= 80 else { return }
             onAction(action, name)
         }
