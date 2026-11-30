@@ -46,7 +46,7 @@ _private_request_limiter = SlidingWindowLimiter()
 
 @app.middleware("http")
 async def limit_untrusted_api_calls(request: Request, call_next):
-    if request.url.path.startswith("/api/v1/"):
+    if request.url.path.startswith("/api/v1/") or request.url.path == "/api/validate":
         client = request.client.host if request.client is not None else "unknown"
         ip_fingerprint = hashlib.sha256(client.encode("utf-8")).hexdigest()
         if not _private_request_limiter.allow("ip:" + ip_fingerprint, limit=120):
@@ -191,6 +191,16 @@ def private_catalog() -> tuple[Path, dict]:
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
+
+@app.post("/api/validate")
+async def validate_license(request: LicenseRequest) -> dict:
+    """Compatibility endpoint used by the iOS login screen."""
+    claims = await authorize(request)
+    return {
+        "valid": True,
+        "state": "active",
+        "expires_at": claims.get("expires_at"),
+    }
 
 
 def _validate_private_metadata(raw: bytes) -> bytes:
