@@ -122,6 +122,12 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         self.assertIn("DRTServerTrustPinning.swift", project)
         self.assertIn("DRTServerTrustPinning.swift", project)
 
+    def test_project_does_not_copy_local_outfit_catalog_into_app(self):
+        root = Path(__file__).resolve().parents[1]
+        project = (root / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
+        self.assertNotIn("AlokModel in Resources", project)
+        self.assertIn("path = AlokModel;", project)
+
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
