@@ -353,8 +353,8 @@ private struct KeyResponse: Decodable {
 }
 private enum AccessAPI {
     static func validate(_ key: String) async throws -> KeyResponse {
-        let configured = Bundle.main.object(forInfoDictionaryKey: "BRUJULA_LICENSE_URL") as? String
-        guard let url = URL(string: configured ?? "https://lucio-cheats-keys.onrender.com/api/validate") else {
+        let configured = Bundle.main.object(forInfoDictionaryKey: "NEXUS_LICENSE_URL") as? String
+        guard let url = URL(string: configured ?? "https://nexus-hacks-keys.onrender.com/api/validate") else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
