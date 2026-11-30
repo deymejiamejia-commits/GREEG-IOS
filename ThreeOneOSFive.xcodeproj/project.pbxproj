@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AE7B22000000000000000001 /* NexusInterface.html in Resources */ = {isa = PBXBuildFile; fileRef = AE7B22000000000000000002; };
 		VM3D0001 /* VMOutfit3DSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = VM3D0002; };
 		A10A10A10A10A10A10A10A10 /* AlokModel in Resources */ = {isa = PBXBuildFile; fileRef = A10A10A10A10A10A10A10A11; };
 		DRT90001 /* DRTExternalUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90002; };
@@ -87,6 +88,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AE7B22000000000000000002 /* NexusInterface.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = NexusInterface.html; sourceTree = "<group>"; };
 		VM3D0002 /* VMOutfit3DSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMOutfit3DSystem.swift; sourceTree = "<group>"; };
 		A10A10A10A10A10A10A10A11 /* AlokModel */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AlokModel; sourceTree = "<group>"; };
 		DRT90002 /* DRTExternalUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTExternalUI.swift; sourceTree = "<group>"; };
@@ -225,6 +227,7 @@
 				3105A406 /* kexploit */,
 				3105A120 /* Localizable.strings */,
 				3105A031 /* Assets.xcassets */,
+				AE7B22000000000000000002 /* NexusInterface.html */,
 			);
 			path = ThreeOneOSFive;
 			sourceTree = "<group>";
@@ -416,6 +419,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3105A211,
+				AE7B22000000000000000001 /* NexusInterface.html in Resources */,
 				A10A10A10A10A10A10A10A10 /* AlokModel in Resources */,
 				3105A228,
 			);
