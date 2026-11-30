@@ -2,6 +2,7 @@
 """Verificar el FBX UV original, sus seis atlas y tarjetas doradas."""
 from __future__ import annotations
 import hashlib
+import json
 import pathlib
 import plistlib
 import shutil
@@ -25,8 +26,8 @@ def main():
     renderer = base / "VMOutfit3DSystem.swift"
     patcher = base / "DRTBundledPatchService.swift"
     project = root / (target + ".xcodeproj") / "project.pbxproj"
-    hologram = base / "Assets.xcassets/DRTGreggPersonalizado.dataset/Holo-2.3105"
-    for resource in (screen, renderer, patcher, project, hologram):
+    manifest_path = root / "private_patch_updates/hologram_replacements/manifest.json"
+    for resource in (screen, renderer, patcher, project, manifest_path):
         verify(resource.is_file(), "Falta recurso: " + str(resource))
 
     ui = screen.read_text(encoding="utf-8")
@@ -99,15 +100,41 @@ def main():
     verify("PERSONAJE ORIGINAL · FBX 3D" in ui,
            "El visor aún se describe como una recreación")
 
-    bundle = hologram.read_bytes()
-    verify(bundle.startswith(b"3105PATCH\x00"), "Paquete .3105 inválido")
-    verify(hashlib.sha256(bundle).hexdigest() ==
-           "e7d8321f487e0d4fa1f1d718eed4e8395bbecac4b446b89b59a365c902aa0ce6",
-           "El holograma no coincide con Holo-2(1).3105")
-    obj = plistlib.loads(bundle[len(b"3105PATCH\x00"):])
-    verify(str(obj.get("packageID")).upper() ==
-           "287F92E9-1F78-41CD-9E04-AE0A6730A382",
-           "PackageID del holograma incorrecto")
+    # Los hologramas se distribuyen desde Storage privado, no dentro de Assets.xcassets.
+    # Validar los paquetes reales versionados y sus metadatos contra el manifiesto.
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    verify(manifest.get("schema") == 1
+           and set(manifest.get("intended_app_ids", [])) == {"3105", "3106"},
+           "Manifiesto de hologramas inválido")
+    expected_slots = {
+        "mencho": {
+            "payload_file": "bicho_raro.3105",
+            "packageID": "8A11203C-A26D-4702-A379-10EEC8DEEBA8",
+            "sha256": "41737f11eddea8d068c3e017934d4de9e8e2a96b4f15440eb31f63367226e8d1",
+            "size_bytes": 1488272,
+        },
+        "tocino": {
+            "payload_file": "morty.3105",
+            "packageID": "D91E48BD-8344-415B-92E8-567ACDBA4D45",
+            "sha256": "002e3cf3f2ab513bd2cb9aa13f20e6dde89bcdf24f15de90451b43588ccb3f57",
+            "size_bytes": 1488266,
+        },
+    }
+    slots = manifest.get("slots", {})
+    for slot, expected in expected_slots.items():
+        entry = slots.get(slot, {})
+        verify(all(entry.get(key) == value for key, value in expected.items()),
+               "Metadatos incorrectos para el holograma " + slot)
+        payload = root / "private_patch_updates/hologram_replacements" / expected["payload_file"]
+        verify(payload.is_file(), "Falta paquete privado: " + str(payload))
+        bundle = payload.read_bytes()
+        verify(len(bundle) == expected["size_bytes"]
+               and bundle.startswith(b"3105PATCH\x00")
+               and hashlib.sha256(bundle).hexdigest() == expected["sha256"],
+               "Paquete privado ausente o modificado: " + expected["payload_file"])
+        obj = plistlib.loads(bundle[len(b"3105PATCH\x00"):])
+        verify(str(obj.get("packageID")).upper() == expected["packageID"],
+               "PackageID incorrecto: " + expected["payload_file"])
 
     verify("VMFixedCharacterRenderer.install" in ui,
            "Falta el visor del personaje estático")

@@ -1,114 +1,129 @@
-name: VM EXTERNAL · Compilar 3105
+name: Build protected 3105 IPA
 
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
+    branches: ["feature/x-terminio-3105-vm-sync"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-ipa:
-    name: Compilar y verificar VM EXTERNAL
+  build-ios:
     runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      CM_BUILD_DIR: ${{ github.workspace }}
+      XCODE_PROJECT: ThreeOneOSFive.xcodeproj
+      XCODE_SCHEME: "3105"
+      IPA_NAME: X-TERMINIO-3105
+      GREEG_3105_PROTECTED_PATCHES: "1"
+      GREEG_3105_PATCH_API_URL: https://greeg-3105-private-patches-v2.onrender.com
     steps:
-      - name: Descargar codigo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        name: Checkout source
 
-      - name: Verificar proyecto de Xcode
-        shell: bash
+      - name: Verify Xcode project
         run: |
           set -euo pipefail
-          test -d ThreeOneOSFive.xcodeproj
-          xcodebuild -list -project ThreeOneOSFive.xcodeproj
+          test -d "$XCODE_PROJECT"
+          xcodebuild -list -project "$XCODE_PROJECT"
 
-      - name: Verificar personaje ASD FBX fijo y paquete GREGG
-        shell: bash
+      - name: Install VM STORE icon and backgrounds
         run: |
           set -euo pipefail
-          test -s "ThreeOneOSFive/Assets.xcassets/GreggCharacterMesh.dataset/mesh.bin"
-          test -s "ThreeOneOSFive/Assets.xcassets/DRTGreggPersonalizado.dataset/Holo-2.3105"
-          python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
-          # Comprobar que los seis PNG reales están en el catálogo Xcode.
-          for spec in "GreggAtlasSkinStylized:Tex_0225_0out.png" "GreggAtlasJacket:Tex_0045_0out.png" "GreggAtlasFootwear:Tex_0000_0out.png" "GreggAtlasFace:Tex_0063_0out.png" "GreggAtlasHair:Tex_0261_0out.png" "GreggAtlasSkinDetail:Tex_0027_0out.png"; do
-            name="${spec%%:*}"; file="${spec#*:}"
-            test -s "ThreeOneOSFive/Assets.xcassets/${name}.dataset/${file}"
+          test -f "VM_STORE_icono_y_7_fondos.zip"
+          /usr/bin/unzip -oq "VM_STORE_icono_y_7_fondos.zip" "Assets.xcassets/*" -d "$CM_BUILD_DIR/ThreeOneOSFive"
+          test -s "ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+          test -s "ThreeOneOSFive/Assets.xcassets/VMStoreBrand.imageset/VMStoreBrand.jpg"
+          for i in 1 2 3 4 5 6 7; do
+            test -s "ThreeOneOSFive/Assets.xcassets/VMStoreFondo${i}.imageset/VMStoreFondo${i}.jpg"
           done
-          # El catálogo UID y los 18 fragmentos del personaje anterior ya no van en la IPA.
-          rm -f "ThreeOneOSFive/AlokModel/catalogo_ropa.json"
-          rm -rf "ThreeOneOSFive/Assets.xcassets/VMOutfitCatalog.dataset"
-          find "ThreeOneOSFive/Assets.xcassets" -maxdepth 1 -type d \
-            -name 'XTerminioCharacterModelPart*.dataset' -exec rm -rf {} +
 
-
-      - name: Compilar VM EXTERNAL para iPhone
-        shell: bash
+      - name: Prepare app assets
         run: |
           set -euo pipefail
-          xcodebuild \
-            -project ThreeOneOSFive.xcodeproj \
-            -scheme 3105 \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+          bash scripts/prepare_x_terminio_icon.sh
+          bash scripts/vm_store_optimize_resources.sh "$CM_BUILD_DIR/ThreeOneOSFive"
+          ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
+          test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
+          python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
+          test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
+          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' -exec rm -rf {} +
+          find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
 
-      - name: Crear IPA con Payload en la raiz
-        shell: bash
+      - name: Apply iOS compatibility patch
         run: |
           set -euo pipefail
-          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/3105.app"
+          PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
+          if [ -f "$PATCH_PATH" ]; then
+            git apply "$PATCH_PATH" || echo "Compatibility patch already applied or requires manual integration."
+          fi
+
+      - name: Test and prepare protected patch delivery
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_hologram_switch.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
+          python3 -m pip install 'httpx==0.28.1'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
+          python3 scripts/prepare_greeg_3105_protected_build.py --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
+          python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
+
+      - name: Build iOS Release
+        run: |
+          set -euo pipefail
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$CM_BUILD_DIR/_DerivedData" CODE_SIGNING_ALLOWED=NO build
+
+      - name: Package and audit protected IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
           test -d "$APP_PATH"
           test -s "$APP_PATH/Info.plist"
-          mkdir -p "$RUNNER_TEMP/IPA/Payload" dist
-          /usr/bin/ditto "$APP_PATH" "$RUNNER_TEMP/IPA/Payload/3105.app"
-          (
-            cd "$RUNNER_TEMP/IPA"
-            /usr/bin/ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/dist/VM-EXTERNAL-3105.ipa"
-          )
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
+          BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
+          test "$DISPLAY_NAME" = "X TERMINIO"
+          case "$BUNDLE_NAME" in 3105|"X TERMINIO") ;; *) exit 1 ;; esac
+          OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
+          mkdir -p "$OUTPUT_DIR/Payload"
+          python3 -c 'import plistlib,sys; p=sys.argv[1]; x=plistlib.load(open(p,"rb")); raw=open(p,"rb").read(); assert "E0" not in x and "E1" not in x; assert sys.argv[2].encode() not in raw; assert b"VM_STORE_LICENSE_URL" not in raw' "$APP_PATH/Info.plist" "${GREEG_3105_PATCH_API_URL%/}"
+          xcrun --find assetutil >/dev/null
+          xcrun assetutil --info "$APP_PATH/Assets.car" > "$OUTPUT_DIR/greeg-3105-assets-audit.json"
+          if grep -E '"Name"[[:space:]]*:[[:space:]]*"(DRTVault|DRTUpdated|DRTAntenna|DRTGreggPersonalizado|DRTLocal|CieloMod)' "$OUTPUT_DIR/greeg-3105-assets-audit.json"; then exit 1; fi
+          if find "$APP_PATH" -type f -name "*.3105" | grep -q .; then exit 1; fi
+          python3 scripts/audit_protected_ipa.py --app "$APP_PATH"
+          /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
+          (cd "$OUTPUT_DIR" && /usr/bin/zip -q -r -X -9 "$IPA_NAME.ipa" Payload)
+          IPA_PATH="$OUTPUT_DIR/$IPA_NAME.ipa"
+          /usr/bin/unzip -tq "$IPA_PATH"
+          /usr/bin/unzip -Z -1 "$IPA_PATH" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
+          CHECK_DIR="$(/usr/bin/mktemp -d)"
+          trap 'rm -rf "$CHECK_DIR"' EXIT
+          /usr/bin/unzip -qq "$IPA_PATH" -d "$CHECK_DIR"
+          EXTRACTED_APP="$CHECK_DIR/Payload/3105.app"
+          test -s "$EXTRACTED_APP/Info.plist"
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
+          test -s "$EXTRACTED_APP/$EXECUTABLE"
+          test "$(find "$EXTRACTED_APP" -type l | wc -l | tr -d '[:space:]')" = "0"
+          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --output "$OUTPUT_DIR/security-release-manifest.json"
+          /bin/ls -lh "$IPA_PATH"
+          /usr/bin/shasum -a 256 "$IPA_PATH"
 
-      - name: Validar integridad y estructura de IPA
-        shell: bash
-        run: |
-          set -euo pipefail
-          /usr/bin/unzip -tq dist/VM-EXTERNAL-3105.ipa
-          python3 - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile
-          import plistlib
-          import hashlib
-          ipa = Path("dist/VM-EXTERNAL-3105.ipa")
-          assert ipa.stat().st_size > 0, "La IPA esta vacia"
-          with ZipFile(ipa) as z:
-              bad = z.testzip()
-              assert bad is None, f"Archivo ZIP corrupto: {bad}"
-              names = set(z.namelist())
-              plist_path = "Payload/3105.app/Info.plist"
-              assert plist_path in names, f"Falta {plist_path}"
-              info = plistlib.loads(z.read(plist_path))
-              assert info.get("CFBundleDisplayName") == "VM EXTERNAL", f"Nombre visible incorrecto: {info.get('CFBundleDisplayName')}"
-              exe = info.get("CFBundleExecutable", "3105")
-              assert "Payload/3105.app/" + exe in names, f"Falta el ejecutable: {exe}"
-              # El personaje y el holograma son datos compilados en Assets.car.
-              assert "Payload/3105.app/Assets.car" in names, "Faltan malla FBX u holograma en Assets.car"
-              for filename in ("rambut.jpg", "20210528_115100.jpg",
-                               "kacamata.jpg", "kulit.jpg", "celana.jpg"):
-                  texture = f"Payload/3105.app/AlokModel/Textures/{filename}"
-                  assert texture in names, f"Falta textura UV en IPA: {texture}"
-              assert not any(n.startswith("../") or n.startswith("/") for n in names), "Rutas invalidas"
-              print("IPA_VALIDADA: ", ipa.name)
-              print("Bundle ID: ", info.get("CFBundleIdentifier"))
-              print("Tamano: ", ipa.stat().st_size, "bytes")
-              print("SHA256: ", hashlib.sha256(ipa.read_bytes()).hexdigest())
-          PY
-
-      - name: Publicar IPA en Artifacts
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VM-EXTERNAL-3105-IPA
-          path: dist/*.ipa
+          name: X-TERMINIO-3105-IPA
+          path: |
+            build/ios/ipa/*.ipa
+            build/ios/ipa/security-release-manifest.json
           if-no-files-found: error
-          compression-level: 0
+          retention-days: 14

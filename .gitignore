@@ -42,3 +42,6 @@ DerivedData/
 *.tmp
 *.swp
 *~
+
+# Packages generated in a disposable Render build: never commit payload bytes.
+services/greeg_3105_private/_private_payloads/

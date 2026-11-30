@@ -1,0 +1,23 @@
+name: Remote configuration backend checks
+
+on:
+  push:
+    branches:
+      - feature/x-terminio-3105-vm-sync
+    paths:
+      - services/greeg_3105_private/**
+      - .github/workflows/remote-config-backend-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  python-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile private service
+        run: python -m compileall -q services/greeg_3105_private

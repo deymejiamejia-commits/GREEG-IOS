@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.audit_protected_ipa import scan
+
+
+class CompiledIPASecurityAuditTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.app = Path(self.temporary.name) / "Release.app"
+        self.app.mkdir()
+        (self.app / "Info.plist").write_bytes(b"test plist")
+
+    def test_allows_normal_ui_media_and_server_url(self):
+        (self.app / "appbin").write_bytes(b"generic user interface text")
+        (self.app / "background.mp4").write_bytes(b"synthetic video data")
+        (self.app / "endpoint.txt").write_bytes(b"https://api.example.com")
+        self.assertEqual(scan(self.app), [])
+
+    def test_rejects_full_relative_target_path(self):
+        (self.app / "appbin").write_bytes(
+            b"prefix Documents/contentcache/Optional/ios/something/test.bundle suffix"
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_utf16_target_path(self):
+        (self.app / "appbin").write_bytes(
+            "Documents/contentcache/Compulsory/ios/a.bundle".encode("utf-16le")
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_utf16_big_endian_target_path(self):
+        (self.app / "appbin").write_bytes(
+            "Documents/contentcache/Optional/ios/a.bundle".encode("utf-16be")
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_case_variant_target_path(self):
+        (self.app / "appbin").write_bytes(
+            b"documents/CONTENTCACHE/optional/IOS/private.bundle"
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_randomized_filename_without_folder(self):
+        (self.app / "appbin").write_bytes(b"assetindexer.ABCDEFGHIJKLMNOPQRSTUV")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_embedded_instrumentation_library(self):
+        library = self.app / "Frameworks" / "FridaGadget.dylib"
+        library.parent.mkdir()
+        library.write_bytes(b"pretend dylib")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_instrumentation_directory_case_insensitively(self):
+        library = self.app / "Frameworks" / "ELLEKIT.framework" / "stub"
+        library.parent.mkdir(parents=True)
+        library.write_bytes(b"pretend framework")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_server_only_signing_material(self):
+        (self.app / "appbin").write_bytes(
+            b"client code: VM_PRIVATE_STORAGE_SIGNING_SEED_B64"
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_private_key_material(self):
+        (self.app / "appbin").write_bytes(
+            b"-----BEGIN PRIVATE KEY-----\\n"
+        )
+        self.assertTrue(scan(self.app))
+
+    def test_allows_own_keychain_namespace(self):
+        (self.app / "payload").write_bytes(
+            b"com.vmstore.private-patch-metadata.3105"
+        )
+        self.assertEqual(scan(self.app), [])
+
+    def test_rejects_descriptive_internal_identifiers(self):
+        for value in (
+            b"PatchProjectStore",
+            b"PatchWorkspaceService",
+            b"VM_STORE_PATCH_API_URL",
+            b"com.vmstore.private-patch-metadata.3106",
+            b"vm-store-keys.onrender.com/api/validate",
+            b"greeg-3105-private-patches-v2.onrender.com",
+            b"96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
+            b"69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470",
+            b"d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf",
+            b"8d25cd97229dbf70356bda4eb3cc734031e24cf00fafcfd32dc76eb5841c7ea8",
+            b"34d8a73ee208d9bcdb0d956520934b4e40e69482596e8b6f73c8426b010a6f48",
+            b"349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d",
+        ):
+            with self.subTest(marker=value):
+                (self.app / "payload").write_bytes(value)
+                self.assertTrue(scan(self.app))
+
+
+    def test_tls_pinning_is_wired_to_private_patch_delivery(self):
+        root = Path(__file__).resolve().parents[1]
+        pinning = (root / "ThreeOneOSFive" / "DRTServerTrustPinning.swift").read_text(encoding="utf-8")
+        delivery = (root / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
+        project = (root / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
+        self.assertIn("static let patchAPIURL", pinning)
+        self.assertIn("static let licenseValidationURL", pinning)
+        release_transform = (root / "scripts" / "minimize_release_surface.py").read_text(encoding="utf-8")
+        self.assertIn("@inline(never)", release_transform)
+        self.assertIn("SecTrustEvaluateWithError", pinning)
+        self.assertIn("SecPolicyCreateSSL(true, expectedHost", pinning)
+        self.assertIn("SecTrustCopyCertificateChain", pinning)
+        self.assertIn("delegate: pinningDelegate", delivery)
+        self.assertNotIn("ConfidentialKit", project)
+        self.assertNotIn("swift-confidential", project)
+        self.assertIn("DRTServerTrustPinning.swift", project)
+        self.assertIn("DRTServerTrustPinning.swift", project)
+
+    def test_rejects_unprotected_package(self):
+        (self.app / "raw.3105").write_bytes(b"example data")
+        self.assertTrue(scan(self.app))
+
+
+if __name__ == "__main__":
+    unittest.main()

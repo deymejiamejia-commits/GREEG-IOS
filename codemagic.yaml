@@ -1,7 +1,7 @@
 # VM STORE - Compilar y empaquetar una IPA sin firmar.
 workflows:
   drt-ios-unsigned:
-    name: "VM STORE - IPA sin firmar"
+    name: "X TERMINIO 3105 - IPA sin firmar"
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
@@ -9,7 +9,9 @@ workflows:
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
-        IPA_NAME: "VM-STORE"
+        IPA_NAME: "X-TERMINIO-3105"
+        GREEG_3105_PROTECTED_PATCHES: "1"
+        GREEG_3105_PATCH_API_URL: "https://greeg-3105-private-patches-v2.onrender.com"
     scripts:
       - name: "1 - Verificar proyecto y esquema"
         script: |
@@ -17,6 +19,7 @@ workflows:
           cd "$CM_BUILD_DIR"
           test -d "$XCODE_PROJECT"
           xcodebuild -list -project "$XCODE_PROJECT"
+          xcodebuild -resolvePackageDependencies -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME"
 
       - name: "1.5 - Instalar icono y fondos VM STORE"
         script: |
@@ -37,6 +40,12 @@ workflows:
             exit 1
           fi
 
+      - name: "1.7 - Generar icono X TERMINIO desde el login"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          bash scripts/prepare_x_terminio_icon.sh
+
       - name: Optimizar imágenes y videos de VM STORE
         script: |
           set -euo pipefail
@@ -51,8 +60,8 @@ workflows:
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
-          # Conservar únicamente la imagen de login y AppIcon.appiconset.
-          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' -exec rm -rf {} +
+          # Conservar recursos del login GREGG HACK, además del icono y el fondo VIP.
+          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' -exec rm -rf {} +
           # Retirar videos/fotografías empaquetadas como datasets y los
           # antiguos datos del avatar sustituido. Mantener datos de patches.
           find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
@@ -70,11 +79,45 @@ workflows:
             echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
           fi
 
+      - name: "2.7 - Preparar parches privados de 3105"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_hologram_switch.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
+          python3 -m pip install 'httpx==0.28.1'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
+          if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
+            : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
+            python3 scripts/prepare_greeg_3105_protected_build.py \
+              --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
+          else
+            echo "SEGURIDAD: se rechaza compilar una IPA con paquetes locales; protección requerida." >&2
+            exit 1
+          fi
+
+      - name: "2.8 - Minimizar metadatos visibles de la IPA"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
+
       - name: "3 - Compilar IPA sin firma"
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
+          mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
 
+          # Guardar el log completo aunque xcodebuild falle, para diagnosticar
+          # errores reales de Swift/Xcode desde los artefactos de Codemagic.
           xcodebuild \
             -project "$XCODE_PROJECT" \
             -scheme "$XCODE_SCHEME" \
@@ -82,8 +125,18 @@ workflows:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$CM_BUILD_DIR/_DerivedData" \
+            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            SWIFT_OPTIMIZATION_LEVEL=-Osize \
+            SWIFT_COMPILATION_MODE=wholemodule \
+            DEAD_CODE_STRIPPING=YES \
+            STRIP_INSTALLED_PRODUCT=YES \
+            STRIP_STYLE=non-global \
+            COPY_PHASE_STRIP=YES \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            ENABLE_NS_ASSERTIONS=NO \
+            GCC_SYMBOLS_PRIVATE_EXTERN=YES \
+            build 2>&1 | tee "$CM_BUILD_DIR/build/ios/ipa/xcodebuild-release.log"
 
       - name: "4 - Empaquetar Payload en IPA"
         script: |
@@ -91,6 +144,16 @@ workflows:
           APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
           test -d "$APP_PATH"
           test -f "$APP_PATH/Info.plist"
+          # 3105.app permanece como nombre técnico; el usuario verá X TERMINIO.
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
+          BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
+          test "$DISPLAY_NAME" = "X TERMINIO" || { echo "Nombre visible incorrecto: $DISPLAY_NAME"; exit 1; }
+          # CFBundleName puede ser el nombre técnico 3105 aunque el usuario
+          # vea X TERMINIO (CFBundleDisplayName). No cambiar el ejecutable.
+          case "$BUNDLE_NAME" in
+            3105|"X TERMINIO") echo "Nombre interno válido: $BUNDLE_NAME" ;;
+            *) echo "Nombre interno inesperado: $BUNDLE_NAME"; exit 1 ;;
+          esac
 
           echo "=== Datos reales de la aplicación compilada ==="
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
@@ -106,6 +169,21 @@ workflows:
           echo "=== Auditoría previa al ZIP: archivos más pesados ==="
           du -sh "$APP_PATH" || true
           find "$APP_PATH" -type f -print0 | xargs -0 stat -f '%z %N' | sort -nr | head -n 35 || true
+          if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
+            python3 -c 'import plistlib,sys; p=sys.argv[1]; x=plistlib.load(open(p,"rb")); raw=open(p,"rb").read(); assert "E0" not in x and "E1" not in x; assert sys.argv[2].encode() not in raw; assert b"VM_STORE_LICENSE_URL" not in raw' "$APP_PATH/Info.plist" "${GREEG_3105_PATCH_API_URL%/}"
+            xcrun --find assetutil > /dev/null
+            xcrun assetutil --info "$APP_PATH/Assets.car" > "$OUTPUT_DIR/greeg-3105-assets-audit.json"
+            if grep -E '"Name"[[:space:]]*:[[:space:]]*"(DRTVault|DRTUpdated|DRTAntenna|DRTGreggPersonalizado|DRTLocal|CieloMod)' "$OUTPUT_DIR/greeg-3105-assets-audit.json"; then
+              echo "ERROR: La IPA protegida contiene datasets de parches." >&2
+              exit 1
+            fi
+            if find "$APP_PATH" -type f -name "*.3105" | grep -q .; then
+              echo "ERROR: La IPA protegida contiene un .3105 sin protección." >&2
+              exit 1
+            fi
+            python3 scripts/audit_protected_ipa.py --app "$APP_PATH"
+            echo "Auditoría 3105: datos privados no encontrados en la IPA."
+          fi
           echo "=== Assets.car y Frameworks ==="
           du -sh "$APP_PATH/Assets.car" "$APP_PATH/Frameworks" 2>/dev/null || true
           mkdir -p "$OUTPUT_DIR/Payload"
@@ -140,6 +218,7 @@ workflows:
           echo "IPA verificada: ZIP integro, Payload/3105.app, ejecutable y cero enlaces simbolicos"
           /bin/ls -lh "$IPA_PATH"
           /usr/bin/shasum -a 256 "$IPA_PATH"
+          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --output "$OUTPUT_DIR/security-release-manifest.json"
           IPA_BYTES=$(stat -f%z "$OUTPUT_DIR/$IPA_NAME.ipa")
           echo "IPA comprimida: $IPA_BYTES bytes; objetivo 15 MiB = 15728640 bytes"
           if [ "$IPA_BYTES" -gt 15728640 ]; then
@@ -149,3 +228,8 @@ workflows:
 
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/ios/ipa/security-release-manifest.json
+      - build/ios/ipa/greeg-3105-assets-audit.json
+      - build/ios/ipa/*.log
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.app

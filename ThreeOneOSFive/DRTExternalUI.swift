@@ -111,64 +111,29 @@ private enum VMStoreTheme {
 /// Reuses the actual VM STORE VIP login artwork as a decorative backdrop.
 /// The baked-in key prompt starts around y=1138/1672; the crop stops
 /// above 52% of the artwork, hiding the key label, field and button.
+/// Imagen GREGG HACK como fondo oscuro detrás de HOLOGRAMAS y AIM.
 private struct VMStoreMainBackdrop: View {
     var body: some View {
-        GeometryReader { geo in
-            let artWidth = min(max(geo.size.width, 1), 540.0)
-            let artHeight = artWidth * (1672.0 / 941.0)
-            let cropHeight = min(artHeight * 0.52, max(geo.size.height * 0.42, 250))
-
-            ZStack(alignment: .top) {
+        GeometryReader { geometry in
+            ZStack {
                 Color.black
-
-                // Gold lettering and violet lightning from the VIP artwork,
-                // without displaying the key field or ENTRAR graphic.
-                Image("VMStoreVIPLogin")
+                Image("GreggHackBackground")
                     .resizable()
-                    .interpolation(.high)
-                    .saturation(1.47)
-                    .contrast(1.19)
-                    .frame(width: artWidth, height: artHeight)
-                    .frame(width: geo.size.width, height: cropHeight, alignment: .top)
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
-                    .mask(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .white, location: 0),
-                                .init(color: .white, location: 0.56),
-                                .init(color: .white.opacity(0.75), location: 0.75),
-                                .init(color: .clear, location: 1)
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    )
-                    .frame(maxHeight: .infinity, alignment: .top)
-
-                Ellipse()
-                    .fill(RadialGradient(
-                        colors: [Color(red: 0.52, green: 0.07, blue: 0.82).opacity(0.32),
-                                 Color.purple.opacity(0.10), .clear],
-                        center: .center, startRadius: 0, endRadius: 235
-                    ))
-                    .frame(width: geo.size.width * 1.65, height: 430)
-                    .blur(radius: 30)
-                    .offset(x: -geo.size.width * 0.21, y: geo.size.height * 0.40)
-
-                Ellipse()
-                    .fill(RadialGradient(
-                        colors: [Color(red: 0.68, green: 0.16, blue: 0.95).opacity(0.26),
-                                 .clear],
-                        center: .center, startRadius: 0, endRadius: 215
-                    ))
-                    .frame(width: geo.size.width * 1.3, height: 400)
-                    .blur(radius: 32)
-                    .offset(x: geo.size.width * 0.36, y: geo.size.height * 0.71)
-
-                LinearGradient(colors: [
-                    .clear, .black.opacity(0.16), .black.opacity(0.42)
-                ], startPoint: .top, endPoint: .bottom)
+                    .opacity(0.37)
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.28),
+                        Color.black.opacity(0.60),
+                        Color.black.opacity(0.80)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
         }
         .ignoresSafeArea()
@@ -177,6 +142,159 @@ private struct VMStoreMainBackdrop: View {
     }
 }
 
+/// Botón premium oscuro con relieve plateado, luz acentuada y letra
+/// condensada. Link deja el control de la navegación a iOS.
+private struct VMOfficialPurchaseButton: View {
+    let title: String
+    let caption: String
+    let symbol: String
+    let accent: Color
+    let destination: URL
+    let accessibilityText: String
+
+    var body: some View {
+        Link(destination: destination) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.system(size: 21, weight: .heavy))
+                    .foregroundColor(.white)
+                    .frame(width: 27, height: 30)
+                    .shadow(color: accent.opacity(0.94), radius: 7)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.custom("AvenirNextCondensed-Heavy", size: 19, relativeTo: .headline))
+                        .tracking(0.4)
+                        .foregroundStyle(LinearGradient(
+                            colors: [.white, Color(red: 0.72, green: 0.76, blue: 0.83), .white],
+                            startPoint: .top, endPoint: .bottom))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(caption)
+                        .font(.system(size: 8, weight: .bold, design: .rounded))
+                        .tracking(0.3)
+                        .foregroundColor(accent)
+                    .shadow(color: accent.opacity(0.50), radius: 5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 11)
+            .frame(maxWidth: .infinity, minHeight: 63)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(LinearGradient(
+                        colors: [accent.opacity(0.35),
+                                 Color(red: 0.065, green: 0.055, blue: 0.095),
+                                 Color.black],
+                        startPoint: .topLeading, endPoint: .bottomTrailing))
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(LinearGradient(
+                        colors: [.white.opacity(0.95), accent, accent.opacity(0.95),
+                                 Color.white.opacity(0.78)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.2)
+            }
+            .overlay(alignment: .top) {
+                Capsule()
+                    .fill(LinearGradient(colors: [.clear, .white.opacity(0.62), .clear],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 1.5)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 3)
+            }
+            .shadow(color: accent.opacity(0.85), radius: 16, y: 5)
+            .shadow(color: accent.opacity(0.28), radius: 24, y: 7)
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityHint("Abre el perfil o conversación en su aplicación o navegador")
+    }
+}
+
+/// Tarjeta VIP de aspecto metálico, con cristal ahumado y detalles tallados.
+/// Solo es una capa decorativa: los botones y el campo siguen siendo nativos.
+private struct VMGoldVIPPanelBackground: View {
+    private let corner: CGFloat = 26
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .fill(LinearGradient(
+                    colors: [
+                        Color(red: 0.14, green: 0.12, blue: 0.16).opacity(0.88),
+                        Color(red: 0.035, green: 0.035, blue: 0.055).opacity(0.83),
+                        Color(red: 0.025, green: 0.03, blue: 0.05).opacity(0.91)
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
+
+            RadialGradient(
+                colors: [VMStoreTheme.gold.opacity(0.24), .clear],
+                center: .init(x: 0.48, y: 0.02),
+                startRadius: 0, endRadius: 255
+            )
+
+            RadialGradient(
+                colors: [VMStoreTheme.purple.opacity(0.20), .clear],
+                center: .init(x: 0.02, y: 0.74),
+                startRadius: 0, endRadius: 190
+            )
+
+            RadialGradient(
+                colors: [Color(red: 0.08, green: 0.90, blue: 0.40).opacity(0.13), .clear],
+                center: .init(x: 0.98, y: 0.80),
+                startRadius: 0, endRadius: 190
+            )
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .stroke(LinearGradient(
+                    colors: [
+                        VMStoreTheme.goldLight.opacity(0.95),
+                        VMStoreTheme.gold.opacity(0.78),
+                        .white.opacity(0.22),
+                        VMStoreTheme.gold.opacity(0.82)
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ), lineWidth: 1.9)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: corner - 5, style: .continuous)
+                .inset(by: 5)
+                .stroke(.white.opacity(0.11), lineWidth: 0.7)
+        }
+        .overlay(alignment: .top) {
+            Capsule()
+                .fill(VMStoreTheme.goldGradient)
+                .frame(width: 148, height: 3)
+                .shadow(color: VMStoreTheme.gold.opacity(0.85), radius: 9)
+                .offset(y: -1)
+        }
+        .overlay(alignment: .topLeading) {
+            Image(systemName: "sparkle")
+                .font(.system(size: 16, weight: .light))
+                .foregroundColor(VMStoreTheme.goldLight.opacity(0.67))
+                .padding(.top, 19)
+                .padding(.leading, 20)
+        }
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: "sparkle")
+                .font(.system(size: 16, weight: .light))
+                .foregroundColor(VMStoreTheme.goldLight.opacity(0.67))
+                .padding(.top, 19)
+                .padding(.trailing, 20)
+        }
+        .shadow(color: VMStoreTheme.gold.opacity(0.18), radius: 20, y: 8)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Login nativo: el león es el diseño; el campo KEY y ENTRAR funcionan por SwiftUI.
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
     let busy: Bool
@@ -185,37 +303,92 @@ private struct VMExternalExactLoginView: View {
     @FocusState private var keyFocused: Bool
 
     var body: some View {
-        GeometryReader { geo in
-            let artWidth = min(max(geo.size.width, 1), 540.0)
-            let scale = artWidth / 941.0
-            let artHeight = 1672.0 * scale
+        GeometryReader { geometry in
             let canEnter = !busy && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
             ZStack {
                 Color.black.ignoresSafeArea()
+                // Fondo continuo: no repetir la foto a pantalla completa.
+                // Así desaparece el enorme logotipo fantasma detrás del panel.
                 RadialGradient(
-                    colors: [Color(red: 0.19, green: 0.02, blue: 0.33), .black],
-                    center: .center, startRadius: 20, endRadius: 420
+                    colors: [
+                        Color(red: 0.13, green: 0.10, blue: 0.15),
+                        Color(red: 0.035, green: 0.025, blue: 0.05),
+                        .black
+                    ],
+                    center: .init(x: 0.50, y: 0.26),
+                    startRadius: 0,
+                    endRadius: max(geometry.size.width, geometry.size.height) * 0.70
                 )
                 .ignoresSafeArea()
+                .allowsHitTesting(false)
 
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        ZStack(alignment: .topLeading) {
-                            Image("VMStoreVIPLogin")
-                                .resizable()
-                                .interpolation(.high)
-                                .frame(width: artWidth, height: artHeight)
-                                .accessibilityHidden(true)
+                    VStack(spacing: 20) {
+                        // Screen-blending: los píxeles negros del JPEG no oscurecen
+                        // el fondo; solo resaltan el león plateado y el emblema.
+                        Image("GreggHackBackground")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: min(max(geometry.size.width - 12, 1), 500))
+                            .mask(
+                                RadialGradient(
+                                    colors: [.white, .white, .white.opacity(0.97), .clear],
+                                    center: .center,
+                                    startRadius: geometry.size.width * 0.42,
+                                    endRadius: geometry.size.width * 0.77
+                                )
+                            )
+                            .blendMode(.screen)
+                            .shadow(color: .white.opacity(0.12), radius: 16)
+                            .accessibilityLabel("GREGG HACK")
 
-                            // El placeholder original permanece visible cuando
-                            // la key está vacía. Al editar, cubrimos SOLO el texto
-                            // impreso, para que no se superponga con el TextField.
-                            TextField("", text: $key)
-                                .font(.system(size: min(19, max(13, artWidth * 0.040)),
-                                              weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white)
-                                .tint(Color(red: 0.95, green: 0.75, blue: 1))
+                        VStack(spacing: 16) {
+                            VStack(spacing: 6) {
+                                HStack(spacing: 9) {
+                                    Image(systemName: "crown.fill")
+                                    Text("MEMBRESÍA PREMIUM")
+                                        .tracking(2.0)
+                                    Image(systemName: "crown.fill")
+                                }
+                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                .foregroundColor(VMStoreTheme.goldLight.opacity(0.84))
+
+                                Text("ACCESO VIP")
+                                    .font(.custom("AvenirNextCondensed-Heavy",
+                                                  size: 35, relativeTo: .largeTitle))
+                                    .tracking(2.4)
+                                    .foregroundStyle(VMStoreTheme.goldGradient)
+                                    .shadow(color: VMStoreTheme.gold.opacity(0.48), radius: 11, y: 3)
+                                    .shadow(color: .black.opacity(0.85), radius: 1, y: 2)
+                                    .minimumScaleFactor(0.75)
+                                    .lineLimit(1)
+
+                                HStack(spacing: 8) {
+                                    Capsule()
+                                        .fill(VMStoreTheme.goldGradient)
+                                        .frame(width: 52, height: 1)
+                                    Image(systemName: "diamond.fill")
+                                        .font(.system(size: 9))
+                                        .foregroundColor(VMStoreTheme.goldLight)
+                                        .shadow(color: VMStoreTheme.gold, radius: 7)
+                                    Capsule()
+                                        .fill(VMStoreTheme.goldGradient)
+                                        .frame(width: 52, height: 1)
+                                }
+                                .padding(.bottom, 4)
+                            }
+
+                            Text("INTRODUCE TU KEY")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .tracking(1.4)
+                                .foregroundColor(.white.opacity(0.82))
+
+                            TextField("INGRESA TU KEY", text: $key)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                .foregroundColor(.white)
+                                .tint(.white)
                                 .textInputAutocapitalization(.characters)
                                 .autocorrectionDisabled()
                                 .keyboardType(.asciiCapable)
@@ -226,62 +399,117 @@ private struct VMExternalExactLoginView: View {
                                     keyFocused = false
                                     onEnter()
                                 }
-                                .padding(.horizontal, 8 * scale)
-                                .frame(width: 552 * scale, height: 78 * scale)
+                                .padding(16)
                                 .background(
-                                    (key.isEmpty && !keyFocused
-                                     ? Color.clear
-                                     : Color(red: 0.055, green: 0.006, blue: 0.12).opacity(0.96)),
-                                    in: RoundedRectangle(cornerRadius: 11 * scale)
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(LinearGradient(
+                                            colors: [Color.white.opacity(0.13),
+                                                     Color.black.opacity(0.22),
+                                                     Color.white.opacity(0.06)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing))
                                 )
-                                .contentShape(Rectangle())
-                                .position(x: 545 * scale, y: 1138 * scale)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .stroke(VMStoreTheme.goldGradient, lineWidth: 1.7)
+                                )
+                                .shadow(color: VMStoreTheme.gold.opacity(0.21), radius: 7)
                                 .accessibilityLabel("KEY DE ACCESO")
+
+                            // Links oficiales: botones nativos y accesibles con
+                            // estética metálica inspirada en el logo GREGG HACK.
+                            VStack(spacing: 14) {
+                                HStack(spacing: 9) {
+                                    Rectangle()
+                                        .fill(LinearGradient(colors: [.clear, .white.opacity(0.65)],
+                                                             startPoint: .leading, endPoint: .trailing))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 1)
+                                    Text("COMPRAS EN MIS PERFILES OFICIALES")
+                                        .font(.custom("AvenirNextCondensed-Heavy", size: 17, relativeTo: .headline))
+                                        .tracking(0.8)
+                                        .foregroundStyle(LinearGradient(
+                                            colors: [.white, Color(red: 0.78, green: 0.80, blue: 0.86), .white],
+                                            startPoint: .top, endPoint: .bottom))
+                                        .multilineTextAlignment(.center)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .shadow(color: .white.opacity(0.20), radius: 5)
+                                    Rectangle()
+                                        .fill(LinearGradient(colors: [.white.opacity(0.65), .clear],
+                                                             startPoint: .leading, endPoint: .trailing))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 1)
+                                }
+
+                                HStack(spacing: 11) {
+                                    VMOfficialPurchaseButton(
+                                        title: "TIKTOK",
+                                        caption: "@GREGG_TOP",
+                                        symbol: "music.note",
+                                        accent: Color(red: 1.0, green: 0.08, blue: 0.97),
+                                        destination: URL(string: "https://www.tiktok.com/@gregg_top")!,
+                                        accessibilityText: "Abrir perfil oficial de TikTok gregg_top"
+                                    )
+                                    VMOfficialPurchaseButton(
+                                        title: "WHATSAPP",
+                                        caption: "CONTACTO DIRECTO",
+                                        symbol: "message.fill",
+                                        accent: Color(red: 0.05, green: 1.0, blue: 0.39),
+                                        destination: URL(string: "https://wa.me/51918681029?text=Hola%2C%20quiero%20comprar%20una%20key%20de%20X%20TERMINIO")!,
+                                        accessibilityText: "Abrir WhatsApp para consultar por una key al más cincuenta y uno, nueve uno ocho seis ocho uno cero dos nueve"
+                                    )
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .contain)
 
                             Button {
                                 guard canEnter else { return }
                                 keyFocused = false
                                 onEnter()
                             } label: {
-                                ZStack {
-                                    Color.clear
+                                HStack(spacing: 10) {
                                     if busy {
-                                        Color.black.opacity(0.55)
-                                        ProgressView().tint(.white)
+                                        ProgressView().tint(.black)
                                     }
+                                    Text(busy ? "VERIFICANDO KEY" : "ENTRAR")
+                                        .font(.system(size: 17, weight: .black, design: .rounded))
+                                        .tracking(1.3)
                                 }
-                                .frame(width: 690 * scale, height: 112 * scale)
-                                .contentShape(Rectangle())
+                                .foregroundColor(.black)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 54)
+                                .background(VMStoreTheme.goldGradient,
+                                            in: RoundedRectangle(cornerRadius: 13))
                             }
                             .buttonStyle(.plain)
                             .disabled(!canEnter)
-                            .position(x: 468 * scale, y: 1293 * scale)
-                            .accessibilityLabel(busy ? "VERIFICANDO KEY" : "ENTRAR")
+                            .opacity(canEnter ? 1 : 0.57)
 
                             if let errorMessage, !errorMessage.isEmpty {
                                 Text(errorMessage)
-                                    .font(.system(size: max(11, 24 * scale), weight: .semibold))
-                                    .foregroundStyle(.white)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(.white)
                                     .multilineTextAlignment(.center)
-                                    .padding(10)
-                                    .frame(width: 748 * scale)
-                                    .background(.black.opacity(0.93),
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity)
+                                    .background(Color.black.opacity(0.82),
                                                 in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke(.purple, lineWidth: 1)
-                                    }
-                                    .position(x: 470 * scale, y: 1484 * scale)
-                                    .accessibilityAddTraits(.updatesFrequently)
+                                    .overlay(RoundedRectangle(cornerRadius: 12)
+                                        .stroke(Color.red.opacity(0.75), lineWidth: 1))
                             }
                         }
-                        .frame(width: artWidth, height: artHeight)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 27)
+                        .background { VMGoldVIPPanelBackground() }
+                        .padding(.horizontal, 18)
 
-                        // En pantallas altas, el diseño se mantiene centrado.
-                        // Con el teclado abierto, ScrollView permite editar.
+                        Spacer(minLength: 15)
                     }
+                    .frame(maxWidth: 510)
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: geo.size.height)
+                    .padding(.top, 22)
+                    .padding(.bottom, 28)
+                    .frame(minHeight: geometry.size.height)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
@@ -599,12 +827,28 @@ private struct DRTOriginalCharacterCutout: View {
     }
 }
 
-private enum AccessKeyStore {
+enum AccessKeyStore {
     private static let account = "gregg.hack.external.access-key"
-    // Short offline grace prevents a Render Free cold start from forcing the
-    // login screen; revocation and expiry are still checked with the server.
     private static let validatedAtKey = "gregg.hack.external.last-validation"
-    private static let offlineGrace: TimeInterval = 24 * 60 * 60
+    private static let expirationKey = "gregg.hack.external.key-expires-at"
+
+    // El servidor usa datetime.isoformat() con zona horaria; admite ambos
+    // formatos ISO-8601 con y sin fracciones de segundos.
+    private static func parseExpiration(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: raw) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: raw)
+    }
+
+    static func hasExpired() -> Bool {
+        guard let timestamp = UserDefaults.standard.object(forKey: expirationKey) as? TimeInterval
+        else { return false }
+        return Date().timeIntervalSince1970 >= timestamp
+    }
+
     static func load() -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account,
@@ -613,37 +857,43 @@ private enum AccessKeyStore {
         var value: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess,
               let data = value as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let key = String(data: data, encoding: .utf8)
+        return key?.isEmpty == false ? key : nil
     }
-    @discardableResult static func save(_ key: String) -> Bool {
+
+    @discardableResult static func save(_ key: String, expiresAt: String?) -> Bool {
+        if let expiry = parseExpiration(expiresAt), expiry <= Date() { return false }
         remove()
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account,
                                 kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
                                 kSecValueData as String: Data(key.utf8)]
         let status = SecItemAdd(q as CFDictionary, nil)
-        if status == errSecSuccess { markValidated() }
+        if status == errSecSuccess { markValidated(expiresAt: expiresAt) }
         return status == errSecSuccess
     }
-    static func markValidated() {
+
+    // Nunca inventar una fecha de vencimiento si el servidor no la envía.
+    // La última fecha conocida se conserva durante fallos transitorios de red.
+    static func markValidated(expiresAt: String?) {
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: validatedAtKey)
+        if let expiration = parseExpiration(expiresAt) {
+            UserDefaults.standard.set(expiration.timeIntervalSince1970, forKey: expirationKey)
+        }
     }
-    static func hasRecentValidation() -> Bool {
-        let last = UserDefaults.standard.double(forKey: validatedAtKey)
-        let elapsed = Date().timeIntervalSince1970 - last
-        return last > 0 && elapsed >= 0 && elapsed <= offlineGrace
-    }
+
     static func remove() {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account]
         SecItemDelete(q as CFDictionary)
         UserDefaults.standard.removeObject(forKey: validatedAtKey)
+        UserDefaults.standard.removeObject(forKey: expirationKey)
     }
 }
 
 /// Identidad aleatoria de esta instalación, protegida por el Keychain del iPhone.
 /// ThisDeviceOnly evita que se migre a otro teléfono mediante una copia de seguridad.
-private enum DeviceIdentityStore {
+enum DeviceIdentityStore {
     private static let service = "gregg.hack.external.device-license"
     private static let account = "device-id-v1"
 
@@ -690,10 +940,14 @@ private struct KeyResponse: Decodable {
 }
 private enum AccessAPI {
     static func validate(_ key: String) async throws -> KeyResponse {
+        #if DEBUG
         let configured = Bundle.main.object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL") as? String
-        guard let url = URL(string: configured ?? "https://vm-store-keys.onrender.com/api/validate") else {
+        guard let url = URL(string: configured ?? "") else { throw URLError(.badURL) }
+        #else
+        guard let url = URL(string: DRTObfuscatedEndpoints.$licenseValidationURL) else {
             throw URLError(.badURL)
         }
+        #endif
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 25
@@ -703,7 +957,15 @@ private enum AccessAPI {
             "device_id": DeviceIdentityStore.identifier(),
             "app_id": "3105"
         ])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let host = url.host, !host.isEmpty else { throw URLError(.badURL) }
+        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: host)
+        let session = URLSession(
+            configuration: .ephemeral,
+            delegate: pinningDelegate,
+            delegateQueue: nil
+        )
+        let (data, response) = try await session.data(for: request)
+        session.finishTasksAndInvalidate()
         guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }
@@ -716,14 +978,20 @@ struct DRTExternalRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorizedKey: String?
     @State private var restoring = true
+    @State private var authorizationNotified = false
+    @State private var validationInProgress = false
+
+    init(onAuthorized: @escaping () -> Void) {
+        self.onAuthorized = onAuthorized
+        // Restaurar la KEY sin esperar a que SwiftUI pinte la pantalla de
+        // acceso. Una sesión almacenada y no vencida entra directo al panel.
+        let cached = AccessKeyStore.load()
+        _authorizedKey = State(initialValue: AccessKeyStore.hasExpired() ? nil : cached)
+    }
+
     var body: some View {
         Group {
-            if restoring {
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    ProgressView("Verificando acceso…").tint(Neon.red)
-                }
-            } else if let authorizedKey {
+            if authorizedKey != nil {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 16) {
                         // Reveal the gold VM STORE logo and violet lightning
@@ -739,9 +1007,14 @@ struct DRTExternalRootView: View {
                     .padding(.bottom, 30)
                 }
                 .background { VMStoreMainBackdrop() }
+            } else if restoring {
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    ProgressView("Verificando acceso…").tint(Neon.red)
+                }
             } else {
-                DRTExternalLogin(onAccepted: { key in
-                    guard AccessKeyStore.save(key) else { return false }
+                DRTExternalLogin(onAccepted: { key, expiresAt in
+                    guard AccessKeyStore.save(key, expiresAt: expiresAt) else { return false }
                     authorizedKey = key
                     return true
                 })
@@ -750,7 +1023,8 @@ struct DRTExternalRootView: View {
         .preferredColorScheme(.dark)
         .task { await restore() }
         .onChange(of: authorizedKey) { newKey in
-            if newKey != nil { onAuthorized() }
+            if newKey != nil { notifyAuthorized() }
+            else { authorizationNotified = false }
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active && authorizedKey != nil {
@@ -758,42 +1032,66 @@ struct DRTExternalRootView: View {
             }
         }
     }
+
+    @MainActor private func notifyAuthorized() {
+        guard !authorizationNotified else { return }
+        authorizationNotified = true
+        onAuthorized()
+    }
+
     @MainActor private func restore() async {
-        if let key = AccessKeyStore.load() {
-            if AccessKeyStore.hasRecentValidation() {
-                // Open immediately with a recently checked key. The online
-                // check runs independently and logs out revoked/expired keys.
-                authorizedKey = key
-                restoring = false
-                Task { await revalidate() }
-                return
-            }
-            do {
-                if try await AccessAPI.validate(key).valid {
-                    AccessKeyStore.markValidated()
-                    authorizedKey = key
-                } else { logout() }
-            } catch { /* Do not delete a valid key on a temporary outage. */ }
+        defer { restoring = false }
+        if AccessKeyStore.hasExpired() {
+            logout()
+            return
         }
-        restoring = false
+        guard let key = authorizedKey ?? AccessKeyStore.load() else { return }
+        authorizedKey = key
+        // Una key guardada abre la interfaz desde el primer frame;
+        // la comprobación con el servidor se hace sin bloquear la pantalla.
+        notifyAuthorized()
+        Task { await revalidate() }
     }
+
     @MainActor private func revalidate() async {
-        guard let key = authorizedKey else { return }
-        do {
-            if (try await AccessAPI.validate(key)).valid {
-                AccessKeyStore.markValidated()
-            } else { logout() }
+        guard !validationInProgress, let key = authorizedKey else { return }
+        if AccessKeyStore.hasExpired() {
+            logout()
+            return
         }
-        catch { /* Un fallo temporal de red no borra la KEY. */ }
+        validationInProgress = true
+        defer { validationInProgress = false }
+        do {
+            let response = try await AccessAPI.validate(key)
+            guard authorizedKey == key else { return }
+            if response.valid {
+                AccessKeyStore.markValidated(expiresAt: response.expires_at)
+                if AccessKeyStore.hasExpired() { logout() }
+            } else {
+                // Un timeout o un límite temporal del servidor no borra la key.
+                // Solo una denegación definitiva obliga a volver a ingresar.
+                switch response.state {
+                case "expired", "revoked", "device_mismatch",
+                     "not_found", "invalid_key", "app_invalid":
+                    logout()
+                default:
+                    break
+                }
+            }
+        } catch {
+            // Fallos de red/Render: conservar la sesión y reintentar al volver.
+        }
     }
-    private func logout() {
+
+    @MainActor private func logout() {
         AccessKeyStore.remove()
         authorizedKey = nil
+        authorizationNotified = false
     }
 }
 
 private struct DRTExternalLogin: View {
-    let onAccepted: (String) -> Bool
+    let onAccepted: (String, String?) -> Bool
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var key = ""
     @State private var showKey = false
@@ -826,9 +1124,9 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("VM EXTERNAL, acceso autorizado")
+                announcer.announce("X TERMINIO, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
-                if !onAccepted(cleaned) {
+                if !onAccepted(cleaned, result.expires_at) {
                     granted = false
                     message = "El iPhone no pudo guardar la sesión. Revisa la firma de la app."
                 }
@@ -1212,10 +1510,10 @@ private struct DRTExternalPanel: View {
             }
             .preferredColorScheme(.dark)
         }
-        .alert("VM EXTERNAL", isPresented: $showingLucioInfo) {
+        .alert("X TERMINIO", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("VM EXTERNAL 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -1615,6 +1913,7 @@ private struct DRTExternalPanel: View {
         case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
         case .greggPersonalizado: return Color(red: 0.80, green: 0.39, blue: 1.0)
         case .pablo: return Color(red: 0.82, green: 0.18, blue: 0.95)
+        case .mencho: return Color(red: 0.70, green: 0.16, blue: 0.98)
         }
     }
 
@@ -1848,7 +2147,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. VM EXTERNAL no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. X TERMINIO no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -2115,8 +2414,9 @@ private enum DRTHologramChoice: String, CaseIterable {
     case greggPersonalizado = "GREGG PERZONALIZADO"
     case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
-    case tocino = "HOLOGRAMA TOCINO"
-    case pablo = "HOLOGRAMA PABLO ESCOBAR"
+    case tocino = "HOLOGRAMA MORTY"
+    case mencho = "HOLOGRAMA BICHO RARO"
+    case pablo = "HOLOGRAMA NARCOS P"
 
     var previewAssetName: String {
         switch self {
@@ -2124,6 +2424,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .cuadros: return "LucioHologramCuadro"
         case .neblusa: return "LucioHologramNeblusa"
         case .tocino: return "LucioHologramTocino"
+        case .mencho: return "LucioHologramMencho"
         case .pablo: return "LucioHologramPablo"
         }
     }
@@ -2134,6 +2435,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .cuadros: return "square.grid.2x2.fill"
         case .neblusa: return "cloud.fill"
         case .tocino: return "flame.fill"
+        case .mencho: return "person.crop.rectangle.stack.fill"
         case .pablo: return "person.2.fill"
         }
     }
@@ -2144,7 +2446,8 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .cuadros: return "02"
         case .neblusa: return "03"
         case .tocino: return "04"
-        case .pablo: return "05"
+        case .mencho: return "05"
+        case .pablo: return "06"
         }
     }
 
@@ -2154,6 +2457,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .cuadros: return .cuadros
         case .neblusa: return .neblusa
         case .tocino: return .tocino
+        case .mencho: return .mencho
         case .pablo: return .pablo
         }
     }
@@ -2204,7 +2508,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("VM EXTERNAL")
+                                Text("X TERMINIO")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
@@ -2389,7 +2693,7 @@ private struct DRTHologramWeaponsSheet: View {
 struct DRTExternalUIPreviews: PreviewProvider {
     static var previews: some View {
         Group {
-            DRTExternalLogin(onAccepted: { _ in true })
+            DRTExternalLogin(onAccepted: { _, _ in true })
                 .previewDevice("iPhone SE (3rd generation)")
             DRTExternalPanel()
                 .previewDevice("iPhone 15 Pro Max")
@@ -2438,7 +2742,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en VM EXTERNAL y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 

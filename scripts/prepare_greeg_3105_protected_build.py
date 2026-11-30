@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Remove private patch assets and hard-coded paths in an EPHEMERAL iOS CI checkout.
+
+The GitHub source remains untouched. This step MUST fail if any sensitive
+dataset cannot be identified or the source layout differs unexpectedly.
+"""
+from __future__ import annotations
+
+import argparse
+import plistlib
+import re
+import shutil
+from pathlib import Path
+from urllib.parse import urlsplit
+
+PATCH_PREFIXES = (
+    "DRTVault", "DRTUpdated", "DRTAntenna",
+    "DRTGreggPersonalizado", "DRTLocal", "CieloMod",
+)
+TARGET_PATH_NAMES = ("avatarPath", "hologramPath", "skyPath")
+
+
+def is_private_dataset(name: str) -> bool:
+    return name.endswith(".dataset") and name.startswith(PATCH_PREFIXES)
+
+
+def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
+    if not disposable_build:
+        raise ValueError("Refusing to modify any checkout without --ci-ephemeral.")
+    parts = urlsplit(endpoint)
+    if (parts.scheme != "https" or not parts.hostname or parts.username
+            or parts.password or parts.query or parts.fragment):
+        raise ValueError("GREEG_3105_PATCH_API_URL must be an HTTPS base URL.")
+    assets = root / "ThreeOneOSFive" / "Assets.xcassets"
+    service_path = root / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
+    info_path = root / "ThreeOneOSFive" / "Info.plist"
+    if not assets.is_dir() or not service_path.is_file() or not info_path.is_file():
+        raise FileNotFoundError("Required 3105 Assets, Swift service or Info.plist missing.")
+    datasets = sorted(p for p in assets.iterdir() if p.is_dir() and is_private_dataset(p.name))
+    if 0 < len(datasets) < 20:
+        raise ValueError("Incomplete patch dataset removal; refusing protected build.")
+    if any(p.is_symlink() or p.parent != assets for p in datasets):
+        raise ValueError("Unsafe dataset path.")
+    source = service_path.read_text(encoding="utf-8")
+    source, count = re.subn(
+        r'private static let vaultKey = Data\(base64Encoded: "[A-Za-z0-9+/=]+"\)!',
+        'private static let vaultKey = Data(repeating: 0, count: 32)',
+        source,
+    )
+    if count == 0 and "Data(repeating: 0, count: 32)" not in source:
+        raise ValueError("Missing safely disabled legacy vault declaration.")
+    if count > 1:
+        raise ValueError("Unexpected repeated vault declaration.")
+    for path_name in TARGET_PATH_NAMES:
+        regex = r'(private static let ' + path_name + r'\s*=\s*)' + r'"Documents/contentcache/[^"]+"'
+        source, count = re.subn(regex, lambda m: m.group(1) + '""', source)
+        if count == 0 and not re.search(
+            r'private static let ' + path_name + r'\s*=\s*""', source
+        ):
+            raise ValueError(f"Missing disabled target declaration: {path_name}.")
+        if count > 1:
+            raise ValueError(f"Repeated legacy target declaration: {path_name}.")
+    with info_path.open("rb") as f:
+        info = plistlib.load(f)
+    info["GREEG_3105_PATCH_API_URL"] = endpoint.rstrip("/")
+
+    # Apply only after all validation succeeds.
+    for folder in datasets:
+        shutil.rmtree(folder)
+    service_path.write_text(source, encoding="utf-8")
+    with info_path.open("wb") as f:
+        plistlib.dump(info, f, sort_keys=False)
+    remains = [p.name for p in assets.iterdir() if p.is_dir() and is_private_dataset(p.name)]
+    if remains:
+        raise RuntimeError(f"Sensitive datasets remain: {remains}")
+    if any(secret in service_path.read_text() for secret in (
+        "assetindexer.U6Zffc4", "shaders.P0K3UG2", "optionalmap_pony.aDRiwWZ",
+    )):
+        raise RuntimeError("Client service still contains a concrete game path.")
+    print(f"GREEG 3105 protected IPA: removed {len(datasets)} patch datasets and legacy key/paths.")
+    return len(datasets)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument("--api-url", required=True)
+    parser.add_argument("--ci-ephemeral", action="store_true")
+    args = parser.parse_args()
+    prepare(args.root.resolve(), args.api_url.strip(), disposable_build=args.ci_ephemeral)
+
+
+if __name__ == "__main__":
+    main()
