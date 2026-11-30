@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.bridge import download_private, client_attestation_request, license_validate
+from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -184,6 +185,12 @@ def private_catalog() -> tuple[Path, dict]:
         return root, parsed["slots"]
     except (OSError, ValueError, TypeError):
         raise HTTPException(503, "Private catalog unavailable.")
+
+
+@app.get("/nexus-ui")
+async def nexus_ui() -> Response:
+    """Serve the visual shell; protected data/actions remain behind the signed API."""
+    return render_nexus_ui("3105")
 
 
 @app.head("/")
