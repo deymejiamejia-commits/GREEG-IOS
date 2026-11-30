@@ -3005,7 +3005,7 @@ private struct DRTTextureOptionsSheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(options) { option in
+                    ForEach(options.filter { DRTBundledPatchService.isEnabled($0.slot) }) { option in
                         let active = activeSlots.contains(option.slot.rawValue)
                         Button { onSelect(option.slot, option.title) } label: {
                             HStack(spacing: 12) {
