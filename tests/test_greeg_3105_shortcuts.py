@@ -30,5 +30,12 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('forKey: "gregg.hack.external.key-expires-at"', guard)
         self.assertIn("return expiration > now", guard)
 
+    def test_combined_activation_reconciles_unconfirmed_saved_aim(self):
+        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1].split("struct DRTSelectionWorkflow", 1)[0]
+        self.assertIn("confirmedActiveSlot(in: slot.group) == slot", coordinator)
+        self.assertIn("let reconciled = try DRTBundledPatchService.toggle(", coordinator)
+        self.assertIn("activeSlot(in: slot.group) != slot", coordinator)
+        self.assertIn("preloadedPackage: prepared[slot]", coordinator)
+
 if __name__ == "__main__":
     unittest.main()
