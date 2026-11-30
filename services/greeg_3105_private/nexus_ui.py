@@ -65,8 +65,10 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <div class="item" data-action="texture" data-name="Gordo"><div class="thumb">IMG</div>Gordo</div>
 <div class="item" data-action="texture" data-name="Javier"><div class="thumb">IMG</div>Javier</div>
 <div class="item" data-action="texture" data-name="Maduro Preso"><div class="thumb">IMG</div>Maduro Preso</div>
-<div class="item" data-action="texture" data-name="Trump"><div class="thumb">IMG</div>Trump</div>
-<div class="item" data-action="texture" data-name="Zelika"><div class="thumb">IMG</div>Zelika</div>
+<div class="item" data-action="texture" data-name="Maduro Normal"><div class="thumb">IMG</div>Maduro Normal</div>
+<div class="item" data-action="texture" data-name="Maduro Nike"><div class="thumb">IMG</div>Maduro Nike</div>
+<div class="item" data-action="texture" data-name="Presidente del Salvador"><div class="thumb">IMG</div>Presidente del Salvador</div>
+<div class="item" data-action="texture" data-name="Zelika Normal"><div class="thumb">IMG</div>Zelika Normal</div>
 </div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div><div class="card"><div class="card-label">ESTADO DE LA APLICACIÓN</div></div></section>
 </main>
