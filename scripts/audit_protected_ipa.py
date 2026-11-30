@@ -8,6 +8,7 @@ already published in repository history.
 from __future__ import annotations
 
 import argparse
+import plistlib
 import re
 from pathlib import Path
 
@@ -83,6 +84,13 @@ def scan(app: Path) -> list[str]:
     if not app.is_dir() or not (app / "Info.plist").is_file():
         raise ValueError("Expected a compiled .app with Info.plist.")
     violations: list[str] = []
+    try:
+        with (app / "Info.plist").open("rb") as info_file:
+            info = plistlib.load(info_file)
+        if info.get("UIFileSharingEnabled") is True:
+            violations.append("User-visible app document file sharing is enabled")
+    except (OSError, plistlib.InvalidFileException, ValueError):
+        violations.append("Compiled Info.plist could not be validated")
     for path in app.rglob("*"):
         if path.is_symlink():
             violations.append("Unexpected symlink inside IPA payload")
