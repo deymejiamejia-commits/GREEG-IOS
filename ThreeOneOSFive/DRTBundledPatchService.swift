@@ -96,7 +96,7 @@ enum DRTPrivatePatchMetadata {
             // Debe coincidir con CATALOG_REQUIRED_SLOTS y
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
-            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag"]
+            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "bubbles", "nexus_logo", "holo_personaje"]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
@@ -337,6 +337,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case chest = "CHEST"
     case magic = "MAGIC"
     case drag = "DRAG"
+    case bubbles = "BUBBLES"
+    case nexusLogo = "NEXUS_LOGO"
     case aimCustom = "AIM_CUSTOM"
     case neckAntenna = "NECK_ANTENA"
     case chestAntenna = "BODY_ANTENA"
@@ -431,7 +433,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .bubbles, .nexusLogo: return .hologram
                 case .mia, .scarface, .cartas: return .sky
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2: return .textures
         }
@@ -1423,7 +1425,7 @@ struct DRTSelectionWorkflow: View {
     @State private var catalogRevision = 0
 
     private var holograms: [DRTBundledPatchSlot] {
-        [.greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo, .morado]
+        [.bubbles, .nexusLogo, .holoPersonaje]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
