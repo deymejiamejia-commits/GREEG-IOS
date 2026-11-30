@@ -3051,7 +3051,7 @@ private struct DRTTextureOptionsSheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(options.filter { DRTBundledPatchService.isEnabled($0.slot) }) { option in
+                    ForEach(options.filter { DRTPrivatePatchMetadata.isEnabled($0.slot) }) { option in
                         textureOptionRow(option, active: activeSlots.contains(option.slot.rawValue))
                     }
                 }
