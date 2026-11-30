@@ -30,7 +30,7 @@ SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag", "magic",
     "neck_antena", "body_antena", "drag_antena",
     "pablo", "mencho", "neblusa", "cuadros", "tocino",
-    "gregg_personalizado"
+    "gregg_personalizado", "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Keep this allowlist in sync with vmstore-private-bridge's catalog upload
@@ -42,7 +42,7 @@ CATALOG_REQUIRED_SLOTS = frozenset({
     "neblusa", "cuadros", "gregg_personalizado", "morado", "celeste",
     "mia", "scarface", "cartas", "mencho", "tocino",
 })
-CATALOG_OPTIONAL_SLOTS = frozenset({"fps144", "aim_custom"})
+CATALOG_OPTIONAL_SLOTS = frozenset({"fps144", "aim_custom", "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2"})
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
