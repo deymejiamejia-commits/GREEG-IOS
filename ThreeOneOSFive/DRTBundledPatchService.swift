@@ -96,14 +96,8 @@ enum DRTPrivatePatchMetadata {
             // Debe coincidir con CATALOG_REQUIRED_SLOTS y
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
-            let requiredSlots: Set<String> = [
-                "head", "neck", "chest", "drag", "magic",
-                "neck_antena", "body_antena", "drag_antena", "pablo",
-                "morty", "bicho_verde", "neblusa", "cuadros",
-                "gregg_personalizado", "morado", "celeste", "mia",
-                "scarface", "cartas", "mencho", "tocino"
-            ]
-            let allowedSlots = requiredSlots.union(["fps144", "aim_custom", "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2"])
+            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag"]
+            let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: Set(manifest.slots.keys)),
@@ -188,8 +182,8 @@ enum DRTPrivatePatchMetadata {
     }
 
     static func isEnabled(_ slot: DRTBundledPatchSlot) -> Bool {
-        let metadata = entry(for: slot.rawValue)
-        return metadata?.enabled != false && metadata?.deleted != true
+        guard let metadata = entry(for: slot.rawValue) else { return false }
+        return metadata.enabled != false && metadata.deleted != true
     }
 }
 
