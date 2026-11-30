@@ -1886,6 +1886,7 @@ private struct DRTExternalPanel: View {
         case .greggPersonalizado: return Color(red: 0.80, green: 0.39, blue: 1.0)
         case .pablo: return Color(red: 0.82, green: 0.18, blue: 0.95)
         case .mencho: return Color(red: 0.70, green: 0.16, blue: 0.98)
+        case .holoPersonaje: return Color(red: 0.78, green: 0.20, blue: 0.95)
         }
     }
 
