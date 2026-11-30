@@ -852,7 +852,7 @@ private struct DRTExternalPanel: View {
     var body: some View {
         NexusRemoteWebView(
             appID: "3105",
-            url: URL(string: "https://greeg-3105-private-patches-v2.onrender.com/nexus-ui")!
+            url: URL(string: "https://nexus-seguridad-3105.onrender.com/nexus-ui")!
         ) { action, name in
             switch action {
             case "toggle":
@@ -2697,7 +2697,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["toggle", "hologram", "stats", "sky", "textures"].contains(action),
+                  ["toggle", "hologram", "stats", "sky", "texture", "textures"].contains(action),
                   name.count <= 80 else { return }
             onAction(action, name)
         }
