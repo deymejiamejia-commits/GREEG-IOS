@@ -1068,8 +1068,9 @@ private struct DRTExternalLogin: View {
                             .foregroundStyle(.white).multilineTextAlignment(.center)
                     }
                 }
-                .padding(14).frame(maxWidth: .infinity)
+                .padding(14).frame(maxWidth: 560)
                 .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 14))
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 18).padding(.bottom, 24)
             }
         }
@@ -1413,9 +1414,13 @@ private struct DRTExternalPanel: View {
             }
             }
             if remoteSection == "home" {
-                VMCharacterModelView()
-                    .frame(width: 260, height: 238)
-                    .padding(.top, 126)
+                GeometryReader { viewport in
+                    let scale = max(CGFloat.zero, min(1.6, min(viewport.size.width / 390, viewport.size.height / 740)))
+                    VMCharacterModelView()
+                        .frame(width: 260 * scale, height: 238 * scale)
+                        .padding(.top, 126 * scale)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
                     .allowsHitTesting(false)
             }
         }
@@ -2923,6 +2928,24 @@ private struct NexusRemoteWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let controller = WKUserContentController()
         controller.add(context.coordinator, name: "nexus")
+        // Use the actual WKWebView viewport on both iPhone and iPad.
+        // Keep the page's other viewport preferences intact.
+        controller.addUserScript(WKUserScript(source: """
+        (() => {
+            if (!document.head) return;
+            let meta = document.querySelector('meta[name="viewport"]');
+            if (!meta) {
+                meta = document.createElement('meta');
+                meta.name = 'viewport';
+                document.head.appendChild(meta);
+            }
+            const preferences = (meta.content || '').split(',')
+                .map(item => item.trim())
+                .filter(item => item && !/^(width|initial-scale)\\s*=/i.test(item));
+            const value = ['width=device-width', 'initial-scale=1', ...preferences].join(', ');
+            if (meta.content !== value) meta.content = value;
+        })();
+        """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = controller
         let webView = WKWebView(frame: .zero, configuration: configuration)
