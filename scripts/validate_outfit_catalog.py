@@ -67,7 +67,7 @@ def main():
     for relative, filename in texture_files:
         png = assets / relative
         verify(png.is_file(), "Falta textura original ROUK: " + relative)
-        verify(png.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        verify(png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"),
                "Textura ROUK inválida: " + relative)
         verify(filename in material, "El MTL no referencia la textura: " + filename)
     verify(len([line for line in material.splitlines() if line.startswith("map_Kd ")]) == 5,
