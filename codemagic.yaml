@@ -4,6 +4,11 @@ workflows:
     name: "X TERMINIO 3105 - IPA sin firmar"
     max_build_duration: 120
     instance_type: mac_mini_m2
+    cache:
+      cache_paths:
+        - $CM_BUILD_DIR/_DerivedData
+        - $HOME/Library/Caches/org.swift.swiftpm
+        - $HOME/Library/Caches/pip
     environment:
       xcode: latest
       vars:
@@ -19,7 +24,7 @@ workflows:
           cd "$CM_BUILD_DIR"
           test -d "$XCODE_PROJECT"
           xcodebuild -list -project "$XCODE_PROJECT"
-          xcodebuild -resolvePackageDependencies -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME"
+          xcodebuild -resolvePackageDependencies -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -derivedDataPath "$CM_BUILD_DIR/_DerivedData"
 
       - name: "1.5 - Instalar icono y fondos VM STORE"
         script: |
@@ -45,12 +50,6 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           bash scripts/prepare_x_terminio_icon.sh
-
-      - name: Optimizar imágenes y videos de VM STORE
-        script: |
-          set -euo pipefail
-          cd "$CM_BUILD_DIR"
-          bash scripts/vm_store_optimize_resources.sh "$CM_BUILD_DIR/ThreeOneOSFive"
 
       - name: Verificar catálogo y vestuario 3D generado por código
         script: |
@@ -86,18 +85,9 @@ workflows:
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_hologram_switch.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
-          python3 -m pip install 'httpx==0.28.1'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
+          python3 -m pip install --disable-pip-version-check 'httpx==0.28.1'
+          # Ejecutar toda la batería 3105 en un solo proceso Python, sin omitir pruebas.
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_*.py'
           if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
             : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
             python3 scripts/prepare_greeg_3105_protected_build.py \
