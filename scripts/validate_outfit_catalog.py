@@ -153,9 +153,29 @@ def main():
            and "VMOutfitSceneRenderer" not in swift
            and "gameskinbo-ff-backend.onrender.com" not in ui,
            "Permanece el sistema de ropa por UID")
-    verify("GREGG PERZONALIZADO" in ui
-           and "case .greggPersonalizado" in patch,
-           "Falta la opción de holograma")
+    # El catálogo actual ofrece exactamente los tres hologramas aprobados.
+    # Los slots antiguos pueden permanecer en el enum por compatibilidad interna,
+    # pero no deben exigirse como opciones visibles de la interfaz.
+    approved_holograms = (
+        "HOLOGRAMA NEXUS LOGO",
+        "HOLOGRAMA PERSONAJE",
+        "HOLOGRAMA BURBUJAS",
+    )
+    for name in approved_holograms:
+        verify(name in ui, "Falta la opción de holograma: " + name)
+    for declaration in (
+        'case nexusLogo = "NEXUS_LOGO"',
+        'case holoPersonaje = "HOLO_PERSONAJE"',
+        'case bubbles = "BUBBLES"',
+    ):
+        verify(declaration in patch,
+               "Falta el slot interno de holograma: " + declaration)
+    verify("GREGG PERZONALIZADO" not in ui,
+           "Sigue visible el holograma Gregg personalizado")
+    verify("validHolograms: Set<DRTBundledPatchSlot> = ["
+           in patch
+           and ".nexusLogo, .holoPersonaje, .bubbles" in patch,
+           "La lista de hologramas permitidos no coincide con el catálogo")
     verify("HOLOGRAMA MORADO" not in ui
            and "HOLOGRAMA CELESTE" not in ui,
            "Siguen visibles los hologramas eliminados")
@@ -174,7 +194,7 @@ def main():
         verify(process.returncode == 0,
                "Swift parse falló:\n" + process.stderr[-5000:])
     print(f"OK {target}: FBX original (6 mallas UV, 6 PNG), inmóvil, sin base, "
-          "holograma Gregg verificado, controles conservados")
+          "tres hologramas aprobados, controles conservados")
 
 
 if __name__ == "__main__":
