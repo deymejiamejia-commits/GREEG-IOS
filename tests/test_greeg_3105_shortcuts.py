@@ -12,6 +12,11 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('case "texture":', UI)
         self.assertIn("shortcutTextureSelection = slot", UI)
 
+    def test_texture_is_saved_as_a_pending_choice_not_applied_on_selection(self):
+        callback = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
+        self.assertIn("shortcutTextureSelection = slot", callback)
+        self.assertNotIn("toggleLucioSlot", callback)
+
     def test_shortcut_save_persists_and_verifies_all_four_choices(self):
         save = UI.split("private func saveShortcutSelection()", 1)[1].split(
             "private func refreshPatchSelections()", 1)[0]
