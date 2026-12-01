@@ -2094,23 +2094,40 @@ private struct DRTExternalPanel: View {
     }
 
     private func saveShortcutSelection() {
+        guard !patchBusy else { return }
         guard let hologram = shortcutHologramSelection,
               let aim = shortcutAimSelection else {
             patchDiagnostic = "Selecciona un holograma y una opción HEAD, NECK, BODY o DRAG antes de guardar."
             return
         }
-        guard DRTPrivatePatchMetadata.isEnabled(hologram),
-              DRTPrivatePatchMetadata.isEnabled(aim) else {
-            patchDiagnostic = "Una de las opciones seleccionadas no está disponible en el catálogo privado."
-            return
+        patchBusy = true
+        Task.detached(priority: .userInitiated) {
+            let outcome = Result<String, Error> {
+                try DRTBundledPatchService.refreshRemoteCatalogNow()
+                guard DRTPrivatePatchMetadata.isEnabled(hologram),
+                      DRTPrivatePatchMetadata.isEnabled(aim) else {
+                    throw NSError(domain: "NexusShortcutSave", code: 1,
+                                  userInfo: [NSLocalizedDescriptionKey: "Una de las opciones no está disponible en el catálogo privado."])
+                }
+                guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
+                    throw NSError(domain: "NexusShortcutSave", code: 2,
+                                  userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la combinación para Atajos."])
+                }
+                return "Guardado para Atajos: \\(hologram.rawValue) + \\(aim.rawValue)."
+            }
+            await MainActor.run {
+                patchBusy = false
+                switch outcome {
+                case .success(let message):
+                    patchDiagnostic = message
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    announcer.announce("Combinación guardada para Atajos")
+                case .failure(let error):
+                    patchDiagnostic = error.localizedDescription
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                }
+            }
         }
-        guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
-            patchDiagnostic = "No se pudo guardar la combinación para Atajos."
-            return
-        }
-        patchDiagnostic = "Guardado para Atajos: \(hologram.rawValue) + \(aim.rawValue)."
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        announcer.announce("Combinación guardada para Atajos")
     }
 
     private func refreshPatchSelections() {
