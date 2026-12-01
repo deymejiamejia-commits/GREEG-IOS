@@ -85,6 +85,7 @@ def _optimize_login_art(assets: Path) -> tuple[int, int]:
             subprocess.run(["sips", "-Z", "2048", str(source), "--out", str(target)],
                            check=True, capture_output=True)
             target.replace(source)
+            after += source.stat().st_size
         else:
             target = source.with_suffix(".jpg")
             subprocess.run(
@@ -95,7 +96,7 @@ def _optimize_login_art(assets: Path) -> tuple[int, int]:
             source.unlink()
             item["filename"] = target.name
             changed = True
-        after += target.stat().st_size
+            after += target.stat().st_size
     if changed:
         manifest.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     return before, after
