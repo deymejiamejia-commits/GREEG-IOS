@@ -1542,8 +1542,7 @@ private struct DRTExternalPanel: View {
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
 
-                if page == .holograms {
-                    Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
+                Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
                     .font(.system(size: 14, weight: .black))
                     .tracking(1.4)
                     .frame(maxWidth: .infinity, minHeight: 48)
@@ -1553,6 +1552,7 @@ private struct DRTExternalPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
                     .disabled(patchBusy)
 
+                if page == .holograms {
                     nativeHologramCard("HOLOGRAMA BURBUJAS", slot: .bubbles,
                                         asset: "HologramaBurbujas", imageAspect: 1.30)
                     nativeHologramCard("HOLOGRAMA LOGO NEXUS", slot: .nexusLogo,
