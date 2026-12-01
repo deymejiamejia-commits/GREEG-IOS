@@ -1459,7 +1459,7 @@ private struct DRTExternalPanel: View {
                 break
             }
             }
-            .alert("Atajos de Nexus Hub", isPresented: Binding(
+            .alert("Atajos de NEXUS EXTERNAL", isPresented: Binding(
                 get: { patchDiagnostic != nil },
                 set: { if !$0 { patchDiagnostic = nil } }
             )) {
