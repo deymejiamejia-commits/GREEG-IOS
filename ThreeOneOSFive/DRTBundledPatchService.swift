@@ -1096,10 +1096,10 @@ struct DRTSavedPatchProfile: Codable {
             aimID: aim.rawValue,
             skyID: sky.rawValue,
             textureID: texture.rawValue,
-            hologramGeneration: DRTPrivatePatchMetadata.entry(for: hologram.rawValue)?.generation,
-            aimGeneration: DRTPrivatePatchMetadata.entry(for: aim.rawValue)?.generation,
             skyGeneration: DRTPrivatePatchMetadata.entry(for: sky.rawValue)?.generation,
             textureGeneration: DRTPrivatePatchMetadata.entry(for: texture.rawValue)?.generation,
+            hologramGeneration: DRTPrivatePatchMetadata.entry(for: hologram.rawValue)?.generation,
+            aimGeneration: DRTPrivatePatchMetadata.entry(for: aim.rawValue)?.generation,
             savedAt: Date()
         )
         guard let data = try? JSONEncoder().encode(item) else { return false }
