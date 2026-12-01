@@ -232,17 +232,25 @@ private enum GREEGProtectedPatchDelivery {
         }
     }
 
+    // El paso minimize_release_surface.py elimina la clave del Info.plist
+    // y la inyecta como bytes ofuscados en DRTObfuscatedEndpoints para Release.
+    // Leer el plist en Release dejaba isEnabled=false y bloqueaba TODO el catálogo.
+    private static var configuredBaseURL: String {
+#if DEBUG
+        return Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String ?? ""
+#else
+        return DRTObfuscatedEndpoints.patchAPIURL
+#endif
+    }
+
     static var isEnabled: Bool {
-        guard let value = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String,
-              let url = URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            return false
-        }
+        let value = configuredBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: value) else { return false }
         return url.scheme?.lowercased() == "https" && url.host != nil
     }
 
     private static func url(for slot: DRTBundledPatchSlot) throws -> URL {
-        let configured = Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String
-        let candidate = URL(string: configured?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        let candidate = URL(string: configuredBaseURL.trimmingCharacters(in: .whitespacesAndNewlines))
         guard let base = candidate,
               base.scheme?.lowercased() == "https",
               base.host != nil, base.user == nil, base.password == nil,
