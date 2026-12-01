@@ -81,6 +81,12 @@ workflows:
             exit 1
           fi
 
+      - name: "2.75 - Reducir recursos de la IPA protegida"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          python3 scripts/optimize_3105_release_assets.py --root . --ci-ephemeral
+
       - name: "2.8 - Minimizar metadatos visibles de la IPA"
         script: |
           set -euo pipefail
