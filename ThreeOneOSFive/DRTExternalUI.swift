@@ -82,7 +82,7 @@ private struct VMFixedCharacterPanel: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 370)
                 .accessibilityLabel("Personaje 3D fijo sin plataforma")
-            Text("PERSONAJE ORIGINAL · FBX 3D")
+            Text("ROUK ORIGINAL · GLB 3D")
                 .font(.system(size: 10, weight: .heavy, design: .rounded))
                 .tracking(0.65)
                 .foregroundStyle(VMStoreTheme.goldGradient)
@@ -1273,15 +1273,9 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 }
 
 
-// personaje GLB import desactivado para iOS 27 beta por fallo nativo
-// de SceneKit (EXC_BAD_ACCESS, KERN_INVALID_ADDRESS 0x10).
-// El visor OBJ existente permanece disponible bajo demanda.
-// El cargador rigged previo puede recuperarse del historial de Git.
-/// Static personaje geometry is converted on Codemagic from the verified GLB.
-//// SceneKit receives only OBJ, avoiding the crashing GLB importer on iOS 27 beta.
-/// Personaje FBX original verificado: 6 submallas con UV del modelo ASD.
-/// Verified personaje OBJ plus a rotating neon podium. OBJ is generated at
-/// build time; never import a GLB in the running iOS app.
+// Modelo GLB ROUK enviado por el usuario, convertido a OBJ y texturas.
+// SceneKit carga el OBJ reconstruido desde los recursos empaquetados; no importa GLB.
+// Se conserva el personaje original y se evita el modelo Gregg/FBX anterior.
 private struct VMCharacterModelView: UIViewRepresentable {
     // Escena estrictamente estática: sin pedestal, rotación ni gestos.
     func makeCoordinator() -> VMFixedCharacterCoordinator {
@@ -1456,8 +1450,8 @@ private struct DRTExternalPanel: View {
                 GeometryReader { viewport in
                     let scale = max(CGFloat.zero, min(1.6, min(viewport.size.width / 390, viewport.size.height / 740)))
                     VMCharacterModelView()
-                        .frame(width: 260 * scale, height: 238 * scale)
-                        .padding(.top, 126 * scale)
+                        .frame(width: 290 * scale, height: 280 * scale)
+                        .padding(.top, 138 * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
                     .allowsHitTesting(false)
