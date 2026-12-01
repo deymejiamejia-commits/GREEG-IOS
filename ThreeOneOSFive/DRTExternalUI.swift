@@ -1442,6 +1442,14 @@ private struct DRTExternalPanel: View {
                 break
             }
             }
+            .alert("Atajos de Nexus Hub", isPresented: Binding(
+                get: { patchDiagnostic != nil },
+                set: { if !$0 { patchDiagnostic = nil } }
+            )) {
+                Button("Aceptar", role: .cancel) { patchDiagnostic = nil }
+            } message: {
+                Text(patchDiagnostic ?? "")
+            }
             if remoteSection == "home" {
                 GeometryReader { viewport in
                     let scale = max(CGFloat.zero, min(1.6, min(viewport.size.width / 390, viewport.size.height / 740)))
