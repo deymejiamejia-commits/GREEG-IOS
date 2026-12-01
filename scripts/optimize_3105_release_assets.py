@@ -20,7 +20,7 @@ def run(*args: str) -> str:
 
 def image_has_alpha(path: Path) -> bool:
     info = run("sips", "-g", "hasAlpha", str(path))
-    return "hasAlpha: yes" in info.lower()
+    return "hasalpha: yes" in info.lower()
 
 
 def image_dimensions(path: Path) -> tuple[int, int]:
