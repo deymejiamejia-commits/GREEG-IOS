@@ -1953,14 +1953,24 @@ private struct DRTExternalPanel: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12)
                         .fill(Color.black)
-                    Image(choice.previewAssetName)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .saturation(1.55)
-                        .contrast(1.18)
-                        .shadow(color: tint.opacity(0.55), radius: 8)
-                        .padding(4)
+                    Group {
+                        if let asset = choice.previewAssetName {
+                            Image(asset)
+                                .resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                                .saturation(1.55)
+                                .contrast(1.18)
+                        } else {
+                            Image(systemName: choice.symbol)
+                                .resizable()
+                                .scaledToFit()
+                                .foregroundStyle(tint)
+                                .padding(18)
+                        }
+                    }
+                    .shadow(color: tint.opacity(0.55), radius: 8)
+                    .padding(4)
                 }
                 .frame(height: 88)
                 Text(choice.rawValue)
