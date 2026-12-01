@@ -1210,6 +1210,13 @@ private struct VMCharacterModelView: UIViewRepresentable {
     }
 }
 
+private struct DRTShortcutSavePayload: Decodable {
+    let hologram: String
+    let aim: String
+    let sky: String
+    let texture: String
+}
+
 private struct DRTExternalPanel: View {
     @State private var remoteSection = "home"
     @State private var backdropPlayer: AVQueuePlayer?
@@ -1294,7 +1301,7 @@ private struct DRTExternalPanel: View {
             case "hologram":
                 selectShortcutHologram(name)
             case "save":
-                saveShortcutSelection()
+                saveShortcutSelection(name)
             case "texture":
                 let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 let slot: DRTBundledPatchSlot?
@@ -1994,25 +2001,86 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    private func saveShortcutSelection() {
-        guard !patchBusy else { return }
-        guard let hologram = shortcutHologramSelection,
-              let aim = shortcutAimSelection,
-              let sky = shortcutSkySelection,
-              let texture = shortcutTextureSelection else {
-            patchDiagnostic = "Selecciona un holograma, AIM, cielo mod y textura antes de guardar."
+    private func shortcutHologramSlot(named name: String) -> DRTBundledPatchSlot? {
+        switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "HOLOGRAMA NEXUS LOGO", "HOLOGRAMA LOGO NEXUS", "NEXUS_LOGO": return .nexusLogo
+        case "HOLOGRAMA PERSONAJE", "HOLO_PERSONAJE": return .holoPersonaje
+        case "HOLOGRAMA BURBUJAS", "BUBBLES": return .bubbles
+        default: return nil
+        }
+    }
+
+    private func shortcutAimSlot(named name: String) -> DRTBundledPatchSlot? {
+        let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let targetName = normalized == "CHEST" ? "BODY" : normalized
+        guard let target = Target(rawValue: targetName) else { return nil }
+        return slotForTarget(target, useAntenna: false)
+    }
+
+    private func shortcutSkySlot(named name: String) -> DRTBundledPatchSlot? {
+        switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "CIELO MOD MIA KHALIFA", "SKY_MIA": return .skyMia
+        case "CIELO MOD SCARFACE", "SKY_SCARFACE": return .skyScarface
+        case "CIELO NEXUS", "SKY_NEXUS": return .skyNexus
+        default: return nil
+        }
+    }
+
+    private func shortcutTextureSlot(named name: String) -> DRTBundledPatchSlot? {
+        switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "GOKU", "GOKU.3105", "TEXTURE_GOKU": return .textureGoku
+        case "GORDO", "GORDO.3105", "TEXTURE_GORDO": return .textureGordo
+        case "JAVIER MILLER", "JAVIER MILLER.3105", "TEXTURE_JAVIER_MILLER": return .textureJavierMiller
+        case "MADURO NIKE", "MADURO NIKE.3105", "TEXTURE_MADURO_NIKE": return .textureMaduroNike
+        case "MADURO PRESO-2", "MADURO PRESO-2.3105", "TEXTURE_MADURO_PRESO_2": return .textureMaduroPreso2
+        case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105",
+             "TEXTURE_PRESIDENTE_DEL_SALVADOR": return .texturePresidenteElSalvador
+        case "ZELIKA GORDO", "ZELIKA GORDO.3105", "TEXTURE_ZELIKA_GORDO": return .textureZelikaGordo
+        case "ZELIKA NORMAL", "ZELIKA NORMAL.3105", "TEXTURE_ZELIKA_NORMAL": return .textureZelikaNormal
+        default: return nil
+        }
+    }
+
+    private func saveShortcutSelection(_ payload: String) {
+        guard let data = payload.data(using: .utf8),
+              let selection = try? JSONDecoder().decode(DRTShortcutSavePayload.self, from: data),
+              let hologram = shortcutHologramSlot(named: selection.hologram),
+              let aim = shortcutAimSlot(named: selection.aim),
+              let sky = shortcutSkySlot(named: selection.sky),
+              let texture = shortcutTextureSlot(named: selection.texture) else {
+            patchDiagnostic = "No se guardó: selecciona un holograma, AIM, cielo mod y textura."
             return
         }
+
+        // Persist the exact four choices sent together by the web interface.
+        // This avoids a timing race between four selection messages and Save.
+        shortcutHologramSelection = hologram
+        shortcutAimSelection = aim
+        shortcutSkySelection = sky
+        shortcutTextureSelection = texture
+        persistShortcutSelection(hologram: hologram, aim: aim, sky: sky, texture: texture)
+    }
+
+    private func persistShortcutSelection(
+        hologram: DRTBundledPatchSlot,
+        aim: DRTBundledPatchSlot,
+        sky: DRTBundledPatchSlot,
+        texture: DRTBundledPatchSlot
+    ) {
+        guard !patchBusy else { return }
         patchBusy = true
         Task.detached(priority: .userInitiated) {
             let outcome = Result<String, Error> {
                 try DRTBundledPatchService.refreshRemoteCatalogNow()
-                guard DRTPrivatePatchMetadata.isEnabled(hologram),
-                      DRTPrivatePatchMetadata.isEnabled(aim),
-                      DRTPrivatePatchMetadata.isEnabled(sky),
-                      DRTPrivatePatchMetadata.isEnabled(texture) else {
+                let unavailable = [
+                    ("Holograma", hologram), ("AIM", aim),
+                    ("Cielo", sky), ("Textura", texture)
+                ].filter { !DRTPrivatePatchMetadata.isEnabled($0.1) }
+                    .map { "\($0.0) (\($0.1.rawValue))" }
+                guard unavailable.isEmpty else {
                     throw NSError(domain: "NexusShortcutSave", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "Una de las opciones no está disponible en el catálogo privado."])
+                                  userInfo: [NSLocalizedDescriptionKey:
+                                    "El catálogo privado no reconoce: " + unavailable.joined(separator: ", ")])
                 }
                 guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
@@ -2939,7 +3007,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
                   ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
-                  name.count <= 80 else { return }
+                  name.count <= 512 else { return }
             onAction(action, name)
         }
 
