@@ -158,6 +158,44 @@ def optimize_images(assets: Path) -> tuple[int, int, int]:
     return before, after, changed
 
 
+def prune_unreferenced_image_sets(project_root: Path, assets: Path) -> list[tuple[str, int]]:
+    """Drop only image sets whose asset name is absent from every project source.
+
+    Runs only in Codemagic's disposable checkout. Datasets (including 3D model
+    parts, avatar frames, videos, sounds and remotely selected texture previews)
+    and app icons are never pruned by this function.
+    """
+    source_suffixes = {".swift", ".m", ".mm", ".h", ".hpp", ".plist",
+                       ".storyboard", ".xib", ".html", ".js", ".json",
+                       ".strings", ".md"}
+    source_chunks = []
+    for path in project_root.rglob("*"):
+        if not path.is_file() or assets in path.parents:
+            continue
+        if path.suffix.lower() not in source_suffixes:
+            continue
+        try:
+            source_chunks.append(path.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            continue
+    source_text = "\\n".join(source_chunks)
+
+    removed = []
+    for image_set in sorted(assets.rglob("*.imageset")):
+        if image_set == assets / "AppIcon.appiconset":
+            continue
+        asset_name = image_set.name[:-len(".imageset")]
+        if asset_name in source_text:
+            continue
+        byte_count = sum(p.stat().st_size for p in image_set.rglob("*") if p.is_file())
+        # A set with no explicit source reference is not safe to include in
+        # this build's compiled catalog. Original files remain untouched in Git.
+        import shutil
+        shutil.rmtree(image_set)
+        removed.append((asset_name, byte_count))
+    return removed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
@@ -169,10 +207,14 @@ def main() -> None:
     assets = (args.root / "ThreeOneOSFive" / "Assets.xcassets").resolve(strict=True)
     model_before, model_after = compress_model_assets(assets)
     image_before, image_after, image_count = optimize_images(assets)
+    removed = prune_unreferenced_image_sets(args.root.resolve(), assets)
     print(f"Modelo OBJ: {model_before:,} -> {model_after:,} bytes")
     print(f"Imágenes de presentación optimizadas: {image_count}; "
           f"{image_before:,} -> {image_after:,} bytes")
-    print("No se eliminó ningún asset. Los datasets y sus formatos originales se conservaron.")
+    print(f"Image sets sin referencia retirados solo del build temporal: {len(removed)}")
+    for name, size in removed:
+        print(f"  - {name}: {size:,} bytes")
+    print("Datasets, iconos de app y archivos originales del repositorio conservados.")
 
 
 if __name__ == "__main__":
