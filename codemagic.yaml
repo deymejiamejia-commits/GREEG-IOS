@@ -87,6 +87,40 @@ workflows:
           cd "$CM_BUILD_DIR"
           python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
 
+      - name: "2.9 - Reparar iconos del catálogo iOS"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+
+          # El archivo recibido era JPEG 640x640 aunque se llamaba .png.
+          # Convertirlo de verdad a PNG y al tamaño obligatorio del App Store.
+          ICON="ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+          test -s "$ICON"
+          TMP="$CM_BUILD_DIR/AppIcon-1024-fixed.png"
+          sips -s format png -z 1024 1024 "$ICON" --out "$TMP" >/dev/null
+          INFO="$(sips -g format -g pixelWidth -g pixelHeight "$TMP")"
+          printf '%s\\n' "$INFO"
+          printf '%s\\n' "$INFO" | grep -q 'format: png'
+          printf '%s\\n' "$INFO" | grep -q 'pixelWidth: 1024'
+          printf '%s\\n' "$INFO" | grep -q 'pixelHeight: 1024'
+          mv "$TMP" "$ICON"
+
+          # Corregir el nombre con doble extensión que actool marcó inválido.
+          KEY_DIR="ThreeOneOSFive/Assets.xcassets/KeyLogin.imageset"
+          if [ -f "$KEY_DIR/Key.png.PNG" ]; then
+            mv "$KEY_DIR/Key.png.PNG" "$KEY_DIR/Key.png"
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("ThreeOneOSFive/Assets.xcassets/KeyLogin.imageset/Contents.json")
+          data = json.loads(p.read_text())
+          for item in data.get("images", []):
+              if item.get("filename") == "Key.png.PNG":
+                  item["filename"] = "Key.png"
+          p.write_text(json.dumps(data, indent=2) + "\\n")
+          PY
+          fi
+
       - name: "3 - Compilar IPA sin firma"
         script: |
           set -euo pipefail
