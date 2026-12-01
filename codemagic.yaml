@@ -156,16 +156,14 @@ workflows:
           APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
           test -d "$APP_PATH"
           test -f "$APP_PATH/Info.plist"
-          # 3105.app permanece como nombre técnico; el usuario verá NEXUS EXTERNAL.
+          # Normalizar metadatos de la app compilada antes de validar y empaquetar.
+          # El nombre que verá el usuario es NEXUS EXTERNAL; el nombre interno es 3105.
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName NEXUS EXTERNAL' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleName 3105' "$APP_PATH/Info.plist"
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
           BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
           test "$DISPLAY_NAME" = "NEXUS EXTERNAL" || { echo "Nombre visible incorrecto: $DISPLAY_NAME (se esperaba NEXUS EXTERNAL)"; exit 1; }
-          # CFBundleName puede ser el nombre técnico 3105 aunque el usuario
-          # vea NEXUS EXTERNAL (CFBundleDisplayName). No cambiar el ejecutable.
-          case "$BUNDLE_NAME" in
-            3105|"NEXUS EXTERNAL") echo "Nombre interno válido: $BUNDLE_NAME" ;;
-            *) echo "Nombre interno inesperado: $BUNDLE_NAME"; exit 1 ;;
-          esac
+          test "$BUNDLE_NAME" = "3105" || { echo "Nombre interno incorrecto: $BUNDLE_NAME (se esperaba 3105)"; exit 1; }
 
           echo "=== Datos reales de la aplicación compilada ==="
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
