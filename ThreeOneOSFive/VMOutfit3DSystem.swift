@@ -23,21 +23,25 @@ enum VMFixedCharacterRenderer {
     static func install(in view: SCNView, coordinator: VMFixedCharacterCoordinator) {
         guard let scene = view.scene else { return }
         let identity = ObjectIdentifier(scene)
-        if coordinator.sceneIdentity == identity,
-           scene.rootNode.childNode(withName: characterName, recursively: false) != nil {
-            return
-        }
-        scene.rootNode.childNode(withName: characterName, recursively: false)?
-            .removeFromParentNode()
-
-        guard let model = packagedCharacter() else {
-            NSLog("Nexus Hub: no se pudo cargar el modelo GLB ROUK del usuario")
-            return
-        }
-        model.name = characterName
-        scene.rootNode.addChildNode(model)
+        guard coordinator.sceneIdentity != identity else { return }
         coordinator.sceneIdentity = identity
+
+        modelQueue.async { [weak view, weak scene] in
+            guard view != nil else { return }
+            let model = autoreleasepool { packagedCharacter() }
+            guard let model else {
+                NSLog("Nexus Hub: no se pudo cargar el modelo GLB ROUK del usuario")
+                return
+            }
+            DispatchQueue.main.async { [weak view, weak scene] in
+                guard let scene, view?.scene === scene else { return }
+                model.name = characterName
+                scene.rootNode.addChildNode(model)
+            }
+        }
     }
+
+    private static let modelQueue = DispatchQueue(label: "NexusHub.ROUKModel", qos: .userInitiated)
 
     private static func packagedCharacter() -> SCNNode? {
         guard let directory = modelDirectory(),
