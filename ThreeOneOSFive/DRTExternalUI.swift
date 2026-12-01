@@ -1362,6 +1362,8 @@ private struct DRTExternalPanel: View {
     @State private var activeHologram: DRTHologramChoice?
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
+    @State private var shortcutSkySelection: DRTBundledPatchSlot?
+    @State private var shortcutTextureSelection: DRTBundledPatchSlot?
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
@@ -1422,20 +1424,33 @@ private struct DRTExternalPanel: View {
             case "save":
                 saveShortcutSelection()
             case "texture":
+                let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 let slot: DRTBundledPatchSlot?
-                switch name {
-                case "Goku.3105": slot = .goku
-                case "Gordo.3105": slot = .gordo
-                case "Zelika Gordo.3105": slot = .zelikaGordo
-                case "Javier Miller.3105": slot = .javierMiller
-                case "Maduro Preso-2.3105": slot = .maduroPreso2
+                switch normalized {
+                case "GOKU", "GOKU.3105": slot = .textureGoku
+                case "GORDO", "GORDO.3105": slot = .textureGordo
+                case "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
+                case "MADURO NIKE", "MADURO NIKE.3105": slot = .textureMaduroNike
+                case "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
+                case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105": slot = .texturePresidenteElSalvador
+                case "ZELIKA GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
+                case "ZELIKA NORMAL", "ZELIKA NORMAL.3105": slot = .textureZelikaNormal
                 default: slot = nil
                 }
-                if let slot { toggleLucioSlot(slot, title: name) }
+                if let slot {
+                    shortcutTextureSelection = slot
+                    toggleLucioSlot(slot, title: name)
+                }
             case "stats":
                 showingLogs = true
             case "sky":
-                setRemoteBackdrop(name)
+                let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                switch normalized {
+                case "CIELO MOD MIA KHALIFA", "SKY_MIA": shortcutSkySelection = .skyMia
+                case "CIELO MOD SCARFACE", "SKY_SCARFACE": shortcutSkySelection = .skyScarface
+                case "CIELO NEXUS", "SKY_NEXUS": shortcutSkySelection = .skyNexus
+                default: setRemoteBackdrop(name)
+                }
             case "textures":
                 showingTextureOptions = true
             default:
@@ -1468,6 +1483,8 @@ private struct DRTExternalPanel: View {
             if let saved = DRTSavedPatchProfile.load() {
                 shortcutHologramSelection = saved.hologramSlot
                 shortcutAimSelection = saved.aimSlot
+                shortcutSkySelection = saved.skySlot
+                shortcutTextureSelection = saved.textureSlot
             }
             Task.detached(priority: .utility) {
                 do {
@@ -2104,8 +2121,10 @@ private struct DRTExternalPanel: View {
     private func saveShortcutSelection() {
         guard !patchBusy else { return }
         guard let hologram = shortcutHologramSelection,
-              let aim = shortcutAimSelection else {
-            patchDiagnostic = "Selecciona un holograma y una opción HEAD, NECK, BODY o DRAG antes de guardar."
+              let aim = shortcutAimSelection,
+              let sky = shortcutSkySelection,
+              let texture = shortcutTextureSelection else {
+            patchDiagnostic = "Selecciona un holograma, AIM, cielo mod y textura antes de guardar."
             return
         }
         patchBusy = true
@@ -2113,11 +2132,13 @@ private struct DRTExternalPanel: View {
             let outcome = Result<String, Error> {
                 try DRTBundledPatchService.refreshRemoteCatalogNow()
                 guard DRTPrivatePatchMetadata.isEnabled(hologram),
-                      DRTPrivatePatchMetadata.isEnabled(aim) else {
+                      DRTPrivatePatchMetadata.isEnabled(aim),
+                      DRTPrivatePatchMetadata.isEnabled(sky),
+                      DRTPrivatePatchMetadata.isEnabled(texture) else {
                     throw NSError(domain: "NexusShortcutSave", code: 1,
                                   userInfo: [NSLocalizedDescriptionKey: "Una de las opciones no está disponible en el catálogo privado."])
                 }
-                guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
+                guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
                                   userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la combinación para Atajos."])
                 }
