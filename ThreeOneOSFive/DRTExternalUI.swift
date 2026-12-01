@@ -2592,7 +2592,7 @@ private struct DRTHologramWeaponsSheet: View {
                                         in: RoundedRectangle(cornerRadius: 15))
                         }
 
-                        Text("HEAD, NECK, BODY, BALAS MÁGICAS y DRAG están en el panel principal.")
+                        Text("HEAD, NECK, BODY y DRAG están en el panel principal.")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.64))
                             .frame(maxWidth: .infinity)
