@@ -1051,28 +1051,64 @@ private struct DRTExternalLogin: View {
     @FocusState private var keyboardFocused: Bool
 
     var body: some View {
-        NexusRemoteWebView(
-            appID: "3105",
-            url: NexusRemoteUIEndpoint.url(mode: "login")
-        ) { action, submittedKey in
-            guard action == "login" else { return }
-            key = submittedKey
-            Task { await checkKey() }
-        }
-        .overlay(alignment: .bottom) {
-            if loading || !message.isEmpty {
-                VStack(spacing: 8) {
-                    if loading { ProgressView().tint(.white) }
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.ignoresSafeArea()
+                Image("KeyLogin")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                    .accessibilityHidden(true)
+
+                VStack(spacing: 14) {
+                    Spacer(minLength: geometry.size.height * 0.48)
+                    TextField("Ingresa tu KEY", text: $key)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .keyboardType(.asciiCapable)
+                        .submitLabel(.go)
+                        .focused($keyboardFocused)
+                        .onSubmit { Task { await checkKey() } }
+                        .padding(.horizontal, 16)
+                        .frame(height: 54)
+                        .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 13))
+                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(.white.opacity(0.72), lineWidth: 1))
+                        .foregroundStyle(.white)
+                        .tint(.white)
+                        .accessibilityLabel("Ingresa tu KEY")
+
+                    Button {
+                        Task { await checkKey() }
+                    } label: {
+                        HStack(spacing: 10) {
+                            if loading { ProgressView().tint(.black) }
+                            Text(loading ? "VERIFICANDO..." : "ENTRAR")
+                                .font(.system(size: 17, weight: .black, design: .rounded))
+                                .tracking(1.1)
+                        }
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 13))
+                    }
+                    .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel("Entrar")
+
                     if !message.isEmpty {
-                        Text(message).font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white).multilineTextAlignment(.center)
+                        Text(message)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .padding(12)
+                            .frame(maxWidth: .infinity)
+                            .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
-                .padding(14).frame(maxWidth: 560)
-                .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 14))
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 18).padding(.bottom, 24)
+                .padding(.horizontal, 24)
+                .padding(.bottom, max(geometry.safeAreaInsets.bottom, 18))
             }
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .background(Color.black.ignoresSafeArea())
     }
