@@ -92,11 +92,15 @@ document.querySelectorAll("#holograms .holo").forEach(el=>{const key=el.dataset.
 window.addEventListener("nexus-patch-images-ready",hydratePatchImages);hydratePatchImages();
 function resendSelectionsAndSave(){
 const selection={
-hologram:document.querySelector(".holo.selected")?.dataset.name||"",
-aim:document.querySelector(".target.on")?.dataset.name||"",
-sky:document.querySelector("#skies .card.selected")?.dataset.name||"",
-texture:document.querySelector("#textures .item.selected")?.dataset.name||""
+h:document.querySelector(".holo.selected")?.dataset.name||"",
+a:document.querySelector(".target.on")?.dataset.name||"",
+s:document.querySelector("#skies .card.selected")?.dataset.name||"",
+t:document.querySelector("#textures .item.selected")?.dataset.name||""
 };
+const aliases={"JAVIER MILLER":"JAVIER","MADURO PRESO-2":"MADURO_PRESO","MADURO NIKE":"MADURO_NIKE","PRESIDENTE DEL SALVADOR":"PRESIDENTE"};
+const chosen=[[".target.on","toggle"],[".holo.selected","hologram"],["#skies .card.selected","sky"],["#textures .item.selected","texture"]];
+for(const [selector,action] of chosen){const item=document.querySelector(selector);if(item?.dataset.name)send(action,item.dataset.name);}
+selection.t=aliases[selection.t]||selection.t;
 send("save",JSON.stringify(selection));
 }
 document.getElementById("saveConfig")?.addEventListener("click",resendSelectionsAndSave);
