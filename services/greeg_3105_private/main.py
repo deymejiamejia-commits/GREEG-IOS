@@ -33,7 +33,7 @@ LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "carta
 # Keep this allowlist in sync with vmstore-private-bridge's catalog upload
 # validator. Both legacy route aliases and canonical Storage slots are present
 # in the signed catalog; fps144 is an optional compatibility entry.
-# The isolated Nexus catalog currently provisions the four uploaded resources.
+# The private catalog maps all four AIM slots and all three hologram slots.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "bubbles", "nexus_logo", "holo_personaje"
