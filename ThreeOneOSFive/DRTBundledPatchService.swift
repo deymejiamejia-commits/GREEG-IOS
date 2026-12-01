@@ -1423,7 +1423,7 @@ struct DRTSelectionWorkflow: View {
     @State private var catalogRevision = 0
 
     private var holograms: [DRTBundledPatchSlot] {
-        [.nexusLogo, .holoPersonaje]
+        [.nexusLogo, .holoPersonaje, .bubbles]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
