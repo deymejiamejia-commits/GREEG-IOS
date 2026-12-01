@@ -1428,6 +1428,7 @@ private struct DRTExternalPanel: View {
                 switch name {
                 case "HOLOGRAMA NEXUS LOGO": slot = .nexusLogo
                 case "HOLOGRAMA PERSONAJE": slot = .holoPersonaje
+                case "HOLOGRAMA BURBUJAS": slot = .bubbles
                 default: slot = nil
                 }
                 if let slot { toggleLucioSlot(slot, title: name) }
