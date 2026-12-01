@@ -1426,10 +1426,7 @@ private struct DRTExternalPanel: View {
             case "hologram":
                 let slot: DRTBundledPatchSlot?
                 switch name {
-                case "GREGG PERSONALIZADO": slot = .greggPersonalizado
-                case "HOLOGRAMA CUADRO", "HOLOGRAMA CUADROS": slot = .cuadros
-                case "HOLOGRAMA NEBLUSA": slot = .neblusa
-                case "HOLOGRAMA PABLO ESCOBAR": slot = .pablo
+                case "HOLOGRAMA NEXUS LOGO": slot = .nexusLogo
                 case "HOLOGRAMA PERSONAJE": slot = .holoPersonaje
                 default: slot = nil
                 }
@@ -1910,34 +1907,19 @@ private struct DRTExternalPanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 14)
                     .stroke(lucioViolet.opacity(0.38), lineWidth: 1))
 
-            if choice == .holoPersonaje {
-                Image(systemName: "person.crop.rectangle.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(lucioHologramTint(choice))
-                    .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
-                    .padding(24)
-            } else {
-                Image(choice.previewAssetName)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .saturation(1.62)
-                    .contrast(1.20)
-                    .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 3)
-            }
+            Image(systemName: choice.symbol)
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(lucioHologramTint(choice))
+                .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
+                .padding(24)
         }
         .accessibilityLabel("Vista previa ilustrativa de \(choice.rawValue)")
     }
 
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
-        case .neblusa: return Color(red: 0.69, green: 0.13, blue: 1.0)
-        case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
-        case .greggPersonalizado: return Color(red: 0.80, green: 0.39, blue: 1.0)
-        case .pablo: return Color(red: 0.82, green: 0.18, blue: 0.95)
+        case .nexusLogo: return Color(red: 0.10, green: 0.82, blue: 1.0)
         case .holoPersonaje: return Color(red: 0.78, green: 0.20, blue: 0.95)
         }
     }
