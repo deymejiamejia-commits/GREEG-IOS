@@ -33,10 +33,9 @@ workflows:
           ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
-          # PRESERVAR todos los recursos visuales de la app:
-          # fotos de tarjetas, fondos, videos, cielos mod y modelo ROUK 3D.
-          # El script de protección posterior elimina exclusivamente los
-          # datasets de parches privados, no los recursos de presentación.
+          # Validar el modelo ROUK 3D completo y el fondo de la interfaz.
+          # La fase 2.75 conserva el modelo, sus texturas, login, icono y video
+          # de fondo; elimina del IPA las imágenes antiguas no usadas por NEXUS.
           test -s "$ASSETS/XTerminioCharacterMaterial.dataset/model.mtl"
           for i in $(seq 1 18); do
             test -s "$ASSETS/XTerminioCharacterModelPart${i}.dataset/contents.bin"
@@ -240,8 +239,9 @@ workflows:
           IPA_BYTES=$(stat -f%z "$OUTPUT_DIR/$IPA_NAME.ipa")
           echo "IPA comprimida: $IPA_BYTES bytes; objetivo 15 MiB = 15728640 bytes"
           if [ "$IPA_BYTES" -gt 15728640 ]; then
-            echo "AVISO: La IPA sigue excediendo 15 MiB; mayores archivos empaquetados:"
+            echo "ERROR: La IPA supera el límite solicitado de 15 MiB; mayores archivos empaquetados:"
             find "$APP_PATH" -type f -exec du -k {} + | sort -nr | head -n 25 || true
+            exit 1
           fi
 
     artifacts:
