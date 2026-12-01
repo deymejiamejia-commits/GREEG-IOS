@@ -43,7 +43,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 @media(min-width:700px){#app{max-width:480px;margin:auto}.hero{min-height:640px}.card-art{width:38%}}
 </style></head>
 <body><div id="app">
-<header><div class="brand">NEXUS <span>HACKS</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
+<header><div class="brand">NEXUS <span>EXTERNAL</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
 <div id="menu"><button data-page="stats">ESTADÍSTICAS</button><button data-page="skies">CIELOS MOD</button><button data-page="textures">TEXTURAS</button></div>
 <main>
 <section class="page active" id="home">
