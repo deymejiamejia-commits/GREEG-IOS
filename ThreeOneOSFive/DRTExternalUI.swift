@@ -1215,6 +1215,13 @@ private struct DRTShortcutSavePayload: Decodable {
     let aim: String
     let sky: String
     let texture: String
+
+    enum CodingKeys: String, CodingKey {
+        case hologram = "h"
+        case aim = "a"
+        case sky = "s"
+        case texture = "t"
+    }
 }
 
 private struct DRTExternalPanel: View {
@@ -2030,10 +2037,10 @@ private struct DRTExternalPanel: View {
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
         case "GOKU", "GOKU.3105", "TEXTURE_GOKU": return .textureGoku
         case "GORDO", "GORDO.3105", "TEXTURE_GORDO": return .textureGordo
-        case "JAVIER MILLER", "JAVIER MILLER.3105", "TEXTURE_JAVIER_MILLER": return .textureJavierMiller
-        case "MADURO NIKE", "MADURO NIKE.3105", "TEXTURE_MADURO_NIKE": return .textureMaduroNike
-        case "MADURO PRESO-2", "MADURO PRESO-2.3105", "TEXTURE_MADURO_PRESO_2": return .textureMaduroPreso2
-        case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105",
+        case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105", "TEXTURE_JAVIER_MILLER": return .textureJavierMiller
+        case "MADURO_NIKE", "MADURO NIKE", "MADURO NIKE.3105", "TEXTURE_MADURO_NIKE": return .textureMaduroNike
+        case "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105", "TEXTURE_MADURO_PRESO_2": return .textureMaduroPreso2
+        case "PRESIDENTE", "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105",
              "TEXTURE_PRESIDENTE_DEL_SALVADOR": return .texturePresidenteElSalvador
         case "ZELIKA GORDO", "ZELIKA GORDO.3105", "TEXTURE_ZELIKA_GORDO": return .textureZelikaGordo
         case "ZELIKA NORMAL", "ZELIKA NORMAL.3105", "TEXTURE_ZELIKA_NORMAL": return .textureZelikaNormal
