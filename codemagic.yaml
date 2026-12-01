@@ -60,12 +60,15 @@ workflows:
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
-          # Conservar recursos del login GREGG HACK, además del icono y el fondo VIP.
-          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' ! -name 'GreggLionKeyLogin.imageset' -exec rm -rf {} +
-          # Retirar videos/fotografías empaquetadas como datasets y los
-          # antiguos datos del avatar sustituido. Mantener datos de patches.
-          find "$ASSETS" -maxdepth 1 -type d \( -name 'DRTBackdrop*.dataset' -o -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
-          echo "Pantalla: fondo negro, sin fotos ni cielos mod; personaje modular 3D: generado por código"
+          # PRESERVAR todos los recursos visuales de la app:
+          # fotos de tarjetas, fondos, videos, cielos mod y modelo ROUK 3D.
+          # El script de protección posterior elimina exclusivamente los
+          # datasets de parches privados, no los recursos de presentación.
+          test -s "$ASSETS/XTerminioCharacterMaterial.dataset/model.mtl"
+          for i in $(seq 1 18); do
+            test -s "$ASSETS/XTerminioCharacterModelPart${i}.dataset/contents.bin"
+          done
+          echo "Recursos visuales y modelo ROUK preservados para la IPA."
 
       - name: "2.5 - Aplicar parches de compatibilidad iOS 17/18/27"
         script: |
