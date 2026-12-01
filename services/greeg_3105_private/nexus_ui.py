@@ -82,6 +82,14 @@ document.getElementById("dots").addEventListener("click",()=>document.getElement
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.page);if(b.dataset.page==="stats")send("stats","OPEN")}));
 function selectOnly(selector,element){document.querySelectorAll(selector).forEach(item=>{const on=item===element;item.classList.toggle("selected",on);if(item.classList.contains("target"))item.classList.toggle("on",on);});}
 document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;if(a==="toggle"){selectOnly(".target",el);send(a,n);return;}if(a==="hologram"){selectOnly(".holo",el);send(a,n);return;}if(a==="sky"){selectOnly("#skies .card",el);send(a,n);return;}if(a==="texture"){selectOnly("#textures .item",el);send(a,n);return;}send(a,n)}));
+function hydratePatchImages(){
+const images=window.NEXUS_PATCH_IMAGES||{};
+const put=(container,key)=>{const url=images[key];if(!container||!url)return;const img=document.createElement("img");img.src=url;img.alt=key;img.loading="lazy";container.replaceChildren(img);};
+document.querySelectorAll("#skies .card").forEach(el=>put(el.querySelector(".card-art"),el.dataset.name));
+document.querySelectorAll("#textures .item").forEach(el=>{const key="TEXTURE_"+el.dataset.name.toUpperCase().replace(/ /g,"_").replace(/-/g,"_");put(el.querySelector(".thumb"),key);});
+document.querySelectorAll("#holograms .holo").forEach(el=>{const key=el.dataset.name==="BUBBLES"?"BUBBLES":el.dataset.name;put(el.querySelector(".holo-art"),key);});
+}
+window.addEventListener("nexus-patch-images-ready",hydratePatchImages);hydratePatchImages();
 function resendSelectionsAndSave(){const chosen=[[".target.on","toggle"],[".holo.selected","hologram"],["#skies .card.selected","sky"],["#textures .item.selected","texture"]];for(const [selector,action] of chosen){const item=document.querySelector(selector);if(item?.dataset.name)send(action,item.dataset.name);}send("save","SELECTION");}
 document.getElementById("saveConfig")?.addEventListener("click",resendSelectionsAndSave);
 })();
