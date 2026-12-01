@@ -1452,12 +1452,6 @@ struct DRTSelectionWorkflow: View {
                 success = false
             }
 
-            section("AIM", subtitle: "ELIGE UNA OPCIÓN",
-                    icon: "scope", slots: aims, selected: aim) { slot in
-                aim = slot
-                success = false
-            }
-
           Button(action: saveSelection) {
                 HStack(spacing: 12) {
                     Image(systemName: success ? "checkmark.shield.fill" : "square.and.arrow.down.fill")
@@ -1485,6 +1479,14 @@ struct DRTSelectionWorkflow: View {
             }
             .disabled(!ready)
             .accessibilityIdentifier("drt.save.selection")
+
+            section("AIM", subtitle: "ELIGE UNA OPCIÓN",
+                    icon: "scope", slots: aims, selected: aim) { slot in
+                aim = slot
+                success = false
+            }
+
+
 
             Text("ACTIVA O APAGA AIM Y HOLOGRAMAS DESDE ATAJOS DE iOS")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
