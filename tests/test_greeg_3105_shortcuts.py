@@ -21,7 +21,9 @@ class ShortcutActionTests(unittest.TestCase):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTShortcutLicenseGuard.canActivate()", coordinator)
         self.assertIn("DRTSavedPatchProfile.load()", coordinator)
-        self.assertIn("DRTCombinedPatchCoordinator.apply([hologram, aim])", coordinator)
+        self.assertIn("DRTCombinedPatchCoordinator.apply([hologram, aim, sky, texture])", coordinator)
+        self.assertIn("let sky = selection.skySlot", coordinator)
+        self.assertIn("let texture = selection.textureSlot", coordinator)
         self.assertIn("try await Task.detached(priority: .userInitiated)", SOURCE)
 
 
@@ -33,8 +35,8 @@ class ShortcutActionTests(unittest.TestCase):
 
     def test_shortcut_deactivation_recovers_only_its_saved_groups(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
-        self.assertIn("recoverInterruptedTransactions(in: [.hologram, .avatar])", coordinator)
-        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar]", coordinator)
+        self.assertIn("recoverInterruptedTransactions(in: [.hologram, .avatar, .sky, .textures])", coordinator)
+        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures]", coordinator)
 
     def test_toggle_uses_per_target_restore_for_mixed_original_and_replacement_files(self):
         service = SOURCE.split("static func toggle(", 1)[1].split(
@@ -55,7 +57,7 @@ class ShortcutActionTests(unittest.TestCase):
             "// Los App Intents", 1)[0]
         deactivate = coordinator.split("func deactivate()", 1)[1]
         self.assertIn("activeSlot(in: group)", deactivate)
-        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar]", deactivate)
+        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures]", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
     def test_deactivation_does_not_require_remote_catalog(self):
