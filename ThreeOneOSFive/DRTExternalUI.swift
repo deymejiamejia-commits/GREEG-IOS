@@ -3068,6 +3068,22 @@ private struct NexusRemoteWebView: UIViewRepresentable {
             onAction(action, name)
         }
 
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            // Solo se exponen URLs HTTPS ya validadas por el catálogo privado.
+            var images: [String: String] = [:]
+            for slot in DRTBundledPatchSlot.allCases {
+                if let url = DRTPrivatePatchMetadata.imageURL(for: slot) {
+                    images[slot.rawValue] = url.absoluteString
+                }
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: images),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            webView.evaluateJavaScript(
+                "window.NEXUS_PATCH_IMAGES = \(json); window.dispatchEvent(new Event('nexus-patch-images-ready'));",
+                completionHandler: nil
+            )
+        }
+
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let target = navigationAction.request.url,
