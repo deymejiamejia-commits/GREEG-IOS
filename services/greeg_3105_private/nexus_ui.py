@@ -56,20 +56,19 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="holo" data-action="hologram" data-name="HOLO_PERSONAJE"><div class="holo-art">PERSONAJE</div>PERSONAJE</button>
 </div></section>
 <section class="page" id="skies"><div class="section-title">CIELOS MOD</div>
-<div class="card" data-action="sky" data-name="CIELO CON LOGO NEXUS"><div class="card-art">IMAGEN 1</div><div class="card-label">CIELO CON LOGO NEXUS</div></div>
-<div class="card" data-action="sky" data-name="CIELO MIA KHALIFA"><div class="card-art">IMAGEN 2</div><div class="card-label">CIELO MIA KHALIFA</div></div>
-<div class="card" data-action="sky" data-name="CIELO SCARFACE"><div class="card-art">IMAGEN 3</div><div class="card-label">CIELO SCARFACE</div></div>
+<div class="card" data-action="sky" data-name="SKY_NEXUS"><div class="card-art">IMAGEN 1</div><div class="card-label">CIELO CON LOGO NEXUS</div></div>
+<div class="card" data-action="sky" data-name="SKY_MIA"><div class="card-art">IMAGEN 2</div><div class="card-label">CIELO MIA KHALIFA</div></div>
+<div class="card" data-action="sky" data-name="SKY_SCARFACE"><div class="card-art">IMAGEN 3</div><div class="card-label">CIELO SCARFACE</div></div>
 </section>
 <section class="page" id="textures"><div class="section-title">TEXTURAS</div><div class="texture-list">
-<div class="item" data-action="texture" data-name="Goku"><div class="thumb">IMG</div>Goku</div>
-<div class="item" data-action="texture" data-name="Gordo"><div class="thumb">IMG</div>Gordo</div>
-<div class="item" data-action="texture" data-name="Javier"><div class="thumb">IMG</div>Javier</div>
-<div class="item" data-action="texture" data-name="Maduro Preso"><div class="thumb">IMG</div>Maduro Preso</div>
-<div class="item" data-action="texture" data-name="Maduro Normal"><div class="thumb">IMG</div>Maduro Normal</div>
-<div class="item" data-action="texture" data-name="Maduro Nike"><div class="thumb">IMG</div>Maduro Nike</div>
-<div class="item" data-action="texture" data-name="Presidente del Salvador"><div class="thumb">IMG</div>Presidente del Salvador</div>
-<div class="item" data-action="texture" data-name="Zelika Normal"><div class="thumb">IMG</div>Zelika Normal</div>
-<div class="item" data-action="texture" data-name="Zelika Gordo"><div class="thumb">IMG</div>Zelika Gordo</div>
+<div class="item" data-action="texture" data-name="GOKU"><div class="thumb">IMG</div>Goku</div>
+<div class="item" data-action="texture" data-name="GORDO"><div class="thumb">IMG</div>Gordo</div>
+<div class="item" data-action="texture" data-name="JAVIER MILLER"><div class="thumb">IMG</div>Javier</div>
+<div class="item" data-action="texture" data-name="MADURO PRESO-2"><div class="thumb">IMG</div>Maduro Preso</div>
+<div class="item" data-action="texture" data-name="MADURO NIKE"><div class="thumb">IMG</div>Maduro Nike</div>
+<div class="item" data-action="texture" data-name="PRESIDENTE DEL SALVADOR"><div class="thumb">IMG</div>Presidente del Salvador</div>
+<div class="item" data-action="texture" data-name="ZELIKA NORMAL"><div class="thumb">IMG</div>Zelika Normal</div>
+<div class="item" data-action="texture" data-name="ZELIKA GORDO"><div class="thumb">IMG</div>Zelika Gordo</div>
 </div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div><div class="card"><div class="card-label">ESTADO DE LA APLICACIÓN</div></div></section>
 </main>
@@ -81,7 +80,8 @@ function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessag
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 document.getElementById("dots").addEventListener("click",()=>document.getElementById("menu").classList.toggle("open"));
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.page);if(b.dataset.page==="stats")send("stats","OPEN")}));
-document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;el.classList.toggle("selected");if(el.classList.contains("target"))el.classList.toggle("on");if(a!=="texture")send(a,n)}));
+function selectOnly(selector,element){document.querySelectorAll(selector).forEach(item=>{const on=item===element;item.classList.toggle("selected",on);if(item.classList.contains("target"))item.classList.toggle("on",on);});}
+document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;if(a==="toggle"){selectOnly(".target",el);send(a,n);return;}if(a==="hologram"){selectOnly(".holo",el);send(a,n);return;}if(a==="sky"){selectOnly("#skies .card",el);send(a,n);return;}if(a==="texture"){selectOnly("#textures .item",el);send(a,n);return;}send(a,n)}));
 })();
 </script></body></html>'''
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
