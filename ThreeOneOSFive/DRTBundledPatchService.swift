@@ -96,7 +96,11 @@ enum DRTPrivatePatchMetadata {
             // Debe coincidir con CATALOG_REQUIRED_SLOTS y
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
-            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje", "bubbles"]
+            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje", "bubbles",
+                "sky_mia", "sky_scarface", "sky_nexus",
+                "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike",
+                "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo",
+                "texture_zelika_normal"]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
@@ -360,6 +364,17 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case javierMiller = "JAVIER_MILLER"
     case maduroPreso2 = "MADURO_PRESO_2"
     case holoPersonaje = "HOLO_PERSONAJE"
+    case skyMia = "SKY_MIA"
+    case skyScarface = "SKY_SCARFACE"
+    case skyNexus = "SKY_NEXUS"
+    case textureGoku = "TEXTURE_GOKU"
+    case textureGordo = "TEXTURE_GORDO"
+    case textureJavierMiller = "TEXTURE_JAVIER_MILLER"
+    case textureMaduroNike = "TEXTURE_MADURO_NIKE"
+    case textureMaduroPreso2 = "TEXTURE_MADURO_PRESO_2"
+    case texturePresidenteElSalvador = "TEXTURE_PRESIDENTE_EL_SALVADOR"
+    case textureZelikaGordo = "TEXTURE_ZELIKA_GORDO"
+    case textureZelikaNormal = "TEXTURE_ZELIKA_NORMAL"
 
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
@@ -434,8 +449,11 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         switch self {
         case .head, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .bubbles, .nexusLogo: return .hologram
-                case .mia, .scarface, .cartas: return .sky
-        case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2: return .textures
+                case .mia, .scarface, .cartas, .skyMia, .skyScarface, .skyNexus: return .sky
+        case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
+             .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
+             .textureMaduroPreso2, .texturePresidenteElSalvador, .textureZelikaGordo,
+             .textureZelikaNormal: return .textures
         }
     }
 
