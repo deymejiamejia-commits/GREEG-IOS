@@ -16,7 +16,7 @@ jobs:
       CM_BUILD_DIR: ${{ github.workspace }}
       XCODE_PROJECT: ThreeOneOSFive.xcodeproj
       XCODE_SCHEME: "3105"
-      IPA_NAME: X-TERMINIO-3105
+      IPA_NAME: Nexus-Hub-3105
       GREEG_3105_PROTECTED_PATCHES: "1"
       GREEG_3105_PATCH_API_URL: https://greeg-3105-private-patches-v2.onrender.com
     steps:
@@ -103,8 +103,8 @@ jobs:
           fi
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
           BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
-          test "$DISPLAY_NAME" = "X TERMINIO"
-          case "$BUNDLE_NAME" in 3105|"X TERMINIO") ;; *) exit 1 ;; esac
+          test "$DISPLAY_NAME" = "Nexus Hub"
+          case "$BUNDLE_NAME" in 3105|"Nexus Hub") ;; *) exit 1 ;; esac
           OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
           mkdir -p "$OUTPUT_DIR/Payload"
           python3 -c 'import plistlib,sys; p=sys.argv[1]; x=plistlib.load(open(p,"rb")); raw=open(p,"rb").read(); assert "E0" not in x and "E1" not in x; assert sys.argv[2].encode() not in raw; assert b"VM_STORE_LICENSE_URL" not in raw' "$APP_PATH/Info.plist" "${GREEG_3105_PATCH_API_URL%/}"
@@ -133,7 +133,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: X-TERMINIO-3105-IPA
+          name: Nexus-Hub-3105-IPA
           path: |
             build/ios/ipa/*.ipa
             build/ios/ipa/security-release-manifest.json
