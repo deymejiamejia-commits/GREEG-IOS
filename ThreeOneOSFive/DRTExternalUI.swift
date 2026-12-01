@@ -1549,11 +1549,7 @@ private struct DRTExternalPanel: View {
                 selection: shortcutAimSelection,
                 openPage: {
                     requestedPage = $0
-                    if !hasOpenedRemoteSection {
-                        setRemoteBackdrop(selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue
-                                          ? "ESTRELLAS" : "ORIGINAL")
-                        hasOpenedRemoteSection = true
-                    }
+                    hasOpenedRemoteSection = true
                 },
                 selectTarget: selectShortcutAim
             )
@@ -3199,7 +3195,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 let background = DRTPrivatePatchMetadata.backgroundImageURL()?.absoluteString ?? ""
                 guard let imageData = try? JSONSerialization.data(withJSONObject: images, options: [.sortedKeys]),
                       let imageJSON = String(data: imageData, encoding: .utf8),
-                      let bgData = try? JSONSerialization.data(withJSONObject: background),
+                      let bgData = try? JSONSerialization.data(withJSONObject: background, options: [.fragmentsAllowed]),
                       let bgJSON = String(data: bgData, encoding: .utf8) else { return }
                 DispatchQueue.main.async {
                     guard let webView else { return }
