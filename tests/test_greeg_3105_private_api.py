@@ -100,7 +100,7 @@ class Private3105APITests(unittest.TestCase):
                 "key":"TEST", "device_id":"test-device", "app_id":"3105"
             })
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(len(result.json()["slots"]), 18
+        self.assertEqual(len(result.json()["slots"]), 18)
         self.assertIn("no-store", result.headers.get("cache-control", ""))
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
