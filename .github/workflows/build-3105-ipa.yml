@@ -23,6 +23,10 @@ jobs:
       - uses: actions/checkout@v4
         name: Checkout source
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
       - name: Verify Xcode project
         run: |
           set -euo pipefail
@@ -73,7 +77,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
           python3 -m venv "$RUNNER_TEMP/3105-venv"
-          "$RUNNER_TEMP/3105-venv/bin/python" -m pip install 'httpx==0.28.1'
+          "$RUNNER_TEMP/3105-venv/bin/python" -m pip install 'httpx==0.28.1' 'cryptography==46.0.3'
           "$RUNNER_TEMP/3105-venv/bin/python" -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
           "$RUNNER_TEMP/3105-venv/bin/python" -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
           "$RUNNER_TEMP/3105-venv/bin/python" scripts/prepare_greeg_3105_protected_build.py --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
