@@ -1217,13 +1217,19 @@ private enum NexusHomePage: String {
 }
 
 private struct NexusNativeHome: View {
-    let background: URL?
     let selection: DRTBundledPatchSlot?
     let openPage: (NexusHomePage) -> Void
     let selectTarget: (String) -> Void
 
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
+
+    private var avatarFrame: UIImage? {
+        let angle = (rotation + dragOffset).truncatingRemainder(dividingBy: 2 * .pi)
+        let step = Int((angle * 36 / (2 * .pi)).rounded())
+        let index = (step + 36) % 36
+        return NSDataAsset(name: "NexusHomeAvatar\(index)").flatMap { UIImage(data: $0.data) }
+    }
 
     private let blue = Color(red: 0.34, green: 0.77, blue: 1)
     private let panel = Color(red: 0.035, green: 0.07, blue: 0.12)
@@ -1299,18 +1305,25 @@ private struct NexusNativeHome: View {
             ZStack {
                 RadialGradient(colors: [blue.opacity(0.44), panel, .black],
                                center: .center, startRadius: 12, endRadius: size.height * 0.6)
-                AsyncImage(url: background) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.clear
-                }
-                .frame(width: size.width, height: size.height)
-                .clipped()
-                .accessibilityHidden(true)
+                Image("NexusHomeWolf")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size.width, height: size.height)
+                    .accessibilityHidden(true)
 
-                VMCharacterModelView(rotation: rotation + dragOffset)
-                    .frame(width: size.width, height: size.height * 0.88)
-                    .position(x: size.width / 2, y: size.height * 0.55)
+                Group {
+                    if let avatarFrame {
+                        Image(uiImage: avatarFrame)
+                            .resizable()
+                            .scaledToFit()
+                    } else {
+                        VMCharacterModelView(rotation: rotation + dragOffset)
+                    }
+                }
+                .frame(width: size.width * 0.82, height: size.height * 0.89)
+                .position(x: size.width / 2, y: size.height * 0.54)
+                .allowsHitTesting(false)
+                .accessibilityLabel("Personaje Nexus")
                 Rectangle()
                     .fill(.clear)
                     .contentShape(Rectangle())
@@ -1389,7 +1402,6 @@ private struct DRTExternalPanel: View {
     @State private var remoteSection = "home"
     @State private var requestedPage: NexusHomePage?
     @State private var hasOpenedRemoteSection = false
-    @State private var homeBackground: URL?
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
     @Environment(\.scenePhase) private var scenePhase
@@ -1534,7 +1546,6 @@ private struct DRTExternalPanel: View {
             }
 
             NexusNativeHome(
-                background: homeBackground,
                 selection: shortcutAimSelection,
                 openPage: {
                     requestedPage = $0
@@ -1574,8 +1585,6 @@ private struct DRTExternalPanel: View {
             Task.detached(priority: .utility) {
                 do {
                     try DRTBundledPatchService.refreshRemoteCatalogNow()
-                    let background = DRTPrivatePatchMetadata.backgroundImageURL()
-                    await MainActor.run { homeBackground = background }
                     try DRTBundledPatchService.ensureInstalled(in: .avatar)
                     try DRTBundledPatchService.ensureInstalled(in: .hologram)
                 } catch { }

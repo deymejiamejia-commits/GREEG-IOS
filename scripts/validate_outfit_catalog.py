@@ -147,6 +147,12 @@ def main():
         home_end = ui.find("\nprivate struct DRTExternalPanel:", home_start)
         verify(0 <= home_start < home_end, "Falta el Inicio nativo")
         home = ui[home_start:home_end]
+        wolf = assets / "NexusHomeWolf.imageset" / "wolf.jpg"
+        verify(wolf.is_file() and wolf.stat().st_size > 0, "Falta el fondo original del lobo Nexus")
+        for index in range(36):
+            frame = assets / f"NexusHomeAvatar{index}.dataset" / "frame.webp"
+            verify(frame.is_file() and frame.stat().st_size > 0,
+                   f"Falta la vista del personaje Nexus {index}")
         verify("DragGesture(" in home
                and "value.translation.width" in home
                and "VMCharacterModelView(rotation: rotation + dragOffset)" in home
