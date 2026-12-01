@@ -1907,12 +1907,17 @@ private struct DRTExternalPanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 14)
                     .stroke(lucioViolet.opacity(0.38), lineWidth: 1))
 
-            Image(systemName: choice.symbol)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(lucioHologramTint(choice))
-                .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
-                .padding(24)
+            if choice == .bubbles, let photo = choice.previewAssetName {
+                Image(photo).resizable().interpolation(.high).scaledToFit()
+                    .padding(4)
+            } else {
+                Image(systemName: choice.symbol)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(lucioHologramTint(choice))
+                    .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
+                    .padding(24)
+            }
         }
         .accessibilityLabel("Vista previa ilustrativa de \(choice.rawValue)")
     }
@@ -1921,6 +1926,7 @@ private struct DRTExternalPanel: View {
         switch choice {
         case .nexusLogo: return Color(red: 0.10, green: 0.82, blue: 1.0)
         case .holoPersonaje: return Color(red: 0.78, green: 0.20, blue: 0.95)
+        case .bubbles: return Color(red: 0.20, green: 0.78, blue: 1.0)
         }
     }
 
@@ -2427,11 +2433,13 @@ private struct DRTExternalPanel: View {
 private enum DRTHologramChoice: String, CaseIterable {
     case nexusLogo = "HOLOGRAMA NEXUS LOGO"
     case holoPersonaje = "HOLOGRAMA PERSONAJE"
+    case bubbles = "HOLOGRAMA BURBUJAS"
 
     var previewAssetName: String? {
         switch self {
         case .nexusLogo: return nil
-        case .holoPersonaje: return "HoloPersonaje"
+        case .holoPersonaje: return nil
+        case .bubbles: return "HologramaBurbujas"
         }
     }
 
@@ -2439,6 +2447,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         switch self {
         case .nexusLogo: return "n.square.fill"
         case .holoPersonaje: return "person.crop.rectangle.fill"
+        case .bubbles: return "drop.fill"
         }
     }
 
@@ -2446,6 +2455,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         switch self {
         case .nexusLogo: return "01"
         case .holoPersonaje: return "02"
+        case .bubbles: return "03"
         }
     }
 
@@ -2453,6 +2463,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         switch self {
         case .nexusLogo: return .nexusLogo
         case .holoPersonaje: return .holoPersonaje
+        case .bubbles: return .bubbles
         }
     }
 }
