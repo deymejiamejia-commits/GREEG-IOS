@@ -2433,48 +2433,33 @@ private struct DRTExternalPanel: View {
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
-    case greggPersonalizado = "GREGG PERZONALIZADO"
-    case cuadros = "HOLOGRAMA CUADROS"
-    case neblusa = "HOLOGRAMA NEBLUSA"
-    case pablo = "HOLOGRAMA NARCOS P"
+    case nexusLogo = "HOLOGRAMA NEXUS LOGO"
     case holoPersonaje = "HOLOGRAMA PERSONAJE"
 
-    var previewAssetName: String {
+    var previewAssetName: String? {
         switch self {
-        case .greggPersonalizado: return "GreggWarriorHologram"
-        case .cuadros: return "LucioHologramCuadro"
-        case .neblusa: return "LucioHologramNeblusa"
-        case .pablo: return "LucioHologramPablo"
+        case .nexusLogo: return nil
         case .holoPersonaje: return "HoloPersonaje"
         }
     }
 
     var symbol: String {
         switch self {
-        case .greggPersonalizado: return "sparkles"
-        case .cuadros: return "square.grid.2x2.fill"
-        case .neblusa: return "cloud.fill"
-        case .pablo: return "person.2.fill"
+        case .nexusLogo: return "n.square.fill"
         case .holoPersonaje: return "person.crop.rectangle.fill"
         }
     }
 
     var index: String {
         switch self {
-        case .greggPersonalizado: return "01"
-        case .cuadros: return "02"
-        case .neblusa: return "03"
-        case .pablo: return "06"
-        case .holoPersonaje: return "07"
+        case .nexusLogo: return "01"
+        case .holoPersonaje: return "02"
         }
     }
 
     var slot: DRTBundledPatchSlot {
         switch self {
-        case .greggPersonalizado: return .greggPersonalizado
-        case .cuadros: return .cuadros
-        case .neblusa: return .neblusa
-        case .pablo: return .pablo
+        case .nexusLogo: return .nexusLogo
         case .holoPersonaje: return .holoPersonaje
         }
     }
