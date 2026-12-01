@@ -1013,6 +1013,10 @@ struct DRTSavedPatchProfile: Codable {
 
     let hologramID: String
     let aimID: String
+    let skyID: String?
+    let textureID: String?
+    let skyGeneration: Int?
+    let textureGeneration: Int?
     let hologramGeneration: Int?
     let aimGeneration: Int?
     let savedAt: Date
@@ -1024,6 +1028,8 @@ struct DRTSavedPatchProfile: Codable {
     var aimSlot: DRTBundledPatchSlot? {
         DRTBundledPatchSlot(rawValue: aimID)
     }
+    var skySlot: DRTBundledPatchSlot? { skyID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
+    var textureSlot: DRTBundledPatchSlot? { textureID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [
         .nexusLogo, .holoPersonaje, .bubbles
@@ -1031,14 +1037,22 @@ struct DRTSavedPatchProfile: Codable {
     private static let validAims: Set<DRTBundledPatchSlot> = [
         .head, .neck, .chest, .drag
     ]
+    private static let validSkies: Set<DRTBundledPatchSlot> = [.skyMia, .skyScarface, .skyNexus]
+    private static let validTextures: Set<DRTBundledPatchSlot> = [
+        .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
+        .textureMaduroPreso2, .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
+    ]
 
     private var valid: Bool {
-        guard let h = hologramSlot, let a = aimSlot,
-              Self.validHolograms.contains(h), Self.validAims.contains(a) else { return false }
+        guard let h = hologramSlot, let a = aimSlot, let sky = skySlot, let texture = textureSlot,
+              Self.validHolograms.contains(h), Self.validAims.contains(a),
+              Self.validSkies.contains(sky), Self.validTextures.contains(texture) else { return false }
         let currentHologramGeneration = DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation
         let currentAimGeneration = DRTPrivatePatchMetadata.entry(for: a.rawValue)?.generation
         return hologramGeneration == currentHologramGeneration
             && aimGeneration == currentAimGeneration
+            && skyGeneration == DRTPrivatePatchMetadata.entry(for: sky.rawValue)?.generation
+            && textureGeneration == DRTPrivatePatchMetadata.entry(for: texture.rawValue)?.generation
     }
 
     private static func profileURL() -> URL? {
@@ -1069,15 +1083,23 @@ struct DRTSavedPatchProfile: Codable {
 
     @discardableResult
     static func save(hologram: DRTBundledPatchSlot,
-                     aim: DRTBundledPatchSlot) -> Bool {
+                     aim: DRTBundledPatchSlot,
+                     sky: DRTBundledPatchSlot,
+                     texture: DRTBundledPatchSlot) -> Bool {
         guard validHolograms.contains(hologram),
               validAims.contains(aim),
+              validSkies.contains(sky),
+              validTextures.contains(texture),
               let url = profileURL() else { return false }
         let item = Self(
             hologramID: hologram.rawValue,
             aimID: aim.rawValue,
+            skyID: sky.rawValue,
+            textureID: texture.rawValue,
             hologramGeneration: DRTPrivatePatchMetadata.entry(for: hologram.rawValue)?.generation,
             aimGeneration: DRTPrivatePatchMetadata.entry(for: aim.rawValue)?.generation,
+            skyGeneration: DRTPrivatePatchMetadata.entry(for: sky.rawValue)?.generation,
+            textureGeneration: DRTPrivatePatchMetadata.entry(for: texture.rawValue)?.generation,
             savedAt: Date()
         )
         guard let data = try? JSONEncoder().encode(item) else { return false }
@@ -1132,10 +1154,12 @@ private actor DRTSavedPatchShortcutCoordinator {
         try DRTBundledPatchService.refreshRemoteCatalogNow()
         guard let selection = DRTSavedPatchProfile.load(),
               let hologram = selection.hologramSlot,
-              let aim = selection.aimSlot else {
+              let aim = selection.aimSlot,
+              let sky = selection.skySlot,
+              let texture = selection.textureSlot else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        try DRTCombinedPatchCoordinator.apply([hologram, aim])
+        try DRTCombinedPatchCoordinator.apply([hologram, aim, sky, texture])
     }
 
     func deactivate() throws -> Int {
@@ -1145,7 +1169,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         // sustituyó la selección para la próxima activación del atajo.
         // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
         var restored = 0
-        for group in [DRTBundledPatchGroup.hologram, .avatar] {
+        for group in [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures] {
             guard let active = DRTBundledPatchService.activeSlot(in: group) else {
                 continue
             }
@@ -1317,9 +1341,11 @@ private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         try DRTBundledPatchService.ensureRemoteCatalog()
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
-        guard slots.count == 2,
-              slots[0].group == .hologram,
-              slots[1].group == .avatar else {
+        guard slots.count == 4,
+              slots.filter({ $0.group == .hologram }).count == 1,
+              slots.filter({ $0.group == .avatar }).count == 1,
+              slots.filter({ $0.group == .sky }).count == 1,
+              slots.filter({ $0.group == .textures }).count == 1 else {
             throw DRTCombinedSelectionError.incomplete
         }
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
