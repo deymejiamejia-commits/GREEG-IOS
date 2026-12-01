@@ -51,10 +51,10 @@ jobs:
           bash scripts/vm_store_optimize_resources.sh "$CM_BUILD_DIR/ThreeOneOSFive"
           ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
-          python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
           find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' ! -name 'GreggLionKeyLogin.imageset' -exec rm -rf {} +
           find "$ASSETS" -maxdepth 1 -type d \( -name 'CieloMod*.dataset' -o -name 'GreggCharacterMesh.dataset' -o -name 'GreggAtlas*.dataset' \) -exec rm -rf {} +
+          python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
 
       - name: Apply iOS compatibility patch
         run: |
