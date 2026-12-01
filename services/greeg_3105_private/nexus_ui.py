@@ -80,7 +80,7 @@ function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessag
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 document.getElementById("dots").addEventListener("click",()=>document.getElementById("menu").classList.toggle("open"));
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.page);if(b.dataset.page==="stats")send("stats","OPEN")}));
-document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;el.classList.toggle("selected");if(el.classList.contains("target"))el.classList.toggle("on");send(a,n)}));
+document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;el.classList.toggle("selected");if(el.classList.contains("target"))el.classList.toggle("on");if(a!=="texture")send(a,n)}));
 })();
 </script></body></html>'''
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
