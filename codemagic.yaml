@@ -10,7 +10,7 @@ workflows:
         - $HOME/Library/Caches/org.swift.swiftpm
         - $HOME/Library/Caches/pip
     environment:
-      xcode: latest
+      xcode: "26.5"
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
