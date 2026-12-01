@@ -1149,7 +1149,8 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 // SceneKit carga el OBJ reconstruido desde los recursos empaquetados; no importa GLB.
 // Se conserva el personaje original y se evita el modelo Gregg/FBX anterior.
 private struct VMCharacterModelView: UIViewRepresentable {
-    // Escena estrictamente estática: sin pedestal, rotación ni gestos.
+    var rotation: Double = 0
+
     func makeCoordinator() -> VMFixedCharacterCoordinator {
         VMFixedCharacterCoordinator()
     }
@@ -1158,10 +1159,10 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let view = SCNView(frame: .zero)
         view.backgroundColor = .clear
         view.isOpaque = false
-        view.allowsCameraControl = true
+        view.allowsCameraControl = false
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
-        view.antialiasingMode = .multisampling4X
+        view.antialiasingMode = .none
         view.contentScaleFactor = UIScreen.main.scale
         view.preferredFramesPerSecond = 30
 
@@ -1205,13 +1206,199 @@ private struct VMCharacterModelView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
-        view.isPlaying = false
-        VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator)
+        guard let camera = view.pointOfView else { return }
+        camera.position = SCNVector3(Float(sin(rotation) * 5), 0, Float(cos(rotation) * 5))
+        camera.look(at: SCNVector3Zero)
+    }
+}
+
+private enum NexusHomePage: String {
+    case holograms, skies, textures
+}
+
+private struct NexusNativeHome: View {
+    let selection: DRTBundledPatchSlot?
+    let openPage: (NexusHomePage) -> Void
+    let selectTarget: (String) -> Void
+
+    @State private var rotation = 0.0
+    @GestureState private var dragOffset = 0.0
+
+    private var avatarFrame: UIImage? {
+        let angle = (rotation + dragOffset).truncatingRemainder(dividingBy: 2 * .pi)
+        let step = Int((angle * 36 / (2 * .pi)).rounded())
+        let index = (step + 36) % 36
+        return NSDataAsset(name: "NexusHomeAvatar\(index)").flatMap { UIImage(data: $0.data) }
+    }
+
+    private let blue = Color(red: 0.34, green: 0.77, blue: 1)
+    private let panel = Color(red: 0.035, green: 0.07, blue: 0.12)
+
+    private struct Marker {
+        let title: String
+        let slot: DRTBundledPatchSlot
+        let button: CGPoint
+        let anchor: CGPoint
+    }
+
+    private let markers = [
+        Marker(title: "HEAD", slot: .head, button: CGPoint(x: 0.18, y: 0.21),
+               anchor: CGPoint(x: 0.49, y: 0.18)),
+        Marker(title: "NECK", slot: .neck, button: CGPoint(x: 0.82, y: 0.36),
+               anchor: CGPoint(x: 0.52, y: 0.26)),
+        Marker(title: "CHEST", slot: .chest, button: CGPoint(x: 0.18, y: 0.52),
+               anchor: CGPoint(x: 0.49, y: 0.38)),
+        Marker(title: "DRAG", slot: .drag, button: CGPoint(x: 0.82, y: 0.09),
+               anchor: CGPoint(x: 0.51, y: 0.14))
+    ]
+
+    var body: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                VStack(spacing: 12) {
+                    header
+                    characterStage
+                        .frame(height: min(650, max(300, min(viewport.size.height - 120,
+                                                               (viewport.size.width - 24) * 1.22))))
+                    HStack(spacing: 10) {
+                        navigationLabel("Inicio", icon: "scope", active: true)
+                            .accessibilityAddTraits(.isSelected)
+                        Button { openPage(.holograms) } label: {
+                            navigationLabel("Hologramas", icon: "cube", active: false)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .background(Color(red: 0.025, green: 0.035, blue: 0.065).ignoresSafeArea())
+    }
+
+    private var header: some View {
+        HStack {
+            (Text("NEXUS ") + Text("HACKS").foregroundColor(blue))
+                .font(.system(size: 21, weight: .black))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Menu {
+                Button("Cielos Mod") { openPage(.skies) }
+                Button("Texturas") { openPage(.textures) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 48, height: 48)
+                    .background(panel, in: RoundedRectangle(cornerRadius: 13))
+            }
+            .accessibilityLabel("Más secciones")
+        }
+        .foregroundStyle(.white)
+    }
+
+    private var characterStage: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            ZStack {
+                RadialGradient(colors: [blue.opacity(0.44), panel, .black],
+                               center: .center, startRadius: 12, endRadius: size.height * 0.6)
+                Image("NexusHomeWolf")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size.width, height: size.height)
+                    .accessibilityHidden(true)
+
+                Group {
+                    if let avatarFrame {
+                        Image(uiImage: avatarFrame)
+                            .resizable()
+                            .scaledToFit()
+                    } else {
+                        VMCharacterModelView(rotation: rotation + dragOffset)
+                    }
+                }
+                .frame(width: size.width * 0.82, height: size.height * 0.89)
+                .position(x: size.width / 2, y: size.height * 0.54)
+                .allowsHitTesting(false)
+                .accessibilityLabel("Personaje Nexus")
+                Rectangle()
+                    .fill(.clear)
+                    .contentShape(Rectangle())
+                    .accessibilityHidden(true)
+                    .gesture(DragGesture(minimumDistance: 8)
+                        .updating($dragOffset) { value, angle, _ in
+                            angle = Double(value.translation.width) * 0.012
+                        }
+                        .onEnded { value in
+                            rotation = (rotation + Double(value.translation.width) * 0.012)
+                                .truncatingRemainder(dividingBy: 2 * .pi)
+                        })
+
+                Canvas { context, canvasSize in
+                    for marker in markers {
+                        let target = CGPoint(x: marker.anchor.x * canvasSize.width,
+                                             y: marker.anchor.y * canvasSize.height)
+                        var line = Path()
+                        line.move(to: CGPoint(x: marker.button.x * canvasSize.width,
+                                              y: marker.button.y * canvasSize.height))
+                        line.addLine(to: target)
+                        let color = selection == marker.slot ? Color.green : blue
+                        context.stroke(line, with: .color(color.opacity(0.8)), lineWidth: 1)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
+                ForEach(markers, id: \.title) { marker in
+                    let selected = selection == marker.slot
+                    let color = selected ? Color.green : blue
+                    Button { selectTarget(marker.title) } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
+                                .foregroundStyle(color)
+                            Text(marker.title)
+                            Image(systemName: "chevron.right")
+                                .foregroundStyle(color)
+                        }
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 9)
+                        .frame(height: 32)
+                        .background(selected ? Color.green.opacity(0.24) : panel, in: Capsule())
+                        .background(.black, in: Capsule())
+                        .overlay(Capsule().strokeBorder(color, lineWidth: 1))
+                        .shadow(color: color.opacity(0.65), radius: 6)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .position(x: marker.button.x * size.width, y: marker.button.y * size.height)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 17))
+        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(blue.opacity(0.6), lineWidth: 1)
+            .allowsHitTesting(false))
+    }
+
+    private func navigationLabel(_ title: String, icon: String, active: Bool) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 18))
+            Text(title).font(.system(size: 12, weight: .semibold))
+        }
+        .foregroundStyle(active ? blue : .white.opacity(0.66))
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .background(panel, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12)
+            .strokeBorder(blue.opacity(active ? 0.65 : 0.22), lineWidth: 1))
     }
 }
 
 private struct DRTExternalPanel: View {
-    @State private var remoteSection = "home"
+    @State private var nativePage: NexusHomePage?
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
     @Environment(\.scenePhase) private var scenePhase
@@ -1276,19 +1463,9 @@ private struct DRTExternalPanel: View {
         player.play()
     }
 
-    var body: some View {
-        ZStack(alignment: .top) {
-            Color.black.ignoresSafeArea()
-            if let backdropPlayer {
-                VideoPlayer(player: backdropPlayer)
-                    .ignoresSafeArea()
-                    .opacity(0.42)
-                    .allowsHitTesting(false)
-            }
-            NexusRemoteWebView(appID: "3105", url: NexusRemoteUIEndpoint.url()) { action, name in
+    private var remoteAction: (String, String) -> Void {
+        { action, name in
             switch action {
-            case "section":
-                remoteSection = name
             case "toggle":
                 selectShortcutAim(name)
             case "hologram":
@@ -1316,7 +1493,7 @@ private struct DRTExternalPanel: View {
                     patchDiagnostic = nil
                 }
             case "stats":
-                showingLogs = true
+                break
             case "sky":
                 let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 switch normalized {
@@ -1330,28 +1507,217 @@ private struct DRTExternalPanel: View {
             default:
                 break
             }
+        }
+    }
+
+    private func openNativePage(_ page: NexusHomePage) {
+        nativePage = page
+    }
+
+    private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
+        let blue = Color(red: 0.27, green: 0.70, blue: 1)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    (Text("NEXUS ") + Text("HACKS").foregroundColor(blue))
+                        .font(.system(size: 22, weight: .black))
+                        .tracking(0.8)
+                    Spacer()
+                    Menu {
+                        Button("Cielos Mod") { openNativePage(.skies) }
+                        Button("Texturas") { openNativePage(.textures) }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .frame(width: 48, height: 48)
+                            .background(Color(red: 0.055, green: 0.07, blue: 0.13),
+                                        in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.24)))
+                    }
+                    .accessibilityLabel("Más secciones")
+                }
+                .padding(.bottom, 12)
+
+                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELOS MOD" : "TEXTURAS"))
+                    .font(.system(size: 24, weight: .black))
+                    .tracking(1.2)
+                    .accessibilityAddTraits(.isHeader)
+
+                if page == .holograms {
+                    Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
+                    .font(.system(size: 14, weight: .black))
+                    .tracking(1.4)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(LinearGradient(colors: [blue.opacity(0.27), .black.opacity(0.66)],
+                                               startPoint: .leading, endPoint: .trailing),
+                                in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
+                    .disabled(patchBusy)
+
+                    nativeHologramCard("HOLOGRAMA BURBUJAS", slot: .bubbles,
+                                        asset: "HologramaBurbujas", imageAspect: 1.30)
+                    nativeHologramCard("HOLOGRAMA LOGO NEXUS", slot: .nexusLogo,
+                                        asset: "NexusHomeWolf", imageAspect: 1.15)
+                    nativeHologramCard("HOLOGRAMA PERSONAJE", slot: .holoPersonaje)
+                } else if page == .skies {
+                    nativeHologramCard("CIELO CON LOGO NEXUS", slot: .skyNexus,
+                                        asset: "NexusHomeWolf", imageAspect: 1.25, isSky: true)
+                    nativeHologramCard("CIELO MIA KHALIFA", slot: .skyMia,
+                                        asset: "NexusSkyMia", imageAspect: 1.25, isSky: true)
+                    nativeHologramCard("CIELO SCARFACE", slot: .skyScarface,
+                                        asset: "NexusSkyScarface", imageAspect: 1.25, isSky: true)
+                } else {
+                    textureRow("Goku", asset: "NexusTextureGoku", slot: .textureGoku, name: "GOKU")
+                    textureRow("Gordo", asset: "NexusTextureGordo", slot: .textureGordo, name: "GORDO")
+                    textureRow("Javier", asset: "NexusTextureJavier", slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
+                    textureRow("Presidente del Salvador", asset: "NexusTexturePresidente",
+                               slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
+                    textureRow("Zelika", asset: "NexusTextureZelika", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
+                }
+
+                HStack(spacing: 10) {
+                    Button { nativePage = nil } label: {
+                        hologramTab("Inicio", icon: "scope", selected: false)
+                    }
+                    Button { openNativePage(.holograms) } label: {
+                        hologramTab("Hologramas", icon: "cube", selected: page == .holograms)
+                    }
+                    .accessibilityAddTraits(page == .holograms ? .isSelected : [])
+                }
+                .padding(.top, 2)
             }
-            .alert("Atajos de NEXUS EXTERNAL", isPresented: Binding(
-                get: { patchDiagnostic != nil },
-                set: { if !$0 { patchDiagnostic = nil } }
-            )) {
-                Button("Aceptar", role: .cancel) { patchDiagnostic = nil }
-            } message: {
-                Text(patchDiagnostic ?? "")
+            .padding(10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func hologramTab(_ title: String, icon: String, selected: Bool) -> some View {
+        let tint = selected ? Color.cyan : Color.gray
+        return VStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 23))
+            Text(title).font(.subheadline.weight(.bold))
+        }
+        .foregroundStyle(tint)
+        .frame(maxWidth: .infinity, minHeight: 74)
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(selected ? 1 : 0.35)))
+    }
+
+    private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
+                                    asset: String? = nil, imageAspect: CGFloat = 1,
+                                    isSky: Bool = false) -> some View {
+        let selected = (isSky ? shortcutSkySelection : shortcutHologramSelection) == slot
+        let outline = selected ? Color.green : (asset == nil ? .gray.opacity(0.4) : .cyan.opacity(0.55))
+        let shape = RoundedRectangle(cornerRadius: 20)
+        return Button {
+            if isSky {
+                shortcutSkySelection = slot
+                patchDiagnostic = nil
+                UISelectionFeedbackGenerator().selectionChanged()
+            } else {
+                selectShortcutHologram(slot.rawValue)
             }
-            if remoteSection == "home" {
-                GeometryReader { viewport in
-                    let scale = max(CGFloat.zero, min(1.6, min(viewport.size.width / 390, viewport.size.height / 740)))
-                    VMCharacterModelView()
-                        .frame(width: 290 * scale, height: 280 * scale)
-                        .padding(.top, 138 * scale)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } label: {
+            Group {
+                if let asset {
+                    HStack(spacing: 12) {
+                        Group {
+                            if let image = UIImage(named: asset) ?? NSDataAsset(name: asset).flatMap({ UIImage(data: $0.data) }) {
+                                Image(uiImage: image).resizable().scaledToFit()
+                            } else {
+                                Image(systemName: "circle.hexagongrid").font(.title).foregroundStyle(.cyan)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .aspectRatio(imageAspect, contentMode: .fit)
+                        .background(.black, in: RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityHidden(true)
+
+                        Text(title)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(12)
+                } else {
+                    Text(title)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 74)
+                        .padding(.horizontal, 12)
                 }
             }
+            .font(.system(size: 13, weight: .black))
+            .tracking(0.8)
+            .background(asset == nil ? Color.black : Color(red: 0.035, green: 0.065, blue: 0.12).opacity(0.82),
+                        in: shape)
+            .overlay(shape.fill(.green.opacity(selected ? 0.13 : 0)).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(outline).allowsHitTesting(false))
+            .contentShape(shape)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func textureRow(_ title: String, asset: String, slot: DRTBundledPatchSlot,
+                            name: String) -> some View {
+        let selected = shortcutTextureSelection == slot
+        let shape = RoundedRectangle(cornerRadius: 20)
+        return Button {
+            remoteAction("texture", name)
+            UISelectionFeedbackGenerator().selectionChanged()
+        } label: {
+            HStack(spacing: 10) {
+                Color.black
+                    .overlay {
+                        if let data = NSDataAsset(name: asset), let image = UIImage(data: data.data) {
+                            Image(uiImage: image).resizable().scaledToFill()
+                        }
+                    }
+                    .frame(width: 50, height: 50)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                Text(title).font(.system(size: 17, weight: .bold))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 13)
+            .frame(minHeight: 85)
+            .background(selected ? Color(red: 0.04, green: 0.17, blue: 0.11) : .black.opacity(0.9),
+                        in: shape)
+            .overlay(shape.strokeBorder(selected ? Color.green : .cyan.opacity(0.55)))
+            .contentShape(shape)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.ignoresSafeArea()
+            if let nativePage {
+                DRTLoopingBackdropView(videoName: "NexusSectionsBackground", isPlaying: scenePhase == .active)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                Color(red: 0.02, green: 0.04, blue: 0.10)
+                    .opacity(0.40)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                nativeSectionsPage(nativePage).id(nativePage)
+            } else {
+                NexusNativeHome(selection: shortcutAimSelection,
+                                openPage: openNativePage,
+                                selectTarget: selectShortcutAim)
+            }
+        }
+        .alert("Atajos de NEXUS EXTERNAL", isPresented: Binding(
+            get: { patchDiagnostic != nil },
+            set: { if !$0 { patchDiagnostic = nil } }
+        )) {
+            Button("Aceptar", role: .cancel) { patchDiagnostic = nil }
+        } message: {
+            Text(patchDiagnostic ?? "")
         }
         .preferredColorScheme(.dark)
         .onAppear {
-            setRemoteBackdrop(selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue ? "ESTRELLAS" : "ORIGINAL")
             refreshPatchSelections()
             if let saved = DRTSavedPatchProfile.load() {
                 shortcutHologramSelection = saved.hologramSlot
@@ -1361,8 +1727,6 @@ private struct DRTExternalPanel: View {
             }
             Task.detached(priority: .utility) {
                 do {
-                    // Cargar el catálogo autorizado antes de que el WebView
-                    // solicite las miniaturas privadas de cada tarjeta.
                     try DRTBundledPatchService.refreshRemoteCatalogNow()
                     try DRTBundledPatchService.ensureInstalled(in: .avatar)
                     try DRTBundledPatchService.ensureInstalled(in: .hologram)
@@ -2007,12 +2371,19 @@ private struct DRTExternalPanel: View {
         Task.detached(priority: .userInitiated) {
             let outcome = Result<String, Error> {
                 try DRTBundledPatchService.refreshRemoteCatalogNow()
-                guard DRTPrivatePatchMetadata.isEnabled(hologram),
-                      DRTPrivatePatchMetadata.isEnabled(aim),
-                      DRTPrivatePatchMetadata.isEnabled(sky),
-                      DRTPrivatePatchMetadata.isEnabled(texture) else {
+                let selections: [(label: String, slot: DRTBundledPatchSlot)] = [
+                    ("Holograma", hologram),
+                    ("Inicio", aim),
+                    ("Cielo", sky),
+                    ("Textura", texture)
+                ]
+                let unavailable = selections
+                    .filter { !DRTPrivatePatchMetadata.isEnabled($0.slot) }
+                    .map { "\($0.label) (\($0.slot.rawValue))" }
+                guard unavailable.isEmpty else {
+                    let list = unavailable.joined(separator: "\n")
                     throw NSError(domain: "NexusShortcutSave", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "Una de las opciones no está disponible en el catálogo privado."])
+                                  userInfo: [NSLocalizedDescriptionKey: "Opciones no disponibles en el catálogo privado:\n\(list)"])
                 }
                 guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
@@ -2868,6 +3239,7 @@ private struct DRTOfflineWorkshopView: View {
 private struct NexusRemoteWebView: UIViewRepresentable {
     let appID: String
     let url: URL
+    let requestedPage: NexusHomePage?
     let onAction: (String, String) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -2888,6 +3260,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 meta.name = 'viewport';
                 document.head.appendChild(meta);
             }
+            document.querySelectorAll('[data-page="stats"]').forEach(button => button.remove());
             const preferences = (meta.content || '').split(',')
                 .map(item => item.trim())
                 .filter(item => item && !/^(width|initial-scale)\\s*=/i.test(item));
@@ -2895,6 +3268,12 @@ private struct NexusRemoteWebView: UIViewRepresentable {
             if (meta.content !== value) meta.content = value;
         })();
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        if Bundle.main.url(forResource: "NexusSectionsBackground", withExtension: "mp4") != nil {
+            controller.addUserScript(WKUserScript(source: """
+            document.documentElement.style.background = 'transparent';
+            document.body.style.background = 'rgba(3, 8, 17, 0.55)';
+            """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = controller
         let webView = WKWebView(frame: .zero, configuration: configuration)
@@ -2910,6 +3289,8 @@ private struct NexusRemoteWebView: UIViewRepresentable {
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.onAction = onAction
+        context.coordinator.requestedPage = requestedPage
+        context.coordinator.openRequestedPage(in: webView)
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
@@ -2922,11 +3303,27 @@ private struct NexusRemoteWebView: UIViewRepresentable {
         let appID: String
         let host: String
         var onAction: (String, String) -> Void
+        var requestedPage: NexusHomePage?
+        private var ready = false
+        private var sentPage: NexusHomePage?
 
         init(appID: String, host: String, onAction: @escaping (String, String) -> Void) {
             self.appID = appID
             self.host = host
             self.onAction = onAction
+        }
+
+        func openRequestedPage(in webView: WKWebView) {
+            guard ready, requestedPage != sentPage else { return }
+            sentPage = requestedPage
+            guard let page = requestedPage else { return }
+            webView.evaluateJavaScript("document.querySelector('[data-page=\(page.rawValue)]')?.click()",
+                                       completionHandler: nil)
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            ready = false
+            sentPage = nil
         }
 
         func userContentController(_ userContentController: WKUserContentController,
@@ -2944,6 +3341,8 @@ private struct NexusRemoteWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            ready = true
+            openRequestedPage(in: webView)
             // El catálogo se refresca antes de publicar URLs firmadas de imágenes.
             // Las URLs solo duran una hora y proceden del bucket privado 3105.
             DispatchQueue.global(qos: .utility).async { [weak webView] in
@@ -2957,7 +3356,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 let background = DRTPrivatePatchMetadata.backgroundImageURL()?.absoluteString ?? ""
                 guard let imageData = try? JSONSerialization.data(withJSONObject: images, options: [.sortedKeys]),
                       let imageJSON = String(data: imageData, encoding: .utf8),
-                      let bgData = try? JSONSerialization.data(withJSONObject: background),
+                      let bgData = try? JSONSerialization.data(withJSONObject: background, options: [.fragmentsAllowed]),
                       let bgJSON = String(data: bgData, encoding: .utf8) else { return }
                 DispatchQueue.main.async {
                     guard let webView else { return }
