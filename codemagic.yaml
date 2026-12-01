@@ -26,39 +26,13 @@ workflows:
           xcodebuild -list -project "$XCODE_PROJECT"
           xcodebuild -resolvePackageDependencies -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -derivedDataPath "$CM_BUILD_DIR/_DerivedData"
 
-      - name: "1.5 - Instalar icono y fondos VM STORE"
-        script: |
-          set -euo pipefail
-          cd "$CM_BUILD_DIR"
-          if [ -f "VM_STORE_icono_y_7_fondos.zip" ]; then
-            /usr/bin/unzip -oq "VM_STORE_icono_y_7_fondos.zip" "Assets.xcassets/*" -d "$CM_BUILD_DIR/ThreeOneOSFive"
-            test -s "$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
-            test -s "$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/VMStoreBrand.imageset/VMStoreBrand.jpg"
-            for i in 1 2 3 4 5 6 7; do
-              test -s "$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets/VMStoreFondo${i}.imageset/VMStoreFondo${i}.jpg" || {
-                echo "ERROR: falta VMStoreFondo${i}"; exit 1;
-              }
-            done
-            echo "VM STORE: icono, marca y siete fondos instalados y verificados"
-          else
-            echo "ERROR: no se encontro VM_STORE_icono_y_7_fondos.zip en la raiz del repositorio"
-            exit 1
-          fi
-
-      - name: "1.7 - Generar icono X TERMINIO desde el login"
-        script: |
-          set -euo pipefail
-          cd "$CM_BUILD_DIR"
-          bash scripts/prepare_x_terminio_icon.sh
-
-      - name: Verificar catálogo y vestuario 3D generado por código
+      - name: Verificar recursos activos del personaje 3D
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
           python3 scripts/validate_outfit_catalog.py "ThreeOneOSFive"
-          test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
           # PRESERVAR todos los recursos visuales de la app:
           # fotos de tarjetas, fondos, videos, cielos mod y modelo ROUK 3D.
           # El script de protección posterior elimina exclusivamente los
