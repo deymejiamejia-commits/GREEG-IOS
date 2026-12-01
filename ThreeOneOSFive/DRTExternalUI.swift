@@ -1150,23 +1150,23 @@ private struct DRTExternalLogin: View {
 
 private enum Target: String, Hashable {
     case head = "HEAD", neck = "NECK", chest = "BODY"
-    case magic = "MAGIC", drag = "DRAG"
+    case drag = "DRAG"
     var iconName: String {
         switch self {
         case .head: return "DRTTargetHead"
         case .neck: return "DRTTargetNeck"
         case .chest: return "DRTTargetChest"
-        case .magic, .drag: return ""
+        case .drag: return ""
         }
     }
     var spokenName: String {
-        self == .magic ? "BALAS MÁGICAS" : rawValue
+        rawValue
     }
     var activationWord: String {
-        self == .magic ? "ACTIVADAS" : "ACTIVADO"
+        "ACTIVADO"
     }
     var deactivationWord: String {
-        self == .magic ? "DESACTIVADAS" : "DESACTIVADO"
+        "DESACTIVADO"
     }
     var accent: Color {
         Neon.red
@@ -1429,8 +1429,6 @@ private struct DRTExternalPanel: View {
                 case "GREGG PERSONALIZADO": slot = .greggPersonalizado
                 case "HOLOGRAMA CUADRO", "HOLOGRAMA CUADROS": slot = .cuadros
                 case "HOLOGRAMA NEBLUSA": slot = .neblusa
-                case "HOLOGRAMA MORTY", "HOLOGRAMA TOCINO": slot = .tocino
-                case "HOLOGRAMA BICHO RARO": slot = .mencho
                 case "HOLOGRAMA PABLO ESCOBAR": slot = .pablo
                 case "HOLOGRAMA PERSONAJE": slot = .holoPersonaje
                 default: slot = nil
@@ -1752,8 +1750,7 @@ private struct DRTExternalPanel: View {
                             lucioTargetButton(.chest, width: third)
                         }
                         HStack(spacing: 10) {
-                            lucioTargetButton(.magic, width: max(85, (width - 10) / 2))
-                            lucioTargetButton(.drag, width: max(85, (width - 10) / 2))
+                            lucioTargetButton(.drag, width: max(85, width))
                         }
                     }
                 }
@@ -1795,14 +1792,13 @@ private struct DRTExternalPanel: View {
         let active = activeTargets.contains(target)
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
-                Image(systemName: target == .magic ? "bolt.fill" :
-                        (target == .head ? "scope" :
-                         (target == .neck ? "scope" :
-                          (target == .chest ? "shield.fill" : "hand.draw.fill"))))
+                Image(systemName: target == .head ? "scope" :
+                        (target == .neck ? "scope" :
+                         (target == .chest ? "shield.fill" : "hand.draw.fill")))
                     .font(.system(size: 17, weight: .black))
                     .foregroundStyle(active ? .green : .white)
                     .frame(width: 24)
-                Text(target == .magic ? "BALAS MÁGICAS" : target.rawValue.uppercased())
+                Text(target.rawValue.uppercased())
                     .font(.system(size: 12, weight: .black, design: .rounded))
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .lineLimit(2)
@@ -1939,11 +1935,9 @@ private struct DRTExternalPanel: View {
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
         case .neblusa: return Color(red: 0.69, green: 0.13, blue: 1.0)
-        case .tocino: return Color(red: 0.78, green: 0.17, blue: 1.0)
         case .cuadros: return Color(red: 0.66, green: 0.11, blue: 1.0)
         case .greggPersonalizado: return Color(red: 0.80, green: 0.39, blue: 1.0)
         case .pablo: return Color(red: 0.82, green: 0.18, blue: 0.95)
-        case .mencho: return Color(red: 0.70, green: 0.16, blue: 0.98)
         case .holoPersonaje: return Color(red: 0.78, green: 0.20, blue: 0.95)
         }
     }
@@ -2238,7 +2232,6 @@ private struct DRTExternalPanel: View {
             // Acciones adicionales en una fila compacta, separada del cuerpo
             // y de los tres puntos de selección del personaje.
             HStack(spacing: max(14, w * 0.055)) {
-                extraModeButton(.magic, symbol: "bolt.fill", width: extraWidth)
                 extraModeButton(.drag, symbol: "scope", width: extraWidth)
             }
             .position(x: w * 0.50, y: h * 0.85)
@@ -2380,18 +2373,13 @@ private struct DRTExternalPanel: View {
         case .neck, .neckAntenna: return .neck
         case .chest, .chestAntenna: return .chest
         case .drag, .dragAntenna: return .drag
-        case .magic: return .magic
         default: return nil
         }
     }
 
     private func pressTarget(_ target: Target) {
         guard !patchBusy else { return }
-        if target == .magic {
-            togglePatch(target)
-        } else {
-            antennaMenuTarget = target
-        }
+        antennaMenuTarget = target
     }
 
     private func slotForTarget(_ target: Target, useAntenna: Bool) -> DRTBundledPatchSlot {
@@ -2400,7 +2388,6 @@ private struct DRTExternalPanel: View {
         case .neck: return useAntenna ? .neckAntenna : .neck
         case .chest: return useAntenna ? .chestAntenna : .chest
         case .drag: return useAntenna ? .dragAntenna : .drag
-        case .magic: return .magic
         }
     }
 
@@ -2449,8 +2436,6 @@ private enum DRTHologramChoice: String, CaseIterable {
     case greggPersonalizado = "GREGG PERZONALIZADO"
     case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
-    case tocino = "HOLOGRAMA MORTY"
-    case mencho = "HOLOGRAMA BICHO RARO"
     case pablo = "HOLOGRAMA NARCOS P"
     case holoPersonaje = "HOLOGRAMA PERSONAJE"
 
@@ -2459,8 +2444,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return "GreggWarriorHologram"
         case .cuadros: return "LucioHologramCuadro"
         case .neblusa: return "LucioHologramNeblusa"
-        case .tocino: return "LucioHologramTocino"
-        case .mencho: return "LucioHologramMencho"
         case .pablo: return "LucioHologramPablo"
         case .holoPersonaje: return "HoloPersonaje"
         }
@@ -2471,8 +2454,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return "sparkles"
         case .cuadros: return "square.grid.2x2.fill"
         case .neblusa: return "cloud.fill"
-        case .tocino: return "flame.fill"
-        case .mencho: return "person.crop.rectangle.stack.fill"
         case .pablo: return "person.2.fill"
         case .holoPersonaje: return "person.crop.rectangle.fill"
         }
@@ -2483,8 +2464,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return "01"
         case .cuadros: return "02"
         case .neblusa: return "03"
-        case .tocino: return "04"
-        case .mencho: return "05"
         case .pablo: return "06"
         case .holoPersonaje: return "07"
         }
@@ -2495,8 +2474,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .greggPersonalizado: return .greggPersonalizado
         case .cuadros: return .cuadros
         case .neblusa: return .neblusa
-        case .tocino: return .tocino
-        case .mencho: return .mencho
         case .pablo: return .pablo
         case .holoPersonaje: return .holoPersonaje
         }
@@ -2792,12 +2769,12 @@ private struct DRTOfflineWorkshopView: View {
                                 .foregroundStyle(violet)
                             Picker("Efecto", selection: $selectedSlotName) {
                                 Section("HEAD / NECK / BODY") {
-                                    ForEach([DRTBundledPatchSlot.head, .neck, .chest, .magic, .drag], id: \.rawValue) { slot in
+                                    ForEach([DRTBundledPatchSlot.head, .neck, .chest, .drag], id: \.rawValue) { slot in
                                         Text(slot.rawValue).tag(slot.rawValue)
                                     }
                                 }
                                 Section("HOLOGRAMAS") {
-                                    ForEach([DRTBundledPatchSlot.neblusa, .tocino, .cuadros], id: \.rawValue) { slot in
+                                    ForEach([DRTBundledPatchSlot.neblusa, .cuadros], id: \.rawValue) { slot in
                                         Text(slot.rawValue).tag(slot.rawValue)
                                     }
                                 }
