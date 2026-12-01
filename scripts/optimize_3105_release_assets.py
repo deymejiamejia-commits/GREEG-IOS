@@ -45,7 +45,10 @@ def _compress_model_parts(assets: Path) -> tuple[int, int]:
                 raise ValueError(f"Model part length mismatch: {path}")
             after += len(raw)
             continue
-        packed = MAGIC + struct.pack(">I", len(raw)) + zlib.compress(raw, level=9)
+        compressed = zlib.compress(raw, level=9)
+        if zlib.decompress(compressed) != raw:
+            raise ValueError(f"ROUK model compression round-trip failed: {path}")
+        packed = MAGIC + struct.pack(">I", len(raw)) + compressed
         # Only keep the compressed form when it is actually smaller.
         if len(packed) < len(raw):
             path.write_bytes(packed)
