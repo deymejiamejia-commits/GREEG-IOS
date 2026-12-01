@@ -27,7 +27,7 @@ main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px
 .target{position:absolute;min-width:86px;padding:8px 10px;border-radius:22px;background:#06101def;border:1.5px solid #51c9ff;box-shadow:0 0 10px #138dff88;color:#fff;font-size:10px;font-weight:900;letter-spacing:.8px}
 .target.on,.item.selected,.holo.selected{border-color:var(--green);box-shadow:0 0 15px #00f58a99;color:#b9ffdf;background:#05251b}
 #head{left:4%;top:16%}#drag{right:4%;top:12%}#chest{left:4%;bottom:19%}#neck{right:4%;bottom:42%}
-.section-title{font-size:16px;font-weight:1000;letter-spacing:1.2px;margin:4px 2px 12px;text-shadow:0 0 10px #168cff77}
+.holo-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 2px 12px}.holo-heading .section-title{margin:0}#saveConfig{flex:none;padding:12px 15px;border:1px solid #168cff;border-radius:12px;background:#071321;color:#fff;font-size:11px;font-weight:1000;letter-spacing:.8px}#saveConfig:active{border-color:var(--green);color:#b9ffdf}.section-title{font-size:16px;font-weight:1000;letter-spacing:1.2px;margin:4px 2px 12px;text-shadow:0 0 10px #168cff77}
 .card{display:flex;align-items:center;gap:12px;min-height:112px;padding:10px;margin:0 0 10px;border-radius:13px;border:1px solid #1c5e94;background:linear-gradient(110deg,#071321,#111d2b 70%,#07101b);box-shadow:0 0 10px #0879ff22}
 .card-art{width:42%;height:90px;flex:none;border-radius:8px;overflow:hidden;background:radial-gradient(circle,#1b6bb5,#061426 70%);display:grid;place-items:center;color:#c5e8ff;font-size:11px;font-weight:900;text-align:center}
 .card-art img{width:100%;height:100%;object-fit:cover}.card-label{font-size:11px;font-weight:1000;letter-spacing:.45px;line-height:1.45;text-transform:uppercase}
@@ -50,7 +50,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <div class="hero"><div class="hero-art" aria-hidden="true"></div>
 <button class="target" id="head" data-action="toggle" data-name="HEAD">HEAD</button><button class="target" id="drag" data-action="toggle" data-name="DRAG">DRAG</button><button class="target" id="chest" data-action="toggle" data-name="CHEST">CHEST</button><button class="target" id="neck" data-action="toggle" data-name="NECK">NECK</button></div>
 </section>
-<section class="page" id="holograms"><div class="section-title">HOLOGRAMAS</div><div class="holo-grid">
+<section class="page" id="holograms"><div class="holo-heading"><div class="section-title">HOLOGRAMAS</div><button id="saveConfig" type="button" aria-label="Guardar para Atajos">GUARDAR</button></div><div class="holo-grid">
 <button class="holo" data-action="hologram" data-name="BUBBLES"><div class="holo-art">BURBUJAS</div>BURBUJAS</button>
 <button class="holo" data-action="hologram" data-name="NEXUS_LOGO"><div class="holo-art">LOGO NEXUS</div>LOGO NEXUS</button>
 <button class="holo" data-action="hologram" data-name="HOLO_PERSONAJE"><div class="holo-art">PERSONAJE</div>PERSONAJE</button>
@@ -82,6 +82,8 @@ document.getElementById("dots").addEventListener("click",()=>document.getElement
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.page);if(b.dataset.page==="stats")send("stats","OPEN")}));
 function selectOnly(selector,element){document.querySelectorAll(selector).forEach(item=>{const on=item===element;item.classList.toggle("selected",on);if(item.classList.contains("target"))item.classList.toggle("on",on);});}
 document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;if(a==="toggle"){selectOnly(".target",el);send(a,n);return;}if(a==="hologram"){selectOnly(".holo",el);send(a,n);return;}if(a==="sky"){selectOnly("#skies .card",el);send(a,n);return;}if(a==="texture"){selectOnly("#textures .item",el);send(a,n);return;}send(a,n)}));
+function resendSelectionsAndSave(){const chosen=[[".target.on","toggle"],[".holo.selected","hologram"],["#skies .card.selected","sky"],["#textures .item.selected","texture"]];for(const [selector,action] of chosen){const item=document.querySelector(selector);if(item?.dataset.name)send(action,item.dataset.name);}send("save","SELECTION");}
+document.getElementById("saveConfig")?.addEventListener("click",resendSelectionsAndSave);
 })();
 </script></body></html>'''
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
