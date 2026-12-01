@@ -1398,10 +1398,7 @@ private struct NexusNativeHome: View {
 }
 
 private struct DRTExternalPanel: View {
-    @State private var remoteSection = "home"
-    @State private var nativeHolograms = false
-    @State private var requestedPage: NexusHomePage?
-    @State private var hasOpenedRemoteSection = false
+    @State private var nativePage: NexusHomePage?
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
     @Environment(\.scenePhase) private var scenePhase
@@ -1469,12 +1466,6 @@ private struct DRTExternalPanel: View {
     private var remoteAction: (String, String) -> Void {
         { action, name in
             switch action {
-            case "section":
-                guard name == "home" || NexusHomePage(rawValue: name) != nil else { return }
-                guard remoteSection != "home" || requestedPage?.rawValue == name else { return }
-                nativeHolograms = name == "holograms"
-                remoteSection = nativeHolograms ? "home" : name
-                requestedPage = nil
             case "toggle":
                 selectShortcutAim(name)
             case "hologram":
@@ -1520,16 +1511,10 @@ private struct DRTExternalPanel: View {
     }
 
     private func openNativePage(_ page: NexusHomePage) {
-        if page == .holograms {
-            requestedPage = nil
-            nativeHolograms = true
-        } else {
-            requestedPage = page
-            hasOpenedRemoteSection = true
-        }
+        nativePage = page
     }
 
-    private var nativeHologramPage: some View {
+    private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
         let blue = Color(red: 0.27, green: 0.70, blue: 1)
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -1552,12 +1537,13 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text("HOLOGRAMAS")
+                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELOS MOD" : "TEXTURAS"))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
 
-                Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
+                if page == .holograms {
+                    Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
                     .font(.system(size: 14, weight: .black))
                     .tracking(1.4)
                     .frame(maxWidth: .infinity, minHeight: 48)
@@ -1567,18 +1553,36 @@ private struct DRTExternalPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
                     .disabled(patchBusy)
 
-                nativeHologramCard("HOLOGRAMA BURBUJAS", slot: .bubbles,
-                                    asset: "HologramaBurbujas", imageAspect: 1.30)
-                nativeHologramCard("HOLOGRAMA LOGO NEXUS", slot: .nexusLogo,
-                                    asset: "NexusHomeWolf", imageAspect: 1.15)
-                nativeHologramCard("HOLOGRAMA PERSONAJE", slot: .holoPersonaje)
+                    nativeHologramCard("HOLOGRAMA BURBUJAS", slot: .bubbles,
+                                        asset: "HologramaBurbujas", imageAspect: 1.30)
+                    nativeHologramCard("HOLOGRAMA LOGO NEXUS", slot: .nexusLogo,
+                                        asset: "NexusHomeWolf", imageAspect: 1.15)
+                    nativeHologramCard("HOLOGRAMA PERSONAJE", slot: .holoPersonaje)
+                } else if page == .skies {
+                    nativeHologramCard("CIELO CON LOGO NEXUS", slot: .skyNexus,
+                                        asset: "NexusHomeWolf", imageAspect: 1.25, isSky: true)
+                    nativeHologramCard("CIELO MIA KHALIFA", slot: .skyMia,
+                                        asset: "NexusSkyMia", imageAspect: 1.25, isSky: true)
+                    nativeHologramCard("CIELO SCARFACE", slot: .skyScarface,
+                                        asset: "NexusSkyScarface", imageAspect: 1.25, isSky: true)
+                } else {
+                    textureRow("Goku", asset: "NexusTextureGoku", slot: .textureGoku, name: "GOKU")
+                    textureRow("Gordo", asset: "NexusTextureGordo", slot: .textureGordo, name: "GORDO")
+                    textureRow("Javier", asset: "NexusTextureJavier", slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
+                    textureRow("Presidente del Salvador", asset: "NexusTexturePresidente",
+                               slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
+                    textureRow("Zelika", asset: "NexusTextureZelika", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
+                }
 
                 HStack(spacing: 10) {
-                    Button { nativeHolograms = false } label: {
+                    Button { nativePage = nil } label: {
                         hologramTab("Inicio", icon: "scope", selected: false)
                     }
-                    hologramTab("Hologramas", icon: "cube", selected: true)
-                        .accessibilityAddTraits(.isSelected)
+                    Button { openNativePage(.holograms) } label: {
+                        hologramTab("Hologramas", icon: "cube", selected: page == .holograms)
+                    }
+                    .accessibilityAddTraits(page == .holograms ? .isSelected : [])
                 }
                 .padding(.top, 2)
             }
@@ -1603,12 +1607,19 @@ private struct DRTExternalPanel: View {
     }
 
     private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
-                                    asset: String? = nil, imageAspect: CGFloat = 1) -> some View {
-        let selected = shortcutHologramSelection == slot
+                                    asset: String? = nil, imageAspect: CGFloat = 1,
+                                    isSky: Bool = false) -> some View {
+        let selected = (isSky ? shortcutSkySelection : shortcutHologramSelection) == slot
         let outline = selected ? Color.green : (asset == nil ? .gray.opacity(0.4) : .cyan.opacity(0.55))
         let shape = RoundedRectangle(cornerRadius: 20)
         return Button {
-            selectShortcutHologram(slot.rawValue)
+            if isSky {
+                shortcutSkySelection = slot
+                patchDiagnostic = nil
+                UISelectionFeedbackGenerator().selectionChanged()
+            } else {
+                selectShortcutHologram(slot.rawValue)
+            }
         } label: {
             Group {
                 if let asset {
@@ -1648,62 +1659,53 @@ private struct DRTExternalPanel: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    private func textureRow(_ title: String, asset: String, slot: DRTBundledPatchSlot,
+                            name: String) -> some View {
+        let selected = shortcutTextureSelection == slot
+        let shape = RoundedRectangle(cornerRadius: 20)
+        return Button {
+            remoteAction("texture", name)
+            UISelectionFeedbackGenerator().selectionChanged()
+        } label: {
+            HStack(spacing: 10) {
+                Color.black
+                    .overlay {
+                        if let data = NSDataAsset(name: asset), let image = UIImage(data: data.data) {
+                            Image(uiImage: image).resizable().scaledToFill()
+                        }
+                    }
+                    .frame(width: 50, height: 50)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                Text(title).font(.system(size: 17, weight: .bold))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 13)
+            .frame(minHeight: 85)
+            .background(selected ? Color(red: 0.04, green: 0.17, blue: 0.11) : .black.opacity(0.9),
+                        in: shape)
+            .overlay(shape.strokeBorder(selected ? Color.green : .cyan.opacity(0.55)))
+            .contentShape(shape)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
-            if (nativeHolograms || remoteSection != "home") {
-                if Bundle.main.url(forResource: "NexusSectionsBackground", withExtension: "mp4") != nil {
-                    DRTLoopingBackdropView(videoName: "NexusSectionsBackground", isPlaying: scenePhase == .active)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                } else if nativeHolograms {
-                    Image("NexusHomeWolf")
-                        .resizable()
-                        .scaledToFit()
-                        .opacity(0.28)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                }
-            }
-            if let backdropPlayer {
-                VideoPlayer(player: backdropPlayer)
+            if let nativePage {
+                DRTLoopingBackdropView(videoName: "NexusSectionsBackground", isPlaying: scenePhase == .active)
                     .ignoresSafeArea()
-                    .opacity(0.42)
                     .allowsHitTesting(false)
-            }
-            if hasOpenedRemoteSection {
-                NexusRemoteWebView(
-                    appID: "3105", url: NexusRemoteUIEndpoint.url(), requestedPage: requestedPage,
-                    onAction: remoteAction
-                )
-                .opacity(remoteSection == "home" ? 0 : 1)
-                .allowsHitTesting(remoteSection != "home")
-                .accessibilityHidden(remoteSection == "home")
-            }
-
-            Group {
-                if nativeHolograms {
-                    nativeHologramPage
-                } else {
-                    NexusNativeHome(selection: shortcutAimSelection,
-                                    openPage: openNativePage,
-                                    selectTarget: selectShortcutAim)
-                }
-            }
-            .opacity(remoteSection == "home" ? 1 : 0)
-            .allowsHitTesting(remoteSection == "home")
-            .accessibilityHidden(remoteSection != "home")
-            .overlay(alignment: .bottom) {
-                if requestedPage != nil && remoteSection == "home" {
-                    Button {
-                        requestedPage = nil
-                    } label: {
-                        Label("Cargando sección… Cancelar", systemImage: "xmark.circle")
-                            .padding(12)
-                            .background(.regularMaterial, in: Capsule())
-                    }
-                    .padding(.bottom, 12)
-                }
+                Color(red: 0.02, green: 0.04, blue: 0.10)
+                    .opacity(0.40)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                nativeSectionsPage(nativePage).id(nativePage)
+            } else {
+                NexusNativeHome(selection: shortcutAimSelection,
+                                openPage: openNativePage,
+                                selectTarget: selectShortcutAim)
             }
         }
         .alert("Atajos de NEXUS EXTERNAL", isPresented: Binding(
