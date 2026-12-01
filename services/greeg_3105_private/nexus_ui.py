@@ -18,10 +18,10 @@ header{height:42px;display:flex;align-items:center;justify-content:space-between
 .brand{font-weight:1000;letter-spacing:.7px;font-size:17px}.brand span{color:#2b9dff;text-shadow:0 0 12px #148dff}
 .dots{width:38px;height:38px;border:1px solid #1c5685;border-radius:12px;background:#07111f;color:white;font-size:23px;line-height:1}
 main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px}main::-webkit-scrollbar{display:none}
-.page{display:none;min-height:100%;animation:fade .18s ease}.page.active{display:block}@keyframes fade{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
-.hero{position:relative;min-height:min(61vh,590px);height:100%;max-height:660px;border:1px solid #1d6db0;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#184d7d 0,#09213d 35%,#030b17 76%);box-shadow:0 0 18px #0879d855,inset 0 0 30px #0a67aa33}
+.page{display:none;min-height:100%;animation:fade .18s ease}.page.active{display:block}#home,#holograms{padding-top:12px}@keyframes fade{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+.hero{position:relative;min-height:min(66vh,640px);height:100%;max-height:720px;border:1px solid #1d6db0;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#184d7d 0,#09213d 35%,#030b17 76%);box-shadow:0 0 18px #0879d855,inset 0 0 30px #0a67aa33}
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 18% 18%,#168dff55,transparent 35%),radial-gradient(ellipse at 85% 80%,#0c5dbb66,transparent 40%),repeating-linear-gradient(135deg,transparent 0 23px,#2e9cff0c 24px 26px)}
-.hero-art{position:absolute;inset:7% 3% 4%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#2469a644,transparent 65%)}
+.hero-art{position:absolute;inset:4% 2% 3%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#2469a644,transparent 65%)}
 .hero-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 15px #138bff99)}
 .hero-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:#a9d9ff;font-weight:900;letter-spacing:3px;text-shadow:0 0 16px #168cff}
 .target{position:absolute;min-width:86px;padding:8px 10px;border-radius:22px;background:#06101def;border:1.5px solid #51c9ff;box-shadow:0 0 10px #138dff88;color:#fff;font-size:10px;font-weight:900;letter-spacing:.8px}
@@ -40,14 +40,14 @@ nav button{flex:1;border:1px solid #233c53;border-radius:12px;background:#0a111b
 nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(120deg,#10263b,#07111e);box-shadow:0 0 12px #158cff44}
 #menu{position:fixed;z-index:5;right:14px;top:calc(env(safe-area-inset-top) + 55px);width:168px;padding:6px;border:1px solid #1d5d91;border-radius:12px;background:#07111ff5;box-shadow:0 12px 30px #000b;display:none}
 #menu.open{display:block}#menu button{display:block;width:100%;padding:12px 10px;text-align:left;background:transparent;border:0;color:white;font-size:12px;font-weight:850}
-@media(min-width:700px){#app{max-width:480px;margin:auto}.hero{min-height:580px}.card-art{width:38%}}
+@media(min-width:700px){#app{max-width:480px;margin:auto}.hero{min-height:640px}.card-art{width:38%}}
 </style></head>
 <body><div id="app">
 <header><div class="brand">NEXUS <span>HACKS</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
 <div id="menu"><button data-page="stats">ESTADÍSTICAS</button><button data-page="skies">CIELOS MOD</button><button data-page="textures">TEXTURAS</button></div>
 <main>
 <section class="page active" id="home">
-<div class="hero"><div class="hero-art"><div class="hero-placeholder">IMAGEN DE FONDO<br>+ PERSONAJE 3D</div></div>
+<div class="hero"><div class="hero-art" aria-hidden="true"></div>
 <button class="target" id="head" data-action="toggle" data-name="HEAD">HEAD</button><button class="target" id="drag" data-action="toggle" data-name="DRAG">DRAG</button><button class="target" id="chest" data-action="toggle" data-name="CHEST">CHEST</button><button class="target" id="neck" data-action="toggle" data-name="NECK">NECK</button></div>
 </section>
 <section class="page" id="holograms"><div class="section-title">HOLOGRAMAS</div><div class="holo-grid">
