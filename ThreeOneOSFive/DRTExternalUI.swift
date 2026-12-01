@@ -1413,7 +1413,7 @@ private struct DRTExternalPanel: View {
                     .opacity(0.42)
                     .allowsHitTesting(false)
             }
-            NexusLocalInterface(appID: "3105") { action, name in
+            NexusRemoteWebView(appID: "3105", url: NexusRemoteUIEndpoint.url()) { action, name in
             switch action {
             case "section":
                 remoteSection = name
