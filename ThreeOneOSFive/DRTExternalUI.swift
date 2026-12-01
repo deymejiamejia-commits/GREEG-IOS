@@ -1802,7 +1802,7 @@ private struct DRTExternalPanel: View {
     private var weaponsSection: some View {
         let all = DRTHologramChoice.allCases
         let choice = all[min(max(weaponIndex, 0), all.count - 1)]
-        let active = activeHologram == choice
+        let active = shortcutHologramSelection == choice.slot
         return lucioCard {
             VStack(spacing: 10) {
                 lucioSectionTitle("ARMAS", subtitle: "Fotos de los seis efectos",
@@ -1847,9 +1847,9 @@ private struct DRTExternalPanel: View {
                     .padding(.vertical, 2)
 
                 Button {
-                    toggleLucioSlot(choice.slot, title: choice.rawValue)
+                    selectShortcutHologram(choice.rawValue)
                 } label: {
-                    Label(active ? "DESACTIVAR EFECTO" : "SELECCIONAR EFECTO",
+                    Label(active ? "SELECCIONADO" : "SELECCIONAR PARA ATAJO",
                           systemImage: active ? "checkmark.circle.fill" : "sparkles")
                         .font(.system(size: 12, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
@@ -1908,7 +1908,7 @@ private struct DRTExternalPanel: View {
     private var hologramsSection: some View {
         lucioCard {
             VStack(alignment: .leading, spacing: 8) {
-                lucioSectionTitle("HOLOGRAMAS", subtitle: "Toca para activar o restaurar",
+                lucioSectionTitle("HOLOGRAMAS", subtitle: "Selecciona y guarda para Atajos",
                                   symbol: "person.3.fill")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -1925,7 +1925,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func lucioHologramButton(_ choice: DRTHologramChoice) -> some View {
-        let selected = activeHologram == choice
+        let selected = shortcutHologramSelection == choice.slot
         let tint = lucioHologramTint(choice)
         return Button {
             toggleLucioSlot(choice.slot, title: choice.rawValue)
@@ -1963,7 +1963,7 @@ private struct DRTExternalPanel: View {
                     .multilineTextAlignment(.center)
                 HStack(spacing: 4) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "power")
-                    Text(selected ? "ACTIVO" : "ELEGIR")
+                    Text(selected ? "SELECCIONADO" : "ELEGIR PARA ATAJO")
                 }
                 .font(.system(size: 10, weight: .heavy))
                 .foregroundStyle(selected ? .green : tint)
@@ -2411,7 +2411,7 @@ private struct DRTExternalPanel: View {
 
     private func pressTarget(_ target: Target) {
         guard !patchBusy else { return }
-        togglePatch(target, useAntenna: false)
+        selectShortcutAim(target.rawValue)
     }
 
     private func slotForTarget(_ target: Target, useAntenna: Bool) -> DRTBundledPatchSlot {
@@ -2583,7 +2583,7 @@ private struct DRTHologramWeaponsSheet: View {
                                     .font(.system(size: 13, weight: .black, design: .rounded))
                                     .tracking(0.7)
                                     .foregroundStyle(.white)
-                                Text("Toca una opción para activar o desactivar")
+                                Text("Selecciona una opción y guárdala para Atajos")
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.72))
                             }
@@ -2660,7 +2660,7 @@ private struct DRTHologramWeaponsSheet: View {
                         .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(selected ? "ACTIVADO" : "TOCAR PARA ACTIVAR")
+                    Text(selected ? "SELECCIONADO" : "SELECCIONAR PARA ATAJO")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(selected ? violet : .white.opacity(0.70))
                 }
@@ -2688,7 +2688,7 @@ private struct DRTHologramWeaponsSheet: View {
     }
 
     private func toggleHologram(_ choice: DRTHologramChoice) {
-        activate(choice.slot, spokenName: choice.rawValue)
+        selectShortcutHologram(choice.rawValue)
     }
 
     private func activate(_ slot: DRTBundledPatchSlot,
