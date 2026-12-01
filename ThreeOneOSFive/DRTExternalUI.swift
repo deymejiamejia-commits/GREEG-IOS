@@ -1530,90 +1530,120 @@ private struct DRTExternalPanel: View {
     }
 
     private var nativeHologramPage: some View {
-        VStack(spacing: 16) {
-            HStack {
-                (Text("NEXUS ") + Text("EXTERNAL").foregroundColor(.cyan))
-                    .font(.title3.weight(.black))
-                Spacer()
-                Menu {
-                    Button("Cielos Mod") { openNativePage(.skies) }
-                    Button("Texturas") { openNativePage(.textures) }
-                } label: {
-                    Image(systemName: "ellipsis").frame(width: 44, height: 44)
+        let blue = Color(red: 0.27, green: 0.70, blue: 1)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    (Text("NEXUS ") + Text("HACKS").foregroundColor(blue))
+                        .font(.system(size: 22, weight: .black))
+                        .tracking(0.8)
+                    Spacer()
+                    Menu {
+                        Button("Cielos Mod") { openNativePage(.skies) }
+                        Button("Texturas") { openNativePage(.textures) }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .frame(width: 48, height: 48)
+                            .background(Color(red: 0.055, green: 0.07, blue: 0.13),
+                                        in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.24)))
+                    }
+                    .accessibilityLabel("Más secciones")
                 }
-                .accessibilityLabel("Más secciones")
-            }
+                .padding(.bottom, 12)
 
-            HStack {
-                Text("HOLOGRAMAS").font(.headline.weight(.black))
+                Text("HOLOGRAMAS")
+                    .font(.system(size: 24, weight: .black))
+                    .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button(patchBusy ? "GUARDANDO…" : "GUARDAR", action: saveShortcutSelection)
-                    .font(.caption.weight(.black))
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.cyan))
-                    .disabled(patchBusy)
-            }
 
-            HStack(spacing: 8) {
-                nativeHologramCard("BURBUJAS", slot: .bubbles, asset: "HologramaBurbujas", icon: "circle.hexagongrid")
-                nativeHologramCard("LOGO NEXUS", slot: .nexusLogo, asset: "NexusHomeWolf", icon: "sparkles")
-                nativeHologramCard("PERSONAJE", slot: .holoPersonaje, asset: nil, icon: "person.crop.square")
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                Button { nativeHolograms = false } label: {
-                    Label("Inicio", systemImage: "scope").frame(maxWidth: .infinity, minHeight: 52)
+                Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
+                    .font(.system(size: 14, weight: .black))
+                    .tracking(1.4)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(LinearGradient(colors: [blue.opacity(0.27), .black.opacity(0.66)],
+                                               startPoint: .leading, endPoint: .trailing),
+                                in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
+                    .disabled(patchBusy)
+
+                nativeHologramCard("HOLOGRAMA BURBUJAS", slot: .bubbles,
+                                    asset: "HologramaBurbujas", imageAspect: 1.30)
+                nativeHologramCard("HOLOGRAMA LOGO NEXUS", slot: .nexusLogo,
+                                    asset: "NexusHomeWolf", imageAspect: 1.15)
+                nativeHologramCard("HOLOGRAMA PERSONAJE", slot: .holoPersonaje)
+
+                HStack(spacing: 10) {
+                    Button { nativeHolograms = false } label: {
+                        hologramTab("Inicio", icon: "scope", selected: false)
+                    }
+                    hologramTab("Hologramas", icon: "cube", selected: true)
+                        .accessibilityAddTraits(.isSelected)
                 }
-                Label("Hologramas", systemImage: "cube")
-                    .foregroundStyle(.cyan)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.cyan))
-                    .accessibilityAddTraits(.isSelected)
+                .padding(.top, 2)
             }
-            .font(.subheadline.weight(.semibold))
+            .padding(10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
-        .padding(12)
-        .frame(maxWidth: 760)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            RadialGradient(colors: [Color(red: 0.06, green: 0.17, blue: 0.29), .black],
-                           center: .top, startRadius: 12, endRadius: 680).ignoresSafeArea()
+    }
+
+    private func hologramTab(_ title: String, icon: String, selected: Bool) -> some View {
+        let tint = selected ? Color.cyan : Color.gray
+        return VStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 23))
+            Text(title).font(.subheadline.weight(.bold))
         }
+        .foregroundStyle(tint)
+        .frame(maxWidth: .infinity, minHeight: 74)
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(selected ? 1 : 0.35)))
     }
 
     private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
-                                    asset: String?, icon: String) -> some View {
+                                    asset: String? = nil, imageAspect: CGFloat = 1) -> some View {
         let selected = shortcutHologramSelection == slot
-        let outline = selected ? Color.green : Color.cyan.opacity(0.53)
+        let outline = selected ? Color.green : (asset == nil ? .gray.opacity(0.4) : .cyan.opacity(0.55))
+        let shape = RoundedRectangle(cornerRadius: 20)
         return Button {
             selectShortcutHologram(slot.rawValue)
         } label: {
-            VStack(spacing: 8) {
-                Group {
-                    if let asset, let image = UIImage(named: asset) {
-                        Image(uiImage: image).resizable().scaledToFit()
-                    } else {
-                        Image(systemName: icon).font(.system(size: 26)).foregroundStyle(outline)
+            Group {
+                if let asset {
+                    HStack(spacing: 12) {
+                        Group {
+                            if let image = UIImage(named: asset) ?? NSDataAsset(name: asset).flatMap({ UIImage(data: $0.data) }) {
+                                Image(uiImage: image).resizable().scaledToFit()
+                            } else {
+                                Image(systemName: "circle.hexagongrid").font(.title).foregroundStyle(.cyan)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .aspectRatio(imageAspect, contentMode: .fit)
+                        .background(.black, in: RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityHidden(true)
+
+                        Text(title)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .padding(12)
+                } else {
+                    Text(title)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 74)
+                        .padding(.horizontal, 12)
                 }
-                .frame(height: 76)
-                .frame(maxWidth: .infinity)
-                .background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 9))
-                .accessibilityHidden(true)
-                Text(title).font(.caption2.weight(.black))
-                    .multilineTextAlignment(.center)
-                    .frame(minHeight: 24)
             }
-            .padding(6)
-            .frame(maxWidth: .infinity, minHeight: 144)
-            .background(selected ? Color.green.opacity(0.17) : Color.blue.opacity(0.08),
-                        in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(outline))
-            .shadow(color: selected ? .green.opacity(0.4) : .clear, radius: 6)
-            .contentShape(RoundedRectangle(cornerRadius: 14))
+            .font(.system(size: 13, weight: .black))
+            .tracking(0.8)
+            .background(asset == nil ? Color.black : Color(red: 0.035, green: 0.065, blue: 0.12).opacity(0.82),
+                        in: shape)
+            .overlay(shape.fill(.green.opacity(selected ? 0.13 : 0)).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(outline).allowsHitTesting(false))
+            .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -1621,6 +1651,20 @@ private struct DRTExternalPanel: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
+            if (nativeHolograms || remoteSection != "home") {
+                if Bundle.main.url(forResource: "NexusSectionsBackground", withExtension: "mp4") != nil {
+                    DRTLoopingBackdropView(videoName: "NexusSectionsBackground", isPlaying: scenePhase == .active)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                } else if nativeHolograms {
+                    Image("NexusHomeWolf")
+                        .resizable()
+                        .scaledToFit()
+                        .opacity(0.28)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                }
+            }
             if let backdropPlayer {
                 VideoPlayer(player: backdropPlayer)
                     .ignoresSafeArea()
@@ -3215,6 +3259,12 @@ private struct NexusRemoteWebView: UIViewRepresentable {
             if (meta.content !== value) meta.content = value;
         })();
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        if Bundle.main.url(forResource: "NexusSectionsBackground", withExtension: "mp4") != nil {
+            controller.addUserScript(WKUserScript(source: """
+            document.documentElement.style.background = 'transparent';
+            document.body.style.background = 'rgba(3, 8, 17, 0.55)';
+            """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = controller
         let webView = WKWebView(frame: .zero, configuration: configuration)
