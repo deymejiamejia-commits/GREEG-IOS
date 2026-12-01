@@ -25,6 +25,11 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID", SOURCE)
 
+    def test_release_catalog_uses_obfuscated_endpoint_not_removed_plist_key(self):
+        self.assertIn("private static var configuredBaseURL: String", SOURCE)
+        self.assertIn("#if DEBUG", SOURCE)
+        self.assertIn("return DRTObfuscatedEndpoints.patchAPIURL", SOURCE)
+
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
