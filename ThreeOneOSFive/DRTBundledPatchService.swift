@@ -1164,7 +1164,7 @@ private actor DRTSavedPatchShortcutCoordinator {
 
     func deactivate() throws -> Int {
         // Desactivar usa únicamente los recibos y respaldos locales verificados.
-        try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar])
+        try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar, .sky, .textures])
         // Restaurar los recibos realmente activos, incluso si GUARDAR ya
         // sustituyó la selección para la próxima activación del atajo.
         // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
