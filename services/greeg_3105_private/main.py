@@ -63,6 +63,12 @@ _catalog_logger = logging.getLogger("private_delivery.catalog")
 
 def _load_private_catalog() -> bytes:
     global _catalog_cache
+    # Tests deliberately swap mocked catalog payloads between cases; never
+    # share a production cache when the explicit local-test switch is enabled.
+    if os.environ.get("VM_TEST_LOCAL_PATCHES") == "1":
+        return _validate_private_metadata(
+            download_private("3105", "catalog_metadata_v2")
+        )
     now = time.monotonic()
     with _catalog_cache_lock:
         if _catalog_cache is not None and now - _catalog_cache[0] < _catalog_cache_ttl:
