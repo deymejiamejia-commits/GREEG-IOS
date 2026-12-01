@@ -27,7 +27,11 @@ MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
-    "bubbles", "nexus_logo", "holo_personaje"
+    "bubbles", "nexus_logo", "holo_personaje",
+    "sky_mia", "sky_scarface", "sky_nexus",
+    "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike",
+    "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo",
+    "texture_zelika_normal"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Keep this allowlist in sync with vmstore-private-bridge's catalog upload
@@ -36,7 +40,11 @@ LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "carta
 # The private catalog maps all four AIM slots and all three hologram slots.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
-    "bubbles", "nexus_logo", "holo_personaje"
+    "bubbles", "nexus_logo", "holo_personaje",
+    "sky_mia", "sky_scarface", "sky_nexus",
+    "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike",
+    "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo",
+    "texture_zelika_normal"
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
