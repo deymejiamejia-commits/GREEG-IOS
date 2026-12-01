@@ -2371,12 +2371,19 @@ private struct DRTExternalPanel: View {
         Task.detached(priority: .userInitiated) {
             let outcome = Result<String, Error> {
                 try DRTBundledPatchService.refreshRemoteCatalogNow()
-                guard DRTPrivatePatchMetadata.isEnabled(hologram),
-                      DRTPrivatePatchMetadata.isEnabled(aim),
-                      DRTPrivatePatchMetadata.isEnabled(sky),
-                      DRTPrivatePatchMetadata.isEnabled(texture) else {
+                let selections: [(label: String, slot: DRTBundledPatchSlot)] = [
+                    ("Holograma", hologram),
+                    ("Inicio", aim),
+                    ("Cielo", sky),
+                    ("Textura", texture)
+                ]
+                let unavailable = selections
+                    .filter { !DRTPrivatePatchMetadata.isEnabled($0.slot) }
+                    .map { "\($0.label) (\($0.slot.rawValue))" }
+                guard unavailable.isEmpty else {
+                    let list = unavailable.joined(separator: "\n")
                     throw NSError(domain: "NexusShortcutSave", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "Una de las opciones no está disponible en el catálogo privado."])
+                                  userInfo: [NSLocalizedDescriptionKey: "Opciones no disponibles en el catálogo privado:\n\(list)"])
                 }
                 guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
