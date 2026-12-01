@@ -28,7 +28,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        self.assertIn('let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje", "bubbles"]', SOURCE)
+        for slot in ("sky_mia", "sky_scarface", "sky_nexus", "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike", "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"):
+            self.assertIn(slot, SOURCE)
         self.assertIn("let allowedSlots = requiredSlots", SOURCE)
         self.assertIn('"nexus_logo"', SOURCE)
         self.assertIn('"holo_personaje"', SOURCE)
