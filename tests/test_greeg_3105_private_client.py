@@ -17,6 +17,12 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         ))
         self.assertIsNone(re.search(r'(?<![0-9a-f])[a-f0-9]{64}(?![0-9a-f])', SOURCE))
 
+    def test_release_catalog_uses_obfuscated_endpoint_after_plist_minimization(self):
+        self.assertIn("private static var configuredBaseURL: String", SOURCE)
+        self.assertIn("return DRTObfuscatedEndpoints.patchAPIURL", SOURCE)
+        self.assertIn("#if DEBUG", SOURCE)
+        self.assertIn("configuredBaseURL.trimmingCharacters", SOURCE)
+
     def test_remote_catalog_replaces_old_static_mappings(self):
         self.assertIn("var packageID: UUID {", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID", SOURCE)
