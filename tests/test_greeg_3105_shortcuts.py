@@ -11,6 +11,13 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('case "save":\n                saveShortcutSelection()', UI)
         self.assertIn('case "texture":', UI)
         self.assertIn("shortcutTextureSelection = slot", UI)
+        self.assertIn("shortcutSkySelection = .skyMia", UI)
+        self.assertIn("shortcutSkySelection = .skyScarface", UI)
+        self.assertIn("shortcutSkySelection = .skyNexus", UI)
+        for slot in ("textureGoku", "textureGordo", "textureJavierMiller", "textureMaduroNike",
+                     "textureMaduroPreso2", "texturePresidenteElSalvador", "textureZelikaGordo",
+                     "textureZelikaNormal"):
+            self.assertIn("slot = ." + slot, UI)
 
     def test_texture_is_saved_as_a_pending_choice_not_applied_on_selection(self):
         callback = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
