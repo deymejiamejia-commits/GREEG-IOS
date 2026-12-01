@@ -8,7 +8,7 @@ UI = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift"
 class ShortcutActionTests(unittest.TestCase):
     def test_nexus_local_bridge_delivers_save_and_texture_actions(self):
         self.assertIn('"texture", "stats", "sky", "textures", "save"', UI)
-        self.assertIn('case "save":\n                saveShortcutSelection()', UI)
+        self.assertIn('case "save":\n                saveShortcutSelection(name)', UI)
         self.assertIn('case "texture":', UI)
         self.assertIn("shortcutTextureSelection = slot", UI)
         self.assertIn("shortcutSkySelection = .skyMia", UI)
@@ -25,6 +25,15 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertLess(sections.index('GUARDAR PARA ATAJOS'), sections.index('if page == .holograms'))
         self.assertIn('} else if page == .skies {', sections)
         self.assertIn('} else {', sections)
+
+    def test_remote_save_applies_atomic_compact_selection_payload(self):
+        save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
+            "private func refreshPatchSelections()", 1)[0]
+        for key in ('selection["a"]', 'selection["h"]', 'selection["s"]', 'selection["t"]'):
+            self.assertIn(key, save)
+        self.assertIn("JSONSerialization.jsonObject", save)
+        self.assertIn("saveShortcutSelection(name)", UI)
+        self.assertIn("name.count <= 512", UI)
 
     def test_texture_is_saved_as_a_pending_choice_not_applied_on_selection(self):
         callback = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
