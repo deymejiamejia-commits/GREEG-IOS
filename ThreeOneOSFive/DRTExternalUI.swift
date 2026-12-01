@@ -1213,7 +1213,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
 }
 
 private enum NexusHomePage: String {
-    case holograms, skies, textures, stats
+    case holograms, skies, textures
 }
 
 private struct NexusNativeHome: View {
@@ -1285,7 +1285,6 @@ private struct NexusNativeHome: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
-                Button("Estadísticas") { openPage(.stats) }
                 Button("Cielos Mod") { openPage(.skies) }
                 Button("Texturas") { openPage(.textures) }
             } label: {
@@ -1400,6 +1399,7 @@ private struct NexusNativeHome: View {
 
 private struct DRTExternalPanel: View {
     @State private var remoteSection = "home"
+    @State private var nativeHolograms = false
     @State private var requestedPage: NexusHomePage?
     @State private var hasOpenedRemoteSection = false
     @State private var backdropPlayer: AVQueuePlayer?
@@ -1472,7 +1472,8 @@ private struct DRTExternalPanel: View {
             case "section":
                 guard name == "home" || NexusHomePage(rawValue: name) != nil else { return }
                 guard remoteSection != "home" || requestedPage?.rawValue == name else { return }
-                remoteSection = name
+                nativeHolograms = name == "holograms"
+                remoteSection = nativeHolograms ? "home" : name
                 requestedPage = nil
             case "toggle":
                 selectShortcutAim(name)
@@ -1501,7 +1502,7 @@ private struct DRTExternalPanel: View {
                     patchDiagnostic = nil
                 }
             case "stats":
-                showingLogs = true
+                break
             case "sky":
                 let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 switch normalized {
@@ -1518,6 +1519,105 @@ private struct DRTExternalPanel: View {
         }
     }
 
+    private func openNativePage(_ page: NexusHomePage) {
+        if page == .holograms {
+            requestedPage = nil
+            nativeHolograms = true
+        } else {
+            requestedPage = page
+            hasOpenedRemoteSection = true
+        }
+    }
+
+    private var nativeHologramPage: some View {
+        VStack(spacing: 16) {
+            HStack {
+                (Text("NEXUS ") + Text("EXTERNAL").foregroundColor(.cyan))
+                    .font(.title3.weight(.black))
+                Spacer()
+                Menu {
+                    Button("Cielos Mod") { openNativePage(.skies) }
+                    Button("Texturas") { openNativePage(.textures) }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Más secciones")
+            }
+
+            HStack {
+                Text("HOLOGRAMAS").font(.headline.weight(.black))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(patchBusy ? "GUARDANDO…" : "GUARDAR", action: saveShortcutSelection)
+                    .font(.caption.weight(.black))
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.cyan))
+                    .disabled(patchBusy)
+            }
+
+            HStack(spacing: 8) {
+                nativeHologramCard("BURBUJAS", slot: .bubbles, asset: "HologramaBurbujas", icon: "circle.hexagongrid")
+                nativeHologramCard("LOGO NEXUS", slot: .nexusLogo, asset: "NexusHomeWolf", icon: "sparkles")
+                nativeHologramCard("PERSONAJE", slot: .holoPersonaje, asset: nil, icon: "person.crop.square")
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                Button { nativeHolograms = false } label: {
+                    Label("Inicio", systemImage: "scope").frame(maxWidth: .infinity, minHeight: 52)
+                }
+                Label("Hologramas", systemImage: "cube")
+                    .foregroundStyle(.cyan)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.cyan))
+                    .accessibilityAddTraits(.isSelected)
+            }
+            .font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(.plain)
+        .padding(12)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            RadialGradient(colors: [Color(red: 0.06, green: 0.17, blue: 0.29), .black],
+                           center: .top, startRadius: 12, endRadius: 680).ignoresSafeArea()
+        }
+    }
+
+    private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
+                                    asset: String?, icon: String) -> some View {
+        let selected = shortcutHologramSelection == slot
+        let outline = selected ? Color.green : Color.cyan.opacity(0.53)
+        return Button {
+            selectShortcutHologram(slot.rawValue)
+        } label: {
+            VStack(spacing: 8) {
+                Group {
+                    if let asset, let image = UIImage(named: asset) {
+                        Image(uiImage: image).resizable().scaledToFit()
+                    } else {
+                        Image(systemName: icon).font(.system(size: 26)).foregroundStyle(outline)
+                    }
+                }
+                .frame(height: 76)
+                .frame(maxWidth: .infinity)
+                .background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 9))
+                .accessibilityHidden(true)
+                Text(title).font(.caption2.weight(.black))
+                    .multilineTextAlignment(.center)
+                    .frame(minHeight: 24)
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, minHeight: 144)
+            .background(selected ? Color.green.opacity(0.17) : Color.blue.opacity(0.08),
+                        in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(outline))
+            .shadow(color: selected ? .green.opacity(0.4) : .clear, radius: 6)
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
@@ -1532,27 +1632,20 @@ private struct DRTExternalPanel: View {
                     appID: "3105", url: NexusRemoteUIEndpoint.url(), requestedPage: requestedPage,
                     onAction: remoteAction
                 )
-                .alert("Atajos de NEXUS EXTERNAL", isPresented: Binding(
-                    get: { patchDiagnostic != nil },
-                    set: { if !$0 { patchDiagnostic = nil } }
-                )) {
-                    Button("Aceptar", role: .cancel) { patchDiagnostic = nil }
-                } message: {
-                    Text(patchDiagnostic ?? "")
-                }
                 .opacity(remoteSection == "home" ? 0 : 1)
                 .allowsHitTesting(remoteSection != "home")
                 .accessibilityHidden(remoteSection == "home")
             }
 
-            NexusNativeHome(
-                selection: shortcutAimSelection,
-                openPage: {
-                    requestedPage = $0
-                    hasOpenedRemoteSection = true
-                },
-                selectTarget: selectShortcutAim
-            )
+            Group {
+                if nativeHolograms {
+                    nativeHologramPage
+                } else {
+                    NexusNativeHome(selection: shortcutAimSelection,
+                                    openPage: openNativePage,
+                                    selectTarget: selectShortcutAim)
+                }
+            }
             .opacity(remoteSection == "home" ? 1 : 0)
             .allowsHitTesting(remoteSection == "home")
             .accessibilityHidden(remoteSection != "home")
@@ -1568,6 +1661,14 @@ private struct DRTExternalPanel: View {
                     .padding(.bottom, 12)
                 }
             }
+        }
+        .alert("Atajos de NEXUS EXTERNAL", isPresented: Binding(
+            get: { patchDiagnostic != nil },
+            set: { if !$0 { patchDiagnostic = nil } }
+        )) {
+            Button("Aceptar", role: .cancel) { patchDiagnostic = nil }
+        } message: {
+            Text(patchDiagnostic ?? "")
         }
         .preferredColorScheme(.dark)
         .onAppear {
@@ -3106,6 +3207,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 meta.name = 'viewport';
                 document.head.appendChild(meta);
             }
+            document.querySelectorAll('[data-page="stats"]').forEach(button => button.remove());
             const preferences = (meta.content || '').split(',')
                 .map(item => item.trim())
                 .filter(item => item && !/^(width|initial-scale)\\s*=/i.test(item));
