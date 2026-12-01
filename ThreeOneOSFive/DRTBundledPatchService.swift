@@ -1459,6 +1459,8 @@ private enum DRTCombinedPatchCoordinator {
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
+    @State private var sky: DRTBundledPatchSlot?
+    @State private var texture: DRTBundledPatchSlot?
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
@@ -1472,19 +1474,35 @@ struct DRTSelectionWorkflow: View {
         [.head, .neck, .chest, .drag]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
+    private var skies: [DRTBundledPatchSlot] {
+        [.skyMia, .skyScarface, .skyNexus].filter { DRTPrivatePatchMetadata.isEnabled($0) }
+    }
+    private var textures: [DRTBundledPatchSlot] {
+        [.textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
+         .textureMaduroPreso2, .texturePresidenteElSalvador, .textureZelikaGordo,
+         .textureZelikaNormal].filter { DRTPrivatePatchMetadata.isEnabled($0) }
+    }
 
     private var chosenAim: DRTBundledPatchSlot? {
         guard let aim else { return nil }
         return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
     }
+    private var chosenSky: DRTBundledPatchSlot? {
+        guard let sky else { return nil }
+        return DRTPrivatePatchMetadata.isEnabled(sky) ? sky : nil
+    }
+    private var chosenTexture: DRTBundledPatchSlot? {
+        guard let texture else { return nil }
+        return DRTPrivatePatchMetadata.isEnabled(texture) ? texture : nil
+    }
 
     private var ready: Bool {
-        return hologram != nil && chosenAim != nil
+        hologram != nil && chosenAim != nil && chosenSky != nil && chosenTexture != nil
     }
 
     private var savedSummary: String? {
         guard let saved = DRTSavedPatchProfile.load() else { return nil }
-        return "\(saved.hologramID) + \(saved.aimID)"
+        return "\(saved.hologramID) + \(saved.aimID) + \(saved.skyID ?? "") + \(saved.textureID ?? "")"
     }
 
     var body: some View {
@@ -1531,6 +1549,18 @@ struct DRTSelectionWorkflow: View {
 
 
 
+            section("CIELOS MOD", subtitle: "ELIGE UN CIELO", icon: "cloud.sun.fill",
+                    slots: skies, selected: sky) { slot in
+                sky = slot
+                success = false
+            }
+
+            section("TEXTURAS", subtitle: "ELIGE UNA TEXTURA", icon: "square.3.layers.3d",
+                    slots: textures, selected: texture) { slot in
+                texture = slot
+                success = false
+            }
+
             Text("ACTIVA O APAGA AIM Y HOLOGRAMAS DESDE ATAJOS DE iOS")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .tracking(0.5)
@@ -1559,9 +1589,12 @@ struct DRTSelectionWorkflow: View {
         }
         .onAppear {
             guard let saved = DRTSavedPatchProfile.load(),
-                  let h = saved.hologramSlot, let a = saved.aimSlot
+                  let h = saved.hologramSlot, let a = saved.aimSlot,
+                  let s = saved.skySlot, let t = saved.textureSlot
             else { return }
             hologram = h
+            sky = s
+            texture = t
             switch a {
             case .neckAntenna: aim = .neck
             case .chestAntenna: aim = .chest
@@ -1740,12 +1773,12 @@ struct DRTSelectionWorkflow: View {
 
     private func saveSelection() {
         guard ready else { return }
-        if let hologram, let aim = chosenAim {
-            guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
+        if let hologram, let aim = chosenAim, let sky = chosenSky, let texture = chosenTexture {
+            guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture) else {
                 feedback = "No se pudo guardar la combinación en este iPhone."
                 return
             }
-            feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue)."
+            feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue) + \(sky.rawValue) + \(texture.rawValue)."
         }
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
