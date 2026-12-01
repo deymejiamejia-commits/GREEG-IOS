@@ -1928,7 +1928,7 @@ private struct DRTExternalPanel: View {
         let selected = shortcutHologramSelection == choice.slot
         let tint = lucioHologramTint(choice)
         return Button {
-            toggleLucioSlot(choice.slot, title: choice.rawValue)
+            selectShortcutHologram(choice.rawValue)
         } label: {
             VStack(spacing: 5) {
                 ZStack {
@@ -2688,7 +2688,8 @@ private struct DRTHologramWeaponsSheet: View {
     }
 
     private func toggleHologram(_ choice: DRTHologramChoice) {
-        selectShortcutHologram(choice.rawValue)
+        activeHologram = choice
+        UISelectionFeedbackGenerator().selectionChanged()
     }
 
     private func activate(_ slot: DRTBundledPatchSlot,
