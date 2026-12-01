@@ -1360,6 +1360,8 @@ private struct DRTExternalPanel: View {
     @State private var characterFacingFrame = 0
     @State private var characterDragStartFrame = 0
     @State private var activeHologram: DRTHologramChoice?
+    @State private var shortcutHologramSelection: DRTBundledPatchSlot?
+    @State private var shortcutAimSelection: DRTBundledPatchSlot?
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
@@ -1414,17 +1416,11 @@ private struct DRTExternalPanel: View {
             case "section":
                 remoteSection = name
             case "toggle":
-                let targetName = name == "CHEST" ? "BODY" : name
-                if let target = Target(rawValue: targetName) { togglePatch(target) }
+                selectShortcutAim(name)
             case "hologram":
-                let slot: DRTBundledPatchSlot?
-                switch name {
-                case "HOLOGRAMA NEXUS LOGO": slot = .nexusLogo
-                case "HOLOGRAMA PERSONAJE": slot = .holoPersonaje
-                case "HOLOGRAMA BURBUJAS": slot = .bubbles
-                default: slot = nil
-                }
-                if let slot { toggleLucioSlot(slot, title: name) }
+                selectShortcutHologram(name)
+            case "save":
+                saveShortcutSelection()
             case "texture":
                 let slot: DRTBundledPatchSlot?
                 switch name {
@@ -1461,6 +1457,10 @@ private struct DRTExternalPanel: View {
         .onAppear {
             setRemoteBackdrop(selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue ? "ESTRELLAS" : "ORIGINAL")
             refreshPatchSelections()
+            if let saved = DRTSavedPatchProfile.load() {
+                shortcutHologramSelection = saved.hologramSlot
+                shortcutAimSelection = saved.aimSlot
+            }
             Task.detached(priority: .utility) {
                 do {
                     try DRTBundledPatchService.ensureInstalled(in: .avatar)
@@ -2069,6 +2069,48 @@ private struct DRTExternalPanel: View {
             }
         }
         .shadow(color: active ? lucioViolet : .clear, radius: active ? 13 : 0)
+    }
+
+    private func selectShortcutAim(_ name: String) {
+        let targetName = name == "CHEST" ? "BODY" : name
+        guard let target = Target(rawValue: targetName) else { return }
+        shortcutAimSelection = slotForTarget(target, useAntenna: false)
+        patchDiagnostic = nil
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    private func selectShortcutHologram(_ name: String) {
+        let slot: DRTBundledPatchSlot?
+        switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "HOLOGRAMA NEXUS LOGO", "NEXUS_LOGO": slot = .nexusLogo
+        case "HOLOGRAMA PERSONAJE", "HOLO_PERSONAJE": slot = .holoPersonaje
+        case "HOLOGRAMA BURBUJAS", "BUBBLES": slot = .bubbles
+        default: slot = nil
+        }
+        guard let slot else { return }
+        shortcutHologramSelection = slot
+        patchDiagnostic = nil
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    private func saveShortcutSelection() {
+        guard let hologram = shortcutHologramSelection,
+              let aim = shortcutAimSelection else {
+            patchDiagnostic = "Selecciona un holograma y una opción HEAD, NECK, BODY o DRAG antes de guardar."
+            return
+        }
+        guard DRTPrivatePatchMetadata.isEnabled(hologram),
+              DRTPrivatePatchMetadata.isEnabled(aim) else {
+            patchDiagnostic = "Una de las opciones seleccionadas no está disponible en el catálogo privado."
+            return
+        }
+        guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim) else {
+            patchDiagnostic = "No se pudo guardar la combinación para Atajos."
+            return
+        }
+        patchDiagnostic = "Guardado para Atajos: \(hologram.rawValue) + \(aim.rawValue)."
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        announcer.announce("Combinación guardada para Atajos")
     }
 
     private func refreshPatchSelections() {
@@ -2973,7 +3015,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures"].contains(action),
+                  ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
                   name.count <= 80 else { return }
             onAction(action, name)
         }
