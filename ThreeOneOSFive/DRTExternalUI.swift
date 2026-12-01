@@ -1763,17 +1763,22 @@ private struct DRTExternalPanel: View {
 
     private func lucioTargetButton(_ target: Target, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
+        let symbol: String
+        switch target {
+        case .head: symbol = "scope"
+        case .neck: symbol = "scope"
+        case .chest: symbol = "shield.fill"
+        case .drag: symbol = "hand.draw.fill"
+        }
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
-                Image(systemName: target == .head ? "scope" :
-                        (target == .neck ? "scope" :
-                         (target == .chest ? "shield.fill" : "hand.draw.fill")))
+                Image(systemName: symbol)
                     .font(.system(size: 17, weight: .black))
-                    .foregroundStyle(active ? .green : .white)
+                    .foregroundStyle(active ? Color.green : Color.white)
                     .frame(width: 24)
                 Text(target.rawValue.uppercased())
                     .font(.system(size: 12, weight: .black, design: .rounded))
-                    .foregroundStyle(choice == .holoPersonaje ? Color.white : VMStoreTheme.goldGradient)
+                    .foregroundStyle(VMStoreTheme.goldGradient)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
