@@ -1008,7 +1008,7 @@ struct DRTSavedPatchProfile: Codable {
     }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [
-        .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo, .morado
+        .nexusLogo, .holoPersonaje, .bubbles
     ]
     private static let validAims: Set<DRTBundledPatchSlot> = [
         .head, .neck, .neckAntenna, .chest, .chestAntenna,
