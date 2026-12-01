@@ -99,10 +99,10 @@ workflows:
           TMP="$CM_BUILD_DIR/AppIcon-1024-fixed.png"
           sips -s format png -z 1024 1024 "$ICON" --out "$TMP" >/dev/null
           INFO="$(sips -g format -g pixelWidth -g pixelHeight "$TMP")"
-          printf '%s\\n' "$INFO"
-          printf '%s\\n' "$INFO" | grep -q 'format: png'
-          printf '%s\\n' "$INFO" | grep -q 'pixelWidth: 1024'
-          printf '%s\\n' "$INFO" | grep -q 'pixelHeight: 1024'
+          printf '%s\n' "$INFO"
+          printf '%s\n' "$INFO" | grep -q 'format: png'
+          printf '%s\n' "$INFO" | grep -q 'pixelWidth: 1024'
+          printf '%s\n' "$INFO" | grep -q 'pixelHeight: 1024'
           mv "$TMP" "$ICON"
 
           # Corregir el nombre con doble extensión que actool marcó inválido.
@@ -117,7 +117,7 @@ workflows:
           for item in data.get("images", []):
               if item.get("filename") == "Key.png.PNG":
                   item["filename"] = "Key.png"
-          p.write_text(json.dumps(data, indent=2) + "\\n")
+          p.write_text(json.dumps(data, indent=2) + "\n")
           PY
           fi
 
