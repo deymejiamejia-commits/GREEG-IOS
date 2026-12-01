@@ -96,8 +96,9 @@ def main():
     verify("DRTPatchUX.goldGradient" in patch
            and "GUARDAR SELECCIÓN" in patch,
            "Falta el acabado metálico dorado o la configuración guardada")
-    verify("PERSONAJE ORIGINAL · FBX 3D" in ui,
-           "El visor aún se describe como una recreación")
+    if target == "ThreeOneOSFive":
+        verify("ROUK ORIGINAL · GLB 3D" in ui,
+               "El visor no identifica el modelo GLB ROUK del usuario")
 
     # Los hologramas se distribuyen desde Storage privado, no dentro de Assets.xcassets.
     # Validar los paquetes reales versionados y sus metadatos contra el manifiesto.
