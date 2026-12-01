@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Losslessly verify and safely shrink large 3105 release assets in disposable CI."""
+"""Reduce 3105 image/model payloads in a disposable CI checkout only."""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +11,10 @@ from pathlib import Path
 MAGIC = b"NOBJZ1"
 MODEL_PREFIX = "XTerminioCharacterModelPart"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
+OPAQUE_MAX = "1280"
+ALPHA_MAX = "1200"
+JPEG_QUALITY = "65"
+MIN_IMAGE_BYTES = 120_000
 
 
 def run(*args: str) -> str:
@@ -19,8 +23,8 @@ def run(*args: str) -> str:
 
 
 def image_has_alpha(path: Path) -> bool:
-    info = run("sips", "-g", "hasAlpha", str(path))
-    return "hasalpha: yes" in info.lower()
+    info = run("sips", "-g", "hasAlpha", str(path)).lower()
+    return "hasalpha: yes" in info
 
 
 def image_dimensions(path: Path) -> tuple[int, int]:
@@ -47,8 +51,7 @@ def compress_model_assets(assets: Path) -> tuple[int, int]:
             continue
         packed = MAGIC + len(raw).to_bytes(4, "big") + zlib.compress(raw, 9)
         if len(packed) < len(raw):
-            decoded = zlib.decompress(packed[len(MAGIC) + 4:])
-            if decoded != raw:
+            if zlib.decompress(packed[len(MAGIC) + 4:]) != raw:
                 raise SystemExit(f"Falló la verificación de compresión: {path}")
             path.write_bytes(packed)
             after += len(packed)
@@ -68,60 +71,87 @@ def collect_filenames(value):
             yield from collect_filenames(item)
 
 
+def replace_filename(value, old: str, new: str) -> None:
+    if isinstance(value, dict):
+        for key, item in list(value.items()):
+            if key == "filename" and item == old:
+                value[key] = new
+            else:
+                replace_filename(item, old, new)
+    elif isinstance(value, list):
+        for item in value:
+            replace_filename(item, old, new)
+
+
 def optimize_images(assets: Path) -> tuple[int, int, int]:
     before = after = changed = 0
+    # Only image sets are transcoded. NSDataAsset datasets (model textures,
+    # avatar frames, videos and audio) retain their original formats.
     for manifest in assets.rglob("Contents.json"):
+        if manifest.parent.suffix != ".imageset":
+            continue
         try:
             data = json.loads(manifest.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
+
         modified = False
-        for filename in set(collect_filenames(data)):
+        for filename in sorted(set(collect_filenames(data))):
             source = manifest.parent / filename
             if not source.is_file() or source.suffix.lower() not in IMAGE_EXTENSIONS:
                 continue
-            size = source.stat().st_size
-            before += size
-            if size < 350_000:
-                after += size
+
+            original_size = source.stat().st_size
+            before += original_size
+            if original_size < MIN_IMAGE_BYTES:
+                after += original_size
                 continue
+
+            has_alpha = image_has_alpha(source)
+            max_dimension = ALPHA_MAX if has_alpha else OPAQUE_MAX
             width, height = image_dimensions(source)
-            if max(width, height) <= 1600 and source.suffix.lower() != ".png":
-                after += size
+            needs_resize = max(width, height) > int(max_dimension)
+            is_png = source.suffix.lower() == ".png"
+
+            if has_alpha:
+                if not needs_resize:
+                    after += original_size
+                    continue
+                temporary = source.with_name(source.stem + ".release-opt.png")
+                run("sips", "-s", "format", "png", "-Z", max_dimension,
+                    str(source), "--out", str(temporary))
+                if temporary.stat().st_size < original_size:
+                    temporary.replace(source)
+                    changed += 1
+                else:
+                    temporary.unlink(missing_ok=True)
+                after += source.stat().st_size
                 continue
-            temporary = source.with_name(source.stem + ".release-opt" + source.suffix)
-            if source.suffix.lower() == ".png" and not image_has_alpha(source):
-                target = source.with_suffix(".jpg")
-                temporary = target.with_name(target.stem + ".release-opt.jpg")
-                run("sips", "-s", "format", "jpeg", "-s", "formatOptions", "78",
-                    "-Z", "1600", str(source), "--out", str(temporary))
+
+            # Opaque PNGs become JPEGs; JPEGs are re-encoded at a controlled
+            # quality and resolution. Keep the source if the result is larger.
+            temporary = source.with_name(source.stem + ".release-opt.jpg")
+            run("sips", "-s", "format", "jpeg", "-s", "formatOptions",
+                JPEG_QUALITY, "-Z", max_dimension, str(source), "--out", str(temporary))
+            if temporary.stat().st_size >= original_size:
+                temporary.unlink(missing_ok=True)
+                after += original_size
+                continue
+
+            if is_png:
+                target = source.with_name(source.stem + ".release.jpg")
+                if target.exists():
+                    target.unlink()
                 temporary.replace(target)
                 source.unlink()
-                def replace_name(node):
-                    if isinstance(node, dict):
-                        for key, item in list(node.items()):
-                            if key == "filename" and item == filename:
-                                node[key] = target.name
-                            else:
-                                replace_name(item)
-                    elif isinstance(node, list):
-                        for item in node:
-                            replace_name(item)
-                replace_name(data)
+                replace_filename(data, filename, target.name)
                 modified = True
                 after += target.stat().st_size
-                changed += 1
             else:
-                limit = "2048" if image_has_alpha(source) else "1600"
-                if source.suffix.lower() in {".jpg", ".jpeg"}:
-                    run("sips", "-s", "format", "jpeg", "-s", "formatOptions", "78",
-                        "-Z", limit, str(source), "--out", str(temporary))
-                else:
-                    run("sips", "-s", "format", "png", "-Z", limit,
-                        str(source), "--out", str(temporary))
                 temporary.replace(source)
                 after += source.stat().st_size
-                changed += 1
+            changed += 1
+
         if modified:
             manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
                                 encoding="utf-8")
@@ -135,12 +165,14 @@ def main() -> None:
     args = parser.parse_args()
     if not args.ci_ephemeral:
         raise SystemExit("Se requiere --ci-ephemeral; no se modificará el repositorio fuente.")
+
     assets = (args.root / "ThreeOneOSFive" / "Assets.xcassets").resolve(strict=True)
     model_before, model_after = compress_model_assets(assets)
     image_before, image_after, image_count = optimize_images(assets)
     print(f"Modelo OBJ: {model_before:,} -> {model_after:,} bytes")
-    print(f"Imágenes procesadas: {image_count}; {image_before:,} -> {image_after:,} bytes")
-    print("Optimización terminada; no se eliminó ningún asset ni dataset.")
+    print(f"Imágenes de presentación optimizadas: {image_count}; "
+          f"{image_before:,} -> {image_after:,} bytes")
+    print("No se eliminó ningún asset. Los datasets y sus formatos originales se conservaron.")
 
 
 if __name__ == "__main__":
