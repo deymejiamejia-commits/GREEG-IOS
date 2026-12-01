@@ -8,7 +8,7 @@ def render_nexus_ui(app_id: str) -> HTMLResponse:
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050a13"><title>NEXUS HACKS</title>
+<meta name="theme-color" content="#050a13"><title>NEXUS EXTERNAL</title>
 <style>
 :root{color-scheme:dark;--blue:#168cff;--cyan:#48c9ff;--panel:#081321;--line:#174b79;--green:#00f58a}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#030811;color:#f4f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -87,7 +87,7 @@ const images=window.NEXUS_PATCH_IMAGES||{};
 const put=(container,key)=>{const url=images[key];if(!container||!url)return;const img=document.createElement("img");img.src=url;img.alt=key;img.loading="lazy";container.replaceChildren(img);};
 document.querySelectorAll("#skies .card").forEach(el=>put(el.querySelector(".card-art"),el.dataset.name));
 document.querySelectorAll("#textures .item").forEach(el=>{const key="TEXTURE_"+el.dataset.name.toUpperCase().replace(/ /g,"_").replace(/-/g,"_");put(el.querySelector(".thumb"),key);});
-document.querySelectorAll("#holograms .holo").forEach(el=>{const key=el.dataset.name==="BUBBLES"?"BUBBLES":el.dataset.name;put(el.querySelector(".holo-art"),key);});
+document.querySelectorAll("#holograms .holo").forEach(el=>{const key=el.dataset.name==="BUBBLES"?"BUBBLES":el.dataset.name;put(el.querySelector(".holo-art"),key);});const hero=document.querySelector(".hero-art");if(hero&&window.NEXUS_BACKGROUND_IMAGE)hero.style.backgroundImage=`linear-gradient(#06101a55,#06101a55),url("${window.NEXUS_BACKGROUND_IMAGE}")`;
 }
 window.addEventListener("nexus-patch-images-ready",hydratePatchImages);hydratePatchImages();
 function resendSelectionsAndSave(){const chosen=[[".target.on","toggle"],[".holo.selected","hologram"],["#skies .card.selected","sky"],["#textures .item.selected","texture"]];for(const [selector,action] of chosen){const item=document.querySelector(selector);if(item?.dataset.name)send(action,item.dataset.name);}send("save","SELECTION");}
