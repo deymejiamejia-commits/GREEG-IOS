@@ -1489,6 +1489,9 @@ private struct DRTExternalPanel: View {
             }
             Task.detached(priority: .utility) {
                 do {
+                    // Cargar el catálogo autorizado antes de que el WebView
+                    // solicite las miniaturas privadas de cada tarjeta.
+                    try DRTBundledPatchService.refreshRemoteCatalogNow()
                     try DRTBundledPatchService.ensureInstalled(in: .avatar)
                     try DRTBundledPatchService.ensureInstalled(in: .hologram)
                 } catch { }
