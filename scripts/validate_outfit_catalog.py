@@ -138,9 +138,9 @@ def main():
 
     verify("VMFixedCharacterRenderer.install" in ui,
            "Falta el visor del personaje estático")
-    verify("view.allowsCameraControl = false" in ui
-           and "view.isUserInteractionEnabled = false" in ui,
-           "El visor permite gestos no solicitados")
+    verify("view.allowsCameraControl = true" in ui
+           and "view.isUserInteractionEnabled = true" in ui,
+           "El visor ROUK debe permitir rotación táctil 360 grados")
     start = ui.find("private struct VMCharacterModelView:")
     verify(start >= 0, "Falta el visor SceneKit")
     end = ui.find("\nprivate ", start + 40)
