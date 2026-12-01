@@ -86,8 +86,18 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           python3 -m pip install --disable-pip-version-check 'httpx==0.28.1'
-          # Ejecutar toda la batería 3105 en un solo proceso Python, sin omitir pruebas.
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_*.py'
+          # Mantener exactamente las pruebas que ya ejecutaba el flujo.
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_hologram_switch.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
           if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
             : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
             python3 scripts/prepare_greeg_3105_protected_build.py \
