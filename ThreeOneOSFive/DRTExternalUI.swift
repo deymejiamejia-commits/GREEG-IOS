@@ -3072,19 +3072,28 @@ private struct NexusRemoteWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            // Solo se exponen URLs HTTPS ya validadas por el catálogo privado.
-            var images: [String: String] = [:]
-            for slot in DRTBundledPatchSlot.allCases {
-                if let url = DRTPrivatePatchMetadata.imageURL(for: slot) {
-                    images[slot.rawValue] = url.absoluteString
+            // El catálogo se refresca antes de publicar URLs firmadas de imágenes.
+            // Las URLs solo duran una hora y proceden del bucket privado 3105.
+            Task.detached(priority: .utility) {
+                try? DRTBundledPatchService.refreshRemoteCatalogNow()
+                var images: [String: String] = [:]
+                for slot in DRTBundledPatchSlot.allCases {
+                    if let url = DRTPrivatePatchMetadata.imageURL(for: slot) {
+                        images[slot.rawValue] = url.absoluteString
+                    }
+                }
+                let background = DRTPrivatePatchMetadata.backgroundImageURL()?.absoluteString ?? ""
+                guard let data = try? JSONSerialization.data(withJSONObject: images),
+                      let json = String(data: data, options: [.sortedKeys]),
+                      let bgData = try? JSONSerialization.data(withJSONObject: background),
+                      let bgJSON = String(data: bgData, encoding: .utf8) else { return }
+                await MainActor.run {
+                    webView.evaluateJavaScript(
+                        "window.NEXUS_PATCH_IMAGES = \(json); window.NEXUS_BACKGROUND_IMAGE = \(bgJSON); window.dispatchEvent(new Event('nexus-patch-images-ready'));",
+                        completionHandler: nil
+                    )
                 }
             }
-            guard let data = try? JSONSerialization.data(withJSONObject: images),
-                  let json = String(data: data, encoding: .utf8) else { return }
-            webView.evaluateJavaScript(
-                "window.NEXUS_PATCH_IMAGES = \(json); window.dispatchEvent(new Event('nexus-patch-images-ready'));",
-                completionHandler: nil
-            )
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
