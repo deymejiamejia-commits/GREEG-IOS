@@ -120,6 +120,7 @@ workflows:
           p.write_text(json.dumps(data, indent=2) + "\n")
           PY
           fi
+          python3 -m json.tool "$KEY_DIR/Contents.json" >/dev/null
 
       - name: "3 - Compilar IPA sin firma"
         script: |
