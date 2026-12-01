@@ -1471,17 +1471,17 @@ private struct DRTExternalPanel: View {
             case "hologram":
                 selectShortcutHologram(name)
             case "save":
-                saveShortcutSelection()
+                saveShortcutSelection(name)
             case "texture":
                 let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 let slot: DRTBundledPatchSlot?
                 switch normalized {
                 case "GOKU", "GOKU.3105": slot = .textureGoku
                 case "GORDO", "GORDO.3105": slot = .textureGordo
-                case "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
-                case "MADURO NIKE", "MADURO NIKE.3105": slot = .textureMaduroNike
-                case "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
-                case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105": slot = .texturePresidenteElSalvador
+                case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
+                case "MADURO NIKE", "MADURO_NIKE", "MADURO NIKE.3105": slot = .textureMaduroNike
+                case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
+                case "PRESIDENTE", "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105": slot = .texturePresidenteElSalvador
                 case "ZELIKA GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
                 case "ZELIKA NORMAL", "ZELIKA NORMAL.3105": slot = .textureZelikaNormal
                 default: slot = nil
@@ -2359,6 +2359,20 @@ private struct DRTExternalPanel: View {
     }
 
     private func saveShortcutSelection() {
+        saveShortcutSelection(nil)
+    }
+
+    // La UI remota envía primero eventos compatibles con IPA antiguas y,
+    // además, una selección JSON compacta para que el guardado no dependa
+    // del orden/timing de varios mensajes WKWebView.
+    private func saveShortcutSelection(_ payload: String?) {
+        if let payload, let data = payload.data(using: .utf8),
+           let selection = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] {
+            if let aim = selection["a"], !aim.isEmpty { selectShortcutAim(aim) }
+            if let hologram = selection["h"], !hologram.isEmpty { selectShortcutHologram(hologram) }
+            if let sky = selection["s"], !sky.isEmpty { remoteAction("sky", sky) }
+            if let texture = selection["t"], !texture.isEmpty { remoteAction("texture", texture) }
+        }
         guard !patchBusy else { return }
         guard let hologram = shortcutHologramSelection,
               let aim = shortcutAimSelection,
@@ -3336,7 +3350,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
                   ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
-                  name.count <= 80 else { return }
+                  name.count <= 512 else { return }
             onAction(action, name)
         }
 
@@ -3527,7 +3541,7 @@ private struct NexusLocalInterface: UIViewRepresentable {
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
                   ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
-                  name.count <= 80 else { return }
+                  name.count <= 512 else { return }
             onAction(action, name)
         }
 
