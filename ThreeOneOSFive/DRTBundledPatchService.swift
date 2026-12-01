@@ -1434,17 +1434,6 @@ struct DRTSelectionWorkflow: View {
         guard let aim else { return nil }
         return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
     }
-        switch aim {
-        case .neck:
-            return DRTPrivatePatchMetadata.isEnabled(.neckAntenna) ? .neckAntenna : nil
-        case .chest:
-            return DRTPrivatePatchMetadata.isEnabled(.chestAntenna) ? .chestAntenna : nil
-        case .drag:
-            return DRTPrivatePatchMetadata.isEnabled(.dragAntenna) ? .dragAntenna : nil
-        default:
-            return nil
-        }
-    }
 
     private var ready: Bool {
         return hologram != nil && chosenAim != nil
@@ -1467,8 +1456,6 @@ struct DRTSelectionWorkflow: View {
                     icon: "scope", slots: aims, selected: aim) { slot in
                 aim = slot
                 success = false
-            }
-                }
             }
 
           Button(action: saveSelection) {
