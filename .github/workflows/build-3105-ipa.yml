@@ -54,7 +54,7 @@ jobs:
           python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
           find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' ! -name 'GreggLionKeyLogin.imageset' -exec rm -rf {} +
-          find "$ASSETS" -maxdepth 1 -type d \( -name 'XTerminioCharacter*.dataset' -o -name 'CieloMod*.dataset' \) -exec rm -rf {} +
+          find "$ASSETS" -maxdepth 1 -type d -name 'CieloMod*.dataset' -exec rm -rf {} +
 
       - name: Apply iOS compatibility patch
         run: |
