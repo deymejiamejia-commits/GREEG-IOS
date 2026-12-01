@@ -3074,7 +3074,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             // El catálogo se refresca antes de publicar URLs firmadas de imágenes.
             // Las URLs solo duran una hora y proceden del bucket privado 3105.
-            Task.detached(priority: .utility) {
+            DispatchQueue.global(qos: .utility).async { [weak webView] in
                 try? DRTBundledPatchService.refreshRemoteCatalogNow()
                 var images: [String: String] = [:]
                 for slot in DRTBundledPatchSlot.allCases {
@@ -3083,13 +3083,14 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                     }
                 }
                 let background = DRTPrivatePatchMetadata.backgroundImageURL()?.absoluteString ?? ""
-                guard let data = try? JSONSerialization.data(withJSONObject: images),
-                      let json = String(data: data, options: [.sortedKeys]),
+                guard let imageData = try? JSONSerialization.data(withJSONObject: images, options: [.sortedKeys]),
+                      let imageJSON = String(data: imageData, encoding: .utf8),
                       let bgData = try? JSONSerialization.data(withJSONObject: background),
                       let bgJSON = String(data: bgData, encoding: .utf8) else { return }
-                await MainActor.run {
+                DispatchQueue.main.async {
+                    guard let webView else { return }
                     webView.evaluateJavaScript(
-                        "window.NEXUS_PATCH_IMAGES = \(json); window.NEXUS_BACKGROUND_IMAGE = \(bgJSON); window.dispatchEvent(new Event('nexus-patch-images-ready'));",
+                        "window.NEXUS_PATCH_IMAGES = \(imageJSON); window.NEXUS_BACKGROUND_IMAGE = \(bgJSON); window.dispatchEvent(new Event('nexus-patch-images-ready'));",
                         completionHandler: nil
                     )
                 }
