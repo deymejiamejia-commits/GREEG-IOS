@@ -26,22 +26,26 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn('let selection = DRTSavedPatchProfile.load()', activate)
         self.assertIn('let hologram = selection.hologramSlot', activate)
         self.assertIn('let aim = selection.aimSlot', activate)
-        self.assertIn('DRTCombinedPatchCoordinator.apply([hologram, aim])', activate)
+        self.assertIn('let sky = selection.skySlot', activate)
+        self.assertIn('let texture = selection.textureSlot', activate)
+        self.assertIn('DRTCombinedPatchCoordinator.apply([hologram, aim, sky, texture])', activate)
 
-    def test_apagar_restores_actual_active_hologram_and_aim(self):
+    def test_apagar_restores_actual_active_four_group_combination(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         deactivate = actor.split("func deactivate() throws -> Int {", 1)[1]
-        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar]", deactivate)
+        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures]", deactivate)
         self.assertIn("let active = DRTBundledPatchService.activeSlot(in: group)", deactivate)
         self.assertIn("DRTBundledPatchService.toggle(active)", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
-        self.assertNotIn("DRTBundledPatchGroup.sky", deactivate)
+        self.assertIn("recoverInterruptedTransactions(in: [.hologram, .avatar, .sky, .textures])", deactivate)
 
     def test_ui_save_uses_newly_selected_values(self):
         ui = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
         save = ui.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
         self.assertIn("let aim = chosenAim", save)
-        self.assertIn("DRTSavedPatchProfile.save(hologram: hologram, aim: aim)", save)
+        self.assertIn("let sky = chosenSky", save)
+        self.assertIn("let texture = chosenTexture", save)
+        self.assertIn("DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture)", save)
 
 if __name__ == "__main__":
     unittest.main()
