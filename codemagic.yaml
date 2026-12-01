@@ -137,10 +137,12 @@ workflows:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$CM_BUILD_DIR/_DerivedData" \
+            -disableAutomaticPackageResolution \
+            -jobs "$(sysctl -n hw.ncpu)" \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
             SWIFT_OPTIMIZATION_LEVEL=-Osize \
-            SWIFT_COMPILATION_MODE=wholemodule \
+            SWIFT_COMPILATION_MODE=incremental \
             DEAD_CODE_STRIPPING=YES \
             STRIP_INSTALLED_PRODUCT=YES \
             STRIP_STYLE=non-global \
