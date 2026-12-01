@@ -96,7 +96,7 @@ enum DRTPrivatePatchMetadata {
             // Debe coincidir con CATALOG_REQUIRED_SLOTS y
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
-            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje"]
+            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje", "bubbles"]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
@@ -1281,7 +1281,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
         case .incomplete:
             return "Elige un holograma y un AIM."
         case .unsupportedAntenna:
-            return "Esta opción no tiene un paquete CON ANTENA. Selecciona Neck, Body o Drag, o cambia a SIN ANTENA."
+            return "Esta opción no tiene un paquete alternativo disponible."
         case .unexpectedState:
             return "No se pudo confirmar la activación de una de las opciones."
         case .restorationFailed(let message):
@@ -1416,7 +1416,6 @@ private enum DRTCombinedPatchCoordinator {
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
-  @State private var withAntenna = false
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
@@ -1431,21 +1430,10 @@ struct DRTSelectionWorkflow: View {
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
 
-    private var antennaAllowed: Bool {
-        guard let aim else { return false }
-        switch aim {
-        case .neck: return DRTPrivatePatchMetadata.isEnabled(.neckAntenna)
-        case .chest: return DRTPrivatePatchMetadata.isEnabled(.chestAntenna)
-        case .drag: return DRTPrivatePatchMetadata.isEnabled(.dragAntenna)
-        default: return false
-        }
-    }
-
     private var chosenAim: DRTBundledPatchSlot? {
         guard let aim else { return nil }
-        guard withAntenna else {
-            return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
-        }
+        return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
+    }
         switch aim {
         case .neck:
             return DRTPrivatePatchMetadata.isEnabled(.neckAntenna) ? .neckAntenna : nil
@@ -1478,27 +1466,8 @@ struct DRTSelectionWorkflow: View {
             section("AIM", subtitle: "ELIGE UNA OPCIÓN",
                     icon: "scope", slots: aims, selected: aim) { slot in
                 aim = slot
-                // Switching between antenna-capable and regular slots
-                // must not preserve an invalid antenna choice.
-                if slot != .neck && slot != .chest && slot != .drag {
-                    withAntenna = false
-                }
                 success = false
             }
-
-            if antennaAllowed {
-                VStack(alignment: .leading, spacing: 9) {
-                    Label("MODO DE ANTENA", systemImage: "antenna.radiowaves.left.and.right")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(DRTPatchUX.goldGradient)
-                    HStack(spacing: 10) {
-                        antennaCard("SIN ANTENA", enabled: !withAntenna) {
-                            withAntenna = false
-                        }
-                        antennaCard("CON ANTENA", enabled: withAntenna) {
-                            withAntenna = true
-                        }
-                    }
                 }
             }
 
@@ -1562,14 +1531,10 @@ struct DRTSelectionWorkflow: View {
             else { return }
             hologram = h
             switch a {
-            case .neckAntenna:
-                aim = .neck; withAntenna = true
-            case .chestAntenna:
-                aim = .chest; withAntenna = true
-            case .dragAntenna:
-                aim = .drag; withAntenna = true
-            default:
-                aim = a; withAntenna = false
+            case .neckAntenna: aim = .neck
+            case .chestAntenna: aim = .chest
+            case .dragAntenna: aim = .drag
+            default: aim = a
             }
             success = true
         }
@@ -1707,30 +1672,6 @@ struct DRTSelectionWorkflow: View {
         }
         .shadow(color: DRTPatchUX.gold.opacity(selected ? 0.46 : 0.23),
                 radius: selected ? 13 : 7)
-    }
-
-    private func antennaCard(_ label: String, enabled: Bool,
-                             onTap: @escaping () -> Void) -> some View {
-        Button(action: onTap) {
-            HStack(spacing: 8) {
-                Image(systemName: enabled ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(enabled ? DRTPatchUX.goldLight : DRTPatchUX.gold)
-                Text(label)
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
-                    .foregroundStyle(DRTPatchUX.goldGradient)
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 47)
-            .background(DRTPatchUX.card.opacity(0.96),
-                        in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12)
-                .stroke(DRTPatchUX.goldGradient, lineWidth: enabled ? 2.0 : 1.1))
-            .shadow(color: DRTPatchUX.gold.opacity(enabled ? 0.35 : 0.14),
-                    radius: enabled ? 8 : 4)
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
     }
 
     private func symbol(for slot: DRTBundledPatchSlot) -> String {
