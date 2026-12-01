@@ -19,6 +19,13 @@ class ShortcutActionTests(unittest.TestCase):
                      "textureZelikaNormal"):
             self.assertIn("slot = ." + slot, UI)
 
+    def test_save_for_shortcuts_is_available_on_holograms_skies_and_textures(self):
+        sections = UI.split('Text(page == .holograms', 1)[1].split('HStack(spacing: 10)', 1)[0]
+        self.assertIn('Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)', sections)
+        self.assertLess(sections.index('GUARDAR PARA ATAJOS'), sections.index('if page == .holograms'))
+        self.assertIn('} else if page == .skies {', sections)
+        self.assertIn('} else {', sections)
+
     def test_texture_is_saved_as_a_pending_choice_not_applied_on_selection(self):
         callback = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
         self.assertIn("shortcutTextureSelection = slot", callback)
