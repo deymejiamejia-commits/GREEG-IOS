@@ -81,6 +81,12 @@ workflows:
             exit 1
           fi
 
+      - name: "2.75 - Optimizar recursos sin eliminar pantallas ni catálogos"
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          python3 scripts/optimize_3105_release_assets.py --root . --ci-ephemeral
+
       - name: "2.8 - Minimizar metadatos visibles de la IPA"
         script: |
           set -euo pipefail
@@ -237,8 +243,9 @@ workflows:
           IPA_BYTES=$(stat -f%z "$OUTPUT_DIR/$IPA_NAME.ipa")
           echo "IPA comprimida: $IPA_BYTES bytes; objetivo 15 MiB = 15728640 bytes"
           if [ "$IPA_BYTES" -gt 15728640 ]; then
-            echo "AVISO: La IPA sigue excediendo 15 MiB; mayores archivos empaquetados:"
+            echo "ERROR: La IPA supera el límite solicitado de 15 MiB; archivos más grandes:"
             find "$APP_PATH" -type f -exec du -k {} + | sort -nr | head -n 25 || true
+            exit 1
           fi
 
     artifacts:
