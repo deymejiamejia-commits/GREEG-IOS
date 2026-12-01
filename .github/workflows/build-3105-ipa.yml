@@ -72,11 +72,12 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
-          python3 -m pip install 'httpx==0.28.1'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
-          python3 scripts/prepare_greeg_3105_protected_build.py --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
-          python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
+          python3 -m venv "$RUNNER_TEMP/3105-venv"
+          "$RUNNER_TEMP/3105-venv/bin/python" -m pip install 'httpx==0.28.1'
+          "$RUNNER_TEMP/3105-venv/bin/python" -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
+          "$RUNNER_TEMP/3105-venv/bin/python" -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
+          "$RUNNER_TEMP/3105-venv/bin/python" scripts/prepare_greeg_3105_protected_build.py --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
+          "$RUNNER_TEMP/3105-venv/bin/python" scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
 
       - name: Build iOS Release
         run: |
