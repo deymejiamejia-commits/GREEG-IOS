@@ -96,7 +96,7 @@ enum DRTPrivatePatchMetadata {
             // Debe coincidir con CATALOG_REQUIRED_SLOTS y
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
-            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "bubbles", "nexus_logo", "holo_personaje"]
+            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje"]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
@@ -1423,7 +1423,7 @@ struct DRTSelectionWorkflow: View {
     @State private var catalogRevision = 0
 
     private var holograms: [DRTBundledPatchSlot] {
-        [.bubbles, .nexusLogo, .holoPersonaje]
+        [.nexusLogo, .holoPersonaje]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
