@@ -1353,7 +1353,6 @@ private struct DRTExternalPanel: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeTargets: Set<Target> = []
-    @State private var antennaMenuTarget: Target?
     @State private var patchBusy = false
     @State private var patchDiagnostic: String?
     @State private var showingHologramWeapons = false
@@ -1465,30 +1464,6 @@ private struct DRTExternalPanel: View {
             }
         }
         .preferredColorScheme(.dark)
-        .confirmationDialog(
-            "SELECCIONAR MODO",
-            isPresented: Binding(
-                get: { antennaMenuTarget != nil },
-                set: { if !$0 { antennaMenuTarget = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("SIN ANTENA") {
-                if let target = antennaMenuTarget {
-                    antennaMenuTarget = nil
-                    togglePatch(target, useAntenna: false)
-                }
-            }
-            Button("CON ANTENA") {
-                if let target = antennaMenuTarget {
-                    antennaMenuTarget = nil
-                    togglePatch(target, useAntenna: true)
-                }
-            }
-            Button("CANCELAR", role: .cancel) { antennaMenuTarget = nil }
-        } message: {
-            Text("Selecciona la versión de \(antennaMenuTarget?.rawValue ?? "la opción"). Solo se activa una por grupo.")
-        }
         .onAppear {
             setRemoteBackdrop(selectedBackdrop == DRTAvatarBackdrop.starfield.rawValue ? "ESTRELLAS" : "ORIGINAL")
             refreshPatchSelections()
@@ -2378,7 +2353,7 @@ private struct DRTExternalPanel: View {
 
     private func pressTarget(_ target: Target) {
         guard !patchBusy else { return }
-        antennaMenuTarget = target
+        togglePatch(target, useAntenna: false)
     }
 
     private func slotForTarget(_ target: Target, useAntenna: Bool) -> DRTBundledPatchSlot {
