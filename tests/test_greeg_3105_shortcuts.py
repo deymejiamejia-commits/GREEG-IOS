@@ -8,7 +8,7 @@ UI = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift"
 class ShortcutActionTests(unittest.TestCase):
     def test_nexus_local_bridge_delivers_save_and_texture_actions(self):
         self.assertIn('"texture", "stats", "sky", "textures", "save"', UI)
-        self.assertIn('case "save":\n                saveShortcutSelection()', UI)
+        self.assertIn('case "save":\n                saveShortcutSelection(name)', UI)
         self.assertIn('case "texture":', UI)
         self.assertIn("shortcutTextureSelection = slot", UI)
         self.assertIn("shortcutSkySelection = .skyMia", UI)
@@ -24,14 +24,20 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("shortcutTextureSelection = slot", callback)
         self.assertNotIn("toggleLucioSlot", callback)
 
-    def test_shortcut_save_persists_and_verifies_all_four_choices(self):
-        save = UI.split("private func saveShortcutSelection()", 1)[1].split(
+    def test_shortcut_save_persists_all_four_choices_from_one_atomic_payload(self):
+        save = UI.split("private func saveShortcutSelection(_ payload: String)", 1)[1].split(
+            "private func persistShortcutSelection", 1)[0]
+        persist = UI.split("private func persistShortcutSelection", 1)[1].split(
             "private func refreshPatchSelections()", 1)[0]
-        self.assertIn("shortcutHologramSelection", save)
-        self.assertIn("shortcutAimSelection", save)
-        self.assertIn("shortcutSkySelection", save)
-        self.assertIn("shortcutTextureSelection", save)
-        self.assertIn("DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture)", save)
+        for field in ("hologram", "aim", "sky", "texture"):
+            self.assertIn(field, save)
+        for state in ("shortcutHologramSelection", "shortcutAimSelection",
+                      "shortcutSkySelection", "shortcutTextureSelection"):
+            self.assertIn(state, save)
+        self.assertIn("DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture)", persist)
+        html = (Path(__file__).resolve().parents[1] /
+                "services/greeg_3105_private/nexus_ui.py").read_text(encoding="utf-8")
+        self.assertIn('send("save",JSON.stringify(selection))', html)
 
     def test_probe_remains_available_and_non_mutating(self):
         self.assertIn('static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"', SOURCE)
