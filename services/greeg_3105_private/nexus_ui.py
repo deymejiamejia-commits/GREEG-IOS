@@ -69,6 +69,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <div class="item" data-action="texture" data-name="Maduro Nike"><div class="thumb">IMG</div>Maduro Nike</div>
 <div class="item" data-action="texture" data-name="Presidente del Salvador"><div class="thumb">IMG</div>Presidente del Salvador</div>
 <div class="item" data-action="texture" data-name="Zelika Normal"><div class="thumb">IMG</div>Zelika Normal</div>
+<div class="item" data-action="texture" data-name="Zelika Gordo"><div class="thumb">IMG</div>Zelika Gordo</div>
 </div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div><div class="card"><div class="card-label">ESTADO DE LA APLICACIÓN</div></div></section>
 </main>
