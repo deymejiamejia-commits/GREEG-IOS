@@ -2082,7 +2082,7 @@ private struct DRTExternalPanel: View {
     private func selectShortcutHologram(_ name: String) {
         let slot: DRTBundledPatchSlot?
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
-        case "HOLOGRAMA NEXUS LOGO", "NEXUS_LOGO": slot = .nexusLogo
+        case "HOLOGRAMA NEXUS LOGO", "HOLOGRAMA LOGO NEXUS", "NEXUS_LOGO": slot = .nexusLogo
         case "HOLOGRAMA PERSONAJE", "HOLO_PERSONAJE": slot = .holoPersonaje
         case "HOLOGRAMA BURBUJAS", "BUBBLES": slot = .bubbles
         default: slot = nil
