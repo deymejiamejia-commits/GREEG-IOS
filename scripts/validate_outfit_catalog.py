@@ -78,7 +78,7 @@ def main():
         'NSDataAsset(name: "XTerminioCharacterMaterial")',
         'SCNSceneSource(url: objectURL, options: nil)',
         'material.lightingModel = .constant',
-        'model.getBoundingBoxMin(&minimum, max: &maximum)',
+        'model.boundingBox',
     ):
         verify(required in swift, "Falta render ROUK GLB/texturizado: " + required)
     verify("GreggCharacterMesh" not in swift
