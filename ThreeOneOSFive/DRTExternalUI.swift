@@ -3225,7 +3225,7 @@ private struct NexusLocalInterface: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "stats", "sky", "textures"].contains(action),
+                  ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
                   name.count <= 80 else { return }
             onAction(action, name)
         }
