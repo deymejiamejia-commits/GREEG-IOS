@@ -1438,8 +1438,10 @@ private struct DRTExternalPanel: View {
                 default: slot = nil
                 }
                 if let slot {
+                    // La textura queda seleccionada para el perfil de Atajos.
+                    // No se aplica hasta ejecutar ACTIVAR desde el atajo.
                     shortcutTextureSelection = slot
-                    toggleLucioSlot(slot, title: name)
+                    patchDiagnostic = nil
                 }
             case "stats":
                 showingLogs = true
