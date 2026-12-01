@@ -1258,7 +1258,7 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> DRTLoopingBackdropUIView {
         let view = DRTLoopingBackdropUIView()
-        view.isUserInteractionEnabled = false
+        view.isUserInteractionEnabled = true
         view.configure(videoName: videoName, isPlaying: isPlaying)
         return view
     }
@@ -1286,7 +1286,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let view = SCNView(frame: .zero)
         view.backgroundColor = .clear
         view.isOpaque = false
-        view.allowsCameraControl = false
+        view.allowsCameraControl = true
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
@@ -1475,7 +1475,6 @@ private struct DRTExternalPanel: View {
                         .padding(.top, 138 * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
-                    .allowsHitTesting(false)
             }
         }
         .preferredColorScheme(.dark)
