@@ -3,8 +3,24 @@ from pathlib import Path
 import unittest
 
 SOURCE = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encoding="utf-8")
+UI = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
 
 class ShortcutActionTests(unittest.TestCase):
+    def test_nexus_local_bridge_delivers_save_and_texture_actions(self):
+        self.assertIn('"texture", "stats", "sky", "textures", "save"', UI)
+        self.assertIn('case "save":\n                saveShortcutSelection()', UI)
+        self.assertIn('case "texture":', UI)
+        self.assertIn("shortcutTextureSelection = slot", UI)
+
+    def test_shortcut_save_persists_and_verifies_all_four_choices(self):
+        save = UI.split("private func saveShortcutSelection()", 1)[1].split(
+            "private func refreshPatchSelections()", 1)[0]
+        self.assertIn("shortcutHologramSelection", save)
+        self.assertIn("shortcutAimSelection", save)
+        self.assertIn("shortcutSkySelection", save)
+        self.assertIn("shortcutTextureSelection", save)
+        self.assertIn("DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture)", save)
+
     def test_probe_remains_available_and_non_mutating(self):
         self.assertIn('static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"', SOURCE)
         self.assertIn("Prueba completada. No se modificó ningún archivo.", SOURCE)
