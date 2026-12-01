@@ -9,7 +9,7 @@ workflows:
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
-        IPA_NAME: "X-TERMINIO-3105"
+        IPA_NAME: "Nexus-Hub-3105"
         GREEG_3105_PROTECTED_PATCHES: "1"
         GREEG_3105_PATCH_API_URL: "https://nexus-seguridad-3105.onrender.com"
     scripts:
@@ -144,14 +144,14 @@ workflows:
           APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
           test -d "$APP_PATH"
           test -f "$APP_PATH/Info.plist"
-          # 3105.app permanece como nombre técnico; el usuario verá X TERMINIO.
+          # 3105.app permanece como nombre técnico; el usuario verá Nexus Hub.
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
           BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
-          test "$DISPLAY_NAME" = "X TERMINIO" || { echo "Nombre visible incorrecto: $DISPLAY_NAME"; exit 1; }
+          test "$DISPLAY_NAME" = "Nexus Hub" || { echo "Nombre visible incorrecto: $DISPLAY_NAME (se esperaba Nexus Hub)"; exit 1; }
           # CFBundleName puede ser el nombre técnico 3105 aunque el usuario
           # vea X TERMINIO (CFBundleDisplayName). No cambiar el ejecutable.
           case "$BUNDLE_NAME" in
-            3105|"X TERMINIO") echo "Nombre interno válido: $BUNDLE_NAME" ;;
+            3105|"Nexus Hub") echo "Nombre interno válido: $BUNDLE_NAME" ;;
             *) echo "Nombre interno inesperado: $BUNDLE_NAME"; exit 1 ;;
           esac
 
