@@ -1,6 +1,7 @@
 import Foundation
 import SceneKit
 import UIKit
+import Compression
 
 // Modelo 3D original enviado por el usuario: FREE FIRE ROUK FF.
 // Las piezas OBJ y sus texturas se empaquetan como NSDataAsset para evitar
@@ -88,6 +89,36 @@ enum VMFixedCharacterRenderer {
         }
     }
 
+    // Codemagic stores the text OBJ chunks as zlib data to keep the IPA small.
+    // Raw chunks remain supported for Debug builds and older local checkouts.
+    private static func decodeModelPart(_ data: Data) -> Data? {
+        let magic = Data("NOBJZ1".utf8)
+        guard data.starts(with: magic) else { return data }
+        guard data.count > 10 else { return nil }
+        let expected = data[6..<10].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        guard expected > 0, expected <= 24 * 1024 * 1024 else { return nil }
+
+        var decoded = Data(count: Int(expected))
+        let actual = decoded.withUnsafeMutableBytes { destinationRaw in
+            data.withUnsafeBytes { sourceRaw in
+                guard let destination = destinationRaw.bindMemory(to: UInt8.self).baseAddress,
+                      let source = sourceRaw.bindMemory(to: UInt8.self).baseAddress else {
+                    return 0
+                }
+                return compression_decode_buffer(
+                    destination,
+                    Int(expected),
+                    source.advanced(by: 10),
+                    data.count - 10,
+                    nil,
+                    COMPRESSION_ZLIB
+                )
+            }
+        }
+        guard actual == Int(expected) else { return nil }
+        return decoded
+    }
+
     private static func prepareModelFiles(in directory: URL) -> Bool {
         let objectURL = directory.appendingPathComponent("rouk-character.obj")
         let materialURL = directory.appendingPathComponent("model.mtl")
@@ -102,11 +133,12 @@ enum VMFixedCharacterRenderer {
 
         var objectData = Data()
         for index in 1...partCount {
-            guard let part = NSDataAsset(name: "XTerminioCharacterModelPart\(index)") else {
-                NSLog("Nexus Hub: falta la pieza OBJ ROUK %d", index)
+            guard let part = NSDataAsset(name: "XTerminioCharacterModelPart\(index)"),
+                  let decoded = decodeModelPart(part.data) else {
+                NSLog("Nexus Hub: falta o no se pudo descomprimir la pieza OBJ ROUK %d", index)
                 return false
             }
-            objectData.append(part.data)
+            objectData.append(decoded)
         }
         guard let material = NSDataAsset(name: "XTerminioCharacterMaterial") else {
             NSLog("Nexus Hub: falta el material MTL ROUK")
