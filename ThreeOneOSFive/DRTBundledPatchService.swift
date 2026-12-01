@@ -1011,8 +1011,7 @@ struct DRTSavedPatchProfile: Codable {
         .nexusLogo, .holoPersonaje, .bubbles
     ]
     private static let validAims: Set<DRTBundledPatchSlot> = [
-        .head, .neck, .neckAntenna, .chest, .chestAntenna,
-        .drag, .dragAntenna, .magic
+        .head, .neck, .chest, .drag
     ]
 
     private var valid: Bool {
