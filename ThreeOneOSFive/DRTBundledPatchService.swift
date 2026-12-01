@@ -1416,9 +1416,7 @@ private enum DRTCombinedPatchCoordinator {
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
-    @AppStorage("greeg.3105.selection.fps144") private var saved144FPS = false
-    @State private var prefers144FPS = false
-    @State private var withAntenna = false
+  @State private var withAntenna = false
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
@@ -1429,7 +1427,7 @@ struct DRTSelectionWorkflow: View {
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
-        [.head, .neck, .chest, .drag, .magic, .aimCustom]
+        [.head, .neck, .chest, .drag]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
 
@@ -1461,17 +1459,12 @@ struct DRTSelectionWorkflow: View {
     }
 
     private var ready: Bool {
-        if hologram == nil && aim == nil {
-            return prefers144FPS != saved144FPS
-        }
         return hologram != nil && chosenAim != nil
     }
 
     private var savedSummary: String? {
-        if let saved = DRTSavedPatchProfile.load() {
-            return "\(saved.hologramID) + \(saved.aimID)" + (saved144FPS ? " · 144 FPS" : "")
-        }
-        return saved144FPS ? "144 FPS" : nil
+        guard let saved = DRTSavedPatchProfile.load() else { return nil }
+        return "\(saved.hologramID) + \(saved.aimID)"
     }
 
     var body: some View {
@@ -1509,15 +1502,7 @@ struct DRTSelectionWorkflow: View {
                 }
             }
 
-            section("144 FPS", subtitle: "SOLO SE GUARDA EN ESTA APP", icon: "speedometer") {
-                optionButton("144 FPS", icon: "speedometer", selected: prefers144FPS,
-                             unselectedText: "SIN SELECCIONAR", identifier: "drt.option.fps144") {
-                    prefers144FPS.toggle()
-                    success = false
-                }
-            }
-
-            Button(action: saveSelection) {
+          Button(action: saveSelection) {
                 HStack(spacing: 12) {
                     Image(systemName: success ? "checkmark.shield.fill" : "square.and.arrow.down.fill")
                         .font(.title3)
@@ -1572,8 +1557,6 @@ struct DRTSelectionWorkflow: View {
             Text(feedback ?? "")
         }
         .onAppear {
-            prefers144FPS = saved144FPS
-            success = saved144FPS
             guard let saved = DRTSavedPatchProfile.load(),
                   let h = saved.hologramSlot, let a = saved.aimSlot
             else { return }
@@ -1780,8 +1763,7 @@ struct DRTSelectionWorkflow: View {
         case .neck: return "NECK"
         case .chest: return "BODY"
         case .drag: return "DRAG"
-        case .magic: return "BALAS MÁGICAS"
-        default: return slot.rawValue
+      default: return slot.rawValue
         }
     }
 
@@ -1792,12 +1774,8 @@ struct DRTSelectionWorkflow: View {
                 feedback = "No se pudo guardar la combinación en este iPhone."
                 return
             }
-            feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue)" +
-                (prefers144FPS ? " · 144 FPS." : ".")
-        } else {
-            feedback = "Preferencia de 144 FPS guardada en este iPhone."
+            feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue)."
         }
-        saved144FPS = prefers144FPS
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
