@@ -10,6 +10,9 @@ import hashlib
 import json
 import os
 import re
+import threading
+import time
+import logging
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -48,6 +51,40 @@ CATALOG_REQUIRED_SLOTS = frozenset({
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+
+# The private catalog is identical for all licensed 3105 clients. Warm it at
+# process startup and keep a short server-side cache so cold Supabase Storage
+# reads do not make mobile clients abandon the request (HTTP 499).
+_catalog_cache_lock = threading.Lock()
+_catalog_cache: tuple[float, bytes] | None = None
+_catalog_cache_ttl = 300.0
+_catalog_logger = logging.getLogger("private_delivery.catalog")
+
+
+def _load_private_catalog() -> bytes:
+    global _catalog_cache
+    now = time.monotonic()
+    with _catalog_cache_lock:
+        if _catalog_cache is not None and now - _catalog_cache[0] < _catalog_cache_ttl:
+            return _catalog_cache[1]
+        raw = download_private("3105", "catalog_metadata_v2")
+        raw = _validate_private_metadata(raw)
+        _catalog_cache = (time.monotonic(), raw)
+        return raw
+
+
+@app.on_event("startup")
+async def warm_private_catalog() -> None:
+    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") == "bridge":
+        async def warm() -> None:
+            try:
+                await asyncio.to_thread(_load_private_catalog)
+                _catalog_logger.info("private_catalog_warmed", extra={"app": "3105"})
+            except Exception:
+                # Do not fail app startup or expose private metadata/secrets.
+                _catalog_logger.warning("private_catalog_warmup_unavailable",
+                                        extra={"app": "3105"})
+        asyncio.create_task(warm())
 
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.
@@ -315,10 +352,9 @@ async def get_protected_catalog(
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
-        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
+        raw = await asyncio.to_thread(_load_private_catalog)
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Private metadata unavailable.")
-    raw = _validate_private_metadata(raw)
     return Response(raw, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
         "Pragma": "no-cache",
