@@ -179,8 +179,7 @@ const optionGroups=[
 optionGroups.forEach(group=>group.forEach(btn=>{
   btn.setAttribute('aria-pressed','false');
   btn.addEventListener('click',()=>{
-    const was=btn.getAttribute('aria-pressed')==='true';
-    group.forEach(item=>item.setAttribute('aria-pressed',String(item===btn&&!was)));
+    group.forEach(item=>item.setAttribute('aria-pressed',String(item===btn)));
   });
 }));
 select('homePanel');
