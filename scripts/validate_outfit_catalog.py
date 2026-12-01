@@ -138,17 +138,31 @@ def main():
 
     verify("VMFixedCharacterRenderer.install" in ui,
            "Falta el visor del personaje estático")
-    verify("view.allowsCameraControl = true" in ui
-           and "view.isUserInteractionEnabled = true" in ui,
-           "El visor ROUK debe permitir rotación táctil 360 grados")
     start = ui.find("private struct VMCharacterModelView:")
     verify(start >= 0, "Falta el visor SceneKit")
     end = ui.find("\nprivate ", start + 40)
     viewer = ui[start:end if end >= 0 else len(ui)]
+    if target == "ThreeOneOSFive":
+        home_start = ui.find("private struct NexusNativeHome:")
+        home_end = ui.find("\nprivate struct DRTExternalPanel:", home_start)
+        verify(0 <= home_start < home_end, "Falta el Inicio nativo")
+        home = ui[home_start:home_end]
+        verify("DragGesture(" in home
+               and "value.translation.width" in home
+               and "VMCharacterModelView(rotation: rotation + dragOffset)" in home
+               and "truncatingRemainder(dividingBy: 2 * .pi)" in home
+               and "sin(rotation)" in viewer
+               and "cos(rotation)" in viewer
+               and "camera.look(at: SCNVector3Zero)" in viewer,
+               "El gesto de Inicio debe girar la cámara del visor ROUK 360 grados")
+    else:
+        verify("view.allowsCameraControl = true" in ui
+               and "view.isUserInteractionEnabled = true" in ui,
+               "El visor ROUK debe permitir rotación táctil 360 grados")
     verify("SCNAction.rotateBy" not in viewer
            and "SCNTorus" not in viewer
            and "vm-rotating-pedestal" not in viewer,
-           "Todavía hay rotación o plataforma")
+           "El visor aún contiene rotación automática o plataforma")
     verify("private enum VMWardrobeAPI" not in ui
            and "VMOutfitSceneRenderer" not in swift
            and "gameskinbo-ff-backend.onrender.com" not in ui,
@@ -193,7 +207,7 @@ def main():
             capture_output=True, text=True, timeout=90)
         verify(process.returncode == 0,
                "Swift parse falló:\n" + process.stderr[-5000:])
-    print(f"OK {target}: GLB ROUK original (18 piezas OBJ, 5 PNG), inmóvil, sin base, "
+    print(f"OK {target}: GLB ROUK original (18 piezas OBJ, 5 PNG), sin giro automático ni base, "
           "tres hologramas aprobados, controles conservados")
 
 
