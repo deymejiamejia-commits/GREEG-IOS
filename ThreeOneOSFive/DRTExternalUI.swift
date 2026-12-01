@@ -2113,7 +2113,7 @@ private struct DRTExternalPanel: View {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
                                   userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la combinación para Atajos."])
                 }
-                return "Guardado para Atajos: \\(hologram.rawValue) + \\(aim.rawValue)."
+                return "Guardado para Atajos: \(hologram.rawValue) + \(aim.rawValue)."
             }
             await MainActor.run {
                 patchBusy = false
