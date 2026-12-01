@@ -1116,6 +1116,10 @@ struct DRTSavedPatchProfile: Codable {
                   reloaded.aimID == item.aimID,
                   reloaded.hologramGeneration == item.hologramGeneration,
                   reloaded.aimGeneration == item.aimGeneration,
+                  reloaded.skyID == item.skyID,
+                  reloaded.textureID == item.textureID,
+                  reloaded.skyGeneration == item.skyGeneration,
+                  reloaded.textureGeneration == item.textureGeneration,
                   reloaded.savedAt == item.savedAt else { return false }
             UserDefaults.standard.set(data, forKey: storageKey)
             return true
@@ -1190,7 +1194,7 @@ private actor DRTSavedPatchShortcutCoordinator {
 struct DRTActivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
     static var description = IntentDescription(
-        "Ejecuta el holograma y el AIM guardados, cuando la app tenga acceso.")
+        "Ejecuta el AIM, holograma, cielo MOD y textura guardados, con autorización vigente.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
@@ -1561,7 +1565,7 @@ struct DRTSelectionWorkflow: View {
                 success = false
             }
 
-            Text("ACTIVA O APAGA AIM Y HOLOGRAMAS DESDE ATAJOS DE iOS")
+            Text("ACTIVA O APAGA AIM, HOLOGRAMAS, CIELOS MOD Y TEXTURAS DESDE ATAJOS")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .tracking(0.5)
                 .foregroundStyle(Color.white.opacity(0.70))
