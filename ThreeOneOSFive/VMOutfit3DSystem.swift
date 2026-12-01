@@ -56,9 +56,9 @@ enum VMFixedCharacterRenderer {
             }
         }
 
-        var minimum = SCNVector3Zero
-        var maximum = SCNVector3Zero
-        guard model.getBoundingBoxMin(&minimum, max: &maximum) else { return nil }
+        let bounds = model.boundingBox
+        let minimum = bounds.min
+        let maximum = bounds.max
         let span = max(maximum.x - minimum.x,
                        max(maximum.y - minimum.y, maximum.z - minimum.z))
         guard span.isFinite, span > 0, span < 100_000 else { return nil }
