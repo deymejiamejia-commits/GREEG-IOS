@@ -84,7 +84,7 @@ def inspect(ipa: pathlib.Path, display_name: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ipa", type=pathlib.Path, required=True)
-    parser.add_argument("--display-name", default="Nexus Hub")
+    parser.add_argument("--display-name", default="NEXUS EXTERNAL")
     parser.add_argument("--output", type=pathlib.Path)
     parser.add_argument("--verify", type=pathlib.Path)
     args = parser.parse_args()
