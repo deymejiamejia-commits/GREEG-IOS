@@ -1798,7 +1798,7 @@ private struct DRTExternalPanel: View {
                     .frame(width: 24)
                 Text(target.rawValue.uppercased())
                     .font(.system(size: 12, weight: .black, design: .rounded))
-                    .foregroundStyle(VMStoreTheme.goldGradient)
+                    .foregroundStyle(choice == .holoPersonaje ? Color.white : VMStoreTheme.goldGradient)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
