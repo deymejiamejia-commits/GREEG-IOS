@@ -46,7 +46,7 @@ def main():
         verify(data, f"La pieza OBJ ROUK {index} está vacía")
         object_parts.append(data)
     object_text = b"".join(object_parts).decode("utf-8")
-    for required in ("mtllib model.mtl", "usemtl ", "\\nv ", "\\nvt ", "\\nvn ", "\\nf "):
+    for required in ("mtllib model.mtl", "usemtl ", "\nv ", "\nvt ", "\nvn ", "\nf "):
         verify(required in object_text, "OBJ ROUK incompleto: " + required)
 
     material_path = assets / "XTerminioCharacterMaterial.dataset/model.mtl"
