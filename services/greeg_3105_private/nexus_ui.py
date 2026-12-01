@@ -90,7 +90,15 @@ document.querySelectorAll("#textures .item").forEach(el=>{const key="TEXTURE_"+e
 document.querySelectorAll("#holograms .holo").forEach(el=>{const key=el.dataset.name==="BUBBLES"?"BUBBLES":el.dataset.name;put(el.querySelector(".holo-art"),key);});const hero=document.querySelector(".hero-art");if(hero&&window.NEXUS_BACKGROUND_IMAGE)hero.style.backgroundImage=`linear-gradient(#06101a55,#06101a55),url("${window.NEXUS_BACKGROUND_IMAGE}")`;
 }
 window.addEventListener("nexus-patch-images-ready",hydratePatchImages);hydratePatchImages();
-function resendSelectionsAndSave(){const chosen=[[".target.on","toggle"],[".holo.selected","hologram"],["#skies .card.selected","sky"],["#textures .item.selected","texture"]];for(const [selector,action] of chosen){const item=document.querySelector(selector);if(item?.dataset.name)send(action,item.dataset.name);}send("save","SELECTION");}
+function resendSelectionsAndSave(){
+const selection={
+hologram:document.querySelector(".holo.selected")?.dataset.name||"",
+aim:document.querySelector(".target.on")?.dataset.name||"",
+sky:document.querySelector("#skies .card.selected")?.dataset.name||"",
+texture:document.querySelector("#textures .item.selected")?.dataset.name||""
+};
+send("save",JSON.stringify(selection));
+}
 document.getElementById("saveConfig")?.addEventListener("click",resendSelectionsAndSave);
 })();
 </script></body></html>'''
