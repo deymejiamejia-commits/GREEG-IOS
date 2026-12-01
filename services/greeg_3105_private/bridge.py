@@ -160,10 +160,8 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
         if not hash_secret:
             raise RuntimeError("License mirror hash secret is not configured.")
         metadata = {
-            "license_hash": hmac.new(
-                hash_secret.encode("utf-8"),
-                normalized_key.encode("utf-8"),
-                hashlib.sha256,
+            "license_hash": hashlib.sha256(
+                normalized_key.encode("utf-8")
             ).hexdigest(),
             "device_hash": hashlib.sha256(normalized_device.encode("utf-8")).hexdigest(),
             "expires_at": expires_at,
