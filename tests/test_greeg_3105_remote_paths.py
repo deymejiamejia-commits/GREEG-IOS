@@ -20,7 +20,8 @@ class ProtectedShortcutPathTests(unittest.TestCase):
         self.assertIn("digest == slot.bundledSHA256", PATCH)
 
     def test_protected_sky_uses_the_real_optionalmap_target(self):
-        self.assertIn('let targetDirectory = "Documents/contentcache/Optional/ios/optionalmapponyres"', PATCH)
+        self.assertIn('["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"].joined(separator: "/")', PATCH)
+        self.assertNotIn("Documents/contentcache/", PATCH)
         self.assertIn('let filenamePrefix = "optionalmap_pony."', PATCH)
         self.assertIn("package = try packageWithResolvedSkyTarget(decodedPackage)", PATCH)
         self.assertIn("regularCandidates.count == 1", PATCH)
