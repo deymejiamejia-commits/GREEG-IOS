@@ -23,7 +23,7 @@ class SkyTargetResolutionTests(unittest.TestCase):
         self.assertIn(".isSymbolicLinkKey", resolver)
         self.assertIn("values?.isSymbolicLink == true", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
-        self.assertIn('hasPrefix("optionalmap_pony.")', resolver)
+        self.assertIn('let filenamePrefix = "optionalmap_pony."', resolver)
 
     def test_target_must_be_unique_or_match_packaged_filename_and_stay_contained(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
