@@ -862,6 +862,16 @@ struct DRTExternalRootView: View {
                 Task { await revalidate() }
             }
         }
+        // Mientras la sesión está abierta, consultar periódicamente el servidor.
+        // Así un ban desde el bot cierra también una app que quedó en primer plano.
+        .task(id: authorizedKey) {
+            guard authorizedKey != nil else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                guard !Task.isCancelled else { break }
+                await revalidate()
+            }
+        }
     }
 
     @MainActor private func notifyAuthorized() {
@@ -894,9 +904,8 @@ struct DRTExternalRootView: View {
             // Revocada/bloqueada: borrar la sesión persistida inmediatamente.
             logout()
         } catch {
-            // Sin confirmación del servidor no se abre el panel. La key se
-            // conserva para reintentar cuando vuelva la conectividad.
-            authorizedKey = nil
+            // Sin confirmación remota no existe sesión autorizada: fail closed.
+            logout()
         }
     }
 
@@ -923,8 +932,8 @@ struct DRTExternalRootView: View {
             // HTTP 401/403: revocación o bloqueo confirmado por el servidor.
             logout()
         } catch {
-            // Un fallo transitorio durante una sesión ya abierta no equivale
-            // a una revocación; se reintentará al volver a primer plano.
+            // Fail closed: si no se puede confirmar la licencia, cerrar sesión.
+            logout()
         }
     }
 
