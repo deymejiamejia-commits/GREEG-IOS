@@ -19,6 +19,15 @@ class ProtectedShortcutPathTests(unittest.TestCase):
         self.assertNotIn("com.dts.freefireth", PATCH)
         self.assertIn("digest == slot.bundledSHA256", PATCH)
 
+    def test_protected_sky_uses_the_real_optionalmap_target(self):
+        self.assertIn('let targetDirectory = "Documents/contentcache/Optional/ios/optionalmapponyres"', PATCH)
+        self.assertIn('let filenamePrefix = "optionalmap_pony."', PATCH)
+        self.assertIn("package = try packageWithResolvedSkyTarget(decodedPackage)", PATCH)
+        self.assertIn("regularCandidates.count == 1", PATCH)
+        self.assertIn("fileType == .typeRegular", PATCH)
+        self.assertIn("rule.relativePath = resolvedPath", PATCH)
+        self.assertIn("PatchPathValidator.resolveContainedTargetURL(", PATCH)
+
     def test_restore_uses_receipt_and_avoids_download(self):
         self.assertIn("let alreadyActive = activeSlot(in: slot.group) == slot", PATCH)
         self.assertIn("!alreadyActive", PATCH)
