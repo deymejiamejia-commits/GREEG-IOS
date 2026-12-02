@@ -843,8 +843,6 @@ enum DRTBundledPatchService {
     private static func packageWithResolvedSkyTarget(
         _ package: DecodedPatchPackage
     ) throws -> DecodedPatchPackage {
-        let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"
-        let skyDirectory = ["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"].joined(separator: "/")
         guard package.project.rules.count == 1,
               var rule = package.project.rules.first,
               (try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID,
@@ -854,19 +852,21 @@ enum DRTBundledPatchService {
             throw DRTBundledPatchError.unexpectedContents
         }
 
-        let grant = ContainerStore.grantContainerAccess(containerPath)
-        defer { if grant >= 0 { bad_query_release(grant) } }
-        let root = URL(fileURLWithPath: containerPath, isDirectory: true)
-        let directoryURL = try PatchPathValidator.resolveContainedTargetURL(
-            relativePath: skyDirectory, containerRoot: root
-        )
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: directoryURL.path, isDirectory: &isDirectory),
-              isDirectory.boolValue else {
+        // La ruta exacta y el nombre del archivo vienen dentro del paquete
+        // privado firmado; no se incrustan rutas concretas del juego en la IPA.
+        let relativePath = rule.relativePath
+        guard relativePath.hasPrefix("Documents/contentcache/Optional/ios/"),
+              (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath
+        else {
             throw DRTBundledPatchError.targetMissing
         }
 
-        let candidate = directoryURL.appendingPathComponent(expectedSkyFilename, isDirectory: false)
+        let grant = ContainerStore.grantContainerAccess(containerPath)
+        defer { if grant >= 0 { bad_query_release(grant) } }
+        let root = URL(fileURLWithPath: containerPath, isDirectory: true)
+        let candidate = try PatchPathValidator.resolveContainedTargetURL(
+            relativePath: relativePath, containerRoot: root
+        )
         let values = try? candidate.resourceValues(forKeys: [
             .isRegularFileKey, .isSymbolicLinkKey
         ])
@@ -881,18 +881,16 @@ enum DRTBundledPatchService {
         guard standardizedCandidate.hasPrefix(standardizedRoot + "/") else {
             throw DRTBundledPatchError.targetMissing
         }
-        let relativePath = String(standardizedCandidate.dropFirst(standardizedRoot.count + 1))
-        guard (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath else {
-            throw DRTBundledPatchError.targetMissing
-        }
-        let verifiedTarget = try PatchPathValidator.resolveContainedTargetURL(
-            relativePath: relativePath, containerRoot: root
+        let verifiedRelativePath = String(
+            standardizedCandidate.dropFirst(standardizedRoot.count + 1)
         )
-        guard FileManager.default.fileExists(atPath: verifiedTarget.path) else {
+        guard verifiedRelativePath == relativePath,
+              (try? PatchPathValidator.canonicalRelativePath(verifiedRelativePath)) == verifiedRelativePath
+        else {
             throw DRTBundledPatchError.targetMissing
         }
 
-        rule.relativePath = relativePath
+        rule.relativePath = verifiedRelativePath
         var project = package.project
         project.rules = [rule]
         return DecodedPatchPackage(project: project, contentKey: package.contentKey)
