@@ -29,7 +29,7 @@ def signed_request(
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
-    if action not in ("download", "quota", "event", "device", "upload", "attest_challenge", "attest_register", "attest_verify", "license"):
+    if action not in ("download", "quota", "event", "device", "upload", "attest_challenge", "attest_register", "attest_verify", "license", "license_sync"):
         raise ValueError("Unsupported signed storage operation.")
     key_bytes = base64.b64decode(seed, validate=True)
     if len(key_bytes) != 32:
@@ -49,6 +49,7 @@ def signed_request(
             "attest_register": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "public_key_b64", "client_signature"},
             "attest_verify": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "request_scope", "method", "path", "body_sha256", "sent_at_ms", "client_signature"},
             "license": {"license_hash", "device_hash"},
+            "license_sync": {"license_hash", "expires_at"},
         }.get(action, set())
         if set(metadata) != allowed:
             raise ValueError("Invalid signed security metadata fields.")
@@ -125,7 +126,7 @@ def client_attestation_request(
 
 def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
     """Validate a license and bind the device through the isolated Supabase bridge."""
-    hash_secret = os.environ.get("KEY_HASH_SECRET", "")
+    hash_secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
     if not hash_secret:
         raise RuntimeError("License hash secret is not configured.")
     metadata = {
@@ -141,3 +142,16 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
     if not isinstance(value, dict):
         raise ValueError("Invalid license service response.")
     return value
+
+
+def license_sync(app_id: Literal["3105", "3106"], license_hash: str, expires_at: str) -> None:
+    """Mirror a newly issued universal NEXUS key into the private license registry."""
+    if len(license_hash) != 64 or any(c not in "0123456789abcdef" for c in license_hash):
+        raise ValueError("Invalid license fingerprint.")
+    response = signed_request(
+        app_id, "security", "license_sync",
+        metadata={"license_hash": license_hash, "expires_at": expires_at},
+    )
+    value = response.json()
+    if not isinstance(value, dict) or value.get("ok") is not True:
+        raise RuntimeError("Private license registry rejected the new license.")
