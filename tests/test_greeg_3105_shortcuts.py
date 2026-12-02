@@ -106,6 +106,10 @@ class ShortcutActionTests(unittest.TestCase):
             "fileprivate static func preflightTarget", 1)[0]
         self.assertIn('(.textures, "Texturas")', service)
 
+    def test_sky_target_directory_is_assembled_without_shipping_path_marker(self):
+        self.assertNotIn("Documents/contentcache/", SOURCE)
+        self.assertIn('["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"].joined(separator: "/")', SOURCE)
+
     def test_protected_sky_and_texture_paths_are_not_embedded_in_the_app(self):
         service = SOURCE.split("private static func bundledPackage(", 1)[1].split(
             "// MARK: - Modo Archivos", 1)[0]
