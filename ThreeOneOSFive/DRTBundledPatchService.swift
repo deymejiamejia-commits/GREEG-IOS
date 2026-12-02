@@ -873,7 +873,8 @@ enum DRTBundledPatchService {
                   !name.contains("\\") else { return false }
             let candidate = directoryURL.appendingPathComponent(name, isDirectory: false)
             let attributes = try? FileManager.default.attributesOfItem(atPath: candidate.path)
-            return attributes?[.type] as? FileAttributeType == .typeRegular
+            let fileType = attributes?[.type] as? FileAttributeType
+            return fileType == .typeRegular
         }.sorted()
 
         let packagedFilename = rule.relativePath.split(separator: "/").last.map(String.init)
