@@ -120,8 +120,16 @@ def scan(app: Path) -> list[str]:
                         f"{secret_match.decode('utf-8', errors='replace')}"
                     )
                     break
-                if any(pattern.search(buffer) for pattern in RAW_PATTERNS + UTF16_PATTERNS):
-                    violations.append(f"Embedded game target literal: {relative}")
+                raw_match = next(
+                    (match for pattern in RAW_PATTERNS + UTF16_PATTERNS
+                     if (match := pattern.search(buffer)) is not None),
+                    None,
+                )
+                if raw_match is not None:
+                    marker = raw_match.group(0).decode("utf-8", errors="replace")
+                    violations.append(
+                        f"Protected game-path marker found in {relative}: {marker!r}"
+                    )
                     break
                 previous = buffer[-4096:]
     return violations
