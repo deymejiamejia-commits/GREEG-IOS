@@ -836,10 +836,10 @@ enum DRTBundledPatchService {
     }
 
     /// Resuelve el recurso de cielo dentro del contenedor autorizado del juego.
-    /// Algunas versiones de Free Fire cambian la ubicación/capitalización de
-    /// optionalmapponyres; no fijamos una sola ruta ni creamos destinos.
-    /// Solo aceptamos un archivo regular, no-symlink, con el prefijo esperado,
-    /// dentro de Documents/contentcache y con coincidencia única/verificable.
+    /// Usa la ubicación y el nombre exactos confirmados para este paquete.
+    /// No crea destinos ni busca archivos alternativos.
+    /// Solo acepta un archivo regular y confirma explícitamente que no es
+    /// un enlace simbólico antes de validar que permanezca dentro del contenedor.
     private static func packageWithResolvedSkyTarget(
         _ package: DecodedPatchPackage
     ) throws -> DecodedPatchPackage {
@@ -871,7 +871,7 @@ enum DRTBundledPatchService {
             .isRegularFileKey, .isSymbolicLinkKey
         ])
         guard values?.isRegularFile == true,
-              values?.isSymbolicLink != true,
+              values?.isSymbolicLink == false,
               FileManager.default.fileExists(atPath: candidate.path) else {
             throw DRTBundledPatchError.targetMissing
         }
