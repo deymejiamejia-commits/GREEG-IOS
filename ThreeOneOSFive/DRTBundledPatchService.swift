@@ -843,7 +843,7 @@ enum DRTBundledPatchService {
     private static func packageWithResolvedSkyTarget(
         _ package: DecodedPatchPackage
     ) throws -> DecodedPatchPackage {
-        let filenamePrefix = "optionalmap_pony."
+        let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"
         guard package.project.rules.count == 1,
               var rule = package.project.rules.first,
               (try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID,
@@ -891,8 +891,7 @@ enum DRTBundledPatchService {
             guard values?.isRegularFile == true,
                   candidate.deletingLastPathComponent().lastPathComponent
                     .caseInsensitiveCompare("optionalmapponyres") == .orderedSame,
-                  candidate.lastPathComponent.lowercased().hasPrefix(filenamePrefix),
-                  candidate.lastPathComponent.count > filenamePrefix.count else {
+                  candidate.lastPathComponent == expectedSkyFilename else {
                 continue
             }
 
@@ -908,17 +907,9 @@ enum DRTBundledPatchService {
 
         guard !scanLimitExceeded else { throw DRTBundledPatchError.targetMissing }
 
-        let packagedFilename = rule.relativePath.split(separator: "/").last.map(String.init)
-        let selected: (name: String, relativePath: String)
-        if let packagedFilename,
-           let exact = regularCandidates.first(where: {
-               $0.name.caseInsensitiveCompare(packagedFilename) == .orderedSame
-           }) {
-            selected = exact
-        } else if regularCandidates.count == 1, let only = regularCandidates.first {
-            selected = only
-        } else {
-            // No asumir un nombre entre archivos distintos ni escribir una ruta nueva.
+        // El nombre exacto fue confirmado para este paquete de Cielos Mod.
+        // No usar el nombre empaquetado ni aceptar otro archivo por ser el único candidato.
+        guard regularCandidates.count == 1, let selected = regularCandidates.first else {
             throw DRTBundledPatchError.targetMissing
         }
 
