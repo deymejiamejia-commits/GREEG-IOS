@@ -96,6 +96,18 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("inspectRestore(receipt: receipt)", service)
         self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
 
+    def test_deactivate_all_includes_texture_group(self):
+        service = SOURCE.split("static func deactivateAll()", 1)[1].split(
+            "fileprivate static func preflightTarget", 1)[0]
+        self.assertIn('(.textures, "Texturas")', service)
+
+    def test_protected_sky_and_texture_paths_are_bound_to_confirmed_game_directories(self):
+        service = SOURCE.split("private static func bundledPackage(", 1)[1].split(
+            "// MARK: - Modo Archivos", 1)[0]
+        self.assertIn('Documents/contentcache/Optional/ios/optionalmapponyres/', service)
+        self.assertIn('Documents/contentcache/Optional/ios/optionalavatarres/gameassetbundles/', service)
+        self.assertIn('!rule.relativePath.hasPrefix(requiredDirectory)', service)
+
     def test_deactivation_uses_active_receipts_not_the_new_saved_selection(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1)[0]
