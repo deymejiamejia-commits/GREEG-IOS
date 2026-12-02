@@ -108,6 +108,12 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('Documents/contentcache/Optional/ios/optionalavatarres/gameassetbundles/', service)
         self.assertIn('!rule.relativePath.hasPrefix(requiredDirectory)', service)
 
+    def test_combined_rollback_reports_texture_failures_as_textures(self):
+        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1].split(
+            "/// Aplica la combinación guardada", 1)[0]
+        self.assertIn('case .textures: groupName = "Texturas"', coordinator)
+        self.assertIn("failedRestorations.append(groupName)", coordinator)
+
     def test_deactivation_uses_active_receipts_not_the_new_saved_selection(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1)[0]
