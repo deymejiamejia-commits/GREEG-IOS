@@ -48,7 +48,8 @@ enum DRTRuntimeIntegrityError: Error {
 /// P-256 software signing key stored in the app-private Application Support directory.
 /// This implementation uses only an app-private software key file.
 enum DRTSoftwareDeviceKey {
-    private static let keyFileName = "client-private-key.p256"
+    // Opaque filename only; the private key is generated locally and never bundled.
+    private static let keyFileName = "a.bin"
 
     static func storageURL(fileName: String) throws -> URL {
         let root = try FileManager.default.url(for: .applicationSupportDirectory,
@@ -59,7 +60,16 @@ enum DRTSoftwareDeviceKey {
         try? FileManager.default.setAttributes(
             [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
             ofItemAtPath: directory.path)
+        var directoryValues = URLResourceValues()
+        directoryValues.isExcludedFromBackup = true
+        try? directory.setResourceValues(directoryValues)
         return directory.appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    static func hasUsablePrivateKey() throws -> Bool {
+        let url = try storageURL(fileName: keyFileName)
+        guard let data = try? Data(contentsOf: url) else { return false }
+        return (try? P256.Signing.PrivateKey(rawRepresentation: data)) != nil
     }
 
     private static func privateKey() throws -> P256.Signing.PrivateKey {
@@ -74,6 +84,9 @@ enum DRTSoftwareDeviceKey {
             try FileManager.default.setAttributes(
                 [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                 ofItemAtPath: url.path)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? url.setResourceValues(values)
         } catch {
             throw KeyError.persistence(error.localizedDescription)
         }
