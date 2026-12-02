@@ -1052,7 +1052,8 @@ private struct DRTExternalLogin: View {
                 default: message = result.error ?? "La KEY no es válida."
                 }
             }
-        } catch { message = "No se pudo contactar al servidor. Comprueba tu conexión." }
+        } catch is AccessAPI.ValidationError { message = "La KEY fue revocada, vencida o no está autorizada. Ingresa otra KEY." }
+        catch { message = "No se pudo contactar al servidor. Comprueba tu conexión." }
     }
 }
 
