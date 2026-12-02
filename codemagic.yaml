@@ -89,6 +89,7 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_hologram_switch.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_sky_target_resolution.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
