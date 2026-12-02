@@ -844,6 +844,8 @@ enum DRTBundledPatchService {
         _ package: DecodedPatchPackage
     ) throws -> DecodedPatchPackage {
         let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"
+        let skyDirectory = ["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"]
+            .joined(separator: "/")
         guard package.project.rules.count == 1,
               var rule = package.project.rules.first,
               (try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID,
@@ -856,71 +858,42 @@ enum DRTBundledPatchService {
         let grant = ContainerStore.grantContainerAccess(containerPath)
         defer { if grant >= 0 { bad_query_release(grant) } }
         let root = URL(fileURLWithPath: containerPath, isDirectory: true)
-        let searchRoot = try PatchPathValidator.resolveContainedTargetURL(
-            relativePath: "Documents/contentcache", containerRoot: root
+        let directoryURL = try PatchPathValidator.resolveContainedTargetURL(
+            relativePath: skyDirectory, containerRoot: root
         )
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: searchRoot.path, isDirectory: &isDirectory),
-              isDirectory.boolValue,
-              let enumerator = FileManager.default.enumerator(
-                at: searchRoot,
-                includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey],
-                options: [.skipsHiddenFiles]
-              ) else {
+        guard FileManager.default.fileExists(atPath: directoryURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
             throw DRTBundledPatchError.targetMissing
         }
 
-        var regularCandidates: [(name: String, relativePath: String)] = []
-        var inspected = 0
-        var scanLimitExceeded = false
-        while let candidate = enumerator.nextObject() as? URL {
-            inspected += 1
-            guard inspected <= 20_000 else {
-                scanLimitExceeded = true
-                enumerator.skipDescendants()
-                break
-            }
-            let values = try? candidate.resourceValues(forKeys: [
-                .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey
-            ])
-            if values?.isSymbolicLink == true {
-                enumerator.skipDescendants()
-                continue
-            }
-            if values?.isDirectory == true { continue }
-            guard values?.isRegularFile == true,
-                  candidate.deletingLastPathComponent().lastPathComponent
-                    .caseInsensitiveCompare("optionalmapponyres") == .orderedSame,
-                  candidate.lastPathComponent == expectedSkyFilename else {
-                continue
-            }
-
-            let standardizedRoot = root.standardizedFileURL.path
-            let standardizedCandidate = candidate.standardizedFileURL.path
-            guard standardizedCandidate.hasPrefix(standardizedRoot + "/") else { continue }
-            let relativePath = String(standardizedCandidate.dropFirst(standardizedRoot.count + 1))
-            guard (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath else {
-                continue
-            }
-            regularCandidates.append((candidate.lastPathComponent, relativePath))
-        }
-
-        guard !scanLimitExceeded else { throw DRTBundledPatchError.targetMissing }
-
-        // El nombre exacto fue confirmado para este paquete de Cielos Mod.
-        // No usar el nombre empaquetado ni aceptar otro archivo por ser el único candidato.
-        guard regularCandidates.count == 1, let selected = regularCandidates.first else {
+        let candidate = directoryURL.appendingPathComponent(expectedSkyFilename, isDirectory: false)
+        let values = try? candidate.resourceValues(forKeys: [
+            .isRegularFileKey, .isSymbolicLinkKey
+        ])
+        guard values?.isRegularFile == true,
+              values?.isSymbolicLink != true,
+              FileManager.default.fileExists(atPath: candidate.path) else {
             throw DRTBundledPatchError.targetMissing
         }
 
-        let targetURL = try PatchPathValidator.resolveContainedTargetURL(
-            relativePath: selected.relativePath, containerRoot: root
+        let standardizedRoot = root.standardizedFileURL.path
+        let standardizedCandidate = candidate.standardizedFileURL.path
+        guard standardizedCandidate.hasPrefix(standardizedRoot + "/") else {
+            throw DRTBundledPatchError.targetMissing
+        }
+        let relativePath = String(standardizedCandidate.dropFirst(standardizedRoot.count + 1))
+        guard (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath else {
+            throw DRTBundledPatchError.targetMissing
+        }
+        let verifiedTarget = try PatchPathValidator.resolveContainedTargetURL(
+            relativePath: relativePath, containerRoot: root
         )
-        guard FileManager.default.fileExists(atPath: targetURL.path) else {
+        guard FileManager.default.fileExists(atPath: verifiedTarget.path) else {
             throw DRTBundledPatchError.targetMissing
         }
 
-        rule.relativePath = selected.relativePath
+        rule.relativePath = relativePath
         var project = package.project
         project.rules = [rule]
         return DecodedPatchPackage(project: project, contentKey: package.contentKey)
