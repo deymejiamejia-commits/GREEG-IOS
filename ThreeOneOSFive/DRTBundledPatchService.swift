@@ -872,9 +872,11 @@ enum DRTBundledPatchService {
 
         var regularCandidates: [(name: String, relativePath: String)] = []
         var inspected = 0
+        var scanLimitExceeded = false
         while let candidate = enumerator.nextObject() as? URL {
             inspected += 1
             guard inspected <= 20_000 else {
+                scanLimitExceeded = true
                 enumerator.skipDescendants()
                 break
             }
@@ -903,6 +905,8 @@ enum DRTBundledPatchService {
             }
             regularCandidates.append((candidate.lastPathComponent, relativePath))
         }
+
+        guard !scanLimitExceeded else { throw DRTBundledPatchError.targetMissing }
 
         let packagedFilename = rule.relativePath.split(separator: "/").last.map(String.init)
         let selected: (name: String, relativePath: String)
