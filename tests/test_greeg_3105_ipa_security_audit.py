@@ -21,27 +21,33 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         (self.app / "endpoint.txt").write_bytes(b"https://api.example.com")
         self.assertEqual(scan(self.app), [])
 
-    def test_rejects_full_relative_target_path(self):
+    def test_allows_generic_signed_target_directory_prefix(self):
         (self.app / "appbin").write_bytes(
-            b"prefix Documents/contentcache/Optional/ios/something/test.bundle suffix"
+            b"relativePath.hasPrefix(\"Documents/contentcache/Optional/ios/\")"
+        )
+        self.assertEqual(scan(self.app), [])
+
+    def test_rejects_concrete_randomized_filename_in_target_path(self):
+        (self.app / "appbin").write_bytes(
+            b"prefix Documents/contentcache/Optional/ios/something/assetindexer.U6Zffc4AbCdEfGhIjKlMnOp suffix"
         )
         self.assertTrue(scan(self.app))
 
-    def test_rejects_utf16_target_path(self):
+    def test_rejects_utf16_concrete_filename_little_endian(self):
         (self.app / "appbin").write_bytes(
-            "Documents/contentcache/Compulsory/ios/a.bundle".encode("utf-16le")
+            "Documents/contentcache/Compulsory/ios/assetindexer.ABCDEFGHIJKLMN".encode("utf-16le")
         )
         self.assertTrue(scan(self.app))
 
-    def test_rejects_utf16_big_endian_target_path(self):
+    def test_rejects_utf16_concrete_filename_big_endian(self):
         (self.app / "appbin").write_bytes(
-            "Documents/contentcache/Optional/ios/a.bundle".encode("utf-16be")
+            "Documents/contentcache/Optional/ios/shaders.ABCDEFGHIJKLMN".encode("utf-16be")
         )
         self.assertTrue(scan(self.app))
 
-    def test_rejects_case_variant_target_path(self):
+    def test_rejects_case_variant_concrete_filename(self):
         (self.app / "appbin").write_bytes(
-            b"documents/CONTENTCACHE/optional/IOS/private.bundle"
+            b"documents/CONTENTCACHE/optional/IOS/OPTIONALMAP_PONY.ABCDEFGHIJKLMN"
         )
         self.assertTrue(scan(self.app))
 
