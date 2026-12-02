@@ -1369,7 +1369,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
     }
 }
 
-/// Aplica únicamente hologram y avatar. Cielos Mod fue retirado del menú.
+/// Aplica la combinación guardada de holograma, AIM, Cielos Mod y Texturas.
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         try DRTBundledPatchService.ensureRemoteCatalog()
@@ -1385,7 +1385,7 @@ private enum DRTCombinedPatchCoordinator {
             throw DRTBundledPatchError.optionUnavailable
         }
 
-        // Comprobar recursos y destinos de los tres grupos ANTES de escribir.
+        // Comprobar recursos y destinos de los cuatro grupos ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
         var issues: [String] = []
         var prepared: [DRTBundledPatchSlot: DecodedPatchPackage] = [:]
@@ -1469,8 +1469,14 @@ private enum DRTCombinedPatchCoordinator {
                         UserDefaults.standard.removeObject(forKey: activeHashKey(for: current))
                     }
                 } catch {
-                    failedRestorations.append(selected.group == .avatar
-                        ? "AIM" : (selected.group == .hologram ? "Holograma" : "Cielos Mod"))
+                    let groupName: String
+                    switch selected.group {
+                    case .avatar: groupName = "AIM"
+                    case .hologram: groupName = "Holograma"
+                    case .sky: groupName = "Cielos Mod"
+                    case .textures: groupName = "Texturas"
+                    }
+                    failedRestorations.append(groupName)
                 }
             }
             if !failedRestorations.isEmpty {
