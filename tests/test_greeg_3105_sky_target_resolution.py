@@ -21,14 +21,14 @@ class SkyTargetResolutionTests(unittest.TestCase):
         )[0]
         self.assertIn(".isRegularFileKey", resolver)
         self.assertIn(".isSymbolicLinkKey", resolver)
-        self.assertIn("values?.isSymbolicLink != true", resolver)
+        self.assertIn("values?.isSymbolicLink == false", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
         self.assertIn('let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"', resolver)
         self.assertIn("appendingPathComponent(expectedSkyFilename, isDirectory: false)", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
         self.assertNotIn("filenamePrefix", resolver)
 
-    def test_target_must_be_unique_or_match_packaged_filename_and_stay_contained(self):
+    def test_exact_target_path_must_stay_contained(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
             "private static func encryptedVaultData", 1
         )[0]
@@ -41,7 +41,7 @@ class SkyTargetResolutionTests(unittest.TestCase):
             "private static func encryptedVaultData", 1
         )[0]
         self.assertIn("guard values?.isRegularFile == true", resolver)
-        self.assertIn("values?.isSymbolicLink != true", resolver)
+        self.assertIn("values?.isSymbolicLink == false", resolver)
         self.assertIn("throw DRTBundledPatchError.targetMissing", resolver)
 
 
