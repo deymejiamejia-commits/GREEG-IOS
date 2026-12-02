@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 import UIKit
 import CoreLocation
@@ -35,27 +36,35 @@ struct ThreeOneOSFiveApp: App {
         }
     }
 
+    @State private var showNexusIntro = true
+
     var body: some Scene {
         WindowGroup {
             // No cargar servicios, visores 3D ni recursos de usuario
             // debajo del splash: reduce el trabajo de inicio en iPhone.
-            ZStack {
-                if showVMStoreStartup {
-                    VMStoreStartupView()
-                        .transition(.opacity)
+            Group {
+                if showNexusIntro {
+                    NexusLaunchIntro { showNexusIntro = false }
                 } else {
-                    DRTExternalRootView(onAuthorized: {
-                        gateOpened = true
-                        appState.detectSupport()
-                        checkForUpdate()
-                    })
-                        .environmentObject(appState)
-                        .environmentObject(patchDraftCoordinator)
-                        .environmentObject(fileOperationCoordinator)
-                        .environmentObject(patchStore)
-                        .environmentObject(repositoryStore)
-                        .environment(\.appLanguage, language)
-                        .environment(\.locale, language.locale)
+                    ZStack {
+                        if showVMStoreStartup {
+                            VMStoreStartupView()
+                                .transition(.opacity)
+                        } else {
+                            DRTExternalRootView(onAuthorized: {
+                                gateOpened = true
+                                appState.detectSupport()
+                                checkForUpdate()
+                            })
+                                .environmentObject(appState)
+                                .environmentObject(patchDraftCoordinator)
+                                .environmentObject(fileOperationCoordinator)
+                                .environmentObject(patchStore)
+                                .environmentObject(repositoryStore)
+                                .environment(\.appLanguage, language)
+                                .environment(\.locale, language.locale)
+                        }
+                    }
                 }
             }
             .task {
@@ -500,5 +509,60 @@ private struct VMStoreStartupView: View {
         }
         .onAppear { animating = true }
         .accessibilityLabel("X TERMINIO iniciando")
+    }
+}
+
+private struct NexusLaunchIntro: View {
+    let onFinish: () -> Void
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let player {
+                VideoPlayer(player: player)
+                    .allowsHitTesting(false)
+                    .onReceive(NotificationCenter.default.publisher(
+                        for: .AVPlayerItemDidPlayToEndTime,
+                        object: player.currentItem
+                    )) { _ in onFinish() }
+                    .onReceive(NotificationCenter.default.publisher(
+                        for: .AVPlayerItemFailedToPlayToEndTime,
+                        object: player.currentItem
+                    )) { _ in onFinish() }
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityLabel("Intro de NEXUS V2")
+        .task {
+            guard let url = Bundle.main.url(forResource: "NexusLaunchIntro", withExtension: "mp4") else {
+                onFinish()
+                return
+            }
+            let audioSession = AVAudioSession.sharedInstance()
+            let previousCategory = audioSession.category
+            let previousMode = audioSession.mode
+            let previousOptions = audioSession.categoryOptions
+            try? audioSession.setCategory(.playback, mode: .moviePlayback)
+            try? audioSession.setActive(true)
+
+            let introPlayer = AVPlayer(url: url)
+            player = introPlayer
+            introPlayer.play()
+            defer {
+                introPlayer.pause()
+                try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
+                try? audioSession.setCategory(previousCategory, mode: previousMode, options: previousOptions)
+            }
+
+            do {
+                try await Task.sleep(nanoseconds: 15_000_000_000)
+                onFinish()
+            } catch is CancellationError {
+                // La vista sale normalmente cuando termina el video.
+            } catch {
+                onFinish()
+            }
+        }
     }
 }

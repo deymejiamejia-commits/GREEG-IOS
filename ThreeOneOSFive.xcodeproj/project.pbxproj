@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B6E9219D7AC8412600000001 /* NexusLaunchIntro.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = B6E9219D7AC8412600000002; };
 		VM3D0001 /* VMOutfit3DSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = VM3D0002; };
 		DRT90001 /* DRTExternalUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90002; };
 		DRT90003 /* DRTBundledPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90004; };
@@ -86,6 +87,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		B6E9219D7AC8412600000002 /* NexusLaunchIntro.mp4 */ = {isa = PBXFileReference; lastKnownFileType = video.mp4; path = NexusLaunchIntro.mp4; sourceTree = "<group>"; };
 		VM3D0002 /* VMOutfit3DSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMOutfit3DSystem.swift; sourceTree = "<group>"; };
 		A10A10A10A10A10A10A10A11 /* AlokModel */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AlokModel; sourceTree = "<group>"; };
 		DRT90002 /* DRTExternalUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTExternalUI.swift; sourceTree = "<group>"; };
@@ -208,6 +210,7 @@
 				3105A050 /* ThreeOneOSFive-Bridging-Header.h */,
 				3105A060 /* Info.plist */,
 				3105A020 /* App.swift */,
+				B6E9219D7AC8412600000002 /* NexusLaunchIntro.mp4 */,
 				3105A021 /* ContentView.swift */,
 				VM3D0002 /* VMOutfit3DSystem.swift */,
 				DRT90002 /* DRTExternalUI.swift */,
@@ -415,6 +418,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3105A211,
+				B6E9219D7AC8412600000001 /* NexusLaunchIntro.mp4 in Resources */,
 				3105A228,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -515,7 +519,7 @@
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ThreeOneOSFive/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "NEXUS EXTERNAL";
+				INFOPLIST_KEY_CFBundleDisplayName = "NEXUS V2";
 				INFOPLIST_KEY_CFBundleName = "NEXUS EXTERNAL";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -555,7 +559,7 @@
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ThreeOneOSFive/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "NEXUS EXTERNAL";
+				INFOPLIST_KEY_CFBundleDisplayName = "NEXUS V2";
 				INFOPLIST_KEY_CFBundleName = "NEXUS EXTERNAL";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
