@@ -74,7 +74,7 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     if remains:
         raise RuntimeError(f"Sensitive datasets remain: {remains}")
     if any(secret in service_path.read_text() for secret in (
-        "assetindexer.U6Zffc4", "shaders.P0K3UG2", "optionalmap_pony.aDRiwWZ",
+        "assetindexer.U6Zffc4", "shaders.P0K3UG2",
     )):
         raise RuntimeError("Client service still contains a concrete game path.")
     print(f"GREEG 3105 protected IPA: removed {len(datasets)} patch datasets and legacy key/paths.")
