@@ -110,6 +110,15 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('!rule.relativePath.hasPrefix("/")', service)
         self.assertIn("GREEGProtectedPatchDelivery.download(slot)", service)
 
+    def test_activation_restores_verified_older_projects_before_reusing_targets(self):
+        transaction = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
+        device = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/helpers/DevicePatchService.swift").read_text(encoding="utf-8")
+        self.assertIn("receiptsAffectingTargets", transaction)
+        self.assertIn("restoreConflictingTransactions", device)
+        self.assertIn("try restore(receipt: receipt)", device)
+        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1]
+        self.assertIn("try DevicePatchService.restoreConflictingTransactions(", coordinator)
+
     def test_remote_combination_does_not_require_assets_embedded_in_ipa(self):
         coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1]
         self.assertIn("if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset", coordinator)
