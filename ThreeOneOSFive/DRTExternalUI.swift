@@ -1516,11 +1516,8 @@ private struct DRTExternalPanel: View {
                 case "GOKU", "GOKU.3105": slot = .textureGoku
                 case "GORDO", "GORDO.3105": slot = .textureGordo
                 case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
-                case "MADURO NIKE", "MADURO_NIKE", "MADURO NIKE.3105": slot = .textureMaduroNike
                 case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
-                case "PRESIDENTE", "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105": slot = .texturePresidenteElSalvador
-                case "ZELIKA GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
-                case "ZELIKA NORMAL", "ZELIKA NORMAL.3105": slot = .textureZelikaNormal
+                case "ZELIKA GORDO", "ZELIKA_GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
                 default: slot = nil
                 }
                 if let slot {
