@@ -835,6 +835,73 @@ enum DRTBundledPatchService {
         }
     }
 
+    /// Los paquetes privados de cielos conservan el nombre original del recurso,
+    /// pero el juego instala ese recurso dentro de Documents/contentcache/... .
+    /// Resolvemos el archivo real en el contenedor autorizado y cambiamos SOLO
+    /// el directorio de destino; nunca creamos un archivo nuevo ni elegimos entre
+    /// varios candidatos ambiguos.
+    private static func packageWithResolvedSkyTarget(
+        _ package: DecodedPatchPackage
+    ) throws -> DecodedPatchPackage {
+        let targetDirectory = "Documents/contentcache/Optional/ios/optionalmapponyres"
+        let filenamePrefix = "optionalmap_pony."
+        guard package.project.rules.count == 1,
+              var rule = package.project.rules.first,
+              (try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID,
+              let containerPath = ContainerStore.resolveAppContainerPath(bundleID: rule.bundleID),
+              ContainerStore.isApplicationContainerPath(containerPath)
+        else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+
+        let grant = ContainerStore.grantContainerAccess(containerPath)
+        defer { if grant >= 0 { bad_query_release(grant) } }
+        let root = URL(fileURLWithPath: containerPath, isDirectory: true)
+        let directoryURL = try PatchPathValidator.resolveContainedTargetURL(
+            relativePath: targetDirectory, containerRoot: root
+        )
+        guard FileManager.default.fileExists(atPath: directoryURL.path),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: directoryURL.path)
+        else {
+            throw DRTBundledPatchError.targetMissing
+        }
+
+        let regularCandidates = names.filter { name in
+            guard name.hasPrefix(filenamePrefix),
+                  name.count > filenamePrefix.count,
+                  !name.contains("/"),
+                  !name.contains("\\") else { return false }
+            let candidate = directoryURL.appendingPathComponent(name, isDirectory: false)
+            let attributes = try? FileManager.default.attributesOfItem(atPath: candidate.path)
+            return attributes?[.type] as? FileAttributeType == .typeRegular
+        }.sorted()
+
+        let packagedFilename = rule.relativePath.split(separator: "/").last.map(String.init)
+        let selectedFilename: String
+        if let packagedFilename, regularCandidates.contains(packagedFilename) {
+            selectedFilename = packagedFilename
+        } else if regularCandidates.count == 1, let only = regularCandidates.first {
+            selectedFilename = only
+        } else {
+            // Cero archivos o varios posibles: no adivinar ni escribir en una ruta nueva.
+            throw DRTBundledPatchError.targetMissing
+        }
+
+        let resolvedPath = targetDirectory + "/" + selectedFilename
+        _ = try PatchPathValidator.canonicalRelativePath(resolvedPath)
+        let targetURL = try PatchPathValidator.resolveContainedTargetURL(
+            relativePath: resolvedPath, containerRoot: root
+        )
+        guard FileManager.default.fileExists(atPath: targetURL.path) else {
+            throw DRTBundledPatchError.targetMissing
+        }
+
+        rule.relativePath = resolvedPath
+        var project = package.project
+        project.rules = [rule]
+        return DecodedPatchPackage(project: project, contentKey: package.contentKey)
+    }
+
     private static func encryptedVaultData(for slot: DRTBundledPatchSlot) throws -> Data {
         switch slot {
         case .neblusa, .cuadros, .tocino:
@@ -911,7 +978,13 @@ enum DRTBundledPatchService {
         guard summary.packageID == slot.packageID, !summary.isPasswordProtected else {
             throw DRTBundledPatchError.unexpectedContents
         }
-        let package = try PatchPackageCodec.decode(data, password: nil)
+        let decodedPackage = try PatchPackageCodec.decode(data, password: nil)
+        let package: DecodedPatchPackage
+        if GREEGProtectedPatchDelivery.isEnabled && slot.group == .sky {
+            package = try packageWithResolvedSkyTarget(decodedPackage)
+        } else {
+            package = decodedPackage
+        }
         let project = package.project
         let expectedPath: String
         if GREEGProtectedPatchDelivery.isEnabled {
