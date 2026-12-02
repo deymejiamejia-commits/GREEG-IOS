@@ -7,13 +7,16 @@ SERVICE = (ROOT / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encod
 
 
 class SkyTargetResolutionTests(unittest.TestCase):
-    def test_sky_target_uses_the_confirmed_exact_directory_without_embedding_a_path_marker(self):
+    def test_sky_target_comes_from_the_verified_private_package(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
             "private static func encryptedVaultData", 1
         )[0]
-        self.assertIn('["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"]', resolver)
-        self.assertIn('joined(separator: "/")', resolver)
+        self.assertIn("let relativePath = rule.relativePath", resolver)
+        self.assertIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertIn("PatchPathValidator.canonicalRelativePath(relativePath)", resolver)
         self.assertIn("resolveContainedTargetURL(", resolver)
+        self.assertNotIn("optionalmap_pony", resolver)
+        self.assertNotIn("optionalmapponyres", resolver)
 
     def test_only_regular_non_symlink_sky_files_are_accepted(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
