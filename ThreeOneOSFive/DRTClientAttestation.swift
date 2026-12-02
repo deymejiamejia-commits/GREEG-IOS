@@ -18,6 +18,14 @@ enum DRTClientAttestation {
         let url = try DRTSoftwareDeviceKey.storageURL(fileName: stateFileName)
         if let data = try? Data(contentsOf: url),
            let value = try? JSONDecoder().decode(State.self, from: data) {
+            // If the installation key was lost or corrupted, force a fresh
+            // enrollment instead of reusing a server registration for a new key.
+            if value.registeredAt != nil {
+                let keyIsUsable = try DRTSoftwareDeviceKey.hasUsablePrivateKey()
+                if !keyIsUsable {
+                    return State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
+                }
+            }
             return value
         }
         return State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
