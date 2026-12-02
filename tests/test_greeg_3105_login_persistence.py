@@ -1,6 +1,7 @@
-"""Regression checks for the key-persistence path in the compiled 3105 UI.
+"""Regression checks for 3105 license persistence and expiry.
 
-These static checks do not replace an Xcode build or a physical iPhone test.
+These source-level checks complement, but do not replace, an Xcode build
+or an end-to-end test against the license API.
 """
 from pathlib import Path
 import unittest
@@ -13,28 +14,42 @@ class LoginPersistenceRegression(unittest.TestCase):
     def setUpClass(cls):
         cls.ui = (ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
 
-    def test_initial_state_reads_keychain_before_first_render(self):
-        self.assertIn("_authorizedKey = State(initialValue: AccessKeyStore.hasExpired() ? nil : cached)", self.ui)
-        # La vista usa una comprobación de presencia; no depende de un
-        # optional binding que Swift no necesita.
+    def test_panel_never_opens_from_keychain_without_server_validation(self):
+        self.assertIn("_authorizedKey = State(initialValue: nil)", self.ui)
         root = self.ui.index("struct DRTExternalRootView")
-        main_branch = self.ui.index("            if authorizedKey != nil {", root)
-        loading_branch = self.ui.index("            } else if restoring {", main_branch)
-        login_branch = self.ui.index("                DRTExternalLogin(onAccepted:", loading_branch)
-        self.assertLess(main_branch, loading_branch)
-        self.assertLess(loading_branch, login_branch)
+        self.assertIn("let response = try await AccessAPI.validate(key)", self.ui[root:])
+        self.assertIn("authorizedKey = key", self.ui[root:])
 
     def test_server_expiration_is_persisted_and_used_on_relaunch(self):
         self.assertIn("private static let expirationKey", self.ui)
         self.assertIn("static func hasExpired() -> Bool", self.ui)
         self.assertIn("AccessKeyStore.save(key, expiresAt: expiresAt)", self.ui)
         self.assertIn("AccessKeyStore.markValidated(expiresAt: response.expires_at)", self.ui)
-        self.assertIn("case \"expired\", \"revoked\"", self.ui)
+        self.assertIn('case "expired":', self.ui)
+        self.assertIn('case "revoked":', self.ui)
+        self.assertIn("if AccessKeyStore.hasExpired()", self.ui)
 
-    def test_network_failure_does_not_clear_saved_key(self):
-        revalidation = self.ui.split("@MainActor private func revalidate() async {", 1)[1].split("@MainActor private func logout() {", 1)[0]
-        self.assertIn("} catch {", revalidation)
-        self.assertNotIn("logout()", revalidation.split("} catch {", 1)[1])
+    def test_transient_network_failure_preserves_key_but_closes_panel(self):
+        restore = self.ui.split("@MainActor private func restore() async {", 1)[1].split(
+            "@MainActor private func revalidate() async {", 1
+        )[0]
+        revalidate = self.ui.split("@MainActor private func revalidate() async {", 1)[1].split(
+            "@MainActor private func logout() {", 1
+        )[0]
+        for body in (restore, revalidate):
+            catch = body.split("} catch {", 1)[1]
+            self.assertNotIn("logout()", catch)
+            self.assertIn("authorizedKey = nil", catch)
+            self.assertNotIn("AccessKeyStore.remove()", catch)
+
+    def test_explicit_server_denial_removes_key(self):
+        self.assertIn("if http.statusCode == 401 || http.statusCode == 403", self.ui)
+        self.assertIn("catch is AccessAPI.ValidationError", self.ui)
+        self.assertIn("AccessKeyStore.remove()", self.ui)
+
+    def test_active_session_is_revalidated_periodically(self):
+        self.assertIn("Task.sleep(nanoseconds: 30_000_000_000)", self.ui)
+        self.assertIn("await revalidate()", self.ui)
 
 
 if __name__ == "__main__":
