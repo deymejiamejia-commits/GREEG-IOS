@@ -901,11 +901,13 @@ struct DRTExternalRootView: View {
             authorizedKey = key
             notifyAuthorized()
         } catch is AccessAPI.ValidationError {
-            // Revocada/bloqueada: borrar la sesión persistida inmediatamente.
+            // 401/403: revocación confirmada. Eliminar la credencial y pedir otra.
             logout()
         } catch {
-            // Sin confirmación remota no existe sesión autorizada: fail closed.
-            logout()
+            // Error de red/servidor: conservar la key para reintentar, pero no
+            // abrir el panel hasta que el servidor vuelva a confirmar la licencia.
+            authorizedKey = nil
+            authorizationNotified = false
         }
     }
 
@@ -932,8 +934,10 @@ struct DRTExternalRootView: View {
             // HTTP 401/403: revocación o bloqueo confirmado por el servidor.
             logout()
         } catch {
-            // Fail closed: si no se puede confirmar la licencia, cerrar sesión.
-            logout()
+            // Cerrar el panel ante una caída de red, sin destruir la key guardada.
+            // La app sigue bloqueada hasta conseguir una validación remota.
+            authorizedKey = nil
+            authorizationNotified = false
         }
     }
 
