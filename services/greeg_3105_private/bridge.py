@@ -46,8 +46,8 @@ def signed_request(
             "device": {"license_hash", "device_hash"},
             "upload": {"package_id"},
             "attest_challenge": {"purpose", "request_scope", "license_hash", "device_hash", "key_id"},
-            "attest_register": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "public_key_b64", "client_signature"},
-            "attest_verify": {"license_hash", "device_hash", "key_id", "challenge_id", "challenge", "request_scope", "method", "path", "body_sha256", "sent_at_ms", "client_signature"},
+            "attest_register": {"license_hash", "license_signing_hash", "device_hash", "key_id", "challenge_id", "challenge", "public_key_b64", "client_signature"},
+            "attest_verify": {"license_hash", "license_signing_hash", "device_hash", "key_id", "challenge_id", "challenge", "request_scope", "method", "path", "body_sha256", "sent_at_ms", "client_signature"},
             "license": {"license_hash", "device_hash"},
             "license_sync": {"license_hash", "expires_at"},
         }.get(action, set())
