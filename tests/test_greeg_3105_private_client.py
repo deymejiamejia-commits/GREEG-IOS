@@ -13,7 +13,7 @@ SOURCE = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTBundl
 class ProtectedClientCatalogTests(unittest.TestCase):
     def test_no_hardcoded_package_uuid_or_hash(self):
         self.assertIsNone(re.search(
-            r'UUID\\(uuidString:\\s*"[0-9a-fA-F-]{36}"\\)', SOURCE
+            r'UUID\(uuidString:\s*"[0-9a-fA-F-]{36}"\)', SOURCE
         ))
         self.assertIsNone(re.search(r'(?<![0-9a-f])[a-f0-9]{64}(?![0-9a-f])', SOURCE))
 
