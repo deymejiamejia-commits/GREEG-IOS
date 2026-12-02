@@ -59,6 +59,30 @@ workflows:
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
+          echo "=== Identidad real del checkout 3105 ==="
+          git rev-parse HEAD
+          git status --short
+          echo "=== Pruebas de persistencia presentes en este checkout ==="
+          grep -n '^    def test_' tests/test_greeg_3105_login_persistence.py
+          python3 - <<'PY'
+          from pathlib import Path
+          test_file = Path("tests/test_greeg_3105_login_persistence.py")
+          source = test_file.read_text(encoding="utf-8")
+          expected = (
+              "test_panel_never_opens_from_keychain_without_server_validation",
+              "test_server_expiration_is_persisted_and_used_on_relaunch",
+              "test_transient_network_failure_preserves_key_but_closes_panel",
+              "test_explicit_server_denial_removes_key",
+              "test_active_session_is_revalidated_periodically",
+          )
+          missing = [name for name in expected if f"def {name}(" not in source]
+          if missing:
+              raise SystemExit(
+                  "ERROR: Codemagic no recibió la suite vigente de persistencia; "
+                  f"faltan: {missing}"
+              )
+          print("Suite de persistencia vigente verificada: 5 pruebas.")
+          PY
           python3 -m pip install --disable-pip-version-check 'httpx==0.28.1'
           # Mantener exactamente las pruebas que ya ejecutaba el flujo.
           python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
