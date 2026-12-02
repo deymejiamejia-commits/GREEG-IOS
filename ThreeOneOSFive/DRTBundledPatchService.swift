@@ -835,14 +835,14 @@ enum DRTBundledPatchService {
         }
     }
 
-    /// Los paquetes privados de cielos conservan el nombre original del recurso.
-    /// Resolvemos el archivo real dentro del contenedor autorizado y cambiamos
-    /// SOLO el directorio de destino; nunca creamos archivos ni elegimos entre
-    /// varios candidatos ambiguos.
+    /// Resuelve el recurso de cielo dentro del contenedor autorizado del juego.
+    /// Algunas versiones de Free Fire cambian la ubicación/capitalización de
+    /// optionalmapponyres; no fijamos una sola ruta ni creamos destinos.
+    /// Solo aceptamos un archivo regular, no-symlink, con el prefijo esperado,
+    /// dentro de Documents/contentcache y con coincidencia única/verificable.
     private static func packageWithResolvedSkyTarget(
         _ package: DecodedPatchPackage
     ) throws -> DecodedPatchPackage {
-        let targetDirectory = ["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"].joined(separator: "/")
         let filenamePrefix = "optionalmap_pony."
         guard package.project.rules.count == 1,
               var rule = package.project.rules.first,
@@ -856,47 +856,76 @@ enum DRTBundledPatchService {
         let grant = ContainerStore.grantContainerAccess(containerPath)
         defer { if grant >= 0 { bad_query_release(grant) } }
         let root = URL(fileURLWithPath: containerPath, isDirectory: true)
-        let directoryURL = try PatchPathValidator.resolveContainedTargetURL(
-            relativePath: targetDirectory, containerRoot: root
+        let searchRoot = try PatchPathValidator.resolveContainedTargetURL(
+            relativePath: "Documents/contentcache", containerRoot: root
         )
-        guard FileManager.default.fileExists(atPath: directoryURL.path),
-              let names = try? FileManager.default.contentsOfDirectory(atPath: directoryURL.path)
-        else {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: searchRoot.path, isDirectory: &isDirectory),
+              isDirectory.boolValue,
+              let enumerator = FileManager.default.enumerator(
+                at: searchRoot,
+                includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles]
+              ) else {
             throw DRTBundledPatchError.targetMissing
         }
 
-        let regularCandidates = names.filter { name in
-            guard name.hasPrefix(filenamePrefix),
-                  name.count > filenamePrefix.count,
-                  !name.contains("/"),
-                  !name.contains("\\") else { return false }
-            let candidate = directoryURL.appendingPathComponent(name, isDirectory: false)
-            let attributes = try? FileManager.default.attributesOfItem(atPath: candidate.path)
-            let fileType = attributes?[.type] as? FileAttributeType
-            return fileType == .typeRegular
-        }.sorted()
+        var regularCandidates: [(name: String, relativePath: String)] = []
+        var inspected = 0
+        while let candidate = enumerator.nextObject() as? URL {
+            inspected += 1
+            guard inspected <= 20_000 else {
+                enumerator.skipDescendants()
+                break
+            }
+            let values = try? candidate.resourceValues(forKeys: [
+                .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey
+            ])
+            if values?.isSymbolicLink == true {
+                enumerator.skipDescendants()
+                continue
+            }
+            if values?.isDirectory == true { continue }
+            guard values?.isRegularFile == true,
+                  candidate.deletingLastPathComponent().lastPathComponent
+                    .caseInsensitiveCompare("optionalmapponyres") == .orderedSame,
+                  candidate.lastPathComponent.lowercased().hasPrefix(filenamePrefix),
+                  candidate.lastPathComponent.count > filenamePrefix.count else {
+                continue
+            }
+
+            let standardizedRoot = root.standardizedFileURL.path
+            let standardizedCandidate = candidate.standardizedFileURL.path
+            guard standardizedCandidate.hasPrefix(standardizedRoot + "/") else { continue }
+            let relativePath = String(standardizedCandidate.dropFirst(standardizedRoot.count + 1))
+            guard (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath else {
+                continue
+            }
+            regularCandidates.append((candidate.lastPathComponent, relativePath))
+        }
 
         let packagedFilename = rule.relativePath.split(separator: "/").last.map(String.init)
-        let selectedFilename: String
-        if let packagedFilename, regularCandidates.contains(packagedFilename) {
-            selectedFilename = packagedFilename
+        let selected: (name: String, relativePath: String)
+        if let packagedFilename,
+           let exact = regularCandidates.first(where: {
+               $0.name.caseInsensitiveCompare(packagedFilename) == .orderedSame
+           }) {
+            selected = exact
         } else if regularCandidates.count == 1, let only = regularCandidates.first {
-            selectedFilename = only
+            selected = only
         } else {
-            // Cero archivos o varios posibles: no adivinar ni escribir en una ruta nueva.
+            // No asumir un nombre entre archivos distintos ni escribir una ruta nueva.
             throw DRTBundledPatchError.targetMissing
         }
 
-        let resolvedPath = targetDirectory + "/" + selectedFilename
-        _ = try PatchPathValidator.canonicalRelativePath(resolvedPath)
         let targetURL = try PatchPathValidator.resolveContainedTargetURL(
-            relativePath: resolvedPath, containerRoot: root
+            relativePath: selected.relativePath, containerRoot: root
         )
         guard FileManager.default.fileExists(atPath: targetURL.path) else {
             throw DRTBundledPatchError.targetMissing
         }
 
-        rule.relativePath = resolvedPath
+        rule.relativePath = selected.relativePath
         var project = package.project
         project.rules = [rule]
         return DecodedPatchPackage(project: project, contentKey: package.contentKey)
