@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -15,7 +16,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private, client_attestation_request, license_validate
+from services.greeg_3105_private.bridge import download_private, client_attestation_request, license_validate, license_sync
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
@@ -93,6 +94,11 @@ class LicenseRequest(BaseModel):
     device_id: str = Field(min_length=1, max_length=128)
     app_id: Literal["3105"]
     attestation: ClientAttestationProof | None = None
+
+
+class LicenseSyncRequest(BaseModel):
+    license_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    expires_at: str = Field(min_length=20, max_length=64)
 
 
 
@@ -207,6 +213,20 @@ async def nexus_ui() -> Response:
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
+
+@app.post("/internal/nexus-license-sync")
+async def sync_nexus_license(payload: LicenseSyncRequest, http_request: Request) -> dict:
+    """Authenticated bot-to-bridge mirror; raw license keys never cross this endpoint."""
+    configured = os.environ.get("NEXUS_LICENSE_SYNC_SECRET", "")
+    presented = http_request.headers.get("Authorization", "")
+    if len(configured) < 48 or not hmac.compare_digest(presented, "Bearer " + configured):
+        raise HTTPException(401, "Unauthorized.")
+    try:
+        for target_app in ("3105", "3106"):
+            await asyncio.to_thread(license_sync, target_app, payload.license_hash, payload.expires_at)
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Private license registry unavailable.")
+    return {"ok": True}
 
 @app.post("/api/validate")
 async def validate_license(request: LicenseRequest) -> dict:
