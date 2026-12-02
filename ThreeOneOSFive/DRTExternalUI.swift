@@ -775,6 +775,8 @@ private struct KeyResponse: Decodable {
     let expires_at: String?
 }
 private enum AccessAPI {
+    enum ValidationError: Error { case licenseDenied }
+
     static func validate(_ key: String) async throws -> KeyResponse {
         #if DEBUG
         let configured = Bundle.main.object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL") as? String
@@ -802,7 +804,15 @@ private enum AccessAPI {
         )
         let (data, response) = try await session.data(for: request)
         session.finishTasksAndInvalidate()
-        guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
+        guard let http = response as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+        // 401/403 son una denegación explícita: una key revocada o bloqueada
+        // nunca debe confundirse con un fallo temporal de red.
+        if http.statusCode == 401 || http.statusCode == 403 {
+            throw ValidationError.licenseDenied
+        }
+        guard http.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }
         return try JSONDecoder().decode(KeyResponse.self, from: data)
@@ -819,10 +829,9 @@ struct DRTExternalRootView: View {
 
     init(onAuthorized: @escaping () -> Void) {
         self.onAuthorized = onAuthorized
-        // Restaurar la KEY sin esperar a que SwiftUI pinte la pantalla de
-        // acceso. Una sesión almacenada y no vencida entra directo al panel.
-        let cached = AccessKeyStore.load()
-        _authorizedKey = State(initialValue: AccessKeyStore.hasExpired() ? nil : cached)
+        // No abrir una sesión solo porque exista una key en Keychain.
+        // El panel aparece únicamente después de validar la key contra el servidor.
+        _authorizedKey = State(initialValue: nil)
     }
 
     var body: some View {
@@ -867,12 +876,28 @@ struct DRTExternalRootView: View {
             logout()
             return
         }
-        guard let key = authorizedKey ?? AccessKeyStore.load() else { return }
-        authorizedKey = key
-        // Una key guardada abre la interfaz desde el primer frame;
-        // la comprobación con el servidor se hace sin bloquear la pantalla.
-        notifyAuthorized()
-        Task { await revalidate() }
+        guard let key = AccessKeyStore.load() else { return }
+        do {
+            let response = try await AccessAPI.validate(key)
+            guard response.valid, !AccessKeyStore.hasExpired() else {
+                logout()
+                return
+            }
+            AccessKeyStore.markValidated(expiresAt: response.expires_at)
+            guard !AccessKeyStore.hasExpired() else {
+                logout()
+                return
+            }
+            authorizedKey = key
+            notifyAuthorized()
+        } catch is AccessAPI.ValidationError {
+            // Revocada/bloqueada: borrar la sesión persistida inmediatamente.
+            logout()
+        } catch {
+            // Sin confirmación del servidor no se abre el panel. La key se
+            // conserva para reintentar cuando vuelva la conectividad.
+            authorizedKey = nil
+        }
     }
 
     @MainActor private func revalidate() async {
@@ -890,18 +915,16 @@ struct DRTExternalRootView: View {
                 AccessKeyStore.markValidated(expiresAt: response.expires_at)
                 if AccessKeyStore.hasExpired() { logout() }
             } else {
-                // Un timeout o un límite temporal del servidor no borra la key.
-                // Solo una denegación definitiva obliga a volver a ingresar.
-                switch response.state {
-                case "expired", "revoked", "device_mismatch",
-                     "not_found", "invalid_key", "app_invalid":
-                    logout()
-                default:
-                    break
-                }
+                // Cualquier respuesta válida del servidor que niegue acceso
+                // invalida la sesión local, aunque el estado no sea conocido.
+                logout()
             }
+        } catch is AccessAPI.ValidationError {
+            // HTTP 401/403: revocación o bloqueo confirmado por el servidor.
+            logout()
         } catch {
-            // Fallos de red/Render: conservar la sesión y reintentar al volver.
+            // Un fallo transitorio durante una sesión ya abierta no equivale
+            // a una revocación; se reintentará al volver a primer plano.
         }
     }
 
