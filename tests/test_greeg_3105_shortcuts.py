@@ -133,7 +133,7 @@ class ShortcutActionTests(unittest.TestCase):
         delivery = SOURCE.split("private enum GREEGProtectedPatchDelivery", 1)[1].split(
             "enum DRTBundledPatchGroup", 1)[0]
         self.assertIn("DRTPrivateShortcutPackages", delivery)
-        self.assertIn("cachedPackage(for: slot, expectedSHA256: slot.bundledSHA256)", SOURCE)
+        self.assertRegex(SOURCE, r"cachedPackage\(\s*for: slot,\s*expectedSHA256: slot\.bundledSHA256\s*\)")
         self.assertIn("cachePackage(", SOURCE)
         self.assertIn("FileProtectionType.completeUntilFirstUserAuthentication", delivery)
         self.assertIn("isExcludedFromBackup = true", delivery)
