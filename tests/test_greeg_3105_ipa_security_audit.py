@@ -87,6 +87,7 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
             b"com.vmstore.private-patch-metadata.3106",
             b"vm-store-keys.onrender.com/api/validate",
             b"greeg-3105-private-patches-v2.onrender.com",
+            b"client-private-key.p256",
         ):
             with self.subTest(marker=value):
                 (self.app / "payload").write_bytes(value)
