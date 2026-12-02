@@ -54,7 +54,7 @@ enum DRTSoftwareDeviceKey {
     static func storageURL(fileName: String) throws -> URL {
         let root = try FileManager.default.url(for: .applicationSupportDirectory,
             in: .userDomainMask, appropriateFor: nil, create: true)
-        let directory = root.appendingPathComponent("DRTAttestation", isDirectory: true)
+        var directory = root.appendingPathComponent("DRTAttestation", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
             attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         try? FileManager.default.setAttributes(
@@ -73,7 +73,7 @@ enum DRTSoftwareDeviceKey {
     }
 
     private static func privateKey() throws -> P256.Signing.PrivateKey {
-        let url = try storageURL(fileName: keyFileName)
+        var url = try storageURL(fileName: keyFileName)
         if let data = try? Data(contentsOf: url),
            let key = try? P256.Signing.PrivateKey(rawRepresentation: data) {
             return key
