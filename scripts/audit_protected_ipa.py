@@ -11,11 +11,10 @@ import argparse
 import re
 from pathlib import Path
 
-# Reject full game-relative paths, random-suffix filenames and leftover
-# package files. Bare "shaders" and generic source-code diagnostics are not
-# secrets and are deliberately not treated as a leak.
+# Reject concrete randomized game filenames, not the generic directory
+# prefix used by the client to constrain a server-signed relativePath.
+# The prefix "Documents/contentcache/" alone is not a game target or secret.
 RAW_PATTERNS = (
-    re.compile(rb"Documents/contentcache/", re.IGNORECASE),
     re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}", re.IGNORECASE),
 )
 # Server credentials and private signing material must NEVER be compiled into
@@ -48,16 +47,19 @@ SERVER_SECRET_MARKERS = (
 )
 SECRET_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in SERVER_SECRET_MARKERS)
 CLIENT_MARKER_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in DESCRIPTIVE_CLIENT_MARKERS)
-_PATH_MARKERS = (
-    b"Documents/contentcache/",
-)
-UTF16_PATTERNS = tuple(
-    re.compile(encoded, re.IGNORECASE)
-    for marker in _PATH_MARKERS
-    for encoded in (
-        b"".join(bytes((byte, 0)) for byte in marker),
-        b"".join(bytes((0, byte)) for byte in marker),
+def _utf16_filename_pattern(prefix: bytes, little_endian: bool) -> re.Pattern[bytes]:
+    encoded_prefix = b"".join(
+        bytes((byte, 0)) if little_endian else bytes((0, byte))
+        for byte in prefix
     )
+    encoded_suffix = rb"(?:[A-Za-z0-9~_+\-=]\x00){12,}" if little_endian else rb"(?:\x00[A-Za-z0-9~_+\-=]){12,}"
+    return re.compile(encoded_prefix + encoded_suffix, re.IGNORECASE)
+
+
+UTF16_PATTERNS = tuple(
+    _utf16_filename_pattern(prefix, little_endian)
+    for prefix in (b"assetindexer.", b"shaders.", b"optionalmap_pony.")
+    for little_endian in (True, False)
 )
 INSTRUMENTATION_MARKERS = (
     "fridagadget", "libcycript", "mobilesubstrate.dylib",
