@@ -19,21 +19,19 @@ class ProtectedShortcutPathTests(unittest.TestCase):
         self.assertNotIn("com.dts.freefireth", PATCH)
         self.assertIn("digest == slot.bundledSHA256", PATCH)
 
-    def test_protected_sky_uses_the_real_optionalmap_target(self):
+    def test_protected_sky_uses_signed_package_path_and_validates_target(self):
         resolver = PATCH.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
             "private static func encryptedVaultData", 1
         )[0]
-        self.assertIn('let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"', resolver)
-        self.assertIn('["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"].joined(separator: "/")', resolver)
+        self.assertIn("let relativePath = rule.relativePath", resolver)
+        self.assertIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
         self.assertIn("PatchPathValidator.resolveContainedTargetURL(", resolver)
-        self.assertIn("appendingPathComponent(expectedSkyFilename, isDirectory: false)", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
         self.assertIn("values?.isSymbolicLink == false", resolver)
-        self.assertIn("canonicalRelativePath(relativePath)", resolver)
-        self.assertIn("standardizedCandidate.hasPrefix(standardizedRoot + \"/\")", resolver)
-        self.assertIn("throw DRTBundledPatchError.targetMissing", resolver)
-        self.assertNotIn("filenamePrefix", resolver)
-        self.assertNotIn("regularCandidates", resolver)
+        self.assertIn("verifiedRelativePath == relativePath", resolver)
+        self.assertIn("canonicalRelativePath(verifiedRelativePath)", resolver)
+        self.assertNotIn("optionalmap_pony", resolver)
+        self.assertNotIn("optionalmapponyres", resolver)
 
     def test_restore_uses_receipt_and_avoids_download(self):
         self.assertIn("let alreadyActive = activeSlot(in: slot.group) == slot", PATCH)
