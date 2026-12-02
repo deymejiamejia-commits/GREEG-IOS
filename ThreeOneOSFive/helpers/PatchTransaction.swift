@@ -771,6 +771,50 @@ enum PatchTransaction {
             && journal.status == .applied
     }
 
+    /// Returns every active transaction that owns at least one requested target.
+    /// Callers restore newest-first so stacked legacy patches unwind safely.
+    static func receiptsAffectingTargets(
+        _ targetKeys: Set<String>,
+        excludingProjectIDs: Set<UUID> = [],
+        backupRoot: URL,
+        fileManager: FileManager = .default
+    ) -> [PatchTransactionReceipt] {
+        guard !targetKeys.isEmpty,
+              let projectDirectories = try? fileManager.contentsOfDirectory(
+                at: backupRoot,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+              ) else { return [] }
+
+        var matches: [(Date, PatchTransactionReceipt)] = []
+        for projectDirectory in projectDirectories {
+            guard let projectID = UUID(uuidString: projectDirectory.lastPathComponent),
+                  !excludingProjectIDs.contains(projectID),
+                  let transactionDirectories = try? fileManager.contentsOfDirectory(
+                    at: projectDirectory,
+                    includingPropertiesForKeys: [.isDirectoryKey],
+                    options: [.skipsHiddenFiles]
+                  ) else { continue }
+
+            for transactionDirectory in transactionDirectories {
+                let journalURL = transactionDirectory.appendingPathComponent(journalFilename)
+                guard let journal = try? readJournal(journalURL),
+                      (minimumSchemaVersion...schemaVersion).contains(journal.schemaVersion),
+                      journal.projectID == projectID,
+                      journal.status == .applied || journal.status == .prepared,
+                      journal.records.contains(where: {
+                        targetKeys.contains($0.bundleID + "\\0" + $0.relativePath)
+                      }) else { continue }
+                matches.append((journal.createdAt, PatchTransactionReceipt(
+                    id: journal.transactionID,
+                    projectID: projectID,
+                    journalURL: journalURL
+                )))
+            }
+        }
+        return matches.sorted { $0.0 > $1.0 }.map(\\.1)
+    }
+
     static func appliedTargetKeys(
         backupRoot: URL,
         excludingProjectID: UUID? = nil,
