@@ -98,9 +98,8 @@ enum DRTPrivatePatchMetadata {
             // El catálogo canónico incluye los alias de Storage y fps144.
             let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje", "bubbles",
                 "sky_mia", "sky_scarface", "sky_nexus",
-                "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike",
-                "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo",
-                "texture_zelika_normal"]
+                "texture_goku", "texture_gordo", "texture_javier_miller",
+                "texture_maduro_preso_2", "texture_zelika_gordo"]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
@@ -1514,9 +1513,9 @@ struct DRTSelectionWorkflow: View {
         [.skyMia, .skyScarface, .skyNexus].filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var textures: [DRTBundledPatchSlot] {
-        [.textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
-         .textureMaduroPreso2, .texturePresidenteElSalvador, .textureZelikaGordo,
-         .textureZelikaNormal].filter { DRTPrivatePatchMetadata.isEnabled($0) }
+        [.textureGoku, .textureGordo, .textureZelikaGordo,
+         .textureJavierMiller, .textureMaduroPreso2]
+            .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
 
     private var chosenAim: DRTBundledPatchSlot? {
