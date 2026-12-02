@@ -844,8 +844,7 @@ enum DRTBundledPatchService {
         _ package: DecodedPatchPackage
     ) throws -> DecodedPatchPackage {
         let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"
-        let skyDirectory = ["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"]
-            .joined(separator: "/")
+        let skyDirectory = ["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"].joined(separator: "/")
         guard package.project.rules.count == 1,
               var rule = package.project.rules.first,
               (try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID,
