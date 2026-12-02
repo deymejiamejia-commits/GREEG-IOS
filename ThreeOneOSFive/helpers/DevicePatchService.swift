@@ -98,9 +98,9 @@ enum DevicePatchService {
     @discardableResult
     static func restoreConflictingTransactions(for projects: [PatchProject]) throws -> Int {
         let targetKeys = Set(projects.flatMap { project in
-            project.rules.map { $0.bundleID + "\\0" + $0.relativePath }
+            project.rules.map { $0.bundleID + "\0" + $0.relativePath }
         })
-        let incomingIDs = Set(projects.map(\\.id))
+        let incomingIDs = Set(projects.map(\.id))
         guard !targetKeys.isEmpty else { return 0 }
         let backupRoot = try PatchProjectLibrary.backupRootURL()
         let receipts = PatchTransaction.receiptsAffectingTargets(
