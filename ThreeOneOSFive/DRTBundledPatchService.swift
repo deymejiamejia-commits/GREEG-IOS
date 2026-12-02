@@ -1385,8 +1385,11 @@ private enum DRTCombinedPatchCoordinator {
             case .sky: label = "Cielos Mod"
             case .textures: label = "Textura"
             }
-            if !slot.hasBundledAsset {
-                issues.append("\(label) (\(slot.rawValue)): falta el paquete en la IPA")
+            // En Release protegido, cielos, hologramas y texturas llegan
+            // desde el catálogo/Storage privado. Exigir un recurso dentro de
+            // la IPA bloqueaba las opciones remotas aunque ya estuvieran autorizadas.
+            if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset {
+                issues.append("\(label) (\(slot.rawValue)): falta el paquete local")
             }
             do {
                 if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
