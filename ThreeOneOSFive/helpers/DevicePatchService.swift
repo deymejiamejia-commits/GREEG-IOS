@@ -92,6 +92,28 @@ enum DevicePatchService {
         }
     }
 
+    /// Safely unwind older projects that own a target required by the new
+    /// selection. restore() verifies each target against its exact recorded
+    /// replacement/original digest and refuses unknown modifications.
+    @discardableResult
+    static func restoreConflictingTransactions(for projects: [PatchProject]) throws -> Int {
+        let targetKeys = Set(projects.flatMap { project in
+            project.rules.map { $0.bundleID + "\\0" + $0.relativePath }
+        })
+        let incomingIDs = Set(projects.map(\\.id))
+        guard !targetKeys.isEmpty else { return 0 }
+        let backupRoot = try PatchProjectLibrary.backupRootURL()
+        let receipts = PatchTransaction.receiptsAffectingTargets(
+            targetKeys,
+            excludingProjectIDs: incomingIDs,
+            backupRoot: backupRoot
+        )
+        for receipt in receipts {
+            try restore(receipt: receipt)
+        }
+        return receipts.count
+    }
+
     static func latestReceipt(projectID: UUID) -> PatchTransactionReceipt? {
         guard let backupRoot = try? PatchProjectLibrary.backupRootURL() else { return nil }
         return PatchTransaction.latestReceipt(projectID: projectID, backupRoot: backupRoot)
