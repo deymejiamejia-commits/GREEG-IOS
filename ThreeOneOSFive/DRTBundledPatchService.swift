@@ -562,7 +562,7 @@ enum DRTBundledPatchService {
     /// el tiempo de ejecución de App Intents en segundo plano.
     static func prepareShortcutPackages(_ slots: [DRTBundledPatchSlot]) throws {
         try ensureRemoteCatalog()
-        guard slots.count == 4, Set(slots).count == 4 else {
+        guard slots.count == 4, Set(slots.map(\.rawValue)).count == 4 else {
             throw DRTCombinedSelectionError.incomplete
         }
         for slot in slots {
