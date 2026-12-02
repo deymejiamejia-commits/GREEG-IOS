@@ -1,72 +1,68 @@
 import Foundation
 import CommonCrypto
 
-class SecurityGuardService {
+final class SecurityGuardService {
     static let shared = SecurityGuardService()
-    
-    // Función para calcular el SHA256 de un archivo local de Free Fire
+
+    private init() {}
+
+    // Devuelve nil si el archivo no puede leerse: nunca se interpreta como válido.
     func fileSHA256(path: String) -> String? {
         let url = URL(fileURLWithPath: path)
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
         var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
         data.withUnsafeBytes { bytes in
             _ = CC_SHA256(bytes.baseAddress, CC_LONG(data.count), &digest)
         }
         return digest.map { String(format: "%02x", $0) }.joined()
     }
-    
-    // Comprueba el estado con el servidor y valida integridad
-    func verifyGameIntegrityAndCompatibility(localFilePath: String, completion: @escaping (Bool, String) -> Void) {
-        let urlString = "https://drt-telegram-bot.onrender.com/compatibility?app_build=7"
-        guard let url = URL(string: urlString) else {
-            completion(true, "URL inválida")
+
+    /// Verificación heredada: cualquier fallo de red, HTTP, formato o hash bloquea.
+    /// La autorización principal de paquetes continúa en el gateway con atestación.
+    func verifyGameIntegrityAndCompatibility(
+        localFilePath: String,
+        completion: @escaping (Bool, String) -> Void
+    ) {
+        guard let url = URL(string: "https://drt-telegram-bot.onrender.com/compatibility?app_build=7"),
+              url.scheme?.lowercased() == "https" else {
+            completion(false, "No se pudo validar la seguridad con el servidor.")
             return
         }
-        
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            guard let data = data, error == nil else {
-                completion(true, "Sin conexión al servidor")
+
+        URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
+            func finish(_ allowed: Bool, _ message: String) {
+                DispatchQueue.main.async { completion(allowed, message) }
+            }
+
+            guard error == nil,
+                  let http = response as? HTTPURLResponse,
+                  (200...299).contains(http.statusCode),
+                  let data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let enabled = json["enabled"] as? Bool,
+                  let hashes = json["sha256"] as? [String: String],
+                  let serverAvatarHash = hashes["avatar"]?.lowercased(),
+                  serverAvatarHash.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
+                  let localHash = self?.fileSHA256(path: localFilePath)?.lowercased(),
+                  localHash.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else {
+                finish(false, "No se pudo verificar la integridad. Parches bloqueados por seguridad.")
                 return
             }
-            
-            do {
-                if let json = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
-                   let enabled = json["enabled"] as? Bool,
-                   let hashes = json["sha256"] as? [String: String],
-                   let serverAvatarHash = hashes["avatar"] {
-                    
-                    // Si el servidor ya desactivó globalmente los parches
-                    if !enabled {
-                        let message = json["message"] as? String ?? "Parches pausados por seguridad."
-                        completion(false, message)
-                        return
-                    }
-                    
-                    // Validación local: Comparamos el archivo del juego con el hash autorizado
-                    if let localHash = self.fileSHA256(path: localFilePath) {
-                        if localHash != serverAvatarHash {
-                            // ¡Garena actualizó o modificó el archivo! El hash no coincide.
-                            print("¡Alerta! El hash local no coincide. Garena actualizó el juego.")
-                            
-                            // No realizar acciones administrativas desde la IPA.
-                            // Registrar el incidente en el servidor mediante un endpoint
-                            // autenticado para clientes, sin claves maestras embebidas.
-                            
-                            completion(false, "Free Fire se ha actualizado. Parches bloqueados automáticamente.")
-                            return
-                        }
-                    }
-                    
-                    completion(true, "OK")
-                } else {
-                    completion(true, "Respuesta no válida")
-                }
-            } catch {
-                completion(true, "Error de análisis")
+
+            guard enabled else {
+                let message = json["message"] as? String ?? "Parches pausados por seguridad."
+                finish(false, message)
+                return
             }
+
+            guard localHash == serverAvatarHash else {
+                finish(false, "Free Fire se ha actualizado o el archivo no coincide. Parches bloqueados.")
+                return
+            }
+
+            finish(true, "OK")
         }.resume()
     }
-    
-    // La revocación global es una decisión del backend. No colocar tokens
-    // administrativos dentro del ejecutable ni del código fuente.
+
+    // Nunca colocar tokens administrativos ni claves maestras dentro del ejecutable.
 }
