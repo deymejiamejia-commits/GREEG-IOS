@@ -106,18 +106,35 @@ class ShortcutActionTests(unittest.TestCase):
             "fileprivate static func preflightTarget", 1)[0]
         self.assertIn('(.textures, "Texturas")', service)
 
-    def test_sky_target_directory_is_assembled_without_shipping_path_marker(self):
-        self.assertNotIn("Documents/contentcache/", SOURCE)
-        self.assertIn('["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"].joined(separator: "/")', SOURCE)
+    def test_sky_target_comes_from_signed_package_and_is_confined(self):
+        resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
+            "private static func encryptedVaultData", 1
+        )[0]
+        self.assertIn("let relativePath = rule.relativePath", resolver)
+        self.assertIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertIn("PatchPathValidator.canonicalRelativePath(relativePath)", resolver)
+        self.assertIn("PatchPathValidator.resolveContainedTargetURL(", resolver)
+        self.assertIn("values?.isRegularFile == true", resolver)
+        self.assertIn("values?.isSymbolicLink == false", resolver)
+        self.assertIn("verifiedRelativePath == relativePath", resolver)
+        self.assertNotIn("optionalmap_pony", resolver)
+        self.assertNotIn("optionalmapponyres", resolver)
 
-    def test_protected_sky_and_texture_paths_are_not_embedded_in_the_app(self):
-        service = SOURCE.split("private static func bundledPackage(", 1)[1].split(
-            "// MARK: - Modo Archivos", 1)[0]
-        self.assertNotIn("Documents/contentcache/", service)
-        self.assertIn("PatchPathValidator.canonicalRelativePath(rule.relativePath)", service)
-        self.assertIn("!rule.relativePath.contains(\"..\")", service)
-        self.assertIn('!rule.relativePath.hasPrefix("/")', service)
-        self.assertIn("GREEGProtectedPatchDelivery.download(slot)", service)
+    def test_protected_sky_path_is_signed_and_validated_before_use(self):
+        resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
+            "private static func encryptedVaultData", 1
+        )[0]
+        self.assertIn("let relativePath = rule.relativePath", resolver)
+        self.assertIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertIn("PatchPathValidator.canonicalRelativePath(relativePath)", resolver)
+        self.assertIn("PatchPathValidator.resolveContainedTargetURL(", resolver)
+        self.assertIn("values?.isRegularFile == true", resolver)
+        self.assertIn("values?.isSymbolicLink == false", resolver)
+        self.assertIn("verifiedRelativePath == relativePath", resolver)
+        delivery = SOURCE.split("private static func bundledPackage(", 1)[1].split(
+            "// MARK: - Modo Archivos", 1
+        )[0]
+        self.assertIn("GREEGProtectedPatchDelivery.download(slot)", delivery)
 
     def test_activation_restores_verified_older_projects_before_reusing_targets(self):
         transaction = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
