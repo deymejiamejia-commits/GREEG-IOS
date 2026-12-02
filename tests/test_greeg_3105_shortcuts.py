@@ -101,12 +101,14 @@ class ShortcutActionTests(unittest.TestCase):
             "fileprivate static func preflightTarget", 1)[0]
         self.assertIn('(.textures, "Texturas")', service)
 
-    def test_protected_sky_and_texture_paths_are_bound_to_confirmed_game_directories(self):
+    def test_protected_sky_and_texture_paths_are_not_embedded_in_the_app(self):
         service = SOURCE.split("private static func bundledPackage(", 1)[1].split(
             "// MARK: - Modo Archivos", 1)[0]
-        self.assertIn('Documents/contentcache/Optional/ios/optionalmapponyres/', service)
-        self.assertIn('Documents/contentcache/Optional/ios/optionalavatarres/gameassetbundles/', service)
-        self.assertIn('!rule.relativePath.hasPrefix(requiredDirectory)', service)
+        self.assertNotIn("Documents/contentcache/", service)
+        self.assertIn("PatchPathValidator.canonicalRelativePath(rule.relativePath)", service)
+        self.assertIn("!rule.relativePath.contains(\"..\")", service)
+        self.assertIn('!rule.relativePath.hasPrefix("/")', service)
+        self.assertIn("GREEGProtectedPatchDelivery.download(slot)", service)
 
     def test_combined_rollback_reports_texture_failures_as_textures(self):
         coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1].split(
