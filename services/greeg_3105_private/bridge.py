@@ -132,7 +132,7 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
     metadata = {
         "license_hash": hmac.new(
             hash_secret.encode("utf-8"),
-            key.strip().upper().encode("utf-8"),
+            " ".join(key.split()).upper().encode("utf-8"),
             hashlib.sha256,
         ).hexdigest(),
         "device_hash": hashlib.sha256(device_id.encode("utf-8")).hexdigest(),
