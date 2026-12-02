@@ -2433,11 +2433,15 @@ private struct DRTExternalPanel: View {
                     throw NSError(domain: "NexusShortcutSave", code: 1,
                                   userInfo: [NSLocalizedDescriptionKey: "Opciones no disponibles en el catálogo privado:\n\(list)"])
                 }
+                // Preparar los cuatro .3105 mientras la app está abierta.
+                // El Atajo no tendrá que descargar 4 archivos ni repetir
+                // 4 atestaciones durante su corta ventana en segundo plano.
+                try DRTBundledPatchService.prepareShortcutPackages([hologram, aim, sky, texture])
                 guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
                                   userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la combinación para Atajos."])
                 }
-                return "Guardado para Atajos: Holograma \(hologram.rawValue) + AIM \(aim.rawValue) + Cielo \(sky.rawValue) + Textura \(texture.rawValue)."
+                return "Combinación guardada y paquetes privados preparados para Atajos: Holograma \(hologram.rawValue) + AIM \(aim.rawValue) + Cielo \(sky.rawValue) + Textura \(texture.rawValue)."
             }
             await MainActor.run {
                 patchBusy = false
