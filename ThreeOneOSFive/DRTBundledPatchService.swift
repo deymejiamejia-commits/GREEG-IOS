@@ -835,15 +835,14 @@ enum DRTBundledPatchService {
         }
     }
 
-    /// Los paquetes privados de cielos conservan el nombre original del recurso,
-    /// pero el juego instala ese recurso dentro de Documents/contentcache/... .
-    /// Resolvemos el archivo real en el contenedor autorizado y cambiamos SOLO
-    /// el directorio de destino; nunca creamos un archivo nuevo ni elegimos entre
+    /// Los paquetes privados de cielos conservan el nombre original del recurso.
+    /// Resolvemos el archivo real dentro del contenedor autorizado y cambiamos
+    /// SOLO el directorio de destino; nunca creamos archivos ni elegimos entre
     /// varios candidatos ambiguos.
     private static func packageWithResolvedSkyTarget(
         _ package: DecodedPatchPackage
     ) throws -> DecodedPatchPackage {
-        let targetDirectory = "Documents/contentcache/Optional/ios/optionalmapponyres"
+        let targetDirectory = ["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"].joined(separator: "/")
         let filenamePrefix = "optionalmap_pony."
         guard package.project.rules.count == 1,
               var rule = package.project.rules.first,
