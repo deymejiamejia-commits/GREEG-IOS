@@ -91,11 +91,22 @@ enum ContainerStore {
     ]
 
     static func resolveAppContainerPath(bundleID: String) -> String? {
-        // El path del catálogo de LaunchServices NO concede acceso al sandbox.
-        // Primero activar y retener siempre el sandbox extension de MCM; si no,
-        // fileExists puede fallar aunque el contenedor exista y la ruta sea correcta.
+        // En iOS 18.x el proceso de la IPA puede tener acceso al contenedor
+        // expuesto por LaunchServices aunque MCM no entregue una lease usable.
+        // Mantener este camino primero evita bloquear todos los slots por un
+        // fallo de activación MCM introducido al resolver Cielos Mod.
         guard !bundleID.isEmpty else { return nil }
 
+        let catalog = installedAppInfo() as? [String: [String: Any]] ?? [:]
+        if let path = catalog[bundleID]?["container"] as? String,
+           isApplicationContainerPath(path),
+           FileManager.default.fileExists(atPath: path) {
+            log("patch: using accessible LaunchServices application container for \(bundleID)")
+            return path
+        }
+
+        // Si LaunchServices no da una ruta accesible, exigir una lease MCM
+        // activada antes de aceptar el contenedor como destino.
         var lookupError: NSString?
         if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError),
            isApplicationContainerPath(path),
@@ -103,20 +114,16 @@ enum ContainerStore {
             return path
         }
 
-        // En iOS 26+ el llamador puede obtener un permiso equivalente mediante
-        // bad_query. En versiones anteriores no devolver una ruta del catálogo
-        // sin permiso: hacerlo provoca falsos "archivo original no encontrado".
-        if shouldUseBadQuery {
-            let catalog = installedAppInfo() as? [String: [String: Any]] ?? [:]
-            if let path = catalog[bundleID]?["container"] as? String,
-               isApplicationContainerPath(path),
-               FileManager.default.fileExists(atPath: path) {
-                log("patch: using validated LaunchServices container with iOS 26 traversal grant for \(bundleID)")
-                return path
-            }
+        // En iOS 26+ bad_query puede aportar un permiso de traversal adicional,
+        // pero nunca se acepta una ruta que no exista o no sea un contenedor app.
+        if shouldUseBadQuery,
+           let path = catalog[bundleID]?["container"] as? String,
+           isApplicationContainerPath(path),
+           FileManager.default.fileExists(atPath: path) {
+            log("patch: using validated LaunchServices container with iOS 26 traversal grant for \(bundleID)")
+            return path
         }
 
-        // Si iOS no concede acceso, detener la operación; jamás simular éxito.
         log("patch: real application container unavailable for \(bundleID); error=\(lookupError.map { String($0) } ?? "not-found-or-denied")")
         return nil
     }
