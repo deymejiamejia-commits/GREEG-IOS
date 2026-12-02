@@ -1,10 +1,9 @@
 import Foundation
 import CommonCrypto
 
-final class SecurityGuardService {
+class SecurityGuardService {
     static let shared = SecurityGuardService()
 
-    private init() {}
 
     // Devuelve nil si el archivo no puede leerse: nunca se interpreta como válido.
     func fileSHA256(path: String) -> String? {
