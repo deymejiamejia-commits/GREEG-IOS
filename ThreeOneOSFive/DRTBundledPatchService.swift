@@ -846,22 +846,10 @@ enum DRTBundledPatchService {
                   !rule.relativePath.hasPrefix("/")
             else { throw DRTBundledPatchError.unexpectedContents }
 
-            // Cielos y texturas deben apuntar a los directorios originales
-            // confirmados para Free Fire normal. El nombre del archivo lo
-            // aporta la regla firmada del paquete privado; no se adivina.
-            let requiredDirectory: String?
-            switch slot.group {
-            case .sky:
-                requiredDirectory = "Documents/contentcache/Optional/ios/optionalmapponyres/"
-            case .textures:
-                requiredDirectory = "Documents/contentcache/Optional/ios/optionalavatarres/gameassetbundles/"
-            case .avatar, .hologram:
-                requiredDirectory = nil
-            }
-            if let requiredDirectory,
-               !rule.relativePath.hasPrefix(requiredDirectory) {
-                throw DRTBundledPatchError.unexpectedContents
-            }
+            // En modo protegido, la ruta de destino procede exclusivamente
+            // del paquete entregado por la API privada y se valida como ruta
+            // relativa canónica. No se compilan prefijos del contenedor del juego:
+            // la autorización del catálogo y el SHA-256 remoto son la autoridad.
             expectedPath = rule.relativePath
         } else {
             switch slot.group {
