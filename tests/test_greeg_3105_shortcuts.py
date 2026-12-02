@@ -110,6 +110,11 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('!rule.relativePath.hasPrefix("/")', service)
         self.assertIn("GREEGProtectedPatchDelivery.download(slot)", service)
 
+    def test_remote_combination_does_not_require_assets_embedded_in_ipa(self):
+        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1]
+        self.assertIn("if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset", coordinator)
+        self.assertIn("DRTBundledPatchService.preflightTarget(for: slot)", coordinator)
+
     def test_combined_rollback_reports_texture_failures_as_textures(self):
         coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1].split(
             "/// Aplica la combinación guardada", 1)[0]
