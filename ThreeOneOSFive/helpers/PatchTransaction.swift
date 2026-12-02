@@ -803,7 +803,7 @@ enum PatchTransaction {
                       journal.projectID == projectID,
                       journal.status == .applied || journal.status == .prepared,
                       journal.records.contains(where: {
-                        targetKeys.contains($0.bundleID + "\\0" + $0.relativePath)
+                        targetKeys.contains($0.bundleID + "\0" + $0.relativePath)
                       }) else { continue }
                 matches.append((journal.createdAt, PatchTransactionReceipt(
                     id: journal.transactionID,
@@ -812,7 +812,7 @@ enum PatchTransaction {
                 )))
             }
         }
-        return matches.sorted { $0.0 > $1.0 }.map(\\.1)
+        return matches.sorted { $0.0 > $1.0 }.map(\.1)
     }
 
     static func appliedTargetKeys(
