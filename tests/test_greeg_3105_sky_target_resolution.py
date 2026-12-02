@@ -7,13 +7,13 @@ SERVICE = (ROOT / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encod
 
 
 class SkyTargetResolutionTests(unittest.TestCase):
-    def test_sky_target_is_discovered_under_contentcache_not_one_hardcoded_path(self):
+    def test_sky_target_uses_the_confirmed_exact_directory_without_embedding_a_path_marker(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
             "private static func encryptedVaultData", 1
         )[0]
-        self.assertIn('relativePath: "Documents/contentcache"', resolver)
-        self.assertIn('caseInsensitiveCompare("optionalmapponyres")', resolver)
-        self.assertNotIn('joined(separator: "/")', resolver)
+        self.assertIn('["Documents", "contentcache", "Optional", "ios", "optionalmapponyres"]', resolver)
+        self.assertIn('joined(separator: "/")', resolver)
+        self.assertIn("resolveContainedTargetURL(", resolver)
 
     def test_only_regular_non_symlink_sky_files_are_accepted(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
@@ -24,24 +24,25 @@ class SkyTargetResolutionTests(unittest.TestCase):
         self.assertIn("values?.isSymbolicLink == true", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
         self.assertIn('let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"', resolver)
-        self.assertIn("candidate.lastPathComponent == expectedSkyFilename", resolver)
+        self.assertIn("appendingPathComponent(expectedSkyFilename, isDirectory: false)", resolver)
+        self.assertIn("values?.isRegularFile == true", resolver)
         self.assertNotIn("filenamePrefix", resolver)
 
     def test_target_must_be_unique_or_match_packaged_filename_and_stay_contained(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
             "private static func encryptedVaultData", 1
         )[0]
-        self.assertIn("regularCandidates.count == 1", resolver)
-        self.assertIn("No usar el nombre empaquetado", resolver)
         self.assertIn("canonicalRelativePath(relativePath)", resolver)
+        self.assertIn("standardizedCandidate.hasPrefix(standardizedRoot + \"/\")", resolver)
         self.assertIn("resolveContainedTargetURL(", resolver)
 
-    def test_scan_is_bounded_and_fails_closed(self):
+    def test_missing_exact_sky_file_fails_closed(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
             "private static func encryptedVaultData", 1
         )[0]
-        self.assertIn("inspected <= 20_000", resolver)
-        self.assertIn("guard !scanLimitExceeded", resolver)
+        self.assertIn("guard values?.isRegularFile == true", resolver)
+        self.assertIn("values?.isSymbolicLink != true", resolver)
+        self.assertIn("throw DRTBundledPatchError.targetMissing", resolver)
 
 
 if __name__ == "__main__":
