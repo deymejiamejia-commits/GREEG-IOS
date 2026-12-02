@@ -165,6 +165,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
             raise HTTPException(403, "Client attestation body mismatch.")
         metadata = {
             "license_hash": _license_fingerprint(request.key),
+            "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
             "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
             "key_id": proof.key_id,
             "challenge_id": proof.challenge_id,
@@ -300,6 +301,7 @@ async def create_client_attestation_challenge(
         "purpose": request.purpose,
         "request_scope": request.request_scope,
         "license_hash": _license_fingerprint(request.key),
+        "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
         "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
         "key_id": request.key_id,
     }
