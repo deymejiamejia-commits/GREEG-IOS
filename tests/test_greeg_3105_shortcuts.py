@@ -129,6 +129,22 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset", coordinator)
         self.assertIn("DRTBundledPatchService.preflightTarget(for: slot)", coordinator)
 
+    def test_shortcut_packages_are_preloaded_into_private_app_storage(self):
+        delivery = SOURCE.split("private enum GREEGProtectedPatchDelivery", 1)[1].split(
+            "enum DRTBundledPatchGroup", 1)[0]
+        self.assertIn("DRTPrivateShortcutPackages", delivery)
+        self.assertIn("cachedPackage(for: slot, expectedSHA256: slot.bundledSHA256)", SOURCE)
+        self.assertIn("cachePackage(", SOURCE)
+        self.assertIn("FileProtectionType.completeUntilFirstUserAuthentication", delivery)
+        self.assertIn("isExcludedFromBackup = true", delivery)
+
+    def test_save_prepares_all_four_packages_before_persisting_shortcut_profile(self):
+        save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
+            "private func refreshPatchSelections()", 1)[0]
+        self.assertIn("prepareShortcutPackages([hologram, aim, sky, texture])", save)
+        self.assertLess(save.index("prepareShortcutPackages("),
+                        save.index("DRTSavedPatchProfile.save("))
+
     def test_combined_rollback_reports_texture_failures_as_textures(self):
         coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1].split(
             "/// Aplica la combinación guardada", 1)[0]
