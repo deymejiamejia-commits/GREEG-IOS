@@ -508,9 +508,12 @@ enum DRTBundledPatchService {
     }
 
     static func refreshRemoteCatalogNow() throws {
-        if GREEGProtectedPatchDelivery.isEnabled {
-            try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+        // Los Atajos nunca deben aplicar desde una autorización local/offline.
+        // Cada activación exige consultar el catálogo protegido al servidor.
+        guard GREEGProtectedPatchDelivery.isEnabled else {
+            throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
     }
 
     private static let avatarPath = ""
