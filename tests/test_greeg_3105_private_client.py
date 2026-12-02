@@ -67,6 +67,10 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("Application Support", runtime)
         self.assertIn("FileProtectionType.completeUntilFirstUserAuthentication", runtime)
         self.assertIn("client-attestation-state.json", attestation)
+        self.assertIn("hasUsablePrivateKey", attestation)
+        self.assertNotIn("client-private-key.p256", runtime)
+        self.assertIn('private static let keyFileName = "a.bin"', runtime)
+        self.assertIn("isExcludedFromBackup = true", runtime)
 
 if __name__ == "__main__":
     unittest.main()
