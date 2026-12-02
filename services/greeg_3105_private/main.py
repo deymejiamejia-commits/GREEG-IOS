@@ -30,22 +30,18 @@ SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
-    "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike",
-    "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo",
-    "texture_zelika_normal"
+    "texture_goku", "texture_gordo", "texture_javier_miller",
+    "texture_maduro_preso_2", "texture_zelika_gordo"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
-# Keep this allowlist in sync with vmstore-private-bridge's catalog upload
-# validator. Both legacy route aliases and canonical Storage slots are present
-# in the signed catalog; fps144 is an optional compatibility entry.
-# The private catalog maps all four AIM slots and all three hologram slots.
+# Must match the current 15-slot catalog emitted by nexus-private-storage-bridge.
+# Legacy texture slots are intentionally excluded from the 3105 production catalog.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
-    "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike",
-    "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo",
-    "texture_zelika_normal"
+    "texture_goku", "texture_gordo", "texture_javier_miller",
+    "texture_maduro_preso_2", "texture_zelika_gordo"
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
