@@ -23,14 +23,16 @@ class SkyTargetResolutionTests(unittest.TestCase):
         self.assertIn(".isSymbolicLinkKey", resolver)
         self.assertIn("values?.isSymbolicLink == true", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
-        self.assertIn('let filenamePrefix = "optionalmap_pony."', resolver)
+        self.assertIn('let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"', resolver)
+        self.assertIn("candidate.lastPathComponent == expectedSkyFilename", resolver)
+        self.assertNotIn("filenamePrefix", resolver)
 
     def test_target_must_be_unique_or_match_packaged_filename_and_stay_contained(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
             "private static func encryptedVaultData", 1
         )[0]
         self.assertIn("regularCandidates.count == 1", resolver)
-        self.assertIn("caseInsensitiveCompare(packagedFilename)", resolver)
+        self.assertIn("No usar el nombre empaquetado", resolver)
         self.assertIn("canonicalRelativePath(relativePath)", resolver)
         self.assertIn("resolveContainedTargetURL(", resolver)
 
