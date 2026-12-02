@@ -49,6 +49,7 @@ class Protected3105BuildTests(unittest.TestCase):
         swift = (base / "DRTBundledPatchService.swift").read_text()
         self.assertIn("Data(repeating: 0, count: 32)", swift)
         self.assertNotIn("assetindexer.U6Zffc4", swift)
+        self.assertNotIn("optionalmap_pony.aDRiwWZ", swift)
         with (base / "Info.plist").open("rb") as src:
             self.assertEqual(
                 plistlib.load(src)["GREEG_3105_PATCH_API_URL"],
