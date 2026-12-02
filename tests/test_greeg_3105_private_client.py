@@ -13,7 +13,7 @@ SOURCE = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTBundl
 class ProtectedClientCatalogTests(unittest.TestCase):
     def test_no_hardcoded_package_uuid_or_hash(self):
         self.assertIsNone(re.search(
-            r'UUID\(uuidString:\s*"[0-9a-fA-F-]{36}"\)', SOURCE
+            r'UUID\\(uuidString:\\s*"[0-9a-fA-F-]{36}"\\)', SOURCE
         ))
         self.assertIsNone(re.search(r'(?<![0-9a-f])[a-f0-9]{64}(?![0-9a-f])', SOURCE))
 
@@ -34,8 +34,20 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        for slot in ("sky_mia", "sky_scarface", "sky_nexus", "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike", "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"):
+        # Catálogo remoto vigente: tres cielos y cinco texturas actuales.
+        # Los nombres antiguos se conservan solo para recibos históricos,
+        # no como slots seleccionables ni como requisitos del manifiesto.
+        for slot in (
+            "sky_mia", "sky_scarface", "sky_nexus",
+            "texture_goku", "texture_gordo", "texture_javier_miller",
+            "texture_maduro_preso_2", "texture_zelika_gordo",
+        ):
             self.assertIn(slot, SOURCE)
+        for legacy in (
+            "texture_maduro_nike", "texture_presidente_el_salvador",
+            "texture_zelika_normal",
+        ):
+            self.assertNotIn('"' + legacy + '"', SOURCE)
         self.assertIn("let allowedSlots = requiredSlots", SOURCE)
         self.assertIn('"nexus_logo"', SOURCE)
         self.assertIn('"holo_personaje"', SOURCE)
