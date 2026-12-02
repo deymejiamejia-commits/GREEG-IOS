@@ -91,22 +91,29 @@ enum ContainerStore {
     ]
 
     static func resolveAppContainerPath(bundleID: String) -> String? {
-        // Nunca usar una carpeta temporal como sustituto del contenedor destino:
-        // eso provocaba un "activado" falso, sin modificar el archivo del juego.
+        // El path del catálogo de LaunchServices NO concede acceso al sandbox.
+        // Primero activar y retener siempre el sandbox extension de MCM; si no,
+        // fileExists puede fallar aunque el contenedor exista y la ruta sea correcta.
         guard !bundleID.isEmpty else { return nil }
-
-        let catalog = installedAppInfo() as? [String: [String: Any]] ?? [:]
-        if let path = catalog[bundleID]?["container"] as? String,
-           isApplicationContainerPath(path),
-           FileManager.default.fileExists(atPath: path) {
-            return path
-        }
 
         var lookupError: NSString?
         if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError),
            isApplicationContainerPath(path),
            FileManager.default.fileExists(atPath: path) {
             return path
+        }
+
+        // En iOS 26+ el llamador puede obtener un permiso equivalente mediante
+        // bad_query. En versiones anteriores no devolver una ruta del catálogo
+        // sin permiso: hacerlo provoca falsos "archivo original no encontrado".
+        if shouldUseBadQuery {
+            let catalog = installedAppInfo() as? [String: [String: Any]] ?? [:]
+            if let path = catalog[bundleID]?["container"] as? String,
+               isApplicationContainerPath(path),
+               FileManager.default.fileExists(atPath: path) {
+                log("patch: using validated LaunchServices container with iOS 26 traversal grant for \(bundleID)")
+                return path
+            }
         }
 
         // Si iOS no concede acceso, detener la operación; jamás simular éxito.
