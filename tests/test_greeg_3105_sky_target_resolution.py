@@ -26,8 +26,8 @@ class SkyTargetResolutionTests(unittest.TestCase):
         self.assertIn(".isSymbolicLinkKey", resolver)
         self.assertIn("values?.isSymbolicLink == false", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
-        self.assertIn('let expectedSkyFilename = "optionalmap_pony.aDRiwWZdw34CHQQbXGPW1cF1SDk~3D"', resolver)
-        self.assertIn("appendingPathComponent(expectedSkyFilename, isDirectory: false)", resolver)
+        self.assertIn("let relativePath = rule.relativePath", resolver)
+        self.assertIn("verifiedRelativePath == relativePath", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
         self.assertNotIn("filenamePrefix", resolver)
 
