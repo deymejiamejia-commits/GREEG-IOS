@@ -14,10 +14,15 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("shortcutSkySelection = .skyMia", UI)
         self.assertIn("shortcutSkySelection = .skyScarface", UI)
         self.assertIn("shortcutSkySelection = .skyNexus", UI)
-        for slot in ("textureGoku", "textureGordo", "textureJavierMiller", "textureMaduroNike",
-                     "textureMaduroPreso2", "texturePresidenteElSalvador", "textureZelikaGordo",
-                     "textureZelikaNormal"):
-            self.assertIn("slot = ." + slot, UI)
+        # Solo las cinco texturas vigentes se pueden seleccionar desde Atajos.
+        # Los nombres antiguos pueden permanecer en el enum para restaurar recibos
+        # históricos, pero nunca deben aparecer en el puente de selección.
+        texture_action = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
+        for slot in ("textureGoku", "textureGordo", "textureJavierMiller",
+                     "textureMaduroPreso2", "textureZelikaGordo"):
+            self.assertIn("slot = ." + slot, texture_action)
+        for legacy in ("textureMaduroNike", "texturePresidenteElSalvador", "textureZelikaNormal"):
+            self.assertNotIn("slot = ." + legacy, texture_action)
 
     def test_save_for_shortcuts_is_available_on_holograms_skies_and_textures(self):
         sections = UI.split('Text(page == .holograms', 1)[1].split('HStack(spacing: 10)', 1)[0]
