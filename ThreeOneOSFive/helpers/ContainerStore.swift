@@ -105,13 +105,29 @@ enum ContainerStore {
             return path
         }
 
-        // Si LaunchServices no da una ruta accesible, exigir una lease MCM
-        // activada antes de aceptar el contenedor como destino.
+        // Segundo intento: lease explícita de MobileContainerManager.
         var lookupError: NSString?
         if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError),
            isApplicationContainerPath(path),
            FileManager.default.fileExists(atPath: path) {
             return path
+        }
+
+        // Fallback controlado para dispositivos donde LaunchServices conoce
+        // la app pero MCM no entrega una lease. Se recorre únicamente el root
+        // de contenedores de aplicaciones y se acepta SOLO el metadata plist
+        // cuyo MCMMetadataIdentifier coincide exactamente con el bundle ID.
+        // El llamador todavía debe obtener el permiso de traversal y validar
+        // la ruta del archivo original antes de modificar nada.
+        let appContainers = enumerateDirectoriesWithTraversalGrant(path: appDataRoot)
+        for candidate in appContainers {
+            guard isApplicationContainerPath(candidate),
+                  FileManager.default.fileExists(atPath: candidate),
+                  readContainerMetadata(containerPath: candidate)?.bundleID == bundleID else {
+                continue
+            }
+            log("patch: resolved exact app container by metadata scan for \(bundleID)")
+            return candidate
         }
 
         // En iOS 26+ bad_query puede aportar un permiso de traversal adicional,
