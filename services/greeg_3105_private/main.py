@@ -320,6 +320,7 @@ async def register_client_attestation_key(
     claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
     metadata = {
         "license_hash": _license_fingerprint(request.key),
+        "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
         "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
         "key_id": request.key_id,
         "challenge_id": request.challenge_id,
