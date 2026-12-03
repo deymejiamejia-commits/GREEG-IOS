@@ -1,0 +1,409 @@
+"""Private .3105 delivery gateway for VM STORE.
+
+Deploy as a separate Render web service with a private persistent directory.
+The files and license secrets must NEVER be committed to GitHub or bundled
+into an IPA. The app validates a license against the existing key service
+on every download. The client independently checks SHA-256 and packageID.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+import httpx
+from fastapi import Depends, FastAPI, HTTPException, Request
+from services.vm_store_3106_private.bridge import download_private, client_attestation_request, license_validate
+from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
+from services.vm_store_3106_private import security_monitor
+from fastapi.responses import Response, JSONResponse
+from pydantic import BaseModel, Field
+
+MAX_PACKAGE_BYTES = 32 * 1024 * 1024
+SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
+SUPPORTED_SLOTS = frozenset({
+    # New Nexus option IDs.
+    "bubbles", "nexus_logo", "holo_personaje",
+    "sky_mia", "sky_scarface", "sky_nexus",
+    "texture_goku", "texture_gordo", "texture_javier_miller",
+    "texture_maduro_preso_2", "texture_zelika_gordo",
+    # Existing private-storage IDs shared with the 3105 package set.
+    "head", "neck", "chest", "drag", "mia", "scarface", "cartas",
+    "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
+    # Receipt compatibility only; the redesigned UI does not expose these.
+    "magic", "neck_antena", "body_antena", "drag_antena", "aim_custom",
+    "pablo", "mencho", "neblusa", "cuadros", "tocino",
+    "gregg_personalizado", "morado", "celeste", "bicho_verde", "morty", "fps144",
+})
+# Catalog currently contains AIM + sky + texture base IDs. New Nexus aliases
+# are accepted as optional until their corresponding private packages publish.
+CATALOG_REQUIRED_SLOTS = frozenset({
+    "head", "neck", "chest", "drag", "mia", "scarface",
+    "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
+})
+CATALOG_OPTIONAL_SLOTS = frozenset({
+    "bubbles", "nexus_logo", "holo_personaje",
+    "sky_mia", "sky_scarface", "sky_nexus",
+    "aim_custom", "body_antena", "drag_antena", "neck_antena", "cartas",
+})
+vmstore_app = FastAPI(title="VM STORE Private Patch Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+
+# Per-instance throttling; keep health checks unblocked. IP address and
+# license identifiers are never emitted to response bodies or log messages.
+_private_request_limiter = SlidingWindowLimiter()
+
+
+@vmstore_app.middleware("http")
+async def limit_untrusted_api_calls(request: Request, call_next):
+    if request.url.path.startswith("/api/v1/") or request.url.path == "/api/validate":
+        client = request.client.host if request.client is not None else "unknown"
+        ip_fingerprint = hashlib.sha256(client.encode("utf-8")).hexdigest()
+        if not _private_request_limiter.allow("ip:" + ip_fingerprint, limit=120):
+            return JSONResponse(
+                status_code=429,
+                content={"error": "rate_limited"},
+                headers={"Retry-After": "60", "Cache-Control": "no-store"},
+            )
+        if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1":
+            try:
+                identity = security_monitor.fingerprint("ip:" + client)
+                if not await security_monitor.allow("ip", identity, 120):
+                    return JSONResponse(status_code=429,
+                        content={"error": "rate_limited"},
+                        headers={"Retry-After": "60", "Cache-Control": "no-store"})
+            except RuntimeError:
+                return JSONResponse(status_code=503,
+                    content={"error": "monitor_not_configured"})
+    return await call_next(request)
+
+
+class ClientAttestationProof(BaseModel):
+    key_id: str
+    challenge_id: str
+    challenge: str
+    request_scope: str
+    body_sha256: str
+    sent_at_ms: int
+    client_signature: str
+
+
+class LicenseRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=256)
+    device_id: str = Field(min_length=1, max_length=128)
+    app_id: Literal["3106"]
+    attestation: ClientAttestationProof | None = None
+
+
+
+class AttestationChallengeRequest(LicenseRequest):
+    purpose: Literal["enroll", "request"]
+    request_scope: str = Field(min_length=1, max_length=120)
+    key_id: str | None = None
+
+
+class AttestationRegistrationRequest(LicenseRequest):
+    challenge_id: str
+    challenge: str
+    key_id: str
+    public_key_b64: str
+    client_signature: str
+
+
+async def authorize(request: LicenseRequest, http_request: Request = None) -> dict:
+    if os.environ.get("VM_SECURITY_LOCKDOWN") == "1":
+        raise HTTPException(503, "Service temporarily suspended.")
+    subject = f"{request.app_id}:{request.device_id}:{request.key}"
+    fingerprint = hashlib.sha256(subject.encode("utf-8")).hexdigest()
+    if not _private_request_limiter.allow("key:" + fingerprint, limit=45):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded.",
+                            headers={"Retry-After": "60"})
+    private_fingerprint: str | None = None
+    if (os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1"
+            or os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1"):
+        try:
+            private_fingerprint = security_monitor.fingerprint(subject)
+        except RuntimeError:
+            raise HTTPException(503, "Security control unavailable.")
+    if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1":
+        if not await security_monitor.allow("key", private_fingerprint, 45):
+            raise HTTPException(429, "Rate limit exceeded.",
+                                headers={"Retry-After": "60"})
+    try:
+        claims = await asyncio.to_thread(license_validate, request.app_id, request.key, request.device_id)
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "License validation service unavailable.")
+    if not isinstance(claims, dict) or claims.get("valid") is not True:
+        if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
+            await security_monitor.record("license_denied", private_fingerprint)
+        raise HTTPException(403, "License denied.")
+    if (http_request is not None
+            and http_request.url.path.startswith("/api/v1/")
+            and not http_request.url.path.startswith("/api/v1/attestation/")
+            and os.environ.get("VM_CLIENT_ATTESTATION_REQUIRED") == "1"):
+        proof = request.attestation
+        if proof is None or proof.request_scope != http_request.url.path:
+            raise HTTPException(403, "Client attestation required.")
+        canonical_body = json.dumps({
+            "app_id": request.app_id,
+            "device_id": request.device_id,
+            "key": request.key,
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        expected_body_hash = hashlib.sha256(canonical_body).hexdigest()
+        if proof.body_sha256 != expected_body_hash:
+            raise HTTPException(403, "Client attestation body mismatch.")
+        metadata = {
+            "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+            "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+            "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+            "key_id": proof.key_id,
+            "challenge_id": proof.challenge_id,
+            "challenge": proof.challenge,
+            "request_scope": proof.request_scope,
+            "method": http_request.method,
+            "path": http_request.url.path,
+            "body_sha256": proof.body_sha256,
+            "sent_at_ms": proof.sent_at_ms,
+            "client_signature": proof.client_signature,
+        }
+        try:
+            result = await asyncio.to_thread(
+                client_attestation_request, "3106", "attest_verify", metadata
+            )
+        except (httpx.HTTPError, ValueError, RuntimeError):
+            raise HTTPException(503, "Client attestation service unavailable.")
+        if result.get("attested") is not True:
+            raise HTTPException(403, "Client attestation rejected.")
+    if os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
+        await security_monitor.observe_device(request.key, request.device_id)
+    return claims
+
+
+def read_manifest() -> tuple[Path, dict]:
+    directory = os.environ.get("VM_PATCH_DIRECTORY", "")
+    manifest_file = os.environ.get("VM_PATCH_MANIFEST", "")
+    if not directory or not manifest_file:
+        raise HTTPException(503, "Private patch storage not configured.")
+    root = Path(directory).resolve()
+    try:
+        if not root.is_dir():
+            raise ValueError("Missing private directory.")
+        mapping = json.loads(Path(manifest_file).read_text(encoding="utf-8"))
+        if not isinstance(mapping, dict) or not isinstance(mapping.get("slots"), dict):
+            raise ValueError("Invalid manifest.")
+        return root, mapping["slots"]
+    except (OSError, ValueError, TypeError):
+        raise HTTPException(503, "Private patch catalog unavailable.")
+
+
+@vmstore_app.head("/")
+@vmstore_app.get("/")
+@vmstore_app.head("/health")
+@vmstore_app.get("/health")
+async def health() -> dict:
+    # Do not disclose slots, storage locations, SHA digests or secrets.
+    return {"status": "ok"}
+
+@vmstore_app.post("/api/validate")
+async def validate_license(request: LicenseRequest) -> dict:
+    """Compatibility endpoint used by the iOS login screen."""
+    claims = await authorize(request)
+    return {
+        "valid": True,
+        "state": "active",
+        "expires_at": claims.get("expires_at"),
+    }
+
+
+def _validate_private_metadata(raw: bytes) -> bytes:
+    """Validate private Storage catalog; never accept client-supplied metadata."""
+    try:
+        payload = json.loads(raw)
+        if (not isinstance(payload, dict) or payload.get("app_id") != "3106"
+                or payload.get("version") != 2):
+            raise ValueError("Unexpected metadata format.")
+        slots = payload.get("slots")
+        if (not isinstance(slots, dict)
+                or not CATALOG_REQUIRED_SLOTS.issubset(slots)
+                or not set(slots).issubset(CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS)):
+            raise ValueError("Incomplete private catalog.")
+        for key, entry in slots.items():
+            if not isinstance(entry, dict):
+                raise ValueError("Malformed catalog entry.")
+            if re.fullmatch(r"[0-9a-fA-F-]{36}", str(entry.get("packageID", ""))) is None:
+                raise ValueError("Invalid package identity.")
+            sha256 = str(entry.get("sha256", ""))
+            tombstone = entry.get("deleted") is True and entry.get("enabled") is False
+            if tombstone:
+                if sha256 and re.fullmatch(r"[a-f0-9]{64}", sha256) is None:
+                    raise ValueError("Invalid tombstone hash.")
+            elif re.fullmatch(r"[a-f0-9]{64}", sha256) is None:
+                raise ValueError("Invalid expected hash.")
+        return raw
+    except (UnicodeDecodeError, ValueError, TypeError):
+        raise HTTPException(503, "Private metadata unavailable.")
+
+
+async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
+    if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") != "1":
+        return
+    identity = security_monitor.fingerprint(
+        request.app_id + ":" + request.device_id + ":" + request.key
+    )
+    if not await security_monitor.allow(kind, identity,
+                                        30 if kind == "download" else 20):
+        raise HTTPException(429, "Download limit exceeded.",
+                            headers={"Retry-After": "60"})
+
+
+
+@vmstore_app.post("/api/v1/attestation/challenge")
+async def create_client_attestation_challenge(
+    request: AttestationChallengeRequest
+) -> dict:
+    claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
+    if request.purpose == "enroll":
+        if request.key_id is not None or request.request_scope != "register":
+            raise HTTPException(400, "Invalid enrollment challenge.")
+    else:
+        if not request.key_id or request.request_scope not in {
+            "/api/v1/catalog"
+        } and not request.request_scope.startswith("/api/v1/patches/") and not request.request_scope.startswith("/api/v1/ui-assets/"):
+            raise HTTPException(400, "Invalid protected request scope.")
+    metadata = {
+        "purpose": request.purpose,
+        "request_scope": request.request_scope,
+        "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+        "key_id": request.key_id,
+    }
+    try:
+        return await asyncio.to_thread(
+            client_attestation_request, "3106", "attest_challenge", metadata
+        )
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Attestation challenge service unavailable.")
+
+
+@vmstore_app.post("/api/v1/attestation/register")
+async def register_client_attestation_key(
+    request: AttestationRegistrationRequest
+) -> dict:
+    claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
+    metadata = {
+        "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
+        "key_id": request.key_id,
+        "challenge_id": request.challenge_id,
+        "challenge": request.challenge,
+        "public_key_b64": request.public_key_b64,
+        "client_signature": request.client_signature,
+    }
+    try:
+        return await asyncio.to_thread(
+            client_attestation_request, "3106", "attest_register", metadata
+        )
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Attestation registration unavailable.")
+
+
+@vmstore_app.post("/api/v1/catalog")
+async def get_protected_catalog(
+    request: LicenseRequest, claims: dict = Depends(authorize)
+) -> Response:
+    """Authorised metadata only. No public endpoint lists UUIDs or hashes."""
+    await require_resource_quota(request, "catalog")
+    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
+        raise HTTPException(503, "Private catalog backend unavailable.")
+    try:
+        raw = await asyncio.to_thread(download_private, "3106", "catalog_metadata_v2")
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Private metadata unavailable.")
+    raw = _validate_private_metadata(raw)
+    return Response(raw, media_type="application/json", headers={
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
+@vmstore_app.post("/api/v1/ui-assets/save-button")
+async def get_save_button_image(
+    request: LicenseRequest, claims: dict = Depends(authorize)
+) -> Response:
+    """Serve the 3106 GUARDAR artwork only after license + device attestation."""
+    await require_resource_quota(request, "download")
+    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
+        raise HTTPException(503, "Private Storage required.")
+    try:
+        data = await asyncio.to_thread(download_private, "3106", "ui_save_button")
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Private save-button image unavailable.")
+    if not data or len(data) > 2 * 1024 * 1024:
+        raise HTTPException(503, "Invalid private image size.")
+    return Response(data, media_type="image/jpeg", headers={
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
+@vmstore_app.post("/api/v1/patches/{slot}")
+async def get_patch(slot: str, request: LicenseRequest, claims: dict = Depends(authorize)) -> Response:
+    await require_resource_quota(request, "download")
+    slot = slot.lower()
+    if SLOT_NAME.fullmatch(slot) is None:
+        raise HTTPException(404, "Unknown package.")
+    if slot not in SUPPORTED_SLOTS:
+        raise HTTPException(404, "Unknown package.")
+    allowed = claims.get("allowed_slots")
+    if allowed is not None and (not isinstance(allowed, list) or slot not in allowed):
+        raise HTTPException(403, "Package not authorized for license.")
+    # Every request is independently license-checked above. Only the Render
+    # server holds the private signing key. Do NOT reveal Storage URLs/keys
+    # to the iOS application. The bridge is the canonical storage source.
+    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") == "bridge":
+        try:
+            data = await asyncio.to_thread(download_private, "3106", slot)
+        except (httpx.HTTPError, ValueError, RuntimeError):
+            raise HTTPException(503, "Private package storage unavailable.")
+        return Response(data, media_type="application/octet-stream", headers={
+            "Cache-Control": "no-store, private",
+            "Pragma": "no-cache",
+            "X-Content-Type-Options": "nosniff",
+        })
+    # No local patch directory in production. The only supported production
+    # source is authenticated private Storage; test fixtures opt in explicitly.
+    if os.environ.get("VM_TEST_LOCAL_PATCHES") != "1":
+        raise HTTPException(503, "Private Storage required.")
+    root, slots = read_manifest()
+    entry = slots.get(slot)
+    if not isinstance(entry, dict):
+        raise HTTPException(404, "Unknown package.")
+    filename, expected = entry.get("file"), entry.get("sha256")
+    if not isinstance(filename, str) or not filename.endswith(".3105") or not isinstance(expected, str):
+        raise HTTPException(503, "Invalid private package entry.")
+    if re.fullmatch(r"[a-f0-9]{64}", expected) is None:
+        raise HTTPException(503, "Invalid package digest.")
+    target = (root / filename).resolve()
+    if not target.is_relative_to(root) or not target.is_file():
+        raise HTTPException(503, "Private package file unavailable.")
+    try:
+        size = target.stat().st_size
+        if size == 0 or size > MAX_PACKAGE_BYTES:
+            raise ValueError("Invalid package size.")
+        raw = target.read_bytes()
+    except (OSError, ValueError):
+        raise HTTPException(503, "Private package file unavailable.")
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise HTTPException(503, "Private package digest mismatch.")
+    return Response(raw, media_type="application/octet-stream", headers={
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    })
