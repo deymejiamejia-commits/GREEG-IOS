@@ -562,7 +562,7 @@ enum DRTBundledPatchService {
     /// el tiempo de ejecución de App Intents en segundo plano.
     static func prepareShortcutPackages(_ slots: [DRTBundledPatchSlot]) throws {
         try ensureRemoteCatalog()
-        guard slots.count == 4, Set(slots.map(\.rawValue)).count == 4 else {
+        guard (1...4).contains(slots.count), Set(slots.map(\.group)).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
         for slot in slots {
@@ -1167,14 +1167,12 @@ extension DRTBundledPatchService {
 // MARK: - Configuración local de Holograma + AIM para Atajos de iOS
 // GUARDAR solo persiste preferencias. No aplica parches.
 struct DRTSavedPatchProfile: Codable {
-    // 3105 usa su propio registro. El anterior solo se lee para recuperar
-    // selecciones existentes al actualizar, nunca para sobrescribir una nueva.
     private static let legacyStorageKey = "vm.saved-combination.v1"
     private static let storageKey = "greeg.3105.saved-combination.v2"
     private static let filename = "greeg-3105-current-combination.json"
 
-    let hologramID: String
-    let aimID: String
+    let hologramID: String?
+    let aimID: String?
     let skyID: String?
     let textureID: String?
     let skyGeneration: Int?
@@ -1183,22 +1181,13 @@ struct DRTSavedPatchProfile: Codable {
     let aimGeneration: Int?
     let savedAt: Date
 
-    var hologramSlot: DRTBundledPatchSlot? {
-        DRTBundledPatchSlot(rawValue: hologramID)
-    }
-
-    var aimSlot: DRTBundledPatchSlot? {
-        DRTBundledPatchSlot(rawValue: aimID)
-    }
+    var hologramSlot: DRTBundledPatchSlot? { hologramID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
+    var aimSlot: DRTBundledPatchSlot? { aimID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
     var skySlot: DRTBundledPatchSlot? { skyID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
     var textureSlot: DRTBundledPatchSlot? { textureID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
 
-    private static let validHolograms: Set<DRTBundledPatchSlot> = [
-        .nexusLogo, .holoPersonaje, .bubbles
-    ]
-    private static let validAims: Set<DRTBundledPatchSlot> = [
-        .head, .neck, .chest, .drag
-    ]
+    private static let validHolograms: Set<DRTBundledPatchSlot> = [.nexusLogo, .holoPersonaje, .bubbles]
+    private static let validAims: Set<DRTBundledPatchSlot> = [.head, .neck, .chest, .drag]
     private static let validSkies: Set<DRTBundledPatchSlot> = [.skyMia, .skyScarface, .skyNexus]
     private static let validTextures: Set<DRTBundledPatchSlot> = [
         .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
@@ -1206,30 +1195,34 @@ struct DRTSavedPatchProfile: Codable {
     ]
 
     private var valid: Bool {
-        guard let h = hologramSlot, let a = aimSlot, let sky = skySlot, let texture = textureSlot,
-              Self.validHolograms.contains(h), Self.validAims.contains(a),
-              Self.validSkies.contains(sky), Self.validTextures.contains(texture) else { return false }
-        let currentHologramGeneration = DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation
-        let currentAimGeneration = DRTPrivatePatchMetadata.entry(for: a.rawValue)?.generation
-        return hologramGeneration == currentHologramGeneration
-            && aimGeneration == currentAimGeneration
-            && skyGeneration == DRTPrivatePatchMetadata.entry(for: sky.rawValue)?.generation
-            && textureGeneration == DRTPrivatePatchMetadata.entry(for: texture.rawValue)?.generation
+        let selected = [hologramSlot, aimSlot, skySlot, textureSlot].compactMap { $0 }
+        guard !selected.isEmpty, Set(selected.map(\.group)).count == selected.count else { return false }
+        if let h = hologramSlot {
+            guard Self.validHolograms.contains(h),
+                  hologramGeneration == DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation else { return false }
+        }
+        if let a = aimSlot {
+            guard Self.validAims.contains(a),
+                  aimGeneration == DRTPrivatePatchMetadata.entry(for: a.rawValue)?.generation else { return false }
+        }
+        if let sky = skySlot {
+            guard Self.validSkies.contains(sky),
+                  skyGeneration == DRTPrivatePatchMetadata.entry(for: sky.rawValue)?.generation else { return false }
+        }
+        if let texture = textureSlot {
+            guard Self.validTextures.contains(texture),
+                  textureGeneration == DRTPrivatePatchMetadata.entry(for: texture.rawValue)?.generation else { return false }
+        }
+        return true
     }
 
     private static func profileURL() -> URL? {
-        guard let root = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask
-        ).first else { return nil }
+        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         return root.appendingPathComponent(filename, isDirectory: false)
     }
 
-    /// Siempre lee la selección actual desde disco. No utiliza un perfil
-    /// capturado al crear el atajo ni una copia de la sesión de SwiftUI.
     static func load() -> DRTSavedPatchProfile? {
         if let url = profileURL(), FileManager.default.fileExists(atPath: url.path) {
-            // Si el registro nuevo está corrupto, fallar de forma explícita:
-            // volver al registro legado reactivaría una selección antigua.
             guard let data = try? Data(contentsOf: url),
                   let item = try? JSONDecoder().decode(Self.self, from: data),
                   item.valid else { return nil }
@@ -1244,50 +1237,36 @@ struct DRTSavedPatchProfile: Codable {
     }
 
     @discardableResult
-    static func save(hologram: DRTBundledPatchSlot,
-                     aim: DRTBundledPatchSlot,
-                     sky: DRTBundledPatchSlot,
-                     texture: DRTBundledPatchSlot) -> Bool {
-        guard validHolograms.contains(hologram),
-              validAims.contains(aim),
-              validSkies.contains(sky),
-              validTextures.contains(texture),
+    static func save(hologram: DRTBundledPatchSlot?,
+                     aim: DRTBundledPatchSlot?,
+                     sky: DRTBundledPatchSlot?,
+                     texture: DRTBundledPatchSlot?) -> Bool {
+        let selected = [hologram, aim, sky, texture].compactMap { $0 }
+        guard !selected.isEmpty, Set(selected.map(\.group)).count == selected.count,
+              hologram.map(validHolograms.contains) ?? true,
+              aim.map(validAims.contains) ?? true,
+              sky.map(validSkies.contains) ?? true,
+              texture.map(validTextures.contains) ?? true,
               let url = profileURL() else { return false }
         let item = Self(
-            hologramID: hologram.rawValue,
-            aimID: aim.rawValue,
-            skyID: sky.rawValue,
-            textureID: texture.rawValue,
-            skyGeneration: DRTPrivatePatchMetadata.entry(for: sky.rawValue)?.generation,
-            textureGeneration: DRTPrivatePatchMetadata.entry(for: texture.rawValue)?.generation,
-            hologramGeneration: DRTPrivatePatchMetadata.entry(for: hologram.rawValue)?.generation,
-            aimGeneration: DRTPrivatePatchMetadata.entry(for: aim.rawValue)?.generation,
+            hologramID: hologram?.rawValue, aimID: aim?.rawValue,
+            skyID: sky?.rawValue, textureID: texture?.rawValue,
+            skyGeneration: sky.flatMap { DRTPrivatePatchMetadata.entry(for: $0.rawValue)?.generation },
+            textureGeneration: texture.flatMap { DRTPrivatePatchMetadata.entry(for: $0.rawValue)?.generation },
+            hologramGeneration: hologram.flatMap { DRTPrivatePatchMetadata.entry(for: $0.rawValue)?.generation },
+            aimGeneration: aim.flatMap { DRTPrivatePatchMetadata.entry(for: $0.rawValue)?.generation },
             savedAt: Date()
         )
         guard let data = try? JSONEncoder().encode(item) else { return false }
         do {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            // Escritura atómica: el atajo ve la selección anterior completa
-            // o la nueva completa, nunca media combinación.
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
-            guard let reloaded = load(),
-                  reloaded.hologramID == item.hologramID,
-                  reloaded.aimID == item.aimID,
-                  reloaded.hologramGeneration == item.hologramGeneration,
-                  reloaded.aimGeneration == item.aimGeneration,
-                  reloaded.skyID == item.skyID,
-                  reloaded.textureID == item.textureID,
-                  reloaded.skyGeneration == item.skyGeneration,
-                  reloaded.textureGeneration == item.textureGeneration,
-                  reloaded.savedAt == item.savedAt else { return false }
+            guard let reloaded = load(), reloaded.hologramID == item.hologramID,
+                  reloaded.aimID == item.aimID, reloaded.skyID == item.skyID,
+                  reloaded.textureID == item.textureID, reloaded.savedAt == item.savedAt else { return false }
             UserDefaults.standard.set(data, forKey: storageKey)
             return true
-        } catch {
-            return false
-        }
+        } catch { return false }
     }
 }
 
@@ -1318,24 +1297,24 @@ private actor DRTSavedPatchShortcutCoordinator {
             throw DRTSavedPatchShortcutError.notAuthorized
         }
         try DRTBundledPatchService.refreshRemoteCatalogNow()
-        guard let selection = DRTSavedPatchProfile.load(),
-              let hologram = selection.hologramSlot,
-              let aim = selection.aimSlot,
-              let sky = selection.skySlot,
-              let texture = selection.textureSlot else {
+        guard let selection = DRTSavedPatchProfile.load() else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        try DRTCombinedPatchCoordinator.apply([hologram, aim, sky, texture])
+        let slots = [selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap { $0 }
+        guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
+        try DRTCombinedPatchCoordinator.apply(slots)
+        UserDefaults.standard.set(slots.map { $0.group.rawValue }, forKey: Self.activatedGroupsKey)
     }
 
     func deactivate() throws -> Int {
         // Desactivar usa únicamente los recibos y respaldos locales verificados.
-        try DRTBundledPatchService.recoverInterruptedTransactions(in: [.hologram, .avatar, .sky, .textures])
-        // Restaurar los recibos realmente activos, incluso si GUARDAR ya
-        // sustituyó la selección para la próxima activación del atajo.
-        // Ningún cielo ni otras opciones ajenas a la combinación se modifican.
+        let savedGroups = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
+        let groups = savedGroups.compactMap { DRTBundledPatchGroup(rawValue: $0) }
+        let groupsToRestore = groups.isEmpty ? [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures] : groups
+        try DRTBundledPatchService.recoverInterruptedTransactions(in: groupsToRestore)
+        // Restaurar solo los grupos que ACTIVAR registró como parte de esa selección.
         var restored = 0
-        for group in [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures] {
+        for group in groupsToRestore {
             guard let active = DRTBundledPatchService.activeSlot(in: group) else {
                 continue
             }
@@ -1346,6 +1325,7 @@ private actor DRTSavedPatchShortcutCoordinator {
             }
             restored += 1
         }
+        UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
     }
 }
@@ -1507,11 +1487,8 @@ private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         try DRTBundledPatchService.ensureRemoteCatalog()
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
-        guard slots.count == 4,
-              slots.filter({ $0.group == .hologram }).count == 1,
-              slots.filter({ $0.group == .avatar }).count == 1,
-              slots.filter({ $0.group == .sky }).count == 1,
-              slots.filter({ $0.group == .textures }).count == 1 else {
+        guard (1...4).contains(slots.count),
+              Set(slots.map(\.group)).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
