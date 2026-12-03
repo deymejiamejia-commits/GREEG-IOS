@@ -1981,7 +1981,6 @@ struct DRTSelectionWorkflow: View {
         feedback = selected.isEmpty
             ? "Selección vacía guardada. Cielos MOD y las demás opciones quedaron deseleccionados."
             : "Guardado: " + selected.map { $0.rawValue }.joined(separator: " + ")
-        saved144FPS = prefers144FPS
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
