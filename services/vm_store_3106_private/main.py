@@ -33,7 +33,7 @@ SUPPORTED_SLOTS = frozenset({
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_preso_2", "texture_zelika_gordo", "texture_presidente_el_salvador",
 })
-# Both app identities consume the exact same 15-slot private 3105 catalog.
+# Both app identities consume the exact same 16-slot private 3105 catalog.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 CATALOG_OPTIONAL_SLOTS = frozenset()
 
