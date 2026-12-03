@@ -9,6 +9,12 @@ import unittest
 SOURCE = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(
     encoding="utf-8"
 )
+UI_SOURCE = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(
+    encoding="utf-8"
+)
+REMOTE_UI_SOURCE = (pathlib.Path(__file__).resolve().parents[1] / "services/greeg_3105_private/nexus_ui.py").read_text(
+    encoding="utf-8"
+)
 
 class ProtectedClientCatalogTests(unittest.TestCase):
     def test_no_hardcoded_package_uuid_or_hash(self):
@@ -45,6 +51,16 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertNotIn('"texture_maduro_nike"', SOURCE)
         self.assertNotIn('"texture_zelika_normal"', SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
+
+    def test_remote_ui_exposes_only_the_six_enabled_textures(self):
+        self.assertEqual(REMOTE_UI_SOURCE.count('data-action="texture"'), 6)
+        self.assertIn('data-slot="TEXTURE_PRESIDENTE_EL_SALVADOR"', REMOTE_UI_SOURCE)
+        self.assertNotIn('data-name="MADURO NIKE"', REMOTE_UI_SOURCE)
+        self.assertNotIn('data-name="ZELIKA NORMAL"', REMOTE_UI_SOURCE)
+
+    def test_presidente_texture_is_saved_for_shortcuts_not_applied_on_tap(self):
+        self.assertIn("slot = .texturePresidenteElSalvador", UI_SOURCE)
+        self.assertIn("La textura queda seleccionada para el perfil de Atajos.", UI_SOURCE)
 
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
