@@ -249,12 +249,12 @@ workflows:
           du -sh "$APP_PATH/Assets.car" "$APP_PATH/Frameworks" 2>/dev/null || true
           mkdir -p "$OUTPUT_DIR/Payload"
           /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
-          # ESign y algunos importadores antiguos son sensibles a ciertos
-          # metadatos/métodos ZIP. Crear una IPA ZIP clásica, sin compresión
-          # (método STORE), con Payload como única carpeta raíz.
+          # Crear una IPA ZIP convencional con compresión DEFLATE y sin
+          # atributos extendidos de macOS. Payload debe ser la única raíz.
+          # Evita el método STORE que algunos importadores de ESign rechazan.
           (
             cd "$OUTPUT_DIR"
-            /usr/bin/zip -X -r -q -0 "$IPA_NAME.ipa" Payload
+            /usr/bin/zip -X -r -q "$IPA_NAME.ipa" Payload
           echo "Tamaño IPA comprimida en bytes:"
           /usr/bin/wc -c < "$IPA_NAME.ipa"
           echo "Archivos más grandes del Payload (KiB):"
