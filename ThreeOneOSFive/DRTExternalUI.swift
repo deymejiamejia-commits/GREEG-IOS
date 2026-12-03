@@ -949,6 +949,7 @@ struct DRTExternalRootView: View {
 }
 
 private struct DRTExternalLogin: View {
+    @Environment(\.scenePhase) private var scenePhase
     let onAccepted: (String, String?) -> Bool
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var key = ""
@@ -962,12 +963,14 @@ private struct DRTExternalLogin: View {
         GeometryReader { geometry in
             ZStack {
                 Color.black.ignoresSafeArea()
-                Image("KeyLogin")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
+                DRTLoopingBackdropView(videoName: "NexusLoginPortrait", isPlaying: scenePhase == .active)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                LinearGradient(colors: [.clear, .black.opacity(0.72)],
+                               startPoint: .center, endPoint: .bottom)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
 
                 VStack(spacing: 14) {
                     Spacer(minLength: geometry.size.height * 0.48)
