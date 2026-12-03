@@ -1662,7 +1662,7 @@ struct DRTSelectionWorkflow: View {
     }
 
     private var ready: Bool {
-        hologram != nil && chosenAim != nil && chosenSky != nil && chosenTexture != nil
+        hologram != nil || chosenAim != nil || chosenSky != nil || chosenTexture != nil
     }
 
     private var savedSummary: String? {
@@ -1674,7 +1674,7 @@ struct DRTSelectionWorkflow: View {
         VStack(alignment: .leading, spacing: 18) {
             section("HOLOGRAMAS", subtitle: "SELECCIONA TU EFECTO",
                     icon: "sparkles", slots: holograms, selected: hologram) { slot in
-                hologram = slot
+                hologram = hologram == slot ? nil : slot
                 success = false
             }
 
@@ -1708,7 +1708,7 @@ struct DRTSelectionWorkflow: View {
 
             section("AIM", subtitle: "ELIGE UNA OPCIÓN",
                     icon: "scope", slots: aims, selected: aim) { slot in
-                aim = slot
+                aim = aim == slot ? nil : slot
                 success = false
             }
 
@@ -1716,13 +1716,13 @@ struct DRTSelectionWorkflow: View {
 
             section("CIELOS MOD", subtitle: "ELIGE UN CIELO", icon: "cloud.sun.fill",
                     slots: skies, selected: sky) { slot in
-                sky = slot
+                sky = sky == slot ? nil : slot
                 success = false
             }
 
             section("TEXTURAS", subtitle: "ELIGE UNA TEXTURA", icon: "square.3.layers.3d",
                     slots: textures, selected: texture) { slot in
-                texture = slot
+                texture = texture == slot ? nil : slot
                 success = false
             }
 
@@ -1753,18 +1753,17 @@ struct DRTSelectionWorkflow: View {
             Text(feedback ?? "")
         }
         .onAppear {
-            guard let saved = DRTSavedPatchProfile.load(),
-                  let h = saved.hologramSlot, let a = saved.aimSlot,
-                  let s = saved.skySlot, let t = saved.textureSlot
-            else { return }
-            hologram = h
-            sky = s
-            texture = t
-            switch a {
-            case .neckAntenna: aim = .neck
-            case .chestAntenna: aim = .chest
-            case .dragAntenna: aim = .drag
-            default: aim = a
+            guard let saved = DRTSavedPatchProfile.load() else { return }
+            hologram = saved.hologramSlot
+            sky = saved.skySlot
+            texture = saved.textureSlot
+            if let a = saved.aimSlot {
+                switch a {
+                case .neckAntenna: aim = .neck
+                case .chestAntenna: aim = .chest
+                case .dragAntenna: aim = .drag
+                default: aim = a
+                }
             }
             success = true
         }
