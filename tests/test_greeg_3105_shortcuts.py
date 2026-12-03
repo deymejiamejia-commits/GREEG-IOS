@@ -45,14 +45,15 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("shortcutTextureSelection = slot", callback)
         self.assertNotIn("toggleLucioSlot", callback)
 
-    def test_shortcut_save_persists_and_verifies_all_four_choices(self):
+    def test_shortcut_save_persists_any_nonempty_subset_of_categories(self):
         save = UI.split("private func saveShortcutSelection()", 1)[1].split(
             "private func refreshPatchSelections()", 1)[0]
         self.assertIn("shortcutHologramSelection", save)
         self.assertIn("shortcutAimSelection", save)
         self.assertIn("shortcutSkySelection", save)
         self.assertIn("shortcutTextureSelection", save)
-        self.assertIn("DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture)", save)
+        self.assertIn("DRTSavedPatchProfile.save(", save)
+        self.assertIn("guard !selections.isEmpty", save)
 
     def test_probe_remains_available_and_non_mutating(self):
         self.assertIn('static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"', SOURCE)
@@ -70,9 +71,8 @@ class ShortcutActionTests(unittest.TestCase):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTShortcutLicenseGuard.canActivate()", coordinator)
         self.assertIn("DRTSavedPatchProfile.load()", coordinator)
-        self.assertIn("DRTCombinedPatchCoordinator.apply([hologram, aim, sky, texture])", coordinator)
-        self.assertIn("let sky = selection.skySlot", coordinator)
-        self.assertIn("let texture = selection.textureSlot", coordinator)
+        self.assertIn("let slots = [selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap", coordinator)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", coordinator)
         self.assertIn("try await Task.detached(priority: .userInitiated)", SOURCE)
 
 
@@ -84,8 +84,8 @@ class ShortcutActionTests(unittest.TestCase):
 
     def test_shortcut_deactivation_recovers_only_its_saved_groups(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
-        self.assertIn("recoverInterruptedTransactions(in: [.hologram, .avatar, .sky, .textures])", coordinator)
-        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures]", coordinator)
+        self.assertIn("recoverInterruptedTransactions(in: groupsToRestore)", coordinator)
+        self.assertIn("for slot in slotsToRestore", coordinator)
 
     def test_toggle_uses_per_target_restore_for_mixed_original_and_replacement_files(self):
         service = SOURCE.split("static func toggle(", 1)[1].split(
@@ -159,10 +159,10 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("FileProtectionType.completeUntilFirstUserAuthentication", delivery)
         self.assertIn("isExcludedFromBackup = true", delivery)
 
-    def test_save_prepares_all_four_packages_before_persisting_shortcut_profile(self):
+    def test_save_prepares_only_selected_packages_before_persisting_shortcut_profile(self):
         save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
             "private func refreshPatchSelections()", 1)[0]
-        self.assertIn("prepareShortcutPackages([hologram, aim, sky, texture])", save)
+        self.assertIn("prepareShortcutPackages(slots)", save)
         self.assertLess(save.index("prepareShortcutPackages("),
                         save.index("DRTSavedPatchProfile.save("))
 
@@ -177,7 +177,7 @@ class ShortcutActionTests(unittest.TestCase):
             "// Los App Intents", 1)[0]
         deactivate = coordinator.split("func deactivate()", 1)[1]
         self.assertIn("activeSlot(in: group)", deactivate)
-        self.assertIn("for group in [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures]", deactivate)
+        self.assertIn("for slot in slotsToRestore", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
     def test_deactivation_does_not_require_remote_catalog(self):
