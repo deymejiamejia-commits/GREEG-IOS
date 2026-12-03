@@ -10,18 +10,19 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('"texture", "stats", "sky", "textures", "save"', UI)
         self.assertIn('case "save":\n                saveShortcutSelection(name)', UI)
         self.assertIn('case "texture":', UI)
-        self.assertIn("shortcutTextureSelection = slot", UI)
-        self.assertIn("shortcutSkySelection = .skyMia", UI)
-        self.assertIn("shortcutSkySelection = .skyScarface", UI)
-        self.assertIn("shortcutSkySelection = .skyNexus", UI)
-        # Solo las seis texturas vigentes se pueden seleccionar desde Atajos.
+        self.assertIn("shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot", UI)
+        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia", UI)
+        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface", UI)
+        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus", UI)
+        # Solo las ocho texturas vigentes se pueden seleccionar desde Atajos.
         # Los nombres antiguos pueden permanecer en el enum para restaurar recibos
         # históricos, pero nunca deben aparecer en el puente de selección.
         texture_action = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
         for slot in ("textureGoku", "textureGordo", "textureJavierMiller",
-                     "textureMaduroPreso2", "textureZelikaGordo", "texturePresidenteElSalvador"):
+                     "textureMaduroPreso2", "textureMaduroNormal", "textureZelikaGordo", "textureZelikaNormal",
+                     "texturePresidenteElSalvador"):
             self.assertIn("slot = ." + slot, texture_action)
-        for legacy in ("textureMaduroNike", "textureZelikaNormal"):
+        for legacy in ("textureMaduroNike",):
             self.assertNotIn("slot = ." + legacy, texture_action)
 
     def test_save_for_shortcuts_is_available_on_holograms_skies_and_textures(self):
