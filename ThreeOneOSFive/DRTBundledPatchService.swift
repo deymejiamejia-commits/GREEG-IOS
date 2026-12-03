@@ -1311,17 +1311,22 @@ private actor DRTSavedPatchShortcutCoordinator {
         // Desactivar usa únicamente los recibos y respaldos locales verificados.
         let savedSlotIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
         let savedSlots = savedSlotIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        // Las texturas son persistentes: ACTIVAR puede aplicarlas, pero APAGAR
+        // nunca restaura ni modifica ningún path del grupo .textures.
+        let restorableSlots = savedSlots.filter { $0.group != .textures }
         var groupsToRestore: [DRTBundledPatchGroup] = []
-        for slot in savedSlots where !groupsToRestore.contains(slot.group) { groupsToRestore.append(slot.group) }
-        if groupsToRestore.isEmpty {
-            groupsToRestore = [.hologram, .avatar, .sky, .textures]
+        for slot in restorableSlots where !groupsToRestore.contains(slot.group) {
+            groupsToRestore.append(slot.group)
+        }
+        if groupsToRestore.isEmpty && savedSlots.isEmpty {
+            groupsToRestore = [.hologram, .avatar, .sky]
         }
         try DRTBundledPatchService.recoverInterruptedTransactions(in: groupsToRestore)
         // No apagar una opción que el usuario haya activado manualmente después.
         var restored = 0
         let slotsToRestore = savedSlots.isEmpty
             ? groupsToRestore.compactMap { DRTBundledPatchService.activeSlot(in: $0) }
-            : savedSlots
+            : restorableSlots
         for slot in slotsToRestore {
             guard let active = DRTBundledPatchService.activeSlot(in: slot.group),
                   active == slot else { continue }
