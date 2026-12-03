@@ -1588,9 +1588,6 @@ private enum DRTCombinedPatchCoordinator {
                 // revalidar el paquete privado y hacer restore+apply con verificación
                 // de hashes para evitar declarar éxito por un recibo obsoleto.
                 let forceReapply = previous == Optional(slot)
-                if previous == Optional(slot) && !forceReapply {
-                    continue
-                }
                 // A reused native slot can have an old receipt with the same
                 // packageID. Force a verified restore followed by the new package.
                 let enabled = try DRTBundledPatchService.toggle(
