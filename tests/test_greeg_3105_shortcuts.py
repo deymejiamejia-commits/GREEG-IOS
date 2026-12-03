@@ -59,6 +59,19 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"', SOURCE)
         self.assertIn("Prueba completada. No se modificó ningún archivo.", SOURCE)
 
+    def test_dedicated_texture_shortcut_only_restores_texture_group(self):
+        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
+            "// Los App Intents", 1)[0]
+        self.assertIn("func deactivateTexture() throws -> Bool", coordinator)
+        texture_action = coordinator.split("func deactivateTexture()", 1)[1]
+        self.assertIn("activeSlot(in: .textures)", texture_action)
+        self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
+        self.assertIn("$0.group != .textures", texture_action)
+        self.assertNotIn("DRTSavedPatchProfile.load()", texture_action)
+        self.assertIn('static var title: LocalizedStringResource = "DESACTIVAR TEXTURA"', SOURCE)
+        self.assertIn("intent: DRTDeactivateTextureIntent()", SOURCE)
+        self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', SOURCE)
+
     def test_probe_and_mutating_actions_remain_independent(self):
         provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split("private enum DRTShortcutLicenseGuard", 1)[0]
         self.assertIn("intent: DRTBackgroundProbeIntent()", provider)
