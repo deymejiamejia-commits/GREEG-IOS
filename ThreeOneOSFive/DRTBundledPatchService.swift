@@ -1343,7 +1343,7 @@ private actor DRTSavedPatchShortcutCoordinator {
 struct DRTActivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
     static var description = IntentDescription(
-        "Ejecuta el AIM, holograma, cielo MOD y textura guardados, con autorización vigente.")
+        "Aplica únicamente las categorías guardadas, con autorización vigente.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
@@ -1356,7 +1356,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
         try await Task.detached(priority: .userInitiated) {
             try await DRTSavedPatchShortcutCoordinator.shared.activate()
         }.value
-        return .result(dialog: "Configuración guardada aplicada y comprobada.")
+        return .result(dialog: "Selección guardada aplicada y comprobada.")
     }
 }
 
@@ -1364,7 +1364,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
 struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "APAGAR combinación guardada"
     static var description = IntentDescription(
-        "Restaura únicamente la combinación previamente guardada.")
+        "Restaura únicamente las categorías aplicadas por el Atajo.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
