@@ -995,21 +995,9 @@ enum DRTBundledPatchService {
                   !rule.relativePath.hasPrefix("/")
             else { throw DRTBundledPatchError.unexpectedContents }
 
-            // Los cuatro AIM de 3105 comparten exactamente el mismo archivo
-            // de avatar en Free Fire normal. El paquete remoto sigue aportando
-            // sus bytes privados, pero no puede redirigir el reemplazo a otro
-            // archivo ni a otro contenedor.
-            let sharedAimTarget = "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DsINj3cXvYGAqz58~3D"
-            if [.head, .neck, .chest, .drag].contains(slot) {
-                guard rule.relativePath == sharedAimTarget else {
-                    throw DRTBundledPatchError.unexpectedContents
-                }
-            }
-
             // En modo protegido, la ruta de destino procede exclusivamente
             // del paquete entregado por la API privada y se valida como ruta
-            // relativa canónica. Para AIM se contrasta además con el destino
-            // compartido confirmado para Free Fire normal.
+            // relativa canónica. No incrustar rutas concretas del juego en la IPA.
             expectedPath = rule.relativePath
         } else {
             switch slot.group {
