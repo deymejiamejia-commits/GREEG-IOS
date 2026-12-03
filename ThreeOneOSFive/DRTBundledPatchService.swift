@@ -562,7 +562,7 @@ enum DRTBundledPatchService {
     /// el tiempo de ejecución de App Intents en segundo plano.
     static func prepareShortcutPackages(_ slots: [DRTBundledPatchSlot]) throws {
         try ensureRemoteCatalog()
-        guard (1...4).contains(slots.count), Set(slots.map(\.group)).count == slots.count else {
+        guard (1...4).contains(slots.count), Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
         for slot in slots {
@@ -1196,7 +1196,7 @@ struct DRTSavedPatchProfile: Codable {
 
     private var valid: Bool {
         let selected = [hologramSlot, aimSlot, skySlot, textureSlot].compactMap { $0 }
-        guard !selected.isEmpty, Set(selected.map(\.group)).count == selected.count else { return false }
+        guard !selected.isEmpty, Set(selected.map { String(describing: $0.group) }).count == selected.count else { return false }
         if let h = hologramSlot {
             guard Self.validHolograms.contains(h),
                   hologramGeneration == DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation else { return false }
@@ -1303,14 +1303,18 @@ private actor DRTSavedPatchShortcutCoordinator {
         let slots = [selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap { $0 }
         guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
         try DRTCombinedPatchCoordinator.apply(slots)
-        UserDefaults.standard.set(slots.map { $0.group.rawValue }, forKey: Self.activatedGroupsKey)
+        UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.activatedGroupsKey)
     }
 
     func deactivate() throws -> Int {
         // Desactivar usa únicamente los recibos y respaldos locales verificados.
-        let savedGroups = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
-        let groups = savedGroups.compactMap { DRTBundledPatchGroup(rawValue: $0) }
-        let groupsToRestore = groups.isEmpty ? [DRTBundledPatchGroup.hologram, .avatar, .sky, .textures] : groups
+        let savedSlots = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
+        let selectedGroups = savedSlots.compactMap { DRTBundledPatchSlot(rawValue: $0)?.group }
+        var groupsToRestore: [DRTBundledPatchGroup] = []
+        for group in selectedGroups where !groupsToRestore.contains(group) { groupsToRestore.append(group) }
+        if groupsToRestore.isEmpty {
+            groupsToRestore = [.hologram, .avatar, .sky, .textures]
+        }
         try DRTBundledPatchService.recoverInterruptedTransactions(in: groupsToRestore)
         // Restaurar solo los grupos que ACTIVAR registró como parte de esa selección.
         var restored = 0
