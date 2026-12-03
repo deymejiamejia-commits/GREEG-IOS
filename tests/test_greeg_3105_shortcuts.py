@@ -104,11 +104,13 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("static func recoverInterruptedTransactions", service)
         self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
 
-    def test_shortcut_apagar_restores_all_groups_including_textures(self):
+    def test_shortcut_apagar_restores_only_aim_hologram_and_sky(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
-        self.assertIn('(.textures, "Texturas")', service)
+        self.assertNotIn('(.textures, "Texturas")', service)
+        self.assertIn("activeSlot(in: .textures)", coordinator)
+        self.assertIn("UserDefaults.standard.set([activeTexture.rawValue]", coordinator)
         self.assertNotIn("ensureRemoteCatalog()", service)
 
     def test_toggle_uses_per_target_restore_for_mixed_original_and_replacement_files(self):
@@ -125,10 +127,10 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("inspectRestore(receipt: receipt)", service)
         self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
 
-    def test_deactivate_all_includes_texture_group(self):
+    def test_deactivate_all_excludes_texture_group(self):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
-        self.assertIn('(.textures, "Texturas")', service)
+        self.assertNotIn('(.textures, "Texturas")', service)
 
     def test_sky_target_comes_from_signed_package_and_is_confined(self):
         resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
@@ -201,6 +203,8 @@ class ShortcutActionTests(unittest.TestCase):
             "// Los App Intents", 1)[0]
         deactivate = coordinator.split("func deactivate()", 1)[1]
         self.assertIn("DRTBundledPatchService.deactivateAll()", deactivate)
+        self.assertIn("activeSlot(in: .textures)", deactivate)
+        self.assertIn("UserDefaults.standard.set([activeTexture.rawValue]", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
     def test_deactivation_does_not_require_remote_catalog(self):
