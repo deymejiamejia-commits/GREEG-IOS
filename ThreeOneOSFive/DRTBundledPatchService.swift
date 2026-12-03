@@ -1937,13 +1937,19 @@ struct DRTSelectionWorkflow: View {
 
     private func saveSelection() {
         guard ready else { return }
-        if let hologram, let aim = chosenAim, let sky = chosenSky, let texture = chosenTexture {
-            guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture) else {
-                feedback = "No se pudo guardar la combinación en este iPhone."
-                return
-            }
-            feedback = "Guardado: \(hologram.rawValue) + \(aim.rawValue) + \(sky.rawValue) + \(texture.rawValue)."
+        guard DRTSavedPatchProfile.save(
+            hologram: hologram, aim: chosenAim, sky: chosenSky, texture: chosenTexture
+        ) else {
+            feedback = "No se pudo guardar la selección en este iPhone."
+            return
         }
+        let names = [
+            hologram.map { "Holograma \\($0.rawValue)" },
+            chosenAim.map { "AIM \\($0.rawValue)" },
+            chosenSky.map { "Cielo \\($0.rawValue)" },
+            chosenTexture.map { "Textura \\($0.rawValue)" }
+        ].compactMap { $0 }
+        feedback = "Guardado: " + names.joined(separator: " + ")
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
