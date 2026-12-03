@@ -1354,7 +1354,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
         let retained = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
             .filter { $0.group != .textures }
-        UserDefaults.standard.set(retained.map(\\.rawValue), forKey: Self.activatedGroupsKey)
+        UserDefaults.standard.set(retained.map(\.rawValue), forKey: Self.activatedGroupsKey)
         return true
     }
 
@@ -1468,7 +1468,7 @@ struct DRTPatchAppShortcuts: AppShortcutsProvider {
         )
         AppShortcut(
             intent: DRTDeactivateTextureIntent(),
-            phrases: ["Desactivar textura con \\(.applicationName)"],
+            phrases: ["Desactivar textura con \(.applicationName)"],
             shortTitle: "DESACTIVAR TEXTURA",
             systemImageName: "eraser"
         )
