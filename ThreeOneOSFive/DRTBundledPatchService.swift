@@ -1362,7 +1362,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
 struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "APAGAR combinación guardada"
     static var description = IntentDescription(
-        "Restaura únicamente las categorías aplicadas por el Atajo.")
+        "Restaura AIM, hologramas, Cielos MOD y texturas aplicados por el Atajo.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
@@ -1374,9 +1374,9 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
             try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
         }.value
         if count == 0 {
-            return .result(dialog: "No había AIM, holograma ni Cielo MOD que restaurar. Las texturas permanecen activas.")
+            return .result(dialog: "No había opciones activas que restaurar.")
         }
-        return .result(dialog: "Se restauraron AIM, hologramas y/o Cielos MOD. Las texturas permanecen activas.")
+        return .result(dialog: "Se restauraron todas las opciones activas: AIM, hologramas, Cielos MOD y texturas.")
     }
 }
 
