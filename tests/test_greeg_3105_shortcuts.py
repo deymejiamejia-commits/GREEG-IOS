@@ -14,14 +14,14 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("shortcutSkySelection = .skyMia", UI)
         self.assertIn("shortcutSkySelection = .skyScarface", UI)
         self.assertIn("shortcutSkySelection = .skyNexus", UI)
-        # Solo las cinco texturas vigentes se pueden seleccionar desde Atajos.
+        # Solo las seis texturas vigentes se pueden seleccionar desde Atajos.
         # Los nombres antiguos pueden permanecer en el enum para restaurar recibos
         # históricos, pero nunca deben aparecer en el puente de selección.
         texture_action = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
         for slot in ("textureGoku", "textureGordo", "textureJavierMiller",
-                     "textureMaduroPreso2", "textureZelikaGordo"):
+                     "textureMaduroPreso2", "textureZelikaGordo", "texturePresidenteElSalvador"):
             self.assertIn("slot = ." + slot, texture_action)
-        for legacy in ("textureMaduroNike", "texturePresidenteElSalvador", "textureZelikaNormal"):
+        for legacy in ("textureMaduroNike", "textureZelikaNormal"):
             self.assertNotIn("slot = ." + legacy, texture_action)
 
     def test_save_for_shortcuts_is_available_on_holograms_skies_and_textures(self):
@@ -42,7 +42,8 @@ class ShortcutActionTests(unittest.TestCase):
 
     def test_texture_is_saved_as_a_pending_choice_not_applied_on_selection(self):
         callback = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
-        self.assertIn("shortcutTextureSelection = slot", callback)
+        self.assertIn("shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot", callback)
+        self.assertIn("if normalized.isEmpty { shortcutTextureSelection = nil", callback)
         self.assertNotIn("toggleLucioSlot", callback)
 
     def test_shortcut_save_persists_any_nonempty_subset_of_categories(self):
