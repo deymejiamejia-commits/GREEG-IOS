@@ -1,0 +1,45 @@
+"""Shared Render gateway. Dispatches requests by explicit app_id in JSON."""
+from __future__ import annotations
+import json
+from services.greeg_3105_private.main import app as app_3105
+from services.vm_store_3106_private.main import vmstore_app as app_3106
+
+class AppIdDispatcher:
+    def __init__(self, app_3105, app_3106):
+        self.app_3105, self.app_3106 = app_3105, app_3106
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app_3105(scope, receive, send); return
+        path, method = scope.get("path", "/"), scope.get("method", "GET").upper()
+        if path in ("/", "/health", "/nexus-ui", "/internal/nexus-license-sync"):
+            await self.app_3105(scope, receive, send); return
+        if method != "POST" or not (path == "/api/validate" or path.startswith("/api/v1/")):
+            await self.app_3105(scope, receive, send); return
+        chunks, size, more = [], 0, True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect": return
+            chunk = message.get("body", b""); size += len(chunk)
+            if size > 3_000_000:
+                await send({"type":"http.response.start","status":413,"headers":[(b"content-type",b"application/json"),(b"cache-control",b"no-store")]})
+                await send({"type":"http.response.body","body":b'{"error":"payload_too_large"}'}); return
+            chunks.append(chunk); more = message.get("more_body", False)
+        raw = b"".join(chunks)
+        try:
+            value = json.loads(raw or b"{}")
+            app_id = value.get("app_id") if isinstance(value, dict) else None
+        except (ValueError, UnicodeDecodeError): app_id = None
+        selected = self.app_3105 if app_id == "3105" else self.app_3106 if app_id == "3106" else None
+        if selected is None:
+            await send({"type":"http.response.start","status":400,"headers":[(b"content-type",b"application/json"),(b"cache-control",b"no-store")]})
+            await send({"type":"http.response.body","body":b'{"error":"invalid_app_id"}'}); return
+        delivered = False
+        async def replay_receive():
+            nonlocal delivered
+            if not delivered:
+                delivered = True
+                return {"type":"http.request","body":raw,"more_body":False}
+            return {"type":"http.disconnect"}
+        await selected(scope, replay_receive, send)
+
+app = AppIdDispatcher(app_3105, app_3106)
