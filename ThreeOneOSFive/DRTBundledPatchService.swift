@@ -1583,7 +1583,6 @@ private enum DRTCombinedPatchCoordinator {
         do {
             for slot in slots {
                 let previous = DRTBundledPatchService.activeSlot(in: slot.group)
-                let appliedHash = UserDefaults.standard.string(forKey: activeHashKey(for: slot))
                 // Un recibo confirma una transacción anterior, no que el juego
                 // conserve actualmente el reemplazo. En cada ejecución de ACTIVAR,
                 // revalidar el paquete privado y hacer restore+apply con verificación
