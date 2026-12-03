@@ -65,9 +65,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <div class="item" data-action="texture" data-name="GORDO"><div class="thumb">IMG</div>Gordo</div>
 <div class="item" data-action="texture" data-name="JAVIER MILLER"><div class="thumb">IMG</div>Javier</div>
 <div class="item" data-action="texture" data-name="MADURO PRESO-2"><div class="thumb">IMG</div>Maduro Preso</div>
-<div class="item" data-action="texture" data-name="MADURO NIKE"><div class="thumb">IMG</div>Maduro Nike</div>
 <div class="item" data-action="texture" data-name="PRESIDENTE DEL SALVADOR"><div class="thumb">IMG</div>Presidente del Salvador</div>
-<div class="item" data-action="texture" data-name="ZELIKA NORMAL"><div class="thumb">IMG</div>Zelika Normal</div>
 <div class="item" data-action="texture" data-name="ZELIKA GORDO"><div class="thumb">IMG</div>Zelika Gordo</div>
 </div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div><div class="card"><div class="card-label">ESTADO DE LA APLICACIÓN</div></div></section>
@@ -80,8 +78,8 @@ function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessag
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 document.getElementById("dots").addEventListener("click",()=>document.getElementById("menu").classList.toggle("open"));
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.page);if(b.dataset.page==="stats")send("stats","OPEN")}));
-function selectOnly(selector,element){document.querySelectorAll(selector).forEach(item=>{const on=item===element;item.classList.toggle("selected",on);if(item.classList.contains("target"))item.classList.toggle("on",on);});}
-document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;if(a==="toggle"){selectOnly(".target",el);send(a,n);return;}if(a==="hologram"){selectOnly(".holo",el);send(a,n);return;}if(a==="sky"){selectOnly("#skies .card",el);send(a,n);return;}if(a==="texture"){selectOnly("#textures .item",el);send(a,n);return;}send(a,n)}));
+function selectOnly(selector,element){const wasSelected=element.classList.contains("selected");document.querySelectorAll(selector).forEach(item=>{item.classList.remove("selected");if(item.classList.contains("target"))item.classList.remove("on");});if(!wasSelected){element.classList.add("selected");if(element.classList.contains("target"))element.classList.add("on");}return !wasSelected;}
+document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;let selector=null;if(a==="toggle")selector=".target";else if(a==="hologram")selector=".holo";else if(a==="sky")selector="#skies .card";else if(a==="texture")selector="#textures .item";if(selector){const selected=selectOnly(selector,el);send(a,selected?n:"");return;}send(a,n)}));
 function hydratePatchImages(){
 const images=window.NEXUS_PATCH_IMAGES||{};
 const put=(container,key)=>{const url=images[key];if(!container||!url)return;const img=document.createElement("img");img.src=url;img.alt=key;img.loading="lazy";container.replaceChildren(img);};
