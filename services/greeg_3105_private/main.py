@@ -34,7 +34,7 @@ SUPPORTED_SLOTS = frozenset({
     "texture_maduro_preso_2", "texture_zelika_gordo", "texture_presidente_el_salvador"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
-# Must match the current 15-slot catalog emitted by nexus-private-storage-bridge.
+# Must match the current 16-slot catalog emitted by nexus-private-storage-bridge.
 # Legacy texture slots are intentionally excluded from the 3105 production catalog.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
