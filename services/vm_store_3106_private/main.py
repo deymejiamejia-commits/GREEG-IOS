@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -24,6 +25,8 @@ from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.vm_store_3106_private import security_monitor
 from fastapi.responses import Response, JSONResponse
 from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
 
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
@@ -123,7 +126,8 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
             or os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1"):
         try:
             private_fingerprint = security_monitor.fingerprint(subject)
-        except RuntimeError:
+        except RuntimeError as exc:
+            logger.error("3106 authorize stage=security_fingerprint error=%s", type(exc).__name__)
             raise HTTPException(503, "Security control unavailable.")
     if os.environ.get("VM_DISTRIBUTED_QUOTA_ENABLED") == "1":
         if not await security_monitor.allow("key", private_fingerprint, 45):
@@ -131,7 +135,15 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
                                 headers={"Retry-After": "60"})
     try:
         claims = await asyncio.to_thread(license_validate, request.app_id, request.key, request.device_id)
-    except (httpx.HTTPError, ValueError, RuntimeError):
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        logger.error(
+            "3106 authorize stage=license_validate error=%s bot_url_configured=%s bridge_url_configured=%s signing_seed_configured=%s hash_secret_configured=%s",
+            type(exc).__name__,
+            bool(os.environ.get("NEXUS_LICENSE_HASH_SECRET") or os.environ.get("KEY_HASH_SECRET") or os.environ.get("VM_SECURITY_HASH_PEPPER")),
+            bool(os.environ.get("VM_PRIVATE_STORAGE_BRIDGE_URL")),
+            bool(os.environ.get("VM_PRIVATE_STORAGE_SIGNING_SEED_3106_B64")),
+            bool(os.environ.get("NEXUS_LICENSE_HASH_SECRET") or os.environ.get("KEY_HASH_SECRET") or os.environ.get("VM_SECURITY_HASH_PEPPER")),
+        )
         raise HTTPException(503, "License validation service unavailable.")
     if not isinstance(claims, dict) or claims.get("valid") is not True:
         if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
