@@ -742,8 +742,7 @@ enum DRTBundledPatchService {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
-            (.sky, "Cielos Mod"),
-            (.textures, "Texturas")
+            (.sky, "Cielos Mod")
         ]
         var restored = 0
         var failures: [String] = []
@@ -1309,10 +1308,15 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        // APAGAR restaura TODOS los grupos activos, incluida la textura.
-        // La restauración usa recibos/backups locales y no depende del catálogo remoto.
+        // APAGAR restaura AIM, hologramas y Cielo MOD. Las texturas
+        // permanecen activas y solo las restaura DESACTIVAR TEXTURA.
+        let activeTexture = DRTBundledPatchService.activeSlot(in: .textures)
         let restored = try DRTBundledPatchService.deactivateAll()
-        UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
+        if let activeTexture {
+            UserDefaults.standard.set([activeTexture.rawValue], forKey: Self.activatedGroupsKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
+        }
         return restored
     }
     func deactivateTexture() throws -> Bool {
