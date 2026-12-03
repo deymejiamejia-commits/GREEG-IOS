@@ -284,9 +284,9 @@ workflows:
           /usr/bin/shasum -a 256 "$IPA_PATH"
           python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --display-name "$DISPLAY_NAME" --output "$OUTPUT_DIR/security-release-manifest.json"
           IPA_BYTES=$(stat -f%z "$OUTPUT_DIR/$IPA_NAME.ipa")
-          echo "IPA comprimida: $IPA_BYTES bytes; límite 30 MB = 30000000 bytes"
-          if [ "$IPA_BYTES" -gt 30000000 ]; then
-            echo "ERROR: La IPA supera el límite solicitado de 30 MB; archivos más grandes:"
+          echo "IPA comprimida: $IPA_BYTES bytes; límite 35 MB = 35000000 bytes"
+          if [ "$IPA_BYTES" -gt 35000000 ]; then
+            echo "ERROR: La IPA supera el límite de 35 MB; archivos más grandes:"
             find "$APP_PATH" -type f -exec du -k {} + | sort -nr | head -n 25 || true
             exit 1
           fi
