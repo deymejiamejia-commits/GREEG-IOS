@@ -74,7 +74,10 @@ class LatestSavedSelectionTests(unittest.TestCase):
         )
         self.assertIn("aim: chosenAim, sky: chosenSky, texture: chosenTexture", save)
         self.assertIn("[hologram, chosenAim, chosenSky, chosenTexture].compactMap { $0 }", save)
-        self.assertNotIn(".map {", save)
+        self.assertNotIn("chosenAim.map", save)
+        self.assertNotIn("chosenSky.map", save)
+        self.assertNotIn("chosenTexture.map", save)
+        self.assertIn("selected.map { $0.rawValue }", save)
         self.assertNotIn("guard hologram != nil && chosenAim != nil", save)
 
 
