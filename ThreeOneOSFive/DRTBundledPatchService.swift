@@ -1242,7 +1242,7 @@ struct DRTSavedPatchProfile: Codable {
                      sky: DRTBundledPatchSlot?,
                      texture: DRTBundledPatchSlot?) -> Bool {
         let selected = [hologram, aim, sky, texture].compactMap { $0 }
-        guard !selected.isEmpty, Set(selected.map(\.group)).count == selected.count,
+        guard !selected.isEmpty, Set(selected.map { String(describing: $0.group) }).count == selected.count,
               hologram.map(validHolograms.contains) ?? true,
               aim.map(validAims.contains) ?? true,
               sky.map(validSkies.contains) ?? true,
@@ -1308,23 +1308,25 @@ private actor DRTSavedPatchShortcutCoordinator {
 
     func deactivate() throws -> Int {
         // Desactivar usa únicamente los recibos y respaldos locales verificados.
-        let savedSlots = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
-        let selectedGroups = savedSlots.compactMap { DRTBundledPatchSlot(rawValue: $0)?.group }
+        let savedSlotIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
+        let savedSlots = savedSlotIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
         var groupsToRestore: [DRTBundledPatchGroup] = []
-        for group in selectedGroups where !groupsToRestore.contains(group) { groupsToRestore.append(group) }
+        for slot in savedSlots where !groupsToRestore.contains(slot.group) { groupsToRestore.append(slot.group) }
         if groupsToRestore.isEmpty {
             groupsToRestore = [.hologram, .avatar, .sky, .textures]
         }
         try DRTBundledPatchService.recoverInterruptedTransactions(in: groupsToRestore)
-        // Restaurar solo los grupos que ACTIVAR registró como parte de esa selección.
+        // No apagar una opción que el usuario haya activado manualmente después.
         var restored = 0
-        for group in groupsToRestore {
-            guard let active = DRTBundledPatchService.activeSlot(in: group) else {
-                continue
-            }
+        let slotsToRestore = savedSlots.isEmpty
+            ? groupsToRestore.compactMap { DRTBundledPatchService.activeSlot(in: $0) }
+            : savedSlots
+        for slot in slotsToRestore {
+            guard let active = DRTBundledPatchService.activeSlot(in: slot.group),
+                  active == slot else { continue }
             let enabled = try DRTBundledPatchService.toggle(active)
             guard !enabled,
-                  DRTBundledPatchService.activeSlot(in: group) != active else {
+                  DRTBundledPatchService.activeSlot(in: slot.group) != active else {
                 throw DRTSavedPatchShortcutError.unchanged
             }
             restored += 1
@@ -1492,7 +1494,7 @@ private enum DRTCombinedPatchCoordinator {
         try DRTBundledPatchService.ensureRemoteCatalog()
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         guard (1...4).contains(slots.count),
-              Set(slots.map(\.group)).count == slots.count else {
+              Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
