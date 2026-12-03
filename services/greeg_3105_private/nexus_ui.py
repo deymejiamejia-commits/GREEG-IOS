@@ -90,10 +90,10 @@ document.querySelectorAll("#holograms .holo").forEach(el=>{const key=el.dataset.
 window.addEventListener("nexus-patch-images-ready",hydratePatchImages);hydratePatchImages();
 function resendSelectionsAndSave(){
 const selection={
-.h:document.querySelector(".holo.selected")?.dataset.name||"",
-.a:document.querySelector(".target.on")?.dataset.name||"",
-.s:document.querySelector("#skies .card.selected")?.dataset.name||"",
-.t:document.querySelector("#textures .item.selected")?.dataset.name||""
+h:document.querySelector(".holo.selected")?.dataset.name||"",
+a:document.querySelector(".target.on")?.dataset.name||"",
+s:document.querySelector("#skies .card.selected")?.dataset.name||"",
+t:document.querySelector("#textures .item.selected")?.dataset.name||""
 };
 const chosen=[[".target.on","toggle"],[".holo.selected","hologram"],["#skies .card.selected","sky"],["#textures .item.selected","texture"]];
 for(const [selector,action] of chosen){const item=document.querySelector(selector);if(item?.dataset.name)send(action,item.dataset.name);}
