@@ -99,7 +99,7 @@ enum DRTPrivatePatchMetadata {
             let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje", "bubbles",
                 "sky_mia", "sky_scarface", "sky_nexus",
                 "texture_goku", "texture_gordo", "texture_javier_miller",
-                "texture_maduro_preso_2", "texture_zelika_gordo"]
+                "texture_maduro_preso_2", "texture_zelika_gordo", "texture_presidente_el_salvador"]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
