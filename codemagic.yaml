@@ -254,7 +254,7 @@ workflows:
           # (método STORE), con Payload como única carpeta raíz.
           (
             cd "$OUTPUT_DIR"
-            /usr/bin/zip -X -r -q -9 "$IPA_NAME.ipa" Payload
+            /usr/bin/zip -X -r -q -0 "$IPA_NAME.ipa" Payload
           echo "Tamaño IPA comprimida en bytes:"
           /usr/bin/wc -c < "$IPA_NAME.ipa"
           echo "Archivos más grandes del Payload (KiB):"
