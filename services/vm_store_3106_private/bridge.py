@@ -170,4 +170,18 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
         if not isinstance(mirror, dict) or mirror.get("ok") is not True:
             raise RuntimeError("Private device authorization mirror failed.")
 
+        # 3106 must also register the first validated device in the private
+        # authorization mirror. Without this, attestation challenges are
+        # rejected because activeDevice() has no device row to authorize.
+        if app_id == "3106":
+            device = signed_request(
+                app_id, "security", "license",
+                metadata={
+                    "license_hash": metadata["license_hash"],
+                    "device_hash": metadata["device_hash"],
+                },
+            ).json()
+            if not isinstance(device, dict) or device.get("valid") is not True:
+                raise RuntimeError("Private device registration failed.")
+
     return value
