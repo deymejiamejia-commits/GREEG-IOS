@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -78,6 +79,15 @@ class ClientAttestationProof(BaseModel):
     client_signature: str
 
 
+def _license_fingerprint(key: str) -> str:
+    """Use the same private HMAC fingerprint as the 3105 license registry."""
+    secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
+    if not secret:
+        raise HTTPException(503, "License fingerprint service unavailable.")
+    normalized = " ".join(key.split()).upper().encode("utf-8")
+    return hmac.new(secret.encode("utf-8"), normalized, hashlib.sha256).hexdigest()
+
+
 class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
@@ -143,7 +153,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         if proof.body_sha256 != expected_body_hash:
             raise HTTPException(403, "Client attestation body mismatch.")
         metadata = {
-            "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+            "license_hash": _license_fingerprint(request.key),
             "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
             "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
             "key_id": proof.key_id,
@@ -263,7 +273,7 @@ async def create_client_attestation_challenge(
     metadata = {
         "purpose": request.purpose,
         "request_scope": request.request_scope,
-        "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "license_hash": _license_fingerprint(request.key),
         "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
         "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
         "key_id": request.key_id,
@@ -282,7 +292,7 @@ async def register_client_attestation_key(
 ) -> dict:
     claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
     metadata = {
-        "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "license_hash": _license_fingerprint(request.key),
         "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
         "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
         "key_id": request.key_id,
