@@ -1,7 +1,6 @@
 """Regression checks for the current partial-selection Shortcut contract.
 
-Textures can be applied by ACTIVAR but must never be restored by APAGAR.
-AIM, holograms and Sky MOD remain reversible.
+APAGAR restores every active group, including textures. The dedicated texture action remains independent.
 """
 import pathlib
 import unittest
@@ -39,31 +38,29 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("slots.map(\\.rawValue)", activate)
         self.assertIn("Self.activatedGroupsKey", activate)
 
-    def test_apagar_restores_only_aim_hologram_and_sky_never_textures(self):
+    def test_apagar_restores_all_active_groups_including_textures(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
         deactivate = actor.split("func deactivate() throws -> Int {", 1)[1]
-        self.assertIn("savedSlots.filter { $0.group != .textures }", deactivate)
-        self.assertIn("let restorableSlots = savedSlots.filter", deactivate)
-        self.assertIn("for slot in restorableSlots", deactivate)
-        self.assertIn("recoverInterruptedTransactions(in: groupsToRestore)", deactivate)
-        self.assertIn("for slot in slotsToRestore", deactivate)
-        self.assertIn("DRTBundledPatchService.toggle(active)", deactivate)
-        self.assertIn("groupsToRestore = [.hologram, .avatar, .sky]", deactivate)
-        self.assertNotIn(".textures]", deactivate)
+        self.assertIn("DRTBundledPatchService.deactivateAll()", deactivate)
+        service = SOURCE.split("static func deactivateAll()", 1)[1].split(
+            "fileprivate static func preflightTarget", 1
+        )[0]
+        self.assertIn('(.textures, "Texturas")', service)
+        self.assertNotIn("ensureRemoteCatalog()", service)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
-    def test_texture_only_activation_leaves_nothing_to_restore(self):
+    def test_texture_only_activation_is_restored_by_apagar_and_texture_action_is_separate(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
-        deactivate = actor.split("func deactivate() throws -> Int {", 1)[1]
-        self.assertIn("let restorableSlots = savedSlots.filter { $0.group != .textures }", deactivate)
-        self.assertIn("if groupsToRestore.isEmpty && savedSlots.isEmpty", deactivate)
-        self.assertIn("let slotsToRestore = savedSlots.isEmpty", deactivate)
-        self.assertIn(": restorableSlots", deactivate)
-        self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", deactivate)
+        self.assertIn("DRTBundledPatchService.deactivateAll()", actor)
+        self.assertIn("func deactivateTexture() throws -> Bool", actor)
+        texture_action = actor.split("func deactivateTexture()", 1)[1]
+        self.assertIn("activeSlot(in: .textures)", texture_action)
+        self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
+        self.assertIn("$0.group != .textures", texture_action)
 
     def test_ui_saves_any_selected_subset_without_requiring_all_categories(self):
         save = SOURCE.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
