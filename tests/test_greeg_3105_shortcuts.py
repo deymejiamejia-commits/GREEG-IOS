@@ -192,6 +192,17 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertLess(save.index("prepareShortcutPackages("),
                         save.index("DRTSavedPatchProfile.save("))
 
+    def test_saving_shortcut_packages_does_not_resolve_the_game_container(self):
+        prepare = SOURCE.split("static func prepareShortcutPackages(", 1)[1].split(
+            "static func refreshRemoteCatalogNow()", 1)[0]
+        self.assertIn("bundledPackage(slot, resolveSkyTarget: false)", prepare)
+        package = SOURCE.split("private static func bundledPackage(", 1)[1].split(
+            "private static func encryptedVaultData", 1)[0]
+        self.assertIn("slot.group == .sky && resolveSkyTarget", package)
+        preflight = SOURCE.split("fileprivate static func preflightTarget(", 1)[1].split(
+            "fileprivate static func requireExistingGameTarget", 1)[0]
+        self.assertIn("requireExistingGameTarget(", preflight)
+
     def test_combined_rollback_reports_texture_failures_as_textures(self):
         coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1].split(
             "/// Aplica la combinación guardada", 1)[0]
