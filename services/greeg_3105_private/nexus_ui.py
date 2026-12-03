@@ -21,7 +21,7 @@ main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px
 .page{display:none;min-height:100%;animation:fade .18s ease}.page.active{display:block}#home,#holograms{padding-top:12px}@keyframes fade{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
 .hero{position:relative;min-height:min(66vh,640px);height:100%;max-height:720px;border:1px solid #1d6db0;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#184d7d 0,#09213d 35%,#030b17 76%);box-shadow:0 0 18px #0879d855,inset 0 0 30px #0a67aa33}
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 18% 18%,#168dff55,transparent 35%),radial-gradient(ellipse at 85% 80%,#0c5dbb66,transparent 40%),repeating-linear-gradient(135deg,transparent 0 23px,#2e9cff0c 24px 26px)}
-.hero-art{position:absolute;inset:4% 2% 3%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#2469a644,transparent 65%)}.hero-art:before{content:"NEXUS HUB";position:absolute;top:4%;left:0;right:0;text-align:center;font-size:clamp(24px,8vw,42px);font-weight:1000;letter-spacing:5px;color:#d7eaff;text-shadow:0 0 8px #168cff,0 0 24px #8b35ff;opacity:.82;pointer-events:none}
+.hero-art{position:absolute;inset:4% 2% 3%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#2469a644,transparent 65%)}.hero-art:before{content:"NEXUS HACK";position:absolute;top:4%;left:0;right:0;text-align:center;font-size:clamp(24px,8vw,42px);font-weight:1000;letter-spacing:5px;color:#d7eaff;text-shadow:0 0 8px #168cff,0 0 24px #8b35ff;opacity:.82;pointer-events:none}
 .hero-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 15px #138bff99)}
 .hero-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:#a9d9ff;font-weight:900;letter-spacing:3px;text-shadow:0 0 16px #168cff}
 .target{position:absolute;min-width:86px;padding:8px 10px;border-radius:22px;background:#06101def;border:1.5px solid #51c9ff;box-shadow:0 0 10px #138dff88;color:#fff;font-size:10px;font-weight:900;letter-spacing:.8px}
@@ -43,8 +43,8 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 @media(min-width:700px){#app{max-width:480px;margin:auto}.hero{min-height:640px}.card-art{width:38%}}
 </style></head>
 <body><div id="app">
-<header><div class="brand">NEXUS <span>EXTERNAL</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
-<div id="menu"><button data-page="stats">ESTADÍSTICAS</button><button data-page="skies">CIELOS MOD</button><button data-page="textures">TEXTURAS</button></div>
+<header><div class="brand">NEXUS <span>HACK</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
+<div id="menu"><button data-page="stats">ESTADISTICAS</button><button data-page="skies">CIELO MOD</button><button data-page="textures">TEXTURAS</button></div>
 <main>
 <section class="page active" id="home">
 <div class="hero"><div class="hero-art" aria-hidden="true"></div>
@@ -61,18 +61,16 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <div class="card" data-action="sky" data-name="SKY_SCARFACE"><div class="card-art">IMAGEN 3</div><div class="card-label">CIELO SCARFACE</div></div>
 </section>
 <section class="page" id="textures"><div class="section-title">TEXTURAS</div><div class="texture-list">
-<div class="item" data-action="texture" data-name="GOKU"><div class="thumb">IMG</div>Goku</div>
-<div class="item" data-action="texture" data-name="GORDO"><div class="thumb">IMG</div>Gordo</div>
-<div class="item" data-action="texture" data-name="JAVIER MILLER"><div class="thumb">IMG</div>Javier</div>
-<div class="item" data-action="texture" data-name="MADURO PRESO-2"><div class="thumb">IMG</div>Maduro Preso</div>
-<div class="item" data-action="texture" data-name="MADURO NIKE"><div class="thumb">IMG</div>Maduro Nike</div>
-<div class="item" data-action="texture" data-name="PRESIDENTE DEL SALVADOR"><div class="thumb">IMG</div>Presidente del Salvador</div>
-<div class="item" data-action="texture" data-name="ZELIKA NORMAL"><div class="thumb">IMG</div>Zelika Normal</div>
-<div class="item" data-action="texture" data-name="ZELIKA GORDO"><div class="thumb">IMG</div>Zelika Gordo</div>
+<div class="item" data-action="texture" data-name="GOKU" data-slot="TEXTURE_GOKU"><div class="thumb">IMG</div>Goku</div>
+<div class="item" data-action="texture" data-name="GORDO" data-slot="TEXTURE_GORDO"><div class="thumb">IMG</div>Gordo</div>
+<div class="item" data-action="texture" data-name="ZELIKA GORDO" data-slot="TEXTURE_ZELIKA_GORDO"><div class="thumb">IMG</div>Zelika Gordo</div>
+<div class="item" data-action="texture" data-name="JAVIER MILLER" data-slot="TEXTURE_JAVIER_MILLER"><div class="thumb">IMG</div>Javier Miller</div>
+<div class="item" data-action="texture" data-name="MADURO PRESO-2" data-slot="TEXTURE_MADURO_PRESO_2"><div class="thumb">IMG</div>Maduro Preso</div>
+<div class="item" data-action="texture" data-name="PRESIDENTE DEL SALVADOR" data-slot="TEXTURE_PRESIDENTE_EL_SALVADOR"><div class="thumb">IMG</div>Presidente del Salvador</div>
 </div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div><div class="card"><div class="card-label">ESTADO DE LA APLICACIÓN</div></div></section>
 </main>
-<nav><button class="active" data-page="home">◎<br>Inicio</button><button data-page="holograms">⬡<br>Hologramas</button></nav>
+<nav><button class="active" data-page="home">◎<br>INICIO</button><button data-page="holograms">⬡<br>HOLOGRAMAS</button></nav>
 </div>
 <script>
 (()=>{const appId="3105";const pages=["home","holograms","skies","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
@@ -86,7 +84,7 @@ function hydratePatchImages(){
 const images=window.NEXUS_PATCH_IMAGES||{};
 const put=(container,key)=>{const url=images[key];if(!container||!url)return;const img=document.createElement("img");img.src=url;img.alt=key;img.loading="lazy";container.replaceChildren(img);};
 document.querySelectorAll("#skies .card").forEach(el=>put(el.querySelector(".card-art"),el.dataset.name));
-document.querySelectorAll("#textures .item").forEach(el=>{const key="TEXTURE_"+el.dataset.name.toUpperCase().replace(/ /g,"_").replace(/-/g,"_");put(el.querySelector(".thumb"),key);});
+document.querySelectorAll("#textures .item").forEach(el=>{const key=el.dataset.slot||("TEXTURE_"+el.dataset.name.toUpperCase().replace(/ /g,"_").replace(/-/g,"_"));put(el.querySelector(".thumb"),key);});
 document.querySelectorAll("#holograms .holo").forEach(el=>{const key=el.dataset.name==="BUBBLES"?"BUBBLES":el.dataset.name;put(el.querySelector(".holo-art"),key);});const hero=document.querySelector(".hero-art");if(hero&&window.NEXUS_BACKGROUND_IMAGE)hero.style.backgroundImage=`linear-gradient(#06101a55,#06101a55),url("${window.NEXUS_BACKGROUND_IMAGE}")`;
 }
 window.addEventListener("nexus-patch-images-ready",hydratePatchImages);hydratePatchImages();
