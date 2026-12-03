@@ -1473,7 +1473,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .incomplete:
-            return "Elige un holograma y un AIM."
+            return "Selecciona al menos una categoría y una sola opción por categoría."
         case .unsupportedAntenna:
             return "Esta opción no tiene un paquete alternativo disponible."
         case .unexpectedState:
@@ -1489,7 +1489,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
     }
 }
 
-/// Aplica la combinación guardada de holograma, AIM, Cielos Mod y Texturas.
+/// Aplica únicamente las categorías incluidas en la selección guardada.
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         try DRTBundledPatchService.ensureRemoteCatalog()
@@ -1502,7 +1502,7 @@ private enum DRTCombinedPatchCoordinator {
             throw DRTBundledPatchError.optionUnavailable
         }
 
-        // Comprobar recursos y destinos de los cuatro grupos ANTES de escribir.
+        // Comprobar recursos y destinos de todos los grupos seleccionados ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
         var issues: [String] = []
         var prepared: [DRTBundledPatchSlot: DecodedPatchPackage] = [:]
