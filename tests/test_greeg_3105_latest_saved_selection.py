@@ -72,9 +72,9 @@ class LatestSavedSelectionTests(unittest.TestCase):
             "DRTSavedPatchProfile.save(\n            hologram: hologram, aim: chosenAim, sky: chosenSky, texture: chosenTexture",
             save,
         )
-        self.assertIn("chosenAim.map", save)
-        self.assertIn("chosenSky.map", save)
-        self.assertIn("chosenTexture.map", save)
+        self.assertIn("aim: chosenAim, sky: chosenSky, texture: chosenTexture", save)
+        self.assertIn("[hologram, chosenAim, chosenSky, chosenTexture].compactMap { $0 }", save)
+        self.assertNotIn(".map {", save)
         self.assertNotIn("guard hologram != nil && chosenAim != nil", save)
 
 
