@@ -197,7 +197,7 @@ class ShortcutActionTests(unittest.TestCase):
             "static func refreshRemoteCatalogNow()", 1)[0]
         self.assertIn("bundledPackage(slot, resolveSkyTarget: false)", prepare)
         package = SOURCE.split("private static func bundledPackage(", 1)[1].split(
-            "private static func encryptedVaultData", 1)[0]
+            "private static func offlineSHA256", 1)[0]
         self.assertIn("slot.group == .sky && resolveSkyTarget", package)
         preflight = SOURCE.split("fileprivate static func preflightTarget(", 1)[1].split(
             "fileprivate static func requireExistingGameTarget", 1)[0]
