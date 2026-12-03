@@ -27,30 +27,16 @@ from pydantic import BaseModel, Field
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
-    # New Nexus option IDs.
+    "head", "neck", "chest", "drag",
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_preso_2", "texture_zelika_gordo",
-    # Existing private-storage IDs shared with the 3105 package set.
-    "head", "neck", "chest", "drag", "mia", "scarface", "cartas",
-    "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
-    # Receipt compatibility only; the redesigned UI does not expose these.
-    "magic", "neck_antena", "body_antena", "drag_antena", "aim_custom",
-    "pablo", "mencho", "neblusa", "cuadros", "tocino",
-    "gregg_personalizado", "morado", "celeste", "bicho_verde", "morty", "fps144",
 })
-# Catalog currently contains AIM + sky + texture base IDs. New Nexus aliases
-# are accepted as optional until their corresponding private packages publish.
-CATALOG_REQUIRED_SLOTS = frozenset({
-    "head", "neck", "chest", "drag", "mia", "scarface",
-    "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
-})
-CATALOG_OPTIONAL_SLOTS = frozenset({
-    "bubbles", "nexus_logo", "holo_personaje",
-    "sky_mia", "sky_scarface", "sky_nexus",
-    "aim_custom", "body_antena", "drag_antena", "neck_antena", "cartas",
-})
+# Both app identities consume the exact same 15-slot private 3105 catalog.
+CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
+CATALOG_OPTIONAL_SLOTS = frozenset()
+
 vmstore_app = FastAPI(title="VM STORE Private Patch Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
@@ -297,6 +283,7 @@ async def register_client_attestation_key(
     claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
     metadata = {
         "license_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
+        "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
         "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
         "key_id": request.key_id,
         "challenge_id": request.challenge_id,
