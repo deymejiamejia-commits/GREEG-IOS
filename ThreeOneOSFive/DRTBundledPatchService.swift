@@ -570,7 +570,10 @@ enum DRTBundledPatchService {
             guard DRTPrivatePatchMetadata.isEnabled(slot) else {
                 throw DRTBundledPatchError.optionUnavailable
             }
-            _ = try bundledPackage(slot)
+            // Guardar para Atajos solo descarga y verifica el paquete privado.
+            // No debe exigir acceso al contenedor de Free Fire; esa comprobación
+            // se realiza al activar, dentro del preflight protegido.
+            _ = try bundledPackage(slot, resolveSkyTarget: false)
         }
     }
 
@@ -922,7 +925,8 @@ enum DRTBundledPatchService {
     }
 
     private static func bundledPackage(
-        _ slot: DRTBundledPatchSlot
+        _ slot: DRTBundledPatchSlot,
+        resolveSkyTarget: Bool = true
     ) throws -> (Data, DecodedPatchPackage) {
         let data: Data
         if GREEGProtectedPatchDelivery.isEnabled {
@@ -974,7 +978,7 @@ enum DRTBundledPatchService {
         }
         let decodedPackage = try PatchPackageCodec.decode(data, password: nil)
         let package: DecodedPatchPackage
-        if GREEGProtectedPatchDelivery.isEnabled && slot.group == .sky {
+        if GREEGProtectedPatchDelivery.isEnabled && slot.group == .sky && resolveSkyTarget {
             package = try packageWithResolvedSkyTarget(decodedPackage)
         } else {
             package = decodedPackage
