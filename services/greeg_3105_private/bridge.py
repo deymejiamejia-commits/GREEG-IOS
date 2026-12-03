@@ -24,7 +24,8 @@ def signed_request(
     metadata: dict | None = None,
 ) -> httpx.Response:
     url = os.environ.get("VM_PRIVATE_STORAGE_BRIDGE_URL", "").strip()
-    seed = os.environ.get("VM_PRIVATE_STORAGE_SIGNING_SEED_B64", "").strip()
+    seed_name = "VM_PRIVATE_STORAGE_SIGNING_SEED_B64" if app_id == "3105" else "VM_PRIVATE_STORAGE_SIGNING_SEED_3106_B64"
+    seed = os.environ.get(seed_name, "").strip()
     if not url.startswith("https://") or not seed:
         raise RuntimeError("Private storage transport is not configured.")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
