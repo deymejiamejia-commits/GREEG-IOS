@@ -1540,9 +1540,9 @@ private struct DRTExternalPanel: View {
             case "sky":
                 let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 switch normalized {
-                case "CIELO MOD MIA KHALIFA", "SKY_MIA": shortcutSkySelection = .skyMia
-                case "CIELO MOD SCARFACE", "SKY_SCARFACE": shortcutSkySelection = .skyScarface
-                case "CIELO NEXUS", "SKY_NEXUS": shortcutSkySelection = .skyNexus
+                case "CIELO MOD MIA KHALIFA", "SKY_MIA": shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia
+                case "CIELO MOD SCARFACE", "SKY_SCARFACE": shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface
+                case "CIELO NEXUS", "SKY_NEXUS": shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus
                 default: if name.isEmpty { shortcutSkySelection = nil } else { setRemoteBackdrop(name) }
                 }
             case "textures":
@@ -2384,7 +2384,8 @@ private struct DRTExternalPanel: View {
     private func selectShortcutAim(_ name: String) {
         let targetName = name == "CHEST" ? "BODY" : name
         guard let target = Target(rawValue: targetName) else { return }
-        shortcutAimSelection = slotForTarget(target, useAntenna: false)
+        let slot = slotForTarget(target, useAntenna: false)
+        shortcutAimSelection = shortcutAimSelection == slot ? nil : slot
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
     }
@@ -2398,7 +2399,7 @@ private struct DRTExternalPanel: View {
         default: slot = nil
         }
         guard let slot else { return }
-        shortcutHologramSelection = slot
+        shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
     }
