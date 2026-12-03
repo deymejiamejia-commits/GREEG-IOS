@@ -1381,9 +1381,9 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
             try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
         }.value
         if count == 0 {
-            return .result(dialog: "La combinación guardada no estaba activada.")
+            return .result(dialog: "No había AIM, holograma ni Cielo MOD que restaurar. Las texturas permanecen activas.")
         }
-        return .result(dialog: "Se restauraron los archivos originales.")
+        return .result(dialog: "Se restauraron AIM, hologramas y/o Cielos MOD. Las texturas permanecen activas.")
     }
 }
 
