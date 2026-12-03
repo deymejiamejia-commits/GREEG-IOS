@@ -178,6 +178,8 @@ class ShortcutActionTests(unittest.TestCase):
         deactivate = coordinator.split("func deactivate()", 1)[1]
         self.assertIn("activeSlot(in: slot.group)", deactivate)
         self.assertIn("for slot in slotsToRestore", deactivate)
+        self.assertIn("savedSlots.filter { $0.group != .textures }", deactivate)
+        self.assertIn("groupsToRestore = [.hologram, .avatar, .sky]", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
     def test_deactivation_does_not_require_remote_catalog(self):
