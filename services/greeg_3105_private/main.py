@@ -41,7 +41,7 @@ CATALOG_REQUIRED_SLOTS = frozenset({
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_zelika_gordo"
+    "texture_maduro_preso_2", "texture_zelika_gordo", "texture_presidente_el_salvador"
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
