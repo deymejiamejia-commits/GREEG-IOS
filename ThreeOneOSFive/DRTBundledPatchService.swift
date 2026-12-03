@@ -1694,7 +1694,7 @@ struct DRTSelectionWorkflow: View {
     }
     private var textures: [DRTBundledPatchSlot] {
         [.textureGoku, .textureGordo, .textureZelikaGordo,
-         .textureJavierMiller, .textureMaduroPreso2]
+         .textureJavierMiller, .textureMaduroPreso2, .texturePresidenteElSalvador]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
 
