@@ -38,7 +38,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("slots.map(\\.rawValue)", activate)
         self.assertIn("Self.activatedGroupsKey", activate)
 
-    def test_apagar_restores_all_active_groups_including_textures(self):
+    def test_apagar_leaves_textures_active_for_dedicated_texture_action(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
@@ -47,15 +47,18 @@ class LatestSavedSelectionTests(unittest.TestCase):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1
         )[0]
-        self.assertIn('(.textures, "Texturas")', service)
+        self.assertNotIn('(.textures, "Texturas")', service)
+        self.assertIn("activeSlot(in: .textures)", deactivate)
+        self.assertIn("UserDefaults.standard.set([activeTexture.rawValue]", deactivate)
         self.assertNotIn("ensureRemoteCatalog()", service)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
-    def test_texture_only_activation_is_restored_by_apagar_and_texture_action_is_separate(self):
+    def test_texture_only_activation_is_preserved_by_apagar_and_texture_action_is_separate(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", actor)
+        self.assertIn("activeSlot(in: .textures)", actor)
         self.assertIn("func deactivateTexture() throws -> Bool", actor)
         texture_action = actor.split("func deactivateTexture()", 1)[1]
         self.assertIn("activeSlot(in: .textures)", texture_action)
