@@ -34,18 +34,17 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        # Catálogo remoto vigente: tres cielos y seis texturas actuales.
+        # Catálogo remoto vigente: tres cielos y ocho texturas actuales.
         # Los nombres antiguos se conservan solo para recibos históricos,
         # no como slots seleccionables ni como requisitos del manifiesto.
         for slot in (
             "sky_mia", "sky_scarface", "sky_nexus",
             "texture_goku", "texture_gordo", "texture_javier_miller",
-            "texture_maduro_preso_2", "texture_zelika_gordo", "texture_presidente_el_salvador",
+            "texture_maduro_preso_2", "texture_maduro_normal", "texture_zelika_gordo", "texture_zelika_normal", "texture_presidente_el_salvador",
         ):
             self.assertIn(slot, SOURCE)
         for legacy in (
             "texture_maduro_nike",
-            "texture_zelika_normal",
         ):
             self.assertNotIn('"' + legacy + '"', SOURCE)
         self.assertIn("let allowedSlots = requiredSlots", SOURCE)
