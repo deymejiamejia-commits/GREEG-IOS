@@ -1507,9 +1507,11 @@ private struct DRTExternalPanel: View {
         { action, name in
             switch action {
             case "toggle":
-                selectShortcutAim(name)
+                if name.isEmpty { shortcutAimSelection = nil; patchDiagnostic = nil }
+                else { selectShortcutAim(name) }
             case "hologram":
-                selectShortcutHologram(name)
+                if name.isEmpty { shortcutHologramSelection = nil; patchDiagnostic = nil }
+                else { selectShortcutHologram(name) }
             case "save":
                 saveShortcutSelection(name)
             case "texture":
@@ -1520,13 +1522,15 @@ private struct DRTExternalPanel: View {
                 case "GORDO", "GORDO.3105": slot = .textureGordo
                 case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
                 case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
+                case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105", "PRESIDENTE": slot = .texturePresidenteElSalvador
                 case "ZELIKA GORDO", "ZELIKA_GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
                 default: slot = nil
                 }
-                if let slot {
+                if normalized.isEmpty { shortcutTextureSelection = nil; patchDiagnostic = nil }
+                else if let slot {
                     // La textura queda seleccionada para el perfil de Atajos.
                     // No se aplica hasta ejecutar ACTIVAR desde el atajo.
-                    shortcutTextureSelection = slot
+                    shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot
                     patchDiagnostic = nil
                 }
             case "stats":
@@ -1537,7 +1541,7 @@ private struct DRTExternalPanel: View {
                 case "CIELO MOD MIA KHALIFA", "SKY_MIA": shortcutSkySelection = .skyMia
                 case "CIELO MOD SCARFACE", "SKY_SCARFACE": shortcutSkySelection = .skyScarface
                 case "CIELO NEXUS", "SKY_NEXUS": shortcutSkySelection = .skyNexus
-                default: setRemoteBackdrop(name)
+                default: if name.isEmpty { shortcutSkySelection = nil } else { setRemoteBackdrop(name) }
                 }
             case "textures":
                 showingTextureOptions = true
@@ -1609,7 +1613,7 @@ private struct DRTExternalPanel: View {
                     textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
                     textureRow("Presidente del Salvador", asset: "NexusTexturePresidente",
                                slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
-                    textureRow("Zelika", asset: "NexusTextureZelika", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
+                    textureRow("Zelika Gordo", asset: "NexusTextureZelika", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
                 }
 
                 HStack(spacing: 10) {
