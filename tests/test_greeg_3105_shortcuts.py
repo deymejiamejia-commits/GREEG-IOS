@@ -73,6 +73,13 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("intent: DRTDeactivateTextureIntent()", SOURCE)
         self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', SOURCE)
 
+    def test_shortcut_selection_groups_can_be_deselected(self):
+        self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", UI)
+        self.assertIn("shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot", UI)
+        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia", UI)
+        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface", UI)
+        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus", UI)
+
     def test_probe_and_mutating_actions_remain_independent(self):
         provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split("private enum DRTShortcutLicenseGuard", 1)[0]
         self.assertIn("intent: DRTBackgroundProbeIntent()", provider)
@@ -96,10 +103,12 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("static func recoverInterruptedTransactions", service)
         self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
 
-    def test_shortcut_deactivation_recovers_only_its_saved_groups(self):
+    def test_shortcut_apagar_restores_all_groups_including_textures(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
-        self.assertIn("recoverInterruptedTransactions(in: groupsToRestore)", coordinator)
-        self.assertIn("for slot in slotsToRestore", coordinator)
+        self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
+        service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
+        self.assertIn('(.textures, "Texturas")', service)
+        self.assertNotIn("ensureRemoteCatalog()", service)
 
     def test_toggle_uses_per_target_restore_for_mixed_original_and_replacement_files(self):
         service = SOURCE.split("static func toggle(", 1)[1].split(
@@ -186,14 +195,11 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('case .textures: groupName = "Texturas"', coordinator)
         self.assertIn("failedRestorations.append(groupName)", coordinator)
 
-    def test_deactivation_uses_active_receipts_not_the_new_saved_selection(self):
+    def test_deactivation_uses_all_active_receipts_not_the_new_saved_selection(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1)[0]
         deactivate = coordinator.split("func deactivate()", 1)[1]
-        self.assertIn("activeSlot(in: slot.group)", deactivate)
-        self.assertIn("for slot in slotsToRestore", deactivate)
-        self.assertIn("savedSlots.filter { $0.group != .textures }", deactivate)
-        self.assertIn("groupsToRestore = [.hologram, .avatar, .sky]", deactivate)
+        self.assertIn("DRTBundledPatchService.deactivateAll()", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
     def test_deactivation_does_not_require_remote_catalog(self):
