@@ -58,8 +58,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertNotIn('data-name="MADURO NIKE"', REMOTE_UI_SOURCE)
         self.assertNotIn('data-name="ZELIKA NORMAL"', REMOTE_UI_SOURCE)
         self.assertIn('send("save",JSON.stringify(selection))', REMOTE_UI_SOURCE)
-        self.assertIn('hologram:document.querySelector(".holo.selected")', REMOTE_UI_SOURCE)
-        self.assertIn('texture:document.querySelector("#textures .item.selected")', REMOTE_UI_SOURCE)
+        self.assertIn('h:document.querySelector(".holo.selected")', REMOTE_UI_SOURCE)
+        self.assertIn('t:document.querySelector("#textures .item.selected")', REMOTE_UI_SOURCE)
 
     def test_presidente_texture_is_saved_for_shortcuts_not_applied_on_tap(self):
         self.assertIn("slot = .texturePresidenteElSalvador", UI_SOURCE)
