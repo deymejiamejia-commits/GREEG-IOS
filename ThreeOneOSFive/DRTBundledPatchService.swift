@@ -1001,8 +1001,7 @@ enum DRTBundledPatchService {
             // archivo ni a otro contenedor.
             let sharedAimTarget = "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DsINj3cXvYGAqz58~3D"
             if [.head, .neck, .chest, .drag].contains(slot) {
-                guard rule.bundleID == "com.dts.freefireth",
-                      rule.relativePath == sharedAimTarget else {
+                guard rule.relativePath == sharedAimTarget else {
                     throw DRTBundledPatchError.unexpectedContents
                 }
             }
