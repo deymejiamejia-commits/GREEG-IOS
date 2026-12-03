@@ -1278,7 +1278,7 @@ private enum DRTSavedPatchShortcutError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noSelection:
-            return "Primero guarda un holograma, un AIM, un cielo mod y una textura en Nexus Hub."
+            return "Primero guarda al menos una opción en Nexus Hub para usar ACTIVAR."
         case .notAuthorized:
             return "Abre la app e inicia sesión con una key vigente antes de usar ACTIVAR."
         case .unchanged:
@@ -1291,6 +1291,7 @@ private enum DRTSavedPatchShortcutError: LocalizedError {
 // No inventa permisos de acceso a los datos de otras aplicaciones.
 private actor DRTSavedPatchShortcutCoordinator {
     static let shared = DRTSavedPatchShortcutCoordinator()
+    private static let activatedGroupsKey = "greeg.3105.shortcut-activated-slots.v1"
 
     func activate() throws {
         guard DRTShortcutLicenseGuard.canActivate() else {
