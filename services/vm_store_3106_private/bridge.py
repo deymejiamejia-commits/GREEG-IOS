@@ -156,12 +156,12 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
         expires_at = value.get("expires_at")
         if not isinstance(expires_at, str) or not expires_at.strip():
             raise ValueError("Bot license response is missing its expiry.")
-        hash_secret = os.environ.get("KEY_HASH_SECRET", "")
+        hash_secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
         if not hash_secret:
             raise RuntimeError("License mirror hash secret is not configured.")
         metadata = {
-            "license_hash": hashlib.sha256(
-                normalized_key.encode("utf-8")
+            "license_hash": hmac.new(
+                hash_secret.encode("utf-8"), normalized_key.encode("utf-8"), hashlib.sha256
             ).hexdigest(),
             "device_hash": hashlib.sha256(normalized_device.encode("utf-8")).hexdigest(),
             "expires_at": expires_at,
