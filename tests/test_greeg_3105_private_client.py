@@ -33,7 +33,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        for slot in ("sky_mia", "sky_scarface", "sky_nexus", "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike", "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"):
+        for slot in ("sky_mia", "sky_scarface", "sky_nexus", "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo"):
             self.assertIn(slot, SOURCE)
         self.assertIn("let allowedSlots = requiredSlots", SOURCE)
         self.assertIn('"nexus_logo"', SOURCE)
@@ -42,6 +42,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertNotIn('"bicho_verde"', SOURCE)
         self.assertNotIn('"morty"', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
+        self.assertNotIn('"texture_maduro_nike"', SOURCE)
+        self.assertNotIn('"texture_zelika_normal"', SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
 
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
