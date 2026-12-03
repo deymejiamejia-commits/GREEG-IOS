@@ -1944,10 +1944,10 @@ struct DRTSelectionWorkflow: View {
             return
         }
         let names = [
-            hologram.map { "Holograma \\($0.rawValue)" },
-            chosenAim.map { "AIM \\($0.rawValue)" },
-            chosenSky.map { "Cielo \\($0.rawValue)" },
-            chosenTexture.map { "Textura \\($0.rawValue)" }
+            hologram.map { "Holograma \($0.rawValue)" },
+            chosenAim.map { "AIM \($0.rawValue)" },
+            chosenSky.map { "Cielo \($0.rawValue)" },
+            chosenTexture.map { "Textura \($0.rawValue)" }
         ].compactMap { $0 }
         feedback = "Guardado: " + names.joined(separator: " + ")
         success = true
