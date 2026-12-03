@@ -1704,7 +1704,7 @@ private struct DRTExternalPanel: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func textureRow(_ title: String, asset: String, slot: DRTBundledPatchSlot,
+    private func textureRow(_ title: String, asset: String?, slot: DRTBundledPatchSlot,
                             name: String) -> some View {
         let selected = shortcutTextureSelection == slot
         let shape = RoundedRectangle(cornerRadius: 20)
@@ -1715,7 +1715,7 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 10) {
                 Color.black
                     .overlay {
-                        if let data = NSDataAsset(name: asset), let image = UIImage(data: data.data) {
+                        if let asset, let data = NSDataAsset(name: asset), let image = UIImage(data: data.data) {
                             Image(uiImage: image).resizable().scaledToFill()
                         }
                     }
