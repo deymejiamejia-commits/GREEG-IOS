@@ -2427,6 +2427,10 @@ private struct DRTExternalPanel: View {
             patchDiagnostic = "Selecciona al menos una opción (AIM, holograma, cielo mod o textura) antes de guardar."
             return
         }
+        let selectedHologram = shortcutHologramSelection
+        let selectedAim = shortcutAimSelection
+        let selectedSky = shortcutSkySelection
+        let selectedTexture = shortcutTextureSelection
         patchBusy = true
         Task.detached(priority: .userInitiated) {
             let outcome = Result<String, Error> {
@@ -2441,10 +2445,10 @@ private struct DRTExternalPanel: View {
                 let slots = selections.map(\.slot)
                 try DRTBundledPatchService.prepareShortcutPackages(slots)
                 guard DRTSavedPatchProfile.save(
-                    hologram: shortcutHologramSelection,
-                    aim: shortcutAimSelection,
-                    sky: shortcutSkySelection,
-                    texture: shortcutTextureSelection
+                    hologram: selectedHologram,
+                    aim: selectedAim,
+                    sky: selectedSky,
+                    texture: selectedTexture
                 ) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
                                   userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la selección para Atajos."])
