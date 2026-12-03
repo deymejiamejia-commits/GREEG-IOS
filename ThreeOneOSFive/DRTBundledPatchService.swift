@@ -1196,7 +1196,7 @@ struct DRTSavedPatchProfile: Codable {
 
     private var valid: Bool {
         let selected = [hologramSlot, aimSlot, skySlot, textureSlot].compactMap { $0 }
-        guard !selected.isEmpty, Set(selected.map { String(describing: $0.group) }).count == selected.count else { return false }
+        guard Set(selected.map { String(describing: $0.group) }).count == selected.count else { return false }
         if let h = hologramSlot {
             guard Self.validHolograms.contains(h),
                   hologramGeneration == DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation else { return false }
@@ -1242,7 +1242,7 @@ struct DRTSavedPatchProfile: Codable {
                      sky: DRTBundledPatchSlot?,
                      texture: DRTBundledPatchSlot?) -> Bool {
         let selected = [hologram, aim, sky, texture].compactMap { $0 }
-        guard !selected.isEmpty, Set(selected.map { String(describing: $0.group) }).count == selected.count,
+        guard Set(selected.map { String(describing: $0.group) }).count == selected.count,
               hologram.map(validHolograms.contains) ?? true,
               aim.map(validAims.contains) ?? true,
               sky.map(validSkies.contains) ?? true,
@@ -1692,6 +1692,7 @@ struct DRTSelectionWorkflow: View {
 
     private var ready: Bool {
         hologram != nil || chosenAim != nil || chosenSky != nil || chosenTexture != nil
+            || DRTSavedPatchProfile.load() != nil
     }
 
     private var savedSummary: String? {
@@ -1972,15 +1973,12 @@ struct DRTSelectionWorkflow: View {
             feedback = "No se pudo guardar la selección en este iPhone."
             return
         }
-        let names = [
-            hologram.map { "Holograma \($0.rawValue)" },
-            chosenAim.map { "AIM \($0.rawValue)" },
-            chosenSky.map { "Cielo \($0.rawValue)" },
-            chosenTexture.map { "Textura \($0.rawValue)" }
-        ].compactMap { $0 }
-        feedback = "Guardado: " + names.joined(separator: " + ")
+        let selected = [hologram, chosenAim, chosenSky, chosenTexture].compactMap { $0 }
+        feedback = selected.isEmpty
+            ? "Selección vacía guardada. Cielos MOD y las demás opciones quedaron deseleccionados."
+            : "Guardado: " + selected.map { $0.rawValue }.joined(separator: " + ")
+        saved144FPS = prefers144FPS
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
-
 }
