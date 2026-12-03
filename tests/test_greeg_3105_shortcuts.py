@@ -176,7 +176,7 @@ class ShortcutActionTests(unittest.TestCase):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1)[0]
         deactivate = coordinator.split("func deactivate()", 1)[1]
-        self.assertIn("activeSlot(in: group)", deactivate)
+        self.assertIn("activeSlot(in: slot.group)", deactivate)
         self.assertIn("for slot in slotsToRestore", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
