@@ -1340,6 +1340,24 @@ private actor DRTSavedPatchShortcutCoordinator {
         UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
     }
+    func deactivateTexture() throws -> Bool {
+        // Restaurar solo el recibo de la textura actualmente aplicada.
+        // No consulta el catálogo ni toca AIM, hologramas o Cielo MOD.
+        guard let active = DRTBundledPatchService.activeSlot(in: .textures) else {
+            return false
+        }
+        let enabled = try DRTBundledPatchService.toggle(active)
+        guard !enabled,
+              DRTBundledPatchService.activeSlot(in: .textures) != active else {
+            throw DRTSavedPatchShortcutError.unchanged
+        }
+        let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
+        let retained = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+            .filter { $0.group != .textures }
+        UserDefaults.standard.set(retained.map(\\.rawValue), forKey: Self.activatedGroupsKey)
+        return true
+    }
+
 }
 
 // Los App Intents pueden encontrarse en Atajos y solicitan ejecutarse
@@ -1387,6 +1405,27 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
     }
 }
 
+
+@available(iOS 16.0, *)
+struct DRTDeactivateTextureIntent: AppIntent {
+    static var title: LocalizedStringResource = "DESACTIVAR TEXTURA"
+    static var description = IntentDescription(
+        "Restaura únicamente el archivo original de la textura activa, sin modificar AIM, hologramas ni Cielo MOD.")
+    static var openAppWhenRun: Bool = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let restored = try await Task.detached(priority: .userInitiated) {
+            try await DRTSavedPatchShortcutCoordinator.shared.deactivateTexture()
+        }.value
+        if restored {
+            return .result(dialog: "Textura desactivada. Se restauró su archivo original; las demás opciones no se modificaron.")
+        }
+        return .result(dialog: "No hay ninguna textura activa que desactivar.")
+    }
+}
+
 // Diagnóstico: no lee contenedores, no aplica parches y no inicia UI.
 // Comprobarlo aisla si iOS trae al frente la app por App Intents
 // o si la acción de parche requiere un comportamiento incompatible.
@@ -1426,6 +1465,12 @@ struct DRTPatchAppShortcuts: AppShortcutsProvider {
             phrases: ["Apagar mi selección con \(.applicationName)"],
             shortTitle: "APAGAR",
             systemImageName: "power"
+        )
+        AppShortcut(
+            intent: DRTDeactivateTextureIntent(),
+            phrases: ["Desactivar textura con \\(.applicationName)"],
+            shortTitle: "DESACTIVAR TEXTURA",
+            systemImageName: "eraser"
         )
     }
 }
