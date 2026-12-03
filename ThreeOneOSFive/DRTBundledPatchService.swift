@@ -99,7 +99,7 @@ enum DRTPrivatePatchMetadata {
             let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje", "bubbles",
                 "sky_mia", "sky_scarface", "sky_nexus",
                 "texture_goku", "texture_gordo", "texture_javier_miller",
-                "texture_maduro_preso_2", "texture_zelika_gordo", "texture_presidente_el_salvador"]
+                "texture_maduro_preso_2", "texture_maduro_normal", "texture_zelika_gordo", "texture_zelika_normal", "texture_presidente_el_salvador"]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
@@ -430,6 +430,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case textureJavierMiller = "TEXTURE_JAVIER_MILLER"
     case textureMaduroNike = "TEXTURE_MADURO_NIKE"
     case textureMaduroPreso2 = "TEXTURE_MADURO_PRESO_2"
+    case textureMaduroNormal = "TEXTURE_MADURO_NORMAL"
     case texturePresidenteElSalvador = "TEXTURE_PRESIDENTE_EL_SALVADOR"
     case textureZelikaGordo = "TEXTURE_ZELIKA_GORDO"
     case textureZelikaNormal = "TEXTURE_ZELIKA_NORMAL"
@@ -510,7 +511,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
                 case .mia, .scarface, .cartas, .skyMia, .skyScarface, .skyNexus: return .sky
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
-             .textureMaduroPreso2, .texturePresidenteElSalvador, .textureZelikaGordo,
+             .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
              .textureZelikaNormal: return .textures
         }
     }
@@ -1191,7 +1192,7 @@ struct DRTSavedPatchProfile: Codable {
     private static let validSkies: Set<DRTBundledPatchSlot> = [.skyMia, .skyScarface, .skyNexus]
     private static let validTextures: Set<DRTBundledPatchSlot> = [
         .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
-        .textureMaduroPreso2, .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
+        .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
     ]
 
     private var valid: Bool {
@@ -1693,8 +1694,8 @@ struct DRTSelectionWorkflow: View {
         [.skyMia, .skyScarface, .skyNexus].filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var textures: [DRTBundledPatchSlot] {
-        [.textureGoku, .textureGordo, .textureZelikaGordo,
-         .textureJavierMiller, .textureMaduroPreso2, .texturePresidenteElSalvador]
+        [.textureGoku, .textureGordo, .textureZelikaGordo, .textureZelikaNormal,
+         .textureJavierMiller, .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
 
