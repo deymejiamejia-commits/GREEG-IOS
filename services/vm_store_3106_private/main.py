@@ -81,7 +81,7 @@ class ClientAttestationProof(BaseModel):
 
 def _license_fingerprint(key: str) -> str:
     """Use the same private HMAC fingerprint as the 3105 license registry."""
-    secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
+    secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "") or os.environ.get("VM_SECURITY_HASH_PEPPER", "")
     if not secret:
         raise HTTPException(503, "License fingerprint service unavailable.")
     normalized = " ".join(key.split()).upper().encode("utf-8")
