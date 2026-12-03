@@ -2403,48 +2403,54 @@ private struct DRTExternalPanel: View {
     // además, una selección JSON compacta para que el guardado no dependa
     // del orden/timing de varios mensajes WKWebView.
     private func saveShortcutSelection(_ payload: String?) {
+        // Cuando la interfaz envía el JSON, esa selección representa exactamente
+        // las categorías marcadas; no arrastrar categorías de un guardado anterior.
         if let payload, let data = payload.data(using: .utf8),
            let selection = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] {
+            shortcutAimSelection = nil
+            shortcutHologramSelection = nil
+            shortcutSkySelection = nil
+            shortcutTextureSelection = nil
             if let aim = selection["a"], !aim.isEmpty { selectShortcutAim(aim) }
             if let hologram = selection["h"], !hologram.isEmpty { selectShortcutHologram(hologram) }
             if let sky = selection["s"], !sky.isEmpty { remoteAction("sky", sky) }
             if let texture = selection["t"], !texture.isEmpty { remoteAction("texture", texture) }
         }
         guard !patchBusy else { return }
-        guard let hologram = shortcutHologramSelection,
-              let aim = shortcutAimSelection,
-              let sky = shortcutSkySelection,
-              let texture = shortcutTextureSelection else {
-            patchDiagnostic = "Selecciona un holograma, AIM, cielo mod y textura antes de guardar."
+        let selections: [(label: String, slot: DRTBundledPatchSlot)] = [
+            shortcutHologramSelection.map { ("Holograma", $0) },
+            shortcutAimSelection.map { ("AIM", $0) },
+            shortcutSkySelection.map { ("Cielo", $0) },
+            shortcutTextureSelection.map { ("Textura", $0) }
+        ].compactMap { $0 }
+        guard !selections.isEmpty else {
+            patchDiagnostic = "Selecciona al menos una opción (AIM, holograma, cielo mod o textura) antes de guardar."
             return
         }
         patchBusy = true
         Task.detached(priority: .userInitiated) {
             let outcome = Result<String, Error> {
                 try DRTBundledPatchService.refreshRemoteCatalogNow()
-                let selections: [(label: String, slot: DRTBundledPatchSlot)] = [
-                    ("Holograma", hologram),
-                    ("Inicio", aim),
-                    ("Cielo", sky),
-                    ("Textura", texture)
-                ]
                 let unavailable = selections
                     .filter { !DRTPrivatePatchMetadata.isEnabled($0.slot) }
                     .map { "\($0.label) (\($0.slot.rawValue))" }
                 guard unavailable.isEmpty else {
-                    let list = unavailable.joined(separator: "\n")
                     throw NSError(domain: "NexusShortcutSave", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "Opciones no disponibles en el catálogo privado:\n\(list)"])
+                                  userInfo: [NSLocalizedDescriptionKey: "Opciones no disponibles en el catálogo privado:\n" + unavailable.joined(separator: "\n")])
                 }
-                // Preparar los cuatro .3105 mientras la app está abierta.
-                // El Atajo no tendrá que descargar 4 archivos ni repetir
-                // 4 atestaciones durante su corta ventana en segundo plano.
-                try DRTBundledPatchService.prepareShortcutPackages([hologram, aim, sky, texture])
-                guard DRTSavedPatchProfile.save(hologram: hologram, aim: aim, sky: sky, texture: texture) else {
+                let slots = selections.map(\.slot)
+                try DRTBundledPatchService.prepareShortcutPackages(slots)
+                guard DRTSavedPatchProfile.save(
+                    hologram: shortcutHologramSelection,
+                    aim: shortcutAimSelection,
+                    sky: shortcutSkySelection,
+                    texture: shortcutTextureSelection
+                ) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
-                                  userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la combinación para Atajos."])
+                                  userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la selección para Atajos."])
                 }
-                return "Combinación guardada y paquetes privados preparados para Atajos: Holograma \(hologram.rawValue) + AIM \(aim.rawValue) + Cielo \(sky.rawValue) + Textura \(texture.rawValue)."
+                return "Selección guardada y paquetes privados preparados para Atajos: " +
+                    selections.map { "\($0.label) \($0.slot.rawValue)" }.joined(separator: " + ")
             }
             await MainActor.run {
                 patchBusy = false
@@ -2452,7 +2458,7 @@ private struct DRTExternalPanel: View {
                 case .success(let message):
                     patchDiagnostic = message
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    announcer.announce("Combinación guardada para Atajos")
+                    announcer.announce("Selección guardada para Atajos")
                 case .failure(let error):
                     patchDiagnostic = error.localizedDescription
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
