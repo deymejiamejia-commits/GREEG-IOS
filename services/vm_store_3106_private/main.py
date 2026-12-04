@@ -38,9 +38,18 @@ SUPPORTED_SLOTS = frozenset({
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_preso_2", "texture_zelika_gordo",
 })
-# Both app identities consume the exact same 18-slot private 3105/3106 catalog.
-CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
-CATALOG_OPTIONAL_SLOTS = frozenset()
+# Keep the metadata contract identical to vmstore-private-bridge.validCatalog("3106").
+# The five texture package names and the shared mia/scarface entries are required.
+# Hologram/sky aliases and legacy-compatible auxiliary entries are optional.
+CATALOG_REQUIRED_SLOTS = frozenset({
+    "head", "neck", "chest", "drag", "mia", "scarface",
+    "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
+})
+CATALOG_OPTIONAL_SLOTS = frozenset({
+    "bubbles", "nexus_logo", "holo_personaje",
+    "sky_mia", "sky_scarface", "sky_nexus",
+    "aim_custom", "body_antena", "drag_antena", "neck_antena", "cartas",
+})
 
 vmstore_app = FastAPI(title="VM STORE Private Patch Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
