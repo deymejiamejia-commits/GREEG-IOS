@@ -1300,22 +1300,26 @@ private enum NexusAvatarFrameCache3105 {
     }
 }
 
-private struct NexusPhotoBackdrop: View {
-    let photo: UIImage?
+private struct NexusMeteorBackdrop: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let dimming: Double
 
     var body: some View {
         GeometryReader { geometry in
-            if let photo {
-                Image(uiImage: photo)
+            ZStack {
+                Image("NexusMeteorPoster")
                     .resizable()
-                    .interpolation(.high)
-                    .saturation(1.14)
                     .scaledToFill()
                     .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
-                    .overlay(Color.black.opacity(dimming))
+                if !reduceMotion {
+                    DRTLoopingBackdropView(videoName: "NexusMeteorBackdrop",
+                          isPlaying: scenePhase == .active)
+                }
+                Color.black.opacity(dimming)
             }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -1328,7 +1332,6 @@ private struct NexusNativeHome: View {
     let openPage: (NexusHomePage) -> Void
     let selectTarget: (String) -> Void
     let editProfileID: () -> Void
-    let backdropPhoto: UIImage?
     @State private var characterLoaded = false
 
     @State private var rotation = 0.0
@@ -1407,7 +1410,7 @@ private struct NexusNativeHome: View {
             ZStack {
                 RadialGradient(colors: [blue.opacity(0.44), panel, .black],
                                center: .center, startRadius: 12, endRadius: size.height * 0.6)
-                NexusPhotoBackdrop(photo: backdropPhoto, dimming: 0.32)
+                NexusMeteorBackdrop(dimming: 0.32)
                 Circle().fill(blue.opacity(glowPulse ? 0.22 : 0.07))
                     .frame(width: size.width * 0.88, height: size.width * 0.88)
                     .blur(radius: 32).scaleEffect(glowPulse ? 1.12 : 0.88)
@@ -1567,7 +1570,6 @@ private struct DRTExternalPanel: View {
     @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
     @State private var showingProfileID = false
-    private let backdropPhoto = UIImage(named: "NexusSharedBackdrop")
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
     @State private var freeFireCareerMode = "ESCUADRA"
@@ -2279,7 +2281,7 @@ private struct DRTExternalPanel: View {
                     .padding(10)
                     .background {
                         Color.black.opacity(0.82)
-                        NexusPhotoBackdrop(photo: backdropPhoto, dimming: 0.32)
+                        NexusMeteorBackdrop(dimming: 0.32)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
@@ -2427,7 +2429,7 @@ private struct DRTExternalPanel: View {
                 Color.black.ignoresSafeArea()
                 lucioAtmosphere.ignoresSafeArea()
                 if nativePage != .status {
-                    NexusPhotoBackdrop(photo: backdropPhoto, dimming: 0.63).ignoresSafeArea()
+                    NexusMeteorBackdrop(dimming: 0.63).ignoresSafeArea()
                 }
                 Group {
                     if nativePage == .status {
@@ -2441,7 +2443,7 @@ private struct DRTExternalPanel: View {
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
                                 openPage: openNativePage, selectTarget: selectShortcutAim,
-                                editProfileID: editFreeFireID, backdropPhoto: backdropPhoto)
+                                editProfileID: editFreeFireID)
                     .transition(.opacity)
             }
         }
