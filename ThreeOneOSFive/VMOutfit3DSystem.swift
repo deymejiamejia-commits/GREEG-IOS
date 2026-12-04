@@ -56,10 +56,8 @@ enum VMFixedCharacterRenderer {
         model.enumerateChildNodes { node, _ in
             guard let geometry = node.geometry else { return }
             for material in geometry.materials {
-                material.lightingModel = .physicallyBased
+                material.lightingModel = .constant
                 material.isDoubleSided = true
-                material.metalness.contents = 0.10
-                material.roughness.contents = 0.48
             }
         }
 
