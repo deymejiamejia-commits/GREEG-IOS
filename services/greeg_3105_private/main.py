@@ -101,6 +101,11 @@ class LicenseRequest(BaseModel):
     attestation: ClientAttestationProof | None = None
 
 
+class FreeFireLookupRequest(LicenseRequest):
+    uid: str = Field(pattern=r"^[0-9]{5,15}$")
+    region: Literal["sg", "ind", "br"] = "br"
+
+
 class LicenseSyncRequest(BaseModel):
     license_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     expires_at: str = Field(min_length=20, max_length=64)
@@ -354,6 +359,49 @@ async def get_protected_catalog(
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+@app.post("/api/v1/freefire/profile")
+async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
+    """Fetch a licensed player's public profile and career stats without exposing the provider key."""
+    await require_resource_quota(request, "catalog")
+    api_key = os.environ.get("FREEFIRE_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(503, "Free Fire profile service is not configured.")
+    params = {"uid": request.uid, "region": request.region}
+    headers = {
+        "x-api-key": api_key,
+        "User-Agent": "NexusHack3105/1.0 (+https://nexus-seguridad-3105.onrender.com)",
+        "Accept": "application/json",
+    }
+    timeout = httpx.Timeout(18.0, connect=6.0)
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+            info_response = await client.get("https://developers.freefirecommunity.com/api/v1/info", params=params, headers=headers)
+            if info_response.status_code != 200:
+                raise HTTPException(info_response.status_code if info_response.status_code in (400, 401, 403, 404, 429) else 502, "Free Fire profile provider rejected the request.")
+            info = info_response.json()
+            stats_response = await client.get("https://developers.freefirecommunity.com/api/v1/stats", params=params, headers=headers)
+            stats = stats_response.json() if stats_response.status_code == 200 else None
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, "Free Fire profile provider is unavailable.")
+    basic = info.get("basicInfo") if isinstance(info, dict) else None
+    clan = info.get("clanBasicInfo") if isinstance(info, dict) else None
+    if not isinstance(basic, dict) or not basic.get("nickname"):
+        raise HTTPException(404, "Free Fire player was not found.")
+    return {
+        "accountId": str(basic.get("accountId") or request.uid),
+        "nickname": str(basic.get("nickname") or ""),
+        "level": basic.get("level"),
+        "rank": basic.get("rank"),
+        "region": str(basic.get("region") or request.region).lower(),
+        "clanName": str(clan.get("clanName") or "Sin clan") if isinstance(clan, dict) else "Sin clan",
+        "clanLevel": clan.get("clanLevel") if isinstance(clan, dict) else None,
+        "clanMembers": clan.get("memberNum") if isinstance(clan, dict) else None,
+        "stats": stats,
+    }
 
 
 @app.post("/api/v1/patches/{slot}")
