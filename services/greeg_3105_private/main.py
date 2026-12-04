@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -390,79 +391,25 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                     "Free Fire profile provider rejected the request."
                 )
             info = info_response.json()
-            stats_response = await client.get(
-                "https://developers.freefirecommunity.com/api/v1/stats",
-                params=params, headers=headers
-            )
-            # Retry once for transient provider throttling or server failures.
-            if stats_response.status_code == 429 or stats_response.status_code >= 500:
-                await asyncio.sleep(0.6)
+            stats = {}
+            stats_available = False
+            try:
                 stats_response = await client.get(
                     "https://developers.freefirecommunity.com/api/v1/stats",
                     params=params, headers=headers
                 )
-            if stats_response.status_code != 200:
-                # Read only a documented, bounded provider error code. Never log
-                # UID, API key, arbitrary response text, or response headers.
-                import logging
-                provider_code = None
-                provider_message = None
-                try:
-                    error_payload = stats_response.json()
-                    if isinstance(error_payload, dict):
-                        candidate = error_payload.get("code")
-                        if isinstance(candidate, str) and re.fullmatch(r"[A-Z0-9_]{3,24}", candidate):
-                            provider_code = candidate
-                        message_candidate = (
-                            error_payload.get("message")
-                            or error_payload.get("error")
-                            or error_payload.get("detail")
-                        )
-                        if isinstance(message_candidate, str):
-                            provider_message = message_candidate
-                except ValueError:
-                    provider_message = stats_response.text
-                # Keep diagnostics useful while preventing secrets/identifiers from
-                # entering logs. Never log arbitrary headers or the full body.
-                if provider_message:
-                    provider_message = provider_message[:240]
-                    provider_message = re.sub(r"ffc_[A-Za-z0-9_-]{20,}", "[REDACTED_KEY]", provider_message)
-                    provider_message = provider_message.replace(api_key, "[REDACTED_KEY]")
-                    provider_message = provider_message.replace(request.uid, "[REDACTED_UID]")
-                    provider_message = re.sub(r"[\\r\\n\\t]+", " ", provider_message)
-                    provider_message = re.sub(r"[^A-Za-z0-9 _.,:;!?()\\[\\]{}<>/=+-]", "?", provider_message)
-                logging.getLogger(__name__).warning(
-                    "Free Fire stats provider returned HTTP %s (code=%s, message=%s, content_type=%s)",
-                    stats_response.status_code,
-                    provider_code or "unreported",
-                    provider_message or "unreported",
-                    stats_response.headers.get("content-type", "unknown")[:80],
-                )
-                if stats_response.status_code in (400, 404):
-                    raise HTTPException(
+                if stats_response.status_code == 200:
+                    payload = stats_response.json()
+                    if isinstance(payload, dict):
+                        stats = payload
+                        stats_available = True
+                if not stats_available:
+                    logging.getLogger(__name__).warning(
+                        "Free Fire detailed stats unavailable (HTTP %s)",
                         stats_response.status_code,
-                        "La API no encontró estadísticas para ese UID o región."
                     )
-                if stats_response.status_code in (401, 403):
-                    raise HTTPException(
-                        503,
-                        "La autenticación del proveedor de estadísticas necesita revisión."
-                    )
-                if stats_response.status_code == 429:
-                    raise HTTPException(
-                        503,
-                        "La API de estadísticas está temporalmente limitada. Inténtalo más tarde."
-                    )
-                raise HTTPException(
-                    502,
-                    "El proveedor de estadísticas de Free Fire no está respondiendo correctamente."
-                )
-            try:
-                stats = stats_response.json()
-            except ValueError:
-                raise HTTPException(502, "El proveedor devolvió estadísticas en un formato no válido.")
-            if not isinstance(stats, dict):
-                raise HTTPException(502, "El proveedor devolvió estadísticas con un formato no válido.")
+            except (httpx.HTTPError, ValueError):
+                logging.getLogger(__name__).warning("Free Fire detailed stats unavailable")
 
             # Ban status is separate from rank/profile data. Failure to obtain
             # it is represented as unknown, never as a fabricated SAFE result.
@@ -545,6 +492,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         "avatarImageBase64": avatar_image,
         "bannerImageBase64": banner_image,
         "stats": stats,
+        "statsAvailable": stats_available,
     }
 
 @app.post("/api/v1/patches/{slot}")
