@@ -52,8 +52,13 @@ enum VMFixedCharacterRenderer {
         model.enumerateChildNodes { node, _ in
             guard let geometry = node.geometry else { return }
             for material in geometry.materials {
-                material.lightingModel = .constant
+                // PBR conserva los mapas de textura y añade respuesta realista
+                // a la iluminación en lugar de aplanar el personaje con .constant.
+                material.lightingModel = .physicallyBased
                 material.isDoubleSided = true
+                material.roughness.contents = 0.72
+                material.metalness.contents = 0.06
+                material.specular.contents = UIColor(white: 0.28, alpha: 1)
             }
         }
 
