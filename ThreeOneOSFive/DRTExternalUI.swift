@@ -1586,6 +1586,21 @@ private struct DRTExternalPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
                     .disabled(patchBusy)
 
+                if page == .textures {
+                    VStack(spacing: 6) {
+                        Text("VISTA PREVIA DEL PERSONAJE")
+                            .font(.system(size: 11, weight: .black))
+                            .tracking(1)
+                            .foregroundStyle(blue)
+                        VMCharacterModelView()
+                            .frame(height: 220)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(10)
+                    .background(Color.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
+                }
+
                 if page == .holograms {
                     nativeHologramCard("HOLOGRAMA BURBUJAS", slot: .bubbles,
                                         asset: "HologramaBurbujas", imageAspect: 1.30)
