@@ -1112,7 +1112,6 @@ final class DRTLoopingBackdropUIView: UIView {
     func configure(videoName newName: String, isPlaying: Bool) {
         if videoName != newName {
             stop()
-            videoName = newName
             // El video Estrellas de 3106 vive en Assets.xcassets como NSDataAsset.
             let url: URL
             if let bundled = Bundle.main.url(forResource: newName, withExtension: "mp4") {
@@ -1138,6 +1137,7 @@ final class DRTLoopingBackdropUIView: UIView {
             playerLayer?.player = queue
             queuePlayer = queue
             looper = loop
+            videoName = newName
         }
         shouldPlay = isPlaying
         syncPlayback()
@@ -1205,7 +1205,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
-        view.contentScaleFactor = UIScreen.main.scale
+        view.contentScaleFactor = view.traitCollection.displayScale
         view.preferredFramesPerSecond = 30
         view.rendersContinuously = false
 
@@ -1250,6 +1250,9 @@ private struct VMCharacterModelView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
+        if let screen = view.window?.windowScene?.screen {
+            view.contentScaleFactor = screen.scale
+        }
         VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator, onLoaded: onCharacterLoaded)
         view.isPlaying = true
         guard let camera = view.pointOfView else { return }
@@ -1302,7 +1305,6 @@ private enum NexusAvatarFrameCache3105 {
 
 private struct NexusMeteorBackdrop: View {
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let dimming: Double
 
     var body: some View {
@@ -1312,10 +1314,8 @@ private struct NexusMeteorBackdrop: View {
                     .resizable()
                     .scaledToFill()
                     .frame(width: geometry.size.width, height: geometry.size.height)
-                if !reduceMotion {
-                    DRTLoopingBackdropView(videoName: "NexusMeteorBackdrop",
+                DRTLoopingBackdropView(videoName: "NexusMeteorBackdrop",
                           isPlaying: scenePhase == .active)
-                }
                 Color.black.opacity(dimming)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)

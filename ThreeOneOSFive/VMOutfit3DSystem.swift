@@ -95,7 +95,7 @@ enum VMFixedCharacterRenderer {
         guard let caches = FileManager.default.urls(
             for: .cachesDirectory, in: .userDomainMask
         ).first else { return nil }
-        let directory = caches.appendingPathComponent("NexusHubROUKModel", isDirectory: true)
+        let directory = caches.appendingPathComponent("NexusHubROUKModel-v2", isDirectory: true)
         do {
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true
@@ -115,7 +115,16 @@ enum VMFixedCharacterRenderer {
         let header = data[magic.count..<(magic.count + 4)]
         let expected = header.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         guard expected > 0, expected <= 8 * 1024 * 1024 else { return nil }
-        let compressed = data.dropFirst(magic.count + 4)
+        // CI uses zlib.compress, which wraps the raw DEFLATE stream in
+        // a 2-byte header and a 4-byte Adler-32 trailer. Compression
+        // expects the DEFLATE stream itself for COMPRESSION_ZLIB.
+        let wrapped = data.dropFirst(magic.count + 4)
+        guard wrapped.count > 6 else { return nil }
+        let flags = wrapped[wrapped.startIndex + 1]
+        let method = wrapped[wrapped.startIndex]
+        guard method & 0x0F == 8, flags & 0x20 == 0,
+              ((Int(method) << 8) | Int(flags)) % 31 == 0 else { return nil }
+        let compressed = wrapped.dropFirst(2).dropLast(4)
         var output = Data(count: Int(expected))
         let decoded = output.withUnsafeMutableBytes { destination in
             compressed.withUnsafeBytes { source in
