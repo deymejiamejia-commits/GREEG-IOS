@@ -374,7 +374,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
     params = {"uid": request.uid, "region": request.region}
     headers = {
         "x-api-key": api_key,
-        "User-Agent": "NexusHack3105/1.0 (+https://nexus-seguridad-3105.onrender.com)",
+        "User-Agent": "Nexus3105App/1.0",
         "Accept": "application/json, image/*",
     }
     timeout = httpx.Timeout(18.0, connect=6.0)
@@ -402,11 +402,21 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                     params=params, headers=headers
                 )
             if stats_response.status_code != 200:
-                # Log only the upstream status; never log UID, API key, or response body.
+                # Read only a documented, bounded provider error code. Never log
+                # UID, API key, arbitrary response text, or response headers.
                 import logging
+                provider_code = None
+                try:
+                    error_payload = stats_response.json()
+                    candidate = error_payload.get("code") if isinstance(error_payload, dict) else None
+                    if isinstance(candidate, str) and re.fullmatch(r"[A-Z0-9_]{3,24}", candidate):
+                        provider_code = candidate
+                except ValueError:
+                    pass
                 logging.getLogger(__name__).warning(
-                    "Free Fire stats provider returned HTTP %s",
+                    "Free Fire stats provider returned HTTP %s (code=%s)",
                     stats_response.status_code,
+                    provider_code or "unreported",
                 )
                 if stats_response.status_code in (400, 404):
                     raise HTTPException(
