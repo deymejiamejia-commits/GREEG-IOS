@@ -1607,8 +1607,11 @@ private struct DRTExternalPanel: View {
             var items: [(String, String)] = []
             for mode in ["brCareer_solo", "brCareer_duo", "brCareer_squad"] {
                 if let values = statsRoot[mode] as? [String: Any] {
-                    for key in ["games", "wins", "kills", "kdRatio", "headshotRate"] {
-                        if let value = values[key] { items.append((mode.replacingOccurrences(of: "brCareer_", with: "").uppercased() + " · " + key, String(describing: value))) }
+                    let title = mode.replacingOccurrences(of: "brCareer_", with: "").uppercased()
+                    for (key, value) in values.sorted(by: { $0.key < $1.key }).prefix(6) {
+                        if !(value is NSNull), !(value is [String: Any]), !(value is [Any]) {
+                            items.append((title + " · " + key, String(describing: value)))
+                        }
                     }
                 }
             }
@@ -1870,6 +1873,9 @@ private struct DRTExternalPanel: View {
         .preferredColorScheme(.dark)
         .onAppear {
             refreshPatchSelections()
+            if !freeFireUID.isEmpty {
+                Task { await loadFreeFireProfile() }
+            }
             if let saved = DRTSavedPatchProfile.load() {
                 shortcutHologramSelection = saved.hologramSlot
                 shortcutAimSelection = saved.aimSlot
