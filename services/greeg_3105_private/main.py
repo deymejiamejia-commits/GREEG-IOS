@@ -394,7 +394,14 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                 "https://developers.freefirecommunity.com/api/v1/stats",
                 params=params, headers=headers
             )
-            stats = stats_response.json() if stats_response.status_code == 200 else None
+            if stats_response.status_code != 200:
+                raise HTTPException(
+                    502,
+                    "No se pudieron obtener las estadísticas de carrera de Free Fire."
+                )
+            stats = stats_response.json()
+            if not isinstance(stats, dict):
+                raise HTTPException(502, "El proveedor devolvió estadísticas con un formato no válido.")
 
             # Ban status is separate from rank/profile data. Failure to obtain
             # it is represented as unknown, never as a fabricated SAFE result.
