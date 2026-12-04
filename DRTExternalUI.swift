@@ -850,8 +850,9 @@ private struct DRTExternalPanel: View {
     private let lucioDeepViolet = Color(red: 0.36, green: 0.015, blue: 0.58)
 
     var body: some View {
-        NexusRemoteWebView(
-            appID: "3105",
+        ZStack {
+            NexusRemoteWebView(
+                appID: "3105",
             url: URL(string: "https://nexus-seguridad-3105.onrender.com/nexus-ui")!
         ) { action, name in
             switch action {
@@ -873,6 +874,13 @@ private struct DRTExternalPanel: View {
             case "sky": selectedBackdrop = name == "ESTRELLAS" ? DRTAvatarBackdrop.starfield.rawValue : DRTAvatarBackdrop.original.rawValue
             case "textures": showingLegacyTools = true
             default: break
+            }
+            }
+            GeometryReader { geometry in
+                LucioRotatableCharacter()
+                    .frame(width: geometry.size.width * 0.68, height: geometry.size.height * 0.52)
+                    .position(x: geometry.size.width / 2, y: geometry.size.height * 0.43)
+                    .allowsHitTesting(false)
             }
         }
         .preferredColorScheme(.dark)
