@@ -1719,7 +1719,12 @@ private struct DRTExternalPanel: View {
                         .replacingOccurrences(of: "brCareer_squad", with: "BR · ESCUADRA")
                         .replacingOccurrences(of: "_", with: " ")
                         .uppercased()
-                    items.append((label, String(describing: value)))
+                    let text = String(describing: value)
+                    if value is NSNumber, text.contains("."), let number = Double(text), number.isFinite {
+                        items.append((label, String(format: "%.2f", number)))
+                    } else {
+                        items.append((label, text))
+                    }
                 }
             }
             for key in statsRoot.keys.sorted() {
@@ -1947,7 +1952,10 @@ private struct DRTExternalPanel: View {
                 if available.count > 1 {
                     Picker("Modo de carrera", selection: Binding(
                         get: { selected },
-                        set: { freeFireCareerMode = $0 }
+                        set: {
+                            freeFireCareerMode = $0
+                            expandedCareerStats = false
+                        }
                     )) {
                         ForEach(available, id: \.self) { mode in
                             Text(mode).tag(mode)
@@ -2153,8 +2161,9 @@ private struct DRTExternalPanel: View {
         } else if let profile = freeFireProfile {
             freeFireStatusDashboard(profile)
         } else {
-            Button("Configurar ID") { editFreeFireID() }
-                .buttonStyle(.borderedProminent)
+            Text("Abre ⋯ → ID para consultar tu cuenta.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 
