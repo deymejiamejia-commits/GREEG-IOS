@@ -1689,6 +1689,12 @@ private struct DRTExternalPanel: View {
             }
             let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
             let statsRoot = root["stats"] as? [String: Any] ?? [:]
+            func numberText(_ value: Any?) -> String {
+                guard let value, !(value is NSNull) else { return "—" }
+                if let string = value as? String { return string }
+                if let number = value as? NSNumber { return number.stringValue }
+                return String(describing: value)
+            }
             var items: [(String, String)] = []
             func appendStatisticValues(_ value: Any, path: String) {
                 if let object = value as? [String: Any] {
