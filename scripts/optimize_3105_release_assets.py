@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import zlib
 from pathlib import Path
@@ -15,6 +16,7 @@ OPAQUE_MAX = "1280"
 ALPHA_MAX = "1200"
 JPEG_QUALITY = "65"
 MIN_IMAGE_BYTES = 120_000
+SMALL_TARGET_IMAGES = {"DRTTargetChest", "DRTTargetHead", "DRTTargetNeck"}
 
 
 def run(*args: str) -> str:
@@ -108,7 +110,10 @@ def optimize_images(assets: Path) -> tuple[int, int, int]:
                 continue
 
             has_alpha = image_has_alpha(source)
-            max_dimension = ALPHA_MAX if has_alpha else OPAQUE_MAX
+            if manifest.parent.stem in SMALL_TARGET_IMAGES:
+                max_dimension = "720"
+            else:
+                max_dimension = ALPHA_MAX if has_alpha else OPAQUE_MAX
             width, height = image_dimensions(source)
             needs_resize = max(width, height) > int(max_dimension)
             is_png = source.suffix.lower() == ".png"
@@ -190,7 +195,6 @@ def prune_unreferenced_image_sets(project_root: Path, assets: Path) -> list[tupl
         byte_count = sum(p.stat().st_size for p in image_set.rglob("*") if p.is_file())
         # A set with no explicit source reference is not safe to include in
         # this build's compiled catalog. Original files remain untouched in Git.
-        import shutil
         shutil.rmtree(image_set)
         removed.append((asset_name, byte_count))
     return removed
@@ -208,13 +212,23 @@ def main() -> None:
     model_before, model_after = compress_model_assets(assets)
     image_before, image_after, image_count = optimize_images(assets)
     removed = prune_unreferenced_image_sets(args.root.resolve(), assets)
+    # The native home renders the SceneKit model directly. Keep its former
+    # frame sequence in the source catalog for the asset validator, but omit
+    # it from this build when no iOS source references it.
+    swift_sources = (assets.parent).rglob("*.swift")
+    if not any("NexusHomeAvatar" in path.read_text(encoding="utf-8") for path in swift_sources):
+        for index in range(36):
+            directory = assets / f"NexusHomeAvatar{index}.dataset"
+            if directory.is_dir():
+                removed.append((directory.stem, sum(p.stat().st_size for p in directory.iterdir() if p.is_file())))
+                shutil.rmtree(directory)
     print(f"Modelo OBJ: {model_before:,} -> {model_after:,} bytes")
     print(f"Imágenes de presentación optimizadas: {image_count}; "
           f"{image_before:,} -> {image_after:,} bytes")
-    print(f"Image sets sin referencia retirados solo del build temporal: {len(removed)}")
+    print(f"Recursos sin referencia retirados solo del build temporal: {len(removed)}")
     for name, size in removed:
         print(f"  - {name}: {size:,} bytes")
-    print("Datasets, iconos de app y archivos originales del repositorio conservados.")
+    print("Iconos, modelo 3D, texturas y archivos originales del repositorio conservados.")
 
 
 if __name__ == "__main__":
