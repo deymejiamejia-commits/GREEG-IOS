@@ -5,7 +5,6 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MAIN = ROOT / "services/vm_store_3106_private/main.py"
-EDGE = ROOT / "supabase/functions/vmstore-private-bridge/index.ts"
 
 
 def assigned_set(source: str, name: str) -> set[str]:
