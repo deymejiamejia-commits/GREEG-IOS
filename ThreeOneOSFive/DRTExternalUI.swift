@@ -1202,9 +1202,9 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.allowsCameraControl = false
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
-        view.antialiasingMode = .none
+        view.antialiasingMode = .multisampling4X
         view.contentScaleFactor = UIScreen.main.scale
-        view.preferredFramesPerSecond = 30
+        view.preferredFramesPerSecond = 60
 
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
@@ -1252,12 +1252,16 @@ private struct VMCharacterModelView: UIViewRepresentable {
     }
 }
 
-private enum NexusHomePage: String {
-    case holograms, skies, textures, statistics
+private enum NexusHomePage: String { case holograms, skies, textures, status }
+private struct NexusFreeFireProfile {
+    let uid: String; let nickname: String; let level: String; let rank: String
+    let region: String; let clanName: String; let clanLevel: String
+    let statistics: [(String, String)]
 }
 
 private struct NexusNativeHome: View {
     let selection: DRTBundledPatchSlot?
+    let profile: NexusFreeFireProfile?
     let openPage: (NexusHomePage) -> Void
     let selectTarget: (String) -> Void
 
@@ -1298,15 +1302,13 @@ private struct NexusNativeHome: View {
                 VStack(spacing: 12) {
                     header
                     characterStage
-                        .frame(height: min(650, max(300, min(viewport.size.height - 120,
-                                                               (viewport.size.width - 24) * 1.22))))
-                    HStack(spacing: 10) {
+                        .frame(height: min(720, max(430, min(viewport.size.height - 105,
+                                                               (viewport.size.width - 24) * 1.48))))
+                    profileCard
+                    HStack(spacing: 8) {
                         navigationLabel("INICIO", icon: "scope", active: true)
-                            .accessibilityAddTraits(.isSelected)
-                        Button { openPage(.holograms) } label: {
-                            navigationLabel("HOLOGRAMAS", icon: "cube", active: false)
-                        }
-                        .buttonStyle(.plain)
+                        Button { openPage(.status) } label: { navigationLabel("ESTADO", icon: "chart.bar.fill", active: false) }.buttonStyle(.plain)
+                        Button { openPage(.holograms) } label: { navigationLabel("HOLOGRAMAS", icon: "cube", active: false) }.buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -1325,7 +1327,6 @@ private struct NexusNativeHome: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
-                Button("ESTADISTICAS") { openPage(.statistics) }
                 Button("CIELO MOD") { openPage(.skies) }
                 Button("TEXTURAS") { openPage(.textures) }
             } label: {
@@ -1345,13 +1346,7 @@ private struct NexusNativeHome: View {
             ZStack {
                 RadialGradient(colors: [blue.opacity(0.44), panel, .black],
                                center: .center, startRadius: 12, endRadius: size.height * 0.6)
-                Image("NexusHomeWolf")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size.width, height: size.height)
-                    .accessibilityHidden(true)
-
-                VMCharacterModelView(rotation: rotation + dragOffset)
+VMCharacterModelView(rotation: rotation + dragOffset)
                     .frame(width: size.width * 0.82, height: size.height * 0.89)
                 .position(x: size.width / 2, y: size.height * 0.54)
                 .allowsHitTesting(false)
@@ -1417,6 +1412,33 @@ private struct NexusNativeHome: View {
             .allowsHitTesting(false))
     }
 
+    private var profileCard: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text("FREE FIRE INFO").font(.system(size: 11, weight: .black)).tracking(1.2)
+                Spacer()
+                Text(profile == nil ? "SIN VINCULAR" : "CUENTA VERIFICADA")
+                    .font(.system(size: 9, weight: .heavy))
+                    .foregroundStyle(profile == nil ? .white.opacity(0.55) : Color.green)
+            }
+            if let profile {
+                Text(profile.nickname).font(.system(size: 17, weight: .black)).lineLimit(1)
+                HStack(spacing: 14) {
+                    Label("NIVEL \(profile.level)", systemImage: "star.fill")
+                    Label("CLAN: \(profile.clanName)", systemImage: "person.3.fill").lineLimit(1)
+                }.font(.system(size: 10, weight: .bold)).foregroundStyle(blue)
+                Text("NIVEL DE CLAN \(profile.clanLevel) · UID \(profile.uid)")
+                    .font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+            } else {
+                Text("Vincula tu UID desde ESTADO para mostrar nombre, nivel y clan.")
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
+            }
+        }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
+         .background(LinearGradient(colors: [panel, Color(red: 0.025, green: 0.10, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 16))
+         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(blue.opacity(0.75), lineWidth: 1.2))
+         .shadow(color: blue.opacity(0.25), radius: 12)
+    }
+
     private func navigationLabel(_ title: String, icon: String, active: Bool) -> some View {
         VStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 18))
@@ -1459,6 +1481,11 @@ private struct DRTExternalPanel: View {
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
+    @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.3105") ?? ""
+    @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
+    @State private var freeFireProfile: NexusFreeFireProfile?
+    @State private var freeFireBusy = false
+    @State private var freeFireError: String?
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
@@ -1547,7 +1574,55 @@ private struct DRTExternalPanel: View {
     }
 
     private func openNativePage(_ page: NexusHomePage) {
-        nativePage = page
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { nativePage = page }
+    }
+
+    @MainActor private func loadFreeFireProfile() async {
+        let uid = freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (5...15).contains(uid.count), uid.allSatisfy({ $0.isNumber }) else {
+            freeFireError = "El UID debe contener entre 5 y 15 números."; return
+        }
+        guard let key = AccessKeyStore.load() else {
+            freeFireError = "La sesión de NEXUS expiró. Vuelve a iniciar sesión."; return
+        }
+        freeFireBusy = true; freeFireError = nil
+        defer { freeFireBusy = false }
+        do {
+            guard let base = URL(string: DRTObfuscatedEndpoints.$licenseValidationURL),
+                  var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { throw URLError(.badURL) }
+            components.path = "/api/v1/freefire/profile"
+            guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
+            var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 28
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "key": key, "device_id": DeviceIdentityStore.identifier(), "app_id": "3105",
+                "uid": uid, "region": freeFireRegion
+            ])
+            let session = URLSession(configuration: .ephemeral,
+                delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
+            let (data, response) = try await session.data(for: request); session.finishTasksAndInvalidate()
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            let statsRoot = root["stats"] as? [String: Any] ?? [:]
+            var items: [(String, String)] = []
+            for mode in ["brCareer_solo", "brCareer_duo", "brCareer_squad"] {
+                if let values = statsRoot[mode] as? [String: Any] {
+                    for key in ["games", "wins", "kills", "kdRatio", "headshotRate"] {
+                        if let value = values[key] { items.append((mode.replacingOccurrences(of: "brCareer_", with: "").uppercased() + " · " + key, String(describing: value))) }
+                    }
+                }
+            }
+            freeFireProfile = NexusFreeFireProfile(
+                uid: uid, nickname: root["nickname"] as? String ?? "Jugador",
+                level: String(describing: root["level"] ?? "—"), rank: String(describing: root["rank"] ?? "—"),
+                region: String(describing: root["region"] ?? freeFireRegion.uppercased()),
+                clanName: root["clanName"] as? String ?? "Sin clan",
+                clanLevel: String(describing: root["clanLevel"] ?? "—"), statistics: items)
+            UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
+            UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
+        } catch {
+            freeFireError = "No se pudo consultar el perfil. Comprueba UID, región y conexión del servidor."
+        }
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
@@ -1560,7 +1635,7 @@ private struct DRTExternalPanel: View {
                         .tracking(0.8)
                     Spacer()
                     Menu {
-                        Button("ESTADISTICAS") { openNativePage(.statistics) }
+
                         Button("CIELO MOD") { openNativePage(.skies) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
@@ -1574,7 +1649,7 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELO MOD" : (page == .textures ? "TEXTURAS" : "ESTADISTICAS")))
+                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELO MOD" : (page == .textures ? "TEXTURAS" : "ESTADO")))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
@@ -1627,22 +1702,42 @@ private struct DRTExternalPanel: View {
                     textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
                     textureRow("Presidente del Salvador", asset: "NexusTexturePresidente", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
                 } else {
-                    Text("ESTADISTICAS")
-                        .font(.system(size: 20, weight: .black))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 220)
-                        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("CONSULTA TU CUENTA").font(.system(size: 13, weight: .black)).tracking(1)
+                        TextField("UID de Free Fire", text: $freeFireUID)
+                            .keyboardType(.numberPad).textContentType(.none)
+                            .padding(13).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(blue.opacity(0.7)))
+                        Picker("REGIÓN", selection: $freeFireRegion) {
+                            Text("BR / LATAM").tag("br"); Text("SG").tag("sg"); Text("IND").tag("ind")
+                        }.pickerStyle(.segmented)
+                        Button { Task { await loadFreeFireProfile() } } label: {
+                            HStack { if freeFireBusy { ProgressView().tint(.white) }; Text(freeFireBusy ? "CONSULTANDO…" : "CONSULTAR ESTADÍSTICAS") }
+                                .font(.system(size: 12, weight: .black)).tracking(0.8).frame(maxWidth: .infinity, minHeight: 48)
+                                .background(LinearGradient(colors: [blue, Color(red: 0.08, green: 0.22, blue: 0.46)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 13))
+                        }.disabled(freeFireBusy)
+                        if let freeFireError { Text(freeFireError).font(.system(size: 11, weight: .semibold)).foregroundStyle(.red) }
+                        if let profile = freeFireProfile {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(profile.nickname).font(.system(size: 19, weight: .black))
+                                Text("UID \(profile.uid) · NIVEL \(profile.level) · RANGO \(profile.rank)")
+                                    .font(.system(size: 11, weight: .bold)).foregroundStyle(blue)
+                                Text("CLAN: \(profile.clanName) · NIVEL \(profile.clanLevel)").font(.system(size: 11, weight: .semibold))
+                                ForEach(Array(profile.statistics.enumerated()), id: \.offset) { _, item in
+                                    HStack { Text(item.0); Spacer(); Text(item.1).bold() }.font(.system(size: 10, weight: .medium))
+                                }
+                            }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
+                             .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 15))
+                             .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(blue.opacity(0.7)))
+                        }
+                    }.padding(14).background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 18))
+                     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
                 }
 
-                HStack(spacing: 10) {
-                    Button { nativePage = nil } label: {
-                        hologramTab("INICIO", icon: "scope", selected: false)
-                    }
-                    Button { openNativePage(.holograms) } label: {
-                        hologramTab("HOLOGRAMAS", icon: "cube", selected: page == .holograms)
-                    }
-                    .accessibilityAddTraits(page == .holograms ? .isSelected : [])
+                HStack(spacing: 8) {
+                    Button { nativePage = nil } label: { hologramTab("INICIO", icon: "scope", selected: false) }
+                    Button { openNativePage(.status) } label: { hologramTab("ESTADO", icon: "chart.bar.fill", selected: page == .status) }
+                    Button { openNativePage(.holograms) } label: { hologramTab("HOLOGRAMAS", icon: "cube", selected: page == .holograms) }
                 }
                 .padding(.top, 2)
             }
@@ -1754,18 +1849,14 @@ private struct DRTExternalPanel: View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             if let nativePage {
-                DRTLoopingBackdropView(videoName: "NexusSectionsBackground", isPlaying: scenePhase == .active)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                Color(red: 0.02, green: 0.04, blue: 0.10)
-                    .opacity(0.40)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
+                Color.black.ignoresSafeArea()
+                lucioAtmosphere.ignoresSafeArea()
                 nativeSectionsPage(nativePage).id(nativePage)
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
             } else {
-                NexusNativeHome(selection: shortcutAimSelection,
-                                openPage: openNativePage,
-                                selectTarget: selectShortcutAim)
+                NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
+                                openPage: openNativePage, selectTarget: selectShortcutAim)
+                    .transition(.opacity)
             }
         }
         .alert("Atajos de NEXUS EXTERNAL", isPresented: Binding(
