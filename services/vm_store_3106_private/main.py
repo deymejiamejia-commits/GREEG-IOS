@@ -36,7 +36,7 @@ SUPPORTED_SLOTS = frozenset({
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_maduro_normal", "texture_zelika_gordo", "texture_zelika_normal", "texture_presidente_el_salvador",
+    "texture_maduro_preso_2", "texture_zelika_gordo",
 })
 # Both app identities consume the exact same 18-slot private 3105/3106 catalog.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
