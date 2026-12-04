@@ -22,7 +22,8 @@ enum VMFixedCharacterRenderer {
         ("XTerminioCharacterTexture5", "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png")
     ]
 
-    static func install(in view: SCNView, coordinator: VMFixedCharacterCoordinator) {
+    static func install(in view: SCNView, coordinator: VMFixedCharacterCoordinator,
+                        onLoaded: @escaping () -> Void = {}) {
         guard let scene = view.scene else { return }
         let identity = ObjectIdentifier(scene)
         guard coordinator.sceneIdentity != identity else { return }
@@ -44,6 +45,8 @@ enum VMFixedCharacterRenderer {
                 coordinator.retryCount = 0
                 model.name = characterName
                 scene.rootNode.addChildNode(model)
+                view.setNeedsDisplay()
+                onLoaded()
             }
         }
     }
