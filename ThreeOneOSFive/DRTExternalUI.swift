@@ -1253,7 +1253,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
 }
 
 private enum NexusHomePage: String {
-    case holograms, skies, textures
+    case holograms, skies, textures, statistics
 }
 
 private struct NexusNativeHome: View {
@@ -1301,10 +1301,10 @@ private struct NexusNativeHome: View {
                         .frame(height: min(650, max(300, min(viewport.size.height - 120,
                                                                (viewport.size.width - 24) * 1.22))))
                     HStack(spacing: 10) {
-                        navigationLabel("Inicio", icon: "scope", active: true)
+                        navigationLabel("INICIO", icon: "scope", active: true)
                             .accessibilityAddTraits(.isSelected)
                         Button { openPage(.holograms) } label: {
-                            navigationLabel("Hologramas", icon: "cube", active: false)
+                            navigationLabel("HOLOGRAMAS", icon: "cube", active: false)
                         }
                         .buttonStyle(.plain)
                     }
@@ -1320,13 +1320,14 @@ private struct NexusNativeHome: View {
 
     private var header: some View {
         HStack {
-            (Text("NEXUS ") + Text("HACKS").foregroundColor(blue))
+            (Text("NEXUS ") + Text("HACK").foregroundColor(blue))
                 .font(.system(size: 21, weight: .black))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
-                Button("Cielos Mod") { openPage(.skies) }
-                Button("Texturas") { openPage(.textures) }
+                Button("ESTADISTICAS") { openPage(.statistics) }
+                Button("CIELO MOD") { openPage(.skies) }
+                Button("TEXTURAS") { openPage(.textures) }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .semibold))
@@ -1562,13 +1563,14 @@ private struct DRTExternalPanel: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    (Text("NEXUS ") + Text("HACKS").foregroundColor(blue))
+                    (Text("NEXUS ") + Text("HACK").foregroundColor(blue))
                         .font(.system(size: 22, weight: .black))
                         .tracking(0.8)
                     Spacer()
                     Menu {
-                        Button("Cielos Mod") { openNativePage(.skies) }
-                        Button("Texturas") { openNativePage(.textures) }
+                        Button("ESTADISTICAS") { openNativePage(.statistics) }
+                        Button("CIELO MOD") { openNativePage(.skies) }
+                        Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 48, height: 48)
@@ -1580,7 +1582,7 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELOS MOD" : "TEXTURAS"))
+                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELO MOD" : (page == .textures ? "TEXTURAS" : "ESTADISTICAS")))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
@@ -1608,24 +1610,27 @@ private struct DRTExternalPanel: View {
                                         asset: "NexusSkyMia", imageAspect: 1.25, isSky: true)
                     nativeHologramCard("CIELO SCARFACE", slot: .skyScarface,
                                         asset: "NexusSkyScarface", imageAspect: 1.25, isSky: true)
-                } else {
+                } else if page == .textures {
                     textureRow("Goku", asset: "NexusTextureGoku", slot: .textureGoku, name: "GOKU")
                     textureRow("Gordo", asset: "NexusTextureGordo", slot: .textureGordo, name: "GORDO")
-                    textureRow("Javier", asset: "NexusTextureJavier", slot: .textureJavierMiller, name: "JAVIER MILLER")
-                    textureRow("Maduro Normal", asset: nil, slot: .textureMaduroNormal, name: "MADURO NORMAL")
-                    textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
-                    textureRow("Presidente del Salvador", asset: "NexusTexturePresidente",
-                               slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
                     textureRow("Zelika Gordo", asset: "NexusTextureZelika", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
-                    textureRow("Zelika Normal", asset: nil, slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
+                    textureRow("Javier Miller", asset: "NexusTextureJavier", slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
+                } else {
+                    Text("ESTADISTICAS")
+                        .font(.system(size: 20, weight: .black))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 220)
+                        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
                 }
 
                 HStack(spacing: 10) {
                     Button { nativePage = nil } label: {
-                        hologramTab("Inicio", icon: "scope", selected: false)
+                        hologramTab("INICIO", icon: "scope", selected: false)
                     }
                     Button { openNativePage(.holograms) } label: {
-                        hologramTab("Hologramas", icon: "cube", selected: page == .holograms)
+                        hologramTab("HOLOGRAMAS", icon: "cube", selected: page == .holograms)
                     }
                     .accessibilityAddTraits(page == .holograms ? .isSelected : [])
                 }
