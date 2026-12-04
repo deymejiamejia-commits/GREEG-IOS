@@ -1314,7 +1314,7 @@ private struct NexusMeteorBackdrop: View {
                     .resizable()
                     .scaledToFill()
                     .frame(width: geometry.size.width, height: geometry.size.height)
-                DRTLoopingBackdropView(videoName: "NexusMeteorBackdrop",
+                DRTLoopingBackdropView(videoName: "NexusMeteorFireBackdrop",
                           isPlaying: scenePhase == .active)
                 Color.black.opacity(dimming)
             }
