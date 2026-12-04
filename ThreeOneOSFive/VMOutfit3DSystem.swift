@@ -61,18 +61,45 @@ enum VMFixedCharacterRenderer {
         guard let loadedScene = SCNSceneSource(url: objectURL, options: nil)?
             .scene(options: nil) else { return nil }
 
+        var textures: [String: UIImage] = [:]
+        for (index, texture) in textureFiles.enumerated() {
+            let url = directory.appendingPathComponent(texture.filename)
+            guard let image = UIImage(contentsOfFile: url.path) else {
+                NSLog("Nexus Hub: no se pudo decodificar la textura ROUK %d", index + 1)
+                return nil
+            }
+            textures["ROUK_\(index + 1)"] = image
+        }
+
         let model = loadedScene.rootNode.clone()
         model.name = "rouk-user-glb"
+        var appliedTextures = Set<String>()
+        var hasUnmappedGeometry = false
         model.enumerateChildNodes { node, _ in
             guard let geometry = node.geometry else { return }
-            for material in geometry.materials {
+            let materials = geometry.materials.isEmpty ? [SCNMaterial()] : geometry.materials
+            geometry.materials = materials.map { imported in
+                let material = SCNMaterial()
                 material.lightingModel = .constant
                 material.isDoubleSided = true
+                let names = [imported.name, geometry.name, node.name].compactMap { $0 }
+                if let name = names.first(where: { textures[$0] != nil }),
+                   let image = textures[name] {
+                    material.diffuse.contents = image
+                    appliedTextures.insert(name)
+                } else {
+                    hasUnmappedGeometry = true
+                }
                 material.diffuse.minificationFilter = .linear
                 material.diffuse.magnificationFilter = .linear
                 material.diffuse.mipFilter = .linear
                 material.diffuse.maxAnisotropy = 8
+                return material
             }
+        }
+        guard !hasUnmappedGeometry, appliedTextures.count == textureFiles.count else {
+            NSLog("Nexus Hub: el modelo ROUK solo vinculó %d texturas", appliedTextures.count)
+            return nil
         }
 
         let bounds = model.boundingBox
@@ -96,7 +123,7 @@ enum VMFixedCharacterRenderer {
         guard let caches = FileManager.default.urls(
             for: .cachesDirectory, in: .userDomainMask
         ).first else { return nil }
-        let directory = caches.appendingPathComponent("NexusHubROUKModel-v3", isDirectory: true)
+        let directory = caches.appendingPathComponent("NexusHubROUKModel-v4", isDirectory: true)
         do {
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true
