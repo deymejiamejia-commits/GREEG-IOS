@@ -406,17 +406,37 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                 # UID, API key, arbitrary response text, or response headers.
                 import logging
                 provider_code = None
+                provider_message = None
                 try:
                     error_payload = stats_response.json()
-                    candidate = error_payload.get("code") if isinstance(error_payload, dict) else None
-                    if isinstance(candidate, str) and re.fullmatch(r"[A-Z0-9_]{3,24}", candidate):
-                        provider_code = candidate
+                    if isinstance(error_payload, dict):
+                        candidate = error_payload.get("code")
+                        if isinstance(candidate, str) and re.fullmatch(r"[A-Z0-9_]{3,24}", candidate):
+                            provider_code = candidate
+                        message_candidate = (
+                            error_payload.get("message")
+                            or error_payload.get("error")
+                            or error_payload.get("detail")
+                        )
+                        if isinstance(message_candidate, str):
+                            provider_message = message_candidate
                 except ValueError:
-                    pass
+                    provider_message = stats_response.text
+                # Keep diagnostics useful while preventing secrets/identifiers from
+                # entering logs. Never log arbitrary headers or the full body.
+                if provider_message:
+                    provider_message = provider_message[:240]
+                    provider_message = re.sub(r"ffc_[A-Za-z0-9_-]{20,}", "[REDACTED_KEY]", provider_message)
+                    provider_message = provider_message.replace(api_key, "[REDACTED_KEY]")
+                    provider_message = provider_message.replace(request.uid, "[REDACTED_UID]")
+                    provider_message = re.sub(r"[\\r\\n\\t]+", " ", provider_message)
+                    provider_message = re.sub(r"[^A-Za-z0-9 _.,:;!?()\\[\\]{}<>/=+-]", "?", provider_message)
                 logging.getLogger(__name__).warning(
-                    "Free Fire stats provider returned HTTP %s (code=%s)",
+                    "Free Fire stats provider returned HTTP %s (code=%s, message=%s, content_type=%s)",
                     stats_response.status_code,
                     provider_code or "unreported",
+                    provider_message or "unreported",
+                    stats_response.headers.get("content-type", "unknown")[:80],
                 )
                 if stats_response.status_code in (400, 404):
                     raise HTTPException(
