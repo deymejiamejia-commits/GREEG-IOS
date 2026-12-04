@@ -19,7 +19,8 @@ enum VMFixedCharacterRenderer {
         ("XTerminioCharacterTexture2", "bca60fc9-309e-4ff5-812b-9dcdf4598933.png"),
         ("XTerminioCharacterTexture3", "2538eda4-0d95-41d5-8d5c-7d43bf3670e5.png"),
         ("XTerminioCharacterTexture4", "9eebecb0-e3c0-42cb-92ba-ef697483a410.png"),
-        ("XTerminioCharacterTexture5", "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png")
+        ("XTerminioCharacterTexture5", "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png"),
+        ("XTerminioCharacterTexture6", "rouk-texture-06.png")
     ]
 
     static func install(in view: SCNView, coordinator: VMFixedCharacterCoordinator,
@@ -95,7 +96,7 @@ enum VMFixedCharacterRenderer {
         guard let caches = FileManager.default.urls(
             for: .cachesDirectory, in: .userDomainMask
         ).first else { return nil }
-        let directory = caches.appendingPathComponent("NexusHubROUKModel-v2", isDirectory: true)
+        let directory = caches.appendingPathComponent("NexusHubROUKModel-v3", isDirectory: true)
         do {
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true

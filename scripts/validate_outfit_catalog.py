@@ -36,7 +36,7 @@ def main():
     pbx = project.read_text(encoding="utf-8")
 
     # El GLB ROUK se convirtió previamente a un OBJ fragmentado para iOS.
-    # Las 18 piezas se concatenan byte a byte y usan un MTL y cinco PNG originales.
+    # Las 18 piezas se concatenan byte a byte y usan un MTL y seis PNG originales.
     assets = base / "Assets.xcassets"
     object_parts = []
     for index in range(1, 19):
@@ -63,6 +63,7 @@ def main():
          "9eebecb0-e3c0-42cb-92ba-ef697483a410.png"),
         ("XTerminioCharacterTexture5.dataset/938f0bd8-1573-4bf6-afa8-af6868ed94f8.png",
          "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png"),
+        ("XTerminioCharacterTexture6.dataset/rouk-texture-06.png", "rouk-texture-06.png"),
     )
     for relative, filename in texture_files:
         png = assets / relative
@@ -70,8 +71,8 @@ def main():
         verify(png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"),
                "Textura ROUK inválida: " + relative)
         verify(filename in material, "El MTL no referencia la textura: " + filename)
-    verify(len([line for line in material.splitlines() if line.startswith("map_Kd ")]) == 5,
-           "El MTL ROUK no contiene las cinco texturas esperadas")
+    verify(len([line for line in material.splitlines() if line.startswith("map_Kd ")]) == len(texture_files),
+           "El MTL ROUK no contiene todas las texturas esperadas")
 
     for required in (
         'NSDataAsset(name: "XTerminioCharacterModelPart\\(index)")',
@@ -213,7 +214,7 @@ def main():
             capture_output=True, text=True, timeout=90)
         verify(process.returncode == 0,
                "Swift parse falló:\n" + process.stderr[-5000:])
-    print(f"OK {target}: GLB ROUK original (18 piezas OBJ, 5 PNG), sin giro automático ni base, "
+    print(f"OK {target}: GLB ROUK original (18 piezas OBJ, 6 PNG), sin giro automático ni base, "
           "tres hologramas aprobados, controles conservados")
 
 

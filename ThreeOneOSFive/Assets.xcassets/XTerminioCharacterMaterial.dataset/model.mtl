@@ -1,20 +1,47 @@
-newmtl 1ad89bc7-5135-4a6b-a76f-ebb61da71c14
+newmtl ROUK_1
+Ka 1 1 1
 Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
 map_Kd 1ad89bc7-5135-4a6b-a76f-ebb61da71c14.png
 
-newmtl bca60fc9-309e-4ff5-812b-9dcdf4598933
+newmtl ROUK_2
+Ka 1 1 1
 Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
 map_Kd bca60fc9-309e-4ff5-812b-9dcdf4598933.png
 
-newmtl 2538eda4-0d95-41d5-8d5c-7d43bf3670e5
+newmtl ROUK_3
+Ka 1 1 1
 Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
 map_Kd 2538eda4-0d95-41d5-8d5c-7d43bf3670e5.png
 
-newmtl 9eebecb0-e3c0-42cb-92ba-ef697483a410
+newmtl ROUK_4
+Ka 1 1 1
 Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
 map_Kd 9eebecb0-e3c0-42cb-92ba-ef697483a410.png
 
-newmtl 938f0bd8-1573-4bf6-afa8-af6868ed94f8
+newmtl ROUK_5
+Ka 1 1 1
 Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
 map_Kd 938f0bd8-1573-4bf6-afa8-af6868ed94f8.png
 
+newmtl ROUK_6
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd rouk-texture-06.png

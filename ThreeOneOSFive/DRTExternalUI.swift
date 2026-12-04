@@ -1287,34 +1287,19 @@ private struct NexusFreeFireProfile {
     let statistics: [(String, String)]
 }
 
-private enum NexusAvatarFrameCache3105 {
-    static let images = NSCache<NSNumber, UIImage>()
 
-    static func image(at index: Int) -> UIImage? {
-        let key = NSNumber(value: index)
-        if let cached = images.object(forKey: key) { return cached }
-
-        guard let asset = NSDataAsset(name: "NexusHomeAvatar\(index)"),
-              let decoded = UIImage(data: asset.data) else { return nil }
-
-        let cost = decoded.cgImage.map { $0.bytesPerRow * $0.height } ?? asset.data.count
-        images.setObject(decoded, forKey: key, cost: cost)
-        return decoded
-    }
-}
-
-private struct NexusMeteorBackdrop: View {
+private struct NexusSpaceBackdrop: View {
     @Environment(\.scenePhase) private var scenePhase
     let dimming: Double
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Image("NexusMeteorPoster")
+                Image("NexusSpacePoster")
                     .resizable()
                     .scaledToFill()
                     .frame(width: geometry.size.width, height: geometry.size.height)
-                DRTLoopingBackdropView(videoName: "NexusInfernoBackdrop",
+                DRTLoopingBackdropView(videoName: "NexusDimensionalStars",
                           isPlaying: scenePhase == .active)
                 Color.black.opacity(dimming)
             }
@@ -1379,7 +1364,7 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background { NexusMeteorBackdrop(dimming: 0.36).ignoresSafeArea() }
+        .background { NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea() }
     }
 
     private var header: some View {
@@ -1410,11 +1395,7 @@ private struct NexusNativeHome: View {
                 Color.black
                 ZStack {
                     if !characterLoaded {
-                        let angle = (rotation + dragOffset).truncatingRemainder(dividingBy: 2 * .pi)
-                        let index = (Int((angle * 36 / (2 * .pi)).rounded()) + 36) % 36
-                        if let frame = NexusAvatarFrameCache3105.image(at: index) {
-                            Image(uiImage: frame).resizable().interpolation(.high).scaledToFit()
-                        }
+                        ProgressView().tint(.cyan)
                     }
                     VMCharacterModelView(rotation: rotation + dragOffset) {
                         characterLoaded = true
@@ -2416,7 +2397,7 @@ private struct DRTExternalPanel: View {
                 Color.black.ignoresSafeArea()
                 lucioAtmosphere.ignoresSafeArea()
                 if nativePage != .status {
-                    NexusMeteorBackdrop(dimming: 0.36).ignoresSafeArea()
+                    NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea()
                 }
                 Group {
                     if nativePage == .status {
