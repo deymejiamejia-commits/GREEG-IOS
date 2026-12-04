@@ -1202,9 +1202,11 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.allowsCameraControl = false
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
-        view.antialiasingMode = .multisampling4X
+        // Calidad nítida con antialiasing 2x para reducir carga de GPU en iPhones.
+        view.antialiasingMode = .multisampling2X
         view.contentScaleFactor = UIScreen.main.scale
-        view.preferredFramesPerSecond = 60
+        view.preferredFramesPerSecond = 30
+        view.rendersContinuously = false
 
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
@@ -1240,19 +1242,22 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
         view.scene = scene
         view.pointOfView = camera
-        view.isPlaying = true
-        view.rendersContinuously = true
+        view.isPlaying = false
+        view.rendersContinuously = false
         VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator)
+        view.setNeedsDisplay()
         return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
         VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator)
-        view.isPlaying = true
-        view.rendersContinuously = true
+        view.isPlaying = false
+        view.rendersContinuously = false
         guard let camera = view.pointOfView else { return }
         camera.position = SCNVector3(Float(sin(rotation) * 5), 0, Float(cos(rotation) * 5))
         camera.look(at: SCNVector3Zero)
+        // Redibuja solo cuando cambia el ángulo, no en cada ciclo de pantalla.
+        view.setNeedsDisplay()
     }
 }
 
