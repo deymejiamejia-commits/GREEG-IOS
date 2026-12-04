@@ -298,9 +298,11 @@ async def create_client_attestation_challenge(
         if request.key_id is not None or request.request_scope != "register":
             raise HTTPException(400, "Invalid enrollment challenge.")
     else:
-        if not request.key_id or request.request_scope not in {
-            "/api/v1/catalog"
-        } and not request.request_scope.startswith("/api/v1/patches/"):
+        if not request.key_id or not (
+            request.request_scope == "/api/v1/catalog"
+            or request.request_scope == "/api/v1/freefire/profile"
+            or request.request_scope.startswith("/api/v1/patches/")
+        ):
             raise HTTPException(400, "Invalid protected request scope.")
     metadata = {
         "purpose": request.purpose,
