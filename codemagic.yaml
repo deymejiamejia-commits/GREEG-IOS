@@ -37,10 +37,26 @@ workflows:
           # fotos de tarjetas, fondos, videos, cielos mod y modelo ROUK 3D.
           # El script de protección posterior elimina exclusivamente los
           # datasets de parches privados, no los recursos de presentación.
+          git log -1 --format='Revisión 3105: %H %s'
           test -s "$ASSETS/XTerminioCharacterMaterial.dataset/model.mtl"
           for i in $(seq 1 18); do
             test -s "$ASSETS/XTerminioCharacterModelPart${i}.dataset/contents.bin"
           done
+          python3 - "$ASSETS" <<'PYTHON'
+          import json
+          from pathlib import Path
+          import sys
+
+          assets = Path(sys.argv[1])
+          names = ["NexusDimensionalStars", *(f"XTerminioCharacterTexture{i}" for i in range(1, 7))]
+          for name in names:
+              dataset = assets / f"{name}.dataset"
+              entries = json.loads((dataset / "Contents.json").read_text())["data"]
+              files = [dataset / entry["filename"] for entry in entries if entry.get("filename")]
+              if not files or any(not file.is_file() or file.stat().st_size == 0 for file in files):
+                  raise SystemExit(f"Recurso visual ausente o vacío: {name}")
+              print(f"Recurso visual verificado: {name}")
+          PYTHON
           echo "Recursos visuales y modelo ROUK preservados para la IPA."
 
       - name: "2.5 - Aplicar parches de compatibilidad iOS 17/18/27"
