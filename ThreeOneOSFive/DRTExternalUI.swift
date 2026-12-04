@@ -1546,6 +1546,7 @@ private struct DRTExternalPanel: View {
     @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.3105") ?? ""
     @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
+    @State private var freeFireCareerMode = "ESCUADRA"
     @State private var freeFireBusy = false
     @State private var freeFireError: String?
 
@@ -1765,6 +1766,8 @@ private struct DRTExternalPanel: View {
         let cyan = Color(red: 0.28, green: 0.78, blue: 1.0)
         let violet = Color(red: 0.73, green: 0.30, blue: 1.0)
         let green = Color(red: 0.24, green: 0.92, blue: 0.56)
+        let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
+            profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
         return VStack(alignment: .leading, spacing: 11) {
             // Profile identity with the player's equipped banner and avatar.
             ZStack(alignment: .leading) {
@@ -1814,14 +1817,16 @@ private struct DRTExternalPanel: View {
                                  tint: violet, symbol: "crown.fill")
             }
 
+            freeFireCareerReport(profile, tint: cyan)
+
             HStack(spacing: 8) {
                 Image(systemName: profile.banStatus == "CUENTA SUSPENDIDA" ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
                     .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(profile.banStatus == "CUENTA SUSPENDIDA" ? .red : green)
+                    .foregroundStyle(accountTint)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("ESTADO DE CUENTA").font(.system(size: 10, weight: .black)).tracking(0.8)
                     Text(profile.banStatus).font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(profile.banStatus == "CUENTA SUSPENDIDA" ? .red : green)
+                        .foregroundStyle(accountTint)
                     Text("PUNTUACIÓN DE CRÉDITO: \(profile.creditScore)")
                         .font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.76))
                 }
@@ -1834,34 +1839,6 @@ private struct DRTExternalPanel: View {
             .padding(11)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
             .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(green.opacity(0.45)))
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("REPORTE GENERAL · BR").font(.system(size: 11, weight: .black)).tracking(0.7)
-                    .foregroundStyle(cyan)
-                if profile.statistics.isEmpty {
-                    Text("La API no devolvió estadísticas de carrera para esta cuenta.")
-                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-                } else {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
-                        ForEach(Array(profile.statistics.enumerated()), id: \.offset) { _, item in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(item.0).font(.system(size: 8, weight: .heavy))
-                                    .foregroundStyle(.white.opacity(0.62)).lineLimit(2)
-                                Text(item.1).font(.system(size: 15, weight: .black))
-                                    .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 49, alignment: .leading)
-                            .padding(8)
-                            .background(Color(red: 0.025, green: 0.045, blue: 0.085),
-                                        in: RoundedRectangle(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(cyan.opacity(0.28)))
-                        }
-                    }
-                }
-            }
-            .padding(11)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(cyan.opacity(0.55)))
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("INFORMACIÓN DEL PERFIL").font(.system(size: 10, weight: .black)).foregroundStyle(violet)
@@ -1877,6 +1854,92 @@ private struct DRTExternalPanel: View {
         .padding(10)
         .background(Color.black.opacity(0.96), in: RoundedRectangle(cornerRadius: 17))
         .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(cyan.opacity(0.78), lineWidth: 1.2))
+    }
+
+    private func freeFireCareerReport(_ profile: NexusFreeFireProfile, tint: Color) -> some View {
+        let modes = ["SOLO", "DÚO", "ESCUADRA"]
+        let available = modes.filter { mode in
+            profile.statistics.contains { $0.0.hasPrefix("BR · \(mode) · ") }
+        }
+        let selected = available.contains(freeFireCareerMode) ? freeFireCareerMode : available.first ?? ""
+        let prefix = "BR · \(selected) · "
+        let metrics = available.isEmpty ? profile.statistics : profile.statistics.compactMap { item -> (String, String)? in
+            guard item.0.hasPrefix(prefix) else { return nil }
+            return (String(item.0.dropFirst(prefix.count)), item.1)
+        }
+        let highlights: [(key: String, label: String, color: Color)] = [
+            ("ELIMINACIONES DE CABEZA %", "BAJAS DE CABEZA", tint),
+            ("VICTORIAS %", "VICTORIAS", .mint),
+            ("DAÑO POR PARTIDA", "DAÑO PROMEDIO", .purple),
+            ("K/D", "K/D", .orange),
+        ]
+        let hasHighlights = highlights.contains { metric in metrics.contains { $0.0 == metric.key } }
+
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("BR · CARRERA")
+                .font(.caption.weight(.heavy)).tracking(1).foregroundStyle(tint)
+            if metrics.isEmpty {
+                Text("Estadísticas detalladas no disponibles.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                if available.count > 1 {
+                    Picker("Modo de carrera", selection: Binding(
+                        get: { selected },
+                        set: { freeFireCareerMode = $0 }
+                    )) {
+                        ForEach(available, id: \.self) { mode in
+                            Text(mode).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if hasHighlights {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 118))], spacing: 8) {
+                        ForEach(Array(highlights.enumerated()), id: \.offset) { _, metric in
+                            if let value = metrics.first(where: { $0.0 == metric.key })?.1 {
+                                freeFireMetricCard(metric.label, value: value, tint: metric.color)
+                            }
+                        }
+                    }
+                }
+                Text("REPORTE GENERAL").font(.caption.weight(.heavy)).foregroundStyle(tint)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], spacing: 7) {
+                    ForEach(Array(metrics.filter { item in !highlights.contains { $0.key == item.0 } }.enumerated()),
+                            id: \.offset) { _, item in
+                        freeFireMetricCard(item.0, value: item.1, tint: tint)
+                    }
+                }
+            }
+        }
+        .padding(11)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.55)))
+    }
+
+    private func freeFireMetricCard(_ label: String, value: String, tint: Color) -> some View {
+        let progress = value.hasSuffix("%") ? Double(value.dropLast().replacingOccurrences(of: ",", with: ".")) : nil
+        return VStack(spacing: 5) {
+            Text(label).font(.caption2.weight(.bold))
+                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if let progress, (0...100).contains(progress) {
+                ZStack {
+                    Circle().stroke(tint.opacity(0.2), lineWidth: 4)
+                    Circle().trim(from: 0, to: CGFloat(progress / 100))
+                        .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text(value).font(.caption.weight(.heavy)).monospacedDigit()
+                }
+                .frame(width: 54, height: 54)
+            } else {
+                Text(value).font(.headline.weight(.heavy)).monospacedDigit()
+                    .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 46)
+        .padding(8)
+        .background(Color(red: 0.025, green: 0.045, blue: 0.085), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(tint.opacity(0.3)))
+        .accessibilityElement(children: .combine)
     }
 
     private func freeFireRankCard(title: String, rank: String, points: String,
