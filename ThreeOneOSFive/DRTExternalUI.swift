@@ -1311,6 +1311,7 @@ private struct NexusPhotoBackdrop: View {
                 Image(uiImage: photo)
                     .resizable()
                     .interpolation(.high)
+                    .saturation(1.14)
                     .scaledToFill()
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
@@ -1890,7 +1891,7 @@ private struct DRTExternalPanel: View {
             .background {
                 GeometryReader { geometry in
                     if let banner = profile.bannerImage {
-                        Image(uiImage: banner).resizable().interpolation(.high).scaledToFill()
+                        Image(uiImage: banner).resizable().interpolation(.high).saturation(1.10).scaledToFill()
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .clipped()
                             .overlay {
