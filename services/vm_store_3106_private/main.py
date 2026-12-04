@@ -188,7 +188,19 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
             result = await asyncio.to_thread(
                 client_attestation_request, "3106", "attest_verify", metadata
             )
-        except (httpx.HTTPError, ValueError, RuntimeError):
+        except httpx.HTTPStatusError as exc:
+            reason = "non_json_response"
+            try:
+                payload = exc.response.json()
+                candidate = payload.get("error") if isinstance(payload, dict) else None
+                if isinstance(candidate, str) and candidate and len(candidate) <= 80:
+                    reason = candidate
+            except (ValueError, TypeError):
+                pass
+            logger.error("3106 authorize stage=attestation_verify bridge_status=%s reason=%s", exc.response.status_code, reason)
+            raise HTTPException(503, "Client attestation service unavailable.")
+        except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+            logger.error("3106 authorize stage=attestation_verify error=%s", type(exc).__name__)
             raise HTTPException(503, "Client attestation service unavailable.")
         if result.get("attested") is not True:
             raise HTTPException(403, "Client attestation rejected.")
@@ -258,7 +270,8 @@ def _validate_private_metadata(raw: bytes) -> bytes:
             elif re.fullmatch(r"[a-f0-9]{64}", sha256) is None:
                 raise ValueError("Invalid expected hash.")
         return raw
-    except (UnicodeDecodeError, ValueError, TypeError):
+    except (UnicodeDecodeError, ValueError, TypeError) as exc:
+        logger.error("3106 catalog metadata validation failed error=%s", type(exc).__name__)
         raise HTTPException(503, "Private metadata unavailable.")
 
 
