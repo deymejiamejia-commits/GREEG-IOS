@@ -1260,6 +1260,7 @@ private enum NexusHomePage: String { case holograms, skies, textures, status }
 private struct NexusFreeFireProfile {
     let uid: String; let nickname: String; let level: String; let rank: String
     let region: String; let clanName: String; let clanLevel: String
+    let gameVersion: String
     let statistics: [(String, String)]
 }
 
@@ -1355,16 +1356,8 @@ private struct NexusNativeHome: View {
                     .frame(width: size.width * 0.88, height: size.width * 0.88)
                     .blur(radius: 32).scaleEffect(glowPulse ? 1.12 : 0.88)
                     .allowsHitTesting(false)
-                Group {
-                    if let avatarFrame {
-                        Image(uiImage: avatarFrame)
-                            .resizable()
-                            .scaledToFit()
-                    } else {
-                        VMCharacterModelView(rotation: rotation + dragOffset)
-                    }
-                }
-                .frame(width: size.width * 0.82, height: size.height * 0.89)
+                VMCharacterModelView(rotation: rotation + dragOffset)
+                    .frame(width: size.width * 0.82, height: size.height * 0.89)
                 .position(x: size.width / 2, y: size.height * 0.54)
                 .allowsHitTesting(false)
                 .accessibilityLabel("Personaje Nexus")
@@ -1449,14 +1442,16 @@ private struct NexusNativeHome: View {
                 }.font(.system(size: 10, weight: .bold)).foregroundStyle(blue)
                 Text("NIVEL DE CLAN \(profile.clanLevel) · UID \(profile.uid)")
                     .font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                Text("VERSIÓN DEL JUEGO \(profile.gameVersion)")
+                    .font(.system(size: 9, weight: .heavy)).foregroundStyle(.white.opacity(0.82))
             } else {
                 Text("Vincula tu UID desde ESTADO para mostrar nombre, nivel y clan.")
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
             }
         }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
-         .background(LinearGradient(colors: [panel, Color(red: 0.025, green: 0.10, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 16))
+         .background(Color.black, in: RoundedRectangle(cornerRadius: 16))
          .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(blue.opacity(0.75), lineWidth: 1.2))
-         .shadow(color: blue.opacity(0.25), radius: 12)
+         .shadow(color: blue.opacity(0.18), radius: 10)
     }
 
     private func navigationLabel(_ title: String, icon: String, active: Bool) -> some View {
@@ -1662,7 +1657,9 @@ private struct DRTExternalPanel: View {
                 level: String(describing: root["level"] ?? "—"), rank: String(describing: root["rank"] ?? "—"),
                 region: String(describing: root["region"] ?? freeFireRegion.uppercased()),
                 clanName: root["clanName"] as? String ?? "Sin clan",
-                clanLevel: String(describing: root["clanLevel"] ?? "—"), statistics: items)
+                clanLevel: String(describing: root["clanLevel"] ?? "—"),
+                gameVersion: root["gameVersion"] as? String ?? "OB55",
+                statistics: items)
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
             UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
         } catch {
