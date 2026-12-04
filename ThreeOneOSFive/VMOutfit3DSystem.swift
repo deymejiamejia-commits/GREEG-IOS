@@ -64,6 +64,10 @@ enum VMFixedCharacterRenderer {
             for material in geometry.materials {
                 material.lightingModel = .constant
                 material.isDoubleSided = true
+                material.diffuse.minificationFilter = .linear
+                material.diffuse.magnificationFilter = .linear
+                material.diffuse.mipFilter = .linear
+                material.diffuse.maxAnisotropy = 8
             }
         }
 

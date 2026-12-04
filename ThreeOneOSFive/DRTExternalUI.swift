@@ -8,6 +8,7 @@ import AVFoundation
 import AVKit
 import Vision
 import CoreImage
+import ImageIO
 import CoreVideo
 import UniformTypeIdentifiers
 
@@ -1202,8 +1203,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.allowsCameraControl = false
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
-        // Calidad nítida con antialiasing 2x para reducir carga de GPU en iPhones.
-        view.antialiasingMode = .multisampling2X
+        view.antialiasingMode = .multisampling4X
         view.contentScaleFactor = UIScreen.main.scale
         view.preferredFramesPerSecond = 30
         view.rendersContinuously = false
@@ -1285,22 +1285,6 @@ private struct NexusFreeFireProfile {
     let statistics: [(String, String)]
 }
 
-private enum NexusAvatarFrameCache3105 {
-    static let images = NSCache<NSNumber, UIImage>()
-
-    static func image(at index: Int) -> UIImage? {
-        let key = NSNumber(value: index)
-        if let cached = images.object(forKey: key) { return cached }
-
-        guard let asset = NSDataAsset(name: "NexusHomeAvatar\(index)"),
-              let decoded = UIImage(data: asset.data) else { return nil }
-
-        let cost = decoded.cgImage.map { $0.bytesPerRow * $0.height } ?? asset.data.count
-        images.setObject(decoded, forKey: key, cost: cost)
-        return decoded
-    }
-}
-
 private struct NexusNativeHome: View {
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
@@ -1310,13 +1294,6 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @State private var glowPulse = false
     @GestureState private var dragOffset = 0.0
-
-    private var avatarFrame: UIImage? {
-        let angle = (rotation + dragOffset).truncatingRemainder(dividingBy: 2 * .pi)
-        let step = Int((angle * 36 / (2 * .pi)).rounded())
-        let index = (step + 36) % 36
-        return NexusAvatarFrameCache3105.image(at: index)
-    }
 
     private let blue = Color(red: 0.34, green: 0.77, blue: 1)
     private let panel = Color(red: 0.035, green: 0.07, blue: 0.12)
@@ -1393,17 +1370,7 @@ private struct NexusNativeHome: View {
                     .frame(width: size.width * 0.88, height: size.width * 0.88)
                     .blur(radius: 32).scaleEffect(glowPulse ? 1.12 : 0.88)
                     .allowsHitTesting(false)
-                Group {
-                    if let avatarFrame {
-                        Image(uiImage: avatarFrame)
-                            .resizable()
-                            .interpolation(.high)
-                            .antialiased(true)
-                            .scaledToFit()
-                    } else {
-                        VMCharacterModelView(rotation: rotation + dragOffset)
-                    }
-                }
+                VMCharacterModelView(rotation: rotation + dragOffset)
                 .frame(width: size.width * 0.82, height: size.height * 0.89)
                 .position(x: size.width / 2, y: size.height * 0.54)
                 .allowsHitTesting(false)
@@ -1942,22 +1909,89 @@ private struct DRTExternalPanel: View {
         .accessibilityElement(children: .combine)
     }
 
+    private static let freeFireRankNames = [
+        "BRONCE I",
+        "BRONCE II",
+        "BRONCE III",
+        "PLATA I",
+        "PLATA II",
+        "PLATA III",
+        "ORO I",
+        "ORO II",
+        "ORO III",
+        "ORO IV",
+        "PLATINO I",
+        "PLATINO II",
+        "PLATINO III",
+        "PLATINO IV",
+        "PLATINO V",
+        "DIAMANTE I",
+        "DIAMANTE II",
+        "DIAMANTE III",
+        "DIAMANTE IV",
+        "DIAMANTE V",
+        "HEROICO 1 ESTRELLA",
+        "HEROICO 2 ESTRELLAS",
+        "HEROICO ÉLITE 3 ESTRELLAS",
+        "HEROICO ÉLITE 4 ESTRELLAS",
+        "HEROICO ÉLITE 5 ESTRELLAS",
+        "MAESTRO 1 ESTRELLA",
+        "MAESTRO 2 ESTRELLAS",
+        "MAESTRO ÉLITE 3 ESTRELLAS",
+        "MAESTRO ÉLITE 4 ESTRELLAS",
+        "MAESTRO ÉLITE 5 ESTRELLAS",
+        "GRAN MAESTRO I",
+        "GRAN MAESTRO II",
+        "GRAN MAESTRO III",
+        "GRAN MAESTRO IV",
+        "GRAN MAESTRO V",
+        "GRAN MAESTRO VI"
+    ]
+
+    private func freeFireRankDetails(_ rank: String) -> (name: String, image: UIImage?) {
+        guard let code = Int(rank), (301...336).contains(code) else {
+            return (rank == "—" ? "Rango no disponible" : "Rango " + rank, nil)
+        }
+        let index = code - 301
+        let name = Self.freeFireRankNames[index]
+        let assetName = String(format: "NexusRank%02d", index + 1)
+        guard let data = NSDataAsset(name: assetName),
+              let source = CGImageSourceCreateWithData(data.data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 360,
+              ] as CFDictionary) else { return (name, nil) }
+        return (name, UIImage(cgImage: image))
+    }
+
     private func freeFireRankCard(title: String, rank: String, points: String,
                                   peak: String, tint: Color, symbol: String) -> some View {
-        VStack(spacing: 6) {
-            Text(title).font(.system(size: 8, weight: .black)).tracking(0.4)
-                .foregroundStyle(.white.opacity(0.72)).lineLimit(1).minimumScaleFactor(0.7)
-            Image(systemName: symbol).font(.system(size: 25, weight: .bold)).foregroundStyle(tint)
-            Text("RANGO \(rank)").font(.system(size: 13, weight: .black)).foregroundStyle(.white)
-            Text(points == "—" ? "PUNTOS / ESTRELLAS —" : "\(points) PUNTOS / ESTRELLAS")
-                .font(.system(size: 8, weight: .heavy)).foregroundStyle(tint)
-            Text("MEJOR: \(peak)").font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.58))
+        let details = freeFireRankDetails(rank)
+        let shape = RoundedRectangle(cornerRadius: 17)
+        return VStack(spacing: 7) {
+            Text(title).font(.caption2.weight(.heavy)).tracking(0.6)
+                .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+            Text(details.name).font(.subheadline.weight(.heavy))
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+            Group {
+                if let insignia = details.image {
+                    Image(uiImage: insignia).resizable().interpolation(.high).scaledToFit()
+                } else {
+                    Image(systemName: symbol).font(.title2.weight(.bold)).foregroundStyle(tint)
+                }
+            }
+            .frame(width: 76, height: 76)
+            .accessibilityHidden(true)
+            Text(points == "—" ? points : points + " puntos / estrellas")
+                .font(.caption.weight(.semibold)).monospacedDigit()
+            Text("Mejor: " + peak).font(.caption2).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, minHeight: 104)
-        .padding(8)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
-        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(tint.opacity(0.65)))
+        .frame(maxWidth: .infinity, minHeight: 156)
+        .padding(10)
+        .background(LinearGradient(colors: [tint.opacity(0.22), .black],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
+        .overlay(shape.strokeBorder(tint.opacity(0.5)))
+        .accessibilityElement(children: .combine)
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
@@ -2047,9 +2081,16 @@ private struct DRTExternalPanel: View {
                             Text("BR / LATAM").tag("br"); Text("SG").tag("sg"); Text("IND").tag("ind")
                         }.pickerStyle(.segmented)
                         Button { Task { await loadFreeFireProfile() } } label: {
-                            HStack { if freeFireBusy { ProgressView().tint(.white) }; Text(freeFireBusy ? "CONSULTANDO…" : "CONSULTAR ESTADÍSTICAS") }
-                                .font(.system(size: 12, weight: .black)).tracking(0.8).frame(maxWidth: .infinity, minHeight: 48)
-                                .background(LinearGradient(colors: [blue, Color(red: 0.08, green: 0.22, blue: 0.46)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 13))
+                            HStack(spacing: 9) {
+                                if freeFireBusy {
+                                    ProgressView().tint(.white)
+                                } else {
+                                    Image(systemName: "chart.bar.xaxis").accessibilityHidden(true)
+                                }
+                                Text(freeFireBusy ? "Consultando…" : "Consultar estadísticas")
+                            }
+                                .font(.subheadline.weight(.bold)).frame(maxWidth: .infinity, minHeight: 52)
+                                .background(LinearGradient(colors: [Color(red: 0.10, green: 0.34, blue: 0.69), Color(red: 0.33, green: 0.16, blue: 0.58)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 13))
                         }.disabled(freeFireBusy)
                         if let freeFireError { Text(freeFireError).font(.system(size: 11, weight: .semibold)).foregroundStyle(.red) }
                         if let profile = freeFireProfile {
