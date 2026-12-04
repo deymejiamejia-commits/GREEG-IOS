@@ -1689,27 +1689,31 @@ private struct DRTExternalPanel: View {
             }
             let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
             let statsRoot = root["stats"] as? [String: Any] ?? [:]
-            let numberText: (Any?) -> String = { value in
-                guard let value, !(value is NSNull) else { return "—" }
-                return String(describing: value)
-            }
             var items: [(String, String)] = []
-            let modeLabels = [
-                ("brCareer_solo", "BR · SOLO"),
-                ("brCareer_duo", "BR · DÚO"),
-                ("brCareer_squad", "BR · ESCUADRA")
-            ]
-            for (mode, title) in modeLabels {
-                if let values = statsRoot[mode] as? [String: Any] {
-                    for (key, value) in values.sorted(by: { $0.key < $1.key }) {
-                        if !(value is NSNull), !(value is [String: Any]), !(value is [Any]) {
-                            let label = key
-                                .replacingOccurrences(of: "_", with: " ")
-                                .replacingOccurrences(of: "total", with: "TOTAL ")
-                                .uppercased()
-                            items.append((title + " · " + label, String(describing: value)))
+            func appendStatisticValues(_ value: Any, path: String) {
+                if let object = value as? [String: Any] {
+                    for key in object.keys.sorted() {
+                        if let child = object[key], !(child is NSNull) {
+                            appendStatisticValues(child, path: path.isEmpty ? key : path + " · " + key)
                         }
                     }
+                } else if let array = value as? [Any] {
+                    for (index, child) in array.enumerated() where !(child is NSNull) {
+                        appendStatisticValues(child, path: path + " · " + String(index + 1))
+                    }
+                } else if !(value is NSNull) {
+                    let label = path
+                        .replacingOccurrences(of: "brCareer_solo", with: "BR · SOLO")
+                        .replacingOccurrences(of: "brCareer_duo", with: "BR · DÚO")
+                        .replacingOccurrences(of: "brCareer_squad", with: "BR · ESCUADRA")
+                        .replacingOccurrences(of: "_", with: " ")
+                        .uppercased()
+                    items.append((label, String(describing: value)))
+                }
+            }
+            for key in statsRoot.keys.sorted() {
+                if let value = statsRoot[key], !(value is NSNull) {
+                    appendStatisticValues(value, path: key)
                 }
             }
             let avatarImage = (root["avatarImageBase64"] as? String)
