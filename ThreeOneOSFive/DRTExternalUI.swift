@@ -1513,12 +1513,9 @@ private struct DRTExternalPanel: View {
                 switch normalized {
                 case "GOKU", "GOKU.3105": slot = .textureGoku
                 case "GORDO", "GORDO.3105": slot = .textureGordo
-                case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
-                case "MADURO NORMAL", "MADURO NORMAL.3105": slot = .textureMaduroNormal
-                case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
-                case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105", "PRESIDENTE": slot = .texturePresidenteElSalvador
-                case "ZELIKA NORMAL", "ZELIKA_NORMAL", "ZELIKA NORMAL.3105": slot = .textureZelikaNormal
                 case "ZELIKA GORDO", "ZELIKA_GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
+                case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
+                case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
                 default: slot = nil
                 }
                 if normalized.isEmpty { shortcutTextureSelection = nil; patchDiagnostic = nil }
