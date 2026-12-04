@@ -1258,9 +1258,25 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
 private enum NexusHomePage: String { case holograms, skies, textures, status }
 private struct NexusFreeFireProfile {
-    let uid: String; let nickname: String; let level: String; let rank: String
-    let region: String; let clanName: String; let clanLevel: String
+    let uid: String
+    let nickname: String
+    let level: String
+    let rank: String
+    let rankPoints: String
+    let csRank: String
+    let csRankPoints: String
+    let maxRank: String
+    let csMaxRank: String
+    let region: String
+    let clanName: String
+    let clanLevel: String
+    let likes: String
+    let seasonId: String
+    let creditScore: String
+    let banStatus: String
     let gameVersion: String
+    let avatarImage: UIImage?
+    let bannerImage: UIImage?
     let statistics: [(String, String)]
 }
 
@@ -1607,7 +1623,7 @@ private struct DRTExternalPanel: View {
                   var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { throw URLError(.badURL) }
             components.path = "/api/v1/freefire/profile"
             guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
-            var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 28
+            var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 35
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             let session = URLSession(configuration: .ephemeral,
                 delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
@@ -1632,7 +1648,8 @@ private struct DRTExternalPanel: View {
                 }
             }
             request.httpBody = bodyData
-            let (data, response) = try await session.data(for: request); session.finishTasksAndInvalidate()
+            let (data, response) = try await session.data(for: request)
+            session.finishTasksAndInvalidate()
             guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
             guard http.statusCode == 200 else {
                 let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
@@ -1641,30 +1658,202 @@ private struct DRTExternalPanel: View {
             }
             let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
             let statsRoot = root["stats"] as? [String: Any] ?? [:]
+            let numberText: (Any?) -> String = { value in
+                guard let value, !(value is NSNull) else { return "—" }
+                return String(describing: value)
+            }
             var items: [(String, String)] = []
-            for mode in ["brCareer_solo", "brCareer_duo", "brCareer_squad"] {
+            let modeLabels = [
+                ("brCareer_solo", "BR · SOLO"),
+                ("brCareer_duo", "BR · DÚO"),
+                ("brCareer_squad", "BR · ESCUADRA")
+            ]
+            for (mode, title) in modeLabels {
                 if let values = statsRoot[mode] as? [String: Any] {
-                    let title = mode.replacingOccurrences(of: "brCareer_", with: "").uppercased()
-                    for (key, value) in values.sorted(by: { $0.key < $1.key }).prefix(6) {
+                    for (key, value) in values.sorted(by: { $0.key < $1.key }) {
                         if !(value is NSNull), !(value is [String: Any]), !(value is [Any]) {
-                            items.append((title + " · " + key, String(describing: value)))
+                            let label = key
+                                .replacingOccurrences(of: "_", with: " ")
+                                .replacingOccurrences(of: "total", with: "TOTAL ")
+                                .uppercased()
+                            items.append((title + " · " + label, String(describing: value)))
                         }
                     }
                 }
             }
+            let avatarImage = (root["avatarImageBase64"] as? String)
+                .flatMap { Data(base64Encoded: $0) }
+                .flatMap { UIImage(data: $0) }
+            let bannerImage = (root["bannerImageBase64"] as? String)
+                .flatMap { Data(base64Encoded: $0) }
+                .flatMap { UIImage(data: $0) }
+            let bannedNumber = (root["isBanned"] as? NSNumber)?.intValue
+            let banStatus = bannedNumber == 1 ? "CUENTA SUSPENDIDA" :
+                (bannedNumber == 0 ? "SIN SUSPENSIÓN REPORTADA" : "NO DISPONIBLE")
             freeFireProfile = NexusFreeFireProfile(
-                uid: uid, nickname: root["nickname"] as? String ?? "Jugador",
-                level: String(describing: root["level"] ?? "—"), rank: String(describing: root["rank"] ?? "—"),
+                uid: uid,
+                nickname: root["nickname"] as? String ?? "Jugador",
+                level: numberText(root["level"]),
+                rank: numberText(root["rank"]),
+                rankPoints: numberText(root["rankingPoints"]),
+                csRank: numberText(root["csRank"]),
+                csRankPoints: numberText(root["csRankingPoints"]),
+                maxRank: numberText(root["maxRank"]),
+                csMaxRank: numberText(root["csMaxRank"]),
                 region: String(describing: root["region"] ?? freeFireRegion.uppercased()),
                 clanName: root["clanName"] as? String ?? "Sin clan",
-                clanLevel: String(describing: root["clanLevel"] ?? "—"),
-                gameVersion: root["gameVersion"] as? String ?? "OB55",
-                statistics: items)
+                clanLevel: numberText(root["clanLevel"]),
+                likes: numberText(root["likes"]),
+                seasonId: numberText(root["seasonId"]),
+                creditScore: numberText(root["creditScore"]),
+                banStatus: banStatus,
+                gameVersion: root["gameVersion"] as? String ?? "—",
+                avatarImage: avatarImage,
+                bannerImage: bannerImage,
+                statistics: items
+            )
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
             UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
         } catch {
             freeFireError = error.localizedDescription
         }
+    }
+
+    
+    private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
+        let cyan = Color(red: 0.28, green: 0.78, blue: 1.0)
+        let violet = Color(red: 0.73, green: 0.30, blue: 1.0)
+        let green = Color(red: 0.24, green: 0.92, blue: 0.56)
+        return VStack(alignment: .leading, spacing: 11) {
+            // Profile identity with the player's equipped banner and avatar.
+            ZStack(alignment: .leading) {
+                if let banner = profile.bannerImage {
+                    Image(uiImage: banner).resizable().scaledToFill()
+                        .frame(height: 112).clipped()
+                } else {
+                    LinearGradient(colors: [Color(red: 0.05, green: 0.18, blue: 0.30), .black],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+                LinearGradient(colors: [.black.opacity(0.18), .black.opacity(0.88)],
+                               startPoint: .top, endPoint: .bottom)
+                HStack(spacing: 12) {
+                    Group {
+                        if let avatar = profile.avatarImage {
+                            Image(uiImage: avatar).resizable().scaledToFill()
+                        } else {
+                            Image(systemName: "person.crop.square.fill")
+                                .resizable().scaledToFit().padding(12)
+                                .foregroundStyle(cyan)
+                        }
+                    }
+                    .frame(width: 66, height: 66)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 15))
+                    .clipShape(RoundedRectangle(cornerRadius: 15))
+                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(cyan, lineWidth: 1.4))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(profile.nickname).font(.system(size: 17, weight: .black)).lineLimit(1)
+                        Text("UID \(profile.uid)  ·  NIVEL \(profile.level)")
+                            .font(.system(size: 10, weight: .heavy)).foregroundStyle(cyan)
+                        Text("REGIÓN \(profile.region.uppercased())  ·  \(profile.likes) LIKES")
+                            .font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.78))
+                    }
+                    Spacer(minLength: 0)
+                }.padding(12)
+            }
+            .frame(height: 112)
+            .clipShape(RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(cyan.opacity(0.75)))
+
+            HStack(spacing: 9) {
+                freeFireRankCard(title: "BR · CLASIFICATORIA", rank: profile.rank,
+                                 points: profile.rankPoints, peak: profile.maxRank,
+                                 tint: cyan, symbol: "trophy.fill")
+                freeFireRankCard(title: "CS · CLASIFICATORIA", rank: profile.csRank,
+                                 points: profile.csRankPoints, peak: profile.csMaxRank,
+                                 tint: violet, symbol: "crown.fill")
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: profile.banStatus == "CUENTA SUSPENDIDA" ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(profile.banStatus == "CUENTA SUSPENDIDA" ? .red : green)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("ESTADO DE CUENTA").font(.system(size: 10, weight: .black)).tracking(0.8)
+                    Text(profile.banStatus).font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(profile.banStatus == "CUENTA SUSPENDIDA" ? .red : green)
+                    Text("PUNTUACIÓN DE CRÉDITO: \(profile.creditScore)")
+                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.76))
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("TEMPORADA").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white.opacity(0.55))
+                    Text(profile.seasonId).font(.system(size: 13, weight: .black)).foregroundStyle(cyan)
+                }
+            }
+            .padding(11)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(green.opacity(0.45)))
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("REPORTE GENERAL · BR").font(.system(size: 11, weight: .black)).tracking(0.7)
+                    .foregroundStyle(cyan)
+                if profile.statistics.isEmpty {
+                    Text("La API no devolvió estadísticas de carrera para esta cuenta.")
+                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.62))
+                } else {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
+                        ForEach(Array(profile.statistics.enumerated()), id: \.offset) { _, item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.0).font(.system(size: 8, weight: .heavy))
+                                    .foregroundStyle(.white.opacity(0.62)).lineLimit(2)
+                                Text(item.1).font(.system(size: 15, weight: .black))
+                                    .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 49, alignment: .leading)
+                            .padding(8)
+                            .background(Color(red: 0.025, green: 0.045, blue: 0.085),
+                                        in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(cyan.opacity(0.28)))
+                        }
+                    }
+                }
+            }
+            .padding(11)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(cyan.opacity(0.55)))
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("INFORMACIÓN DEL PERFIL").font(.system(size: 10, weight: .black)).foregroundStyle(violet)
+                HStack { Text("CLAN"); Spacer(); Text(profile.clanName).bold() }
+                HStack { Text("NIVEL DEL CLAN"); Spacer(); Text(profile.clanLevel).bold() }
+                HStack { Text("VERSIÓN"); Spacer(); Text(profile.gameVersion).bold() }
+            }
+            .font(.system(size: 9, weight: .semibold))
+            .padding(11)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(violet.opacity(0.45)))
+        }
+        .padding(10)
+        .background(Color.black.opacity(0.96), in: RoundedRectangle(cornerRadius: 17))
+        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(cyan.opacity(0.78), lineWidth: 1.2))
+    }
+
+    private func freeFireRankCard(title: String, rank: String, points: String,
+                                  peak: String, tint: Color, symbol: String) -> some View {
+        VStack(spacing: 6) {
+            Text(title).font(.system(size: 8, weight: .black)).tracking(0.4)
+                .foregroundStyle(.white.opacity(0.72)).lineLimit(1).minimumScaleFactor(0.7)
+            Image(systemName: symbol).font(.system(size: 25, weight: .bold)).foregroundStyle(tint)
+            Text("RANGO \(rank)").font(.system(size: 13, weight: .black)).foregroundStyle(.white)
+            Text(points == "—" ? "PUNTOS / ESTRELLAS —" : "\(points) PUNTOS / ESTRELLAS")
+                .font(.system(size: 8, weight: .heavy)).foregroundStyle(tint)
+            Text("MEJOR: \(peak)").font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.58))
+        }
+        .frame(maxWidth: .infinity, minHeight: 104)
+        .padding(8)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(tint.opacity(0.65)))
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
@@ -1760,17 +1949,7 @@ private struct DRTExternalPanel: View {
                         }.disabled(freeFireBusy)
                         if let freeFireError { Text(freeFireError).font(.system(size: 11, weight: .semibold)).foregroundStyle(.red) }
                         if let profile = freeFireProfile {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(profile.nickname).font(.system(size: 19, weight: .black))
-                                Text("UID \(profile.uid) · NIVEL \(profile.level) · RANGO \(profile.rank)")
-                                    .font(.system(size: 11, weight: .bold)).foregroundStyle(blue)
-                                Text("CLAN: \(profile.clanName) · NIVEL \(profile.clanLevel)").font(.system(size: 11, weight: .semibold))
-                                ForEach(Array(profile.statistics.enumerated()), id: \.offset) { _, item in
-                                    HStack { Text(item.0); Spacer(); Text(item.1).bold() }.font(.system(size: 10, weight: .medium))
-                                }
-                            }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
-                             .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 15))
-                             .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(blue.opacity(0.7)))
+                            freeFireStatusDashboard(profile)
                         }
                     }.padding(14).background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 18))
                      .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
