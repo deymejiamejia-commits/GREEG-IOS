@@ -1240,12 +1240,16 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
         view.scene = scene
         view.pointOfView = camera
-        view.isPlaying = false
+        view.isPlaying = true
+        view.rendersContinuously = true
         VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator)
         return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
+        VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator)
+        view.isPlaying = true
+        view.rendersContinuously = true
         guard let camera = view.pointOfView else { return }
         camera.position = SCNVector3(Float(sin(rotation) * 5), 0, Float(cos(rotation) * 5))
         camera.look(at: SCNVector3Zero)
