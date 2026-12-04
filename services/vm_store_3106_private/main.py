@@ -1,6 +1,6 @@
-"""Private .3105 delivery gateway for VM STORE.
+"""Private package delivery for VM STORE / 3106.
 
-Deploy as a separate Render web service with a private persistent directory.
+The protected catalog manifest is shared with 3105; package delivery remains app-scoped.
 The files and license secrets must NEVER be committed to GitHub or bundled
 into an IPA. The app validates a license against the existing key service
 on every download. The client independently checks SHA-256 and packageID.
@@ -36,20 +36,23 @@ SUPPORTED_SLOTS = frozenset({
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_zelika_gordo",
+    "texture_maduro_preso_2", "texture_maduro_normal",
+    "texture_zelika_gordo", "texture_zelika_normal",
+    "texture_presidente_el_salvador",
 })
-# Keep the metadata contract identical to vmstore-private-bridge.validCatalog("3106").
-# The five texture package names and the shared mia/scarface entries are required.
-# Hologram/sky aliases and legacy-compatible auxiliary entries are optional.
+# 3106 consumes the exact same catalog manifest as 3105. Keep this contract
+# synchronized with services.greeg_3105_private.main; only package delivery
+# and authorization remain app-specific.
 CATALOG_REQUIRED_SLOTS = frozenset({
-    "head", "neck", "chest", "drag", "mia", "scarface",
-    "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
-})
-CATALOG_OPTIONAL_SLOTS = frozenset({
+    "head", "neck", "chest", "drag",
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
-    "aim_custom", "body_antena", "drag_antena", "neck_antena", "cartas",
+    "texture_goku", "texture_gordo", "texture_javier_miller",
+    "texture_maduro_preso_2", "texture_maduro_normal",
+    "texture_zelika_gordo", "texture_zelika_normal",
+    "texture_presidente_el_salvador",
 })
+CATALOG_OPTIONAL_SLOTS = frozenset()
 
 vmstore_app = FastAPI(title="VM STORE Private Patch Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -258,7 +261,7 @@ def _validate_private_metadata(raw: bytes) -> bytes:
     """Validate private Storage catalog; never accept client-supplied metadata."""
     try:
         payload = json.loads(raw)
-        if (not isinstance(payload, dict) or payload.get("app_id") != "3106"
+        if (not isinstance(payload, dict) or payload.get("app_id") != "3105"
                 or payload.get("version") != 2):
             raise ValueError("Unexpected metadata format.")
         slots = payload.get("slots")
@@ -358,7 +361,7 @@ async def get_protected_catalog(
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
-        raw = await asyncio.to_thread(download_private, "3106", "catalog_metadata_v2")
+        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
     except httpx.HTTPStatusError as exc:
         reason = "non_json_response"
         try:
