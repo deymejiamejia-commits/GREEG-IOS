@@ -431,10 +431,14 @@ async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str
 async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
     """Return public profile/rank/career data; provider credentials remain server-side."""
     await require_resource_quota(request, "catalog")
+    return await fetch_freefire_profile(request.uid, request.region)
+
+
+async def fetch_freefire_profile(uid: str, region: str) -> dict:
     api_key = os.environ.get("FREEFIRE_API_KEY", "").strip()
     if not api_key:
         raise HTTPException(503, "Free Fire profile service is not configured.")
-    params = {"uid": request.uid, "region": request.region}
+    params = {"uid": uid, "region": region}
     headers = {
         "x-api-key": api_key,
         "User-Agent": "Nexus3105App/1.0",
@@ -455,7 +459,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
             info = info_response.json()
             basic_info = info.get("basicInfo") if isinstance(info, dict) else None
             profile_region = basic_info.get("region") if isinstance(basic_info, dict) else None
-            stats = await _load_siambhau_career(client, request.uid, str(profile_region or request.region))
+            stats = await _load_siambhau_career(client, uid, str(profile_region or region))
             stats_available = bool(stats)
             try:
                 if not stats_available:
@@ -482,7 +486,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
             try:
                 ban_response = await client.get(
                     "https://developers.freefirecommunity.com/api/v1/bancheck",
-                    params={"uid": request.uid}, headers=headers
+                    params={"uid": uid}, headers=headers
                 )
                 if ban_response.status_code == 200:
                     ban_data = ban_response.json()
@@ -532,10 +536,10 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         or None
     )
     return {
-        "accountId": str(basic.get("accountId") or request.uid),
+        "accountId": str(basic.get("accountId") or uid),
         "nickname": str(basic.get("nickname") or ""),
         "level": basic.get("level"),
-        "region": str(basic.get("region") or request.region).lower(),
+        "region": str(basic.get("region") or region).lower(),
         "rank": basic.get("rank"),
         "maxRank": basic.get("maxRank"),
         "rankingPoints": basic.get("rankingPoints"),

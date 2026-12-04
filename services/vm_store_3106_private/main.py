@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.vm_store_3106_private.bridge import download_private, client_attestation_request, license_validate
+from services.greeg_3105_private.main import fetch_freefire_profile
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.vm_store_3106_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -97,6 +98,11 @@ class LicenseRequest(BaseModel):
     app_id: Literal["3106"]
     attestation: ClientAttestationProof | None = None
 
+
+
+class FreeFireLookupRequest(LicenseRequest):
+    uid: str = Field(pattern=r"^[0-9]{5,15}$")
+    region: Literal["sg", "ind", "br"] = "br"
 
 
 class AttestationChallengeRequest(LicenseRequest):
@@ -279,7 +285,7 @@ async def create_client_attestation_challenge(
             raise HTTPException(400, "Invalid enrollment challenge.")
     else:
         if not request.key_id or request.request_scope not in {
-            "/api/v1/catalog"
+            "/api/v1/catalog", "/api/v1/freefire/profile"
         } and not request.request_scope.startswith("/api/v1/patches/") and not request.request_scope.startswith("/api/v1/ui-assets/"):
             raise HTTPException(400, "Invalid protected request scope.")
     metadata = {
@@ -360,6 +366,12 @@ async def get_save_button_image(
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+@vmstore_app.post("/api/v1/freefire/profile")
+async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
+    await require_resource_quota(request, "catalog")
+    return await fetch_freefire_profile(request.uid, request.region)
 
 
 @vmstore_app.post("/api/v1/patches/{slot}")
