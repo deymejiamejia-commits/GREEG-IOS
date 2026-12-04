@@ -1351,16 +1351,8 @@ private struct NexusNativeHome: View {
                     .frame(width: size.width, height: size.height)
                     .accessibilityHidden(true)
 
-                Group {
-                    if let avatarFrame {
-                        Image(uiImage: avatarFrame)
-                            .resizable()
-                            .scaledToFit()
-                    } else {
-                        VMCharacterModelView(rotation: rotation + dragOffset)
-                    }
-                }
-                .frame(width: size.width * 0.82, height: size.height * 0.89)
+                VMCharacterModelView(rotation: rotation + dragOffset)
+                    .frame(width: size.width * 0.82, height: size.height * 0.89)
                 .position(x: size.width / 2, y: size.height * 0.54)
                 .allowsHitTesting(false)
                 .accessibilityLabel("Personaje Nexus")
