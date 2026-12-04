@@ -1736,17 +1736,15 @@ private struct DRTExternalPanel: View {
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
             profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
         return VStack(alignment: .leading, spacing: 11) {
-            // Profile identity with the player's equipped banner and avatar.
-            ZStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 0) {
                 if let banner = profile.bannerImage {
-                    Image(uiImage: banner).resizable().scaledToFill()
-                        .frame(height: 112).clipped()
-                } else {
-                    LinearGradient(colors: [Color(red: 0.05, green: 0.18, blue: 0.30), .black],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Image(uiImage: banner)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 144)
+                        .accessibilityLabel("Banner equipado")
                 }
-                LinearGradient(colors: [.black.opacity(0.18), .black.opacity(0.88)],
-                               startPoint: .top, endPoint: .bottom)
                 HStack(spacing: 12) {
                     Group {
                         if let avatar = profile.avatarImage {
@@ -1771,9 +1769,9 @@ private struct DRTExternalPanel: View {
                     Spacer(minLength: 0)
                 }.padding(12)
             }
-            .frame(height: 112)
+            .background(Color(red: 0.035, green: 0.07, blue: 0.12))
             .clipShape(RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(cyan.opacity(0.75)))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(cyan.opacity(0.65)))
 
             HStack(spacing: 9) {
                 freeFireRankCard(title: "BR · CLASIFICATORIA", rank: profile.rank,
