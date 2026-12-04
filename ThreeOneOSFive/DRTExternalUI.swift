@@ -1546,6 +1546,7 @@ private struct DRTExternalPanel: View {
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
     @State private var freeFireCareerMode = "ESCUADRA"
+    @State private var expandedCareerStats = false
     @State private var freeFireBusy = false
     @State private var freeFireLoadPhase = 0
     @State private var freeFireError: String?
@@ -1825,7 +1826,7 @@ private struct DRTExternalPanel: View {
         let green = Color(red: 0.24, green: 0.92, blue: 0.56)
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
             profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: 7) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     Group {
@@ -1837,7 +1838,7 @@ private struct DRTExternalPanel: View {
                                 .foregroundStyle(cyan)
                         }
                     }
-                    .frame(width: 66, height: 66)
+                    .frame(width: 42, height: 42)
                     .background(.black, in: RoundedRectangle(cornerRadius: 15))
                     .clipShape(RoundedRectangle(cornerRadius: 15))
                     .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(cyan, lineWidth: 1.4))
@@ -1851,7 +1852,7 @@ private struct DRTExternalPanel: View {
                     Spacer(minLength: 0)
                 }.padding(12)
             }
-            .frame(minHeight: 124, alignment: .bottomLeading)
+            .frame(minHeight: 70, alignment: .bottomLeading)
             .background {
                 GeometryReader { geometry in
                     if let banner = profile.bannerImage {
@@ -1899,7 +1900,7 @@ private struct DRTExternalPanel: View {
                     Text(profile.seasonId).font(.system(size: 13, weight: .black)).foregroundStyle(cyan)
                 }
             }
-            .padding(11)
+            .padding(7)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
             .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(green.opacity(0.45)))
 
@@ -1910,7 +1911,7 @@ private struct DRTExternalPanel: View {
                 HStack { Text("VERSIÓN"); Spacer(); Text(profile.gameVersion).bold() }
             }
             .font(.system(size: 9, weight: .semibold))
-            .padding(11)
+            .padding(7)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
             .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(violet.opacity(0.45)))
         }
@@ -1957,7 +1958,7 @@ private struct DRTExternalPanel: View {
                     .pickerStyle(.segmented)
                 }
                 if hasHighlights {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 118))], spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 65))], spacing: 8) {
                         ForEach(Array(highlights.enumerated()), id: \.offset) { _, metric in
                             if let value = metrics.first(where: { $0.0 == metric.key })?.1 {
                                 freeFireMetricCard(metric.label, value: value, tint: metric.color)
@@ -1966,15 +1967,31 @@ private struct DRTExternalPanel: View {
                     }
                 }
                 Text("REPORTE GENERAL").font(.caption.weight(.heavy)).foregroundStyle(tint)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], spacing: 7) {
-                    ForEach(Array(metrics.filter { item in !highlights.contains { $0.key == item.0 } }.enumerated()),
-                            id: \.offset) { _, item in
-                        freeFireMetricCard(item.0, value: item.1, tint: tint)
+                let core = ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"]
+                let summary = core.compactMap { key in metrics.first { $0.0 == key } }
+                let additional = metrics.filter { item in
+                    !core.contains(item.0) && !highlights.contains { $0.key == item.0 }
+                }
+                if !summary.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 80))], spacing: 5) {
+                        ForEach(Array(summary.enumerated()), id: \.offset) { _, item in
+                            freeFireMetricCard(item.0, value: item.1, tint: tint)
+                        }
                     }
+                }
+                if !additional.isEmpty {
+                    DisclosureGroup("Más estadísticas", isExpanded: $expandedCareerStats) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 5) {
+                            ForEach(Array(additional.enumerated()), id: \.offset) { _, item in
+                                freeFireMetricCard(item.0, value: item.1, tint: tint)
+                            }
+                        }
+                    }
+                    .font(.caption)
                 }
             }
         }
-        .padding(11)
+        .padding(7)
         .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.55)))
     }
@@ -1992,14 +2009,14 @@ private struct DRTExternalPanel: View {
                         .rotationEffect(.degrees(-90))
                     Text(value).font(.caption.weight(.heavy)).monospacedDigit()
                 }
-                .frame(width: 54, height: 54)
+                .frame(width: 40, height: 40)
             } else {
                 Text(value).font(.headline.weight(.heavy)).monospacedDigit()
                     .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 46)
-        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: 32)
+        .padding(5)
         .background(Color(red: 0.025, green: 0.045, blue: 0.085), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(tint.opacity(0.3)))
         .accessibilityElement(children: .combine)
@@ -2076,13 +2093,13 @@ private struct DRTExternalPanel: View {
                     Image(systemName: symbol).font(.title2.weight(.bold)).foregroundStyle(tint)
                 }
             }
-            .frame(width: 76, height: 76)
+            .frame(width: 42, height: 42)
             .accessibilityHidden(true)
             Text(points == "—" ? points : points + " puntos / estrellas")
                 .font(.caption.weight(.semibold)).monospacedDigit()
             Text("Mejor: " + peak).font(.caption2).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, minHeight: 156)
+        .frame(maxWidth: .infinity, minHeight: 88)
         .padding(10)
         .background(LinearGradient(colors: [tint.opacity(0.22), .black],
                                    startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
@@ -2126,6 +2143,63 @@ private struct DRTExternalPanel: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var compactStatusContent: some View {
+        if freeFireBusy {
+            freeFireLoadingCard
+        } else if let freeFireError {
+            Text(freeFireError).font(.footnote).foregroundStyle(.red)
+            Button("Reintentar") { Task { await loadFreeFireProfile() } }
+                .buttonStyle(.bordered)
+        } else if let profile = freeFireProfile {
+            freeFireStatusDashboard(profile)
+        } else {
+            Button("Configurar ID") { editFreeFireID() }
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private var compactStatusPage: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text("NEXUS · ESTADO").font(.headline.weight(.heavy))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Menu {
+                    Button("ID") { editFreeFireID() }
+                    Button("Actualizar") { Task { await loadFreeFireProfile() } }
+                        .disabled(freeFireBusy || freeFireUID.isEmpty)
+                    Button("Guardar para atajos", action: saveShortcutSelection).disabled(patchBusy)
+                    Button("Cielo mod") { openNativePage(.skies) }
+                    Button("Texturas") { openNativePage(.textures) }
+                } label: {
+                    Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Opciones de Estado")
+            }
+            ViewThatFits(in: .vertical) {
+                compactStatusContent.fixedSize(horizontal: false, vertical: true)
+                ScrollView { compactStatusContent }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            HStack(spacing: 8) {
+                Button { nativePage = nil } label: {
+                    hologramTab("INICIO", icon: "scope", selected: false, compact: true)
+                }
+                Button { openNativePage(.status) } label: {
+                    hologramTab("ESTADO", icon: "chart.bar.fill", selected: true, compact: true)
+                }
+                Button { openNativePage(.holograms) } label: {
+                    hologramTab("HOLOGRAMAS", icon: "cube", selected: false, compact: true)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .frame(maxWidth: 600)
+        .frame(maxWidth: .infinity)
+        .buttonStyle(.plain)
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
@@ -2204,19 +2278,6 @@ private struct DRTExternalPanel: View {
                     textureRow("Maduro Normal", asset: nil, slot: .textureMaduroNormal, name: "MADURO NORMAL")
                     textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
                     textureRow("Presidente del Salvador", asset: "NexusTexturePresidente", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
-                } else {
-                    if freeFireBusy {
-                        freeFireLoadingCard
-                    } else if let freeFireError {
-                        Text(freeFireError).font(.footnote).foregroundStyle(.red)
-                        Button("Reintentar") { Task { await loadFreeFireProfile() } }
-                            .buttonStyle(.bordered)
-                    } else if let profile = freeFireProfile {
-                        freeFireStatusDashboard(profile)
-                    } else {
-                        Button("Configurar ID") { editFreeFireID() }
-                            .buttonStyle(.borderedProminent)
-                    }
                 }
 
                 HStack(spacing: 8) {
@@ -2234,14 +2295,14 @@ private struct DRTExternalPanel: View {
         .buttonStyle(.plain)
     }
 
-    private func hologramTab(_ title: String, icon: String, selected: Bool) -> some View {
+    private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
         let tint = selected ? Color.cyan : Color.gray
-        return VStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 23))
-            Text(title).font(.subheadline.weight(.bold))
+        return VStack(spacing: compact ? 4 : 8) {
+            Image(systemName: icon).font(.system(size: compact ? 18 : 23))
+            Text(title).font((compact ? Font.caption2 : .subheadline).weight(.bold))
         }
         .foregroundStyle(tint)
-        .frame(maxWidth: .infinity, minHeight: 74)
+        .frame(maxWidth: .infinity, minHeight: compact ? 49 : 74)
         .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(selected ? 1 : 0.35)))
     }
@@ -2336,8 +2397,15 @@ private struct DRTExternalPanel: View {
             if let nativePage {
                 Color.black.ignoresSafeArea()
                 lucioAtmosphere.ignoresSafeArea()
-                nativeSectionsPage(nativePage).id(nativePage)
-                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+                Group {
+                    if nativePage == .status {
+                        compactStatusPage
+                    } else {
+                        nativeSectionsPage(nativePage)
+                    }
+                }
+                .id(nativePage)
+                .transition(.opacity.combined(with: .move(edge: .trailing)))
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
                                 openPage: openNativePage, selectTarget: selectShortcutAim,
