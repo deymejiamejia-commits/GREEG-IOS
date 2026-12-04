@@ -22,23 +22,36 @@ def assigned_set(source: str, name: str) -> set[str]:
 
 
 class PrivateCatalogContractTests(unittest.TestCase):
-    def test_render_requires_the_same_3106_core_slots_as_supabase(self):
+    def test_render_requires_exact_native_3106_catalog_slots(self):
         source = MAIN.read_text(encoding="utf-8")
         required = assigned_set(source, "CATALOG_REQUIRED_SLOTS")
-        self.assertEqual(required, {
-            "head", "neck", "chest", "drag", "mia", "scarface",
-            "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
-        })
-
-    def test_render_optional_slots_are_accepted_by_supabase_contract(self):
-        source = MAIN.read_text(encoding="utf-8")
-        optional = assigned_set(source, "CATALOG_OPTIONAL_SLOTS")
-        self.assertEqual(optional, {
+        expected = {
+            "head", "neck", "chest", "drag",
             "bubbles", "nexus_logo", "holo_personaje",
             "sky_mia", "sky_scarface", "sky_nexus",
-            "aim_custom", "body_antena", "drag_antena", "neck_antena", "cartas",
-        })
-        self.assertFalse(optional & assigned_set(source, "CATALOG_REQUIRED_SLOTS"))
+            "texture_goku", "texture_gordo", "texture_javier_miller",
+            "texture_maduro_preso_2", "texture_zelika_gordo",
+        }
+        self.assertEqual(required, expected)
+        self.assertEqual(assigned_set(source, "SUPPORTED_SLOTS"), expected)
+
+    def test_render_catalog_is_fetched_from_3106_private_partition(self):
+        source = MAIN.read_text(encoding="utf-8")
+        self.assertIn('download_private, "3106", "catalog_metadata_v2"', source)
+        self.assertNotIn('download_private, "3105", "catalog_metadata_v2"', source)
+
+    def test_missing_3106_attestation_key_is_recoverable(self):
+        source = MAIN.read_text(encoding="utf-8")
+        self.assertIn(
+            'reason in {"client_key_unavailable", "client_key_not_registered"}',
+            source,
+        )
+
+    def test_no_legacy_texture_slots_are_supported(self):
+        source = MAIN.read_text(encoding="utf-8")
+        for removed in ("texture_maduro_normal", "texture_zelika_normal",
+                        "texture_presidente_el_salvador"):
+            self.assertNotIn(removed, source)
 
 
 if __name__ == "__main__":
