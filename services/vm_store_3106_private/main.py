@@ -36,21 +36,16 @@ SUPPORTED_SLOTS = frozenset({
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_maduro_normal",
-    "texture_zelika_gordo", "texture_zelika_normal",
-    "texture_presidente_el_salvador",
+    "texture_maduro_preso_2", "texture_zelika_gordo",
 })
-# 3106 consumes the exact same catalog manifest as 3105. Keep this contract
-# synchronized with services.greeg_3105_private.main; only package delivery
-# and authorization remain app-specific.
+# 3106 exposes only the 15 slots used by its native NEXUS interface.
+# Its catalog and package delivery stay isolated by app_id and Storage bucket.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "bubbles", "nexus_logo", "holo_personaje",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_maduro_normal",
-    "texture_zelika_gordo", "texture_zelika_normal",
-    "texture_presidente_el_salvador",
+    "texture_maduro_preso_2", "texture_zelika_gordo",
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 
@@ -341,7 +336,7 @@ async def create_client_attestation_challenge(
         # A missing device key is a recoverable client state, not an outage.
         # Give the iOS client a distinct status so it can rotate and re-enroll
         # once; keep all other upstream failures closed as 503.
-        if exc.response.status_code == 403 and reason == "client_key_unavailable":
+        if exc.response.status_code == 403 and reason in {"client_key_unavailable", "client_key_not_registered"}:
             raise HTTPException(409, "Client attestation key must be re-enrolled.")
         raise HTTPException(503, "Attestation challenge service unavailable.")
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
@@ -384,7 +379,7 @@ async def get_protected_catalog(
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
-        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
+        raw = await asyncio.to_thread(download_private, "3106", "catalog_metadata_v2")
     except httpx.HTTPStatusError as exc:
         reason = "non_json_response"
         try:
