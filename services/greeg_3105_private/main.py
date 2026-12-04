@@ -235,10 +235,12 @@ async def sync_nexus_license(payload: LicenseSyncRequest, http_request: Request)
     if len(configured) < 48 or not hmac.compare_digest(presented, "Bearer " + configured):
         raise HTTPException(401, "Unauthorized.")
     try:
-        # This Render service owns the 3105 Ed25519 signing seed/public key.
-        # Do not sign a 3106 request with the 3105 seed: the private bridge
-        # correctly rejects it because each app has a distinct signing identity.
-        await asyncio.to_thread(license_sync, "3105", payload.license_hash, payload.expires_at)
+        # NEXUS keys are valid for both apps, but each app keeps an isolated
+        # license row and must be signed with its own Ed25519 service identity.
+        for app_id in ("3105", "3106"):
+            await asyncio.to_thread(
+                license_sync, app_id, payload.license_hash, payload.expires_at
+            )
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Private license registry unavailable.")
     return {"ok": True}
