@@ -1285,6 +1285,22 @@ private struct NexusFreeFireProfile {
     let statistics: [(String, String)]
 }
 
+private enum NexusAvatarFrameCache3105 {
+    static let images = NSCache<NSNumber, UIImage>()
+
+    static func image(at index: Int) -> UIImage? {
+        let key = NSNumber(value: index)
+        if let cached = images.object(forKey: key) { return cached }
+
+        guard let asset = NSDataAsset(name: "NexusHomeAvatar\(index)"),
+              let decoded = UIImage(data: asset.data) else { return nil }
+
+        let cost = decoded.cgImage.map { $0.bytesPerRow * $0.height } ?? asset.data.count
+        images.setObject(decoded, forKey: key, cost: cost)
+        return decoded
+    }
+}
+
 private struct NexusNativeHome: View {
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
@@ -1299,7 +1315,7 @@ private struct NexusNativeHome: View {
         let angle = (rotation + dragOffset).truncatingRemainder(dividingBy: 2 * .pi)
         let step = Int((angle * 36 / (2 * .pi)).rounded())
         let index = (step + 36) % 36
-        return NSDataAsset(name: "NexusHomeAvatar\(index)").flatMap { UIImage(data: $0.data) }
+        return NexusAvatarFrameCache3105.image(at: index)
     }
 
     private let blue = Color(red: 0.34, green: 0.77, blue: 1)
@@ -1377,8 +1393,18 @@ private struct NexusNativeHome: View {
                     .frame(width: size.width * 0.88, height: size.width * 0.88)
                     .blur(radius: 32).scaleEffect(glowPulse ? 1.12 : 0.88)
                     .allowsHitTesting(false)
-                VMCharacterModelView(rotation: rotation + dragOffset)
-                    .frame(width: size.width * 0.82, height: size.height * 0.89)
+                Group {
+                    if let avatarFrame {
+                        Image(uiImage: avatarFrame)
+                            .resizable()
+                            .interpolation(.high)
+                            .antialiased(true)
+                            .scaledToFit()
+                    } else {
+                        VMCharacterModelView(rotation: rotation + dragOffset)
+                    }
+                }
+                .frame(width: size.width * 0.82, height: size.height * 0.89)
                 .position(x: size.width / 2, y: size.height * 0.54)
                 .allowsHitTesting(false)
                 .accessibilityLabel("Personaje Nexus")
