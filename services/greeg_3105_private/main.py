@@ -6,6 +6,7 @@ package enumeration endpoint or public filesystem mapping is provided.
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -365,7 +366,7 @@ async def get_protected_catalog(
 
 @app.post("/api/v1/freefire/profile")
 async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
-    """Fetch a licensed player's public profile and career stats without exposing the provider key."""
+    """Return public profile/rank/career data; provider credentials remain server-side."""
     await require_resource_quota(request, "catalog")
     api_key = os.environ.get("FREEFIRE_API_KEY", "").strip()
     if not api_key:
@@ -374,40 +375,109 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
     headers = {
         "x-api-key": api_key,
         "User-Agent": "NexusHack3105/1.0 (+https://nexus-seguridad-3105.onrender.com)",
-        "Accept": "application/json",
+        "Accept": "application/json, image/*",
     }
     timeout = httpx.Timeout(18.0, connect=6.0)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-            info_response = await client.get("https://developers.freefirecommunity.com/api/v1/info", params=params, headers=headers)
+            info_response = await client.get(
+                "https://developers.freefirecommunity.com/api/v1/info",
+                params=params, headers=headers
+            )
             if info_response.status_code != 200:
-                raise HTTPException(info_response.status_code if info_response.status_code in (400, 401, 403, 404, 429) else 502, "Free Fire profile provider rejected the request.")
+                raise HTTPException(
+                    info_response.status_code if info_response.status_code in (400, 401, 403, 404, 429) else 502,
+                    "Free Fire profile provider rejected the request."
+                )
             info = info_response.json()
-            stats_response = await client.get("https://developers.freefirecommunity.com/api/v1/stats", params=params, headers=headers)
+            stats_response = await client.get(
+                "https://developers.freefirecommunity.com/api/v1/stats",
+                params=params, headers=headers
+            )
             stats = stats_response.json() if stats_response.status_code == 200 else None
+
+            # Ban status is separate from rank/profile data. Failure to obtain
+            # it is represented as unknown, never as a fabricated SAFE result.
+            ban_data = None
+            try:
+                ban_response = await client.get(
+                    "https://developers.freefirecommunity.com/api/v1/bancheck",
+                    params={"uid": request.uid}, headers=headers
+                )
+                if ban_response.status_code == 200:
+                    ban_data = ban_response.json()
+            except (httpx.HTTPError, ValueError):
+                ban_data = None
+
+            basic = info.get("basicInfo") if isinstance(info, dict) else None
+            profile_info = info.get("profileInfo") if isinstance(info, dict) else None
+            if not isinstance(basic, dict) or not basic.get("nickname"):
+                raise HTTPException(404, "Free Fire player was not found.")
+
+            async def load_asset(item_id):
+                if item_id in (None, "", 0, "0"):
+                    return None
+                try:
+                    asset_response = await client.get(
+                        "https://developers.freefirecommunity.com/api/v1/image",
+                        params={"itemID": str(item_id)}, headers=headers
+                    )
+                    content_type = asset_response.headers.get("content-type", "").lower()
+                    if asset_response.status_code == 200 and content_type.startswith("image/"):
+                        return base64.b64encode(asset_response.content).decode("ascii")
+                except httpx.HTTPError:
+                    pass
+                return None
+
+            avatar_id = (
+                basic.get("headPic")
+                or (profile_info.get("avatarId") if isinstance(profile_info, dict) else None)
+            )
+            banner_id = basic.get("bannerId")
+            avatar_image, banner_image = await asyncio.gather(
+                load_asset(avatar_id), load_asset(banner_id)
+            )
     except HTTPException:
         raise
     except (httpx.HTTPError, ValueError):
         raise HTTPException(502, "Free Fire profile provider is unavailable.")
-    basic = info.get("basicInfo") if isinstance(info, dict) else None
+
     clan = info.get("clanBasicInfo") if isinstance(info, dict) else None
-    if not isinstance(basic, dict) or not basic.get("nickname"):
-        raise HTTPException(404, "Free Fire player was not found.")
+    credit = info.get("creditScoreInfo") if isinstance(info, dict) else None
+    ban_result = ban_data.get("data") if isinstance(ban_data, dict) else None
+    is_banned = ban_result.get("is_banned") if isinstance(ban_result, dict) else None
+    game_version = (
+        basic.get("releaseVersion")
+        or os.environ.get("FREEFIRE_GAME_VERSION", "").strip()
+        or None
+    )
     return {
         "accountId": str(basic.get("accountId") or request.uid),
         "nickname": str(basic.get("nickname") or ""),
         "level": basic.get("level"),
-        "rank": basic.get("rank"),
         "region": str(basic.get("region") or request.region).lower(),
+        "rank": basic.get("rank"),
+        "maxRank": basic.get("maxRank"),
+        "rankingPoints": basic.get("rankingPoints"),
+        "csRank": basic.get("csRank"),
+        "csMaxRank": basic.get("csMaxRank"),
+        "csRankingPoints": basic.get("csRankingPoints"),
+        "likes": basic.get("liked"),
+        "seasonId": basic.get("seasonId"),
+        "badgeId": basic.get("badgeId"),
+        "bannerId": banner_id,
+        "headPic": avatar_id,
+        "title": basic.get("title"),
         "clanName": str(clan.get("clanName") or "Sin clan") if isinstance(clan, dict) else "Sin clan",
         "clanLevel": clan.get("clanLevel") if isinstance(clan, dict) else None,
         "clanMembers": clan.get("memberNum") if isinstance(clan, dict) else None,
-        # The provider's /info schema does not expose the installed game build.
-        # Keep the public OB version configurable server-side, never in the IPA.
-        "gameVersion": os.environ.get("FREEFIRE_GAME_VERSION", "OB55").strip() or "OB55",
+        "creditScore": credit.get("creditScore") if isinstance(credit, dict) else None,
+        "isBanned": is_banned,
+        "gameVersion": game_version,
+        "avatarImageBase64": avatar_image,
+        "bannerImageBase64": banner_image,
         "stats": stats,
     }
-
 
 @app.post("/api/v1/patches/{slot}")
 async def get_package(
