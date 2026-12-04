@@ -365,6 +365,68 @@ async def get_protected_catalog(
     })
 
 
+def _siambhau_career_stats(payload: object, uid: str) -> dict:
+    if not isinstance(payload, dict) or payload.get("success") is not True:
+        return {}
+    if str(payload.get("uid")) != uid or payload.get("gamemode") != "br" or payload.get("matchmode") != "CAREER":
+        return {}
+    source = payload.get("stats")
+    if not isinstance(source, dict):
+        return {}
+
+    result = {}
+    for source_mode, target_mode in (
+        ("solostats", "brCareer_solo"),
+        ("duostats", "brCareer_duo"),
+        ("quadstats", "brCareer_squad"),
+    ):
+        mode = source.get(source_mode)
+        if not isinstance(mode, dict) or str(mode.get("accountid")) != uid:
+            continue
+        details = mode.get("detailedstats")
+        details = details if isinstance(details, dict) else {}
+        counters = {
+            "Partidas": mode.get("gamesplayed"),
+            "Victorias": mode.get("wins"),
+            "Eliminaciones": mode.get("kills"),
+            "Muertes": details.get("deaths"),
+            "Eliminaciones de cabeza": details.get("headshotkills"),
+            "Daño total": details.get("damage"),
+        }
+        metrics = {label: value for label, value in counters.items() if type(value) is int and value >= 0}
+        for label, numerator, denominator, percent in (
+            ("Victorias %", "Victorias", "Partidas", True),
+            ("K/D", "Eliminaciones", "Muertes", False),
+            ("Eliminaciones de cabeza %", "Eliminaciones de cabeza", "Eliminaciones", True),
+            ("Daño por partida", "Daño total", "Partidas", False),
+        ):
+            if numerator in metrics and metrics.get(denominator, 0) > 0:
+                ratio = metrics[numerator] / metrics[denominator]
+                metrics[label] = f"{ratio:.2%}" if percent else round(ratio, 2)
+        if metrics:
+            result[target_mode] = metrics
+    return result
+
+
+async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str) -> dict:
+    key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
+    if not key:
+        return {}
+    try:
+        response = await client.get(
+            "https://siambhau69.eu.cc/freefireinfo/stats",
+            params={"uid": uid, "region": region.upper(), "gamemode": "br",
+                    "matchmode": "CAREER", "key": key},
+            timeout=6.0,
+        )
+        if response.status_code == 200:
+            return _siambhau_career_stats(response.json(), uid)
+        logging.getLogger(__name__).warning("SiamBhau career stats unavailable (HTTP %s)", response.status_code)
+    except (httpx.HTTPError, ValueError):
+        logging.getLogger(__name__).warning("SiamBhau career stats unavailable")
+    return {}
+
+
 @app.post("/api/v1/freefire/profile")
 async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
     """Return public profile/rank/career data; provider credentials remain server-side."""
@@ -391,23 +453,26 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                     "Free Fire profile provider rejected the request."
                 )
             info = info_response.json()
-            stats = {}
-            stats_available = False
+            basic_info = info.get("basicInfo") if isinstance(info, dict) else None
+            profile_region = basic_info.get("region") if isinstance(basic_info, dict) else None
+            stats = await _load_siambhau_career(client, request.uid, str(profile_region or request.region))
+            stats_available = bool(stats)
             try:
-                stats_response = await client.get(
-                    "https://developers.freefirecommunity.com/api/v1/stats",
-                    params=params, headers=headers
-                )
-                if stats_response.status_code == 200:
-                    payload = stats_response.json()
-                    if isinstance(payload, dict):
-                        stats = payload
-                        stats_available = True
                 if not stats_available:
-                    logging.getLogger(__name__).warning(
-                        "Free Fire detailed stats unavailable (HTTP %s)",
-                        stats_response.status_code,
+                    stats_response = await client.get(
+                        "https://developers.freefirecommunity.com/api/v1/stats",
+                        params=params, headers=headers
                     )
+                    if stats_response.status_code == 200:
+                        payload = stats_response.json()
+                        if isinstance(payload, dict):
+                            stats = payload
+                            stats_available = True
+                    if not stats_available:
+                        logging.getLogger(__name__).warning(
+                            "Free Fire detailed stats unavailable (HTTP %s)",
+                            stats_response.status_code,
+                        )
             except (httpx.HTTPError, ValueError):
                 logging.getLogger(__name__).warning("Free Fire detailed stats unavailable")
 
