@@ -402,6 +402,9 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         "clanName": str(clan.get("clanName") or "Sin clan") if isinstance(clan, dict) else "Sin clan",
         "clanLevel": clan.get("clanLevel") if isinstance(clan, dict) else None,
         "clanMembers": clan.get("memberNum") if isinstance(clan, dict) else None,
+        # The provider's /info schema does not expose the installed game build.
+        # Keep the public OB version configurable server-side, never in the IPA.
+        "gameVersion": os.environ.get("FREEFIRE_GAME_VERSION", "OB55").strip() or "OB55",
         "stats": stats,
     }
 
