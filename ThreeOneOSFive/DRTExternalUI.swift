@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 import WebKit
 import SceneKit
 import CryptoKit
@@ -1330,7 +1329,6 @@ private struct NexusNativeHome: View {
     let selectTarget: (String) -> Void
     let editProfileID: () -> Void
     let backdropPhoto: UIImage?
-    let chooseBackdrop: () -> Void
     @State private var characterLoaded = false
 
     @State private var rotation = 0.0
@@ -1390,7 +1388,6 @@ private struct NexusNativeHome: View {
             Spacer()
             Menu {
                 Button("ID", action: editProfileID)
-                Button("Foto de fondo", action: chooseBackdrop)
                 Button("CIELO MOD") { openPage(.skies) }
                 Button("TEXTURAS") { openPage(.textures) }
             } label: {
@@ -1570,14 +1567,7 @@ private struct DRTExternalPanel: View {
     @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
     @State private var showingProfileID = false
-    @State private var showingBackdropPicker = false
-    @State private var backdropSelection: PhotosPickerItem?
-    @State private var backdropPhoto = UIImage(contentsOfFile: Self.backdropFile.path)
-    @State private var backdropError = false
-
-    private static var backdropFile: URL {
-        URL.documentsDirectory.appendingPathComponent("nexus-3105-backdrop.jpg")
-    }
+    private let backdropPhoto = UIImage(named: "NexusSharedBackdrop")
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
     @State private var freeFireCareerMode = "ESCUADRA"
@@ -2248,7 +2238,6 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
-                        Button("Foto de fondo") { showingBackdropPicker = true }
                         Button("CIELO MOD") { openNativePage(.skies) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
@@ -2452,8 +2441,7 @@ private struct DRTExternalPanel: View {
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
                                 openPage: openNativePage, selectTarget: selectShortcutAim,
-                                editProfileID: editFreeFireID, backdropPhoto: backdropPhoto,
-                                chooseBackdrop: { showingBackdropPicker = true })
+                                editProfileID: editFreeFireID, backdropPhoto: backdropPhoto)
                     .transition(.opacity)
             }
         }
@@ -2488,33 +2476,6 @@ private struct DRTExternalPanel: View {
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active && !patchBusy { refreshPatchSelections() }
-        }
-        .photosPicker(isPresented: $showingBackdropPicker, selection: $backdropSelection, matching: .images)
-        .task(id: backdropSelection) {
-            guard let selection = backdropSelection else { return }
-            do {
-                guard let data = try await selection.loadTransferable(type: Data.self),
-                      let source = CGImageSourceCreateWithData(data as CFData, nil),
-                      let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                          kCGImageSourceCreateThumbnailFromImageAlways: true,
-                          kCGImageSourceCreateThumbnailWithTransform: true,
-                          kCGImageSourceThumbnailMaxPixelSize: 1800
-                      ] as CFDictionary) else { throw CocoaError(.fileReadCorruptFile) }
-                let photo = UIImage(cgImage: thumbnail)
-                guard let jpeg = photo.jpegData(compressionQuality: 0.86) else {
-                    throw CocoaError(.fileWriteUnknown)
-                }
-                try Task.checkCancellation()
-                try jpeg.write(to: Self.backdropFile, options: .atomic)
-                backdropPhoto = photo
-            } catch is CancellationError {
-                return
-            } catch {
-                backdropError = true
-            }
-        }
-        .alert("No se pudo cargar la foto", isPresented: $backdropError) {
-            Button("Aceptar", role: .cancel) {}
         }
         .sheet(isPresented: $showingProfileID) { freeFireIDSheet }
         .sheet(isPresented: $showingDiagnostics) {
