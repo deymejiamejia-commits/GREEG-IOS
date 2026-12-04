@@ -394,12 +394,43 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                 "https://developers.freefirecommunity.com/api/v1/stats",
                 params=params, headers=headers
             )
+            # Retry once for transient provider throttling or server failures.
+            if stats_response.status_code == 429 or stats_response.status_code >= 500:
+                await asyncio.sleep(0.6)
+                stats_response = await client.get(
+                    "https://developers.freefirecommunity.com/api/v1/stats",
+                    params=params, headers=headers
+                )
             if stats_response.status_code != 200:
+                # Log only the upstream status; never log UID, API key, or response body.
+                import logging
+                logging.getLogger(__name__).warning(
+                    "Free Fire stats provider returned HTTP %s",
+                    stats_response.status_code,
+                )
+                if stats_response.status_code in (400, 404):
+                    raise HTTPException(
+                        stats_response.status_code,
+                        "La API no encontró estadísticas para ese UID o región."
+                    )
+                if stats_response.status_code in (401, 403):
+                    raise HTTPException(
+                        503,
+                        "La autenticación del proveedor de estadísticas necesita revisión."
+                    )
+                if stats_response.status_code == 429:
+                    raise HTTPException(
+                        503,
+                        "La API de estadísticas está temporalmente limitada. Inténtalo más tarde."
+                    )
                 raise HTTPException(
                     502,
-                    "No se pudieron obtener las estadísticas de carrera de Free Fire."
+                    "El proveedor de estadísticas de Free Fire no está respondiendo correctamente."
                 )
-            stats = stats_response.json()
+            try:
+                stats = stats_response.json()
+            except ValueError:
+                raise HTTPException(502, "El proveedor devolvió estadísticas en un formato no válido.")
             if not isinstance(stats, dict):
                 raise HTTPException(502, "El proveedor devolvió estadísticas con un formato no válido.")
 
