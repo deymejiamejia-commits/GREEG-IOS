@@ -1547,6 +1547,7 @@ private struct DRTExternalPanel: View {
     @State private var draftProfileRegion = "br"
     @State private var freeFireCareerMode = "ESCUADRA"
     @State private var freeFireBusy = false
+    @State private var freeFireLoadPhase = 0
     @State private var freeFireError: String?
 
     // La pantalla reúne las tres familias de parches; el servicio original
@@ -1648,6 +1649,7 @@ private struct DRTExternalPanel: View {
         guard let key = AccessKeyStore.load() else {
             freeFireError = "La sesión de NEXUS expiró. Vuelve a iniciar sesión."; return
         }
+        freeFireLoadPhase = 0
         freeFireBusy = true; freeFireError = nil
         defer { freeFireBusy = false }
         do {
@@ -1659,6 +1661,7 @@ private struct DRTExternalPanel: View {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             let session = URLSession(configuration: .ephemeral,
                 delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
+            defer { session.finishTasksAndInvalidate() }
             let deviceID = DeviceIdentityStore.identifier()
             let bodyData: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
                 DispatchQueue.global(qos: .userInitiated).async {
@@ -1679,15 +1682,17 @@ private struct DRTExternalPanel: View {
                     }
                 }
             }
+            freeFireLoadPhase = 1
             request.httpBody = bodyData
             let (data, response) = try await session.data(for: request)
-            session.finishTasksAndInvalidate()
             guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
             guard http.statusCode == 200 else {
                 let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
                 throw NSError(domain: "NexusFreeFireProfile", code: http.statusCode,
                               userInfo: [NSLocalizedDescriptionKey: detail ?? "El servidor respondió HTTP \(http.statusCode)."])
             }
+            freeFireLoadPhase = 2
+            await Task.yield()
             let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
             let statsRoot = root["stats"] as? [String: Any] ?? [:]
             func numberText(_ value: Any?) -> String {
@@ -1723,6 +1728,8 @@ private struct DRTExternalPanel: View {
                     appendStatisticValues(value, path: key)
                 }
             }
+            freeFireLoadPhase = 3
+            await Task.yield()
             let avatarImage = (root["avatarImageBase64"] as? String)
                 .flatMap { Data(base64Encoded: $0) }
                 .flatMap { UIImage(data: $0) }
@@ -1762,6 +1769,56 @@ private struct DRTExternalPanel: View {
     }
 
     
+    private var freeFireLoadingCard: some View {
+        let stages = [
+            ("Preparando la consulta", "checkmark.shield"),
+            ("Obteniendo datos de la cuenta", "arrow.down.circle"),
+            ("Organizando estadísticas", "chart.bar.xaxis"),
+            ("Preparando el reporte", "rectangle.grid.2x2"),
+        ]
+        let cyan = Color(red: 0.28, green: 0.78, blue: 1)
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16).fill(cyan.opacity(0.13))
+                        .frame(width: 56, height: 56)
+                    Image(systemName: "waveform.path")
+                        .font(.title2.weight(.semibold)).foregroundStyle(cyan)
+                }
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Cargando estadísticas").font(.headline)
+                    Text("UID \(freeFireUID)").font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            ForEach(stages.indices, id: \.self) { index in
+                let current = index == freeFireLoadPhase
+                let completed = index < freeFireLoadPhase
+                HStack(spacing: 11) {
+                    Image(systemName: stages[index].1)
+                        .foregroundStyle(current || completed ? cyan : Color.secondary)
+                        .frame(width: 22)
+                    Text(stages[index].0).font(.subheadline.weight(current ? .semibold : .regular))
+                    Spacer(minLength: 0)
+                    if completed {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.mint)
+                    } else if current {
+                        ProgressView().tint(cyan)
+                    }
+                }
+                .padding(11)
+                .background(current ? cyan.opacity(0.15) : Color.white.opacity(0.045),
+                            in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(completed ? "Completado" : current ? "En curso" : "Pendiente")
+            }
+        }
+        .padding(16)
+        .background(Color(red: 0.04, green: 0.07, blue: 0.12), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(cyan.opacity(0.45)))
+    }
+
     private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
         let cyan = Color(red: 0.28, green: 0.78, blue: 1.0)
         let violet = Color(red: 0.73, green: 0.30, blue: 1.0)
@@ -2149,14 +2206,14 @@ private struct DRTExternalPanel: View {
                     textureRow("Presidente del Salvador", asset: "NexusTexturePresidente", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
                 } else {
                     if freeFireBusy {
-                        ProgressView("Consultando estadísticas…")
-                    }
-                    if let freeFireError {
+                        freeFireLoadingCard
+                    } else if let freeFireError {
                         Text(freeFireError).font(.footnote).foregroundStyle(.red)
-                    }
-                    if let profile = freeFireProfile {
+                        Button("Reintentar") { Task { await loadFreeFireProfile() } }
+                            .buttonStyle(.bordered)
+                    } else if let profile = freeFireProfile {
                         freeFireStatusDashboard(profile)
-                    } else if !freeFireBusy {
+                    } else {
                         Button("Configurar ID") { editFreeFireID() }
                             .buttonStyle(.borderedProminent)
                     }
