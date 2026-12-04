@@ -1266,6 +1266,7 @@ private struct NexusNativeHome: View {
     let selectTarget: (String) -> Void
 
     @State private var rotation = 0.0
+    @State private var glowPulse = false
     @GestureState private var dragOffset = 0.0
 
     private var avatarFrame: UIImage? {
@@ -1346,7 +1347,11 @@ private struct NexusNativeHome: View {
             ZStack {
                 RadialGradient(colors: [blue.opacity(0.44), panel, .black],
                                center: .center, startRadius: 12, endRadius: size.height * 0.6)
-VMCharacterModelView(rotation: rotation + dragOffset)
+                Circle().fill(blue.opacity(glowPulse ? 0.22 : 0.07))
+                    .frame(width: size.width * 0.88, height: size.width * 0.88)
+                    .blur(radius: 32).scaleEffect(glowPulse ? 1.12 : 0.88)
+                    .allowsHitTesting(false)
+                VMCharacterModelView(rotation: rotation + dragOffset)
                     .frame(width: size.width * 0.82, height: size.height * 0.89)
                 .position(x: size.width / 2, y: size.height * 0.54)
                 .allowsHitTesting(false)
@@ -1407,9 +1412,12 @@ VMCharacterModelView(rotation: rotation + dragOffset)
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 17))
-        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(blue.opacity(0.6), lineWidth: 1)
-            .allowsHitTesting(false))
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(blue.opacity(0.8), lineWidth: 1.4)
+            .shadow(color: blue.opacity(0.45), radius: 14).allowsHitTesting(false))
+        .onAppear {
+            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { glowPulse = true }
+        }
     }
 
     private var profileCard: some View {
