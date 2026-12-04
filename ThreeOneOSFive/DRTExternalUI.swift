@@ -1514,8 +1514,11 @@ private struct DRTExternalPanel: View {
                 case "GOKU", "GOKU.3105": slot = .textureGoku
                 case "GORDO", "GORDO.3105": slot = .textureGordo
                 case "ZELIKA GORDO", "ZELIKA_GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
+                case "ZELIKA NORMAL", "ZELIKA_NORMAL", "ZELIKA NORMAL.3105": slot = .textureZelikaNormal
                 case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
+                case "MADURO NORMAL", "MADURO_NORMAL", "MADURO NORMAL.3105": slot = .textureMaduroNormal
                 case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
+                case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105", "PRESIDENTE": slot = .texturePresidenteElSalvador
                 default: slot = nil
                 }
                 if normalized.isEmpty { shortcutTextureSelection = nil; patchDiagnostic = nil }
@@ -1618,8 +1621,11 @@ private struct DRTExternalPanel: View {
                     textureRow("Goku", asset: "NexusTextureGoku", slot: .textureGoku, name: "GOKU")
                     textureRow("Gordo", asset: "NexusTextureGordo", slot: .textureGordo, name: "GORDO")
                     textureRow("Zelika Gordo", asset: "NexusTextureZelika", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
+                    textureRow("Zelika Normal", asset: nil, slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
                     textureRow("Javier Miller", asset: "NexusTextureJavier", slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Maduro Normal", asset: nil, slot: .textureMaduroNormal, name: "MADURO NORMAL")
                     textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
+                    textureRow("Presidente del Salvador", asset: "NexusTexturePresidente", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
                 } else {
                     Text("ESTADISTICAS")
                         .font(.system(size: 20, weight: .black))
