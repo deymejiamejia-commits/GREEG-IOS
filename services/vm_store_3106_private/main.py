@@ -338,6 +338,11 @@ async def create_client_attestation_challenge(
             "3106 attestation stage=challenge bridge_status=%s reason=%s",
             exc.response.status_code, reason
         )
+        # A missing device key is a recoverable client state, not an outage.
+        # Give the iOS client a distinct status so it can rotate and re-enroll
+        # once; keep all other upstream failures closed as 503.
+        if exc.response.status_code == 403 and reason == "client_key_unavailable":
+            raise HTTPException(409, "Client attestation key must be re-enrolled.")
         raise HTTPException(503, "Attestation challenge service unavailable.")
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         logger.error(
