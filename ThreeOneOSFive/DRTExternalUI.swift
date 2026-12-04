@@ -1606,8 +1606,10 @@ private struct DRTExternalPanel: View {
             guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
             var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 28
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let session = URLSession(configuration: .ephemeral,
+                delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
             let deviceID = DeviceIdentityStore.identifier()
-            let bodyData: Data = try await withCheckedThrowingContinuation { continuation in
+            let bodyData: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         let payload = try DRTClientAttestation.attestedPayload(
@@ -1627,8 +1629,6 @@ private struct DRTExternalPanel: View {
                 }
             }
             request.httpBody = bodyData
-            let session = URLSession(configuration: .ephemeral,
-                delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
             let (data, response) = try await session.data(for: request); session.finishTasksAndInvalidate()
             guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
             guard http.statusCode == 200 else {
