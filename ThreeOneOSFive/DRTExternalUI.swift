@@ -1602,14 +1602,36 @@ private struct DRTExternalPanel: View {
             guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
             var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 28
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: [
-                "key": key, "device_id": DeviceIdentityStore.identifier(), "app_id": "3105",
-                "uid": uid, "region": freeFireRegion
-            ])
+            let deviceID = DeviceIdentityStore.identifier()
+            let bodyData: Data = try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let payload = try DRTClientAttestation.attestedPayload(
+                            endpoint: url, appID: "3105", license: key,
+                            deviceID: deviceID, session: session
+                        )
+                        var complete = payload
+                        complete["uid"] = uid
+                        complete["region"] = freeFireRegion
+                        let encoded = try JSONSerialization.data(
+                            withJSONObject: complete, options: [.sortedKeys]
+                        )
+                        continuation.resume(returning: encoded)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+            request.httpBody = bodyData
             let session = URLSession(configuration: .ephemeral,
                 delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
             let (data, response) = try await session.data(for: request); session.finishTasksAndInvalidate()
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
+            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            guard http.statusCode == 200 else {
+                let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
+                throw NSError(domain: "NexusFreeFireProfile", code: http.statusCode,
+                              userInfo: [NSLocalizedDescriptionKey: detail ?? "El servidor respondió HTTP \(http.statusCode)."])
+            }
             let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
             let statsRoot = root["stats"] as? [String: Any] ?? [:]
             var items: [(String, String)] = []
@@ -1632,7 +1654,7 @@ private struct DRTExternalPanel: View {
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
             UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
         } catch {
-            freeFireError = "No se pudo consultar el perfil. Comprueba UID, región y conexión del servidor."
+            freeFireError = error.localizedDescription
         }
     }
 
