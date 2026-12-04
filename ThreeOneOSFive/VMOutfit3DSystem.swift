@@ -8,6 +8,7 @@ import Compression
 // el importador GLB nativo de SceneKit y conservar la geometría/texturas.
 final class VMFixedCharacterCoordinator {
     var sceneIdentity: ObjectIdentifier?
+    var retryCount = 0
 }
 
 enum VMFixedCharacterRenderer {
@@ -30,12 +31,17 @@ enum VMFixedCharacterRenderer {
         modelQueue.async { [weak view, weak scene] in
             guard view != nil else { return }
             let model = autoreleasepool { packagedCharacter() }
-            guard let model else {
-                NSLog("Nexus Hub: no se pudo cargar el modelo GLB ROUK del usuario")
-                return
-            }
             DispatchQueue.main.async { [weak view, weak scene] in
-                guard let scene, view?.scene === scene else { return }
+                guard let scene, let view, view.scene === scene else { return }
+                guard let model else {
+                    NSLog("Nexus Hack: no se pudo cargar el modelo ROUK; se reintentará al actualizar la vista")
+                    if coordinator.retryCount < 2 {
+                        coordinator.retryCount += 1
+                        coordinator.sceneIdentity = nil
+                    }
+                    return
+                }
+                coordinator.retryCount = 0
                 model.name = characterName
                 scene.rootNode.addChildNode(model)
             }
