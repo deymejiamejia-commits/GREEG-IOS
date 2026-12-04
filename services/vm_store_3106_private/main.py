@@ -256,7 +256,7 @@ def _validate_private_metadata(raw: bytes) -> bytes:
     """Validate private Storage catalog; never accept client-supplied metadata."""
     try:
         payload = json.loads(raw)
-        if (not isinstance(payload, dict) or payload.get("app_id") != "3105"
+        if (not isinstance(payload, dict) or payload.get("app_id") != "3106"
                 or payload.get("version") != 2):
             raise ValueError("Unexpected metadata format.")
         slots = payload.get("slots")
