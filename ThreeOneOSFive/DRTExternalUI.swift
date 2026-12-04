@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import WebKit
 import SceneKit
 import CryptoKit
@@ -1300,12 +1301,35 @@ private enum NexusAvatarFrameCache3105 {
     }
 }
 
+private struct NexusPhotoBackdrop: View {
+    let photo: UIImage?
+    let dimming: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            if let photo {
+                Image(uiImage: photo)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                    .overlay(Color.black.opacity(dimming))
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
 private struct NexusNativeHome: View {
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
     let openPage: (NexusHomePage) -> Void
     let selectTarget: (String) -> Void
     let editProfileID: () -> Void
+    let backdropPhoto: UIImage?
+    let chooseBackdrop: () -> Void
     @State private var characterLoaded = false
 
     @State private var rotation = 0.0
@@ -1365,6 +1389,7 @@ private struct NexusNativeHome: View {
             Spacer()
             Menu {
                 Button("ID", action: editProfileID)
+                Button("Foto de fondo", action: chooseBackdrop)
                 Button("CIELO MOD") { openPage(.skies) }
                 Button("TEXTURAS") { openPage(.textures) }
             } label: {
@@ -1384,6 +1409,7 @@ private struct NexusNativeHome: View {
             ZStack {
                 RadialGradient(colors: [blue.opacity(0.44), panel, .black],
                                center: .center, startRadius: 12, endRadius: size.height * 0.6)
+                NexusPhotoBackdrop(photo: backdropPhoto, dimming: 0.32)
                 Circle().fill(blue.opacity(glowPulse ? 0.22 : 0.07))
                     .frame(width: size.width * 0.88, height: size.width * 0.88)
                     .blur(radius: 32).scaleEffect(glowPulse ? 1.12 : 0.88)
@@ -1543,6 +1569,14 @@ private struct DRTExternalPanel: View {
     @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
     @State private var showingProfileID = false
+    @State private var showingBackdropPicker = false
+    @State private var backdropSelection: PhotosPickerItem?
+    @State private var backdropPhoto = UIImage(contentsOfFile: Self.backdropFile.path)
+    @State private var backdropError = false
+
+    private static var backdropFile: URL {
+        URL.documentsDirectory.appendingPathComponent("nexus-3105-backdrop.jpg")
+    }
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
     @State private var freeFireCareerMode = "ESCUADRA"
@@ -2213,6 +2247,7 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
+                        Button("Foto de fondo") { showingBackdropPicker = true }
                         Button("CIELO MOD") { openNativePage(.skies) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
@@ -2252,7 +2287,11 @@ private struct DRTExternalPanel: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(10)
-                    .background(Color.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 18))
+                    .background {
+                        Color.black.opacity(0.82)
+                        NexusPhotoBackdrop(photo: backdropPhoto, dimming: 0.32)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
                     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
                 }
 
@@ -2397,6 +2436,9 @@ private struct DRTExternalPanel: View {
             if let nativePage {
                 Color.black.ignoresSafeArea()
                 lucioAtmosphere.ignoresSafeArea()
+                if nativePage != .status {
+                    NexusPhotoBackdrop(photo: backdropPhoto, dimming: 0.63).ignoresSafeArea()
+                }
                 Group {
                     if nativePage == .status {
                         compactStatusPage
@@ -2409,7 +2451,8 @@ private struct DRTExternalPanel: View {
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
                                 openPage: openNativePage, selectTarget: selectShortcutAim,
-                                editProfileID: editFreeFireID)
+                                editProfileID: editFreeFireID, backdropPhoto: backdropPhoto,
+                                chooseBackdrop: { showingBackdropPicker = true })
                     .transition(.opacity)
             }
         }
@@ -2444,6 +2487,33 @@ private struct DRTExternalPanel: View {
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active && !patchBusy { refreshPatchSelections() }
+        }
+        .photosPicker(isPresented: $showingBackdropPicker, selection: $backdropSelection, matching: .images)
+        .task(id: backdropSelection) {
+            guard let selection = backdropSelection else { return }
+            do {
+                guard let data = try await selection.loadTransferable(type: Data.self),
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                          kCGImageSourceCreateThumbnailFromImageAlways: true,
+                          kCGImageSourceCreateThumbnailWithTransform: true,
+                          kCGImageSourceThumbnailMaxPixelSize: 1800
+                      ] as CFDictionary) else { throw CocoaError(.fileReadCorruptFile) }
+                let photo = UIImage(cgImage: thumbnail)
+                guard let jpeg = photo.jpegData(compressionQuality: 0.86) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                try Task.checkCancellation()
+                try jpeg.write(to: Self.backdropFile, options: .atomic)
+                backdropPhoto = photo
+            } catch is CancellationError {
+                return
+            } catch {
+                backdropError = true
+            }
+        }
+        .alert("No se pudo cargar la foto", isPresented: $backdropError) {
+            Button("Aceptar", role: .cancel) {}
         }
         .sheet(isPresented: $showingProfileID) { freeFireIDSheet }
         .sheet(isPresented: $showingDiagnostics) {
