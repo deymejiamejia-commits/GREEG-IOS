@@ -226,7 +226,9 @@ workflows:
           OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
           mkdir -p "$OUTPUT_DIR"
           rm -rf "$OUTPUT_DIR/Payload"
-          rm -f "$OUTPUT_DIR/$IPA_NAME.ipa"
+          IPA_PATH="$OUTPUT_DIR/$IPA_NAME.ipa"
+          STAGED_ZIP="$OUTPUT_DIR/.3105-packaging.zip"
+          rm -f "$IPA_PATH" "$STAGED_ZIP"
           echo "=== Auditoría previa al ZIP: archivos más pesados ==="
           du -sh "$APP_PATH" || true
           find "$APP_PATH" -type f -print0 | xargs -0 stat -f '%z %N' | sort -nr | head -n 35 || true
@@ -249,47 +251,45 @@ workflows:
           du -sh "$APP_PATH/Assets.car" "$APP_PATH/Frameworks" 2>/dev/null || true
           mkdir -p "$OUTPUT_DIR/Payload"
           /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
-          # Crear una IPA ZIP convencional con compresión DEFLATE y sin
-          # atributos extendidos de macOS. Payload debe ser la única raíz.
-          # Evita el método STORE que algunos importadores de ESign rechazan.
+          # La ruta del artefacto solo se crea después de verificar el ZIP completo.
+          CHECK_DIR="$(/usr/bin/mktemp -d)"
+          trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
           (
             cd "$OUTPUT_DIR"
-            /usr/bin/zip -X -r -q "$IPA_NAME.ipa" Payload
-          echo "Tamaño IPA comprimida en bytes:"
-          /usr/bin/wc -c < "$IPA_NAME.ipa"
-          echo "Archivos más grandes del Payload (KiB):"
-          du -ak Payload | sort -nr | sed -n '1,20p'
+            /usr/bin/zip -X -r -q "$STAGED_ZIP" Payload
+            echo "Archivos más grandes del Payload (KiB):"
+            du -ak Payload | sort -nr | sed -n '1,20p'
           )
 
-          # Validar el artefacto final, incluida su extracción completa.
-          IPA_PATH="$OUTPUT_DIR/$IPA_NAME.ipa"
-          test -s "$IPA_PATH"
-          /usr/bin/unzip -tq "$IPA_PATH"
-          /usr/bin/unzip -Z -1 "$IPA_PATH" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
-          if /usr/bin/unzip -Z -1 "$IPA_PATH" | /usr/bin/grep -E '(^|/)\\._'; then
+          test -s "$STAGED_ZIP"
+          /usr/bin/unzip -tq "$STAGED_ZIP"
+          /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
+          if /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -E '(^|/)\._'; then
             echo "ERROR: la IPA contiene metadatos AppleDouble no admitidos."
             exit 1
           fi
 
-          CHECK_DIR="$(/usr/bin/mktemp -d)"
-          trap 'rm -rf "$CHECK_DIR"' EXIT
-          /usr/bin/unzip -qq "$IPA_PATH" -d "$CHECK_DIR"
+          /usr/bin/unzip -qq "$STAGED_ZIP" -d "$CHECK_DIR"
           EXTRACTED_APP="$CHECK_DIR/Payload/3105.app"
           test -s "$EXTRACTED_APP/Info.plist"
           EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
           test -n "$EXECUTABLE"
           test -s "$EXTRACTED_APP/$EXECUTABLE"
-          echo "IPA verificada: ZIP integro, Payload/3105.app, Info.plist y ejecutable presentes"
-          /bin/ls -lh "$IPA_PATH"
-          /usr/bin/shasum -a 256 "$IPA_PATH"
-          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --display-name "$DISPLAY_NAME" --output "$OUTPUT_DIR/security-release-manifest.json"
-          IPA_BYTES=$(stat -f%z "$OUTPUT_DIR/$IPA_NAME.ipa")
+          test -s "$EXTRACTED_APP/Assets.car"
+          /usr/bin/cmp "$APP_PATH/Assets.car" "$EXTRACTED_APP/Assets.car"
+
+          IPA_BYTES=$(stat -f%z "$STAGED_ZIP")
           echo "IPA comprimida: $IPA_BYTES bytes; límite 35 MB = 35000000 bytes"
           if [ "$IPA_BYTES" -gt 35000000 ]; then
             echo "ERROR: La IPA supera el límite de 35 MB; archivos más grandes:"
             find "$APP_PATH" -type f -exec du -k {} + | sort -nr | head -n 25 || true
             exit 1
           fi
+
+          /bin/mv "$STAGED_ZIP" "$IPA_PATH"
+          echo "IPA verificada: ZIP íntegro, ejecutable y Assets.car presentes"
+          /usr/bin/shasum -a 256 "$IPA_PATH"
+          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --display-name "$DISPLAY_NAME" --output "$OUTPUT_DIR/security-release-manifest.json"
 
     artifacts:
       - build/ios/ipa/*.ipa
