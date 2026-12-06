@@ -171,7 +171,7 @@ Deno.serve(async (req: Request) => {
           typeof p.device_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.device_hash)) return json({ error: "invalid_challenge_request" }, 400);
       if ((p.purpose === "enroll" && (p.request_scope !== "register" || p.key_id !== null)) ||
           (p.purpose === "request" && (!p.key_id || (p.request_scope !== "/api/v1/catalog" &&
-            !p.request_scope.startsWith("/api/v1/patches/") && !p.request_scope.startsWith("/api/v1/ui-assets/"))))) return json({ error: "invalid_challenge_scope" }, 400);
+            p.request_scope !== "/api/v1/freefire/profile" && !p.request_scope.startsWith("/api/v1/patches/") && !p.request_scope.startsWith("/api/v1/ui-assets/"))))) return json({ error: "invalid_challenge_scope" }, 400);
       if (!await activeDevice(appId, p.device_hash)) return json({ error: "license_denied" }, 403);
       if (p.purpose === "request") {
         const { data: registered, error } = await admin.from("nexus_client_attestation_keys").select("id")
