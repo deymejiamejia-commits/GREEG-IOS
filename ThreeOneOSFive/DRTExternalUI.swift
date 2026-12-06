@@ -2538,7 +2538,7 @@ private struct DRTExternalPanel: View {
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
         let selected = shortcutHologramSelection == slot
         return Button {
-            shortcutHologramSelection = slot
+            shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
             patchDiagnostic = nil
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
@@ -2608,7 +2608,7 @@ private struct DRTExternalPanel: View {
         let shape = RoundedRectangle(cornerRadius: 20)
         return Button {
             if isSky {
-                shortcutSkySelection = slot
+                shortcutSkySelection = shortcutSkySelection == slot ? nil : slot
                 patchDiagnostic = nil
                 UISelectionFeedbackGenerator().selectionChanged()
             } else {
