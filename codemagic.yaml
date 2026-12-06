@@ -272,9 +272,13 @@ workflows:
           # La ruta del artefacto solo se crea después de verificar el ZIP completo.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          # Crear la IPA con Apple's ditto para preservar la estructura del bundle,
-          # permisos y enlaces simbólicos de iOS. --keepParent conserva Payload/ en la raíz.
-          /usr/bin/ditto -c -k --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
+          # Crear el ZIP desde el directorio padre para que Payload/ quede
+          # exactamente en la raíz del archivo. Evitar --keepParent aquí:
+          # GBox busca Payload/<App>.app/Info.plist y rechaza bundles anidados.
+          (
+            cd "$OUTPUT_DIR"
+            /usr/bin/zip -qry -X -y "$STAGED_ZIP" Payload
+          )
 
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
@@ -297,6 +301,12 @@ workflows:
           archive_path, extracted_plist = sys.argv[1:3]
           with zipfile.ZipFile(archive_path) as archive:
               names = archive.namelist()
+              top_level = {
+                  PurePosixPath(name).parts[0]
+                  for name in names if PurePosixPath(name).parts
+              }
+              if top_level != {"Payload"}:
+                  raise SystemExit(f"IPA inválida: contenido fuera de Payload/: {sorted(top_level)}")
               app_dirs = {
                   PurePosixPath(name).parts[1]
                   for name in names
