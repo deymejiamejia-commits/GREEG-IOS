@@ -2792,6 +2792,17 @@ private struct DRTExternalPanel: View {
                 shortcutSkySelection = saved.skySlot
                 shortcutTextureSelection = saved.textureSlot
             }
+            // La selección de la pantalla INICIO es independiente del perfil
+            // guardado para Atajos y no debe restablecerse al cambiar de sección.
+            if let storedAim = UserDefaults.standard.string(
+                forKey: "nexus.3105.shortcut.aim.selection.v1"
+            ) {
+                if storedAim == "__NONE__" {
+                    shortcutAimSelection = nil
+                } else if let slot = DRTBundledPatchSlot(rawValue: storedAim) {
+                    shortcutAimSelection = slot
+                }
+            }
             Task.detached(priority: .utility) {
                 do {
                     try DRTBundledPatchService.refreshRemoteCatalogNow()
@@ -3420,6 +3431,10 @@ private struct DRTExternalPanel: View {
             slot = slotForTarget(target, useAntenna: false)
         }
         shortcutAimSelection = shortcutAimSelection == slot ? nil : slot
+        UserDefaults.standard.set(
+            shortcutAimSelection?.rawValue ?? "__NONE__",
+            forKey: "nexus.3105.shortcut.aim.selection.v1"
+        )
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
     }
