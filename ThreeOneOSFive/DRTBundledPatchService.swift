@@ -96,10 +96,14 @@ enum DRTPrivatePatchMetadata {
             // Debe coincidir con CATALOG_REQUIRED_SLOTS y
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
-            let requiredSlots: Set<String> = ["head", "neck", "chest", "drag", "nexus_logo", "holo_personaje", "bubbles",
+            let requiredSlots: Set<String> = [
+                "head", "neck", "chest", "drag",
+                "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
                 "sky_mia", "sky_scarface", "sky_nexus",
                 "texture_goku", "texture_gordo", "texture_javier_miller",
-                "texture_maduro_preso_2", "texture_maduro_normal", "texture_zelika_gordo", "texture_zelika_normal", "texture_presidente_el_salvador"]
+                "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
+                "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+            ]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
