@@ -199,7 +199,7 @@ enum DRTClientAttestation {
                 endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
                 purpose: "request", scope: scope, keyID: current.keyID, session: session
             )
-        } catch AttestationError.serverRejected(let status) where status == 403 {
+        } catch AttestationError.serverRejected(let status) where status == 409 {
             // The isolated server may not know a key registered on the former server.
             // Rotate once and enroll it on the new isolated registry.
             try DRTSoftwareDeviceKey.rotate()
