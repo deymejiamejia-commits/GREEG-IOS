@@ -63,6 +63,7 @@ def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
+    "head_antena", "body_antena", "neck_antena", "drag_antena",
     "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
@@ -70,15 +71,15 @@ SUPPORTED_SLOTS = frozenset({
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
-# Must match the current 18-slot catalog emitted by nexus-private-storage-bridge.
-# Legacy texture slots are intentionally excluded from the 3105 production catalog.
+# Must match the 25-slot manifest emitted by the private Supabase catalog.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
+    "head_antena", "body_antena", "neck_antena", "drag_antena",
     "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
-    "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
