@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "20261206-1",
+  "revision": "20261206-2",
   "labels": {
     "X TERMINIO V2": "X TERMINIO V2",
     "INICIO": "INICIO",
@@ -46,7 +46,7 @@
     "holo_verde": "holo_verde_v2.jpg",
     "holo_fuego": "holo_fuego_v2.jpg",
     "holo_calavera": "holo_calavera_v2.jpg",
-    "holo_sangre": "holo_sangre_v2.jpg",
+    "holo_sangre": "holo_sangre_v3.jpg",
     "holo_halloween": "holo_halloween_v2.jpg"
   },
   "tabs": [
