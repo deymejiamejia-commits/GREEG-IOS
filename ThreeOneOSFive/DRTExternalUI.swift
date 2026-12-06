@@ -4121,7 +4121,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 for (slot, assetName) in fallbackAssets where images[slot] == nil {
                     guard let image = UIImage(named: assetName),
                           let data = image.jpegData(compressionQuality: 0.82) else { continue }
-                    images[slot] = "data:image/jpeg;base64,\\(data.base64EncodedString())"
+                    images[slot] = "data:image/jpeg;base64,\(data.base64EncodedString())"
                 }
                 let background = DRTPrivatePatchMetadata.backgroundImageURL()?.absoluteString ?? ""
                 guard let imageData = try? JSONSerialization.data(withJSONObject: images, options: [.sortedKeys]),
