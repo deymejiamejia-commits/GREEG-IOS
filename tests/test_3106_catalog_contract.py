@@ -27,10 +27,12 @@ class PrivateCatalogContractTests(unittest.TestCase):
         required = assigned_set(source, "CATALOG_REQUIRED_SLOTS")
         expected = {
             "head", "neck", "chest", "drag",
-            "bubbles", "nexus_logo", "holo_personaje",
+            "head_antena", "body_antena", "neck_antena", "drag_antena",
+            "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
             "sky_mia", "sky_scarface", "sky_nexus",
             "texture_goku", "texture_gordo", "texture_javier_miller",
-            "texture_maduro_preso_2", "texture_zelika_gordo",
+            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+            "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
         }
         self.assertEqual(required, expected)
         self.assertEqual(assigned_set(source, "SUPPORTED_SLOTS"), expected)
@@ -49,8 +51,7 @@ class PrivateCatalogContractTests(unittest.TestCase):
 
     def test_no_legacy_texture_slots_are_supported(self):
         source = MAIN.read_text(encoding="utf-8")
-        for removed in ("texture_maduro_normal", "texture_zelika_normal",
-                        "texture_presidente_el_salvador"):
+        for removed in ("texture_maduro_preso", "texture_presidente_del_salvador"):
             self.assertNotIn(removed, source)
 
 
