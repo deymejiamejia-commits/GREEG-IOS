@@ -152,16 +152,15 @@ Deno.serve(async (req: Request) => {
       if (slot !== "security" || typeof p.license_hash !== "string" ||
           !/^[a-f0-9]{64}$/.test(p.license_hash) || typeof p.device_hash !== "string" ||
           !/^[a-f0-9]{64}$/.test(p.device_hash)) return json({ error: "invalid_device" }, 400);
-      const { data: lic, error: le } = await admin.from("nexus_licenses").select("id")
-        .eq("app_id", appId).eq("license_hash", p.license_hash).maybeSingle();
-      if (le || !lic) return json({ anomaly: false });
-      const { data: devices, error } = await admin.from("nexus_devices").select("device_hash")
-        .eq("license_id", lic.id).eq("app_id", appId).is("deactivated_at", null);
+      const { data: observations, error } = await admin.from("nexus_device_observations")
+        .select("device_hash").eq("app_id", appId).eq("license_fingerprint", p.license_hash);
       if (error) return json({ error: "device_lookup_unavailable" }, 503);
-      const anomaly = !!devices?.some(d => d.device_hash !== p.device_hash);
-      const current = devices?.some(d => d.device_hash === p.device_hash);
-      if (current) await admin.from("nexus_devices").update({ last_seen_at: new Date().toISOString() })
-        .eq("license_id", lic.id).eq("device_hash", p.device_hash).is("deactivated_at", null);
+      const anomaly = !!observations?.some(d => d.device_hash !== p.device_hash);
+      const { error: upsertError } = await admin.from("nexus_device_observations").upsert({
+        app_id: appId, license_fingerprint: p.license_hash, device_hash: p.device_hash,
+        last_seen_at: new Date().toISOString(),
+      }, { onConflict: "app_id,license_fingerprint,device_hash" });
+      if (upsertError) return json({ error: "device_observation_unavailable" }, 503);
       return json({ anomaly });
     }
 
