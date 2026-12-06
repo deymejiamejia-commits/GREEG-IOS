@@ -689,20 +689,28 @@ enum DRTBundledPatchService {
         // La desactivación es una operación local basada en el recibo y el
         // backup verificado. No debe depender de que el catálogo remoto responda.
         if !alreadyActive || forceReapply {
-            try ensureRemoteCatalog()
+            // Una combinación ya validó el catálogo y preparó todos sus paquetes
+            // antes de escribir. Reutilizar ese paquete evita repetir llamadas
+            // de red dentro del tiempo limitado de ejecución de Atajos.
+            if preloadedPackage == nil {
+                try ensureRemoteCatalog()
+            }
         }
         // Para restaurar, usar solo el recibo original; no volver a descargar
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
         let remotePackage: DecodedPatchPackage?
         if !alreadyActive || forceReapply {
-            remotePackage = try bundledPackage(slot).1
+            remotePackage = try preloadedPackage ?? bundledPackage(slot).1
         } else {
             remotePackage = nil
         }
         if !alreadyActive || forceReapply {
-            // La instalación/importación de paquetes solo es necesaria para
-            // activar. Restaurar un recibo no debe depender de Assets ni del catálogo.
-            try ensureInstalled(in: slot.group)
+            // El coordinador de combinación ya validó el catálogo cuando
+            // proporciona un paquete preloaded. Las acciones individuales
+            // conservan su comprobación remota habitual.
+            if preloadedPackage == nil {
+                try ensureInstalled(in: slot.group)
+            }
             guard let remotePackage, let rule = remotePackage.project.rules.first else {
                 throw DRTBundledPatchError.unexpectedContents
             }
@@ -785,7 +793,8 @@ enum DRTBundledPatchService {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        let (_, package) = try bundledPackage(slot)
+        // apply(_:) ya actualizó el catálogo una vez para toda la combinación.
+        let (_, package) = try bundledPackage(slot, refreshCatalog: false)
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
@@ -890,12 +899,15 @@ enum DRTBundledPatchService {
 
     private static func bundledPackage(
         _ slot: DRTBundledPatchSlot,
-        resolveSkyTarget: Bool = true
+        resolveSkyTarget: Bool = true,
+        refreshCatalog: Bool = true
     ) throws -> (Data, DecodedPatchPackage) {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+        if refreshCatalog {
+            try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+        }
         guard DRTPrivatePatchMetadata.isEnabled(slot) else {
             throw DRTBundledPatchError.optionUnavailable
         }
@@ -1272,7 +1284,6 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard DRTShortcutLicenseGuard.canActivate() else {
             throw DRTSavedPatchShortcutError.notAuthorized
         }
-        try DRTBundledPatchService.refreshRemoteCatalogNow()
         guard let selection = DRTSavedPatchProfile.load() else {
             throw DRTSavedPatchShortcutError.noSelection
         }
