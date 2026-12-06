@@ -461,6 +461,29 @@ def _siambhau_career_stats(payload: object, uid: str) -> dict:
     return result
 
 
+async def _load_siambhau_profile(client: httpx.AsyncClient, uid: str, region: str) -> dict | None:
+    key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
+    if not key:
+        return None
+    try:
+        response = await client.get(
+            "https://siambhau69.eu.cc/freefireinfo/bhau",
+            params={"uid": uid, "region": region.upper(), "key": key},
+            timeout=6.0,
+        )
+        if response.status_code != 200:
+            return None
+        payload = response.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+
+    basic_info = payload.get("basicInfo") if isinstance(payload, dict) else None
+    if not isinstance(basic_info, dict) or str(basic_info.get("accountId")) != uid:
+        return None
+    nickname = basic_info.get("nickname")
+    return payload if isinstance(nickname, str) and nickname.strip() else None
+
+
 async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str) -> dict:
     key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
     if not key:
@@ -500,16 +523,18 @@ async def fetch_freefire_profile(uid: str, region: str) -> dict:
     timeout = httpx.Timeout(18.0, connect=6.0)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-            info_response = await client.get(
-                "https://developers.freefirecommunity.com/api/v1/info",
-                params=params, headers=headers
-            )
-            if info_response.status_code != 200:
-                raise HTTPException(
-                    info_response.status_code if info_response.status_code in (400, 401, 403, 404, 429) else 502,
-                    "Free Fire profile provider rejected the request."
+            info = await _load_siambhau_profile(client, uid, region)
+            if info is None:
+                info_response = await client.get(
+                    "https://developers.freefirecommunity.com/api/v1/info",
+                    params=params, headers=headers
                 )
-            info = info_response.json()
+                if info_response.status_code != 200:
+                    raise HTTPException(
+                        info_response.status_code if info_response.status_code in (400, 401, 403, 404, 429) else 502,
+                        "Free Fire profile provider rejected the request."
+                    )
+                info = info_response.json()
             basic_info = info.get("basicInfo") if isinstance(info, dict) else None
             profile_region = basic_info.get("region") if isinstance(basic_info, dict) else None
             stats = await _load_siambhau_career(client, uid, str(profile_region or region))
