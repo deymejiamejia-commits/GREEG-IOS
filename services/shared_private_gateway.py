@@ -14,10 +14,18 @@ class AppIdDispatcher:
         for app_id, loader in (("3105", catalog_3105), ("3106", catalog_3106)):
             try:
                 raw = await asyncio.to_thread(loader, "/internal/catalog", app_id)
-                count = len(json.loads(raw).get("slots", {}))
-                if count != 21:
-                    raise RuntimeError("catalog_slot_count_mismatch")
-                print(f"Private catalog ready v2: {app_id} ({count} slots)", flush=True)
+                manifest = json.loads(raw)
+                slots = manifest.get("slots", {})
+                count = len(slots)
+                previews = sum(1 for item in slots.values()
+                               if isinstance(item, dict) and isinstance(item.get("imageURL"), str))
+                if count != 21 or previews != 9:
+                    raise RuntimeError("catalog_slot_or_preview_count_mismatch")
+                package = await asyncio.to_thread(loader, "/internal/download", app_id, "head")
+                if not package or len(package) < 1024:
+                    raise RuntimeError("private_package_download_empty")
+                print(f"Private catalog ready: {app_id} ({count} slots, {previews} signed previews)", flush=True)
+                print(f"Private package download ready: {app_id} HEAD ({len(package)} bytes)", flush=True)
             except Exception as exc:
                 status = getattr(getattr(exc, "response", None), "status_code", "")
                 print(f"Private catalog warm-up failed: {app_id} {type(exc).__name__} {status}", flush=True)
