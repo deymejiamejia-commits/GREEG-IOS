@@ -738,11 +738,11 @@ enum DRTBundledPatchService {
     /// continúe disponible en Assets ni fuerza restauraciones incompatibles.
     static func deactivateAll() throws -> Int {
         // Restaurar recibos locales no requiere consultar el catálogo remoto.
+        // APAGAR no restaura texturas: tienen una acción independiente.
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
-            (.sky, "Cielos Mod"),
-            (.textures, "Texturas")
+            (.sky, "Cielos Mod")
         ]
         var restored = 0
         var failures: [String] = []
@@ -1291,7 +1291,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
 struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "APAGAR combinación guardada"
     static var description = IntentDescription(
-        "Restaura AIM, hologramas, Cielos MOD y texturas aplicados por el Atajo.")
+        "Restaura AIM, hologramas y Cielos MOD. Las texturas se desactivan por separado.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
