@@ -2613,10 +2613,11 @@ private struct DRTExternalPanel: View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             if let nativePage {
-                Color.black.ignoresSafeArea()
-                lucioAtmosphere.ignoresSafeArea()
-                if nativePage != .status {
-                    NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea()
+                if nativePage != .holograms {
+                    lucioAtmosphere.ignoresSafeArea()
+                    if nativePage != .status {
+                        NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea()
+                    }
                 }
                 Group {
                     if nativePage == .status {
