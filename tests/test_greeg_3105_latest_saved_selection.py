@@ -1,6 +1,6 @@
 """Regression checks for the current partial-selection Shortcut contract.
 
-APAGAR restores every active group, including textures. The dedicated texture action remains independent.
+APAGAR restores AIM, holograms and skies; textures remain active until their dedicated action.
 """
 import pathlib
 import unittest
