@@ -42,11 +42,11 @@
     "texture_presidente_del_salvador": "texture_presidente_del_salvador.jpg",
     "texture_zelika_gordo": "texture_zelika_gordo.jpg",
     "texture_zelika_normal": "texture_zelika_normal.jpg",
-    "holo_verde": "holo_verde.jpg",
-    "holo_fuego": "holo_fuego.jpg",
-    "holo_calavera": "holo_calavera.jpg",
-    "holo_sangre": "holo_sangre.jpg",
-    "holo_halloween": "holo_halloween.jpg"
+    "holo_verde": "holo_verde_v2.jpg",
+    "holo_fuego": "holo_fuego_v2.jpg",
+    "holo_calavera": "holo_calavera_v2.jpg",
+    "holo_sangre": "holo_sangre_v2.jpg",
+    "holo_halloween": "holo_halloween_v2.jpg"
   },
   "tabs": [
     "home",
