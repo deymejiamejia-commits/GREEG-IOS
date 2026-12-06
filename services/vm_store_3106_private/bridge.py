@@ -126,53 +126,40 @@ def client_attestation_request(
 
 
 def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
-    """Validate bot-issued NEXUS keys, then mirror only the device grant privately.
-
-    The Telegram bot remains the licensing authority. Supabase receives only
-    a signed hash/expiry/device mirror for its attestation checks.
-    """
+    """Activate a bot-issued license and mirror its device grant privately."""
     normalized_key = " ".join(key.split()).upper()
     normalized_device = device_id.strip()
     if not normalized_key or not normalized_device:
         raise ValueError("Missing license or device identity.")
-
     response = httpx.post(
-        "https://nexus-hacks-keys.onrender.com/api/validate",
-        json={
-            "key": normalized_key,
-            "device_id": normalized_device,
-            "app_id": app_id,
-        },
+        "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate",
+        json={"key": normalized_key, "device_id": normalized_device, "app_id": app_id},
         headers={"Content-Type": "application/json", "Cache-Control": "no-store"},
-        timeout=25.0,
+        timeout=(5.0, 15.0),
         follow_redirects=False,
     )
+    if response.status_code in (401, 403):
+        return {"valid": False}
     response.raise_for_status()
     value = response.json()
-    if not isinstance(value, dict):
-        raise ValueError("Invalid bot license response.")
-
-    if value.get("valid") is True:
-        expires_at = value.get("expires_at")
-        if not isinstance(expires_at, str) or not expires_at.strip():
-            raise ValueError("Bot license response is missing its expiry.")
-        hash_secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "") or os.environ.get("VM_SECURITY_HASH_PEPPER", "")
-        if not hash_secret:
-            raise RuntimeError("License mirror hash secret is not configured.")
-        metadata = {
-            "license_hash": hmac.new(
-                hash_secret.encode("utf-8"), normalized_key.encode("utf-8"), hashlib.sha256
-            ).hexdigest(),
-            "device_hash": hashlib.sha256(normalized_device.encode("utf-8")).hexdigest(),
-            "expires_at": expires_at,
-        }
-        mirror = signed_request(app_id, "security", "license_sync", metadata=metadata).json()
-        if not isinstance(mirror, dict) or mirror.get("ok") is not True:
-            raise RuntimeError("Private device authorization mirror failed.")
-
-        # license_sync already upserts the active device row, including
-        # its license expiry. Do not send a second "license" operation:
-        # vmstore-private-bridge does not expose that operation, and the
-        # resulting 403 prevents 3106 from reaching attestation enrollment.
-
+    if not isinstance(value, dict) or value.get("ok") is not True:
+        return {"valid": False}
+    expires_at = value.get("expires_at")
+    if not isinstance(expires_at, str) or not expires_at.strip():
+        raise ValueError("Bot license response is missing its expiry.")
+    hash_secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
+    if not hash_secret:
+        raise RuntimeError("License mirror hash secret is not configured.")
+    metadata = {
+        "license_hash": hmac.new(
+            hash_secret.encode("utf-8"), normalized_key.encode("utf-8"), hashlib.sha256
+        ).hexdigest(),
+        "device_hash": hashlib.sha256(normalized_device.encode("utf-8")).hexdigest(),
+        "expires_at": expires_at,
+    }
+    mirror = signed_request(app_id, "security", "license_sync", metadata=metadata).json()
+    if not isinstance(mirror, dict) or mirror.get("ok") is not True:
+        raise RuntimeError("Private device authorization mirror failed.")
+    value["valid"] = True
     return value
+
