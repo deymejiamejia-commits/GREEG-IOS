@@ -949,7 +949,93 @@ struct DRTExternalRootView: View {
     }
 }
 
+private enum NexusInterfaceTab: String, CaseIterable, Decodable {
+    case home, status, holograms
+
+    var title: String {
+        switch self {
+        case .home: return "INICIO"
+        case .status: return "ESTADO"
+        case .holograms: return "HOLOGRAMAS"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .home: return "scope"
+        case .status: return "chart.bar"
+        case .holograms: return "cube"
+        }
+    }
+}
+
+private final class NexusInterfaceAppearance: ObservableObject {
+    private struct Manifest: Decodable {
+        let version: Int
+        let labels: [String: String]
+        let accent: String
+        let artwork: [String: String]
+        let tabs: [NexusInterfaceTab]?
+    }
+
+    static let shared = NexusInterfaceAppearance()
+    private static let baseURL = URL(string: "https://nexus-seguridad-3105.onrender.com/ui/v1/")!
+    private static let cacheKey = "nexus.interface.manifest.v1"
+    @Published private var manifest: Manifest?
+    private var refreshing = false
+
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: Self.cacheKey),
+           let cached = try? JSONDecoder().decode(Manifest.self, from: data), cached.version == 1 {
+            manifest = cached
+        }
+    }
+
+    @MainActor func refresh() async {
+        guard !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false }
+        let url = Self.baseURL.appendingPathComponent("manifest.json")
+        let request = URLRequest(url: url, timeoutInterval: 8)
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 32_768,
+              let updated = try? JSONDecoder().decode(Manifest.self, from: data),
+              updated.version == 1 else { return }
+        manifest = updated
+        UserDefaults.standard.set(data, forKey: Self.cacheKey)
+    }
+
+    var tabs: [NexusInterfaceTab] {
+        let defaults = NexusInterfaceTab.allCases
+        guard let order = manifest?.tabs, order.count == defaults.count,
+              Set(order) == Set(defaults) else { return defaults }
+        return order
+    }
+
+    func label(_ fallback: String) -> String {
+        guard let value = manifest?.labels[fallback.uppercased()],
+              !value.isEmpty, value.count <= 80 else { return fallback }
+        return value
+    }
+
+    func tint(_ fallback: Color) -> Color {
+        guard let hex = manifest?.accent, hex.count == 6,
+              let value = UInt32(hex, radix: 16) else { return fallback }
+        return Color(red: Double((value >> 16) & 255) / 255,
+                     green: Double((value >> 8) & 255) / 255,
+                     blue: Double(value & 255) / 255)
+    }
+
+    func artwork(_ id: String) -> URL? {
+        guard let filename = manifest?.artwork[id],
+              filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
+        else { return nil }
+        return Self.baseURL.appendingPathComponent(filename)
+    }
+}
+
 private struct DRTExternalLogin: View {
+    @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     let onAccepted: (String, String?) -> Bool
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var key = ""
@@ -966,49 +1052,68 @@ private struct DRTExternalLogin: View {
                     GeometryReader { artwork in
                         let side = artwork.size.width
 
-                        ZStack {
-                            Image("GreggChristmasKeyLogin")
-                                .resizable()
-                                .scaledToFit()
-                                .accessibilityHidden(true)
-                                .allowsHitTesting(false)
+                        AsyncImage(url: appearance.artwork("login")) { phase in
+                            let hasArtwork = phase.image != nil
 
-                            Color.clear
-                                .frame(width: side * 0.68, height: side * 0.087)
-                                .contentShape(Rectangle())
-                                .onTapGesture { keyboardFocused = true }
-                                .position(x: side * 0.495, y: side * 0.807)
-                                .accessibilityHidden(true)
+                            ZStack {
+                                if let image = phase.image {
+                                    image.resizable().scaledToFit()
+                                        .accessibilityHidden(true)
+                                        .allowsHitTesting(false)
+                                } else {
+                                    Text(appearance.label("X TERMINIO V2"))
+                                        .font(.largeTitle.weight(.black))
+                                        .foregroundStyle(.white)
+                                        .position(x: side * 0.5, y: side * 0.35)
+                                }
 
-                            TextField("", text: $key)
-                                .textFieldStyle(.plain)
-                                .font(.system(size: max(14, side * 0.035), weight: .semibold))
-                                .foregroundStyle(.white)
-                                .tint(.white)
-                                .textInputAutocapitalization(.characters)
-                                .autocorrectionDisabled()
-                                .keyboardType(.asciiCapable)
-                                .submitLabel(.go)
-                                .focused($keyboardFocused)
-                                .onSubmit { Task { await checkKey() } }
-                                .frame(width: side * 0.51, height: side * 0.054, alignment: .leading)
-                                .background((keyboardFocused || !key.isEmpty) ? Color.black : Color.clear)
-                                .position(x: side * 0.542, y: side * 0.807)
-                                .accessibilityLabel("Ingresa tu KEY")
-
-                            Button {
-                                Task { await checkKey() }
-                            } label: {
                                 Color.clear
+                                    .frame(width: side * 0.68, height: side * 0.087)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { keyboardFocused = true }
+                                    .position(x: side * 0.495, y: side * 0.807)
+                                    .accessibilityHidden(true)
+
+                                TextField(hasArtwork ? "" : "Ingresa tu KEY", text: $key)
+                                    .textFieldStyle(.plain)
+                                    .font(.system(size: max(14, side * 0.035), weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .tint(.white)
+                                    .textInputAutocapitalization(.characters)
+                                    .autocorrectionDisabled()
+                                    .keyboardType(.asciiCapable)
+                                    .submitLabel(.go)
+                                    .focused($keyboardFocused)
+                                    .onSubmit { Task { await checkKey() } }
+                                    .frame(width: side * 0.51, height: side * 0.054, alignment: .leading)
+                                    .background((keyboardFocused || !key.isEmpty) || !hasArtwork ? Color.black : Color.clear)
+                                    .position(x: side * 0.542, y: side * 0.807)
+                                    .accessibilityLabel("Ingresa tu KEY")
+
+                                Button {
+                                    Task { await checkKey() }
+                                } label: {
+                                    Group {
+                                        if hasArtwork {
+                                            Color.clear
+                                        } else {
+                                            Text("Activar")
+                                                .font(.headline)
+                                                .foregroundStyle(.white)
+                                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                                .background(.blue, in: RoundedRectangle(cornerRadius: 8))
+                                        }
+                                    }
                                     .frame(width: side * 0.31, height: max(44, side * 0.085))
                                     .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                .position(x: side * 0.5, y: side * 0.9)
+                                .accessibilityLabel("Activar")
                             }
-                            .buttonStyle(.plain)
-                            .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            .position(x: side * 0.5, y: side * 0.9)
-                            .accessibilityLabel("Activar")
+                            .frame(width: side, height: side)
                         }
-                        .frame(width: side, height: side)
                     }
                     .aspectRatio(1, contentMode: .fit)
 
@@ -1324,6 +1429,7 @@ private struct NexusSpaceBackdrop: View {
 }
 
 private struct NexusNativeHome: View {
+    @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
     let openPage: (NexusHomePage) -> Void
@@ -1334,7 +1440,7 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
-    private let blue = Color(red: 0.34, green: 0.77, blue: 1)
+    private var blue: Color { appearance.tint(Color(red: 0.34, green: 0.77, blue: 1)) }
     private let panel = Color(red: 0.035, green: 0.07, blue: 0.12)
 
     private struct Marker {
@@ -1366,12 +1472,17 @@ private struct NexusNativeHome: View {
                                                                (viewport.size.width - 24) * 1.48))))
                     profileCard
                     HStack(spacing: 8) {
-                        navigationLabel("INICIO", icon: "scope", active: true)
-                        Button { openPage(.status) } label: {
-                            navigationLabel("ESTADO", icon: "chart.bar", active: false)
+                        ForEach(appearance.tabs, id: \.self) { tab in
+                            if tab == .home {
+                                navigationLabel(tab.title, icon: tab.icon, active: true)
+                                    .accessibilityAddTraits(.isSelected)
+                            } else {
+                                Button { openPage(tab == .status ? .status : .holograms) } label: {
+                                    navigationLabel(tab.title, icon: tab.icon, active: false)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
-                        .buttonStyle(.plain)
-                        Button { openPage(.holograms) } label: { navigationLabel("HOLOGRAMAS", icon: "cube", active: false) }.buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -1381,11 +1492,12 @@ private struct NexusNativeHome: View {
             }
         }
         .background { NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea() }
+        .task { await appearance.refresh() }
     }
 
     private var header: some View {
         HStack {
-            Text("X TERMINIO V2").foregroundColor(.white)
+            Text(appearance.label("X TERMINIO V2")).foregroundColor(.white)
                 .font(.system(size: 21, weight: .black))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -1484,7 +1596,7 @@ private struct NexusNativeHome: View {
 
     private var profileCard: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text("FREE FIRE INFO").font(.system(size: 11, weight: .black)).tracking(1.2)
+            Text(appearance.label("FREE FIRE INFO")).font(.system(size: 11, weight: .black)).tracking(1.2)
                 .accessibilityAddTraits(.isHeader)
             if let profile {
                 Text(profile.nickname).font(.headline.weight(.black))
@@ -1512,7 +1624,7 @@ private struct NexusNativeHome: View {
     private func navigationLabel(_ title: String, icon: String, active: Bool) -> some View {
         VStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 18))
-            Text(title).font(.system(size: 12, weight: .semibold))
+            Text(appearance.label(title)).font(.system(size: 12, weight: .semibold))
         }
         .foregroundStyle(active ? blue : .white.opacity(0.66))
         .frame(maxWidth: .infinity, minHeight: 60)
@@ -1523,6 +1635,8 @@ private struct NexusNativeHome: View {
 }
 
 private struct DRTExternalPanel: View {
+    @ObservedObject private var appearance = NexusInterfaceAppearance.shared
+    @State private var texturePreviewURLs: [DRTBundledPatchSlot: URL] = [:]
     @State private var nativePage: NexusHomePage?
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
@@ -2205,16 +2319,7 @@ private struct DRTExternalPanel: View {
                 ScrollView { compactStatusContent }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            HStack(spacing: 8) {
-                Button { nativePage = nil } label: {
-                    hologramTab("INICIO", icon: "scope", selected: false, compact: true)
-                }
-                hologramTab("ESTADO", icon: "chart.bar", selected: true, compact: true)
-                    .accessibilityAddTraits(.isSelected)
-                Button { openNativePage(.holograms) } label: {
-                    hologramTab("HOLOGRAMAS", icon: "cube", selected: false, compact: true)
-                }
-            }
+            interfaceTabs(selected: .status, compact: true)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
@@ -2247,7 +2352,7 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELO MOD" : (page == .textures ? "TEXTURAS" : "ESTADO")))
+                Text(page == .holograms ? appearance.label("HOLOGRAMAS") : (page == .skies ? appearance.label("CIELOS MOD") : (page == .textures ? appearance.label("TEXTURAS") : appearance.label("ESTADO"))))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
@@ -2292,24 +2397,18 @@ private struct DRTExternalPanel: View {
                     nativeHologramCard("CIELO SCARFACE", slot: .skyScarface, asset: "NexusSkyScarface",
                                        imageAspect: 16.0 / 10.0, isSky: true)
                 } else if page == .textures {
-                    textureRow("Goku", asset: "TexturePreviewGoku", slot: .textureGoku, name: "GOKU")
-                    textureRow("Gordo", asset: "TexturePreviewGordo", slot: .textureGordo, name: "GORDO")
-                    textureRow("Javier Miller", asset: "TexturePreviewJavierMiller", slot: .textureJavierMiller, name: "JAVIER MILLER")
-                    textureRow("Maduro Nike", asset: "TexturePreviewMaduroNike", slot: .textureMaduroNike, name: "MADURO NIKE")
-                    textureRow("Maduro Normal", asset: "TexturePreviewMaduroNormal", slot: .textureMaduroNormal, name: "MADURO NORMAL")
-                    textureRow("Maduro Preso", asset: "TexturePreviewMaduroPreso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
-                    textureRow("Presidente del Salvador", asset: "TexturePreviewPresidenteDelSalvador", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
-                    textureRow("Zelika Gordo", asset: "TexturePreviewZelikaGordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
-                    textureRow("Zelika Normal", asset: "TexturePreviewZelikaNormal", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
+                    textureRow("Goku", slot: .textureGoku, name: "GOKU")
+                    textureRow("Gordo", slot: .textureGordo, name: "GORDO")
+                    textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Maduro Nike", slot: .textureMaduroNike, name: "MADURO NIKE")
+                    textureRow("Maduro Normal", slot: .textureMaduroNormal, name: "MADURO NORMAL")
+                    textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
+                    textureRow("Presidente del Salvador", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
+                    textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
+                    textureRow("Zelika Normal", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
                 }
 
-                HStack(spacing: 8) {
-                    Button { nativePage = nil } label: { hologramTab("INICIO", icon: "scope", selected: false) }
-                    Button { openNativePage(.status) } label: {
-                        hologramTab("ESTADO", icon: "chart.bar", selected: false)
-                    }
-                    Button { openNativePage(.holograms) } label: { hologramTab("HOLOGRAMAS", icon: "cube", selected: page == .holograms) }
-                }
+                interfaceTabs(selected: page == .holograms ? .holograms : nil)
                 .padding(.top, 2)
             }
             .padding(10)
@@ -2318,13 +2417,40 @@ private struct DRTExternalPanel: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
+        .task(id: page) {
+            await appearance.refresh()
+            guard page == .textures else { return }
+            await refreshTexturePreviews()
+        }
+    }
+
+    private func interfaceTabs(selected: NexusInterfaceTab?, compact: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            ForEach(appearance.tabs, id: \.self) { tab in
+                if selected == tab {
+                    hologramTab(tab.title, icon: tab.icon, selected: true, compact: compact)
+                        .accessibilityAddTraits(.isSelected)
+                } else {
+                    Button {
+                        switch tab {
+                        case .home: nativePage = nil
+                        case .status: openNativePage(.status)
+                        case .holograms: openNativePage(.holograms)
+                        }
+                    } label: {
+                        hologramTab(tab.title, icon: tab.icon, selected: false, compact: compact)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 
     private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
-        let tint = selected ? Color.cyan : Color.gray
+        let tint = selected ? appearance.tint(.cyan) : Color.gray
         return VStack(spacing: compact ? 4 : 8) {
             Image(systemName: icon).font(.system(size: compact ? 18 : 23))
-            Text(title).font((compact ? Font.caption2 : .subheadline).weight(.bold))
+            Text(appearance.label(title)).font((compact ? Font.caption2 : .subheadline).weight(.bold))
         }
         .foregroundStyle(tint)
         .frame(maxWidth: .infinity, minHeight: compact ? 49 : 74)
@@ -2351,10 +2477,10 @@ private struct DRTExternalPanel: View {
                 if let asset {
                     HStack(spacing: 12) {
                         Group {
-                            if let image = UIImage(named: asset) ?? NSDataAsset(name: asset).flatMap({ UIImage(data: $0.data) }) {
-                                Image(uiImage: image).resizable().scaledToFit()
-                            } else {
-                                Image(systemName: "circle.hexagongrid").font(.title).foregroundStyle(.cyan)
+                            AsyncImage(url: appearance.artwork(asset)) { image in
+                                image.resizable().scaledToFit()
+                            } placeholder: {
+                                Image(systemName: "photo").font(.title).foregroundStyle(.cyan)
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2363,12 +2489,12 @@ private struct DRTExternalPanel: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .accessibilityHidden(true)
 
-                        Text(title)
+                        Text(appearance.label(title))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(12)
                 } else {
-                    Text(title)
+                    Text(appearance.label(title))
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, minHeight: 74)
                         .padding(.horizontal, 12)
@@ -2385,7 +2511,21 @@ private struct DRTExternalPanel: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func textureRow(_ title: String, asset: String?, slot: DRTBundledPatchSlot,
+    @MainActor private func refreshTexturePreviews() async {
+        _ = try? await Task.detached(priority: .utility) {
+            try DRTBundledPatchService.refreshRemoteCatalogNow()
+        }.value
+        let slots: [DRTBundledPatchSlot] = [
+            .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
+            .textureMaduroNormal, .textureMaduroPreso2, .texturePresidenteElSalvador,
+            .textureZelikaGordo, .textureZelikaNormal
+        ]
+        texturePreviewURLs = Dictionary(uniqueKeysWithValues: slots.compactMap { slot in
+            DRTPrivatePatchMetadata.imageURL(for: slot).map { (slot, $0) }
+        })
+    }
+
+    private func textureRow(_ title: String, slot: DRTBundledPatchSlot,
                             name: String) -> some View {
         let selected = shortcutTextureSelection == slot
         let shape = RoundedRectangle(cornerRadius: 20)
@@ -2396,24 +2536,16 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 10) {
                 Color.black
                     .overlay {
-                        if let asset, let image = UIImage(named: asset) {
-                            Image(uiImage: image).resizable().scaledToFit()
-                        } else if let imageURL = DRTPrivatePatchMetadata.imageURL(for: slot) {
-                            AsyncImage(url: imageURL) { phase in
-                                if let image = phase.image {
-                                    image.resizable().scaledToFill()
-                                } else {
-                                    Color.black
-                                }
-                            }
-                        } else if let asset, let data = NSDataAsset(name: asset), let image = UIImage(data: data.data) {
-                            Image(uiImage: image).resizable().scaledToFill()
+                        AsyncImage(url: texturePreviewURLs[slot] ?? DRTPrivatePatchMetadata.imageURL(for: slot)) { image in
+                            image.resizable().scaledToFit()
+                        } placeholder: {
+                            Image(systemName: "photo").foregroundStyle(.secondary)
                         }
                     }
                     .frame(width: 50, height: 50)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .accessibilityHidden(true)
-                Text(title).font(.system(size: 17, weight: .bold))
+                Text(appearance.label(title)).font(.system(size: 17, weight: .bold))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 13)
