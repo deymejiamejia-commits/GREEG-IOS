@@ -1355,6 +1355,10 @@ private struct NexusNativeHome: View {
                     profileCard
                     HStack(spacing: 8) {
                         navigationLabel("INICIO", icon: "scope", active: true)
+                        Button { openPage(.status) } label: {
+                            navigationLabel("ESTADO", icon: "chart.bar", active: false)
+                        }
+                        .buttonStyle(.plain)
                         Button { openPage(.holograms) } label: { navigationLabel("HOLOGRAMAS", icon: "cube", active: false) }.buttonStyle(.plain)
                     }
                 }
@@ -2171,7 +2175,7 @@ private struct DRTExternalPanel: View {
     private var compactStatusPage: some View {
         VStack(spacing: 6) {
             HStack {
-                Text("X TERMINIO V2 · ESTADISTICAS").font(.headline.weight(.heavy))
+                Text("X TERMINIO V2 · ESTADO").font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
@@ -2195,6 +2199,8 @@ private struct DRTExternalPanel: View {
                 Button { nativePage = nil } label: {
                     hologramTab("INICIO", icon: "scope", selected: false, compact: true)
                 }
+                hologramTab("ESTADO", icon: "chart.bar", selected: true, compact: true)
+                    .accessibilityAddTraits(.isSelected)
                 Button { openNativePage(.holograms) } label: {
                     hologramTab("HOLOGRAMAS", icon: "cube", selected: false, compact: true)
                 }
@@ -2218,7 +2224,6 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
-                        Button("ESTADISTICAS") { openNativePage(.status) }
                         Button("CIELO MOD") { openNativePage(.skies) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
@@ -2232,7 +2237,7 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELO MOD" : (page == .textures ? "TEXTURAS" : "ESTADISTICAS")))
+                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELO MOD" : (page == .textures ? "TEXTURAS" : "ESTADO")))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
@@ -2277,19 +2282,22 @@ private struct DRTExternalPanel: View {
                     nativeHologramCard("CIELO SCARFACE", slot: .skyScarface, asset: "NexusSkyScarface",
                                        imageAspect: 16.0 / 10.0, isSky: true)
                 } else if page == .textures {
-                    textureRow("Goku", asset: nil, slot: .textureGoku, name: "GOKU")
-                    textureRow("Gordo", asset: nil, slot: .textureGordo, name: "GORDO")
-                    textureRow("Javier Miller", asset: nil, slot: .textureJavierMiller, name: "JAVIER MILLER")
-                    textureRow("Maduro Nike", asset: nil, slot: .textureMaduroNike, name: "MADURO NIKE")
-                    textureRow("Maduro Normal", asset: nil, slot: .textureMaduroNormal, name: "MADURO NORMAL")
-                    textureRow("Maduro Preso", asset: nil, slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
-                    textureRow("Presidente del Salvador", asset: nil, slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
-                    textureRow("Zelika Gordo", asset: nil, slot: .textureZelikaGordo, name: "ZELIKA GORDO")
-                    textureRow("Zelika Normal", asset: nil, slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
+                    textureRow("Goku", asset: "TexturePreviewGoku", slot: .textureGoku, name: "GOKU")
+                    textureRow("Gordo", asset: "TexturePreviewGordo", slot: .textureGordo, name: "GORDO")
+                    textureRow("Javier Miller", asset: "TexturePreviewJavierMiller", slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Maduro Nike", asset: "TexturePreviewMaduroNike", slot: .textureMaduroNike, name: "MADURO NIKE")
+                    textureRow("Maduro Normal", asset: "TexturePreviewMaduroNormal", slot: .textureMaduroNormal, name: "MADURO NORMAL")
+                    textureRow("Maduro Preso", asset: "TexturePreviewMaduroPreso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
+                    textureRow("Presidente del Salvador", asset: "TexturePreviewPresidenteDelSalvador", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
+                    textureRow("Zelika Gordo", asset: "TexturePreviewZelikaGordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
+                    textureRow("Zelika Normal", asset: "TexturePreviewZelikaNormal", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
                 }
 
                 HStack(spacing: 8) {
                     Button { nativePage = nil } label: { hologramTab("INICIO", icon: "scope", selected: false) }
+                    Button { openNativePage(.status) } label: {
+                        hologramTab("ESTADO", icon: "chart.bar", selected: false)
+                    }
                     Button { openNativePage(.holograms) } label: { hologramTab("HOLOGRAMAS", icon: "cube", selected: page == .holograms) }
                 }
                 .padding(.top, 2)
@@ -2378,7 +2386,9 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 10) {
                 Color.black
                     .overlay {
-                        if let imageURL = DRTPrivatePatchMetadata.imageURL(for: slot) {
+                        if let asset, let image = UIImage(named: asset) {
+                            Image(uiImage: image).resizable().scaledToFit()
+                        } else if let imageURL = DRTPrivatePatchMetadata.imageURL(for: slot) {
                             AsyncImage(url: imageURL) { phase in
                                 if let image = phase.image {
                                     image.resizable().scaledToFill()
