@@ -1327,19 +1327,20 @@ private struct NexusNativeHome: View {
 
     private struct Marker {
         let title: String
+        let label: String
         let slot: DRTBundledPatchSlot
         let button: CGPoint
         let anchor: CGPoint
     }
 
     private let markers = [
-        Marker(title: "HEAD", slot: .head, button: CGPoint(x: 0.18, y: 0.21),
+        Marker(title: "HEAD", label: "CABEZA", slot: .head, button: CGPoint(x: 0.18, y: 0.21),
                anchor: CGPoint(x: 0.49, y: 0.18)),
-        Marker(title: "NECK", slot: .neck, button: CGPoint(x: 0.82, y: 0.36),
+        Marker(title: "NECK", label: "CUELLO", slot: .neck, button: CGPoint(x: 0.82, y: 0.36),
                anchor: CGPoint(x: 0.52, y: 0.26)),
-        Marker(title: "CHEST", slot: .chest, button: CGPoint(x: 0.18, y: 0.52),
+        Marker(title: "CHEST", label: "PECHO", slot: .chest, button: CGPoint(x: 0.18, y: 0.52),
                anchor: CGPoint(x: 0.49, y: 0.38)),
-        Marker(title: "DRAG", slot: .drag, button: CGPoint(x: 0.82, y: 0.09),
+        Marker(title: "DRAG", label: "DRAG", slot: .drag, button: CGPoint(x: 0.82, y: 0.09),
                anchor: CGPoint(x: 0.51, y: 0.14))
     ]
 
@@ -1439,7 +1440,7 @@ private struct NexusNativeHome: View {
                         HStack(spacing: 6) {
                             Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
                                 .foregroundStyle(color)
-                            Text(marker.title)
+                            Text(verbatim: marker.label)
                             Image(systemName: "chevron.right")
                                 .foregroundStyle(color)
                         }
