@@ -1369,7 +1369,7 @@ private struct NexusNativeHome: View {
 
     private var header: some View {
         HStack {
-            (Text("NEXUS ") + Text("HACK").foregroundColor(blue))
+            Text("X TERMINIO V2").foregroundColor(.white)
                 .font(.system(size: 21, weight: .black))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -2171,7 +2171,7 @@ private struct DRTExternalPanel: View {
     private var compactStatusPage: some View {
         VStack(spacing: 6) {
             HStack {
-                Text("NEXUS · ESTADO").font(.headline.weight(.heavy))
+                Text("X TERMINIO V2 · ESTADISTICAS").font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
@@ -2218,6 +2218,7 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
+                        Button("ESTADISTICAS") { openNativePage(.status) }
                         Button("CIELO MOD") { openNativePage(.skies) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
@@ -2231,7 +2232,7 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELO MOD" : (page == .textures ? "TEXTURAS" : "ESTADO")))
+                Text(page == .holograms ? "HOLOGRAMAS" : (page == .skies ? "CIELO MOD" : (page == .textures ? "TEXTURAS" : "ESTADISTICAS")))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
