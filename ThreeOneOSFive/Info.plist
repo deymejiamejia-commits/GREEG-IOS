@@ -9,7 +9,7 @@
 	<key>GREEG_3105_PATCH_API_URL</key>
 	<string>https://nexus-seguridad-3105.onrender.com</string>
     <key>CFBundleDisplayName</key>
-	<string>NEXUS V2</string>
+	<string>X TERMINIO V2</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
