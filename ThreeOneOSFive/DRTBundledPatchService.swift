@@ -343,6 +343,11 @@ private enum GREEGProtectedPatchDelivery {
             do {
                 return try postOnce(to: endpoint, maximumBytes: maximumBytes)
             } catch {
+                if let attestation = error as? DRTClientAttestation.AttestationError,
+                   case .serverRejected(let status) = attestation,
+                   status == 401 || status == 403 {
+                    throw DeliveryError.forbidden
+                }
                 guard attempt < 2, isTransientDeliveryError(error) else { throw error }
                 Thread.sleep(forTimeInterval: attempt == 0 ? 0.6 : 1.4)
             }
