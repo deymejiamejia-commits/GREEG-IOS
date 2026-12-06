@@ -101,8 +101,8 @@ enum DRTPrivatePatchMetadata {
                 "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
                 "sky_mia", "sky_scarface", "sky_nexus",
                 "texture_goku", "texture_gordo", "texture_javier_miller",
-                "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
-                "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+                "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+                "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
             ]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
