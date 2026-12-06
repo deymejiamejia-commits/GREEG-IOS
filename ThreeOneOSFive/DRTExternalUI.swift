@@ -2270,7 +2270,8 @@ private struct DRTExternalPanel: View {
                     nativeHologramCard("HOLO SANGRE", slot: .pablo)
                     nativeHologramCard("HOLO VERDE", slot: .mencho)
                 } else if page == .skies {
-                    nativeHologramCard("CIELO MOD CARTAS", slot: .skyNexus, isSky: true)
+                    nativeHologramCard("CIELO MOD CARTAS", slot: .skyNexus, asset: "CieloModPoker",
+                                       imageAspect: 16.0 / 9.0, isSky: true)
                     nativeHologramCard("CIELO MIA KHALIFA", slot: .skyMia, isSky: true)
                     nativeHologramCard("CIELO SCARFACE", slot: .skyScarface, isSky: true)
                 } else if page == .textures {
