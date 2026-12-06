@@ -27,23 +27,55 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
+
+def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_key: str | None = None) -> bytes:
+    base = os.environ.get("PRIVATE_ASSET_API_URL", "").strip().rstrip("/")
+    token = os.environ.get("PRIVATE_ASSET_API_TOKEN", "").strip()
+    if not base.startswith("https://") or len(token) < 48:
+        raise RuntimeError("Private asset API is not configured.")
+    payload = {"app_id": app_id}
+    if asset_key is not None:
+        payload["asset_key"] = asset_key
+    response = httpx.post(
+        base + path,
+        json=payload,
+        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json",
+                 "Cache-Control": "no-store"},
+        timeout=(5.0, 50.0),
+        follow_redirects=False,
+    )
+    response.raise_for_status()
+    raw = response.content
+    if not raw or len(raw) > (256 * 1024 if path.endswith("/catalog") else MAX_PACKAGE_BYTES):
+        raise ValueError("Private asset response size is invalid.")
+    if path.endswith("/download"):
+        expected = response.headers.get("X-VM-SHA256", "")
+        actual = hashlib.sha256(raw).hexdigest()
+        if len(expected) != 64 or not hmac.compare_digest(actual, expected):
+            raise ValueError("Private asset failed SHA-256 validation.")
+    return raw
+
+
+
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
-    "bubbles", "nexus_logo", "holo_personaje",
+    "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre", "holo_verde",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_maduro_normal", "texture_zelika_gordo", "texture_zelika_normal", "texture_presidente_el_salvador"
+    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
+    "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Must match the current 18-slot catalog emitted by nexus-private-storage-bridge.
 # Legacy texture slots are intentionally excluded from the 3105 production catalog.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
-    "bubbles", "nexus_logo", "holo_personaje",
+    "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre", "holo_verde",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_maduro_normal", "texture_zelika_gordo", "texture_zelika_normal", "texture_presidente_el_salvador"
+    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
+    "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
@@ -356,7 +388,7 @@ async def get_protected_catalog(
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
-        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
+        raw = await asyncio.to_thread(private_asset_api_request, "/internal/catalog", "3105")
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Private metadata unavailable.")
     raw = _validate_private_metadata(raw)
@@ -583,7 +615,7 @@ async def get_package(
     # to the iOS application. The bridge is the canonical storage source.
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") == "bridge":
         try:
-            data = await asyncio.to_thread(download_private, "3105", slot)
+            data = await asyncio.to_thread(private_asset_api_request, "/internal/download", "3105", slot)
         except (httpx.HTTPError, ValueError, RuntimeError):
             raise HTTPException(503, "Private package storage unavailable.")
         return Response(data, media_type="application/octet-stream", headers={
