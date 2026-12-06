@@ -3078,8 +3078,8 @@ private struct DRTExternalPanel: View {
         case "HOLO FUEGO", "HOLOGRAMA NEXUS LOGO", "HOLOGRAMA LOGO NEXUS", "NEXUS_LOGO": slot = .nexusLogo
         case "HOLO HALLOWEN", "HOLOGRAMA PERSONAJE", "HOLO_PERSONAJE": slot = .holoPersonaje
         case "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES": slot = .bubbles
-        case "HOLO SANGRE": slot = .pablo
-        case "HOLO VERDE": slot = .mencho
+        case "HOLO SANGRE", "PABLO": slot = .pablo
+        case "HOLO VERDE", "MENCHO": slot = .mencho
         default: slot = nil
         }
         guard let slot else { return }
