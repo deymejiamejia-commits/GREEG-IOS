@@ -17,7 +17,7 @@ class AppIdDispatcher:
                 count = len(json.loads(raw).get("slots", {}))
                 if count != 21:
                     raise RuntimeError("catalog_slot_count_mismatch")
-                print(f"Private catalog ready: {app_id} ({count} slots)", flush=True)
+                print(f"Private catalog ready v2: {app_id} ({count} slots)", flush=True)
             except Exception as exc:
                 status = getattr(getattr(exc, "response", None), "status_code", "")
                 print(f"Private catalog warm-up failed: {app_id} {type(exc).__name__} {status}", flush=True)
