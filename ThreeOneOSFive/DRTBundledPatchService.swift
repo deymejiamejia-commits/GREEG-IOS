@@ -1206,7 +1206,7 @@ struct DRTSavedPatchProfile: Codable {
            reloaded.skyID == item.skyID,
            reloaded.textureID == item.textureID,
            reloaded.savedAt == item.savedAt {
-            // Copia de recuperación secundaria; no condiciona el éxito.
+            // tratarlo como caché secundaria y no como condición de éxito.
             if let url = profileURL() {
                 try? FileManager.default.createDirectory(
                     at: url.deletingLastPathComponent(),
