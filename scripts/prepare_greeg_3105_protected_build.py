@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Remove private patch assets and hard-coded paths in an EPHEMERAL iOS CI checkout.
+"""Prepare a disposable CI checkout for remote-only private patch delivery.
 
-The GitHub source remains untouched. This step MUST fail if any sensitive
-dataset cannot be identified or the source layout differs unexpectedly.
+Only private patch datasets are stripped. Package bytes and game target paths
+must be delivered by the authenticated remote catalog, never embedded in IPA.
 """
 from __future__ import annotations
 
 import argparse
 import plistlib
-import re
 import shutil
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -17,7 +16,6 @@ PATCH_PREFIXES = (
     "DRTVault", "DRTUpdated", "DRTAntenna",
     "DRTGreggPersonalizado", "DRTLocal", "CieloMod",
 )
-TARGET_PATH_NAMES = ("avatarPath", "hologramPath", "skyPath")
 
 
 def is_private_dataset(name: str) -> bool:
@@ -28,7 +26,7 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     if not disposable_build:
         raise ValueError("Refusing to modify any checkout without --ci-ephemeral.")
     parts = urlsplit(endpoint)
-    if (parts.scheme != "https" or not parts.hostname or parts.username
+    if (parts.scheme.lower() != "https" or not parts.hostname or parts.username
             or parts.password or parts.query or parts.fragment):
         raise ValueError("GREEG_3105_PATCH_API_URL must be an HTTPS base URL.")
     assets = root / "ThreeOneOSFive" / "Assets.xcassets"
@@ -42,24 +40,14 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     if any(p.is_symlink() or p.parent != assets for p in datasets):
         raise ValueError("Unsafe dataset path.")
     source = service_path.read_text(encoding="utf-8")
-    source, count = re.subn(
-        r'private static let vaultKey = Data\(base64Encoded: "[A-Za-z0-9+/=]+"\)!',
-        'private static let vaultKey = Data(repeating: 0, count: 32)',
-        source,
-    )
-    if count == 0 and "Data(repeating: 0, count: 32)" not in source:
-        raise ValueError("Missing safely disabled legacy vault declaration.")
-    if count > 1:
-        raise ValueError("Unexpected repeated vault declaration.")
-    for path_name in TARGET_PATH_NAMES:
-        regex = r'(private static let ' + path_name + r'\s*=\s*)' + r'"Documents/contentcache/[^"]+"'
-        source, count = re.subn(regex, lambda m: m.group(1) + '""', source)
-        if count == 0 and not re.search(
-            r'private static let ' + path_name + r'\s*=\s*""', source
-        ):
-            raise ValueError(f"Missing disabled target declaration: {path_name}.")
-        if count > 1:
-            raise ValueError(f"Repeated legacy target declaration: {path_name}.")
+    if "encryptedVaultData" in source or "NSDataAsset" in source:
+        raise ValueError("Client still contains a local package loader.")
+    if "Documents/contentcache/" in source:
+        raise ValueError("Client service still contains a readable game target path.")
+    if "GREEGProtectedPatchDelivery.download(slot)" not in source:
+        raise ValueError("Remote package download path is missing.")
+    if "ensureRemoteCatalog()" not in source:
+        raise ValueError("Remote catalog preflight is missing.")
     with info_path.open("rb") as f:
         info = plistlib.load(f)
     info["GREEG_3105_PATCH_API_URL"] = endpoint.rstrip("/")
@@ -67,17 +55,13 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     # Apply only after all validation succeeds.
     for folder in datasets:
         shutil.rmtree(folder)
-    service_path.write_text(source, encoding="utf-8")
     with info_path.open("wb") as f:
         plistlib.dump(info, f, sort_keys=False)
     remains = [p.name for p in assets.iterdir() if p.is_dir() and is_private_dataset(p.name)]
     if remains:
         raise RuntimeError(f"Sensitive datasets remain: {remains}")
-    if any(secret in service_path.read_text() for secret in (
-        "assetindexer.U6Zffc4", "shaders.P0K3UG2",
-    )):
-        raise RuntimeError("Client service still contains a concrete game path.")
-    print(f"GREEG 3105 protected IPA: removed {len(datasets)} patch datasets and legacy key/paths.")
+    print(f"GREEG 3105 remote-only IPA: excluded {len(datasets)} local patch datasets.")
+    print("Package bytes and game target paths are resolved only from the private server.")
     return len(datasets)
 
 
