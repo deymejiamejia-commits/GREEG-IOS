@@ -2780,7 +2780,7 @@ private struct DRTExternalPanel: View {
                     .transition(.opacity)
             }
         }
-        .alert("Atajos de NEXUS EXTERNAL", isPresented: Binding(
+        .alert("Atajos de X TERMINIO EXTERNAL", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -2922,8 +2922,8 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
                     .shadow(color: lucioViolet, radius: 12)
-                Text("VM")
-                    .font(.system(size: 28, weight: .black, design: .serif))
+                Text("X TERMINIO")
+                    .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
                     .font(.system(size: 30, weight: .black, design: .serif))
