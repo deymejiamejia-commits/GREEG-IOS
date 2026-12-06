@@ -1,16 +1,34 @@
 """Shared Render gateway. Dispatches requests by explicit app_id in JSON."""
 from __future__ import annotations
+import asyncio
 import json
-from services.greeg_3105_private.main import app as app_3105
-from services.vm_store_3106_private.main import vmstore_app as app_3106
+from services.greeg_3105_private.main import app as app_3105, private_asset_api_request as catalog_3105
+from services.vm_store_3106_private.main import vmstore_app as app_3106, private_asset_api_request as catalog_3106
 
 class AppIdDispatcher:
     def __init__(self, app_3105, app_3106):
         self.app_3105, self.app_3106 = app_3105, app_3106
+        self.catalog_warmup_started = False
+
+    async def warm_catalogs(self):
+        for app_id, loader in (("3105", catalog_3105), ("3106", catalog_3106)):
+            try:
+                raw = await asyncio.to_thread(loader, "/internal/catalog", app_id)
+                count = len(json.loads(raw).get("slots", {}))
+                if count != 21:
+                    raise RuntimeError("catalog_slot_count_mismatch")
+                print(f"Private catalog ready: {app_id} ({count} slots)", flush=True)
+            except Exception as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", "")
+                print(f"Private catalog warm-up failed: {app_id} {type(exc).__name__} {status}", flush=True)
+
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app_3105(scope, receive, send); return
         path, method = scope.get("path", "/"), scope.get("method", "GET").upper()
+        if path in ("/", "/health") and not self.catalog_warmup_started:
+            self.catalog_warmup_started = True
+            asyncio.create_task(self.warm_catalogs())
         if path in ("/", "/health", "/nexus-ui", "/internal/nexus-license-sync"):
             await self.app_3105(scope, receive, send); return
         if method != "POST" or not (path == "/api/validate" or path.startswith("/api/v1/")):
