@@ -274,7 +274,7 @@ workflows:
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
           # Crear la IPA con Apple's ditto para preservar la estructura del bundle,
           # permisos y enlaces simbólicos de iOS. --keepParent conserva Payload/ en la raíz.
-          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
+          /usr/bin/ditto -c -k --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
 
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
