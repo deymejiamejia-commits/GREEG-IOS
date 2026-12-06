@@ -4533,11 +4533,11 @@ private struct DRTTextureOptionsSheet: View {
     let isBusy: Bool
     let onSelect: (DRTBundledPatchSlot, String) -> Void
     private let options: [DRTTextureOption] = [
-        DRTTextureOption(slot: .goku, title: "Goku.3105"),
-        DRTTextureOption(slot: .gordo, title: "Gordo.3105"),
-        DRTTextureOption(slot: .zelikaGordo, title: "Zelika Gordo.3105"),
-        DRTTextureOption(slot: .javierMiller, title: "Javier Miller.3105"),
-        DRTTextureOption(slot: .maduroPreso2, title: "Maduro Preso-2.3105")
+        DRTTextureOption(slot: .textureGoku, title: "Goku.3105"),
+        DRTTextureOption(slot: .textureGordo, title: "Gordo.3105"),
+        DRTTextureOption(slot: .textureZelikaGordo, title: "Zelika Gordo.3105"),
+        DRTTextureOption(slot: .textureJavierMiller, title: "Javier Miller.3105"),
+        DRTTextureOption(slot: .textureMaduroPreso2, title: "Maduro Preso-2.3105")
     ]
 
     private func textureOptionRow(_ option: DRTTextureOption, active: Bool) -> some View {
