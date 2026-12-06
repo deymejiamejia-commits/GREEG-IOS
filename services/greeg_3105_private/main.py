@@ -41,7 +41,7 @@ def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_
     response = httpx.post(
         base,
         json=payload,
-        headers={"Authorization": "Bearer " + token, "apikey": api_key,
+        headers={"X-Asset-Gateway-Token": token, "apikey": api_key,
                  "Content-Type": "application/json", "Cache-Control": "no-store"},
         timeout=(5.0, 50.0),
         follow_redirects=False,
