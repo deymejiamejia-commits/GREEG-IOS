@@ -5,6 +5,8 @@ import json
 import os
 import tempfile
 import unittest
+
+import httpx
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -140,6 +142,37 @@ class Private3105APITests(unittest.TestCase):
         self.assertEqual(response.content, self.raw)
         remote.assert_called_once_with("3105", "head")
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "local"
+
+    def test_stale_attestation_key_returns_reenrollment_status(self) -> None:
+        from unittest.mock import AsyncMock, patch
+        from services.greeg_3105_private import main as private_main
+
+        upstream = httpx.Response(
+            403,
+            json={"error": "client_key_not_registered"},
+            request=httpx.Request("POST", "https://private-bridge.invalid"),
+        )
+        with patch.object(
+            private_main, "authorize",
+            new=AsyncMock(return_value={"license_hash": "a" * 64}),
+        ), patch.object(
+            private_main, "client_attestation_request",
+            side_effect=httpx.HTTPStatusError(
+                "client key is not registered",
+                request=upstream.request,
+                response=upstream,
+            ),
+        ):
+            response = self.client.post("/api/v1/attestation/challenge", json={
+                "key": "TEST-KEY",
+                "device_id": "test-3105",
+                "app_id": "3105",
+                "purpose": "request",
+                "request_scope": "/api/v1/catalog",
+                "key_id": "stale-client-key-id",
+            })
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("re-enrolled", response.text)
 
     def test_invalid_app_id(self) -> None:
         response = self.client.post("/api/v1/patches/head", json={
