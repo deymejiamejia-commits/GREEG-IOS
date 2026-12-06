@@ -21,11 +21,17 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         (self.app / "endpoint.txt").write_bytes(b"https://api.example.com")
         self.assertEqual(scan(self.app), [])
 
-    def test_allows_generic_signed_target_directory_prefix(self):
+    def test_rejects_embedded_target_directory_prefix(self):
         (self.app / "appbin").write_bytes(
             b"relativePath.hasPrefix(\"Documents/contentcache/Optional/ios/\")"
         )
-        self.assertEqual(scan(self.app), [])
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_utf16_target_directory_prefix(self):
+        (self.app / "appbin").write_bytes(
+            "Documents/contentcache/".encode("utf-16le")
+        )
+        self.assertTrue(scan(self.app))
 
     def test_rejects_concrete_randomized_filename_in_target_path(self):
         (self.app / "appbin").write_bytes(
