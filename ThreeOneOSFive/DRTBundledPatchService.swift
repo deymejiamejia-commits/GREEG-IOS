@@ -567,9 +567,6 @@ enum DRTBundledPatchService {
         try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
     }
 
-    private static let avatarPath = ""
-    private static let hologramPath = ""
-    private static let skyPath = ""
     // Capa de protección para que un ZIP de la IPA no contenga archivos .3105
     // visibles. La clave está en el ejecutable: no sustituye un servidor de
     // licencias ni evita la extracción por ingeniería inversa.
@@ -656,12 +653,8 @@ enum DRTBundledPatchService {
         // Para restaurar, usar solo el recibo original; no volver a descargar
         // un parche ni comprobar su path antes de inspeccionar el respaldo.
         let remotePackage: DecodedPatchPackage?
-        if GREEGProtectedPatchDelivery.isEnabled && (!alreadyActive || forceReapply) {
-            if let preloadedPackage {
-                remotePackage = preloadedPackage
-            } else {
-                remotePackage = try bundledPackage(slot).1
-            }
+        if !alreadyActive || forceReapply {
+            remotePackage = try bundledPackage(slot).1
         } else {
             remotePackage = nil
         }
@@ -669,15 +662,12 @@ enum DRTBundledPatchService {
             // La instalación/importación de paquetes solo es necesaria para
             // activar. Restaurar un recibo no debe depender de Assets ni del catálogo.
             try ensureInstalled(in: slot.group)
-            if let remotePackage, let rule = remotePackage.project.rules.first {
-                try requireExistingGameTarget(for: slot.group,
-                                              relativePathOverride: rule.relativePath,
-                                              bundleIDOverride: rule.bundleID)
-            } else if !GREEGProtectedPatchDelivery.isEnabled {
-                try requireExistingGameTarget(for: slot.group)
-            } else {
+            guard let remotePackage, let rule = remotePackage.project.rules.first else {
                 throw DRTBundledPatchError.unexpectedContents
             }
+            try requireExistingGameTarget(for: slot.group,
+                                          relativePathOverride: rule.relativePath,
+                                          bundleIDOverride: rule.bundleID)
         }
         if let previouslyActive = activeSlot(in: slot.group) {
             guard let receipt = latestReceipt(for: previouslyActive)
@@ -693,11 +683,8 @@ enum DRTBundledPatchService {
             if previouslyActive == slot && !forceReapply { return false }
         }
 
-        let package: DecodedPatchPackage
-        if let remotePackage {
-            package = remotePackage
-        } else {
-            package = try bundledPackage(slot).1
+        guard let package = remotePackage else {
+            throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
         _ = try DevicePatchService.apply(project: package.project)
         return true
@@ -754,20 +741,17 @@ enum DRTBundledPatchService {
     /// paquete privado que el botón individual. No depende de rutas locales
     /// eliminadas durante la compilación protegida.
     fileprivate static func preflightTarget(for slot: DRTBundledPatchSlot) throws -> DecodedPatchPackage? {
-        if GREEGProtectedPatchDelivery.isEnabled {
-            // Una sola descarga durante el preflight: el motor reutiliza
-            // exactamente los bytes y el path ya verificados.
-            let (_, package) = try bundledPackage(slot)
-            guard let rule = package.project.rules.first else {
-                throw DRTBundledPatchError.unexpectedContents
-            }
-            try requireExistingGameTarget(for: slot.group,
-                                          relativePathOverride: rule.relativePath,
-                                          bundleIDOverride: rule.bundleID)
-            return package
+        guard GREEGProtectedPatchDelivery.isEnabled else {
+            throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        try requireExistingGameTarget(for: slot.group)
-        return nil
+        let (_, package) = try bundledPackage(slot)
+        guard let rule = package.project.rules.first else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        try requireExistingGameTarget(for: slot.group,
+                                      relativePathOverride: rule.relativePath,
+                                      bundleIDOverride: rule.bundleID)
+        return package
     }
 
     fileprivate static func requireExistingGameTarget(
@@ -783,16 +767,10 @@ enum DRTBundledPatchService {
         else {
             throw PatchPackageError.targetAppUnavailable(bundleID)
         }
-        let relativePath: String
-        if let relativePathOverride {
-            relativePath = relativePathOverride
-        } else {
-            switch group {
-            case .avatar: relativePath = avatarPath
-            case .hologram: relativePath = hologramPath
-            case .sky: relativePath = skyPath
-            case .textures: throw DRTBundledPatchError.optionUnavailable
-            }
+        guard let relativePath = relativePathOverride,
+              !relativePath.isEmpty,
+              (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath else {
+            throw DRTBundledPatchError.unexpectedContents
         }
         // La verificación de rutas utiliza el mismo permiso temporal que
         // DevicePatchService.apply y restore. No asume acceso al otro sandbox.
@@ -827,9 +805,10 @@ enum DRTBundledPatchService {
         // La ruta exacta y el nombre del archivo vienen dentro del paquete
         // privado firmado; no se incrustan rutas concretas del juego en la IPA.
         let relativePath = rule.relativePath
-        guard relativePath.hasPrefix("Documents/contentcache/Optional/ios/"),
-              (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath
-        else {
+        guard (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath,
+              !relativePath.contains(".."),
+              !relativePath.contains("\\"),
+              !relativePath.hasPrefix("/") else {
             throw DRTBundledPatchError.targetMissing
         }
 
