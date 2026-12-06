@@ -101,11 +101,11 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("static func recoverInterruptedTransactions", service)
         self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
 
-    def test_shortcut_apagar_restores_only_aim_hologram_and_sky(self):
+    def test_shortcut_apagar_restores_aim_hologram_sky_and_textures(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
-        self.assertNotIn('(.textures, "Texturas")', service)
+        self.assertIn('(.textures, "Texturas")', service)
         self.assertIn("activeSlot(in: .textures)", coordinator)
         self.assertIn("UserDefaults.standard.set([activeTexture.rawValue]", coordinator)
         self.assertNotIn("ensureRemoteCatalog()", service)
@@ -124,17 +124,18 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("inspectRestore(receipt: receipt)", service)
         self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
 
-    def test_deactivate_all_excludes_texture_group(self):
+    def test_deactivate_all_includes_texture_group(self):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
-        self.assertNotIn('(.textures, "Texturas")', service)
+        self.assertIn('(.textures, "Texturas")', service)
 
     def test_sky_target_comes_from_signed_package_and_is_confined(self):
         resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
-            "private static func encryptedVaultData", 1
+            "private static func bundledPackage", 1
         )[0]
         self.assertIn("let relativePath = rule.relativePath", resolver)
-        self.assertIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertNotIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertIn("!relativePath.contains(\"..\")", resolver)
         self.assertIn("PatchPathValidator.canonicalRelativePath(relativePath)", resolver)
         self.assertIn("PatchPathValidator.resolveContainedTargetURL(", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
@@ -145,10 +146,11 @@ class ShortcutActionTests(unittest.TestCase):
 
     def test_protected_sky_path_is_signed_and_validated_before_use(self):
         resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
-            "private static func encryptedVaultData", 1
+            "private static func bundledPackage", 1
         )[0]
         self.assertIn("let relativePath = rule.relativePath", resolver)
-        self.assertIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertNotIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertIn("!relativePath.contains(\"..\")", resolver)
         self.assertIn("PatchPathValidator.canonicalRelativePath(relativePath)", resolver)
         self.assertIn("PatchPathValidator.resolveContainedTargetURL(", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
