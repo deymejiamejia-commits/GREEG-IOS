@@ -265,7 +265,8 @@ private enum GREEGProtectedPatchDelivery {
     }
 
     static func refreshCatalog(force: Bool = false) throws {
-        guard isEnabled, force || !DRTPrivatePatchMetadata.recentlyUpdated() else { return }
+        guard isEnabled else { throw DeliveryError.invalidConfiguration }
+        if !force && DRTPrivatePatchMetadata.recentlyUpdated() { return }
         // Two levels are checked: the key server authorises the request, and
         // private Storage holds the metadata and original package content.
         let url = try url(for: .head)
@@ -277,7 +278,9 @@ private enum GREEGProtectedPatchDelivery {
     }
 
     static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
+        guard isEnabled else { throw DeliveryError.invalidConfiguration }
         try refreshCatalog()
+        guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
         return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
 
@@ -454,8 +457,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     }
 
     var hasUpdatedPackage: Bool {
-        guard let updatedAssetName else { return false }
-        return GREEGProtectedPatchDelivery.isEnabled || NSDataAsset(name: updatedAssetName) != nil
+        GREEGProtectedPatchDelivery.isEnabled && DRTPrivatePatchMetadata.isEnabled(self)
     }
 
     // ID de recibo antiguo autorizado, entregado por el servidor privado.
@@ -476,38 +478,10 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
 
-    // La versión anterior de 3105 empaquetaba los tres Cielos como archivos
-    // .3105 en Resources. Conservar ese formato como respaldo compatible.
-    private var legacySkyResourceName: String? {
-        switch self {
-        case .mia: return "Cielo Mod Mia Khalifa"
-        case .scarface: return "Cielo Mod Scarface"
-        case .cartas: return "CIELO MOD CARTAS"
-        default: return nil
-        }
-    }
-
-    var legacySkyResourceURL: URL? {
-        guard let name = legacySkyResourceName else { return nil }
-        return Bundle.main.url(forResource: name, withExtension: "3105")
-    }
-
     // Verificar también los paquetes divididos en siete recursos. Una opción
     // sin datos reales nunca se anuncia como disponible.
     var hasBundledAsset: Bool {
-        // El servidor es la autoridad de disponibilidad en modo protegido.
-        if GREEGProtectedPatchDelivery.isEnabled { return true }
-        switch self {
-        case .neblusa, .cuadros, .tocino:
-            return (1...7).allSatisfy { index in
-                NSDataAsset(name: "DRTVault\(rawValue.capitalized)Part\(index)") != nil
-            }
-        case .mia, .scarface, .cartas:
-            return NSDataAsset(name: assetName) != nil
-                || legacySkyResourceURL != nil
-        default:
-            return NSDataAsset(name: assetName) != nil
-        }
+        GREEGProtectedPatchDelivery.isEnabled && DRTPrivatePatchMetadata.isEnabled(self)
     }
 
     var group: DRTBundledPatchGroup {
@@ -544,7 +518,7 @@ enum DRTBundledPatchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingFile:
-            return "La IPA no contiene el paquete de esta opción. No se aplicó ningún cambio."
+            return "No se pudo obtener el paquete desde el catálogo privado. No se aplicó ningún cambio."
         case .unexpectedContents:
             return "El paquete no coincide con su firma o contenido esperado. No se aplicó ningún cambio."
         case .changedTarget:
@@ -559,11 +533,10 @@ enum DRTBundledPatchError: LocalizedError {
 
 enum DRTBundledPatchService {
     static func ensureRemoteCatalog() throws {
-        if GREEGProtectedPatchDelivery.isEnabled {
-            // Toda activación/descarga exige autorización en línea, aunque haya
-            // bytes previamente verificados para acelerar el Atajo.
-            try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+        guard GREEGProtectedPatchDelivery.isEnabled else {
+            throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
     }
 
     /// Descarga y verifica la combinación mientras la app está abierta.
@@ -600,25 +573,12 @@ enum DRTBundledPatchService {
     // Capa de protección para que un ZIP de la IPA no contenga archivos .3105
     // visibles. La clave está en el ejecutable: no sustituye un servidor de
     // licencias ni evita la extracción por ingeniería inversa.
-    private static let vaultKey = Data(repeating: 0, count: 32)
 
     /// Instala copias en la biblioteca de Parches que trae 3105, sin aplicar
     /// ningún reemplazo a Free Fire al iniciar la app.
     static func ensureInstalled(in group: DRTBundledPatchGroup? = nil) throws {
-        // Evitar copiar los bytes de una descarga privada a la biblioteca exportable.
-        if GREEGProtectedPatchDelivery.isEnabled { return }
-        let installedIDs = Set(PatchProjectLibrary.load().map(\.id))
-        for slot in DRTBundledPatchSlot.allCases where
-            (group == nil || slot.group == group) && !installedIDs.contains(slot.packageID) {
-            // No intentar abrir paquetes que no están integrados en Assets.
-            // La selección guiada informará cuáles faltan.
-            guard slot.hasBundledAsset else { continue }
-            let (data, decoded) = try bundledPackage(slot)
-            _ = try PatchProjectLibrary.save(
-                data: data,
-                projectName: decoded.project.name
-            )
-        }
+        // No se importan paquetes desde recursos locales de la aplicación.
+        try ensureRemoteCatalog()
     }
 
     static func activeSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
@@ -753,7 +713,8 @@ enum DRTBundledPatchService {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Holograma"),
             (.avatar, "Aim"),
-            (.sky, "Cielos Mod")
+            (.sky, "Cielos Mod"),
+            (.textures, "Texturas")
         ]
         var restored = 0
         var failures: [String] = []
@@ -907,119 +868,52 @@ enum DRTBundledPatchService {
         return DecodedPatchPackage(project: project, contentKey: package.contentKey)
     }
 
-    private static func encryptedVaultData(for slot: DRTBundledPatchSlot) throws -> Data {
-        switch slot {
-        case .neblusa, .cuadros, .tocino:
-            var result = Data()
-            for index in 1...7 {
-                let name = "DRTVault\(slot.rawValue.capitalized)Part\(index)"
-                guard let part = NSDataAsset(name: name)?.data else {
-                    throw DRTBundledPatchError.missingFile
-                }
-                result.append(part)
-            }
-            return result
-        default:
-            if let data = NSDataAsset(name: slot.assetName)?.data {
-                return data
-            }
-            // Los originales de Cielos Mod se guardaban directamente como
-            // .3105. Su SHA-256 y packageID se validan antes de usarlos.
-            if let url = slot.legacySkyResourceURL {
-                return try Data(contentsOf: url, options: .mappedIfSafe)
-            }
-            throw DRTBundledPatchError.missingFile
-        }
-    }
-
     private static func bundledPackage(
         _ slot: DRTBundledPatchSlot,
         resolveSkyTarget: Bool = true
     ) throws -> (Data, DecodedPatchPackage) {
+        guard GREEGProtectedPatchDelivery.isEnabled else {
+            throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
+        }
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+        guard DRTPrivatePatchMetadata.isEnabled(slot) else {
+            throw DRTBundledPatchError.optionUnavailable
+        }
         let data: Data
-        if GREEGProtectedPatchDelivery.isEnabled {
-            // La combinación guardada se descarga al guardar desde la app.
-            // El Atajo reutiliza bytes privados ya verificados y evita cuatro
-            // rondas de red/atestación dentro del límite de ejecución en segundo plano.
-            if let cached = GREEGProtectedPatchDelivery.cachedPackage(
-                for: slot, expectedSHA256: slot.bundledSHA256
-            ) {
-                data = cached
-            } else {
-                // El servidor entrega el .3105 original; no se incluye en la IPA.
-                data = try GREEGProtectedPatchDelivery.download(slot)
-                try GREEGProtectedPatchDelivery.cachePackage(
-                    data, for: slot, expectedSHA256: slot.bundledSHA256
-                )
-            }
+        if let cached = GREEGProtectedPatchDelivery.cachedPackage(
+            for: slot, expectedSHA256: slot.bundledSHA256
+        ) {
+            data = cached
         } else {
-            let vault = try encryptedVaultData(for: slot)
-            if slot == .greggPersonalizado || slot == .mencho || slot == .pablo || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
-                || slot == .neckAntenna || slot == .chestAntenna
-                || slot == .dragAntenna
-                || (slot.group == .sky && NSDataAsset(name: slot.assetName) == nil) {
-                // Ambos archivos .3105 originales se incluyen en NSDataAsset
-                // y tienen su propio SHA-256 y packageID. No usan el vault AES.
-                data = vault
-            } else {
-                do {
-                    let sealed = try AES.GCM.SealedBox(combined: vault)
-                    data = try AES.GCM.open(
-                        sealed,
-                        using: SymmetricKey(data: vaultKey),
-                        authenticating: Data((slot.group == .sky
-                            ? "DRTAssetSky/\(slot.rawValue)"
-                            : "DRTAssetVault/\(slot.rawValue)").utf8)
-                    )
-                } catch {
-                    throw DRTBundledPatchError.unexpectedContents
-                }
-            }
+            data = try GREEGProtectedPatchDelivery.download(slot)
+            try GREEGProtectedPatchDelivery.cachePackage(
+                data, for: slot, expectedSHA256: slot.bundledSHA256
+            )
         }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        guard digest == slot.bundledSHA256 else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
+        guard digest == slot.bundledSHA256 else { throw DRTBundledPatchError.unexpectedContents }
         let summary = try PatchPackageCodec.inspect(data)
         guard summary.packageID == slot.packageID, !summary.isPasswordProtected else {
             throw DRTBundledPatchError.unexpectedContents
         }
         let decodedPackage = try PatchPackageCodec.decode(data, password: nil)
         let package: DecodedPatchPackage
-        if GREEGProtectedPatchDelivery.isEnabled && slot.group == .sky && resolveSkyTarget {
+        if slot.group == .sky && resolveSkyTarget {
             package = try packageWithResolvedSkyTarget(decodedPackage)
         } else {
             package = decodedPackage
         }
         let project = package.project
-        let expectedPath: String
-        if GREEGProtectedPatchDelivery.isEnabled {
-            // Los paths solo llegan en paquetes autorizados con hash fijo.
-            // Validar además su raíz y rechazar rutas absolutas o externas.
-            guard let rule = project.rules.first,
-                  (try? PatchPathValidator.canonicalRelativePath(rule.relativePath)) == rule.relativePath,
-                  !rule.relativePath.contains(".."),
-                  !rule.relativePath.contains("\\"),
-                  !rule.relativePath.hasPrefix("/")
-            else { throw DRTBundledPatchError.unexpectedContents }
-
-            // En modo protegido, la ruta de destino procede exclusivamente
-            // del paquete entregado por la API privada y se valida como ruta
-            // relativa canónica. No incrustar rutas concretas del juego en la IPA.
-            expectedPath = rule.relativePath
-        } else {
-            switch slot.group {
-            case .avatar: expectedPath = avatarPath
-            case .hologram: expectedPath = hologramPath
-            case .sky: expectedPath = skyPath
-            case .textures: expectedPath = project.rules.first?.relativePath ?? ""
-            }
+        guard let rule = project.rules.first,
+              (try? PatchPathValidator.canonicalRelativePath(rule.relativePath)) == rule.relativePath,
+              !rule.relativePath.contains(".."),
+              !rule.relativePath.contains("\\"),
+              !rule.relativePath.hasPrefix("/") else {
+            throw DRTBundledPatchError.unexpectedContents
         }
-        guard !project.isPrivate,
-              project.rules.count == 1,
-              (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID))
-                  == project.rules[0].bundleID,
-              project.rules[0].relativePath == expectedPath else {
+        guard !project.isPrivate, project.rules.count == 1,
+              (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID)) == project.rules[0].bundleID,
+              project.rules[0].relativePath == rule.relativePath else {
             throw DRTBundledPatchError.unexpectedContents
         }
         return (data, package)
