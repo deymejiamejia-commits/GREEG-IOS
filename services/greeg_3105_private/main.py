@@ -63,8 +63,8 @@ SUPPORTED_SLOTS = frozenset({
     "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
-    "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Must match the current 18-slot catalog emitted by nexus-private-storage-bridge.
