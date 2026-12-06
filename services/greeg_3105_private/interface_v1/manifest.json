@@ -10,7 +10,21 @@
     "FREE FIRE INFO": "FREE FIRE INFO",
     "CIELO MOD CARTAS": "CIELO MOD CARTAS",
     "CIELO MIA KHALIFA": "CIELO MIA KHALIFA",
-    "CIELO SCARFACE": "CIELO SCARFACE"
+    "CIELO SCARFACE": "CIELO SCARFACE",
+    "GOKU": "Goku",
+    "GORDO": "Gordo",
+    "JAVIER MILLER": "Javier Miller",
+    "MADURO NIKE": "Maduro Nike",
+    "MADURO NORMAL": "Maduro Normal",
+    "MADURO PRESO": "Maduro Preso",
+    "PRESIDENTE DEL SALVADOR": "Presidente del Salvador",
+    "ZELIKA GORDO": "Zelika Gordo",
+    "ZELIKA NORMAL": "Zelika Normal",
+    "HOLO CALAVERA": "HOLO CALAVERA",
+    "HOLO FUEGO": "HOLO FUEGO",
+    "HOLO HALLOWEN": "HOLO HALLOWEN",
+    "HOLO SANGRE": "HOLO SANGRE",
+    "HOLO VERDE": "HOLO VERDE"
   },
   "accent": "45B3FF",
   "artwork": {
@@ -18,5 +32,10 @@
     "CieloModPoker": "CieloModPoker.jpg",
     "NexusSkyMia": "NexusSkyMia.jpg",
     "NexusSkyScarface": "NexusSkyScarface.jpg"
-  }
+  },
+  "tabs": [
+    "home",
+    "status",
+    "holograms"
+  ]
 }
