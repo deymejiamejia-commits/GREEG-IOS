@@ -1147,19 +1147,21 @@ struct DRTSavedPatchProfile: Codable {
     }
 
     static func load() -> DRTSavedPatchProfile? {
-        // El archivo es una copia de respaldo; si está incompleto o quedó
-        // corrupto por una interrupción, todavía se intenta recuperar el
-        // perfil validado de UserDefaults.
+        // UserDefaults es la fuente primaria porque se actualiza antes que la
+        // copia de archivo. Así una copia antigua no puede ocultar una selección
+        // recién guardada si Application Support está temporalmente bloqueado.
+        for key in [storageKey, legacyStorageKey] {
+            if let data = UserDefaults.standard.data(forKey: key),
+               let item = try? JSONDecoder().decode(Self.self, from: data),
+               item.valid { return item }
+        }
+        // Compatibilidad/recuperación para instalaciones con el perfil antiguo
+        // guardado únicamente en Application Support.
         if let url = profileURL(),
            let data = try? Data(contentsOf: url),
            let item = try? JSONDecoder().decode(Self.self, from: data),
            item.valid {
             return item
-        }
-        for key in [storageKey, legacyStorageKey] {
-            if let data = UserDefaults.standard.data(forKey: key),
-               let item = try? JSONDecoder().decode(Self.self, from: data),
-               item.valid { return item }
         }
         return nil
     }
