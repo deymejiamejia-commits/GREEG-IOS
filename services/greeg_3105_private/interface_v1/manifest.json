@@ -24,14 +24,29 @@
     "HOLO FUEGO": "HOLO FUEGO",
     "HOLO HALLOWEN": "HOLO HALLOWEN",
     "HOLO SANGRE": "HOLO SANGRE",
-    "HOLO VERDE": "HOLO VERDE"
+    "HOLO VERDE": "HOLO VERDE",
+    "HOLO HALLOWEEN": "HOLO HALLOWEEN"
   },
   "accent": "45B3FF",
   "artwork": {
     "login": "login.jpg",
     "CieloModPoker": "CieloModPoker.jpg",
     "NexusSkyMia": "NexusSkyMia.jpg",
-    "NexusSkyScarface": "NexusSkyScarface.jpg"
+    "NexusSkyScarface": "NexusSkyScarface.jpg",
+    "texture_goku": "texture_goku.jpg",
+    "texture_gordo": "texture_gordo.jpg",
+    "texture_javier_miller": "texture_javier_miller.jpg",
+    "texture_maduro_nike": "texture_maduro_nike.jpg",
+    "texture_maduro_normal": "texture_maduro_normal.jpg",
+    "texture_maduro_preso": "texture_maduro_preso.jpg",
+    "texture_presidente_del_salvador": "texture_presidente_del_salvador.jpg",
+    "texture_zelika_gordo": "texture_zelika_gordo.jpg",
+    "texture_zelika_normal": "texture_zelika_normal.jpg",
+    "holo_verde": "holo_verde.jpg",
+    "holo_fuego": "holo_fuego.jpg",
+    "holo_calavera": "holo_calavera.jpg",
+    "holo_sangre": "holo_sangre.jpg",
+    "holo_halloween": "holo_halloween.jpg"
   },
   "tabs": [
     "home",
