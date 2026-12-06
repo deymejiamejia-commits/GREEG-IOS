@@ -1034,8 +1034,8 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     func artwork(_ id: String) -> URL? {
-        guard let filename = manifest?.artwork[id],
-              filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
+        let filename = manifest?.artwork[id] ?? "\(id).jpg"
+        guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
         else { return nil }
         return Self.baseURL?.appendingPathComponent(filename)
     }
@@ -1643,7 +1643,6 @@ private struct NexusNativeHome: View {
 
 private struct DRTExternalPanel: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
-    @State private var texturePreviewURLs: [DRTBundledPatchSlot: URL] = [:]
     @State private var nativePage: NexusHomePage?
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
@@ -1788,8 +1787,8 @@ private struct DRTExternalPanel: View {
         freeFireBusy = true; freeFireError = nil
         defer { freeFireBusy = false }
         do {
-            guard let base = URL(string: DRTObfuscatedEndpoints.$licenseValidationURL),
-                  var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { throw URLError(.badURL) }
+            guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
+                  components.scheme == "https" else { throw URLError(.badURL) }
             components.path = "/api/v1/freefire/profile"
             guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
             var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 35
@@ -2391,11 +2390,14 @@ private struct DRTExternalPanel: View {
                 }
 
                 if page == .holograms {
-                    nativeHologramCard("HOLO CALAVERA", slot: .bubbles)
-                    nativeHologramCard("HOLO FUEGO", slot: .nexusLogo)
-                    nativeHologramCard("HOLO HALLOWEN", slot: .holoPersonaje)
-                    nativeHologramCard("HOLO SANGRE", slot: .pablo)
-                    nativeHologramCard("HOLO VERDE", slot: .mencho)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        hologramTile("NINGUNO", slot: nil, artwork: nil)
+                        hologramTile("HOLO VERDE", slot: .mencho, artwork: "holo_verde")
+                        hologramTile("HOLO FUEGO", slot: .nexusLogo, artwork: "holo_fuego")
+                        hologramTile("HOLO CALAVERA", slot: .bubbles, artwork: "holo_calavera")
+                        hologramTile("HOLO SANGRE", slot: .pablo, artwork: "holo_sangre")
+                        hologramTile("HOLO HALLOWEEN", slot: .holoPersonaje, artwork: "holo_halloween")
+                    }
                 } else if page == .skies {
                     nativeHologramCard("CIELO MOD CARTAS", slot: .skyNexus, asset: "CieloModPoker",
                                        imageAspect: 16.0 / 9.0, isSky: true)
@@ -2424,11 +2426,7 @@ private struct DRTExternalPanel: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
-        .task(id: page) {
-            await appearance.refresh()
-            guard page == .textures else { return }
-            await refreshTexturePreviews()
-        }
+        .task { await appearance.refresh() }
     }
 
     private func interfaceTabs(selected: NexusInterfaceTab?, compact: Bool = false) -> some View {
@@ -2463,6 +2461,65 @@ private struct DRTExternalPanel: View {
         .frame(maxWidth: .infinity, minHeight: compact ? 49 : 74)
         .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(selected ? 1 : 0.35)))
+    }
+
+    private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
+        let selected = shortcutHologramSelection == slot
+        let card = RoundedRectangle(cornerRadius: 15)
+        let preview = RoundedRectangle(cornerRadius: 9)
+
+        return Button {
+            shortcutHologramSelection = slot
+            patchDiagnostic = nil
+            UISelectionFeedbackGenerator().selectionChanged()
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                Color(red: 0.025, green: 0.035, blue: 0.055)
+                    .aspectRatio(2.5, contentMode: .fit)
+                    .overlay {
+                        if let artwork {
+                            AsyncImage(url: appearance.artwork(artwork)) { image in
+                                image.resizable().scaledToFit()
+                            } placeholder: {
+                                Image(systemName: "photo").foregroundStyle(.secondary)
+                            }
+                            .padding(4)
+                        } else {
+                            VStack(spacing: 4) {
+                                Image(systemName: "circle.slash").font(.system(size: 20))
+                                Text("SIN HOLO")
+                                    .font(.system(size: 9, weight: .heavy))
+                                    .tracking(1)
+                            }
+                            .foregroundStyle(.white.opacity(0.8))
+                        }
+                    }
+                    .clipShape(preview)
+                    .overlay(preview.strokeBorder(.white.opacity(0.15)))
+                    .overlay(alignment: .topTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 9, weight: .black))
+                                .foregroundStyle(.white)
+                                .frame(width: 19, height: 19)
+                                .background(.red, in: Circle())
+                                .padding(4)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                Text(appearance.label(title))
+                    .font(.system(size: 11, weight: .black))
+                    .tracking(0.6)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(7)
+            .background(selected ? Color(red: 0.13, green: 0.035, blue: 0.048) : Color(white: 0.07), in: card)
+            .overlay(card.strokeBorder(.white.opacity(selected ? 0.9 : 0.2)))
+            .contentShape(card)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
@@ -2518,20 +2575,6 @@ private struct DRTExternalPanel: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    @MainActor private func refreshTexturePreviews() async {
-        _ = try? await Task.detached(priority: .utility) {
-            try DRTBundledPatchService.refreshRemoteCatalogNow()
-        }.value
-        let slots: [DRTBundledPatchSlot] = [
-            .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
-            .textureMaduroNormal, .textureMaduroPreso2, .texturePresidenteElSalvador,
-            .textureZelikaGordo, .textureZelikaNormal
-        ]
-        texturePreviewURLs = Dictionary(uniqueKeysWithValues: slots.compactMap { slot in
-            DRTPrivatePatchMetadata.imageURL(for: slot).map { (slot, $0) }
-        })
-    }
-
     private func textureRow(_ title: String, slot: DRTBundledPatchSlot,
                             name: String) -> some View {
         let selected = shortcutTextureSelection == slot
@@ -2543,7 +2586,8 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 10) {
                 Color.black
                     .overlay {
-                        AsyncImage(url: texturePreviewURLs[slot] ?? DRTPrivatePatchMetadata.imageURL(for: slot)) { image in
+                        let previewID = "texture_" + title.lowercased().replacingOccurrences(of: " ", with: "_")
+                        AsyncImage(url: appearance.artwork(previewID)) { image in
                             image.resizable().scaledToFit()
                         } placeholder: {
                             Image(systemName: "photo").foregroundStyle(.secondary)
