@@ -98,6 +98,7 @@ enum DRTPrivatePatchMetadata {
             // El catálogo canónico incluye los alias de Storage y fps144.
             let requiredSlots: Set<String> = [
                 "head", "neck", "chest", "drag",
+                "head_antena", "body_antena", "neck_antena", "drag_antena",
                 "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
                 "sky_mia", "sky_scarface", "sky_nexus",
                 "texture_goku", "texture_gordo", "texture_javier_miller",
