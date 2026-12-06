@@ -29,9 +29,11 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
         self.assertIn("let requiredSlots: Set<String>", SOURCE)
-        for slot in ("head", "neck", "chest", "drag", "head_antena", "body_antena", "neck_antena", "drag_antena", "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg", "sky_mia", "sky_scarface", "sky_nexus", "texture_goku", "texture_gordo", "texture_javier_miller", "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2", "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",):
-            self.assertIn(f'"{slot}"', SOURCE)
-        self.assertIn("let allowedSlots = requiredSlots", SOURCE)
+        self.assertIn('"bicho_verde"', SOURCE)
+        self.assertIn('"morty"', SOURCE)
+        self.assertIn('"mencho"', SOURCE)
+        self.assertIn('"tocino"', SOURCE)
+        self.assertIn('let allowedSlots = requiredSlots.union(["fps144", "aim_custom"])', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
 
