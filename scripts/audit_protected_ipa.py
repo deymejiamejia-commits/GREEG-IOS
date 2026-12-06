@@ -56,7 +56,15 @@ def _utf16_filename_pattern(prefix: bytes, little_endian: bool) -> re.Pattern[by
     return re.compile(encoded_prefix + encoded_suffix, re.IGNORECASE)
 
 
-UTF16_PATTERNS = tuple(
+UTF16_DIRECTORY_PREFIXES = tuple(
+    re.compile(
+        b"".join(bytes((byte, 0)) if little_endian else bytes((0, byte))
+                 for byte in b"Documents/contentcache/"),
+        re.IGNORECASE,
+    )
+    for little_endian in (True, False)
+)
+UTF16_PATTERNS = UTF16_DIRECTORY_PREFIXES + tuple(
     _utf16_filename_pattern(prefix, little_endian)
     for prefix in (b"assetindexer.", b"shaders.", b"optionalmap_pony.")
     for little_endian in (True, False)
