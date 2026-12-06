@@ -2212,7 +2212,7 @@ private struct DRTExternalPanel: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    (Text("NEXUS ") + Text("HACK").foregroundColor(blue))
+                    (Text("X TERMINIO ") + Text("V2").foregroundColor(blue))
                         .font(.system(size: 22, weight: .black))
                         .tracking(0.8)
                     Spacer()
