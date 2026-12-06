@@ -1034,10 +1034,47 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     func artwork(_ id: String) -> URL? {
-        let filename = manifest?.artwork[id] ?? "\(id).jpg"
+        let original = "\(id).jpg"
+        let configured = manifest?.artwork[id]
+        let filename = id.hasPrefix("holo_") && (configured == nil || configured == original)
+            ? "\(id)_v2.jpg"
+            : (configured ?? original)
         guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
         else { return nil }
         return Self.baseURL?.appendingPathComponent(filename)
+    }
+}
+
+private struct NexusRemoteArtwork<Content: View>: View {
+    let url: URL?
+    let content: (Image?) -> Content
+    @State private var loadedURL: URL?
+    @State private var artwork: UIImage?
+
+    init(url: URL?, @ViewBuilder content: @escaping (Image?) -> Content) {
+        self.url = url
+        self.content = content
+    }
+
+    var body: some View {
+        content(loadedURL == url ? artwork.map { Image(uiImage: $0) } : nil)
+            .task(id: url) {
+                guard let url, loadedURL != url || artwork == nil else { return }
+                let request = URLRequest(url: url, timeoutInterval: 25)
+                for attempt in 0..<3 {
+                    if Task.isCancelled { return }
+                    if let (data, response) = try? await URLSession.shared.data(for: request),
+                       (response as? HTTPURLResponse)?.statusCode == 200,
+                       response.mimeType?.hasPrefix("image/") == true,
+                       data.count <= 2_000_000, let image = UIImage(data: data) {
+                        guard !Task.isCancelled else { return }
+                        loadedURL = url
+                        artwork = image
+                        return
+                    }
+                    if attempt < 2 { try? await Task.sleep(for: .seconds(2)) }
+                }
+            }
     }
 }
 
@@ -1057,11 +1094,11 @@ private struct DRTExternalLogin: View {
             let width = geometry.size.width
             let height = geometry.size.height
 
-            AsyncImage(url: appearance.artwork("login")) { phase in
-                let hasArtwork = phase.image != nil
+            NexusRemoteArtwork(url: appearance.artwork("login")) { image in
+                let hasArtwork = image != nil
 
                 ZStack {
-                    if let image = phase.image {
+                    if let image {
                         image.resizable()
                             .frame(width: width, height: height)
                             .accessibilityHidden(true)
@@ -2478,10 +2515,12 @@ private struct DRTExternalPanel: View {
                     .aspectRatio(2.5, contentMode: .fit)
                     .overlay {
                         if let artwork {
-                            AsyncImage(url: appearance.artwork(artwork)) { image in
-                                image.resizable().scaledToFit()
-                            } placeholder: {
-                                Image(systemName: "photo").foregroundStyle(.secondary)
+                            NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
+                                if let image {
+                                    image.resizable().scaledToFit()
+                                } else {
+                                    Image(systemName: "photo").foregroundStyle(.secondary)
+                                }
                             }
                             .padding(4)
                         } else {
@@ -2541,10 +2580,12 @@ private struct DRTExternalPanel: View {
                 if let asset {
                     HStack(spacing: 12) {
                         Group {
-                            AsyncImage(url: appearance.artwork(asset)) { image in
-                                image.resizable().scaledToFit()
-                            } placeholder: {
-                                Image(systemName: "photo").font(.title).foregroundStyle(.cyan)
+                            NexusRemoteArtwork(url: appearance.artwork(asset)) { image in
+                                if let image {
+                                    image.resizable().scaledToFit()
+                                } else {
+                                    Image(systemName: "photo").font(.title).foregroundStyle(.cyan)
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2587,10 +2628,12 @@ private struct DRTExternalPanel: View {
                 Color.black
                     .overlay {
                         let previewID = "texture_" + title.lowercased().replacingOccurrences(of: " ", with: "_")
-                        AsyncImage(url: appearance.artwork(previewID)) { image in
-                            image.resizable().scaledToFit()
-                        } placeholder: {
-                            Image(systemName: "photo").foregroundStyle(.secondary)
+                        NexusRemoteArtwork(url: appearance.artwork(previewID)) { image in
+                            if let image {
+                                image.resizable().scaledToFit()
+                            } else {
+                                Image(systemName: "photo").foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .frame(width: 50, height: 50)

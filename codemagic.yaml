@@ -242,7 +242,9 @@ workflows:
           OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
           mkdir -p "$OUTPUT_DIR"
           rm -rf "$OUTPUT_DIR/Payload"
-          IPA_PATH="$OUTPUT_DIR/$IPA_NAME.ipa"
+          COMMIT_REF=$(git -C "$CM_BUILD_DIR" rev-parse --short=12 HEAD)
+          echo "3105 checkout: $(git -C "$CM_BUILD_DIR" rev-parse HEAD)"
+          IPA_PATH="$OUTPUT_DIR/$IPA_NAME-3105-$COMMIT_REF.ipa"
           STAGED_ZIP="$OUTPUT_DIR/.3105-packaging.zip"
           rm -f "$IPA_PATH" "$STAGED_ZIP"
           echo "=== Auditoría previa al ZIP: archivos más pesados ==="
