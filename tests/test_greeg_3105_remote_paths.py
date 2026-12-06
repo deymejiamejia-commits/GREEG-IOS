@@ -21,10 +21,11 @@ class ProtectedShortcutPathTests(unittest.TestCase):
 
     def test_protected_sky_uses_signed_package_path_and_validates_target(self):
         resolver = PATCH.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
-            "private static func encryptedVaultData", 1
+            "private static func bundledPackage", 1
         )[0]
         self.assertIn("let relativePath = rule.relativePath", resolver)
-        self.assertIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertNotIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertIn("!relativePath.contains(\"..\")", resolver)
         self.assertIn("PatchPathValidator.resolveContainedTargetURL(", resolver)
         self.assertIn("values?.isRegularFile == true", resolver)
         self.assertIn("values?.isSymbolicLink == false", resolver)
