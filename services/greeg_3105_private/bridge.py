@@ -50,7 +50,7 @@ def signed_request(
             "attest_register": {"license_hash", "license_signing_hash", "device_hash", "key_id", "challenge_id", "challenge", "public_key_b64", "client_signature"},
             "attest_verify": {"license_hash", "license_signing_hash", "device_hash", "key_id", "challenge_id", "challenge", "request_scope", "method", "path", "body_sha256", "sent_at_ms", "client_signature"},
             "license": {"license_hash", "device_hash"},
-            "license_sync": {"license_hash", "expires_at"},
+            "license_sync": {"license_hash", "device_hash", "expires_at"},
         }.get(action, set())
         if set(metadata) != allowed:
             raise ValueError("Invalid signed security metadata fields.")
@@ -126,13 +126,15 @@ def client_attestation_request(
 
 
 def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
-    """Activate/validate against the isolated X TERMINIO bot license registry."""
-    # Activation is idempotent for the same app/device and starts the term only
-    # on first use. A different app/device is rejected by the bot's DB RPC.
-    endpoint = "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate"
+    """Activate a bot-issued license and mirror its device grant privately."""
+    normalized_key = " ".join(key.split()).upper()
+    normalized_device = device_id.strip()
+    if not normalized_key or not normalized_device:
+        raise ValueError("Missing license or device identity.")
     response = httpx.post(
-        endpoint,
-        json={"key": key, "app_id": app_id, "device_id": device_id},
+        "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate",
+        json={"key": normalized_key, "device_id": normalized_device, "app_id": app_id},
+        headers={"Content-Type": "application/json", "Cache-Control": "no-store"},
         timeout=(5.0, 15.0),
         follow_redirects=False,
     )
@@ -142,6 +144,22 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
     value = response.json()
     if not isinstance(value, dict) or value.get("ok") is not True:
         return {"valid": False}
+    expires_at = value.get("expires_at")
+    if not isinstance(expires_at, str) or not expires_at.strip():
+        raise ValueError("Bot license response is missing its expiry.")
+    hash_secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
+    if not hash_secret:
+        raise RuntimeError("License mirror hash secret is not configured.")
+    metadata = {
+        "license_hash": hmac.new(
+            hash_secret.encode("utf-8"), normalized_key.encode("utf-8"), hashlib.sha256
+        ).hexdigest(),
+        "device_hash": hashlib.sha256(normalized_device.encode("utf-8")).hexdigest(),
+        "expires_at": expires_at,
+    }
+    mirror = signed_request(app_id, "security", "license_sync", metadata=metadata).json()
+    if not isinstance(mirror, dict) or mirror.get("ok") is not True:
+        raise RuntimeError("Private device authorization mirror failed.")
     value["valid"] = True
     return value
 
