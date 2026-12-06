@@ -19,12 +19,12 @@ class AppIdDispatcher:
                 count = len(slots)
                 previews = sum(1 for item in slots.values()
                                if isinstance(item, dict) and isinstance(item.get("imageURL"), str))
-                if count != 21 or previews != 9:
+                if count != 25 or previews != 9:
                     raise RuntimeError("catalog_slot_or_preview_count_mismatch")
                 package = await asyncio.to_thread(loader, "/internal/download", app_id, "head")
                 if not package or len(package) < 1024:
                     raise RuntimeError("private_package_download_empty")
-                print(f"Private catalog ready: {app_id} ({count} slots, {previews} signed previews)", flush=True)
+                print(f"Private catalog ready: {app_id} ({count}/25 slots, {previews} signed previews)", flush=True)
                 print(f"Private package download ready: {app_id} HEAD ({len(package)} bytes)", flush=True)
             except Exception as exc:
                 status = getattr(getattr(exc, "response", None), "status_code", "")
