@@ -125,17 +125,27 @@ def client_attestation_request(
     return value
 
 
+_LICENSE_VALIDATION_CACHE: dict[str, tuple[float, dict]] = {}
+_LICENSE_VALIDATION_CACHE_TTL = 8.0
+
+
 def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
-    """Activate a bot-issued license and mirror its device grant privately."""
+    """Validate with the new bot and mirror the device grant privately."""
     normalized_key = " ".join(key.split()).upper()
     normalized_device = device_id.strip()
     if not normalized_key or not normalized_device:
         raise ValueError("Missing license or device identity.")
+    cache_subject = f"{app_id}:{normalized_device}:{normalized_key}"
+    cache_key = hashlib.sha256(cache_subject.encode("utf-8")).hexdigest()
+    cached = _LICENSE_VALIDATION_CACHE.get(cache_key)
+    now = time.monotonic()
+    if cached and now - cached[0] < _LICENSE_VALIDATION_CACHE_TTL:
+        return dict(cached[1])
     response = httpx.post(
-        "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate",
+        "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/validate",
         json={"key": normalized_key, "device_id": normalized_device, "app_id": app_id},
         headers={"Content-Type": "application/json", "Cache-Control": "no-store"},
-        timeout=(5.0, 15.0),
+        timeout=(5.0, 30.0),
         follow_redirects=False,
     )
     if response.status_code in (401, 403):
@@ -161,6 +171,7 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
     if not isinstance(mirror, dict) or mirror.get("ok") is not True:
         raise RuntimeError("Private device authorization mirror failed.")
     value["valid"] = True
+    _LICENSE_VALIDATION_CACHE[cache_key] = (now, dict(value))
     return value
 
 
