@@ -23,6 +23,7 @@ from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -81,6 +82,7 @@ CATALOG_REQUIRED_SLOTS = frozenset({
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/ui/v1", StaticFiles(directory=Path(__file__).with_name("interface_v1")), name="interface-v1")
 
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.

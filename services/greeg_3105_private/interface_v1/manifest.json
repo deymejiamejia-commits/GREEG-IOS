@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "labels": {
+    "X TERMINIO V2": "X TERMINIO V2",
+    "INICIO": "INICIO",
+    "ESTADO": "ESTADO",
+    "HOLOGRAMAS": "HOLOGRAMAS",
+    "CIELOS MOD": "CIELOS MOD",
+    "TEXTURAS": "TEXTURAS",
+    "FREE FIRE INFO": "FREE FIRE INFO",
+    "CIELO MOD CARTAS": "CIELO MOD CARTAS",
+    "CIELO MIA KHALIFA": "CIELO MIA KHALIFA",
+    "CIELO SCARFACE": "CIELO SCARFACE"
+  },
+  "accent": "45B3FF",
+  "artwork": {
+    "login": "login.jpg",
+    "CieloModPoker": "CieloModPoker.jpg",
+    "NexusSkyMia": "NexusSkyMia.jpg",
+    "NexusSkyScarface": "NexusSkyScarface.jpg"
+  }
+}
