@@ -51,8 +51,10 @@ class PrivateCatalogContractTests(unittest.TestCase):
 
     def test_no_legacy_texture_slots_are_supported(self):
         source = MAIN.read_text(encoding="utf-8")
-        for removed in ("texture_maduro_preso", "texture_presidente_del_salvador"):
-            self.assertNotIn(removed, source)
+        self.assertNotIn('"texture_maduro_preso"', source)
+        self.assertNotIn('"texture_presidente_del_salvador"', source)
+        self.assertIn('"texture_maduro_preso_2"', source)
+        self.assertIn('"texture_presidente_el_salvador"', source)
 
 
 if __name__ == "__main__":
