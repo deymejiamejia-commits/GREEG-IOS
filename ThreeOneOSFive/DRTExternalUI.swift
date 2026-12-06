@@ -950,7 +950,6 @@ struct DRTExternalRootView: View {
 }
 
 private struct DRTExternalLogin: View {
-    @Environment(\.scenePhase) private var scenePhase
     let onAccepted: (String, String?) -> Bool
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var key = ""
@@ -962,19 +961,13 @@ private struct DRTExternalLogin: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                Color.black.ignoresSafeArea()
-                DRTLoopingBackdropView(videoName: "NexusLoginPortrait", isPlaying: scenePhase == .active)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                LinearGradient(colors: [.clear, .black.opacity(0.72)],
-                               startPoint: .center, endPoint: .bottom)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-
+            ScrollView {
                 VStack(spacing: 14) {
-                    Spacer(minLength: geometry.size.height * 0.48)
+                    Image("GreggChristmasKeyLogin")
+                        .resizable()
+                        .scaledToFit()
+                        .accessibilityHidden(true)
+
                     TextField("Ingresa tu KEY", text: $key)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
@@ -1017,10 +1010,12 @@ private struct DRTExternalLogin: View {
                             .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
+                .frame(maxWidth: 440)
                 .padding(.horizontal, 24)
-                .padding(.bottom, max(geometry.safeAreaInsets.bottom, 18))
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
-            .frame(width: geometry.size.width, height: geometry.size.height)
+            .scrollDismissesKeyboard(.interactively)
         }
         .background(Color.black.ignoresSafeArea())
     }
