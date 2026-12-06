@@ -969,6 +969,11 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
     }
 }
 
+private struct NexusPreviewHologram: Decodable, Identifiable {
+    let id: String
+    let title: String
+}
+
 private final class NexusInterfaceAppearance: ObservableObject {
     private struct Manifest: Decodable {
         let version: Int
@@ -977,6 +982,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         let accent: String
         let artwork: [String: String]
         let tabs: [NexusInterfaceTab]?
+        let previewHolograms: [NexusPreviewHologram]?
     }
 
     static let shared = NexusInterfaceAppearance()
@@ -1025,6 +1031,15 @@ private final class NexusInterfaceAppearance: ObservableObject {
         guard let order = manifest?.tabs, order.count == defaults.count,
               Set(order) == Set(defaults) else { return defaults }
         return order
+    }
+
+    var previewHolograms: [NexusPreviewHologram] {
+        guard let cards = manifest?.previewHolograms, cards.count <= 12,
+              Set(cards.map(\.id)).count == cards.count else { return [] }
+        return cards.filter {
+            $0.id.hasPrefix("holo_") && !$0.title.isEmpty && $0.title.count <= 80 &&
+                manifest?.artwork[$0.id] != nil && artwork($0.id) != nil
+        }
     }
 
     func label(_ fallback: String) -> String {
@@ -2450,6 +2465,10 @@ private struct DRTExternalPanel: View {
                         hologramTile("HOLO CALAVERA", slot: .bubbles, artwork: "holo_calavera")
                         hologramTile("HOLO SANGRE", slot: .pablo, artwork: "holo_sangre")
                         hologramTile("HOLO HALLOWEEN", slot: .holoPersonaje, artwork: "holo_halloween")
+                        ForEach(appearance.previewHolograms) { card in
+                            hologramCardArtwork(card.title, artwork: card.id, selected: false)
+                                .accessibilityHint("Vista previa")
+                        }
                     }
                 } else if page == .skies {
                     nativeHologramCard("CIELO MOD CARTAS", slot: .skyNexus, asset: "CieloModPoker",
@@ -2518,63 +2537,67 @@ private struct DRTExternalPanel: View {
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
         let selected = shortcutHologramSelection == slot
-        let card = RoundedRectangle(cornerRadius: 15)
-        let preview = RoundedRectangle(cornerRadius: 9)
-
         return Button {
             shortcutHologramSelection = slot
             patchDiagnostic = nil
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
-            VStack(alignment: .leading, spacing: 7) {
-                Color(red: 0.025, green: 0.035, blue: 0.055)
-                    .aspectRatio(2.5, contentMode: .fit)
-                    .overlay {
-                        if let artwork {
-                            NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
-                                if let image {
-                                    image.resizable().scaledToFit()
-                                } else {
-                                    Image(systemName: "photo").foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(4)
-                        } else {
-                            VStack(spacing: 4) {
-                                Image(systemName: "circle.slash").font(.system(size: 20))
-                                Text("SIN HOLO")
-                                    .font(.system(size: 9, weight: .heavy))
-                                    .tracking(1)
-                            }
-                            .foregroundStyle(.white.opacity(0.8))
-                        }
-                    }
-                    .clipShape(preview)
-                    .overlay(preview.strokeBorder(.white.opacity(0.15)))
-                    .overlay(alignment: .topTrailing) {
-                        if selected {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 9, weight: .black))
-                                .foregroundStyle(.white)
-                                .frame(width: 19, height: 19)
-                                .background(.red, in: Circle())
-                                .padding(4)
-                        }
-                    }
-                    .accessibilityHidden(true)
-                Text(appearance.label(title))
-                    .font(.system(size: 11, weight: .black))
-                    .tracking(0.6)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(7)
-            .background(selected ? Color(red: 0.13, green: 0.035, blue: 0.048) : Color(white: 0.07), in: card)
-            .overlay(card.strokeBorder(.white.opacity(selected ? 0.9 : 0.2)))
-            .contentShape(card)
+            hologramCardArtwork(title, artwork: artwork, selected: selected)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool) -> some View {
+        let card = RoundedRectangle(cornerRadius: 15)
+        let preview = RoundedRectangle(cornerRadius: 9)
+
+        return VStack(alignment: .leading, spacing: 7) {
+            Color(red: 0.025, green: 0.035, blue: 0.055)
+                .aspectRatio(2.5, contentMode: .fit)
+                .overlay {
+                    if let artwork {
+                        NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
+                            if let image {
+                                image.resizable().scaledToFit()
+                            } else {
+                                Image(systemName: "photo").foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(4)
+                    } else {
+                        VStack(spacing: 4) {
+                            Image(systemName: "circle.slash").font(.system(size: 20))
+                            Text("SIN HOLO")
+                                .font(.system(size: 9, weight: .heavy))
+                                .tracking(1)
+                        }
+                        .foregroundStyle(.white.opacity(0.8))
+                    }
+                }
+                .clipShape(preview)
+                .overlay(preview.strokeBorder(.white.opacity(0.15)))
+                .overlay(alignment: .topTrailing) {
+                    if selected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .black))
+                            .foregroundStyle(.white)
+                            .frame(width: 19, height: 19)
+                            .background(.red, in: Circle())
+                            .padding(4)
+                    }
+                }
+                .accessibilityHidden(true)
+            Text(appearance.label(title))
+                .font(.system(size: 11, weight: .black))
+                .tracking(0.6)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(7)
+        .background(selected ? Color(red: 0.13, green: 0.035, blue: 0.048) : Color(white: 0.07), in: card)
+        .overlay(card.strokeBorder(.white.opacity(selected ? 0.9 : 0.2)))
+        .contentShape(card)
     }
 
     private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
