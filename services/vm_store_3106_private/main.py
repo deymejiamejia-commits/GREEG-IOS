@@ -32,7 +32,8 @@ logger = logging.getLogger(__name__)
 def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_key: str | None = None) -> bytes:
     base = os.environ.get("PRIVATE_ASSET_API_URL", "").strip().rstrip("/")
     token = os.environ.get("PRIVATE_ASSET_API_TOKEN", "").strip()
-    if not base.startswith("https://") or len(token) < 48:
+    api_key = os.environ.get("PRIVATE_ASSET_API_KEY", "").strip()
+    if not base.startswith("https://") or len(token) < 48 or not api_key:
         raise RuntimeError("Private asset API is not configured.")
     action = "catalog" if path.endswith("/catalog") else "download"
     payload = {"action": action, "app_id": app_id}
@@ -41,8 +42,8 @@ def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_
     response = httpx.post(
         base,
         json=payload,
-        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json",
-                 "Cache-Control": "no-store"},
+        headers={"Authorization": "Bearer " + token, "apikey": api_key,
+                 "Content-Type": "application/json", "Cache-Control": "no-store"},
         timeout=(5.0, 50.0),
         follow_redirects=False,
     )
