@@ -558,7 +558,9 @@ enum DRTBundledPatchError: LocalizedError {
 enum DRTBundledPatchService {
     static func ensureRemoteCatalog() throws {
         if GREEGProtectedPatchDelivery.isEnabled {
-            try GREEGProtectedPatchDelivery.refreshCatalog()
+            // Toda activación/descarga exige autorización en línea, aunque haya
+            // bytes previamente verificados para acelerar el Atajo.
+            try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
         }
     }
 
