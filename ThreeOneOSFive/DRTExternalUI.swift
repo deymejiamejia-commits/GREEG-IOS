@@ -979,7 +979,14 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     static let shared = NexusInterfaceAppearance()
-    private static let baseURL = URL(string: "https://nexus-seguridad-3105.onrender.com/ui/v1/")!
+    private static var baseURL: URL? {
+        guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
+              components.scheme == "https", components.host != nil else { return nil }
+        components.path = "/ui/v1/"
+        components.query = nil
+        components.fragment = nil
+        return components.url
+    }
     private static let cacheKey = "nexus.interface.manifest.v1"
     @Published private var manifest: Manifest?
     private var refreshing = false
@@ -995,7 +1002,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         guard !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
-        let url = Self.baseURL.appendingPathComponent("manifest.json")
+        guard let url = Self.baseURL?.appendingPathComponent("manifest.json") else { return }
         let request = URLRequest(url: url, timeoutInterval: 8)
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 32_768,
@@ -1030,7 +1037,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         guard let filename = manifest?.artwork[id],
               filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
         else { return nil }
-        return Self.baseURL.appendingPathComponent(filename)
+        return Self.baseURL?.appendingPathComponent(filename)
     }
 }
 
