@@ -78,6 +78,19 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface", UI)
         self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus", UI)
 
+    def test_antenna_choice_persists_across_native_page_reappearance(self):
+        self.assertIn('nexus.3105.shortcut.aim.selection.v1', UI)
+        self.assertIn('shortcutAimSelection?.rawValue ?? "__NONE__"', UI)
+        self.assertIn('if storedAim == "__NONE__"', UI)
+        self.assertIn('else if let slot = DRTBundledPatchSlot(rawValue: storedAim)', UI)
+
+    def test_transient_catalog_and_attestation_failures_are_retried(self):
+        self.assertIn("for attempt in 0..<3", SOURCE)
+        self.assertIn("postOnce(to: endpoint, maximumBytes: maximumBytes)", SOURCE)
+        self.assertIn("[429, 500, 502, 503, 504].contains(status)", SOURCE)
+        self.assertIn("case .timeout, .transport:", SOURCE)
+        self.assertIn("case .forbidden:", SOURCE)
+
     def test_probe_and_mutating_actions_remain_independent(self):
         provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split("private enum DRTShortcutLicenseGuard", 1)[0]
         self.assertIn("intent: DRTBackgroundProbeIntent()", provider)
