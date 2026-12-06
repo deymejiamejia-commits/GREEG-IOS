@@ -391,7 +391,24 @@ async def get_protected_catalog(
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
         raw = await asyncio.to_thread(private_asset_api_request, "/internal/catalog", "3105")
-    except (httpx.HTTPError, ValueError, RuntimeError):
+    except httpx.HTTPStatusError as exc:
+        reason = "non_json_response"
+        try:
+            payload = exc.response.json()
+            candidate = payload.get("error") if isinstance(payload, dict) else None
+            if isinstance(candidate, str) and candidate and len(candidate) <= 80:
+                reason = candidate
+        except (ValueError, TypeError):
+            pass
+        logging.getLogger(__name__).error(
+            "3105 catalog bridge rejected status=%s reason=%s",
+            exc.response.status_code, reason
+        )
+        raise HTTPException(503, "Private metadata unavailable.")
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        logging.getLogger(__name__).error(
+            "3105 catalog bridge failed error=%s", type(exc).__name__
+        )
         raise HTTPException(503, "Private metadata unavailable.")
     raw = _validate_private_metadata(raw)
     return Response(raw, media_type="application/json", headers={
