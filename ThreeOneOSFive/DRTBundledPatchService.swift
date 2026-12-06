@@ -337,6 +337,48 @@ private enum GREEGProtectedPatchDelivery {
 
     private static func post(to endpoint: URL, maximumBytes: Int) throws -> Data {
         guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
+        // Un 503/502/504 temporal no debe abortar la carga de catálogo a la
+        // primera. Cada intento vuelve a crear el desafío de atestación.
+        for attempt in 0..<3 {
+            do {
+                return try postOnce(to: endpoint, maximumBytes: maximumBytes)
+            } catch {
+                guard attempt < 2, isTransientDeliveryError(error) else { throw error }
+                Thread.sleep(forTimeInterval: attempt == 0 ? 0.6 : 1.4)
+            }
+        }
+        throw DeliveryError.transportFailure
+    }
+
+    private static func isTransientDeliveryError(_ error: Error) -> Bool {
+        func transient(_ status: Int) -> Bool {
+            [429, 500, 502, 503, 504].contains(status)
+        }
+        if let delivery = error as? DeliveryError {
+            switch delivery {
+            case .requestTimedOut, .transportFailure:
+                return true
+            case .httpStatus(let status):
+                return transient(status)
+            default:
+                return false
+            }
+        }
+        if let attestation = error as? DRTClientAttestation.AttestationError {
+            switch attestation {
+            case .timeout, .transport:
+                return true
+            case .serverRejected(let status):
+                return transient(status)
+            default:
+                return false
+            }
+        }
+        return false
+    }
+
+    private static func postOnce(to endpoint: URL, maximumBytes: Int) throws -> Data {
+        guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
         guard let key = AccessKeyStore.load(), !key.isEmpty else {
             throw DeliveryError.missingLicense
         }
