@@ -1605,6 +1605,7 @@ private struct DRTExternalPanel: View {
                 case "ZELIKA GORDO", "ZELIKA_GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
                 case "ZELIKA NORMAL", "ZELIKA_NORMAL", "ZELIKA NORMAL.3105": slot = .textureZelikaNormal
                 case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
+                case "MADURO NIKE", "MADURO_NIKE", "MADURO NIKE.3105": slot = .textureMaduroNike
                 case "MADURO NORMAL", "MADURO_NORMAL", "MADURO NORMAL.3105": slot = .textureMaduroNormal
                 case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
                 case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105", "PRESIDENTE": slot = .texturePresidenteElSalvador
@@ -1624,7 +1625,7 @@ private struct DRTExternalPanel: View {
                 switch normalized {
                 case "CIELO MOD MIA KHALIFA", "SKY_MIA": shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia
                 case "CIELO MOD SCARFACE", "SKY_SCARFACE": shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface
-                case "CIELO NEXUS", "SKY_NEXUS": shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus
+                case "CIELO MOD CARTAS", "CIELO MOD CARTAS.3105", "CIELO NEXUS", "SKY_NEXUS": shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus
                 default: if name.isEmpty { shortcutSkySelection = nil } else { setRemoteBackdrop(name) }
                 }
             case "textures":
