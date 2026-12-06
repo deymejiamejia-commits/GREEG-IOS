@@ -8,7 +8,7 @@ def render_nexus_ui(app_id: str) -> HTMLResponse:
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050a13"><title>NEXUS EXTERNAL</title>
+<meta name="theme-color" content="#050a13"><title>X TERMINIO GREGG EXTERNAL</title>
 <style>
 :root{color-scheme:dark;--blue:#168cff;--cyan:#48c9ff;--panel:#081321;--line:#174b79;--green:#00f58a}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#030811;color:#f4f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -43,7 +43,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 @media(min-width:700px){#app{max-width:480px;margin:auto}.hero{min-height:640px}.card-art{width:38%}}
 </style></head>
 <body><div id="app">
-<header><div class="brand">NEXUS <span>HACK</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
+<header><div class="brand">X TERMINIO <span>GREGG</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
 <div id="menu"><button data-page="stats">ESTADISTICAS</button><button data-page="skies">CIELO MOD</button><button data-page="textures">TEXTURAS</button></div>
 <main>
 <section class="page active" id="home">
