@@ -126,22 +126,23 @@ def client_attestation_request(
 
 
 def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
-    """Validate a license and bind the device through the isolated Supabase bridge."""
-    hash_secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
-    if not hash_secret:
-        raise RuntimeError("License hash secret is not configured.")
-    metadata = {
-        "license_hash": hmac.new(
-            hash_secret.encode("utf-8"),
-            " ".join(key.split()).upper().encode("utf-8"),
-            hashlib.sha256,
-        ).hexdigest(),
-        "device_hash": hashlib.sha256(device_id.encode("utf-8")).hexdigest(),
-    }
-    response = signed_request(app_id, "security", "license", metadata=metadata)
+    """Activate/validate against the isolated X TERMINIO bot license registry."""
+    # Activation is idempotent for the same app/device and starts the term only
+    # on first use. A different app/device is rejected by the bot's DB RPC.
+    endpoint = "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate"
+    response = httpx.post(
+        endpoint,
+        json={"key": key, "app_id": app_id, "device_id": device_id},
+        timeout=(5.0, 15.0),
+        follow_redirects=False,
+    )
+    if response.status_code in (401, 403):
+        return {"valid": False}
+    response.raise_for_status()
     value = response.json()
-    if not isinstance(value, dict):
-        raise ValueError("Invalid license service response.")
+    if not isinstance(value, dict) or value.get("ok") is not True:
+        return {"valid": False}
+    value["valid"] = True
     return value
 
 
