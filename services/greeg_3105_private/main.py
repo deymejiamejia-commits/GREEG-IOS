@@ -392,7 +392,31 @@ async def create_client_attestation_challenge(
         return await asyncio.to_thread(
             client_attestation_request, "3105", "attest_challenge", metadata
         )
-    except (httpx.HTTPError, ValueError, RuntimeError):
+    except httpx.HTTPStatusError as exc:
+        reason = "non_json_response"
+        try:
+            payload = exc.response.json()
+            candidate = payload.get("error") if isinstance(payload, dict) else None
+            if isinstance(candidate, str) and candidate and len(candidate) <= 100:
+                reason = candidate
+        except (ValueError, TypeError):
+            pass
+        logging.getLogger(__name__).error(
+            "3105 attestation stage=challenge bridge_status=%s reason=%s",
+            exc.response.status_code, reason
+        )
+        # A stale local key id can outlive its server-side registration.
+        # Tell the client to rotate and enroll once instead of masking this
+        # recoverable state as an upstream outage.
+        if exc.response.status_code == 403 and reason in {
+            "client_key_unavailable", "client_key_not_registered"
+        }:
+            raise HTTPException(409, "Client attestation key must be re-enrolled.")
+        raise HTTPException(503, "Attestation challenge service unavailable.")
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        logging.getLogger(__name__).error(
+            "3105 attestation stage=challenge error=%s", type(exc).__name__
+        )
         raise HTTPException(503, "Attestation challenge service unavailable.")
 
 
