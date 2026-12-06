@@ -145,7 +145,7 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
     for attempt in range(3):
         try:
             candidate = httpx.post(
-                "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/validate",
+                "https://nexus-hacks-keys.onrender.com/api/validate",
                 json={"key": normalized_key, "device_id": normalized_device, "app_id": app_id},
                 headers={"Content-Type": "application/json", "Cache-Control": "no-store"},
                 timeout=(5.0, 30.0),
@@ -167,7 +167,7 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
         return {"valid": False}
     response.raise_for_status()
     value = response.json()
-    if not isinstance(value, dict) or value.get("ok") is not True:
+    if not isinstance(value, dict) or value.get("valid") is not True:
         return {"valid": False}
     expires_at = value.get("expires_at")
     if not isinstance(expires_at, str) or not expires_at.strip():
