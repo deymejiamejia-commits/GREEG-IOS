@@ -34,11 +34,12 @@ def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_
     token = os.environ.get("PRIVATE_ASSET_API_TOKEN", "").strip()
     if not base.startswith("https://") or len(token) < 48:
         raise RuntimeError("Private asset API is not configured.")
-    payload = {"app_id": app_id}
+    action = "catalog" if path.endswith("/catalog") else "download"
+    payload = {"action": action, "app_id": app_id}
     if asset_key is not None:
         payload["asset_key"] = asset_key
     response = httpx.post(
-        base + path,
+        base,
         json=payload,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json",
                  "Cache-Control": "no-store"},
@@ -49,7 +50,7 @@ def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_
     raw = response.content
     if not raw or len(raw) > (256 * 1024 if path.endswith("/catalog") else MAX_PACKAGE_BYTES):
         raise ValueError("Private asset response size is invalid.")
-    if path.endswith("/download"):
+    if action == "download":
         expected = response.headers.get("X-VM-SHA256", "")
         actual = hashlib.sha256(raw).hexdigest()
         if len(expected) != 64 or not hmac.compare_digest(actual, expected):
