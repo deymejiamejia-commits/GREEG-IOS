@@ -52,7 +52,14 @@ def signed_request(
             "license": {"license_hash", "device_hash"},
             "license_sync": {"license_hash", "device_hash", "expires_at"},
         }.get(action, set())
-        if set(metadata) != allowed:
+        if action == "license_sync":
+            allowed_shapes = (
+                {"license_hash", "expires_at"},
+                {"license_hash", "device_hash", "expires_at"},
+            )
+            if set(metadata) not in allowed_shapes:
+                raise ValueError("Invalid signed security metadata fields.")
+        elif set(metadata) != allowed:
             raise ValueError("Invalid signed security metadata fields.")
         payload.update(metadata)
     if action == "upload":
