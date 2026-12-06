@@ -194,6 +194,7 @@ Deno.serve(async (req: Request) => {
 
     if (op === "attest_register") {
       if (slot !== "security" || typeof p.license_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.license_hash) ||
+          typeof p.license_signing_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.license_signing_hash) ||
           typeof p.device_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.device_hash) ||
           typeof p.key_id !== "string" || p.key_id.length > 80 || typeof p.challenge_id !== "string" ||
           typeof p.challenge !== "string" || typeof p.public_key_b64 !== "string" || typeof p.client_signature !== "string") return json({ error: "invalid_registration" }, 400);
@@ -204,7 +205,9 @@ Deno.serve(async (req: Request) => {
         .gt("expires_at", new Date().toISOString()).maybeSingle();
       if (error || !ch || ch.challenge_hash !== await sha256(new TextEncoder().encode(p.challenge))) return json({ error: "challenge_invalid" }, 403);
       if (!await activeDevice(appId, p.device_hash)) return json({ error: "license_denied" }, 403);
-      const message = ["VMSTORE-CLIENT-KEY-ENROLL-V1", appId, p.license_hash, p.device_hash,
+      // The DB license_hash is the bot's private HMAC fingerprint. The iOS
+      // client signs SHA-256(raw key), carried separately as license_signing_hash.
+      const message = ["VMSTORE-CLIENT-KEY-ENROLL-V1", appId, p.license_signing_hash, p.device_hash,
         p.challenge_id, p.challenge, p.key_id, p.public_key_b64].join("\n");
       if (!await verifyP256(p.public_key_b64, p.client_signature, message)) return json({ error: "client_signature_invalid" }, 403);
       if (!await consumeChallenge(p.challenge_id)) return json({ error: "challenge_replayed" }, 409);
@@ -218,6 +221,7 @@ Deno.serve(async (req: Request) => {
 
     if (op === "attest_verify") {
       if (slot !== "security" || typeof p.license_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.license_hash) ||
+          typeof p.license_signing_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.license_signing_hash) ||
           typeof p.device_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.device_hash) ||
           typeof p.key_id !== "string" || typeof p.challenge_id !== "string" || typeof p.challenge !== "string" ||
           typeof p.request_scope !== "string" || p.method !== "POST" || p.path !== p.request_scope ||
@@ -236,7 +240,7 @@ Deno.serve(async (req: Request) => {
         .eq("device_hash", p.device_hash).eq("key_id", p.key_id).is("revoked_at", null)
         .gt("expires_at", new Date().toISOString()).maybeSingle();
       if (keyError || !clientKey) return json({ attested: false }, 403);
-      const message = ["VMSTORE-CLIENT-REQUEST-V1", appId, p.license_hash, p.device_hash,
+      const message = ["VMSTORE-CLIENT-REQUEST-V1", appId, p.license_signing_hash, p.device_hash,
         p.challenge_id, p.challenge, p.request_scope, p.method, p.path,
         p.body_sha256, String(p.sent_at_ms)].join("\n");
       if (!await verifyP256(clientKey.public_key_b64, p.client_signature, message) ||
