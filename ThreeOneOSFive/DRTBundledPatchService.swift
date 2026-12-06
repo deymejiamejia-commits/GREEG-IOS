@@ -1123,19 +1123,19 @@ struct DRTSavedPatchProfile: Codable {
         let selected = [hologramSlot, aimSlot, skySlot, textureSlot].compactMap { $0 }
         guard Set(selected.map { String(describing: $0.group) }).count == selected.count else { return false }
         if let h = hologramSlot {
-            guard Self.validHolograms.contains(h),
+            guard h.group == .hologram,
                   hologramGeneration == DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation else { return false }
         }
         if let a = aimSlot {
-            guard Self.validAims.contains(a),
+            guard a.group == .avatar,
                   aimGeneration == DRTPrivatePatchMetadata.entry(for: a.rawValue)?.generation else { return false }
         }
         if let sky = skySlot {
-            guard Self.validSkies.contains(sky),
+            guard sky.group == .sky,
                   skyGeneration == DRTPrivatePatchMetadata.entry(for: sky.rawValue)?.generation else { return false }
         }
         if let texture = textureSlot {
-            guard Self.validTextures.contains(texture),
+            guard texture.group == .textures,
                   textureGeneration == DRTPrivatePatchMetadata.entry(for: texture.rawValue)?.generation else { return false }
         }
         return true
@@ -1173,10 +1173,10 @@ struct DRTSavedPatchProfile: Codable {
                      texture: DRTBundledPatchSlot?) -> Bool {
         let selected = [hologram, aim, sky, texture].compactMap { $0 }
         guard Set(selected.map { String(describing: $0.group) }).count == selected.count,
-              hologram.map(validHolograms.contains) ?? true,
-              aim.map(validAims.contains) ?? true,
-              sky.map(validSkies.contains) ?? true,
-              texture.map(validTextures.contains) ?? true else { return false }
+              hologram.map({ $0.group == .hologram }) ?? true,
+              aim.map({ $0.group == .avatar }) ?? true,
+              sky.map({ $0.group == .sky }) ?? true,
+              texture.map({ $0.group == .textures }) ?? true else { return false }
         let item = Self(
             hologramID: hologram?.rawValue, aimID: aim?.rawValue,
             skyID: sky?.rawValue, textureID: texture?.rawValue,
@@ -1197,29 +1197,51 @@ struct DRTSavedPatchProfile: Codable {
               verified.skyID == item.skyID,
               verified.textureID == item.textureID else { return false }
         UserDefaults.standard.set(data, forKey: storageKey)
-        guard let stored = UserDefaults.standard.data(forKey: storageKey),
-              let reloaded = try? JSONDecoder().decode(Self.self, from: stored),
-              reloaded.valid,
-              reloaded.hologramID == item.hologramID,
-              reloaded.aimID == item.aimID,
-              reloaded.skyID == item.skyID,
-              reloaded.textureID == item.textureID,
-              reloaded.savedAt == item.savedAt else { return false }
-
-        // Mantener compatibilidad con la lectura rápida por archivo, pero
-        // tratarlo como caché secundaria y no como condición de éxito.
-        if let url = profileURL() {
-            do {
-                try FileManager.default.createDirectory(
+        _ = UserDefaults.standard.synchronize()
+        if let stored = UserDefaults.standard.data(forKey: storageKey),
+           let reloaded = try? JSONDecoder().decode(Self.self, from: stored),
+           reloaded.valid,
+           reloaded.hologramID == item.hologramID,
+           reloaded.aimID == item.aimID,
+           reloaded.skyID == item.skyID,
+           reloaded.textureID == item.textureID,
+           reloaded.savedAt == item.savedAt {
+            // Copia de recuperación secundaria; no condiciona el éxito.
+            if let url = profileURL() {
+                try? FileManager.default.createDirectory(
                     at: url.deletingLastPathComponent(),
                     withIntermediateDirectories: true
                 )
-                try data.write(to: url, options: .atomic)
-            } catch {
-                // UserDefaults ya contiene el perfil íntegro y verificable.
+                try? data.write(to: url, options: .atomic)
             }
+            return true
         }
-        return true
+
+        // Algunos contenedores iOS pueden no confirmar UserDefaults durante
+        // la misma operación. En ese caso guardar y verificar el perfil en
+        // Application Support, que también es leído por el App Intent.
+        UserDefaults.standard.removeObject(forKey: storageKey)
+        UserDefaults.standard.removeObject(forKey: legacyStorageKey)
+        _ = UserDefaults.standard.synchronize()
+        guard let url = profileURL() else { return false }
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try data.write(to: url, options: .atomic)
+            guard let storedFile = try? Data(contentsOf: url),
+                  let reloaded = try? JSONDecoder().decode(Self.self, from: storedFile),
+                  reloaded.valid,
+                  reloaded.hologramID == item.hologramID,
+                  reloaded.aimID == item.aimID,
+                  reloaded.skyID == item.skyID,
+                  reloaded.textureID == item.textureID,
+                  reloaded.savedAt == item.savedAt else { return false }
+            return true
+        } catch {
+            return false
+        }
     }
 }
 
