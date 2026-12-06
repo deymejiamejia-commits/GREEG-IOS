@@ -22,10 +22,10 @@ class Protected3105BuildTests(unittest.TestCase):
         keep.mkdir()
         (keep / "login.jpg").write_bytes(b"keep me")
         (base / "DRTBundledPatchService.swift").write_text(
-            'private static let vaultKey = Data(base64Encoded: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")!\n'
-            'private static let avatarPath = "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4"\n'
-            'private static let hologramPath = "Documents/contentcache/Optional/ios/gameassetbundles/shaders.P0K3UG2"\n'
-            'private static let skyPath = "Documents/contentcache/Optional/ios/gameassetbundles/optionalmap_pony.aDRiwWZ"\n'
+            "guard GREEGProtectedPatchDelivery.isEnabled else { throw error }\\n"
+            "try ensureRemoteCatalog()\\n"
+            "let data = try GREEGProtectedPatchDelivery.download(slot)\\n",
+            encoding="utf-8",
         )
         with (base / "Info.plist").open("wb") as out:
             plistlib.dump({"CFBundleDisplayName": "X TERMINIO"}, out)
@@ -40,6 +40,13 @@ class Protected3105BuildTests(unittest.TestCase):
             prepare(self.root, "http://example.com", disposable_build=True)
         self.assertTrue((self.root / "ThreeOneOSFive/Assets.xcassets/DRTVaultExample0.dataset").exists())
 
+    def test_rejects_readable_target_path_without_deleting(self) -> None:
+        service = self.root / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
+        service.write_text(service.read_text() + 'let path = "Documents/contentcache/Optional/ios/example"\\n')
+        with self.assertRaisesRegex(ValueError, "readable game target path"):
+            prepare(self.root, "https://example.com", disposable_build=True)
+        self.assertTrue((self.root / "ThreeOneOSFive/Assets.xcassets/DRTVaultExample0.dataset").exists())
+
     def test_private_build_removes_only_patch_data(self) -> None:
         count = prepare(self.root, "https://private.example.com", disposable_build=True)
         self.assertEqual(count, 23)
@@ -47,9 +54,10 @@ class Protected3105BuildTests(unittest.TestCase):
         self.assertTrue((base / "Assets.xcassets/VMStoreVIPLogin.imageset/login.jpg").exists())
         self.assertFalse((base / "Assets.xcassets/DRTVaultExample0.dataset").exists())
         swift = (base / "DRTBundledPatchService.swift").read_text()
-        self.assertIn("Data(repeating: 0, count: 32)", swift)
-        self.assertNotIn("assetindexer.U6Zffc4", swift)
-        self.assertNotIn("optionalmap_pony.aDRiwWZ", swift)
+        self.assertNotIn("vaultKey", swift)
+        self.assertNotIn("encryptedVaultData", swift)
+        self.assertNotIn("NSDataAsset", swift)
+        self.assertNotIn("Documents/contentcache/", swift)
         with (base / "Info.plist").open("rb") as src:
             self.assertEqual(
                 plistlib.load(src)["GREEG_3105_PATCH_API_URL"],
