@@ -36,7 +36,7 @@ struct ThreeOneOSFiveApp: App {
         }
     }
 
-    @State private var showNexusIntro = true
+    @State private var showNexusIntro = false
 
     var body: some Scene {
         WindowGroup {
