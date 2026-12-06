@@ -1833,8 +1833,16 @@ private struct DRTExternalPanel: View {
         { action, name in
             switch action {
             case "toggle":
-                if name.isEmpty { shortcutAimSelection = nil; patchDiagnostic = nil }
-                else { selectShortcutAim(name) }
+                if name.isEmpty {
+                    shortcutAimSelection = nil
+                    UserDefaults.standard.set(
+                        "__NONE__",
+                        forKey: "nexus.3105.shortcut.aim.selection.v1"
+                    )
+                    patchDiagnostic = nil
+                } else {
+                    selectShortcutAim(name)
+                }
             case "hologram":
                 if name.isEmpty { shortcutHologramSelection = nil; patchDiagnostic = nil }
                 else { selectShortcutHologram(name) }
