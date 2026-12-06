@@ -446,36 +446,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
 
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
-    var updatedAssetName: String? {
-        switch self {
-        case .head: return "DRTUpdatedHead"
-        case .neck: return "DRTUpdatedNeck"
-        case .chest: return "DRTUpdatedBody"
-        case .drag: return "DRTUpdatedDrag"
-        default: return nil
-        }
-    }
-
-    var hasUpdatedPackage: Bool {
-        GREEGProtectedPatchDelivery.isEnabled && DRTPrivatePatchMetadata.isEnabled(self)
-    }
-
     // ID de recibo antiguo autorizado, entregado por el servidor privado.
     var legacyPackageID: UUID? {
         DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID
-    }
-
-    var assetName: String {
-        if hasUpdatedPackage, let updatedAssetName { return updatedAssetName }
-        switch self {
-        case .neckAntenna: return "DRTAntennaNeck"
-        case .chestAntenna: return "DRTAntennaBody"
-        case .dragAntenna: return "DRTAntennaDrag"
-        case .mia, .scarface, .cartas: return "CieloMod\(rawValue.capitalized)"
-        case .morado, .celeste: return "DRTLocal\(rawValue.capitalized)"
-        case .greggPersonalizado: return "DRTGreggPersonalizado"
-        default: return "DRTVault\(rawValue.capitalized)"
-        }
     }
 
     // Verificar también los paquetes divididos en siete recursos. Una opción
@@ -957,7 +930,7 @@ extension DRTBundledPatchService {
             throw DRTOfflinePreparationError.unexpectedFilename(expectedPrefix)
         }
 
-        // Se valida y descifra el mismo recurso .3105 que utiliza el modo normal.
+        // Se valida el paquete descargado del catálogo privado, igual que en el flujo normal.
         let (_, decoded) = try bundledPackage(slot)
         guard let rule = decoded.project.rules.first,
               rule.hasReplacement,
