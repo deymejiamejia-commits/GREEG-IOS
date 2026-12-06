@@ -972,6 +972,7 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
 private final class NexusInterfaceAppearance: ObservableObject {
     private struct Manifest: Decodable {
         let version: Int
+        let revision: String
         let labels: [String: String]
         let accent: String
         let artwork: [String: String]
@@ -987,7 +988,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         components.fragment = nil
         return components.url
     }
-    private static let cacheKey = "nexus.interface.manifest.v1"
+    private static let cacheKey = "nexus.interface.manifest.v2"
     @Published private var manifest: Manifest?
     private var refreshing = false
 
@@ -1003,13 +1004,20 @@ private final class NexusInterfaceAppearance: ObservableObject {
         refreshing = true
         defer { refreshing = false }
         guard let url = Self.baseURL?.appendingPathComponent("manifest.json") else { return }
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 32_768,
-              let updated = try? JSONDecoder().decode(Manifest.self, from: data),
-              updated.version == 1 else { return }
-        manifest = updated
-        UserDefaults.standard.set(data, forKey: Self.cacheKey)
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        for attempt in 0..<2 {
+            if Task.isCancelled { return }
+            if let (data, response) = try? await URLSession.shared.data(for: request),
+               (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 32_768,
+               let updated = try? JSONDecoder().decode(Manifest.self, from: data),
+               updated.version == 1, !updated.revision.isEmpty {
+                guard !Task.isCancelled else { return }
+                manifest = updated
+                UserDefaults.standard.set(data, forKey: Self.cacheKey)
+                return
+            }
+            if attempt == 0 { try? await Task.sleep(for: .seconds(2)) }
+        }
     }
 
     var tabs: [NexusInterfaceTab] {
@@ -1041,7 +1049,10 @@ private final class NexusInterfaceAppearance: ObservableObject {
             : (configured ?? original)
         guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
         else { return nil }
-        return Self.baseURL?.appendingPathComponent(filename)
+        guard let url = Self.baseURL?.appendingPathComponent(filename) else { return nil }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "rev", value: manifest?.revision ?? "20261206-1")]
+        return components?.url
     }
 }
 
@@ -1079,6 +1090,7 @@ private struct NexusRemoteArtwork<Content: View>: View {
 }
 
 private struct DRTExternalLogin: View {
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     let onAccepted: (String, String?) -> Bool
     @StateObject private var announcer = DRTAudioAnnouncer.shared
@@ -1184,6 +1196,10 @@ private struct DRTExternalLogin: View {
         }
         .background(Color.black)
         .ignoresSafeArea(.container)
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await appearance.refresh()
+        }
     }
 
     @MainActor private func checkKey() async {
