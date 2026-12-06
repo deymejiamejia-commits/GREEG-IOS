@@ -325,3 +325,16 @@ class ShortcutActionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_saved_shortcut_profile_uses_verified_preferences_as_primary_store(self):
+        profile = SOURCE.split("struct DRTSavedPatchProfile", 1)[1].split(
+            "private enum DRTSavedPatchShortcutError", 1)[0]
+        load = profile.split("static func load()", 1)[1].split(
+            "@discardableResult", 1)[0]
+        save = profile.split("@discardableResult", 1)[1]
+        self.assertLess(load.index("for key in [storageKey, legacyStorageKey]"),
+                        load.index("if let url = profileURL()"))
+        self.assertIn('UserDefaults.standard.set(data, forKey: storageKey)', save)
+        self.assertIn('UserDefaults.standard.data(forKey: storageKey)', save)
+        self.assertIn('try data.write(to: url, options: .atomic)', save)
+        self.assertIn('// tratarlo como caché secundaria y no como condición de éxito.', save)
