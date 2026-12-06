@@ -2195,8 +2195,6 @@ private struct DRTExternalPanel: View {
                 Button { nativePage = nil } label: {
                     hologramTab("INICIO", icon: "scope", selected: false, compact: true)
                 }
-                Button { openNativePage(.status) } label: {
-                }
                 Button { openNativePage(.holograms) } label: {
                     hologramTab("HOLOGRAMAS", icon: "cube", selected: false, compact: true)
                 }
