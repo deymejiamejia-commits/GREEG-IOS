@@ -1003,7 +1003,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         refreshing = true
         defer { refreshing = false }
         guard let url = Self.baseURL?.appendingPathComponent("manifest.json") else { return }
-        let request = URLRequest(url: url, timeoutInterval: 8)
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 32_768,
               let updated = try? JSONDecoder().decode(Manifest.self, from: data),
@@ -2613,11 +2613,9 @@ private struct DRTExternalPanel: View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             if let nativePage {
-                if nativePage != .holograms {
+                if nativePage != .holograms && nativePage != .status {
                     lucioAtmosphere.ignoresSafeArea()
-                    if nativePage != .status {
-                        NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea()
-                    }
+                    NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea()
                 }
                 Group {
                     if nativePage == .status {
