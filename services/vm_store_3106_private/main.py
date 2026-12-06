@@ -19,6 +19,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
+import time
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.vm_store_3106_private.bridge import download_private, client_attestation_request, license_validate
 from services.greeg_3105_private.main import fetch_freefire_profile
@@ -39,15 +40,35 @@ def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_
     payload = {"action": action, "app_id": app_id}
     if asset_key is not None:
         payload["asset_key"] = asset_key
-    response = httpx.post(
-        base,
-        json=payload,
-        headers={"X-Asset-Gateway-Token": token, "apikey": api_key,
-                 "Content-Type": "application/json", "Cache-Control": "no-store"},
-        timeout=(5.0, 50.0),
-        follow_redirects=False,
-    )
-    response.raise_for_status()
+    headers = {
+        "X-Asset-Gateway-Token": token,
+        "apikey": api_key,
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+    }
+    response = None
+    # El gateway privado puede responder 503 durante una rotación o una
+    # recuperación breve de Storage. Reintentar solo fallos transitorios;
+    # nunca convertir un 401/403 en una respuesta autorizada.
+    for attempt in range(3):
+        try:
+            candidate = httpx.post(
+                base, json=payload, headers=headers,
+                timeout=(5.0, 50.0), follow_redirects=False,
+            )
+        except httpx.TransportError:
+            if attempt == 2:
+                raise
+            time.sleep(0.6 if attempt == 0 else 1.4)
+            continue
+        if candidate.status_code in (500, 502, 503, 504) and attempt < 2:
+            time.sleep(0.6 if attempt == 0 else 1.4)
+            continue
+        candidate.raise_for_status()
+        response = candidate
+        break
+    if response is None:
+        raise httpx.HTTPError("Private asset gateway did not respond after retries.")
     raw = response.content
     if not raw or len(raw) > (256 * 1024 if path.endswith("/catalog") else MAX_PACKAGE_BYTES):
         raise ValueError("Private asset response size is invalid.")
