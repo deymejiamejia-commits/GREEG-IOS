@@ -399,6 +399,7 @@ enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky, textures }
 
 enum DRTBundledPatchSlot: String, CaseIterable {
     case head = "HEAD"
+    case headAntenna = "HEAD_ANTENA"
     case neck = "NECK"
     case chest = "CHEST"
     case magic = "MAGIC"
@@ -510,7 +511,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
 
     var group: DRTBundledPatchGroup {
         switch self {
-        case .head, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
+        case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .bubbles, .nexusLogo: return .hologram
                 case .mia, .scarface, .cartas, .skyMia, .skyScarface, .skyNexus: return .sky
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
@@ -1196,7 +1197,7 @@ struct DRTSavedPatchProfile: Codable {
     var textureSlot: DRTBundledPatchSlot? { textureID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [.nexusLogo, .holoPersonaje, .bubbles]
-    private static let validAims: Set<DRTBundledPatchSlot> = [.head, .neck, .chest, .drag]
+    private static let validAims: Set<DRTBundledPatchSlot> = [.head, .headAntenna, .neck, .neckAntenna, .chest, .chestAntenna, .drag, .dragAntenna]
     private static let validSkies: Set<DRTBundledPatchSlot> = [.skyMia, .skyScarface, .skyNexus]
     private static let validTextures: Set<DRTBundledPatchSlot> = [
         .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,

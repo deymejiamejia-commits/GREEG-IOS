@@ -1526,6 +1526,15 @@ private struct NexusNativeHome: View {
         let slot: DRTBundledPatchSlot
         let button: CGPoint
         let anchor: CGPoint
+        var antennaSlot: DRTBundledPatchSlot {
+            switch slot {
+            case .head: return .headAntenna
+            case .neck: return .neckAntenna
+            case .chest: return .chestAntenna
+            case .drag: return .dragAntenna
+            default: return slot
+            }
+        }
     }
 
     private let markers = [
@@ -1639,9 +1648,9 @@ private struct NexusNativeHome: View {
                 .accessibilityHidden(true)
 
                 ForEach(markers, id: \.title) { marker in
-                    let selected = selection == marker.slot
+                    let selected = selection == marker.slot || selection == marker.antennaSlot
                     let expanded = expandedMarker == marker.title
-                    let antennaSelected = antennaPreview == marker.title
+                    let antennaSelected = selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(70, marker.button.y * size.height)
                     let color = selected || antennaSelected ? Color.green : blue
@@ -1674,7 +1683,7 @@ private struct NexusNativeHome: View {
 
                     if expanded {
                         Button {
-                            antennaPreview = antennaSelected ? nil : marker.title
+                            selectTarget("\(marker.title)_ANTENA")
                         } label: {
                             Label("\(marker.label) ANTENA", systemImage: antennaSelected ? "checkmark" : "antenna.radiowaves.left.and.right")
                                 .font(.system(size: 10, weight: .heavy))
@@ -3396,9 +3405,22 @@ private struct DRTExternalPanel: View {
     }
 
     private func selectShortcutAim(_ name: String) {
-        let targetName = name == "CHEST" ? "BODY" : name
-        guard let target = Target(rawValue: targetName) else { return }
-        let slot = slotForTarget(target, useAntenna: false)
+        let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let antennaSlot: DRTBundledPatchSlot?
+        switch normalized {
+        case "HEAD_ANTENA", "HEAD ANTENA": antennaSlot = .headAntenna
+        case "NECK_ANTENA", "NECK ANTENA": antennaSlot = .neckAntenna
+        case "CHEST_ANTENA", "BODY_ANTENA", "CHEST ANTENA", "BODY ANTENA": antennaSlot = .chestAntenna
+        case "DRAG_ANTENA", "DRAG ANTENA": antennaSlot = .dragAntenna
+        default: antennaSlot = nil
+        }
+        let slot: DRTBundledPatchSlot
+        if let antennaSlot { slot = antennaSlot }
+        else {
+            let targetName = normalized == "CHEST" ? "BODY" : normalized
+            guard let target = Target(rawValue: targetName) else { return }
+            slot = slotForTarget(target, useAntenna: false)
+        }
         shortcutAimSelection = shortcutAimSelection == slot ? nil : slot
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
