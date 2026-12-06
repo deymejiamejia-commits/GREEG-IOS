@@ -1733,6 +1733,7 @@ private struct DRTExternalPanel: View {
     @State private var characterDragStartFrame = 0
     @State private var activeHologram: DRTHologramChoice?
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
+    @State private var selectedHologramPreviewID: String?
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
     @State private var shortcutSkySelection: DRTBundledPatchSlot?
     @State private var shortcutTextureSelection: DRTBundledPatchSlot?
@@ -2439,7 +2440,7 @@ private struct DRTExternalPanel: View {
                                                startPoint: .leading, endPoint: .trailing),
                                 in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
-                    .disabled(patchBusy)
+                    .disabled(patchBusy || (page == .holograms && selectedHologramPreviewID != nil))
 
                 if page == .textures {
                     VStack(spacing: 6) {
@@ -2457,6 +2458,12 @@ private struct DRTExternalPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
                 }
 
+                if page == .holograms, selectedHologramPreviewID != nil {
+                    Text("Solo vista previa")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 if page == .holograms {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                         hologramTile("NINGUNO", slot: nil, artwork: nil)
@@ -2466,8 +2473,16 @@ private struct DRTExternalPanel: View {
                         hologramTile("HOLO SANGRE", slot: .pablo, artwork: "holo_sangre")
                         hologramTile("HOLO HALLOWEEN", slot: .holoPersonaje, artwork: "holo_halloween")
                         ForEach(appearance.previewHolograms) { card in
-                            hologramCardArtwork(card.title, artwork: card.id, selected: false)
-                                .accessibilityHint("Vista previa")
+                            let selected = selectedHologramPreviewID == card.id
+                            Button {
+                                selectedHologramPreviewID = selected ? nil : card.id
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            } label: {
+                                hologramCardArtwork(card.title, artwork: card.id, selected: selected)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .accessibilityHint("Solo vista previa")
                         }
                     }
                 } else if page == .skies {
@@ -2536,9 +2551,10 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
-        let selected = shortcutHologramSelection == slot
+        let selected = selectedHologramPreviewID == nil && shortcutHologramSelection == slot
         return Button {
-            shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
+            selectedHologramPreviewID = nil
+            shortcutHologramSelection = selected ? nil : slot
             patchDiagnostic = nil
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
