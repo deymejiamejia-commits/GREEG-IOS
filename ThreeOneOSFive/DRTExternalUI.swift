@@ -1472,25 +1472,23 @@ private struct NexusNativeHome: View {
 
     private var profileCard: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text("FREE FIRE INFO").font(.system(size: 11, weight: .black)).tracking(1.2)
-                Spacer()
-                Text(profile == nil ? "SIN VINCULAR" : "CUENTA VERIFICADA")
-                    .font(.system(size: 9, weight: .heavy))
-                    .foregroundStyle(profile == nil ? .white.opacity(0.55) : Color.green)
-            }
+            Text("FREE FIRE INFO").font(.system(size: 11, weight: .black)).tracking(1.2)
+                .accessibilityAddTraits(.isHeader)
             if let profile {
-                Text(profile.nickname).font(.system(size: 17, weight: .black)).lineLimit(1)
-                HStack(spacing: 14) {
-                    Label("NIVEL \(profile.level)", systemImage: "star.fill")
-                    Label("CLAN: \(profile.clanName)", systemImage: "person.3.fill").lineLimit(1)
-                }.font(.system(size: 10, weight: .bold)).foregroundStyle(blue)
-                Text("NIVEL DE CLAN \(profile.clanLevel) · UID \(profile.uid)")
-                    .font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                Text(profile.nickname).font(.headline.weight(.black))
+                let hasClan = profile.clanName != "Sin clan"
+                Label(hasClan ? "Clan: \(profile.clanName)" : "Sin clan", systemImage: "person.3.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(blue)
+                if hasClan {
+                    Text("NIVEL DEL CLAN \(profile.clanLevel)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 Text("VERSIÓN DEL JUEGO \(profile.gameVersion)")
-                    .font(.system(size: 9, weight: .heavy)).foregroundStyle(.white.opacity(0.82))
+                    .font(.caption2.weight(.heavy))
             } else {
-                Text("Vincula tu UID desde ESTADO para mostrar nombre, nivel y clan.")
+                Text("Vincula tu UID desde ESTADO para mostrar el perfil.")
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
             }
         }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
