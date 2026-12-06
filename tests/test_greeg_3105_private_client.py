@@ -11,6 +11,15 @@ SOURCE = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTBundl
 )
 
 class ProtectedClientCatalogTests(unittest.TestCase):
+    def test_release_uses_shared_gateway_for_license_and_private_catalog(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        info = (root / "ThreeOneOSFive/Info.plist").read_text(encoding="utf-8")
+        codemagic = (root / "codemagic.yaml").read_text(encoding="utf-8")
+        gateway = "https://nexus-catalogo-privado.onrender.com"
+        self.assertIn(gateway + "/api/validate", info)
+        self.assertIn(gateway, info)
+        self.assertIn(gateway, codemagic)
+        self.assertNotIn("nexus-seguridad-3105.onrender.com", info + codemagic)
     def test_no_hardcoded_package_uuid_or_hash(self):
         self.assertIsNone(re.search(
             r'UUID\(uuidString:\s*"[0-9a-fA-F-]{36}"\)', SOURCE
