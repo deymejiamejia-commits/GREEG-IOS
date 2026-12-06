@@ -574,12 +574,13 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
 
 async def fetch_freefire_profile(uid: str, region: str) -> dict:
     api_key = os.environ.get("FREEFIRE_API_KEY", "").strip()
-    if not api_key:
+    siambhau_key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
+    if not api_key and not siambhau_key:
         raise HTTPException(503, "Free Fire profile service is not configured.")
     params = {"uid": uid, "region": region}
     headers = {
         "x-api-key": api_key,
-        "User-Agent": "Nexus3105App/1.0",
+        "User-Agent": "XTerminioApp/2.0",
         "Accept": "application/json, image/*",
     }
     timeout = httpx.Timeout(18.0, connect=6.0)
@@ -587,6 +588,8 @@ async def fetch_freefire_profile(uid: str, region: str) -> dict:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             info = await _load_siambhau_profile(client, uid, region)
             if info is None:
+                if not api_key:
+                    raise HTTPException(502, "Free Fire profile provider is unavailable.")
                 info_response = await client.get(
                     "https://developers.freefirecommunity.com/api/v1/info",
                     params=params, headers=headers
