@@ -2265,27 +2265,25 @@ private struct DRTExternalPanel: View {
                 }
 
                 if page == .holograms {
-                    nativeHologramCard("HOLOGRAMA BURBUJAS", slot: .bubbles,
-                                        asset: "HologramaBurbujas", imageAspect: 1.30)
-                    nativeHologramCard("HOLOGRAMA LOGO NEXUS", slot: .nexusLogo,
-                                        asset: "NexusHomeWolf", imageAspect: 1.15)
-                    nativeHologramCard("HOLOGRAMA PERSONAJE", slot: .holoPersonaje)
+                    nativeHologramCard("HOLO CALAVERA", slot: .bubbles)
+                    nativeHologramCard("HOLO FUEGO", slot: .nexusLogo)
+                    nativeHologramCard("HOLO HALLOWEN", slot: .holoPersonaje)
+                    nativeHologramCard("HOLO SANGRE", slot: .pablo)
+                    nativeHologramCard("HOLO VERDE", slot: .mencho)
                 } else if page == .skies {
-                    nativeHologramCard("CIELO CON LOGO NEXUS", slot: .skyNexus,
-                                        asset: "NexusHomeWolf", imageAspect: 1.25, isSky: true)
-                    nativeHologramCard("CIELO MIA KHALIFA", slot: .skyMia,
-                                        asset: "NexusSkyMia", imageAspect: 1.25, isSky: true)
-                    nativeHologramCard("CIELO SCARFACE", slot: .skyScarface,
-                                        asset: "NexusSkyScarface", imageAspect: 1.25, isSky: true)
+                    nativeHologramCard("CIELO MOD CARTAS", slot: .skyNexus, isSky: true)
+                    nativeHologramCard("CIELO MIA KHALIFA", slot: .skyMia, isSky: true)
+                    nativeHologramCard("CIELO SCARFACE", slot: .skyScarface, isSky: true)
                 } else if page == .textures {
-                    textureRow("Goku", asset: "NexusTextureGoku", slot: .textureGoku, name: "GOKU")
-                    textureRow("Gordo", asset: "NexusTextureGordo", slot: .textureGordo, name: "GORDO")
-                    textureRow("Zelika Gordo", asset: "NexusTextureZelika", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
-                    textureRow("Zelika Normal", asset: nil, slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
-                    textureRow("Javier Miller", asset: "NexusTextureJavier", slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Goku", asset: nil, slot: .textureGoku, name: "GOKU")
+                    textureRow("Gordo", asset: nil, slot: .textureGordo, name: "GORDO")
+                    textureRow("Javier Miller", asset: nil, slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Maduro Nike", asset: nil, slot: .textureMaduroNike, name: "MADURO NIKE")
                     textureRow("Maduro Normal", asset: nil, slot: .textureMaduroNormal, name: "MADURO NORMAL")
-                    textureRow("Maduro Preso", asset: "NexusTextureMaduro", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
-                    textureRow("Presidente del Salvador", asset: "NexusTexturePresidente", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
+                    textureRow("Maduro Preso", asset: nil, slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
+                    textureRow("Presidente del Salvador", asset: nil, slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
+                    textureRow("Zelika Gordo", asset: nil, slot: .textureZelikaGordo, name: "ZELIKA GORDO")
+                    textureRow("Zelika Normal", asset: nil, slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
                 }
 
                 HStack(spacing: 8) {
@@ -2379,7 +2377,15 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 10) {
                 Color.black
                     .overlay {
-                        if let asset, let data = NSDataAsset(name: asset), let image = UIImage(data: data.data) {
+                        if let imageURL = DRTPrivatePatchMetadata.imageURL(for: slot) {
+                            AsyncImage(url: imageURL) { phase in
+                                if let image = phase.image {
+                                    image.resizable().scaledToFill()
+                                } else {
+                                    Color.black
+                                }
+                            }
+                        } else if let asset, let data = NSDataAsset(name: asset), let image = UIImage(data: data.data) {
                             Image(uiImage: image).resizable().scaledToFill()
                         }
                     }
@@ -3068,9 +3074,11 @@ private struct DRTExternalPanel: View {
     private func selectShortcutHologram(_ name: String) {
         let slot: DRTBundledPatchSlot?
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
-        case "HOLOGRAMA NEXUS LOGO", "HOLOGRAMA LOGO NEXUS", "NEXUS_LOGO": slot = .nexusLogo
-        case "HOLOGRAMA PERSONAJE", "HOLO_PERSONAJE": slot = .holoPersonaje
-        case "HOLOGRAMA BURBUJAS", "BUBBLES": slot = .bubbles
+        case "HOLO FUEGO", "HOLOGRAMA NEXUS LOGO", "HOLOGRAMA LOGO NEXUS", "NEXUS_LOGO": slot = .nexusLogo
+        case "HOLO HALLOWEN", "HOLOGRAMA PERSONAJE", "HOLO_PERSONAJE": slot = .holoPersonaje
+        case "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES": slot = .bubbles
+        case "HOLO SANGRE": slot = .pablo
+        case "HOLO VERDE": slot = .mencho
         default: slot = nil
         }
         guard let slot else { return }
