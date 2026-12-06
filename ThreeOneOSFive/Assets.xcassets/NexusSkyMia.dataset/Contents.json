@@ -2,7 +2,8 @@
   "data": [
     {
       "filename": "NexusSkyMia.webp",
-      "idiom": "universal"
+      "idiom": "universal",
+      "universal-type-identifier": "org.webmproject.webp"
     }
   ],
   "info": {
