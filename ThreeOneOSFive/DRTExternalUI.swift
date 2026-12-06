@@ -2795,8 +2795,6 @@ private struct DRTExternalPanel: View {
             Task.detached(priority: .utility) {
                 do {
                     try DRTBundledPatchService.refreshRemoteCatalogNow()
-                    try DRTBundledPatchService.ensureInstalled(in: .avatar)
-                    try DRTBundledPatchService.ensureInstalled(in: .hologram)
                 } catch { }
                 await MainActor.run { if !patchBusy { refreshPatchSelections() } }
             }
