@@ -1147,10 +1147,13 @@ struct DRTSavedPatchProfile: Codable {
     }
 
     static func load() -> DRTSavedPatchProfile? {
-        if let url = profileURL(), FileManager.default.fileExists(atPath: url.path) {
-            guard let data = try? Data(contentsOf: url),
-                  let item = try? JSONDecoder().decode(Self.self, from: data),
-                  item.valid else { return nil }
+        // El archivo es una copia de respaldo; si está incompleto o quedó
+        // corrupto por una interrupción, todavía se intenta recuperar el
+        // perfil validado de UserDefaults.
+        if let url = profileURL(),
+           let data = try? Data(contentsOf: url),
+           let item = try? JSONDecoder().decode(Self.self, from: data),
+           item.valid {
             return item
         }
         for key in [storageKey, legacyStorageKey] {
@@ -1171,8 +1174,7 @@ struct DRTSavedPatchProfile: Codable {
               hologram.map(validHolograms.contains) ?? true,
               aim.map(validAims.contains) ?? true,
               sky.map(validSkies.contains) ?? true,
-              texture.map(validTextures.contains) ?? true,
-              let url = profileURL() else { return false }
+              texture.map(validTextures.contains) ?? true else { return false }
         let item = Self(
             hologramID: hologram?.rawValue, aimID: aim?.rawValue,
             skyID: sky?.rawValue, textureID: texture?.rawValue,
@@ -1183,15 +1185,39 @@ struct DRTSavedPatchProfile: Codable {
             savedAt: Date()
         )
         guard let data = try? JSONEncoder().encode(item) else { return false }
-        do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: url, options: .atomic)
-            guard let reloaded = load(), reloaded.hologramID == item.hologramID,
-                  reloaded.aimID == item.aimID, reloaded.skyID == item.skyID,
-                  reloaded.textureID == item.textureID, reloaded.savedAt == item.savedAt else { return false }
-            UserDefaults.standard.set(data, forKey: storageKey)
-            return true
-        } catch { return false }
+        // Persistir primero en el almacén de preferencias del contenedor de la
+        // app: no hacer depender GUARDAR de que Application Support permita
+        // crear/escribir un archivo en ese instante.
+        guard let verified = try? JSONDecoder().decode(Self.self, from: data),
+              verified.valid,
+              verified.hologramID == item.hologramID,
+              verified.aimID == item.aimID,
+              verified.skyID == item.skyID,
+              verified.textureID == item.textureID else { return false }
+        UserDefaults.standard.set(data, forKey: storageKey)
+        guard let stored = UserDefaults.standard.data(forKey: storageKey),
+              let reloaded = try? JSONDecoder().decode(Self.self, from: stored),
+              reloaded.valid,
+              reloaded.hologramID == item.hologramID,
+              reloaded.aimID == item.aimID,
+              reloaded.skyID == item.skyID,
+              reloaded.textureID == item.textureID,
+              reloaded.savedAt == item.savedAt else { return false }
+
+        // Mantener compatibilidad con la lectura rápida por archivo, pero
+        // tratarlo como caché secundaria y no como condición de éxito.
+        if let url = profileURL() {
+            do {
+                try FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try data.write(to: url, options: .atomic)
+            } catch {
+                // UserDefaults ya contiene el perfil íntegro y verificable.
+            }
+        }
+        return true
     }
 }
 
