@@ -4104,8 +4104,24 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 var images: [String: String] = [:]
                 for slot in DRTBundledPatchSlot.allCases {
                     if let url = DRTPrivatePatchMetadata.imageURL(for: slot) {
-                        images[slot.rawValue] = url.absoluteString
+                        images[slot.rawValue.lowercased()] = url.absoluteString
                     }
+                }
+                // Bundled visual fallbacks keep the UI illustrated when a slot has no private preview.
+                let fallbackAssets: [String: String] = [
+                    "bubbles": "GreggWarriorHologram",
+                    "nexus_logo": "GreggWarriorHologram",
+                    "holo_personaje": "GreggWarriorHologram",
+                    "pablo": "GreggWarriorHologram",
+                    "mencho": "GreggWarriorHologram",
+                    "sky_nexus": "LucioSkyCartas",
+                    "sky_mia": "LucioSkyMia",
+                    "sky_scarface": "LucioSkyScarface"
+                ]
+                for (slot, assetName) in fallbackAssets where images[slot] == nil {
+                    guard let image = UIImage(named: assetName),
+                          let data = image.jpegData(compressionQuality: 0.82) else { continue }
+                    images[slot] = "data:image/jpeg;base64,\\(data.base64EncodedString())"
                 }
                 let background = DRTPrivatePatchMetadata.backgroundImageURL()?.absoluteString ?? ""
                 guard let imageData = try? JSONSerialization.data(withJSONObject: images, options: [.sortedKeys]),
