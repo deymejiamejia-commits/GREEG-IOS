@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "20261206-4",
+  "revision": "20261206-5",
   "labels": {
     "X TERMINIO V2": "X TERMINIO V2",
     "INICIO": "INICIO",
@@ -48,9 +48,9 @@
     "holo_calavera": "holo_calavera_v2.jpg",
     "holo_sangre": "holo_sangre_v4.jpg",
     "holo_halloween": "holo_halloween_v2.jpg",
-    "holo_morty": "holo_morty.jpg",
-    "holo_bicho_raro": "holo_bicho_raro.jpg",
-    "holo_gregg_logo": "holo_gregg_logo.jpg"
+    "holo_morty": "holo_morty_v2.jpg",
+    "holo_bicho_raro": "holo_bicho_raro_v2.jpg",
+    "holo_gregg_logo": "holo_gregg_logo_v2.jpg"
   },
   "tabs": [
     "home",
