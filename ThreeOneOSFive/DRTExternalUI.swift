@@ -1511,6 +1511,8 @@ private struct NexusNativeHome: View {
     let selectTarget: (String) -> Void
     let editProfileID: () -> Void
     @State private var characterLoaded = false
+    @State private var expandedMarker: String?
+    @State private var antennaPreview: String?
 
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
@@ -1627,7 +1629,7 @@ private struct NexusNativeHome: View {
                                              y: marker.anchor.y * canvasSize.height)
                         var line = Path()
                         line.move(to: CGPoint(x: marker.button.x * canvasSize.width,
-                                              y: marker.button.y * canvasSize.height))
+                                              y: max(70, marker.button.y * canvasSize.height)))
                         line.addLine(to: target)
                         let color = selection == marker.slot ? Color.green : blue
                         context.stroke(line, with: .color(color.opacity(0.8)), lineWidth: 1)
@@ -1638,13 +1640,20 @@ private struct NexusNativeHome: View {
 
                 ForEach(markers, id: \.title) { marker in
                     let selected = selection == marker.slot
-                    let color = selected ? Color.green : blue
-                    Button { selectTarget(marker.title) } label: {
+                    let expanded = expandedMarker == marker.title
+                    let antennaSelected = antennaPreview == marker.title
+                    let x = marker.button.x * size.width
+                    let y = max(70, marker.button.y * size.height)
+                    let color = selected || antennaSelected ? Color.green : blue
+                    Button {
+                        expandedMarker = expanded ? nil : marker.title
+                        selectTarget(marker.title)
+                    } label: {
                         HStack(spacing: 6) {
                             Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
                                 .foregroundStyle(color)
                             Text(verbatim: marker.label)
-                            Image(systemName: "chevron.right")
+                            Image(systemName: expanded ? "chevron.up" : "chevron.right")
                                 .foregroundStyle(color)
                         }
                         .font(.system(size: 10, weight: .heavy))
@@ -1660,7 +1669,30 @@ private struct NexusNativeHome: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
-                    .position(x: marker.button.x * size.width, y: marker.button.y * size.height)
+                    .accessibilityValue(expanded ? "Variantes abiertas" : "")
+                    .position(x: x, y: y)
+
+                    if expanded {
+                        Button {
+                            antennaPreview = antennaSelected ? nil : marker.title
+                        } label: {
+                            Label("\(marker.label) ANTENA", systemImage: antennaSelected ? "checkmark" : "antenna.radiowaves.left.and.right")
+                                .font(.system(size: 10, weight: .heavy))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .foregroundStyle(.white)
+                                .frame(width: 116, height: 32)
+                                .background(panel, in: Capsule())
+                                .overlay(Capsule().strokeBorder(antennaSelected ? Color.green : blue))
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(antennaSelected ? .isSelected : [])
+                        .accessibilityHint("Selección visual")
+                        .position(x: min(max(x, 62), size.width - 62), y: y - 44)
+                        .zIndex(1)
+                    }
                 }
             }
         }
