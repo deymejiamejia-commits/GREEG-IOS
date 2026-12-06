@@ -245,7 +245,7 @@ workflows:
           COMMIT_REF=$(git -C "$CM_BUILD_DIR" rev-parse --short=12 HEAD)
           echo "3105 checkout: $(git -C "$CM_BUILD_DIR" rev-parse HEAD)"
           IPA_PATH="$OUTPUT_DIR/$IPA_NAME-3105-$COMMIT_REF.ipa"
-          STAGED_ZIP="$OUTPUT_DIR/.3105-packaging.zip"
+          STAGED_ZIP="$OUTPUT_DIR/.3105-packaging.ipa.zip"
           rm -f "$IPA_PATH" "$STAGED_ZIP"
           echo "=== Auditoría previa al ZIP: archivos más pesados ==="
           du -sh "$APP_PATH" || true
@@ -272,24 +272,53 @@ workflows:
           # La ruta del artefacto solo se crea después de verificar el ZIP completo.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          (
-            cd "$OUTPUT_DIR"
-            /usr/bin/zip -X -r -q "$STAGED_ZIP" Payload
-            echo "Archivos más grandes del Payload (KiB):"
-            du -ak Payload | sort -nr | sed -n '1,20p'
-          )
+          # Crear la IPA con Apple's ditto para preservar la estructura del bundle,
+          # permisos y enlaces simbólicos de iOS. --keepParent conserva Payload/ en la raíz.
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
 
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
           /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
-          if /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -E '(^|/)\._'; then
-            echo "ERROR: la IPA contiene metadatos AppleDouble no admitidos."
+          if /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -E '(^|/)\\._|^__MACOSX/'; then
+            echo "ERROR: la IPA contiene metadatos AppleDouble/recursos de macOS."
             exit 1
           fi
 
           /usr/bin/unzip -qq "$STAGED_ZIP" -d "$CHECK_DIR"
           EXTRACTED_APP="$CHECK_DIR/Payload/3105.app"
           test -s "$EXTRACTED_APP/Info.plist"
+          # Comprobar desde el ZIP final que Info.plist está en la ruta que espera GBox.
+          python3 - "$STAGED_ZIP" "$EXTRACTED_APP/Info.plist" <<'PYTHON'
+          import plistlib
+          import sys
+          import zipfile
+          from pathlib import PurePosixPath
+
+          archive_path, extracted_plist = sys.argv[1:3]
+          with zipfile.ZipFile(archive_path) as archive:
+              names = archive.namelist()
+              app_dirs = {
+                  PurePosixPath(name).parts[1]
+                  for name in names
+                  if len(PurePosixPath(name).parts) > 1
+                  and PurePosixPath(name).parts[0] == "Payload"
+                  and PurePosixPath(name).parts[1].endswith(".app")
+              }
+              expected = "Payload/3105.app/Info.plist"
+              if expected not in names:
+                  raise SystemExit(f"IPA inválida: falta {expected}")
+              if app_dirs != {"3105.app"}:
+                  raise SystemExit(f"IPA inválida: bundles inesperados: {sorted(app_dirs)}")
+              with archive.open(expected) as stream:
+                  archived_info = plistlib.load(stream)
+              with open(extracted_plist, "rb") as stream:
+                  extracted_info = plistlib.load(stream)
+              if archived_info != extracted_info:
+                  raise SystemExit("Info.plist del ZIP no coincide con el bundle extraído.")
+              if not archived_info.get("CFBundleExecutable") or not archived_info.get("CFBundleIdentifier"):
+                  raise SystemExit("Info.plist incompleto: falta ejecutable o identificador.")
+              print("IPA auditada: Info.plist legible y ubicado en Payload/3105.app/.")
+          PYTHON
           EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
           test -n "$EXECUTABLE"
           test -s "$EXTRACTED_APP/$EXECUTABLE"
