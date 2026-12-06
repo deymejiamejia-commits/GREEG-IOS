@@ -63,7 +63,7 @@ MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
-    "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre", "holo_verde",
+    "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
@@ -73,7 +73,7 @@ SUPPORTED_SLOTS = frozenset({
 # Its catalog and package delivery stay isolated by app_id and Storage bucket.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
-    "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre", "holo_verde",
+    "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
     "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
