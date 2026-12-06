@@ -1354,7 +1354,6 @@ private struct NexusNativeHome: View {
                     profileCard
                     HStack(spacing: 8) {
                         navigationLabel("INICIO", icon: "scope", active: true)
-                        Button { openPage(.status) } label: { navigationLabel("ESTADO", icon: "chart.bar.fill", active: false) }.buttonStyle(.plain)
                         Button { openPage(.holograms) } label: { navigationLabel("HOLOGRAMAS", icon: "cube", active: false) }.buttonStyle(.plain)
                     }
                 }
