@@ -9,10 +9,11 @@ SERVICE = (ROOT / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encod
 class SkyTargetResolutionTests(unittest.TestCase):
     def test_sky_target_comes_from_the_verified_private_package(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
-            "private static func encryptedVaultData", 1
+            "private static func bundledPackage", 1
         )[0]
         self.assertIn("let relativePath = rule.relativePath", resolver)
-        self.assertIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertNotIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
+        self.assertIn("!relativePath.contains(\"..\")", resolver)
         self.assertIn("PatchPathValidator.canonicalRelativePath(relativePath)", resolver)
         self.assertIn("resolveContainedTargetURL(", resolver)
         self.assertNotIn("optionalmap_pony", resolver)
@@ -20,7 +21,7 @@ class SkyTargetResolutionTests(unittest.TestCase):
 
     def test_only_regular_non_symlink_sky_files_are_accepted(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
-            "private static func encryptedVaultData", 1
+            "private static func bundledPackage", 1
         )[0]
         self.assertIn(".isRegularFileKey", resolver)
         self.assertIn(".isSymbolicLinkKey", resolver)
@@ -33,7 +34,7 @@ class SkyTargetResolutionTests(unittest.TestCase):
 
     def test_exact_target_path_must_stay_contained(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
-            "private static func encryptedVaultData", 1
+            "private static func bundledPackage", 1
         )[0]
         self.assertIn("canonicalRelativePath(relativePath)", resolver)
         self.assertIn("standardizedCandidate.hasPrefix(standardizedRoot + \"/\")", resolver)
@@ -41,7 +42,7 @@ class SkyTargetResolutionTests(unittest.TestCase):
 
     def test_missing_exact_sky_file_fails_closed(self):
         resolver = SERVICE.split("private static func packageWithResolvedSkyTarget", 1)[1].split(
-            "private static func encryptedVaultData", 1
+            "private static func bundledPackage", 1
         )[0]
         self.assertIn("guard values?.isRegularFile == true", resolver)
         self.assertIn("values?.isSymbolicLink == false", resolver)
