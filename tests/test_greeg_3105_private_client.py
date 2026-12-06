@@ -34,9 +34,10 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        # Catálogo vigente: cuatro controles, cinco hologramas, tres cielos y nueve texturas.
+        # Catálogo vigente: cuatro controles normales, cuatro variantes ANTENA, cinco hologramas, tres cielos y nueve texturas.
         for slot in (
             "head", "neck", "chest", "drag",
+            "head_antena", "body_antena", "neck_antena", "drag_antena",
             "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
             "sky_mia", "sky_scarface", "sky_nexus",
             "texture_goku", "texture_gordo", "texture_javier_miller",
