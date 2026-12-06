@@ -2196,7 +2196,6 @@ private struct DRTExternalPanel: View {
                     hologramTab("INICIO", icon: "scope", selected: false, compact: true)
                 }
                 Button { openNativePage(.status) } label: {
-                    hologramTab("ESTADO", icon: "chart.bar.fill", selected: true, compact: true)
                 }
                 Button { openNativePage(.holograms) } label: {
                     hologramTab("HOLOGRAMAS", icon: "cube", selected: false, compact: true)
@@ -2289,7 +2288,6 @@ private struct DRTExternalPanel: View {
 
                 HStack(spacing: 8) {
                     Button { nativePage = nil } label: { hologramTab("INICIO", icon: "scope", selected: false) }
-                    Button { openNativePage(.status) } label: { hologramTab("ESTADO", icon: "chart.bar.fill", selected: page == .status) }
                     Button { openNativePage(.holograms) } label: { hologramTab("HOLOGRAMAS", icon: "cube", selected: page == .holograms) }
                 }
                 .padding(.top, 2)
