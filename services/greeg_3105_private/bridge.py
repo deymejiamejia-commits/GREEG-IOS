@@ -141,13 +141,28 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
     now = time.monotonic()
     if cached and now - cached[0] < _LICENSE_VALIDATION_CACHE_TTL:
         return dict(cached[1])
-    response = httpx.post(
-        "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/validate",
-        json={"key": normalized_key, "device_id": normalized_device, "app_id": app_id},
-        headers={"Content-Type": "application/json", "Cache-Control": "no-store"},
-        timeout=(5.0, 30.0),
-        follow_redirects=False,
-    )
+    response = None
+    for attempt in range(3):
+        try:
+            candidate = httpx.post(
+                "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/validate",
+                json={"key": normalized_key, "device_id": normalized_device, "app_id": app_id},
+                headers={"Content-Type": "application/json", "Cache-Control": "no-store"},
+                timeout=(5.0, 30.0),
+                follow_redirects=False,
+            )
+        except httpx.TransportError:
+            if attempt == 2:
+                raise
+            time.sleep(0.6 if attempt == 0 else 1.4)
+            continue
+        if candidate.status_code in (500, 502, 503, 504) and attempt < 2:
+            time.sleep(0.6 if attempt == 0 else 1.4)
+            continue
+        response = candidate
+        break
+    if response is None:
+        raise httpx.HTTPError("New license service did not respond after retries.")
     if response.status_code in (401, 403):
         return {"valid": False}
     response.raise_for_status()
