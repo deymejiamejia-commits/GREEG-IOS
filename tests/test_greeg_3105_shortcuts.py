@@ -323,8 +323,6 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("GREEG3105.PatchRestoreInspection", inspection)
         self.assertNotIn("throw PatchPackageError.restoreFailed", inspection)
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_saved_shortcut_profile_uses_verified_preferences_as_primary_store(self):
         profile = SOURCE.split("struct DRTSavedPatchProfile", 1)[1].split(
@@ -338,3 +336,6 @@ if __name__ == "__main__":
         self.assertIn('UserDefaults.standard.data(forKey: storageKey)', save)
         self.assertIn('try data.write(to: url, options: .atomic)', save)
         self.assertIn('// tratarlo como caché secundaria y no como condición de éxito.', save)
+
+if __name__ == "__main__":
+    unittest.main()
