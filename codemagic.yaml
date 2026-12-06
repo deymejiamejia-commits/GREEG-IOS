@@ -279,7 +279,7 @@ workflows:
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
           /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
-          if /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -E '(^|/)\\._|^__MACOSX/'; then
+          if /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -E '(^|/)\._'; then
             echo "ERROR: la IPA contiene metadatos AppleDouble/recursos de macOS."
             exit 1
           fi
