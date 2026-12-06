@@ -1054,79 +1054,80 @@ private struct DRTExternalLogin: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: 14) {
-                    GeometryReader { artwork in
-                        let side = artwork.size.width
+            let width = geometry.size.width
+            let height = geometry.size.height
 
-                        AsyncImage(url: appearance.artwork("login")) { phase in
-                            let hasArtwork = phase.image != nil
+            AsyncImage(url: appearance.artwork("login")) { phase in
+                let hasArtwork = phase.image != nil
 
-                            ZStack {
-                                if let image = phase.image {
-                                    image.resizable().scaledToFit()
-                                        .accessibilityHidden(true)
-                                        .allowsHitTesting(false)
-                                } else {
-                                    Text(appearance.label("X TERMINIO V2"))
-                                        .font(.largeTitle.weight(.black))
-                                        .foregroundStyle(.white)
-                                        .position(x: side * 0.5, y: side * 0.35)
-                                }
-
-                                Color.clear
-                                    .frame(width: side * 0.68, height: side * 0.087)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { keyboardFocused = true }
-                                    .position(x: side * 0.495, y: side * 0.807)
-                                    .accessibilityHidden(true)
-
-                                TextField(hasArtwork ? "" : "Ingresa tu KEY", text: $key)
-                                    .textFieldStyle(.plain)
-                                    .font(.system(size: max(14, side * 0.035), weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .tint(.white)
-                                    .textInputAutocapitalization(.characters)
-                                    .autocorrectionDisabled()
-                                    .keyboardType(.asciiCapable)
-                                    .submitLabel(.go)
-                                    .focused($keyboardFocused)
-                                    .onSubmit { Task { await checkKey() } }
-                                    .frame(width: side * 0.51, height: side * 0.054, alignment: .leading)
-                                    .background((keyboardFocused || !key.isEmpty) || !hasArtwork ? Color.black : Color.clear)
-                                    .position(x: side * 0.542, y: side * 0.807)
-                                    .accessibilityLabel("Ingresa tu KEY")
-
-                                Button {
-                                    Task { await checkKey() }
-                                } label: {
-                                    Group {
-                                        if hasArtwork {
-                                            Color.clear
-                                        } else {
-                                            Text("Activar")
-                                                .font(.headline)
-                                                .foregroundStyle(.white)
-                                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                                .background(.blue, in: RoundedRectangle(cornerRadius: 8))
-                                        }
-                                    }
-                                    .frame(width: side * 0.31, height: max(44, side * 0.085))
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                                .position(x: side * 0.5, y: side * 0.9)
-                                .accessibilityLabel("Activar")
-                            }
-                            .frame(width: side, height: side)
-                        }
+                ZStack {
+                    if let image = phase.image {
+                        image.resizable()
+                            .frame(width: width, height: height)
+                            .accessibilityHidden(true)
+                            .allowsHitTesting(false)
+                    } else {
+                        Text(appearance.label("X TERMINIO V2"))
+                            .font(.largeTitle.weight(.black))
+                            .foregroundStyle(.white)
+                            .position(x: width * 0.5, y: height * 0.35)
                     }
-                    .aspectRatio(1, contentMode: .fit)
 
+                    Color.clear
+                        .frame(width: width * 0.68, height: height * 0.087)
+                        .contentShape(Rectangle())
+                        .onTapGesture { keyboardFocused = true }
+                        .position(x: width * 0.495, y: height * 0.807)
+                        .accessibilityHidden(true)
+
+                    TextField(hasArtwork ? "" : "Ingresa tu KEY", text: $key)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: max(14, width * 0.035), weight: .semibold))
+                        .foregroundStyle(.white)
+                        .tint(.white)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .keyboardType(.asciiCapable)
+                        .submitLabel(.go)
+                        .focused($keyboardFocused)
+                        .onSubmit { Task { await checkKey() } }
+                        .frame(width: width * 0.51, height: height * 0.054, alignment: .leading)
+                        .background((keyboardFocused || !key.isEmpty) || !hasArtwork ? Color.black : Color.clear)
+                        .position(x: width * 0.542, y: height * 0.807)
+                        .accessibilityLabel("Ingresa tu KEY")
+
+                    Button {
+                        Task { await checkKey() }
+                    } label: {
+                        Group {
+                            if hasArtwork {
+                                Color.clear
+                            } else {
+                                Text("Activar")
+                                    .font(.headline)
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(.blue, in: RoundedRectangle(cornerRadius: 8))
+                            }
+                        }
+                        .frame(width: width * 0.31, height: max(44, height * 0.085))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .position(x: width * 0.5, y: height * 0.9)
+                    .accessibilityLabel("Activar")
+                }
+                .frame(width: width, height: height)
+            }
+            .overlay {
+                VStack(spacing: 8) {
                     if loading {
                         ProgressView("Verificando KEY…")
                             .tint(.white)
+                            .foregroundStyle(.white)
+                            .padding(10)
+                            .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
                     }
 
                     if !message.isEmpty {
@@ -1139,14 +1140,13 @@ private struct DRTExternalLogin: View {
                             .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
-                .frame(maxWidth: 440)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 18)
-                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                .frame(maxWidth: min(width * 0.88, 500))
+                .position(x: width * 0.5, y: height * 0.70)
+                .allowsHitTesting(false)
             }
-            .scrollDismissesKeyboard(.interactively)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Color.black)
+        .ignoresSafeArea(.container)
     }
 
     @MainActor private func checkKey() async {
