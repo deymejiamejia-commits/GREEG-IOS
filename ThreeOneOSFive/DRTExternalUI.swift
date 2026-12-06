@@ -963,42 +963,59 @@ private struct DRTExternalLogin: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 14) {
-                    Image("GreggChristmasKeyLogin")
-                        .resizable()
-                        .scaledToFit()
-                        .accessibilityHidden(true)
+                    GeometryReader { artwork in
+                        let side = artwork.size.width
 
-                    TextField("Ingresa tu KEY", text: $key)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .keyboardType(.asciiCapable)
-                        .submitLabel(.go)
-                        .focused($keyboardFocused)
-                        .onSubmit { Task { await checkKey() } }
-                        .padding(.horizontal, 16)
-                        .frame(height: 54)
-                        .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 13))
-                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(.white.opacity(0.72), lineWidth: 1))
-                        .foregroundStyle(.white)
-                        .tint(.white)
-                        .accessibilityLabel("Ingresa tu KEY")
+                        ZStack {
+                            Image("GreggChristmasKeyLogin")
+                                .resizable()
+                                .scaledToFit()
+                                .accessibilityHidden(true)
+                                .allowsHitTesting(false)
 
-                    Button {
-                        Task { await checkKey() }
-                    } label: {
-                        HStack(spacing: 10) {
-                            if loading { ProgressView().tint(.black) }
-                            Text(loading ? "VERIFICANDO..." : "ENTRAR")
-                                .font(.system(size: 17, weight: .black, design: .rounded))
-                                .tracking(1.1)
+                            Color.clear
+                                .frame(width: side * 0.68, height: side * 0.087)
+                                .contentShape(Rectangle())
+                                .onTapGesture { keyboardFocused = true }
+                                .position(x: side * 0.495, y: side * 0.807)
+                                .accessibilityHidden(true)
+
+                            TextField("", text: $key)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: max(14, side * 0.035), weight: .semibold))
+                                .foregroundStyle(.white)
+                                .tint(.white)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .keyboardType(.asciiCapable)
+                                .submitLabel(.go)
+                                .focused($keyboardFocused)
+                                .onSubmit { Task { await checkKey() } }
+                                .frame(width: side * 0.51, height: side * 0.054, alignment: .leading)
+                                .background((keyboardFocused || !key.isEmpty) ? Color.black : Color.clear)
+                                .position(x: side * 0.542, y: side * 0.807)
+                                .accessibilityLabel("Ingresa tu KEY")
+
+                            Button {
+                                Task { await checkKey() }
+                            } label: {
+                                Color.clear
+                                    .frame(width: side * 0.31, height: max(44, side * 0.085))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .position(x: side * 0.5, y: side * 0.9)
+                            .accessibilityLabel("Activar")
                         }
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 13))
+                        .frame(width: side, height: side)
                     }
-                    .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("Entrar")
+                    .aspectRatio(1, contentMode: .fit)
+
+                    if loading {
+                        ProgressView("Verificando KEY…")
+                            .tint(.white)
+                    }
 
                     if !message.isEmpty {
                         Text(message)
