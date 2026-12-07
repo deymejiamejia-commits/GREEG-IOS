@@ -55,6 +55,17 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('"HOLO GREGG LOGO"', ui)
         self.assertIn('slot = .holoGreggLogo', ui)
 
+    def test_device_bound_encryption_is_registered_and_used(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        runtime = (root / "DRTRuntimeIntegrity.swift").read_text(encoding="utf-8")
+        attestation = (root / "ThreeOneOSFive/DRTClientAttestation.swift").read_text(encoding="utf-8")
+        delivery = (root / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encoding="utf-8")
+        self.assertIn("encryptionPublicKeyData()", runtime)
+        self.assertIn("deriveSharedSecret", runtime)
+        self.assertIn("encryption_public_key_b64", attestation)
+        self.assertIn("AES.GCM.open", attestation)
+        self.assertIn("decryptResponse(", delivery)
+
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
