@@ -15,13 +15,13 @@ enum DRTClientAttestation {
     private static let renewalInterval: TimeInterval = 47 * 60 * 60
 
     private static func state() throws -> State {
-        let url = try DRTSoftwareDeviceKey.storageURL(fileName: stateFileName)
+        let url = try DRTSecureEnclaveDeviceKey.storageURL(fileName: stateFileName)
         if let data = try? Data(contentsOf: url),
            let value = try? JSONDecoder().decode(State.self, from: data) {
             // If the installation key was lost or corrupted, force a fresh
             // enrollment instead of reusing a server registration for a new key.
             if value.registeredAt != nil {
-                let keyIsUsable = try DRTSoftwareDeviceKey.hasUsablePrivateKey()
+                let keyIsUsable = try DRTSecureEnclaveDeviceKey.hasUsablePrivateKey()
                 if !keyIsUsable {
                     return State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
                 }
@@ -33,7 +33,7 @@ enum DRTClientAttestation {
 
     private static func save(_ value: State) throws {
         let data = try JSONEncoder().encode(value)
-        let url = try DRTSoftwareDeviceKey.storageURL(fileName: stateFileName)
+        let url = try DRTSecureEnclaveDeviceKey.storageURL(fileName: stateFileName)
         do {
             try data.write(to: url, options: [.atomic])
             try FileManager.default.setAttributes(
@@ -107,7 +107,7 @@ enum DRTClientAttestation {
     }
 
     private static func sign(_ message: String, reason: String) throws -> String {
-        let signature = try DRTSoftwareDeviceKey.sign(Data(message.utf8), reason: reason)
+        let signature = try DRTSecureEnclaveDeviceKey.sign(Data(message.utf8), reason: reason)
         guard signature.count == 64 else { throw AttestationError.invalidSignatureEncoding }
         return signature.base64EncodedString()
     }
@@ -142,12 +142,12 @@ enum DRTClientAttestation {
         }
 
         if current.registeredAt != nil {
-            try DRTSoftwareDeviceKey.rotate()
+            try DRTSecureEnclaveDeviceKey.rotate()
             current = State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
             try save(current)
         }
 
-        let publicKey = try DRTSoftwareDeviceKey.publicKeyData(
+        let publicKey = try DRTSecureEnclaveDeviceKey.publicKeyData(
             reason: "Registrar este dispositivo para proteger los paquetes privados"
         )
         guard publicKey.count == 65, publicKey.first == 0x04 else {
@@ -202,7 +202,7 @@ enum DRTClientAttestation {
         } catch AttestationError.serverRejected(let status) where status == 409 {
             // The isolated server may not know a key registered on the former server.
             // Rotate once and enroll it on the new isolated registry.
-            try DRTSoftwareDeviceKey.rotate()
+            try DRTSecureEnclaveDeviceKey.rotate()
             current = State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
             try save(current)
             current = try registerIfNeeded(
