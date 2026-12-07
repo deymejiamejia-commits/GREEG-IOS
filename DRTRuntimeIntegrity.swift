@@ -85,7 +85,12 @@ enum DRTSecureEnclaveDeviceKey {
     }
 
     private static func privateKey() throws -> SecKey {
-        var query = privateKeyQuery(returnReference: true)
+        // Remove the legacy exportable P-256 key file left by previous 3105 builds.
+        let legacyKeyURL = try storageURL(fileName: "a.bin")
+        if FileManager.default.fileExists(atPath: legacyKeyURL.path) {
+            try? FileManager.default.removeItem(at: legacyKeyURL)
+        }
+        let query = privateKeyQuery(returnReference: true)
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecSuccess, let item { return item as! SecKey }
