@@ -192,7 +192,7 @@ enum DRTPrivatePatchMetadata {
     private static let shared = Cache()
 
     static func entry(for name: String) -> Entry? { shared.get(name) }
-    static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 30) }
+    static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 120) }
     static func backgroundImageURL() -> URL? { shared.backgroundImageURL() }
     static func update(_ raw: Data) throws { try shared.update(raw) }
 
@@ -598,7 +598,12 @@ enum DRTBundledPatchService {
     /// ACTIVAR solo hace lectura local de estos paquetes, evitando agotar
     /// el tiempo de ejecución de App Intents en segundo plano.
     static func prepareShortcutPackages(_ slots: [DRTBundledPatchSlot]) throws {
-        try ensureRemoteCatalog()
+        guard GREEGProtectedPatchDelivery.isEnabled else {
+            throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
+        }
+        // El catálogo recién comprobado por GUARDAR se reutiliza; si venció,
+        // refreshCatalog lo consulta de nuevo antes de preparar los paquetes.
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
         guard (1...4).contains(slots.count), Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
@@ -614,12 +619,20 @@ enum DRTBundledPatchService {
     }
 
     static func refreshRemoteCatalogNow() throws {
-        // Los Atajos nunca deben aplicar desde una autorización local/offline.
-        // Cada activación exige consultar el catálogo protegido al servidor.
+        // ACTIVAR desde Atajos conserva su comprobación remota forzada.
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
         try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+    }
+
+    /// Guarda puede reutilizar el catálogo privado comprobado durante 120 s.
+    /// No cambia la comprobación forzada que se ejecuta al activar.
+    static func refreshRemoteCatalogIfNeeded() throws {
+        guard GREEGProtectedPatchDelivery.isEnabled else {
+            throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
+        }
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
     }
 
     // Capa de protección para que un ZIP de la IPA no contenga archivos .3105
