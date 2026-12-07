@@ -260,18 +260,29 @@ Deno.serve(async (req: Request) => {
         expires_at: new Date(expiry).toISOString(), max_devices: 1,
       }, { onConflict: "app_id,license_hash" }).select("id").single();
       if (error || !lic) return json({ ok: false, error: "license_mirror_unavailable" }, 503);
-      const { data: existing, error: lookupError } = await admin.from("nexus_devices").select("id")
-        .eq("license_id", lic.id).eq("app_id", appId).eq("device_hash", p.device_hash)
-        .is("deactivated_at", null).maybeSingle();
+      const { data: activeDevices, error: lookupError } = await admin.from("nexus_devices").select("id,device_hash")
+        .eq("license_id", lic.id).eq("app_id", appId).is("deactivated_at", null);
       if (lookupError) return json({ ok: false, error: "device_mirror_unavailable" }, 503);
+      // Gregg is the authoritative license/device validator. Reaching this
+      // operation means it has already accepted this exact app_id + device_id.
+      // Reconcile the private attestation mirror to that confirmed binding:
+      // retire stale device rows before inserting the currently authorized one.
+      const staleIds = (activeDevices || [])
+        .filter((device: { id: string; device_hash: string }) => device.device_hash !== p.device_hash)
+        .map((device: { id: string }) => device.id);
+      if (staleIds.length) {
+        const { error: retireError } = await admin.from("nexus_devices")
+          .update({ deactivated_at: new Date().toISOString() }).in("id", staleIds);
+        if (retireError) return json({ ok: false, error: "device_mirror_retire_failed" }, 503);
+      }
+      const existing = (activeDevices || []).find(
+        (device: { id: string; device_hash: string }) => device.device_hash === p.device_hash
+      );
       if (existing) {
         const { error: updateError } = await admin.from("nexus_devices")
           .update({ last_seen_at: new Date().toISOString() }).eq("id", existing.id);
         if (updateError) return json({ ok: false, error: "device_mirror_update_failed" }, 503);
       } else {
-        const { count, error: countError } = await admin.from("nexus_devices")
-          .select("id", { count: "exact", head: true }).eq("license_id", lic.id).is("deactivated_at", null);
-        if (countError || (count ?? 0) >= 1) return json({ ok: false, error: "device_limit_reached" }, 403);
         const { error: insertError } = await admin.from("nexus_devices").insert({
           license_id: lic.id, app_id: appId, device_hash: p.device_hash,
         });
