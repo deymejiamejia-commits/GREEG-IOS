@@ -72,34 +72,70 @@ private struct VMActivationLightning: View {
 
 
 // Visor fijo: un solo personaje, sin UID ni solicitudes a Games Kinbo.
+private struct NexusChristmasAnimatedBorder<S: Shape>: View {
+    let shape: S
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+            let angle = timeline.date.timeIntervalSinceReferenceDate * 68
+            shape.stroke(
+                AngularGradient(
+                    colors: [
+                        Color(red: 1.0, green: 0.96, blue: 0.94),
+                        Color(red: 0.86, green: 0.025, blue: 0.075),
+                        .white,
+                        Color(red: 0.68, green: 0.0, blue: 0.035),
+                        .white
+                    ],
+                    center: .center,
+                    startAngle: .degrees(angle),
+                    endAngle: .degrees(angle + 360)
+                ),
+                style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
+            )
+            .shadow(color: .red.opacity(0.48), radius: 5)
+            .shadow(color: .white.opacity(0.35), radius: 2)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct NexusChristmasOverlay3105: View {
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                ForEach(0..<18, id: \.self) { index in
-                    Image(systemName: "snowflake")
-                        .font(.system(size: CGFloat(8 + (index % 4) * 2), weight: .medium))
-                        .foregroundStyle(.white.opacity(0.34))
-                        .position(
-                            x: geometry.size.width * CGFloat((index * 37 + 13) % 100) / 100,
-                            y: geometry.size.height * CGFloat((index * 61 + 19) % 100) / 100
-                        )
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+            Canvas { context, size in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                guard size.width > 0, size.height > 0 else { return }
+
+                // Copos grandes y pequeños que caen continuamente por toda la pantalla.
+                for index in 0..<42 {
+                    let seed = Double(index)
+                    let speed = 0.075 + Double(index % 7) * 0.012
+                    let progress = (time * speed + seed * 0.173).truncatingRemainder(dividingBy: 1)
+                    let baseX = CGFloat((index * 47 + 11) % 100) / 100 * size.width
+                    let sway = CGFloat(sin(time * (0.8 + seed * 0.025) + seed)) * (8 + CGFloat(index % 5) * 3)
+                    let point = CGPoint(x: min(max(baseX + sway, 5), size.width - 5),
+                                        y: CGFloat(progress) * (size.height + 28) - 14)
+                    let glyph = Text(index % 5 == 0 ? "✳" : "❄")
+                        .font(.system(size: CGFloat(9 + index % 5 * 3), weight: .medium))
+                        .foregroundColor(.white.opacity(0.72 + Double(index % 3) * 0.09))
+                    context.draw(glyph, at: point)
                 }
-                VStack {
-                    HStack {
-                        Text("❄️").font(.system(size: 15))
-                        Spacer()
-                        Text("🎅").font(.system(size: 20))
-                    }
-                    Spacer()
-                    HStack {
-                        Text("🎁").font(.system(size: 16))
-                        Spacer()
-                        Text("🎄").font(.system(size: 17))
-                    }
+
+                // Santa también atraviesa la pantalla lentamente, sin tapar los controles.
+                for index in 0..<2 {
+                    let seed = Double(index)
+                    let progress = (time * (0.035 + seed * 0.012) + seed * 0.58)
+                        .truncatingRemainder(dividingBy: 1)
+                    let x = size.width * (index == 0 ? 0.24 : 0.76)
+                        + CGFloat(sin(time * 0.55 + seed * 2)) * 18
+                    let y = CGFloat(progress) * (size.height + 56) - 28
+                    context.draw(
+                        Text("🎅").font(.system(size: 25 + CGFloat(index * 3))),
+                        at: CGPoint(x: x, y: y)
+                    )
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 12)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -2700,7 +2736,7 @@ private struct DRTExternalPanel: View {
         }
         .padding(7)
         .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : Color(red: 0.055, green: 0.025, blue: 0.035), in: card)
-        .overlay(card.strokeBorder(selected ? Color.white : Color.red.opacity(0.82), lineWidth: selected ? 2 : 1.4))
+        .overlay { NexusChristmasAnimatedBorder(shape: card) }
         .contentShape(card)
     }
 
@@ -2753,7 +2789,7 @@ private struct DRTExternalPanel: View {
             .background(asset == nil ? Color.black : Color(red: 0.035, green: 0.065, blue: 0.12).opacity(0.82),
                         in: shape)
             .overlay(shape.fill(.red.opacity(selected ? 0.15 : 0.035)).allowsHitTesting(false))
-            .overlay(shape.strokeBorder(outline, lineWidth: selected ? 2.2 : 1.4).allowsHitTesting(false))
+            .overlay { NexusChristmasAnimatedBorder(shape: shape) }
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -2789,7 +2825,7 @@ private struct DRTExternalPanel: View {
             .frame(minHeight: 85)
             .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : .black.opacity(0.94),
                         in: shape)
-            .overlay(shape.strokeBorder(selected ? Color.white : Color.red.opacity(0.86), lineWidth: selected ? 2.2 : 1.4))
+            .overlay { NexusChristmasAnimatedBorder(shape: shape) }
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
