@@ -151,7 +151,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
     if (http_request is not None
             and http_request.url.path.startswith("/api/v1/")
             and not http_request.url.path.startswith("/api/v1/attestation/")
-            and os.environ.get("VM_CLIENT_ATTESTATION_REQUIRED") == "1"):
+            ):
         proof = request.attestation
         if proof is None or proof.request_scope != http_request.url.path:
             raise HTTPException(403, "Client attestation required.")
