@@ -499,6 +499,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case javierMiller = "JAVIER_MILLER"
     case maduroPreso2 = "MADURO_PRESO_2"
     case holoPersonaje = "HOLO_PERSONAJE"
+    case holoMorty = "HOLO_MORTY"
+    case holoBichoRaro = "HOLO_BICHO_RARO"
+    case holoGreggLogo = "HOLO_GREGG_LOGO"
     case skyMia = "SKY_MIA"
     case skyScarface = "SKY_SCARFACE"
     case skyNexus = "SKY_NEXUS"
@@ -516,9 +519,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     /// Keep legacy enum raw values for old receipts and map only at the catalog boundary.
     var privateCatalogKey: String {
         switch self {
-        case .tocino: return "holo_morty"
-        case .mencho: return "holo_bicho_verde"
-        case .greggPersonalizado: return "holo_gregg"
+        case .tocino, .holoMorty: return "holo_morty"
+        case .holoBichoRaro: return "holo_bicho_verde"
+        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
         default: return rawValue.lowercased()
         }
     }
@@ -539,7 +542,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .bubbles, .nexusLogo: return .hologram
                 case .mia, .scarface, .cartas, .skyMia, .skyScarface, .skyNexus: return .sky
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
