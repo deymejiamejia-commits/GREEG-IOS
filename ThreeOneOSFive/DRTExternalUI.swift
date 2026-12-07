@@ -2374,7 +2374,7 @@ private struct DRTExternalPanel: View {
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
-    case greggPersonalizado = "GREGG PERZONALIZADO"
+    case greggPersonalizado = "HOLOGRAMA GREGG LOGO"
     case cuadros = "HOLOGRAMA CUADROS"
     case neblusa = "HOLOGRAMA NEBLUSA"
     case tocino = "HOLOGRAMA MORTY"
