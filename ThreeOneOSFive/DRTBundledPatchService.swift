@@ -197,13 +197,13 @@ enum DRTPrivatePatchMetadata {
     static func update(_ raw: Data) throws { try shared.update(raw) }
 
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
-        guard let value = entry(for: slot.rawValue)?.displayName?
+        guard let value = entry(for: slot.privateCatalogKey)?.displayName?
             .trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         return value
     }
 
     static func imageURL(for slot: DRTBundledPatchSlot) -> URL? {
-        guard let value = entry(for: slot.rawValue)?.imageURL,
+        guard let value = entry(for: slot.privateCatalogKey)?.imageURL,
               let url = URL(string: value), url.scheme?.lowercased() == "https", url.host != nil else {
             return nil
         }
@@ -211,7 +211,7 @@ enum DRTPrivatePatchMetadata {
     }
 
     static func isEnabled(_ slot: DRTBundledPatchSlot) -> Bool {
-        guard let metadata = entry(for: slot.rawValue) else { return false }
+        guard let metadata = entry(for: slot.privateCatalogKey) else { return false }
         return metadata.enabled != false && metadata.deleted != true
     }
 }
@@ -282,7 +282,7 @@ private enum GREEGProtectedPatchDelivery {
               base.query == nil, base.fragment == nil
         else { throw DeliveryError.invalidConfiguration }
         return base.appendingPathComponent("api/v1/patches", isDirectory: true)
-            .appendingPathComponent(slot.rawValue.lowercased())
+            .appendingPathComponent(slot.privateCatalogKey)
     }
 
     static func refreshCatalog(force: Bool = false) throws {
@@ -512,11 +512,22 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case textureZelikaGordo = "TEXTURE_ZELIKA_GORDO"
     case textureZelikaNormal = "TEXTURE_ZELIKA_NORMAL"
 
+    /// Canonical private catalog keys shared with 3106.
+    /// Keep legacy enum raw values for old receipts and map only at the catalog boundary.
+    var privateCatalogKey: String {
+        switch self {
+        case .tocino: return "holo_morty"
+        case .mencho: return "holo_bicho_verde"
+        case .greggPersonalizado: return "holo_gregg"
+        default: return rawValue.lowercased()
+        }
+    }
+
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
     // ID de recibo antiguo autorizado, entregado por el servidor privado.
     var legacyPackageID: UUID? {
-        DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID
     }
 
     // Verificar también los paquetes divididos en siete recursos. Una opción
@@ -540,11 +551,11 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     // Los UUID y SHA concretos no forman parte del binario iOS.
     // Sin una respuesta previamente autorizada, se falla de forma segura.
     var packageID: UUID {
-        DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
     }
 
     var bundledSHA256: String {
-        DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256 ?? ""
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256 ?? ""
     }
 
 }
@@ -1136,19 +1147,19 @@ struct DRTSavedPatchProfile: Codable {
         guard Set(selected.map { String(describing: $0.group) }).count == selected.count else { return false }
         if let h = hologramSlot {
             guard h.group == .hologram,
-                  hologramGeneration == DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation else { return false }
+                  hologramGeneration == DRTPrivatePatchMetadata.entry(for: h.privateCatalogKey)?.generation else { return false }
         }
         if let a = aimSlot {
             guard a.group == .avatar,
-                  aimGeneration == DRTPrivatePatchMetadata.entry(for: a.rawValue)?.generation else { return false }
+                  aimGeneration == DRTPrivatePatchMetadata.entry(for: a.privateCatalogKey)?.generation else { return false }
         }
         if let sky = skySlot {
             guard sky.group == .sky,
-                  skyGeneration == DRTPrivatePatchMetadata.entry(for: sky.rawValue)?.generation else { return false }
+                  skyGeneration == DRTPrivatePatchMetadata.entry(for: sky.privateCatalogKey)?.generation else { return false }
         }
         if let texture = textureSlot {
             guard texture.group == .textures,
-                  textureGeneration == DRTPrivatePatchMetadata.entry(for: texture.rawValue)?.generation else { return false }
+                  textureGeneration == DRTPrivatePatchMetadata.entry(for: texture.privateCatalogKey)?.generation else { return false }
         }
         return true
     }
@@ -1192,10 +1203,10 @@ struct DRTSavedPatchProfile: Codable {
         let item = Self(
             hologramID: hologram?.rawValue, aimID: aim?.rawValue,
             skyID: sky?.rawValue, textureID: texture?.rawValue,
-            skyGeneration: sky.flatMap { DRTPrivatePatchMetadata.entry(for: $0.rawValue)?.generation },
-            textureGeneration: texture.flatMap { DRTPrivatePatchMetadata.entry(for: $0.rawValue)?.generation },
-            hologramGeneration: hologram.flatMap { DRTPrivatePatchMetadata.entry(for: $0.rawValue)?.generation },
-            aimGeneration: aim.flatMap { DRTPrivatePatchMetadata.entry(for: $0.rawValue)?.generation },
+            skyGeneration: sky.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
+            textureGeneration: texture.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
+            hologramGeneration: hologram.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
+            aimGeneration: aim.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
             savedAt: Date()
         )
         guard let data = try? JSONEncoder().encode(item) else { return false }
