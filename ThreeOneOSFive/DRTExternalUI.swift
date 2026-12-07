@@ -3506,6 +3506,40 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
+    private func shortcutVisibleName(for slot: DRTBundledPatchSlot) -> String {
+        if let catalogName = DRTPrivatePatchMetadata.displayName(for: slot),
+           !catalogName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return catalogName
+        }
+        switch slot {
+        case .nexusLogo: return "HOLO FUEGO"
+        case .holoPersonaje: return "HOLO HALLOWEEN"
+        case .bubbles: return "HOLO CALAVERA"
+        case .pablo: return "HOLO SANGRE"
+        case .mencho: return "HOLO VERDE"
+        case .holoMorty: return "HOLO MORTY"
+        case .holoBichoRaro: return "HOLO BICHO RARO"
+        case .holoGreggLogo: return "HOLO GREGG LOGO"
+        case .head, .headAntenna: return "HEAD"
+        case .neck, .neckAntenna: return "NECK"
+        case .chest, .chestAntenna: return "CHEST"
+        case .drag, .dragAntenna: return "DRAG"
+        case .skyMia: return "CIELO MIA KHALIFA"
+        case .skyScarface: return "CIELO SCARFACE"
+        case .skyNexus: return "CIELO MOD CARTAS"
+        case .textureGoku: return "GOKU"
+        case .textureGordo: return "GORDO"
+        case .textureZelikaGordo: return "ZELIKA GORDO"
+        case .textureZelikaNormal: return "ZELIKA NORMAL"
+        case .textureJavierMiller: return "JAVIER MILLER"
+        case .textureMaduroNike: return "MADURO NIKE"
+        case .textureMaduroNormal: return "MADURO NORMAL"
+        case .textureMaduroPreso2: return "MADURO PRESO"
+        case .texturePresidenteElSalvador: return "PRESIDENTE DEL SALVADOR"
+        default: return slot.rawValue.replacingOccurrences(of: "_", with: " ").uppercased()
+        }
+    }
+
     private func saveShortcutSelection() {
         saveShortcutSelection(nil)
     }
@@ -3542,10 +3576,13 @@ private struct DRTExternalPanel: View {
         let selectedAim = shortcutAimSelection
         let selectedSky = shortcutSkySelection
         let selectedTexture = shortcutTextureSelection
+        let selectionSummary = selections.map {
+            "\($0.label): \(shortcutVisibleName(for: $0.slot))"
+        }.joined(separator: " · ")
         patchBusy = true
         Task.detached(priority: .userInitiated) {
             let outcome = Result<String, Error> {
-                try DRTBundledPatchService.refreshRemoteCatalogNow()
+                try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
                 let unavailable = selections
                     .filter { !DRTPrivatePatchMetadata.isEnabled($0.slot) }
                     .map { "\($0.label) (\($0.slot.rawValue))" }
@@ -3564,8 +3601,7 @@ private struct DRTExternalPanel: View {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
                                   userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la selección para Atajos."])
                 }
-                return "Selección guardada y paquetes privados preparados para Atajos: " +
-                    selections.map { "\($0.label) \($0.slot.rawValue)" }.joined(separator: " + ")
+                return "Guardado para Atajos: " + selectionSummary + "."
             }
             await MainActor.run {
                 patchBusy = false
