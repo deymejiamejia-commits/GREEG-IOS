@@ -188,14 +188,12 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset", coordinator)
         self.assertIn("DRTBundledPatchService.preflightTarget(for: slot)", coordinator)
 
-    def test_shortcut_packages_are_preloaded_into_private_app_storage(self):
-        delivery = SOURCE.split("private enum GREEGProtectedPatchDelivery", 1)[1].split(
-            "enum DRTBundledPatchGroup", 1)[0]
-        self.assertIn("DRTPrivateShortcutPackages", delivery)
-        self.assertRegex(SOURCE, r"cachedPackage\(\s*for: slot,\s*expectedSHA256: slot\.bundledSHA256\s*\)")
-        self.assertIn("cachePackage(", SOURCE)
-        self.assertIn("FileProtectionType.completeUntilFirstUserAuthentication", delivery)
-        self.assertIn("isExcludedFromBackup = true", delivery)
+    def test_private_shortcut_packages_are_not_persisted_on_disk(self):
+        self.assertIn("purgeLegacyPackageCache()", SOURCE)
+        self.assertIn("let data = try GREEGProtectedPatchDelivery.download(slot)", SOURCE)
+        self.assertNotIn("cachedPackage(", SOURCE)
+        self.assertNotIn("cachePackage(", SOURCE)
+        self.assertNotIn("DRTPrivateShortcutPackages", SOURCE.split("static func purgeLegacyPackageCache()", 1)[1].split("private static func post", 1)[1])
 
     def test_save_prepares_only_selected_packages_before_persisting_shortcut_profile(self):
         save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
