@@ -66,14 +66,15 @@ Deno.serve(async(req:Request)=>{
   }
 
   if(op==="attest_register"){
-   if(slot!=="security"||typeof p.license_hash!=="string"||!/^[a-f0-9]{64}$/.test(p.license_hash)||typeof p.device_hash!=="string"||!/^[a-f0-9]{64}$/.test(p.device_hash)||typeof p.key_id!=="string"||p.key_id.length>80||typeof p.challenge_id!=="string"||typeof p.challenge!=="string"||typeof p.public_key_b64!=="string"||typeof p.client_signature!=="string")return json({error:"invalid_registration"},400);
+   if(slot!=="security"||typeof p.license_hash!=="string"||!/^[a-f0-9]{64}$/.test(p.license_hash)||typeof p.device_hash!=="string"||!/^[a-f0-9]{64}$/.test(p.device_hash)||typeof p.key_id!=="string"||p.key_id.length>80||typeof p.challenge_id!=="string"||typeof p.challenge!=="string"||typeof p.public_key_b64!=="string"||typeof p.encryption_public_key_b64!=="string"||typeof p.client_signature!=="string")return json({error:"invalid_registration"},400);
+   const encryptionPublic=b64(p.encryption_public_key_b64);if(encryptionPublic.length!==65||encryptionPublic[0]!==4)return json({error:"invalid_encryption_public_key"},400);
    const {data:ch,error:ce}=await admin.from("nexus_attestation_challenges").select("id,challenge_hash,expires_at,consumed_at").eq("id",p.challenge_id).eq("app_id",app_id).eq("license_hash",p.license_hash).eq("device_hash",p.device_hash).eq("purpose","enroll").eq("request_scope","register").is("consumed_at",null).gt("expires_at",new Date().toISOString()).maybeSingle();
    if(ce||!ch||ch.challenge_hash!==await digest(new TextEncoder().encode(p.challenge)))return json({error:"challenge_invalid"},403);
    if(!await activeDevice(app_id,p.device_hash))return json({error:"license_denied"},403);
-   const message=["VMSTORE-CLIENT-KEY-ENROLL-V1",app_id,p.license_hash,p.device_hash,p.challenge_id,p.challenge,p.key_id,p.public_key_b64].join("\n");
+   const message=["VMSTORE-CLIENT-KEY-ENROLL-V1",app_id,p.license_hash,p.device_hash,p.challenge_id,p.challenge,p.key_id,p.public_key_b64,p.encryption_public_key_b64].join("\n");
    if(!await verifyP256(p.public_key_b64,p.client_signature,message))return json({error:"client_signature_invalid"},403);
    if(!await consumeChallenge(p.challenge_id))return json({error:"challenge_replayed"},409);
-   const {error:ke}=await admin.from("nexus_client_attestation_keys").insert({app_id,license_hash:p.license_hash,device_hash:p.device_hash,key_id:p.key_id,public_key_b64:p.public_key_b64});
+   const {error:ke}=await admin.from("nexus_client_attestation_keys").insert({app_id,license_hash:p.license_hash,device_hash:p.device_hash,key_id:p.key_id,public_key_b64:p.public_key_b64,encryption_public_key_b64:p.encryption_public_key_b64});
    if(ke)return json({error:"client_key_registration_failed"},409);
    return json({registered:true});
   }
@@ -83,13 +84,14 @@ Deno.serve(async(req:Request)=>{
    const {data:ch,error:ce}=await admin.from("nexus_attestation_challenges").select("id,challenge_hash,expires_at").eq("id",p.challenge_id).eq("app_id",app_id).eq("license_hash",p.license_hash).eq("device_hash",p.device_hash).eq("purpose","request").eq("request_scope",p.request_scope).eq("key_id",p.key_id).is("consumed_at",null).gt("expires_at",new Date().toISOString()).maybeSingle();
    if(ce||!ch||ch.challenge_hash!==await digest(new TextEncoder().encode(p.challenge)))return json({attested:false},403);
    if(!await activeDevice(app_id,p.device_hash))return json({attested:false},403);
-   const {data:clientKey,error:ke}=await admin.from("nexus_client_attestation_keys").select("id,public_key_b64").eq("app_id",app_id).eq("license_hash",p.license_hash).eq("device_hash",p.device_hash).eq("key_id",p.key_id).is("revoked_at",null).gt("expires_at",new Date().toISOString()).maybeSingle();
+   const {data:clientKey,error:ke}=await admin.from("nexus_client_attestation_keys").select("id,public_key_b64,encryption_public_key_b64").eq("app_id",app_id).eq("license_hash",p.license_hash).eq("device_hash",p.device_hash).eq("key_id",p.key_id).is("revoked_at",null).gt("expires_at",new Date().toISOString()).maybeSingle();
    if(ke||!clientKey)return json({attested:false},403);
    const message=["VMSTORE-CLIENT-REQUEST-V1",app_id,p.license_hash,p.device_hash,p.challenge_id,p.challenge,p.request_scope,p.method,p.path,p.body_sha256,String(p.sent_at_ms)].join("\n");
    if(!await verifyP256(clientKey.public_key_b64,p.client_signature,message))return json({attested:false},403);
    if(!await consumeChallenge(p.challenge_id))return json({attested:false},409);
    await admin.from("nexus_client_attestation_keys").update({last_used_at:new Date().toISOString()}).eq("id",clientKey.id);
-   return json({attested:true});
+   if(typeof clientKey.encryption_public_key_b64!=="string"||clientKey.encryption_public_key_b64.length===0)return json({attested:false},403);
+    return json({attested:true,encryption_public_key_b64:clientKey.encryption_public_key_b64});
   }
 
   if(op==="license_sync"){
