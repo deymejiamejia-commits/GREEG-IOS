@@ -183,7 +183,7 @@ enum DRTSecureEnclaveDeviceKey {
         ]
         var error: Unmanaged<CFError>?
         guard let secret = SecKeyCopyKeyExchangeResult(
-            try encryptionPrivateKey(), .ecdhKeyExchangeStandard, peer,
+            try encryptionPrivateKey(), .ecdhKeyExchangeStandardX963SHA256, peer,
             parameters as CFDictionary, &error
         ) else {
             if let error { throw error.takeRetainedValue() as Error }
