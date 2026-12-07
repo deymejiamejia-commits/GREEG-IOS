@@ -322,7 +322,7 @@ private enum GREEGProtectedPatchDelivery {
         values.isExcludedFromBackup = true
         var protectedDirectory = directory
         try? protectedDirectory.setResourceValues(values)
-        return directory.appendingPathComponent(slot.rawValue.lowercased() + ".package", isDirectory: false)
+        return directory.appendingPathComponent(slot.privateCatalogKey + ".package", isDirectory: false)
     }
 
     static func cachedPackage(for slot: DRTBundledPatchSlot, expectedSHA256: String) -> Data? {
