@@ -73,6 +73,8 @@ private struct VMActivationLightning: View {
 
 private struct NexusChristmasLights<S: Shape>: View {
     let shape: S
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     private let colors: [Color] = [
         Color(red: 1, green: 0.31, blue: 0.37),
@@ -82,27 +84,46 @@ private struct NexusChristmasLights<S: Shape>: View {
     ]
 
     var body: some View {
-        Canvas { context, size in
-            guard size.width > 12, size.height > 12 else { return }
-            let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
-            let wire = shape.path(in: bounds)
-            let spacing: CGFloat = size.height < 44 ? 19 : 25
-            let count = max(colors.count, Int((bounds.width + bounds.height) * 2 / spacing))
-            var glow = context
-            glow.addFilter(.blur(radius: 2.5))
-            context.stroke(wire, with: .color(.white.opacity(0.23)), lineWidth: 0.8)
+        GeometryReader { geometry in
+            let size = geometry.size
+            if size.width > 12, size.height > 12 {
+                let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
+                let wire = shape.path(in: bounds)
+                let compact = size.height < 44
+                let spacing: CGFloat = compact ? 17 : 23
+                let count = max(colors.count, Int((bounds.width + bounds.height) * 2 / spacing))
+                let points = (0..<count).compactMap { index in
+                    let progress = (CGFloat(index) + 0.5) / CGFloat(count)
+                    return wire.trimmedPath(from: 0, to: progress).currentPoint
+                }
+                let paused = reduceMotion || scenePhase != .active
 
-            for index in 0..<count {
-                let progress = (CGFloat(index) + 0.5) / CGFloat(count)
-                guard let point = wire.trimmedPath(from: 0, to: progress).currentPoint else { continue }
-                let color = colors[index % colors.count]
-                let radius: CGFloat = size.height < 44 ? 1.5 : 2.2
-                let bulb = CGRect(x: point.x - radius, y: point.y - radius,
-                                  width: radius * 2, height: radius * 2)
-                glow.fill(Path(ellipseIn: bulb.insetBy(dx: -1, dy: -1)), with: .color(color))
-                context.fill(Path(ellipseIn: bulb), with: .color(color))
-                context.fill(Path(ellipseIn: bulb.insetBy(dx: radius * 0.6, dy: radius * 0.6)),
-                             with: .color(.white.opacity(0.8)))
+                TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: paused)) { timeline in
+                    let time = timeline.date.timeIntervalSinceReferenceDate
+                    Canvas { context, _ in
+                        context.stroke(wire, with: .color(.white.opacity(0.27)), lineWidth: 0.8)
+
+                        for (index, point) in points.enumerated() {
+                            // Cuatro grupos se encienden por turnos alrededor del marco.
+                            let group = index % colors.count
+                            let phase = time * (2 * Double.pi / 2.4) - Double(group) * (.pi / 2)
+                            let wave = (1 + cos(phase)) / 2
+                            let brightness = paused ? 0.85 : 0.24 + 0.76 * wave * wave
+                            let color = colors[group]
+                            let radius: CGFloat = compact ? 1.7 : 2.4
+                            let bulb = CGRect(x: point.x - radius, y: point.y - radius,
+                                              width: radius * 2, height: radius * 2)
+                            let halo = bulb.insetBy(dx: -2.5, dy: -2.5)
+                            context.fill(Path(ellipseIn: halo), with: .radialGradient(
+                                Gradient(colors: [color.opacity(brightness * 0.8), color.opacity(0)]),
+                                center: point, startRadius: radius / 2, endRadius: halo.width / 2
+                            ))
+                            context.fill(Path(ellipseIn: bulb), with: .color(color.opacity(brightness)))
+                            let core = bulb.insetBy(dx: radius * 0.6, dy: radius * 0.6)
+                            context.fill(Path(ellipseIn: core), with: .color(.white.opacity(brightness * 0.85)))
+                        }
+                    }
+                }
             }
         }
         .allowsHitTesting(false)
