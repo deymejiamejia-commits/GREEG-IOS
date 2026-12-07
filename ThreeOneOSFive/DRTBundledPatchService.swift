@@ -97,13 +97,16 @@ enum DRTPrivatePatchMetadata {
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
             let requiredSlots: Set<String> = [
-                "head", "neck", "chest", "drag", "magic",
-                "neck_antena", "body_antena", "drag_antena", "pablo",
-                "morty", "bicho_verde", "neblusa", "cuadros",
-                "gregg_personalizado", "morado", "celeste", "mia",
-                "scarface", "cartas", "mencho", "tocino"
+                "head", "neck", "chest", "drag",
+                "head_antena", "body_antena", "neck_antena", "drag_antena",
+                "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
+                "holo_morty", "holo_bicho_verde", "holo_gregg",
+                "sky_mia", "sky_scarface", "sky_nexus",
+                "texture_goku", "texture_gordo", "texture_javier_miller",
+                "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+                "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
             ]
-            let allowedSlots = requiredSlots.union(["fps144", "aim_custom"])
+            let allowedSlots = requiredSlots
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: Set(manifest.slots.keys)),
@@ -174,13 +177,13 @@ enum DRTPrivatePatchMetadata {
     static func update(_ raw: Data) throws { try shared.update(raw) }
 
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
-        guard let value = entry(for: slot.rawValue)?.displayName?
+        guard let value = entry(for: slot.privateCatalogKey)?.displayName?
             .trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         return value
     }
 
     static func imageURL(for slot: DRTBundledPatchSlot) -> URL? {
-        guard let value = entry(for: slot.rawValue)?.imageURL,
+        guard let value = entry(for: slot.privateCatalogKey)?.imageURL,
               let url = URL(string: value), url.scheme?.lowercased() == "https", url.host != nil else {
             return nil
         }
@@ -188,7 +191,7 @@ enum DRTPrivatePatchMetadata {
     }
 
     static func isEnabled(_ slot: DRTBundledPatchSlot) -> Bool {
-        let metadata = entry(for: slot.rawValue)
+        let metadata = entry(for: slot.privateCatalogKey)
         return metadata?.enabled != false && metadata?.deleted != true
     }
 }
@@ -259,7 +262,7 @@ private enum GREEGProtectedPatchDelivery {
               base.query == nil, base.fragment == nil
         else { throw DeliveryError.invalidConfiguration }
         return base.appendingPathComponent("api/v1/patches", isDirectory: true)
-            .appendingPathComponent(slot.rawValue.lowercased())
+            .appendingPathComponent(slot.privateCatalogKey)
     }
 
     static func refreshCatalog(force: Bool = false) throws {
@@ -346,6 +349,16 @@ private enum GREEGProtectedPatchDelivery {
 enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky }
 
 enum DRTBundledPatchSlot: String, CaseIterable {
+    /// Canonical private catalog keys. Legacy UI names stay stable while
+    /// Morty, Bicho Raro and Gregg Logo resolve to the same slots in both apps.
+    var privateCatalogKey: String {
+        switch self {
+        case .tocino: return "holo_morty"
+        case .mencho: return "holo_bicho_verde"
+        case .greggPersonalizado: return "holo_gregg"
+        default: return rawValue.lowercased()
+        }
+    }
     case head = "HEAD"
     case neck = "NECK"
     case chest = "CHEST"
