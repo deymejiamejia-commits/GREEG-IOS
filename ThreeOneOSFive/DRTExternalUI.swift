@@ -103,10 +103,7 @@ private struct NexusChristmasAnimatedBorder<S: Shape>: View {
 
 
 
-// Reproductor oficial de YouTube para la música navideña solicitada.
-// iOS puede bloquear el autoplay con sonido; el botón permite iniciar/reintentar
-// la reproducción mediante una interacción explícita del usuario.
-
+// Copos de nieve blancos; sin personajes ni adornos verdes.
 private struct NexusChristmasOverlay3105: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
@@ -129,19 +126,6 @@ private struct NexusChristmasOverlay3105: View {
                     context.draw(glyph, at: point)
                 }
 
-                // Santa también atraviesa la pantalla lentamente, sin tapar los controles.
-                for index in 0..<2 {
-                    let seed = Double(index)
-                    let progress = (time * (0.035 + seed * 0.012) + seed * 0.58)
-                        .truncatingRemainder(dividingBy: 1)
-                    let x = size.width * (index == 0 ? 0.24 : 0.76)
-                        + CGFloat(sin(time * 0.55 + seed * 2)) * 18
-                    let y = CGFloat(progress) * (size.height + 56) - 28
-                    context.draw(
-                        Text("🎅").font(.system(size: 25 + CGFloat(index * 3))),
-                        at: CGPoint(x: x, y: y)
-                    )
-                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
