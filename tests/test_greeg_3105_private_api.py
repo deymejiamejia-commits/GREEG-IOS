@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -10,10 +11,54 @@ import httpx
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from fastapi import Request
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.x963kdf import X963KDF
 from services.greeg_3105_private.main import app, authorize
 
 
 class Private3105APITests(unittest.TestCase):
+    def _claims(self, request: Request, allowed_slots=None) -> dict:
+        public = self.device_private_key.public_key().public_bytes(
+            serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+        )
+        claims = {
+            "valid": True,
+            "_device_encryption_public_key_b64": base64.b64encode(public).decode("ascii"),
+            "_attestation_key_id": "test-key-id",
+            "_attestation_challenge_id": "test-challenge-id",
+            "_attestation_path": request.url.path,
+        }
+        if allowed_slots is not None:
+            claims["allowed_slots"] = allowed_slots
+        return claims
+
+    def decrypt_response(self, response, device_id: str, slot: str) -> bytes:
+        envelope = response.json()
+        self.assertEqual(envelope["v"], 1)
+        self.assertEqual(envelope["app_id"], "3105")
+        self.assertEqual(envelope["device_id"], device_id)
+        self.assertEqual(envelope["key_id"], "test-key-id")
+        self.assertEqual(envelope["challenge_id"], "test-challenge-id")
+        self.assertEqual(envelope["slot"], slot)
+        info = "\\n".join([
+            "VMSTORE-PATCH-ECDH-V1", "3105", device_id,
+            "test-key-id", "test-challenge-id", envelope["path"], slot
+        ]).encode("utf-8")
+        ephemeral = ec.EllipticCurvePublicKey.from_encoded_point(
+            ec.SECP256R1(), base64.b64decode(envelope["ephemeral_public_key_b64"])
+        )
+        shared = self.device_private_key.exchange(ec.ECDH(), ephemeral)
+        salt = base64.b64decode(envelope["salt_b64"])
+        key = X963KDF(algorithm=hashes.SHA256(), length=32, sharedinfo=info + salt).derive(shared)
+        return AESGCM(key).decrypt(
+            base64.b64decode(envelope["nonce_b64"]),
+            base64.b64decode(envelope["ciphertext_b64"]),
+            info,
+        )
+
     def setUp(self) -> None:
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
@@ -34,7 +79,8 @@ class Private3105APITests(unittest.TestCase):
         os.environ["VM_DISTRIBUTED_QUOTA_ENABLED"] = "0"
         os.environ["VM_SECURITY_AUDIT_ENABLED"] = "0"
         os.environ["VM_SECURITY_LOCKDOWN"] = "0"
-        app.dependency_overrides[authorize] = lambda: {"valid": True}
+        self.device_private_key = ec.generate_private_key(ec.SECP256R1())
+        app.dependency_overrides[authorize] = self._claims
         self.client = TestClient(app)
 
     def tearDown(self) -> None:
@@ -63,7 +109,7 @@ class Private3105APITests(unittest.TestCase):
     def test_returns_verified_original_with_no_store(self) -> None:
         response = self.fetch("head")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.content, self.raw)
+        self.assertEqual(self.decrypt_response(response, "test-3105", "head"), self.raw)
         self.assertIn("no-store", response.headers["cache-control"])
 
     def test_slot_entitlement(self) -> None:
@@ -102,7 +148,8 @@ class Private3105APITests(unittest.TestCase):
                 "key":"TEST", "device_id":"test-device", "app_id":"3105"
             })
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(len(result.json()["slots"]), 18)
+        decrypted = json.loads(self.decrypt_response(result, "test-device", "catalog"))
+        self.assertEqual(len(decrypted["slots"]), 18)
         self.assertIn("no-store", result.headers.get("cache-control", ""))
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
@@ -139,7 +186,7 @@ class Private3105APITests(unittest.TestCase):
         with patch("services.greeg_3105_private.main.download_private", return_value=self.raw) as remote:
             response = self.fetch("head")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.content, self.raw)
+        self.assertEqual(self.decrypt_response(response, "test-3105", "head"), self.raw)
         remote.assert_called_once_with("3105", "head")
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "local"
 
