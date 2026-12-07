@@ -633,8 +633,14 @@ enum DRTBundledPatchService {
         try ensureRemoteCatalog()
     }
 
+    // Prefer the current catalog identities over legacy aliases that share the same package ID.
+    private static var statusOrderedSlots: [DRTBundledPatchSlot] {
+        let canonical: [DRTBundledPatchSlot] = [.holoMorty, .holoBichoRaro, .holoGreggLogo]
+        return canonical + DRTBundledPatchSlot.allCases.filter { !canonical.contains($0) }
+    }
+
     static func activeSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
-        DRTBundledPatchSlot.allCases.first { slot in
+        statusOrderedSlots.first { slot in
             slot.group == group && confirmedReceipt(for: slot) != nil
         }
     }
