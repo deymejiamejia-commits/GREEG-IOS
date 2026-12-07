@@ -19,21 +19,31 @@ class ProtectedClientCatalogTests(unittest.TestCase):
 
     def test_remote_catalog_replaces_old_static_mappings(self):
         self.assertIn("var packageID: UUID {", SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID", SOURCE)
         self.assertNotIn("?? UUID()", SOURCE)
         self.assertIn("UUID(uuid: (0, 0, 0, 0", SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256", SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID", SOURCE)
 
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
         self.assertIn("let requiredSlots: Set<String>", SOURCE)
-        self.assertIn('"bicho_verde"', SOURCE)
-        self.assertIn('"morty"', SOURCE)
-        self.assertIn('"mencho"', SOURCE)
-        self.assertIn('"tocino"', SOURCE)
-        self.assertIn('let allowedSlots = requiredSlots.union(["fps144", "aim_custom"])', SOURCE)
+        for slot in (
+            "head", "neck", "chest", "drag",
+            "head_antena", "body_antena", "neck_antena", "drag_antena",
+            "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
+            "holo_morty", "holo_bicho_verde", "holo_gregg",
+            "sky_mia", "sky_scarface", "sky_nexus",
+            "texture_goku", "texture_gordo", "texture_javier_miller",
+            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+            "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
+        ):
+            self.assertIn('"' + slot + '"', SOURCE)
+        self.assertIn('case .tocino: return "holo_morty"', SOURCE)
+        self.assertIn('case .mencho: return "holo_bicho_verde"', SOURCE)
+        self.assertIn('case .greggPersonalizado: return "holo_gregg"', SOURCE)
+        self.assertIn('let allowedSlots = requiredSlots', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
 
