@@ -277,7 +277,10 @@ workflows:
           # GBox busca Payload/<App>.app/Info.plist y rechaza bundles anidados.
           (
             cd "$OUTPUT_DIR"
-            /usr/bin/zip -qry -X -y "$STAGED_ZIP" Payload
+            # No usar -y: hace que ZIP almacene enlaces simbólicos como enlaces.
+            # Algunos importadores iOS no resuelven un Info.plist enlazado; se
+            # empaqueta su contenido como archivo normal dentro de Payload/.
+            /usr/bin/zip -qry -X "$STAGED_ZIP" Payload
           )
 
           test -s "$STAGED_ZIP"
@@ -317,6 +320,11 @@ workflows:
               expected = "Payload/3105.app/Info.plist"
               if expected not in names:
                   raise SystemExit(f"IPA inválida: falta {expected}")
+              plist_entry = archive.getinfo(expected)
+              import stat
+              plist_mode = (plist_entry.external_attr >> 16) & 0xFFFF
+              if plist_entry.file_size <= 0 or stat.S_ISLNK(plist_mode):
+                  raise SystemExit("IPA inválida: Info.plist está vacío o empaquetado como enlace simbólico.")
               if app_dirs != {"3105.app"}:
                   raise SystemExit(f"IPA inválida: bundles inesperados: {sorted(app_dirs)}")
               with archive.open(expected) as stream:
