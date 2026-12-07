@@ -1033,8 +1033,8 @@ struct DRTSavedPatchProfile: Codable {
     private var valid: Bool {
         guard let h = hologramSlot, let a = aimSlot,
               Self.validHolograms.contains(h), Self.validAims.contains(a) else { return false }
-        let currentHologramGeneration = DRTPrivatePatchMetadata.entry(for: h.rawValue)?.generation
-        let currentAimGeneration = DRTPrivatePatchMetadata.entry(for: a.rawValue)?.generation
+        let currentHologramGeneration = DRTPrivatePatchMetadata.entry(for: h.privateCatalogKey)?.generation
+        let currentAimGeneration = DRTPrivatePatchMetadata.entry(for: a.privateCatalogKey)?.generation
         return hologramGeneration == currentHologramGeneration
             && aimGeneration == currentAimGeneration
     }
@@ -1074,8 +1074,8 @@ struct DRTSavedPatchProfile: Codable {
         let item = Self(
             hologramID: hologram.rawValue,
             aimID: aim.rawValue,
-            hologramGeneration: DRTPrivatePatchMetadata.entry(for: hologram.rawValue)?.generation,
-            aimGeneration: DRTPrivatePatchMetadata.entry(for: aim.rawValue)?.generation,
+            hologramGeneration: DRTPrivatePatchMetadata.entry(for: hologram.privateCatalogKey)?.generation,
+            aimGeneration: DRTPrivatePatchMetadata.entry(for: aim.privateCatalogKey)?.generation,
             savedAt: Date()
         )
         guard let data = try? JSONEncoder().encode(item) else { return false }
