@@ -43,6 +43,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('case .tocino: return "holo_morty"', SOURCE)
         self.assertIn('case .mencho: return "holo_bicho_verde"', SOURCE)
         self.assertIn('case .greggPersonalizado: return "holo_gregg"', SOURCE)
+        self.assertIn("entry(for: h.privateCatalogKey)?.generation", SOURCE)
+        self.assertIn("entry(for: hologram.privateCatalogKey)?.generation", SOURCE)
         self.assertIn('let allowedSlots = requiredSlots', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
