@@ -1553,8 +1553,8 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
-    private var blue: Color { appearance.tint(Color(red: 0.34, green: 0.77, blue: 1)) }
-    private let panel = Color(red: 0.035, green: 0.07, blue: 0.12)
+    private var blue: Color { Color(red: 0.92, green: 0.16, blue: 0.23) }
+    private let panel = Color(red: 0.075, green: 0.012, blue: 0.025)
 
     private struct Marker {
         let title: String
@@ -2699,8 +2699,8 @@ private struct DRTExternalPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(7)
-        .background(selected ? Color(red: 0.13, green: 0.035, blue: 0.048) : Color(white: 0.07), in: card)
-        .overlay(card.strokeBorder(.white.opacity(selected ? 0.9 : 0.2)))
+        .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : Color(red: 0.055, green: 0.025, blue: 0.035), in: card)
+        .overlay(card.strokeBorder(selected ? Color.white : Color.red.opacity(0.82), lineWidth: selected ? 2 : 1.4))
         .contentShape(card)
     }
 
@@ -2708,7 +2708,7 @@ private struct DRTExternalPanel: View {
                                     asset: String? = nil, imageAspect: CGFloat = 1,
                                     isSky: Bool = false) -> some View {
         let selected = (isSky ? shortcutSkySelection : shortcutHologramSelection) == slot
-        let outline = selected ? Color.green : (asset == nil ? .gray.opacity(0.4) : .cyan.opacity(0.55))
+        let outline = selected ? Color.white : (asset == nil ? Color.red.opacity(0.55) : Color.red.opacity(0.88))
         let shape = RoundedRectangle(cornerRadius: 20)
         return Button {
             if isSky {
@@ -2752,8 +2752,8 @@ private struct DRTExternalPanel: View {
             .tracking(0.8)
             .background(asset == nil ? Color.black : Color(red: 0.035, green: 0.065, blue: 0.12).opacity(0.82),
                         in: shape)
-            .overlay(shape.fill(.green.opacity(selected ? 0.13 : 0)).allowsHitTesting(false))
-            .overlay(shape.strokeBorder(outline).allowsHitTesting(false))
+            .overlay(shape.fill(.red.opacity(selected ? 0.15 : 0.035)).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(outline, lineWidth: selected ? 2.2 : 1.4).allowsHitTesting(false))
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
