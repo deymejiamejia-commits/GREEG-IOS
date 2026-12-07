@@ -154,10 +154,11 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
             await security_monitor.record("license_denied", private_fingerprint)
         raise HTTPException(403, "License denied.")
-    if (http_request is not None
-            and http_request.url.path.startswith("/api/v1/")
-            and not http_request.url.path.startswith("/api/v1/attestation/")
-            ):
+    if (http_request is not None and (
+            http_request.url.path == "/api/v1/catalog"
+            or http_request.url.path.startswith("/api/v1/patches/")
+            or http_request.url.path.startswith("/api/v1/ui-assets/")
+    )):
         proof = request.attestation
         if proof is None or proof.request_scope != http_request.url.path:
             raise HTTPException(403, "Client attestation required.")
