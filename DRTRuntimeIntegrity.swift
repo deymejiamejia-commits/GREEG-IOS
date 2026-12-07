@@ -141,18 +141,102 @@ enum DRTSecureEnclaveDeviceKey {
 
     static func rotate() throws {
         let status = SecItemDelete(privateKeyQuery() as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeyError.keychain(status)
+        let encryptionQuery: [String: Any] = [
+            kSecClass as String: kSecClassKey,
+            kSecAttrApplicationTag as String: encryptionApplicationTag,
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPrivate
+        ]
+        let encryptionStatus = SecItemDelete(encryptionQuery as CFDictionary)
+        guard (status == errSecSuccess || status == errSecItemNotFound),
+              (encryptionStatus == errSecSuccess || encryptionStatus == errSecItemNotFound) else {
+            throw KeyError.keychain(status != errSecSuccess && status != errSecItemNotFound ? status : encryptionStatus)
         }
     }
 
+
+    private static let encryptionApplicationTag = Data("com.drt.3105.client-encryption.p256.v1".utf8)
+
+    static func encryptionPublicKeyData() throws -> Data {
+        guard let publicKey = SecKeyCopyPublicKey(try encryptionPrivateKey()),
+              let raw = SecKeyCopyExternalRepresentation(publicKey, nil) else {
+            throw KeyError.publicKeyUnavailable
+        }
+        return raw as Data
+    }
+
+    static func deriveSharedSecret(peerPublicKeyData: Data, sharedInfo: Data) throws -> Data {
+        guard peerPublicKeyData.count == 65, peerPublicKeyData.first == 0x04 else {
+            throw KeyError.invalidPeerPublicKey
+        }
+        let attributes: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPublic,
+            kSecAttrKeySizeInBits as String: 256
+        ]
+        guard let peer = SecKeyCreateWithData(peerPublicKeyData as CFData, attributes as CFDictionary, nil) else {
+            throw KeyError.invalidPeerPublicKey
+        }
+        let parameters: [String: Any] = [
+            kSecKeyKeyExchangeParameterRequestedSize as String: 32,
+            kSecKeyKeyExchangeParameterSharedInfo as String: sharedInfo
+        ]
+        var error: Unmanaged<CFError>?
+        guard let secret = SecKeyCopyKeyExchangeResult(
+            try encryptionPrivateKey(), .ecdhKeyExchangeStandard, peer,
+            parameters as CFDictionary, &error
+        ) else {
+            if let error { throw error.takeRetainedValue() as Error }
+            throw KeyError.keyAgreementFailed
+        }
+        return secret as Data
+    }
+
+    private static func encryptionPrivateKey() throws -> SecKey {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassKey,
+            kSecAttrApplicationTag as String: encryptionApplicationTag,
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
+            kSecReturnRef as String: true
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let item { return item as! SecKey }
+        guard status == errSecItemNotFound else { throw KeyError.keychain(status) }
+
+        var accessError: Unmanaged<CFError>?
+        guard let access = SecAccessControlCreateWithFlags(
+            nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage], &accessError
+        ) else {
+            if let accessError { throw accessError.takeRetainedValue() as Error }
+            throw KeyError.accessControlFailed
+        }
+        let attributes: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeySizeInBits as String: 256,
+            kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
+            kSecPrivateKeyAttrs as String: [
+                kSecAttrIsPermanent as String: true,
+                kSecAttrApplicationTag as String: encryptionApplicationTag,
+                kSecAttrAccessControl as String: access
+            ]
+        ]
+        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, nil) else {
+            throw KeyError.secureEnclaveUnavailable
+        }
+        return key
+    }
+
     enum KeyError: LocalizedError {
-        case publicKeyUnavailable, signatureFailed, accessControlFailed, secureEnclaveUnavailable
+        case publicKeyUnavailable, signatureFailed, accessControlFailed, secureEnclaveUnavailable, invalidPeerPublicKey, keyAgreementFailed
         case keychain(OSStatus)
         var errorDescription: String? {
             switch self {
             case .publicKeyUnavailable: return "La clave pública del Secure Enclave no está disponible."
             case .signatureFailed: return "iOS no pudo firmar el desafío de atestación."
+            case .invalidPeerPublicKey: return "La clave pública del servidor no es válida."
+            case .keyAgreementFailed: return "No se pudo acordar una clave efímera con el servidor."
             case .accessControlFailed: return "iOS no pudo preparar la protección de la clave."
             case .secureEnclaveUnavailable: return "El Secure Enclave no pudo crear la clave segura en este dispositivo."
             case .keychain(let status): return "Error del llavero de atestación: " + String(status)
