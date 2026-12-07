@@ -666,7 +666,7 @@ enum DRTBundledPatchService {
     /// Estado confirmado para mostrar en pantalla. Los diarios "prepared"
     /// se conservan para restauración, pero no son una activación exitosa.
     static func confirmedActiveSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
-        DRTBundledPatchSlot.allCases.first { slot in
+        statusOrderedSlots.first { slot in
             guard slot.group == group,
                   let receipt = confirmedReceipt(for: slot),
                   let inspection = try? DevicePatchService.inspectRestore(receipt: receipt)
