@@ -34,11 +34,11 @@ class ProtectedClientCatalogTests(unittest.TestCase):
 
     def test_remote_catalog_replaces_old_static_mappings(self):
         self.assertIn("var packageID: UUID {", SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID", SOURCE)
         self.assertNotIn("?? UUID()", SOURCE)
         self.assertIn("UUID(uuid: (0, 0, 0, 0", SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256", SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID", SOURCE)
         self.assertIn('case .tocino, .holoMorty: return "holo_morty"', SOURCE)
         self.assertIn('case .holoBichoRaro: return "holo_bicho_verde"', SOURCE)
         self.assertIn('case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"', SOURCE)
