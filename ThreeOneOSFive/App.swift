@@ -37,6 +37,27 @@ struct ThreeOneOSFiveApp: App {
     }
 
     @State private var showNexusIntro = false
+    @State private var foregroundAudioPlayer: AVAudioPlayer?
+
+    private func updateForegroundAudio(for phase: ScenePhase) {
+        guard phase == .active else {
+            foregroundAudioPlayer?.pause()
+            return
+        }
+
+        if foregroundAudioPlayer == nil {
+            guard let audio = NSDataAsset(name: "ForegroundAudio") else { return }
+            do {
+                let player = try AVAudioPlayer(data: audio.data)
+                player.numberOfLoops = -1
+                foregroundAudioPlayer = player
+            } catch {
+                log("app: foreground audio could not be loaded — \(error)")
+            }
+        }
+
+        foregroundAudioPlayer?.play()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -91,12 +112,14 @@ struct ThreeOneOSFiveApp: App {
                 )
             }
             .onAppear {
+                updateForegroundAudio(for: scenePhase)
                 if gateOpened {
                     appState.detectSupport()
                     checkForUpdate()
                 }
             }
             .onChange(of: scenePhase) { phase in
+                updateForegroundAudio(for: phase)
                 guard phase == .active, gateOpened else { return }
                 appState.detectSupport()
             }
