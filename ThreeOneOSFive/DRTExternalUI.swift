@@ -2521,7 +2521,10 @@ private struct DRTExternalPanel: View {
                         hologramTile("HOLO CALAVERA", slot: .bubbles, artwork: "holo_calavera")
                         hologramTile("HOLO SANGRE", slot: .pablo, artwork: "holo_sangre")
                         hologramTile("HOLO HALLOWEEN", slot: .holoPersonaje, artwork: "holo_halloween")
-                        ForEach(appearance.previewHolograms) { card in
+                        hologramTile("HOLO MORTY", slot: .holoMorty, artwork: "holo_morty")
+                        hologramTile("HOLO BICHO RARO", slot: .holoBichoRaro, artwork: "holo_bicho_raro")
+                        hologramTile("HOLO GREGG LOGO", slot: .holoGreggLogo, artwork: "holo_gregg_logo")
+                        ForEach(appearance.previewHolograms.filter { !["holo_morty", "holo_bicho_raro", "holo_gregg_logo"].contains($0.id) }) { card in
                             let selected = selectedHologramPreviewID == card.id
                             Button {
                                 selectedHologramPreviewID = selected ? nil : card.id
