@@ -193,7 +193,9 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("let data = try GREEGProtectedPatchDelivery.download(slot)", SOURCE)
         self.assertNotIn("cachedPackage(", SOURCE)
         self.assertNotIn("cachePackage(", SOURCE)
-        self.assertNotIn("DRTPrivateShortcutPackages", SOURCE.split("static func purgeLegacyPackageCache()", 1)[1].split("private static func post", 1)[1])
+        self.assertIn('appendingPathComponent("DRTPrivateShortcutPackages"', SOURCE)
+        self.assertNotIn("Data(contentsOf: url", SOURCE)
+        self.assertNotIn("data.write(to: url", SOURCE)
 
     def test_save_prepares_only_selected_packages_before_persisting_shortcut_profile(self):
         save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
