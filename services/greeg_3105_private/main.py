@@ -6,6 +6,7 @@ package enumeration endpoint or public filesystem mapping is provided.
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -21,6 +22,10 @@ from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
 from fastapi.responses import Response, JSONResponse
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -118,6 +123,7 @@ class AttestationRegistrationRequest(LicenseRequest):
     challenge: str
     key_id: str
     public_key_b64: str
+    encryption_public_key_b64: str
     client_signature: str
 
 
@@ -185,9 +191,57 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
             raise HTTPException(503, "Client attestation service unavailable.")
         if result.get("attested") is not True:
             raise HTTPException(403, "Client attestation rejected.")
+        encryption_public_key_b64 = result.get("encryption_public_key_b64")
+        if not isinstance(encryption_public_key_b64, str) or not encryption_public_key_b64:
+            raise HTTPException(403, "Device encryption key is not registered.")
+        claims = dict(claims)
+        claims["_device_encryption_public_key_b64"] = encryption_public_key_b64
+        claims["_attestation_key_id"] = proof.key_id
+        claims["_attestation_challenge_id"] = proof.challenge_id
+        claims["_attestation_path"] = proof.request_scope
     if os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
         await security_monitor.observe_device(request.key, request.device_id)
     return claims
+
+
+
+def encrypt_private_response(payload: bytes, request: LicenseRequest, claims: dict, slot: str) -> bytes:
+    """Encrypt one authorized response to the requesting device's Secure Enclave ECDH key."""
+    public_key_b64 = claims.get("_device_encryption_public_key_b64")
+    key_id = claims.get("_attestation_key_id")
+    challenge_id = claims.get("_attestation_challenge_id")
+    path = claims.get("_attestation_path")
+    if not all(isinstance(value, str) and value for value in (public_key_b64, key_id, challenge_id, path)):
+        raise HTTPException(403, "Device encryption binding unavailable.")
+    try:
+        raw_public = base64.b64decode(public_key_b64, validate=True)
+        if len(raw_public) != 65 or raw_public[0] != 4:
+            raise ValueError("Invalid P-256 public key.")
+        device_public = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw_public)
+        ephemeral_private = ec.generate_private_key(ec.SECP256R1())
+        shared_secret = ephemeral_private.exchange(ec.ECDH(), device_public)
+        salt = os.urandom(32)
+        nonce = os.urandom(12)
+        info = "\n".join([
+            "VMSTORE-PATCH-ECDH-V1", request.app_id, request.device_id,
+            key_id, challenge_id, path, slot
+        ]).encode("utf-8")
+        key = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=info).derive(shared_secret)
+        ciphertext = AESGCM(key).encrypt(nonce, payload, info)
+        ephemeral_public = ephemeral_private.public_key().public_bytes(
+            serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+        )
+        envelope = {
+            "v": 1, "app_id": request.app_id, "device_id": request.device_id,
+            "key_id": key_id, "challenge_id": challenge_id, "path": path, "slot": slot,
+            "ephemeral_public_key_b64": base64.b64encode(ephemeral_public).decode("ascii"),
+            "salt_b64": base64.b64encode(salt).decode("ascii"),
+            "nonce_b64": base64.b64encode(nonce).decode("ascii"),
+            "ciphertext_b64": base64.b64encode(ciphertext).decode("ascii"),
+        }
+        return json.dumps(envelope, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    except (ValueError, TypeError):
+        raise HTTPException(503, "Unable to encrypt private response.")
 
 
 def private_catalog() -> tuple[Path, dict]:
@@ -326,6 +380,7 @@ async def register_client_attestation_key(
         "challenge_id": request.challenge_id,
         "challenge": request.challenge,
         "public_key_b64": request.public_key_b64,
+        "encryption_public_key_b64": request.encryption_public_key_b64,
         "client_signature": request.client_signature,
     }
     try:
@@ -349,7 +404,8 @@ async def get_protected_catalog(
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Private metadata unavailable.")
     raw = _validate_private_metadata(raw)
-    return Response(raw, media_type="application/json", headers={
+    encrypted = encrypt_private_response(raw, request, claims, "catalog")
+    return Response(encrypted, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
@@ -376,7 +432,8 @@ async def get_package(
             data = await asyncio.to_thread(download_private, "3105", slot)
         except (httpx.HTTPError, ValueError, RuntimeError):
             raise HTTPException(503, "Private package storage unavailable.")
-        return Response(data, media_type="application/octet-stream", headers={
+        encrypted = encrypt_private_response(data, request, claims, slot)
+        return Response(encrypted, media_type="application/json", headers={
             "Cache-Control": "no-store, private",
             "Pragma": "no-cache",
             "X-Content-Type-Options": "nosniff",
@@ -405,7 +462,8 @@ async def get_package(
         raise HTTPException(503, "Private package unavailable.")
     if hashlib.sha256(contents).hexdigest() != expected:
         raise HTTPException(503, "Package failed SHA-256 verification.")
-    return Response(contents, media_type="application/octet-stream", headers={
+    encrypted = encrypt_private_response(contents, request, claims, slot)
+    return Response(encrypted, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
