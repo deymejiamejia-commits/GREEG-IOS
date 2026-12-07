@@ -39,6 +39,21 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("UUID(uuid: (0, 0, 0, 0", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID", SOURCE)
+        self.assertIn('case .tocino: return "holo_morty"', SOURCE)
+        self.assertIn('case .mencho: return "holo_bicho_verde"', SOURCE)
+        self.assertIn('case .greggPersonalizado: return "holo_gregg"', SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256", SOURCE)
+        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID", SOURCE)
+
+    def test_legacy_holograms_resolve_to_shared_catalog_slots(self):
+        ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
+        self.assertIn('"HOLO MORTY"', ui)
+        self.assertIn('slot = .tocino', ui)
+        self.assertIn('"HOLO BICHO RARO"', ui)
+        self.assertIn('slot = .mencho', ui)
+        self.assertIn('"HOLO GREGG LOGO"', ui)
+        self.assertIn('slot = .greggPersonalizado', ui)
 
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
