@@ -82,24 +82,21 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("DRTPrivatePatchMetadata.update(raw)", SOURCE)
         self.assertIn("static var openAppWhenRun: Bool = false", SOURCE)
 
-    def test_attestation_no_longer_uses_keychain_or_secure_enclave(self):
+    def test_attestation_private_key_is_non_exportable_secure_enclave_key(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         attestation = (root / "ThreeOneOSFive/DRTClientAttestation.swift").read_text(encoding="utf-8")
         runtime = (root / "DRTRuntimeIntegrity.swift").read_text(encoding="utf-8")
-        for source in (attestation, runtime):
-            self.assertNotIn("import Security", source)
-            self.assertNotIn("SecItem", source)
-            self.assertNotIn("kSec", source)
-            self.assertNotIn("Secure Enclave", source)
-            self.assertNotIn("DRTBiometricDeviceKey", source)
-        self.assertIn("P256.Signing.PrivateKey", runtime)
-        self.assertIn("Application Support", runtime)
-        self.assertIn("FileProtectionType.completeUntilFirstUserAuthentication", runtime)
-        self.assertIn("client-attestation-state.json", attestation)
-        self.assertIn("hasUsablePrivateKey", attestation)
-        self.assertNotIn("client-private-key.p256", runtime)
-        self.assertIn('private static let keyFileName = "a.bin"', runtime)
-        self.assertIn("isExcludedFromBackup = true", runtime)
+        self.assertIn("import Security", runtime)
+        self.assertIn("SecItemCopyMatching", runtime)
+        self.assertIn("SecKeyCreateRandomKey", runtime)
+        self.assertIn("kSecAttrTokenIDSecureEnclave", runtime)
+        self.assertIn("kSecAttrAccessibleWhenUnlockedThisDeviceOnly", runtime)
+        self.assertIn(".privateKeyUsage", runtime)
+        self.assertIn("DRTSecureEnclaveDeviceKey", attestation)
+        self.assertNotIn("P256.Signing.PrivateKey()", runtime)
+        self.assertNotIn("keyFileName = \"a.bin\"", runtime)
+        self.assertIn('storageURL(fileName: "a.bin")', runtime)
+        self.assertIn("removeItem(at: legacyKeyURL)", runtime)
 
 if __name__ == "__main__":
     unittest.main()
