@@ -54,7 +54,7 @@ enum DRTSecureEnclaveDeviceKey {
     static func storageURL(fileName: String) throws -> URL {
         let root = try FileManager.default.url(for: .applicationSupportDirectory,
             in: .userDomainMask, appropriateFor: nil, create: true)
-        let directory = root.appendingPathComponent("DRTAttestation", isDirectory: true)
+        var directory = root.appendingPathComponent("DRTAttestation", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
             attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         try? FileManager.default.setAttributes(
@@ -177,9 +177,9 @@ enum DRTSecureEnclaveDeviceKey {
         guard let peer = SecKeyCreateWithData(peerPublicKeyData as CFData, attributes as CFDictionary, nil) else {
             throw KeyError.invalidPeerPublicKey
         }
-        let parameters: [String: Any] = [
-            kSecKeyKeyExchangeParameterRequestedSize as String: 32,
-            kSecKeyKeyExchangeParameterSharedInfo as String: sharedInfo
+        let parameters: [SecKeyKeyExchangeParameter: Any] = [
+            .requestedSize: 32,
+            .sharedInfo: sharedInfo
         ]
         var error: Unmanaged<CFError>?
         guard let secret = SecKeyCopyKeyExchangeResult(
