@@ -25,7 +25,7 @@ from fastapi.responses import Response, JSONResponse
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.kdf.x963kdf import X963KDF
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -226,7 +226,9 @@ def encrypt_private_response(payload: bytes, request: LicenseRequest, claims: di
             "VMSTORE-PATCH-ECDH-V1", request.app_id, request.device_id,
             key_id, challenge_id, path, slot
         ]).encode("utf-8")
-        key = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=info).derive(shared_secret)
+        key = X963KDF(
+            algorithm=hashes.SHA256(), length=32, sharedinfo=info + salt
+        ).derive(shared_secret)
         ciphertext = AESGCM(key).encrypt(nonce, payload, info)
         ephemeral_public = ephemeral_private.public_key().public_bytes(
             serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
