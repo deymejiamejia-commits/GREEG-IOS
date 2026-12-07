@@ -399,7 +399,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
 
     // ID de recibo antiguo autorizado, entregado por el servidor privado.
     var legacyPackageID: UUID? {
-        DRTPrivatePatchMetadata.entry(for: rawValue)?.legacyID
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID
     }
 
     var assetName: String {
@@ -460,11 +460,11 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     // Los UUID y SHA concretos no forman parte del binario iOS.
     // Sin una respuesta previamente autorizada, se falla de forma segura.
     var packageID: UUID {
-        DRTPrivatePatchMetadata.entry(for: rawValue)?.packageID ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
     }
 
     var bundledSHA256: String {
-        DRTPrivatePatchMetadata.entry(for: rawValue)?.sha256 ?? ""
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256 ?? ""
     }
 
 }
