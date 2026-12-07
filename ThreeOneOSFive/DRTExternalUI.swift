@@ -3506,7 +3506,7 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    private func shortcutVisibleName(for slot: DRTBundledPatchSlot) -> String {
+    private static func shortcutVisibleName(for slot: DRTBundledPatchSlot) -> String {
         if let catalogName = DRTPrivatePatchMetadata.displayName(for: slot),
            !catalogName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return catalogName
@@ -3576,13 +3576,13 @@ private struct DRTExternalPanel: View {
         let selectedAim = shortcutAimSelection
         let selectedSky = shortcutSkySelection
         let selectedTexture = shortcutTextureSelection
-        let selectionSummary = selections.map {
-            "\($0.label): \(shortcutVisibleName(for: $0.slot))"
-        }.joined(separator: " · ")
         patchBusy = true
         Task.detached(priority: .userInitiated) {
             let outcome = Result<String, Error> {
                 try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
+                let selectionSummary = selections.map {
+                    "\($0.label): \(Self.shortcutVisibleName(for: $0.slot))"
+                }.joined(separator: " · ")
                 let unavailable = selections
                     .filter { !DRTPrivatePatchMetadata.isEnabled($0.slot) }
                     .map { "\($0.label) (\($0.slot.rawValue))" }
