@@ -45,83 +45,112 @@ enum DRTRuntimeIntegrityError: Error {
     case instrumentationDetected
 }
 
-/// P-256 software signing key stored in the app-private Application Support directory.
-/// This implementation uses only an app-private software key file.
-enum DRTSoftwareDeviceKey {
-    // Opaque filename only; the private key is generated locally and never bundled.
-    private static let keyFileName = "a.bin"
+/// Non-exportable P-256 signing key protected by the Secure Enclave.
+/// No Face ID / Touch ID prompt is required; the private key never leaves the enclave.
+enum DRTSecureEnclaveDeviceKey {
+    private static let applicationTag = Data("com.drt.3105.client-attestation.p256.v1".utf8)
 
     static func storageURL(fileName: String) throws -> URL {
         let root = try FileManager.default.url(for: .applicationSupportDirectory,
             in: .userDomainMask, appropriateFor: nil, create: true)
-        var directory = root.appendingPathComponent("DRTAttestation", isDirectory: true)
+        let directory = root.appendingPathComponent("DRTAttestation", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
             attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         try? FileManager.default.setAttributes(
             [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
             ofItemAtPath: directory.path)
-        var directoryValues = URLResourceValues()
-        directoryValues.isExcludedFromBackup = true
-        try? directory.setResourceValues(directoryValues)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? directory.setResourceValues(values)
         return directory.appendingPathComponent(fileName, isDirectory: false)
     }
 
     static func hasUsablePrivateKey() throws -> Bool {
-        let url = try storageURL(fileName: keyFileName)
-        guard let data = try? Data(contentsOf: url) else { return false }
-        return (try? P256.Signing.PrivateKey(rawRepresentation: data)) != nil
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(privateKeyQuery(returnReference: true) as CFDictionary, &item)
+        if status == errSecSuccess { return true }
+        if status == errSecItemNotFound { return false }
+        throw KeyError.keychain(status)
     }
 
-    private static func privateKey() throws -> P256.Signing.PrivateKey {
-        var url = try storageURL(fileName: keyFileName)
-        if let data = try? Data(contentsOf: url),
-           let key = try? P256.Signing.PrivateKey(rawRepresentation: data) {
-            return key
+    private static func privateKeyQuery(returnReference: Bool = false) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassKey,
+            kSecAttrApplicationTag as String: applicationTag,
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPrivate
+        ]
+        if returnReference { query[kSecReturnRef as String] = true }
+        return query
+    }
+
+    private static func privateKey() throws -> SecKey {
+        var query = privateKeyQuery(returnReference: true)
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let item { return item as! SecKey }
+        guard status == errSecItemNotFound else { throw KeyError.keychain(status) }
+
+        var accessError: Unmanaged<CFError>?
+        guard let access = SecAccessControlCreateWithFlags(
+            nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage], &accessError
+        ) else {
+            if let accessError { throw accessError.takeRetainedValue() as Error }
+            throw KeyError.accessControlFailed
         }
-        let key = P256.Signing.PrivateKey()
-        do {
-            try key.rawRepresentation.write(to: url, options: [.atomic])
-            try FileManager.default.setAttributes(
-                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-                ofItemAtPath: url.path)
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try? url.setResourceValues(values)
-        } catch {
-            throw KeyError.persistence(error.localizedDescription)
+        let attributes: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeySizeInBits as String: 256,
+            kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
+            kSecPrivateKeyAttrs as String: [
+                kSecAttrIsPermanent as String: true,
+                kSecAttrApplicationTag as String: applicationTag,
+                kSecAttrAccessControl as String: access
+            ]
+        ]
+        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, nil) else {
+            throw KeyError.secureEnclaveUnavailable
         }
         return key
     }
 
-    static func publicKeyData(reason: String) throws -> Data {
-        try privateKey().publicKey.x963Representation
+    static func publicKeyData(reason _: String) throws -> Data {
+        guard let publicKey = SecKeyCopyPublicKey(try privateKey()),
+              let raw = SecKeyCopyExternalRepresentation(publicKey, nil) else {
+            throw KeyError.publicKeyUnavailable
+        }
+        return raw as Data
     }
 
-    static func sign(_ challenge: Data, reason: String) throws -> Data {
-        try privateKey().signature(for: challenge).rawRepresentation
+    static func sign(_ message: Data, reason _: String) throws -> Data {
+        var error: Unmanaged<CFError>?
+        guard let signature = SecKeyCreateSignature(
+            try privateKey(), .ecdsaSignatureMessageX962SHA256, message as CFData, &error
+        ) else {
+            if let error { throw error.takeRetainedValue() as Error }
+            throw KeyError.signatureFailed
+        }
+        return try P256.Signing.ECDSASignature(derRepresentation: signature as Data).rawRepresentation
     }
 
     static func rotate() throws {
-        let url = try storageURL(fileName: keyFileName)
-        do {
-            try FileManager.default.removeItem(at: url)
-        } catch let error as NSError where error.code == NSFileNoSuchFileError {
-            return
-        } catch {
-            throw KeyError.persistence(error.localizedDescription)
+        let status = SecItemDelete(privateKeyQuery() as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeyError.keychain(status)
         }
     }
 
-    enum KeyError: Error {
-        case persistence(String)
-    }
-}
-
-extension DRTSoftwareDeviceKey.KeyError: LocalizedError {
-    var errorDescription: String? {
-        switch self {
-        case let .persistence(message):
-            return "No se pudo guardar la clave local de atestación: " + message
+    enum KeyError: LocalizedError {
+        case publicKeyUnavailable, signatureFailed, accessControlFailed, secureEnclaveUnavailable
+        case keychain(OSStatus)
+        var errorDescription: String? {
+            switch self {
+            case .publicKeyUnavailable: return "La clave pública del Secure Enclave no está disponible."
+            case .signatureFailed: return "iOS no pudo firmar el desafío de atestación."
+            case .accessControlFailed: return "iOS no pudo preparar la protección de la clave."
+            case .secureEnclaveUnavailable: return "El Secure Enclave no pudo crear la clave segura en este dispositivo."
+            case .keychain(let status): return "Error del llavero de atestación: " + String(status)
+            }
         }
     }
 }
