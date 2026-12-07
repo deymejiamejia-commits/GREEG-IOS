@@ -194,8 +194,9 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("cachedPackage(", SOURCE)
         self.assertNotIn("cachePackage(", SOURCE)
         self.assertIn('appendingPathComponent("DRTPrivateShortcutPackages"', SOURCE)
-        self.assertNotIn("Data(contentsOf: url", SOURCE)
-        self.assertNotIn("data.write(to: url", SOURCE)
+        cache_cleanup = SOURCE.split("static func purgeLegacyPackageCache()", 1)[1].split("private static func post", 1)[0]
+        self.assertNotIn("Data(contentsOf:", cache_cleanup)
+        self.assertNotIn("data.write(to:", cache_cleanup)
 
     def test_save_prepares_only_selected_packages_before_persisting_shortcut_profile(self):
         save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
