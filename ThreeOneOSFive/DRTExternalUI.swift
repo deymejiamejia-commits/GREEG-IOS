@@ -71,39 +71,45 @@ private struct VMActivationLightning: View {
 }
 
 
-// Visor fijo: un solo personaje, sin UID ni solicitudes a Games Kinbo.
-private struct NexusChristmasAnimatedBorder<S: Shape>: View {
+private struct NexusChristmasLights<S: Shape>: View {
     let shape: S
 
+    private let colors: [Color] = [
+        Color(red: 1, green: 0.31, blue: 0.37),
+        Color(red: 1, green: 0.79, blue: 0.28),
+        Color(red: 0.39, green: 0.81, blue: 1),
+        Color(red: 0.45, green: 0.93, blue: 0.58)
+    ]
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
-            let angle = timeline.date.timeIntervalSinceReferenceDate * 68
-            shape.stroke(
-                AngularGradient(
-                    colors: [
-                        Color(red: 1.0, green: 0.96, blue: 0.94),
-                        Color(red: 0.86, green: 0.025, blue: 0.075),
-                        .white,
-                        Color(red: 0.68, green: 0.0, blue: 0.035),
-                        .white
-                    ],
-                    center: .center,
-                    startAngle: .degrees(angle),
-                    endAngle: .degrees(angle + 360)
-                ),
-                style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
-            )
-            .shadow(color: .red.opacity(0.48), radius: 5)
-            .shadow(color: .white.opacity(0.35), radius: 2)
+        Canvas { context, size in
+            guard size.width > 12, size.height > 12 else { return }
+            let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
+            let wire = shape.path(in: bounds)
+            let spacing: CGFloat = size.height < 44 ? 19 : 25
+            let count = max(colors.count, Int((bounds.width + bounds.height) * 2 / spacing))
+            var glow = context
+            glow.addFilter(.blur(radius: 2.5))
+            context.stroke(wire, with: .color(.white.opacity(0.23)), lineWidth: 0.8)
+
+            for index in 0..<count {
+                let progress = (CGFloat(index) + 0.5) / CGFloat(count)
+                guard let point = wire.trimmedPath(from: 0, to: progress).currentPoint else { continue }
+                let color = colors[index % colors.count]
+                let radius: CGFloat = size.height < 44 ? 1.5 : 2.2
+                let bulb = CGRect(x: point.x - radius, y: point.y - radius,
+                                  width: radius * 2, height: radius * 2)
+                glow.fill(Path(ellipseIn: bulb.insetBy(dx: -1, dy: -1)), with: .color(color))
+                context.fill(Path(ellipseIn: bulb), with: .color(color))
+                context.fill(Path(ellipseIn: bulb.insetBy(dx: radius * 0.6, dy: radius * 0.6)),
+                             with: .color(.white.opacity(0.8)))
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
-
-
-// Copos de nieve blancos; sin personajes ni adornos verdes.
 private struct NexusChristmasOverlay3105: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
@@ -112,7 +118,7 @@ private struct NexusChristmasOverlay3105: View {
                 guard size.width > 0, size.height > 0 else { return }
 
                 // Copos grandes y pequeños que caen continuamente por toda la pantalla.
-                for index in 0..<42 {
+                for index in 0..<42 where index % 5 != 0 {
                     let seed = Double(index)
                     let speed = 0.075 + Double(index % 7) * 0.012
                     let progress = (time * speed + seed * 0.173).truncatingRemainder(dividingBy: 1)
@@ -120,7 +126,7 @@ private struct NexusChristmasOverlay3105: View {
                     let sway = CGFloat(sin(time * (0.8 + seed * 0.025) + seed)) * (8 + CGFloat(index % 5) * 3)
                     let point = CGPoint(x: min(max(baseX + sway, 5), size.width - 5),
                                         y: CGFloat(progress) * (size.height + 28) - 14)
-                    let glyph = Text(index % 5 == 0 ? "✳" : "❄")
+                    let glyph = Text("❄")
                         .font(.system(size: CGFloat(9 + index % 5 * 3), weight: .medium))
                         .foregroundColor(.white.opacity(0.72 + Double(index % 3) * 0.09))
                     context.draw(glyph, at: point)
@@ -1734,6 +1740,7 @@ private struct NexusNativeHome: View {
                         .background(selected ? Color.green.opacity(0.24) : panel, in: Capsule())
                         .background(.black, in: Capsule())
                         .overlay(Capsule().strokeBorder(color, lineWidth: 1))
+                        .overlay { NexusChristmasLights(shape: Capsule()) }
                         .shadow(color: color.opacity(0.65), radius: 6)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -1755,6 +1762,7 @@ private struct NexusNativeHome: View {
                                 .frame(width: 116, height: 32)
                                 .background(panel, in: Capsule())
                                 .overlay(Capsule().strokeBorder(antennaSelected ? Color.green : blue))
+                                .overlay { NexusChristmasLights(shape: Capsule()) }
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                         }
@@ -1770,6 +1778,7 @@ private struct NexusNativeHome: View {
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(blue.opacity(0.8), lineWidth: 1.4)
             .shadow(color: blue.opacity(0.45), radius: 14).allowsHitTesting(false))
+        .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 22)) }
     }
 
     private var profileCard: some View {
@@ -1796,6 +1805,7 @@ private struct NexusNativeHome: View {
         }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
          .background(Color.black, in: RoundedRectangle(cornerRadius: 16))
          .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(blue.opacity(0.75), lineWidth: 1.2))
+         .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 16)) }
          .shadow(color: blue.opacity(0.18), radius: 10)
     }
 
@@ -1809,6 +1819,7 @@ private struct NexusNativeHome: View {
         .background(panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12)
             .strokeBorder(blue.opacity(active ? 0.65 : 0.22), lineWidth: 1))
+        .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 12)) }
     }
 }
 
@@ -2662,6 +2673,7 @@ private struct DRTExternalPanel: View {
         .frame(maxWidth: .infinity, minHeight: compact ? 49 : 74)
         .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(selected ? 1 : 0.35)))
+        .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 16)) }
     }
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
@@ -2726,7 +2738,7 @@ private struct DRTExternalPanel: View {
         }
         .padding(7)
         .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : Color(red: 0.055, green: 0.025, blue: 0.035), in: card)
-        .overlay { NexusChristmasAnimatedBorder(shape: card) }
+        .overlay { NexusChristmasLights(shape: card) }
         .contentShape(card)
     }
 
@@ -2781,7 +2793,7 @@ private struct DRTExternalPanel: View {
             .overlay(shape.fill(.red.opacity(selected ? 0.15 : 0.035)).allowsHitTesting(false))
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.11), .red.opacity(0.075), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.10), .red.opacity(0.07), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
-            .overlay { NexusChristmasAnimatedBorder(shape: shape) }
+            .overlay { NexusChristmasLights(shape: shape) }
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -2817,7 +2829,7 @@ private struct DRTExternalPanel: View {
             .frame(minHeight: 85)
             .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : .black.opacity(0.94),
                         in: shape)
-            .overlay { NexusChristmasAnimatedBorder(shape: shape) }
+            .overlay { NexusChristmasLights(shape: shape) }
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -4193,6 +4205,7 @@ private struct DRTHologramWeaponsSheet: View {
             }
             .overlay(RoundedRectangle(cornerRadius: 21)
                 .stroke(violet, lineWidth: selected ? 2.4 : 1.8))
+            .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 21)) }
             .shadow(color: violet.opacity(selected ? 0.82 : 0.42), radius: selected ? 22 : 14)
         }
         .buttonStyle(.plain)
@@ -4695,6 +4708,7 @@ private struct DRTTextureOptionsSheet: View {
                 RoundedRectangle(cornerRadius: 14)
                     .stroke(VMStoreTheme.gold.opacity(0.85), lineWidth: 1.2)
             )
+            .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 14)) }
         }
         .buttonStyle(.plain)
         .disabled(isBusy)
