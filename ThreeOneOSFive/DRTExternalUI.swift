@@ -2789,6 +2789,8 @@ private struct DRTExternalPanel: View {
             .background(asset == nil ? Color.black : Color(red: 0.035, green: 0.065, blue: 0.12).opacity(0.82),
                         in: shape)
             .overlay(shape.fill(.red.opacity(selected ? 0.15 : 0.035)).allowsHitTesting(false))
+            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.11), .red.opacity(0.075), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
+            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.10), .red.opacity(0.07), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
             .overlay { NexusChristmasAnimatedBorder(shape: shape) }
             .contentShape(shape)
         }
