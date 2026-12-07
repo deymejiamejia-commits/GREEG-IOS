@@ -305,55 +305,15 @@ private enum GREEGProtectedPatchDelivery {
         return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
 
-    // Los cuatro paquetes elegidos se precargan al pulsar GUARDAR PARA ATAJOS.
-    // Se conservan solo en Application Support privado (nunca en Assets/IPA),
-    // y cada lectura vuelve a comprobar el SHA anunciado por el catálogo firmado.
-    private static func cacheURL(for slot: DRTBundledPatchSlot) throws -> URL {
+    // Remove package files left by older builds. Private patch bytes are no
+    // longer persisted: each Shortcut operation downloads them after fresh
+    // license + device attestation and keeps them in memory only.
+    static func purgeLegacyPackageCache() {
         guard let root = FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
-        ).first else { throw DeliveryError.invalidConfiguration }
+        ).first else { return }
         let directory = root.appendingPathComponent("DRTPrivateShortcutPackages", isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
-        )
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        var protectedDirectory = directory
-        try? protectedDirectory.setResourceValues(values)
-        return directory.appendingPathComponent(slot.privateCatalogKey + ".package", isDirectory: false)
-    }
-
-    static func cachedPackage(for slot: DRTBundledPatchSlot, expectedSHA256: String) -> Data? {
-        guard expectedSHA256.count == 64,
-              let url = try? cacheURL(for: slot),
-              let data = try? Data(contentsOf: url, options: .mappedIfSafe),
-              !data.isEmpty, data.count <= 32 * 1024 * 1024 else { return nil }
-        let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        guard actual == expectedSHA256 else {
-            try? FileManager.default.removeItem(at: url)
-            return nil
-        }
-        return data
-    }
-
-    static func cachePackage(_ data: Data, for slot: DRTBundledPatchSlot, expectedSHA256: String) throws {
-        guard !data.isEmpty, data.count <= 32 * 1024 * 1024 else {
-            throw DeliveryError.invalidPayload
-        }
-        let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        guard actual == expectedSHA256 else { throw DRTBundledPatchError.unexpectedContents }
-        let url = try cacheURL(for: slot)
-        try data.write(to: url, options: .atomic)
-        try FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: url.path
-        )
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        var protectedFile = url
-        try? protectedFile.setResourceValues(values)
+        try? FileManager.default.removeItem(at: directory)
     }
 
     private static func post(to endpoint: URL, maximumBytes: Int) throws -> Data {
@@ -944,17 +904,8 @@ enum DRTBundledPatchService {
         guard DRTPrivatePatchMetadata.isEnabled(slot) else {
             throw DRTBundledPatchError.optionUnavailable
         }
-        let data: Data
-        if let cached = GREEGProtectedPatchDelivery.cachedPackage(
-            for: slot, expectedSHA256: slot.bundledSHA256
-        ) {
-            data = cached
-        } else {
-            data = try GREEGProtectedPatchDelivery.download(slot)
-            try GREEGProtectedPatchDelivery.cachePackage(
-                data, for: slot, expectedSHA256: slot.bundledSHA256
-            )
-        }
+        GREEGProtectedPatchDelivery.purgeLegacyPackageCache()
+        let data = try GREEGProtectedPatchDelivery.download(slot)
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else { throw DRTBundledPatchError.unexpectedContents }
         let summary = try PatchPackageCodec.inspect(data)
