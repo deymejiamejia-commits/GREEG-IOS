@@ -11,7 +11,7 @@ const admin = createClient(SUPABASE_URL, serviceKey, { auth: { persistSession: f
 const BUCKET = "gregg-catalogo-privado";
 const PUBLIC_KEYS: Record<string, string> = {
   "3105": "MEXfDeTix7t3p4+A2SpJltaT93xO4t9JIJvw3srvfHc=",
-  "3106": "KS2yrMh/UUVOf79YLpRrWRzPnAJQf9mJqmTs6Eu8jgg=",
+  "3106": "YekIZCiYMdXVqEwKwOQhbxifuymGhwIim+860nRzHi0=",
 };
 const SLOT_ALIASES: Record<string, string> = {
   bubbles: "holo_calavera", nexus_logo: "holo_fuego",
