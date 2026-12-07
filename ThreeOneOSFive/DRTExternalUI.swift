@@ -72,6 +72,42 @@ private struct VMActivationLightning: View {
 
 
 // Visor fijo: un solo personaje, sin UID ni solicitudes a Games Kinbo.
+private struct NexusChristmasOverlay3105: View {
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                ForEach(0..<18, id: \.self) { index in
+                    Image(systemName: "snowflake")
+                        .font(.system(size: CGFloat(8 + (index % 4) * 2), weight: .medium))
+                        .foregroundStyle(.white.opacity(0.34))
+                        .position(
+                            x: geometry.size.width * CGFloat((index * 37 + 13) % 100) / 100,
+                            y: geometry.size.height * CGFloat((index * 61 + 19) % 100) / 100
+                        )
+                }
+                VStack {
+                    HStack {
+                        Text("❄️").font(.system(size: 15))
+                        Spacer()
+                        Text("🎅").font(.system(size: 20))
+                    }
+                    Spacer()
+                    HStack {
+                        Text("🎁").font(.system(size: 16))
+                        Spacer()
+                        Text("🎄").font(.system(size: 17))
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct VMFixedCharacterPanel: View {
     var body: some View {
         VStack(spacing: 8) {
@@ -1795,8 +1831,8 @@ private struct DRTExternalPanel: View {
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
-    private let lucioViolet = Color(red: 0.68, green: 0.10, blue: 1.0)
-    private let lucioDeepViolet = Color(red: 0.36, green: 0.015, blue: 0.58)
+    private let lucioViolet = Color(red: 0.92, green: 0.12, blue: 0.20)
+    private let lucioDeepViolet = Color(red: 0.48, green: 0.015, blue: 0.055)
 
     private func setRemoteBackdrop(_ name: String) {
         guard name == "ESTRELLAS" else {
@@ -2453,7 +2489,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
-        let blue = Color(red: 0.27, green: 0.70, blue: 1)
+        let blue = Color(red: 0.92, green: 0.16, blue: 0.23)
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -2751,9 +2787,9 @@ private struct DRTExternalPanel: View {
             }
             .padding(.horizontal, 13)
             .frame(minHeight: 85)
-            .background(selected ? Color(red: 0.04, green: 0.17, blue: 0.11) : .black.opacity(0.9),
+            .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : .black.opacity(0.94),
                         in: shape)
-            .overlay(shape.strokeBorder(selected ? Color.green : .cyan.opacity(0.55)))
+            .overlay(shape.strokeBorder(selected ? Color.white : Color.red.opacity(0.86), lineWidth: selected ? 2.2 : 1.4))
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -2782,6 +2818,7 @@ private struct DRTExternalPanel: View {
                                 editProfileID: editFreeFireID)
                     .transition(.opacity)
             }
+            NexusChristmasOverlay3105()
         }
         .alert("Atajos de X TERMINIO EXTERNAL", isPresented: Binding(
             get: { patchDiagnostic != nil },
