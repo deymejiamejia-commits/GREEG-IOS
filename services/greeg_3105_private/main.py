@@ -171,7 +171,7 @@ class ClientAttestationProof(BaseModel):
 class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
-    app_id: Literal["3105", "3106"]
+    app_id: Literal["3105"]
     attestation: ClientAttestationProof | None = None
 
 
@@ -258,7 +258,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         }
         try:
             result = await asyncio.to_thread(
-                client_attestation_request, request.app_id, "attest_verify", metadata
+                client_attestation_request, "3105", "attest_verify", metadata
             )
         except (httpx.HTTPError, ValueError, RuntimeError):
             raise HTTPException(503, "Client attestation service unavailable.")
@@ -328,11 +328,11 @@ async def validate_license(request: LicenseRequest) -> dict:
     }
 
 
-def _validate_private_metadata(raw: bytes, app_id: str = "3105") -> bytes:
+def _validate_private_metadata(raw: bytes) -> bytes:
     """Validate private Storage catalog; never accept client-supplied metadata."""
     try:
         payload = json.loads(raw)
-        if (not isinstance(payload, dict) or payload.get("app_id") != app_id
+        if (not isinstance(payload, dict) or payload.get("app_id") != "3105"
                 or payload.get("version") != 2):
             raise ValueError("Unexpected metadata format.")
         slots = payload.get("slots")
@@ -390,7 +390,7 @@ async def create_client_attestation_challenge(
     }
     try:
         return await asyncio.to_thread(
-            client_attestation_request, request.app_id, "attest_challenge", metadata
+            client_attestation_request, "3105", "attest_challenge", metadata
         )
     except httpx.HTTPStatusError as exc:
         reason = "non_json_response"
@@ -437,7 +437,7 @@ async def register_client_attestation_key(
     }
     try:
         return await asyncio.to_thread(
-            client_attestation_request, request.app_id, "attest_register", metadata
+            client_attestation_request, "3105", "attest_register", metadata
         )
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Attestation registration unavailable.")
@@ -452,7 +452,7 @@ async def get_protected_catalog(
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
-        raw = await asyncio.to_thread(private_asset_api_request, "/internal/catalog", request.app_id)
+        raw = await asyncio.to_thread(private_asset_api_request, "/internal/catalog", "3105")
     except httpx.HTTPStatusError as exc:
         reason = "non_json_response"
         try:
@@ -472,7 +472,7 @@ async def get_protected_catalog(
             "3105 catalog bridge failed error=%s", type(exc).__name__
         )
         raise HTTPException(503, "Private metadata unavailable.")
-    raw = _validate_private_metadata(raw, request.app_id)
+    raw = _validate_private_metadata(raw)
     return Response(raw, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
         "Pragma": "no-cache",
@@ -724,7 +724,7 @@ async def get_package(
     # to the iOS application. The bridge is the canonical storage source.
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") == "bridge":
         try:
-            data = await asyncio.to_thread(private_asset_api_request, "/internal/download", request.app_id, slot)
+            data = await asyncio.to_thread(private_asset_api_request, "/internal/download", "3105", slot)
         except (httpx.HTTPError, ValueError, RuntimeError):
             raise HTTPException(503, "Private package storage unavailable.")
         return Response(data, media_type="application/octet-stream", headers={
