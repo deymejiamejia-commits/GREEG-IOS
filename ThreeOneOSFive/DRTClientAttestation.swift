@@ -293,13 +293,12 @@ enum DRTClientAttestation {
             "VMSTORE-PATCH-ECDH-V1", appID, deviceID, keyID,
             challengeID, endpoint.path, envelope.slot
         ].joined(separator: "\n").utf8)
-        let sharedSecret = try DRTSecureEnclaveDeviceKey.deriveSharedSecret(
-            peerPublicKeyData: peerPublic, sharedInfo: info
+        var derivationContext = info
+        derivationContext.append(salt)
+        let keyMaterial = try DRTSecureEnclaveDeviceKey.deriveSharedSecret(
+            peerPublicKeyData: peerPublic, sharedInfo: derivationContext
         )
-        let symmetricKey = HKDF<SHA256>.deriveKey(
-            inputKeyMaterial: SymmetricKey(data: sharedSecret),
-            salt: salt, info: info, outputByteCount: 32
-        )
+        let symmetricKey = SymmetricKey(data: keyMaterial)
         let nonce = try AES.GCM.Nonce(data: nonceData)
         let sealedBox = try AES.GCM.SealedBox(
             nonce: nonce,
