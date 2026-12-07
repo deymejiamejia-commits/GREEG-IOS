@@ -10,7 +10,7 @@ enum DRTClientAttestation {
         var registeredAt: TimeInterval?
     }
 
-    private static let stateFileName = "client-attestation-state.json"
+    private static let stateFileName = "client-attestation-state-v2.json"
     private static let lock = NSLock()
     private static let renewalInterval: TimeInterval = 47 * 60 * 60
 
@@ -154,6 +154,11 @@ enum DRTClientAttestation {
             throw AttestationError.invalidPublicKey(length: publicKey.count, firstByte: publicKey.first.map { Int($0) })
         }
         let publicKeyB64 = publicKey.base64EncodedString()
+        let encryptionPublicKey = try DRTSecureEnclaveDeviceKey.encryptionPublicKeyData()
+        guard encryptionPublicKey.count == 65, encryptionPublicKey.first == 0x04 else {
+            throw AttestationError.invalidPublicKey(length: encryptionPublicKey.count, firstByte: encryptionPublicKey.first.map { Int($0) })
+        }
+        let encryptionPublicKeyB64 = encryptionPublicKey.base64EncodedString()
         let enrollment = try challenge(
             endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
             purpose: "enroll", scope: "register", keyID: nil, session: session
@@ -161,7 +166,7 @@ enum DRTClientAttestation {
         let message = ([
             "VMSTORE-CLIENT-KEY-ENROLL-V1", appID, sha256(Data(license.utf8)),
             sha256(Data(deviceID.utf8)), enrollment.id, enrollment.token,
-            current.keyID, publicKeyB64
+            current.keyID, publicKeyB64, encryptionPublicKeyB64
         ]).joined(separator: "\n")
         let signature = try sign(
             message, reason: "Confirmar el registro seguro de este dispositivo"
@@ -171,6 +176,7 @@ enum DRTClientAttestation {
             "key": license, "device_id": deviceID, "app_id": appID,
             "challenge_id": enrollment.id, "challenge": enrollment.token,
             "key_id": current.keyID, "public_key_b64": publicKeyB64,
+            "encryption_public_key_b64": encryptionPublicKeyB64,
             "client_signature": signature
         ], to: registerURL, session: session)
         current.registeredAt = Date().timeIntervalSince1970
@@ -241,8 +247,74 @@ enum DRTClientAttestation {
         return payload
     }
 
+    private struct EncryptedResponseEnvelope: Decodable {
+        let v: Int
+        let app_id: String
+        let device_id: String
+        let key_id: String
+        let challenge_id: String
+        let path: String
+        let slot: String
+        let ephemeral_public_key_b64: String
+        let salt_b64: String
+        let nonce_b64: String
+        let ciphertext_b64: String
+    }
+
+    /// Decrypts a server response using a device-only Secure Enclave ECDH key.
+    /// The metadata is authenticated as AES-GCM additional data to prevent
+    /// swapping ciphertexts between devices, licenses, endpoints or catalog slots.
+    static func decryptResponse(
+        _ encrypted: Data, endpoint: URL, appID: String, deviceID: String,
+        attestedPayload: [String: Any], maximumBytes: Int
+    ) throws -> Data {
+        guard let proof = attestedPayload["attestation"] as? [String: Any],
+              let keyID = proof["key_id"] as? String,
+              let challengeID = proof["challenge_id"] as? String else {
+            throw AttestationError.invalidEncryptedEnvelope
+        }
+        guard encrypted.count <= maximumBytes * 2 + 16_384,
+              let envelope = try? JSONDecoder().decode(EncryptedResponseEnvelope.self, from: encrypted),
+              envelope.v == 1,
+              envelope.app_id == appID,
+              envelope.device_id == deviceID,
+              envelope.key_id == keyID,
+              envelope.challenge_id == challengeID,
+              envelope.path == endpoint.path,
+              envelope.slot == endpoint.lastPathComponent,
+              let peerPublic = Data(base64Encoded: envelope.ephemeral_public_key_b64),
+              let salt = Data(base64Encoded: envelope.salt_b64), salt.count == 32,
+              let nonceData = Data(base64Encoded: envelope.nonce_b64), nonceData.count == 12,
+              let combined = Data(base64Encoded: envelope.ciphertext_b64),
+              combined.count >= 16 else {
+            throw AttestationError.invalidEncryptedEnvelope
+        }
+        let info = Data([
+            "VMSTORE-PATCH-ECDH-V1", appID, deviceID, keyID,
+            challengeID, endpoint.path, envelope.slot
+        ].joined(separator: "\n").utf8)
+        let sharedSecret = try DRTSecureEnclaveDeviceKey.deriveSharedSecret(
+            peerPublicKeyData: peerPublic, sharedInfo: info
+        )
+        let symmetricKey = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: sharedSecret),
+            salt: salt, info: info, outputByteCount: 32
+        )
+        let nonce = try AES.GCM.Nonce(data: nonceData)
+        let sealedBox = try AES.GCM.SealedBox(
+            nonce: nonce,
+            ciphertext: Data(combined.dropLast(16)),
+            tag: Data(combined.suffix(16))
+        )
+        let plaintext = try AES.GCM.open(sealedBox, using: symmetricKey, authenticating: info)
+        guard !plaintext.isEmpty, plaintext.count <= maximumBytes else {
+            throw AttestationError.invalidEncryptedEnvelope
+        }
+        return plaintext
+    }
+
     enum AttestationError: Error {
-        case invalidURL, invalidChallenge
+        case invalidURL, invalidChallenge, invalidEncryptedEnvelope
         case invalidPublicKey(length: Int, firstByte: Int?)
         case invalidSignatureEncoding
         case mainThreadRequired, timeout, transport
@@ -257,6 +329,8 @@ extension DRTClientAttestation.AttestationError: LocalizedError {
             return "La URL de atestación no es HTTPS válida."
         case .invalidChallenge:
             return "El servidor devolvió un desafío de atestación con formato inválido."
+        case .invalidEncryptedEnvelope:
+            return "La respuesta cifrada del servidor no coincide con este dispositivo o está dañada."
         case let .invalidPublicKey(length, firstByte):
             let prefix = firstByte.map { String($0) } ?? "ausente"
             return "La clave pública P-256 tiene formato inesperado: longitud=" + String(length) + ", primerByte=" + prefix + "; se esperaban 65 bytes y primer byte 4 (X9.63 P-256)."
