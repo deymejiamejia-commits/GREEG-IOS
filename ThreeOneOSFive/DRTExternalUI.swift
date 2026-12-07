@@ -101,6 +101,99 @@ private struct NexusChristmasAnimatedBorder<S: Shape>: View {
     }
 }
 
+
+
+// Reproductor oficial de YouTube para la música navideña solicitada.
+// iOS puede bloquear el autoplay con sonido; el botón permite iniciar/reintentar
+// la reproducción mediante una interacción explícita del usuario.
+private struct NexusYouTubeMusicPlayer: View {
+    @State private var expanded = true
+    @State private var reloadToken = 0
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 7) {
+            HStack(spacing: 8) {
+                Image(systemName: "music.note")
+                    .foregroundStyle(.white)
+                Text("MÚSICA NAVIDEÑA")
+                    .font(.system(size: 10, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 2)
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.up")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Color.red.opacity(0.85), in: Circle())
+                }
+                .buttonStyle(.plain)
+            }
+            if expanded {
+                NexusYouTubeEmbedView(reloadToken: reloadToken)
+                    .frame(width: 224, height: 126)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                Button {
+                    reloadToken += 1
+                } label: {
+                    Label("REPRODUCIR / REINTENTAR", systemImage: "play.fill")
+                        .font(.system(size: 10, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background(Color.red, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(9)
+        .frame(width: expanded ? 244 : 48)
+        .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.75), lineWidth: 1.2))
+        .shadow(color: .red.opacity(0.45), radius: 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .padding(.trailing, 10)
+        .padding(.bottom, 82)
+    }
+}
+
+private struct NexusYouTubeEmbedView: UIViewRepresentable {
+    let reloadToken: Int
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.isOpaque = false
+        view.backgroundColor = .black
+        view.scrollView.isScrollEnabled = false
+        view.loadHTMLString(Self.html, baseURL: URL(string: "https://www.youtube.com"))
+        return view
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        guard context.coordinator.lastReloadToken != reloadToken else { return }
+        context.coordinator.lastReloadToken = reloadToken
+        uiView.loadHTMLString(Self.html, baseURL: URL(string: "https://www.youtube.com"))
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var lastReloadToken = 0
+    }
+
+    private static let html = """
+    <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <style>html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden}
+    iframe{border:0;width:100%;height:100%}</style></head><body>
+    <iframe src="https://www.youtube-nocookie.com/embed/D4ZB56fL3dI?autoplay=1&playsinline=1&controls=1&loop=1&playlist=D4ZB56fL3dI&rel=0"
+    title="Música navideña" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    </body></html>
+    """
+}
+
 private struct NexusChristmasOverlay3105: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
@@ -2857,6 +2950,7 @@ private struct DRTExternalPanel: View {
                     .transition(.opacity)
             }
             NexusChristmasOverlay3105()
+            NexusYouTubeMusicPlayer()
         }
         .alert("Atajos de X TERMINIO EXTERNAL", isPresented: Binding(
             get: { patchDiagnostic != nil },
