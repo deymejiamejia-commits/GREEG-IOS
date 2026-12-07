@@ -387,12 +387,12 @@ private enum GREEGProtectedPatchDelivery {
             delegate: pinningDelegate,
             delegateQueue: nil
         )
+        let attestedPayload = try DRTClientAttestation.attestedPayload(
+            endpoint: endpoint, appID: "3105", license: key,
+            deviceID: deviceID, session: session
+        )
         request.httpBody = try JSONSerialization.data(
-            withJSONObject: DRTClientAttestation.attestedPayload(
-                endpoint: endpoint, appID: "3105", license: key,
-                deviceID: deviceID, session: session
-            ),
-            options: [.sortedKeys]
+            withJSONObject: attestedPayload, options: [.sortedKeys]
         )
         let box = DownloadResult()
         let semaphore = DispatchSemaphore(value: 0)
@@ -418,10 +418,19 @@ private enum GREEGProtectedPatchDelivery {
         guard response.statusCode == 200 else {
             throw DeliveryError.httpStatus(response.statusCode)
         }
-        guard let data = data, !data.isEmpty, data.count <= maximumBytes else {
+        guard let encrypted = data, !encrypted.isEmpty,
+              encrypted.count <= maximumBytes * 2 + 16_384 else {
             throw DeliveryError.invalidPayload
         }
-        return data
+        do {
+            return try DRTClientAttestation.decryptResponse(
+                encrypted, endpoint: endpoint, appID: "3105",
+                deviceID: deviceID, attestedPayload: attestedPayload,
+                maximumBytes: maximumBytes
+            )
+        } catch {
+            throw DeliveryError.invalidPayload
+        }
     }
 }
 
