@@ -366,6 +366,52 @@ async def nexus_ui() -> Response:
     """Serve the visual shell; protected data/actions remain behind the signed API."""
     return render_nexus_ui("3105")
 
+@app.get("/nexus-admin", include_in_schema=False)
+async def nexus_admin_page() -> FileResponse:
+    return FileResponse(
+        INTERFACE_DIRECTORY / "nexus-admin.html",
+        media_type="text/html",
+        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"},
+    )
+
+
+@app.post("/api/nexus-admin", include_in_schema=False)
+async def nexus_admin_proxy(request: Request) -> Response:
+    configured = os.environ.get("NEXUS_CATALOG_ADMIN_TOKEN", "").strip()
+    presented = request.headers.get("X-Nexus-Admin-Token", "").strip()
+    if len(configured) < 40 or not hmac.compare_digest(presented, configured):
+        raise HTTPException(401, "Acceso administrador no autorizado.")
+    raw = await request.body()
+    if not raw or len(raw) > 48_000_000:
+        raise HTTPException(413, "Solicitud demasiado grande.")
+    base = os.environ.get("PRIVATE_ASSET_API_URL", "").strip()
+    api_key = os.environ.get("PRIVATE_ASSET_API_KEY", "").strip()
+    if not base.startswith("https://") or not api_key:
+        raise HTTPException(503, "Catálogo privado no configurado.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=8.0), follow_redirects=False) as client:
+            upstream = await client.post(
+                base,
+                content=raw,
+                headers={
+                    "apikey": api_key,
+                    "X-Nexus-Admin-Token": configured,
+                    "Content-Type": "application/json",
+                    "Cache-Control": "no-store",
+                },
+            )
+    except httpx.HTTPError:
+        raise HTTPException(503, "Servidor del catálogo no disponible.")
+    try:
+        payload = upstream.json()
+    except ValueError:
+        payload = {"error": "Respuesta inválida del catálogo."}
+    return JSONResponse(
+        status_code=upstream.status_code,
+        content=payload,
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
 
 @app.head("/")
 @app.get("/")
