@@ -396,7 +396,8 @@ def _validate_private_metadata(raw: bytes) -> bytes:
         slots = payload.get("slots")
         if (not isinstance(slots, dict)
                 or not CATALOG_REQUIRED_SLOTS.issubset(slots)
-                or not set(slots).issubset(CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS)):
+                or len(slots) > 128
+                or not all(isinstance(key, str) and SLOT_NAME.fullmatch(key) for key in slots)):
             raise ValueError("Incomplete private catalog.")
         for key, entry in slots.items():
             if not isinstance(entry, dict):
@@ -572,7 +573,7 @@ async def get_patch(slot: str, request: LicenseRequest, claims: dict = Depends(a
     slot = slot.lower()
     if SLOT_NAME.fullmatch(slot) is None:
         raise HTTPException(404, "Unknown package.")
-    if slot not in SUPPORTED_SLOTS:
+    if SLOT_NAME.fullmatch(slot) is None:
         raise HTTPException(404, "Unknown package.")
     allowed = claims.get("allowed_slots")
     if allowed is not None and (not isinstance(allowed, list) or slot not in allowed):
