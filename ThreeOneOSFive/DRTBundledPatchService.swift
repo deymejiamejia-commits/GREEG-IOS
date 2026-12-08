@@ -172,6 +172,12 @@ enum DRTPrivatePatchMetadata {
                           url.scheme?.lowercased() == "https",
                           url.host != nil else { return false }
                 }
+                if let targetPath = item.targetPath {
+                    guard !targetPath.isEmpty, targetPath.utf8.count <= 512,
+                          !targetPath.hasPrefix("/"), !targetPath.contains("\\\\"),
+                          !targetPath.contains("?"), !targetPath.contains("#"),
+                          !targetPath.split(separator: "/").contains("..") else { return false }
+                }
                 if let generation = item.generation, generation < 0 { return false }
             }
             return true
