@@ -367,7 +367,7 @@ enum GREEGProtectedPatchDelivery {
         return false
     }
 
-    private static func postOnce(to endpoint: URL, maximumBytes: Int) throws -> Data {
+    private static func postOnce(to endpoint: URL, maximumBytes: Int, retryAfterKeyRotation: Bool = true) throws -> Data {
         guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
         guard let key = AccessKeyStore.load(), !key.isEmpty else {
             throw DeliveryError.missingLicense
@@ -433,7 +433,19 @@ enum GREEGProtectedPatchDelivery {
                 maximumBytes: maximumBytes
             )
         } catch {
-            throw DeliveryError.invalidPayload
+            // If the server still has an older encryption public key registered for
+            // this installation, renew both Secure Enclave keys and enroll once.
+            // This recovery is bounded to one retry and never weakens validation.
+            guard retryAfterKeyRotation else { throw DeliveryError.invalidPayload }
+            do {
+                try DRTSecureEnclaveDeviceKey.rotate()
+            } catch {
+                throw DeliveryError.invalidPayload
+            }
+            return try postOnce(
+                to: endpoint, maximumBytes: maximumBytes,
+                retryAfterKeyRotation: false
+            )
         }
     }
 }
