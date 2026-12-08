@@ -203,6 +203,93 @@ enum DRTPrivatePatchMetadata {
 //
 // El modo protegido solo se activa cuando Codemagic inserta el endpoint HTTPS.
 // No altera el motor KERNAL ni guarda los paquetes descargados en Documents.
+
+/// Caché local cifrada para que App Intents no tenga que descargar paquetes grandes
+/// en segundo plano. La clave AES-GCM vive en Keychain y los bytes nunca quedan
+/// en claro en disco. El catálogo remoto sigue validándose antes de cada activación.
+private enum DRTShortcutPackageCache {
+    private static let keychainService = "com.vmstore.nexus.shortcut-cache.3105"
+    private static let directoryName = "DRTShortcutPackageCache"
+
+    private static func encryptionKey() throws -> SymmetricKey {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: "aes-gcm-cache-key",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let raw = item as? Data, raw.count == 32 {
+            return SymmetricKey(data: raw)
+        }
+        guard status == errSecItemNotFound else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        let key = SymmetricKey(size: .bits256)
+        let raw = key.withUnsafeBytes { Data($0) }
+        var insert = query
+        insert.removeValue(forKey: kSecReturnData as String)
+        insert.removeValue(forKey: kSecMatchLimit as String)
+        insert.removeValue(forKey: kSecAttrAccount as String)
+        insert[kSecValueData as String] = raw
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let addStatus = SecItemAdd(insert as CFDictionary, nil)
+        guard addStatus == errSecSuccess || addStatus == errSecDuplicateItem else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        if addStatus == errSecDuplicateItem {
+            var existing: CFTypeRef?
+            guard SecItemCopyMatching(query as CFDictionary, &existing) == errSecSuccess,
+                  let stored = existing as? Data, stored.count == 32 else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            return SymmetricKey(data: stored)
+        }
+        return key
+    }
+
+    private static func fileURL(for slot: DRTBundledPatchSlot) -> URL? {
+        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        let digest = SHA256.hash(data: Data(slot.rawValue.utf8)).map { String(format: "%02x", $0) }.joined()
+        return root.appendingPathComponent(directoryName, isDirectory: true).appendingPathComponent(digest + ".bin")
+    }
+
+    private static func authenticatedData(slot: DRTBundledPatchSlot, packageID: UUID, sha256: String) -> Data {
+        Data("\(slot.rawValue)|\(packageID.uuidString.lowercased())|\(sha256)".utf8)
+    }
+
+    static func load(slot: DRTBundledPatchSlot, packageID: UUID, sha256: String) -> Data? {
+        guard let url = fileURL(for: slot), let combined = try? Data(contentsOf: url),
+              let key = try? encryptionKey(),
+              let box = try? AES.GCM.SealedBox(combined: combined),
+              let clear = try? AES.GCM.open(box, using: key,
+                    authenticating: authenticatedData(slot: slot, packageID: packageID, sha256: sha256)) else {
+            return nil
+        }
+        return clear
+    }
+
+    static func store(_ data: Data, slot: DRTBundledPatchSlot, packageID: UUID, sha256: String) throws {
+        guard let url = fileURL(for: slot) else { throw DRTBundledPatchError.unexpectedContents }
+        let key = try encryptionKey()
+        let box = try AES.GCM.seal(data, using: key,
+            authenticating: authenticatedData(slot: slot, packageID: packageID, sha256: sha256))
+        guard let combined = box.combined else { throw DRTBundledPatchError.unexpectedContents }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        try combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var mutableURL = url
+        try? mutableURL.setResourceValues(values)
+    }
+}
+
 enum GREEGProtectedPatchDelivery {
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
@@ -607,7 +694,7 @@ enum DRTBundledPatchService {
             // Guardar para Atajos solo descarga y verifica el paquete privado.
             // No debe exigir acceso al contenedor de Free Fire; esa comprobación
             // se realiza al activar, dentro del preflight protegido.
-            _ = try bundledPackage(slot, resolveSkyTarget: false)
+            _ = try bundledPackage(slot, resolveSkyTarget: false, refreshCatalog: false)
         }
     }
 
@@ -936,8 +1023,8 @@ enum DRTBundledPatchService {
         guard DRTPrivatePatchMetadata.isEnabled(slot) else {
             throw DRTBundledPatchError.optionUnavailable
         }
-        GREEGProtectedPatchDelivery.purgeLegacyPackageCache()
-        let data = try GREEGProtectedPatchDelivery.download(slot)
+        let cached = DRTShortcutPackageCache.load(slot: slot, packageID: slot.packageID, sha256: slot.bundledSHA256)
+        let data = try cached ?? GREEGProtectedPatchDelivery.download(slot)
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else { throw DRTBundledPatchError.unexpectedContents }
         let summary = try PatchPackageCodec.inspect(data)
@@ -974,6 +1061,9 @@ enum DRTBundledPatchService {
               (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID)) == project.rules[0].bundleID,
               project.rules[0].relativePath == rule.relativePath else {
             throw DRTBundledPatchError.unexpectedContents
+        }
+        if cached == nil {
+            try DRTShortcutPackageCache.store(data, slot: slot, packageID: slot.packageID, sha256: slot.bundledSHA256)
         }
         return (data, package)
     }
