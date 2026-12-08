@@ -235,6 +235,9 @@ enum DRTClientAttestation {
             message, reason: "Autorizar de forma segura esta operación protegida"
         )
         var payload = base
+        // Negotiate the explicit raw-ECDH + HKDF response envelope.
+        // The server defaults older clients to protocol v1.
+        payload["crypto_version"] = 2
         payload["attestation"] = [
             "key_id": current.keyID,
             "challenge_id": requestChallenge.id,
