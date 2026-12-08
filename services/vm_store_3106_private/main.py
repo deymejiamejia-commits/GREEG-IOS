@@ -228,6 +228,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         raise HTTPException(403, "License denied.")
     if (http_request is not None and (
             http_request.url.path == "/api/v1/catalog"
+            or http_request.url.path == "/api/v1/freefire/profile"
             or http_request.url.path.startswith("/api/v1/patches/")
             or http_request.url.path.startswith("/api/v1/ui-assets/")
     )):
