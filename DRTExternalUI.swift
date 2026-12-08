@@ -1025,7 +1025,7 @@ private struct DRTExternalPanel: View {
             freeFireProfileError = "La sesión expiró. Inicia sesión de nuevo."
             return
         }
-        guard let base = URL(string: DRTBundledPatchService.configuredBaseURL),
+        guard let base = URL(string: GREEGProtectedPatchDelivery.configuredBaseURL),
               base.scheme?.lowercased() == "https",
               var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
             freeFireProfileError = "El servidor privado no está configurado."
