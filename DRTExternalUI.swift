@@ -830,6 +830,12 @@ private struct DRTFreeFireProfileSummary {
     let level: String
     let region: String
     let clanName: String
+    let rank: String
+    let rankPoints: String
+    let csRank: String
+    let csRankPoints: String
+    let likes: String
+    let creditScore: String
     let equippedClothingIDs: [String]
     let outfitPreview: UIImage?
 }
@@ -911,6 +917,12 @@ private struct DRTExternalPanel: View {
                             Text("CLAN: \(profile.clanName)")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(.white.opacity(0.85))
+                            Text("BR: \(profile.rank) · \(profile.rankPoints) PTS   CS: \(profile.csRank) · \(profile.csRankPoints) PTS")
+                                .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                                .foregroundStyle(Neon.cyan)
+                            Text("LIKES: \(profile.likes)  ·  CRÉDITO: \(profile.creditScore)")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.75))
                             if let image = profile.outfitPreview {
                                 Image(uiImage: image)
                                     .resizable()
@@ -1093,6 +1105,12 @@ private struct DRTExternalPanel: View {
                 level: String(describing: root["level"] ?? "—"),
                 region: root["region"] as? String ?? cleanRegion,
                 clanName: root["clanName"] as? String ?? "Sin clan",
+                rank: String(describing: root["rank"] ?? "—"),
+                rankPoints: String(describing: root["rankingPoints"] ?? "—"),
+                csRank: String(describing: root["csRank"] ?? "—"),
+                csRankPoints: String(describing: root["csRankingPoints"] ?? "—"),
+                likes: String(describing: root["likes"] ?? "—"),
+                creditScore: String(describing: root["creditScore"] ?? "—"),
                 equippedClothingIDs: clothingIDs,
                 outfitPreview: image
             )
