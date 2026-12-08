@@ -56,8 +56,10 @@ async def migrate():
                 if receipt.get("ok") is not True or receipt.get("bytes") != len(raw):
                     raise ValueError("target_upload_receipt_mismatch")
                 state["copied"] += 1
+                print(f"MIGRATED {key} {len(raw)} bytes", flush=True)
             except Exception as exc:
                 state["failed"].append({"asset_key":key, "path":path, "error":type(exc).__name__})
+                print(f"MIGRATION_FAILED {key} {type(exc).__name__}: {str(exc)[:160]}", flush=True)
         state["status"] = "completed" if not state["failed"] else "completed_with_errors"
         state["finished_at"] = time.time()
 
