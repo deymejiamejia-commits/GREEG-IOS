@@ -2742,6 +2742,25 @@ private struct DRTExternalPanel: View {
                             .accessibilityAddTraits(selected ? .isSelected : [])
                             .accessibilityHint("Solo vista previa")
                         }
+                        ForEach(appearance.remoteOptions.filter {
+                            $0.category == "hologram" &&
+                            !["bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
+                              "holo_morty", "holo_bicho_verde", "holo_gregg"].contains($0.id)
+                        }) { option in
+                            let selected = shortcutHologramSelection == .remoteHologramOption &&
+                                DRTRemoteOptionSelectionStore.selectedKey(for: .hologram) == option.id
+                            Button {
+                                let next = selected ? nil : option.id
+                                DRTRemoteOptionSelectionStore.select(next, for: .hologram)
+                                shortcutHologramSelection = next == nil ? nil : .remoteHologramOption
+                                selectedHologramPreviewID = nil
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            } label: {
+                                hologramCardArtwork(option.title, artwork: option.id, selected: selected)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
                     }
                 } else if page == .textures {
                     textureRow("Goku", slot: .textureGoku, name: "GOKU")
@@ -2753,6 +2772,43 @@ private struct DRTExternalPanel: View {
                     textureRow("Presidente del Salvador", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
                     textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
                     textureRow("Zelika Normal", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
+                    ForEach(appearance.remoteOptions.filter {
+                        $0.category == "texture" &&
+                        !["texture_goku", "texture_gordo", "texture_javier_miller",
+                          "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+                          "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"].contains($0.id)
+                    }) { option in
+                        let selected = shortcutTextureSelection == .remoteTextureOption &&
+                            DRTRemoteOptionSelectionStore.selectedKey(for: .textures) == option.id
+                        Button {
+                            let next = selected ? nil : option.id
+                            DRTRemoteOptionSelectionStore.select(next, for: .textures)
+                            shortcutTextureSelection = next == nil ? nil : .remoteTextureOption
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        } label: {
+                            HStack(spacing: 12) {
+                                if let url = appearance.artwork(option.id) {
+                                    AsyncImage(url: url) { phase in
+                                        if let image = phase.image {
+                                            image.resizable().scaledToFill()
+                                        } else {
+                                            Color.black.opacity(0.6)
+                                        }
+                                    }
+                                    .frame(width: 66, height: 66)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                }
+                                Text(option.title).font(.system(size: 13, weight: .black))
+                                Spacer()
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(selected ? Color.green : blue)
+                            }
+                            .padding(10)
+                            .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color.green : blue.opacity(0.55)))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
 
                 interfaceTabs(selected: page == .holograms ? .holograms : nil)
