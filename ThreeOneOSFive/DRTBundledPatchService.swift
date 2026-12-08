@@ -229,6 +229,7 @@ enum GREEGProtectedPatchDelivery {
         case invalidConfiguration, missingLicense, missingDeviceID
         case mainThreadRequest, requestTimedOut, transportFailure
         case forbidden, invalidPayload
+        case decryptionFailed(String)
         case httpStatus(Int)
 
         var errorDescription: String? {
@@ -241,6 +242,7 @@ enum GREEGProtectedPatchDelivery {
             case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
             case .forbidden: return "La key no está autorizada para descargar este paquete."
             case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
+            case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \\(reason)"
             case .httpStatus(let status): return "El servidor privado devolvió HTTP \(status)."
             }
         }
@@ -432,8 +434,10 @@ enum GREEGProtectedPatchDelivery {
                 deviceID: deviceID, attestedPayload: attestedPayload,
                 maximumBytes: maximumBytes
             )
+        } catch let attestationError as DRTClientAttestation.AttestationError {
+            throw DeliveryError.decryptionFailed(attestationError.localizedDescription)
         } catch {
-            throw DeliveryError.invalidPayload
+            throw DeliveryError.decryptionFailed(error.localizedDescription)
         }
     }
 }
