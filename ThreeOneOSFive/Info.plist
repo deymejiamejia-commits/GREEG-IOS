@@ -8,6 +8,8 @@
     <string>https://vm-store-keys.onrender.com/api/validate</string>
     <key>CFBundleDisplayName</key>
 	<string>X TERMINIO</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
