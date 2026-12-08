@@ -29,6 +29,9 @@ enum DRTPrivatePatchMetadata {
         let category: String
         let url: String
         let contentType: String?
+        let fileName: String?
+        let materialAssetKey: String?
+        let textureAssetKeys: [String]?
     }
 
     private struct Catalog: Decodable {
@@ -120,6 +123,19 @@ enum DRTPrivatePatchMetadata {
             defer { lock.unlock() }
             guard let values = current?.remote_assets else { return nil }
             return try? JSONEncoder().encode(values)
+        }
+        func remoteModel3DURL() -> URL? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let raw = current?.ui_config,
+                  let data = raw.data(using: .utf8),
+                  let config = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let key = config["model3DURL"] as? String,
+                  let asset = current?.remote_assets?[key],
+                  asset.category == "model3d",
+                  let url = URL(string: asset.url),
+                  url.scheme?.lowercased() == "https", url.host != nil else { return nil }
+            return url
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
@@ -219,6 +235,7 @@ enum DRTPrivatePatchMetadata {
     static func remoteUIConfigData() -> Data? { shared.uiConfigData() }
     static func remoteAssets() -> [String: RemoteAsset] { shared.remoteAssets() }
     static func remoteAssetsData() -> Data? { shared.remoteAssetsData() }
+    static func remoteModel3DURL() -> URL? { shared.remoteModel3DURL() }
 
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
         guard let value = entry(for: slot.privateCatalogKey)?.displayName?
