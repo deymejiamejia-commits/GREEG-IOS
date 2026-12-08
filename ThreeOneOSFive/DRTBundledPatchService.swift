@@ -848,16 +848,13 @@ enum DRTBundledPatchService {
     }
 
 
-    /// Restaura TODOS los grupos que tengan un comprobante pendiente,
-    /// incluidas las texturas, aunque la selección visual haya cambiado
-    /// o se haya reiniciado la app. Solo usa respaldos locales verificados;
-    /// no necesita consultar el catálogo ni descargar paquetes.
+    /// DESACTIVAR restaura hologramas, AIM y Cielo MOD.
+    /// Las texturas se restauran exclusivamente con DESACTIVAR TEXTURA.
     static func deactivateAll() throws -> Int {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
             (.avatar, "INICIO"),
-            (.sky, "Cielo MOD"),
-            (.textures, "Texturas")
+            (.sky, "Cielo MOD")
         ]
         var restored = 0
         var failures: [String] = []
@@ -1407,7 +1404,7 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        // APAGAR restaura todos los grupos, incluidas las texturas.
+        // APAGAR restaura hologramas, AIM y Cielo MOD; conserva las texturas.
         let restored = try DRTBundledPatchService.deactivateAll()
         UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
