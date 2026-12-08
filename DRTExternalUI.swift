@@ -824,6 +824,16 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
     func updateUIView(_ view: SCNView, context: Context) {}
 }
 
+private struct DRTFreeFireProfileSummary {
+    let uid: String
+    let nickname: String
+    let level: String
+    let region: String
+    let clanName: String
+    let equippedClothingIDs: [String]
+    let outfitPreview: UIImage?
+}
+
 private struct DRTExternalPanel: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
@@ -843,6 +853,10 @@ private struct DRTExternalPanel: View {
     @State private var characterDragStartFrame = 0
     @State private var activeHologram: DRTHologramChoice?
     @State private var weaponIndex = 0
+    @State private var freeFireProfileBusy = false
+    @State private var freeFireProfileError: String?
+    @State private var freeFireProfile: DRTFreeFireProfileSummary?
+    @State private var showingFreeFireProfile = false
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
@@ -869,6 +883,13 @@ private struct DRTExternalPanel: View {
                 default: slot = nil
                 }
                 if let slot { toggleLucioSlot(slot, title: name) }
+            case "profile":
+                if let data = name.data(using: .utf8),
+                   let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                   let uid = payload["uid"] as? String,
+                   let region = payload["region"] as? String {
+                    Task { await loadFreeFireProfile(uid: uid, region: region) }
+                }
             case "stats": showingLogs = true
             case "sky": selectedBackdrop = name == "ESTRELLAS" ? DRTAvatarBackdrop.starfield.rawValue : DRTAvatarBackdrop.original.rawValue
             case "textures": showingLegacyTools = true
@@ -876,6 +897,68 @@ private struct DRTExternalPanel: View {
             }
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showingFreeFireProfile) {
+            if let profile = freeFireProfile {
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(profile.nickname)
+                                .font(.system(size: 23, weight: .black))
+                                .foregroundStyle(.white)
+                            Text("UID \(profile.uid)  ·  NIVEL \(profile.level)  ·  REGIÓN \(profile.region.uppercased())")
+                                .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                                .foregroundStyle(Neon.cyan)
+                            Text("CLAN: \(profile.clanName)")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.85))
+                            if let image = profile.outfitPreview {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .interpolation(.high)
+                                    .scaledToFit()
+                                    .frame(maxWidth: .infinity)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                            } else {
+                                Text("La API no entregó la vista previa del atuendo.")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.65))
+                            }
+                            Text("IDS DE PRENDAS EQUIPADAS")
+                                .font(.system(size: 10, weight: .black))
+                                .foregroundStyle(Neon.cyan)
+                            Text(profile.equippedClothingIDs.isEmpty
+                                 ? "No se recibieron IDs de prendas."
+                                 : profile.equippedClothingIDs.joined(separator: " · "))
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.78))
+                                .textSelection(.enabled)
+                            Text("La imagen es una vista previa. Para cambiar la geometría del modelo 3D hacen falta prendas 3D compatibles.")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.55))
+                        }
+                        .padding(18)
+                    }
+                    .background(Neon.ink.ignoresSafeArea())
+                    .navigationTitle("ESTADO FREE FIRE")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("LISTO") { showingFreeFireProfile = false }
+                                .tint(Neon.red)
+                        }
+                    }
+                }
+                .preferredColorScheme(.dark)
+            }
+        }
+        .alert("ESTADO FREE FIRE", isPresented: Binding(
+            get: { freeFireProfileError != nil },
+            set: { if !$0 { freeFireProfileError = nil } }
+        )) {
+            Button("Cerrar", role: .cancel) { freeFireProfileError = nil }
+        } message: {
+            Text(freeFireProfileError ?? "")
+        }
         .onAppear {
             refreshPatchSelections()
             Task.detached(priority: .utility) {
@@ -922,6 +1005,100 @@ private struct DRTExternalPanel: View {
             Button("Cerrar", role: .cancel) { }
         } message: {
             Text("Lucio Cheats con el motor de parches 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \\(AppInfo.osVersion).")
+        }
+    }
+
+    @MainActor private func loadFreeFireProfile(uid: String, region: String) async {
+        guard !freeFireProfileBusy else { return }
+        let cleanUID = uid.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanRegion = region.lowercased()
+        guard (5...15).contains(cleanUID.count),
+              cleanUID.allSatisfy({ $0.isNumber }) else {
+            freeFireProfileError = "El UID debe contener entre 5 y 15 números."
+            return
+        }
+        guard ["br", "ind", "sg"].contains(cleanRegion) else {
+            freeFireProfileError = "Selecciona una región válida."
+            return
+        }
+        guard let key = AccessKeyStore.load(), !key.isEmpty else {
+            freeFireProfileError = "La sesión expiró. Inicia sesión de nuevo."
+            return
+        }
+        guard let base = URL(string: DRTBundledPatchService.configuredBaseURL),
+              base.scheme?.lowercased() == "https",
+              var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            freeFireProfileError = "El servidor privado no está configurado."
+            return
+        }
+        components.path = "/api/v1/freefire/profile"
+        guard let endpoint = components.url else {
+            freeFireProfileError = "La dirección del servidor no es válida."
+            return
+        }
+        let deviceID = DeviceIdentityStore.identifier()
+        freeFireProfileBusy = true
+        defer { freeFireProfileBusy = false }
+        do {
+            let bodyData: Data = try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let configuration = URLSessionConfiguration.ephemeral
+                        configuration.urlCache = nil
+                        let session = URLSession(configuration: configuration)
+                        defer { session.finishTasksAndInvalidate() }
+                        let payload = try DRTClientAttestation.attestedPayload(
+                            endpoint: endpoint, appID: "3105", license: key,
+                            deviceID: deviceID, session: session
+                        )
+                        var complete = payload
+                        complete["uid"] = cleanUID
+                        complete["region"] = cleanRegion
+                        let encoded = try JSONSerialization.data(
+                            withJSONObject: complete, options: [.sortedKeys]
+                        )
+                        continuation.resume(returning: encoded)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+            var request = URLRequest(url: endpoint)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 40
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+            request.httpBody = bodyData
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.urlCache = nil
+            let session = URLSession(configuration: configuration)
+            defer { session.finishTasksAndInvalidate() }
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw URLError(.badServerResponse)
+            }
+            guard http.statusCode == 200 else {
+                let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
+                throw NSError(domain: "DRTFreeFireProfile3105", code: http.statusCode,
+                              userInfo: [NSLocalizedDescriptionKey: detail ?? "El servidor respondió HTTP \(http.statusCode)."])
+            }
+            let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            let image = (root["outfitPreviewImageBase64"] as? String)
+                .flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }
+            let clothingIDs = (root["equippedClothingIDs"] as? [String] ?? []).prefix(32).map { $0 }
+            freeFireProfile = DRTFreeFireProfileSummary(
+                uid: cleanUID,
+                nickname: root["nickname"] as? String ?? "Jugador",
+                level: String(describing: root["level"] ?? "—"),
+                region: root["region"] as? String ?? cleanRegion,
+                clanName: root["clanName"] as? String ?? "Sin clan",
+                equippedClothingIDs: clothingIDs,
+                outfitPreview: image
+            )
+            showingFreeFireProfile = true
+        } catch {
+            freeFireProfileError = error.localizedDescription
         }
     }
 
@@ -2697,7 +2874,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["toggle", "hologram", "stats", "sky", "texture", "textures"].contains(action),
+                  ["toggle", "hologram", "stats", "sky", "texture", "textures", "profile"].contains(action),
                   name.count <= 80 else { return }
             onAction(action, name)
         }
