@@ -64,7 +64,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("deriveRawSharedSecret", runtime)
         self.assertIn("encryption_public_key_b64", attestation)
         self.assertIn("AES.GCM.open", attestation)
-        self.assertIn('payload["crypto_version"] = 2', attestation)
+        self.assertIn('"crypto_version": 2', attestation)
         self.assertIn("HKDF<SHA256>.deriveKey", attestation)
         self.assertIn("envelope.v == 2", attestation)
         self.assertIn("decryptResponse(", delivery)
