@@ -1348,6 +1348,13 @@ private actor DRTSavedPatchShortcutCoordinator {
 
 // Los App Intents pueden encontrarse en Atajos y solicitan ejecutarse
 // en segundo plano sin traer nuestra app al frente del juego.
+private struct DRTShortcutActivationIntentError: LocalizedError {
+    let detail: String
+    var errorDescription: String? {
+        "No se pudo activar la combinación: " + detail
+    }
+}
+
 @available(iOS 16.0, *)
 struct DRTActivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
@@ -1369,7 +1376,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
             return .result(dialog: "Selección guardada aplicada y comprobada.")
         } catch {
             let detail = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            return .result(dialog: "No se pudo activar la combinación: \(detail)")
+            throw DRTShortcutActivationIntentError(detail: String(detail.prefix(400)))
         }
     }
 }
