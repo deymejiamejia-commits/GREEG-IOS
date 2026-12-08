@@ -220,7 +220,7 @@ enum DRTPrivatePatchMetadata {
 //
 // El modo protegido solo se activa cuando Codemagic inserta el endpoint HTTPS.
 // No altera el motor KERNAL ni guarda los paquetes descargados en Documents.
-private enum GREEGProtectedPatchDelivery {
+enum GREEGProtectedPatchDelivery {
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
         case mainThreadRequest, requestTimedOut, transportFailure
