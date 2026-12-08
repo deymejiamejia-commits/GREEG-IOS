@@ -133,7 +133,6 @@ enum DRTPrivatePatchMetadata {
                 "bubbles", "nexus_logo", "holo_personaje", "pablo",
                 "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
                 // CIELO MOD: claves de slot del gateway privado.
-                "sky_mia", "sky_scarface", "sky_nexus",
                 // TEXTURAS: claves de slot del gateway privado.
                 "texture_goku", "texture_gordo", "texture_javier_miller",
                 "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
