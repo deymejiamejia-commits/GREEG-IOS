@@ -2719,7 +2719,7 @@ private struct DRTExternalPanel: View {
     private var compactStatusPage: some View {
         VStack(spacing: 6) {
             HStack {
-                Text("X TERMINIO V2 · ESTADO").font(.headline.weight(.heavy))
+                Text(appearance.label("X TERMINIO V2") + " · " + appearance.label("ESTADISTICAS")).font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
@@ -2770,7 +2770,7 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? appearance.label("HOLOGRAMAS") : ((page == .textures ? appearance.label("TEXTURAS") : appearance.label("ESTADO"))))
+                Text(page == .holograms ? appearance.label("HOLOGRAMAS") : ((page == .textures ? appearance.label("TEXTURAS") : appearance.label("ESTADISTICAS"))))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
