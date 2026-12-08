@@ -1630,7 +1630,8 @@ private enum DRTCombinedSelectionError: LocalizedError {
 /// Aplica únicamente las categorías incluidas en la selección guardada.
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
-        try DRTBundledPatchService.ensureRemoteCatalog()
+        // El catálogo autorizado recientemente durante GUARDAR basta por su ventana corta; evita forzar otra ronda de red desde el App Intent.
+        try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         guard (1...4).contains(slots.count),
               Set(slots.map { String(describing: $0.group) }).count == slots.count else {
