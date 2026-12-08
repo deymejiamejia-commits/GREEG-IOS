@@ -1880,6 +1880,7 @@ private struct NexusNativeHome: View {
             Spacer()
             Menu {
                 Button("ID", action: editProfileID)
+                if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openPage(.status) } }
                 if appearance.pageEnabled("textures") { Button("TEXTURAS") { openPage(.textures) } }
             } label: {
                 Image(systemName: "ellipsis")
