@@ -1360,12 +1360,17 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
     static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        // AppIntents puede iniciar en el executor principal. La descarga
-        // protegida y las operaciones de archivo no deben bloquearlo.
-        try await Task.detached(priority: .userInitiated) {
-            try await DRTSavedPatchShortcutCoordinator.shared.activate()
-        }.value
-        return .result(dialog: "Selección guardada aplicada y comprobada.")
+        // Ejecutar la operación fuera del executor principal y convertir los
+        // errores localizados en un diálogo útil para Atajos, no en "error desconocido".
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try await DRTSavedPatchShortcutCoordinator.shared.activate()
+            }.value
+            return .result(dialog: "Selección guardada aplicada y comprobada.")
+        } catch {
+            let detail = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return .result(dialog: "No se pudo activar la combinación: \(detail)")
+        }
     }
 }
 
