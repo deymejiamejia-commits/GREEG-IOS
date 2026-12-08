@@ -280,13 +280,8 @@ private enum DRTShortcutPackageCache {
             authenticating: authenticatedData(slot: slot, packageID: packageID, sha256: sha256))
         guard let combined = box.combined else { throw DRTBundledPatchError.unexpectedContents }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            withIntermediateDirectories: true)
         try combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        var mutableURL = url
-        try? mutableURL.setResourceValues(values)
     }
 }
 
