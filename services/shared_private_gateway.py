@@ -19,7 +19,7 @@ class AppIdDispatcher:
                 count = len(slots)
                 previews = sum(1 for item in slots.values()
                                if isinstance(item, dict) and isinstance(item.get("imageURL"), str))
-                if count < 28 or previews < 9:
+                if count < 25 or previews < 9:
                     raise RuntimeError("catalog_slot_or_preview_count_mismatch")
                 package = await asyncio.to_thread(loader, "/internal/download", app_id, "head")
                 if not package or len(package) < 1024:
