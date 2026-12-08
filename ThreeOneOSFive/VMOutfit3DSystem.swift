@@ -106,7 +106,8 @@ enum VMFixedCharacterRenderer {
             }
         }
 
-        guard let loadedScene = SCNSceneSource(url: modelFile, options: nil)?.scene(options: nil) else {
+        guard let source = SCNSceneSource(url: modelFile, options: nil),
+              let loadedScene = try? source.scene(options: nil) else {
             return nil
         }
         let model = loadedScene.rootNode.clone()
