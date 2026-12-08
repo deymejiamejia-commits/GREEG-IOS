@@ -1,6 +1,7 @@
-"""Regression checks for the current partial-selection Shortcut contract.
+"""Regression checks for saved-selection activation and complete Shortcut restoration.
 
-APAGAR restores AIM, holograms and skies; textures remain active until their dedicated action.
+APAGAR restores all four groups; the dedicated texture action remains available
+for users who want to restore only the texture without changing other groups.
 """
 import pathlib
 import unittest
@@ -38,20 +39,23 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("slots.map(\\.rawValue)", activate)
         self.assertIn("Self.activatedGroupsKey", activate)
 
-    def test_apagar_leaves_textures_active_for_dedicated_texture_action(self):
+    def test_apagar_restores_textures_and_all_other_active_groups(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
-        deactivate = actor.split("func deactivate() throws -> Int {", 1)[1]
+        deactivate = actor.split("func deactivate() throws -> Int {", 1)[1].split(
+            "func deactivateTexture()", 1
+        )[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", deactivate)
+        self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", deactivate)
+        self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1
         )[0]
-        self.assertNotIn('(.textures, "Texturas")', service)
-        self.assertIn("activeSlot(in: .textures)", deactivate)
-        self.assertIn("UserDefaults.standard.set([activeTexture.rawValue]", deactivate)
+        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
+                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+            self.assertIn(group, service)
         self.assertNotIn("ensureRemoteCatalog()", service)
-        self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
 
     def test_texture_only_activation_is_preserved_by_apagar_and_texture_action_is_separate(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
