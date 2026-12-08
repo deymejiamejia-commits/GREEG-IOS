@@ -1071,6 +1071,9 @@ private final class NexusInterfaceAppearance: ObservableObject {
         let artwork: [String: String]
         let tabs: [NexusInterfaceTab]?
         let previewHolograms: [NexusPreviewHologram]?
+        let model3DURL: String?
+        let backgroundURL: String?
+        let components: [String: String]?
     }
 
     static let shared = NexusInterfaceAppearance()
@@ -1082,36 +1085,40 @@ private final class NexusInterfaceAppearance: ObservableObject {
         components.fragment = nil
         return components.url
     }
-    private static let cacheKey = "nexus.interface.manifest.v2"
     @Published private var manifest: Manifest?
     private var refreshing = false
 
-    private init() {
-        if let data = UserDefaults.standard.data(forKey: Self.cacheKey),
-           let cached = try? JSONDecoder().decode(Manifest.self, from: data), cached.version == 1 {
-            manifest = cached
-        }
-    }
+    private init() {}
+
+    var isAvailable: Bool { manifest != nil }
 
     @MainActor func refresh() async {
         guard !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
-        guard let url = Self.baseURL?.appendingPathComponent("manifest.json") else { return }
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         for attempt in 0..<2 {
             if Task.isCancelled { return }
-            if let (data, response) = try? await URLSession.shared.data(for: request),
-               (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 32_768,
+            let data = await Task.detached(priority: .utility) { () -> Data? in
+                do {
+                    try DRTBundledPatchService.refreshRemoteCatalogNow()
+                    return DRTPrivatePatchMetadata.remoteUIConfigData()
+                } catch {
+                    return nil
+                }
+            }.value
+            if let data, data.count <= 64_000,
                let updated = try? JSONDecoder().decode(Manifest.self, from: data),
-               updated.version == 1, !updated.revision.isEmpty {
+               updated.version == 1, !updated.revision.isEmpty,
+               updated.labels.count <= 100, updated.artwork.count <= 100 {
                 guard !Task.isCancelled else { return }
                 manifest = updated
-                UserDefaults.standard.set(data, forKey: Self.cacheKey)
                 return
             }
             if attempt == 0 { try? await Task.sleep(for: .seconds(2)) }
         }
+        // No local UI manifest fallback: when the protected server is
+        // unavailable, the remote interface is considered unavailable.
+        manifest = nil
     }
 
     var tabs: [NexusInterfaceTab] {
@@ -1122,8 +1129,8 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     var previewHolograms: [NexusPreviewHologram] {
-        guard let cards = manifest?.previewHolograms, cards.count <= 12,
-              Set(cards.map(\.id)).count == cards.count else { return [] }
+        guard let cards = manifest?.previewHolograms, cards.count <= 24,
+              Set(cards.map(\\.id)).count == cards.count else { return [] }
         return cards.filter {
             $0.id.hasPrefix("holo_") && !$0.title.isEmpty && $0.title.count <= 80 &&
                 manifest?.artwork[$0.id] != nil && artwork($0.id) != nil
@@ -1145,16 +1152,17 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     func artwork(_ id: String) -> URL? {
-        let original = "\(id).jpg"
         let configured = manifest?.artwork[id]
-        let filename = id.hasPrefix("holo_") && (configured == nil || configured == original)
-            ? "\(id)_v2.jpg"
-            : (configured ?? original)
-        guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
+        if let configured, let remote = URL(string: configured),
+           remote.scheme?.lowercased() == "https", remote.host != nil {
+            return remote
+        }
+        let filename = configured ?? "\\(id).jpg"
+        guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\\\.jpg$", options: .regularExpression) != nil
         else { return nil }
         guard let url = Self.baseURL?.appendingPathComponent(filename) else { return nil }
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "rev", value: manifest?.revision ?? "20261206-1")]
+        components?.queryItems = [URLQueryItem(name: "rev", value: manifest?.revision ?? "")]
         return components?.url
     }
 }
