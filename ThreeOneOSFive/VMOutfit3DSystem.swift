@@ -132,7 +132,8 @@ enum VMFixedCharacterRenderer {
         into directory: URL
     ) -> URL? {
         guard let rawName = asset.fileName,
-              rawName.range(of: "^[A-Za-z0-9._-]{1,128}$", options: .regularExpression) != nil,
+              rawName.range(of: "^[A-Za-z0-9][A-Za-z0-9 _().-]{0,127}$", options: .regularExpression) != nil,
+              !rawName.contains(".."),
               let url = URL(string: asset.url),
               url.scheme?.lowercased() == "https", url.host != nil else { return nil }
 
