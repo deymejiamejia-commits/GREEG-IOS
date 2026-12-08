@@ -1500,6 +1500,7 @@ struct DRTLoopingBackdropView: UIViewRepresentable {
 // SceneKit carga el OBJ reconstruido desde los recursos empaquetados; no importa GLB.
 // Se conserva el personaje original y se evita el modelo Gregg/FBX anterior.
 private struct VMCharacterModelView: UIViewRepresentable {
+    @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     var rotation: Double = 0
     var onCharacterLoaded: () -> Void = {}
 
@@ -1554,7 +1555,12 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.scene = scene
         view.pointOfView = camera
         view.isPlaying = true
-        VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator, onLoaded: onCharacterLoaded)
+        VMFixedCharacterRenderer.install(
+            in: view, coordinator: context.coordinator,
+            remoteModelURL: appearance.remoteModel3DURL,
+            remoteAssets: appearance.remoteAssetMap,
+            onLoaded: onCharacterLoaded
+        )
         view.setNeedsDisplay()
         return view
     }
