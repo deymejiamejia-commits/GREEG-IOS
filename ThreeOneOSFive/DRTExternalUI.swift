@@ -3878,7 +3878,7 @@ private struct DRTExternalPanel: View {
         case .drag, .dragAntenna: return "DRAG"
         case .skyMia: return "CIELO MIA KHALIFA"
         case .skyScarface: return "CIELO SCARFACE"
-        case .skyNexus: return "CIELO MOD CARTAS"
+        case .skyNexus: return "OPCIÓN ANTIGUA"
         case .textureGoku: return "GOKU"
         case .textureGordo: return "GORDO"
         case .textureZelikaGordo: return "ZELIKA GORDO"
@@ -3921,7 +3921,7 @@ private struct DRTExternalPanel: View {
             shortcutTextureSelection.map { ("Textura", $0) }
         ].compactMap { $0 }
         guard !selections.isEmpty else {
-            patchDiagnostic = "Selecciona al menos una opción (AIM, holograma, cielo mod o textura) antes de guardar."
+            patchDiagnostic = "Selecciona al menos una opción (AIM, holograma o textura) antes de guardar."
             return
         }
         let selectedHologram = shortcutHologramSelection
