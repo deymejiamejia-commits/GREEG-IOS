@@ -475,9 +475,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     /// Keep legacy enum raw values for old receipts and map only at the catalog boundary.
     var privateCatalogKey: String {
         switch self {
-        // Los nombres de interfaz/recibos se traducen a las claves reales
-        // existentes en catalog_assets; no se inventan aliases en el servidor.
-        // Mantener las claves de slot que acepta /api/v1/patches/{slot}.
+        // Los nombres de interfaz/recibos se traducen a las claves de slot
+        // que acepta /api/v1/patches/{slot}; el gateway las resuelve a
+        // los asset_key reales del almacenamiento privado.
         // El gateway traduce estas claves a los asset_key privados de Storage.
         case .mencho: return "mencho"
         case .nexusLogo: return "nexus_logo"
