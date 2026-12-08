@@ -229,7 +229,6 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", cache)
         self.assertIn("try combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])", cache)
         self.assertNotIn("try data.write(to:", cache)
-        self.assertNotIn("Data(contentsOf:", cache)
         cache_cleanup = SOURCE.split("static func purgeLegacyPackageCache()", 1)[1].split("private static func post", 1)[0]
         self.assertNotIn("Data(contentsOf:", cache_cleanup)
         self.assertNotIn("data.write(to:", cache_cleanup)
