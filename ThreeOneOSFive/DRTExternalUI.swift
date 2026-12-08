@@ -1679,16 +1679,25 @@ private struct NexusNativeHome: View {
         }
     }
 
-    private let markers = [
-        Marker(title: "HEAD", label: "CABEZA", slot: .head, button: CGPoint(x: 0.18, y: 0.21),
-               anchor: CGPoint(x: 0.49, y: 0.18)),
-        Marker(title: "NECK", label: "CUELLO", slot: .neck, button: CGPoint(x: 0.82, y: 0.36),
-               anchor: CGPoint(x: 0.52, y: 0.26)),
-        Marker(title: "CHEST", label: "PECHO", slot: .chest, button: CGPoint(x: 0.18, y: 0.52),
-               anchor: CGPoint(x: 0.49, y: 0.38)),
-        Marker(title: "DRAG", label: "DRAG", slot: .drag, button: CGPoint(x: 0.82, y: 0.09),
-               anchor: CGPoint(x: 0.51, y: 0.14))
+    private var markers: [Marker] { [
+        Marker(title: "HEAD", label: "CABEZA", slot: .head, button: CGPoint(x: appearance.number("home.markers.head.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.markers.head.y", fallback: 0.21, minimum: 0.02, maximum: 0.98)),
+               anchor: CGPoint(x: appearance.number("home.anchors.head.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.anchors.head.y", fallback: 0.18, minimum: 0.02, maximum: 0.98))),
+        Marker(title: "NECK", label: "CUELLO", slot: .neck, button: CGPoint(x: appearance.number("home.markers.neck.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.markers.neck.y", fallback: 0.36, minimum: 0.02, maximum: 0.98)),
+               anchor: CGPoint(x: appearance.number("home.anchors.neck.x", fallback: 0.52, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.anchors.neck.y", fallback: 0.26, minimum: 0.02, maximum: 0.98))),
+        Marker(title: "CHEST", label: "PECHO", slot: .chest, button: CGPoint(x: appearance.number("home.markers.chest.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.markers.chest.y", fallback: 0.52, minimum: 0.02, maximum: 0.98)),
+               anchor: CGPoint(x: appearance.number("home.anchors.chest.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.anchors.chest.y", fallback: 0.38, minimum: 0.02, maximum: 0.98))),
+        Marker(title: "DRAG", label: "DRAG", slot: .drag, button: CGPoint(x: appearance.number("home.markers.drag.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.markers.drag.y", fallback: 0.09, minimum: 0.02, maximum: 0.98)),
+               anchor: CGPoint(x: appearance.number("home.anchors.drag.x", fallback: 0.51, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.anchors.drag.y", fallback: 0.14, minimum: 0.02, maximum: 0.98)))
     ]
+    }
 
     var body: some View {
         GeometryReader { viewport in
