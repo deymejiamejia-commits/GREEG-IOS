@@ -583,8 +583,6 @@ async def get_patch(slot: str, request: LicenseRequest, claims: dict = Depends(a
     slot = slot.lower()
     if SLOT_NAME.fullmatch(slot) is None:
         raise HTTPException(404, "Unknown package.")
-    if SLOT_NAME.fullmatch(slot) is None:
-        raise HTTPException(404, "Unknown package.")
     allowed = claims.get("allowed_slots")
     if allowed is not None and (not isinstance(allowed, list) or slot not in allowed):
         raise HTTPException(403, "Package not authorized for license.")
