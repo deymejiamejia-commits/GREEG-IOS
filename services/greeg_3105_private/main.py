@@ -48,7 +48,9 @@ SUPPORTED_SLOTS = frozenset({
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Must match the 28-slot catalog emitted by nexus-private-storage-bridge.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
-CATALOG_OPTIONAL_SLOTS = frozenset()app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+CATALOG_OPTIONAL_SLOTS = frozenset()
+
+app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.
