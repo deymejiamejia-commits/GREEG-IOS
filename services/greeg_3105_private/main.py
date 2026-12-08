@@ -32,24 +32,23 @@ from typing import Literal
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
+    # INICIO: ocho controles, incluidas las cuatro variantes con antena.
     "head", "neck", "chest", "drag",
-    "bubbles", "nexus_logo", "holo_personaje",
+    "head_antena", "body_antena", "neck_antena", "drag_antena",
+    # HOLOGRAMAS: ocho paquetes independientes.
+    "bubbles", "nexus_logo", "holo_personaje", "pablo",
+    "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
+    # CIELO MOD: tres paquetes.
     "sky_mia", "sky_scarface", "sky_nexus",
+    # TEXTURAS: nueve paquetes.
     "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_maduro_normal", "texture_zelika_gordo", "texture_zelika_normal", "texture_presidente_el_salvador"
+    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
-# Must match the current 18-slot catalog emitted by nexus-private-storage-bridge.
-# Legacy texture slots are intentionally excluded from the 3105 production catalog.
-CATALOG_REQUIRED_SLOTS = frozenset({
-    "head", "neck", "chest", "drag",
-    "bubbles", "nexus_logo", "holo_personaje",
-    "sky_mia", "sky_scarface", "sky_nexus",
-    "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_preso_2", "texture_maduro_normal", "texture_zelika_gordo", "texture_zelika_normal", "texture_presidente_el_salvador"
-})
-CATALOG_OPTIONAL_SLOTS = frozenset()
-app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+# Must match the 28-slot catalog emitted by nexus-private-storage-bridge.
+CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
+CATALOG_OPTIONAL_SLOTS = frozenset()app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.
