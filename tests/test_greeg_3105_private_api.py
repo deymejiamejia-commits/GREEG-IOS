@@ -131,9 +131,9 @@ class Private3105APITests(unittest.TestCase):
             CATALOG_REQUIRED_SLOTS, CATALOG_OPTIONAL_SLOTS
         )
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
-        # Mirror the canonical private-bridge catalog: 18 required entries.
+        # Mirror the canonical private-bridge catalog: all 28 required entries.
         names = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
-        assert len(names) == 18
+        assert len(names) == 28
         document = {
             "version": 2, "app_id": "3105", "slots": {
                 slot: {
@@ -149,8 +149,23 @@ class Private3105APITests(unittest.TestCase):
             })
         self.assertEqual(result.status_code, 200)
         decrypted = json.loads(self.decrypt_response(result, "test-device", "catalog"))
-        self.assertEqual(len(decrypted["slots"]), 18)
+        self.assertEqual(len(decrypted["slots"]), 28)
         self.assertIn("no-store", result.headers.get("cache-control", ""))
+
+    def test_catalog_allowlist_matches_all_published_slots(self) -> None:
+        from services.greeg_3105_private.main import SUPPORTED_SLOTS, CATALOG_REQUIRED_SLOTS
+        expected = {
+            "head", "neck", "chest", "drag",
+            "head_antena", "body_antena", "neck_antena", "drag_antena",
+            "bubbles", "nexus_logo", "holo_personaje", "pablo",
+            "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
+            "sky_mia", "sky_scarface", "sky_nexus",
+            "texture_goku", "texture_gordo", "texture_javier_miller",
+            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+            "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
+        }
+        self.assertEqual(SUPPORTED_SLOTS, expected)
+        self.assertEqual(CATALOG_REQUIRED_SLOTS, expected)
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
         from unittest.mock import patch
