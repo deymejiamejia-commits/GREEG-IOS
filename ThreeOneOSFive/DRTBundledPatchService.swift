@@ -511,6 +511,16 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         return "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d"
     }
 
+    /// Each patch category must target its own game resource family.
+    var expectedProtectedTargetFilenamePrefix: String? {
+        switch group {
+        case .avatar: return "assetindexer."
+        case .hologram: return "shaders."
+        case .sky: return "optionalmap_pony."
+        case .textures: return nil
+        }
+    }
+
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
     // ID de recibo antiguo autorizado, entregado por el servidor privado.
@@ -950,6 +960,10 @@ enum DRTBundledPatchService {
               !rule.relativePath.contains(".."),
               !rule.relativePath.contains("\\"),
               !rule.relativePath.hasPrefix("/") else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        if let expectedPrefix = slot.expectedProtectedTargetFilenamePrefix,
+           !URL(fileURLWithPath: rule.relativePath).lastPathComponent.hasPrefix(expectedPrefix) {
             throw DRTBundledPatchError.unexpectedContents
         }
         if let requiredPathHash = slot.expectedProtectedRelativePathSHA256 {
