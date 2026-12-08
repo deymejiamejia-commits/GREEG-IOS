@@ -2627,13 +2627,6 @@ private struct DRTExternalPanel: View {
                             .accessibilityHint("Solo vista previa")
                         }
                     }
-                } else if page == .skies {
-                    nativeHologramCard("CIELO MOD CARTAS", slot: .skyNexus, asset: "CieloModPoker",
-                                       imageAspect: 16.0 / 9.0, isSky: true)
-                    nativeHologramCard("CIELO MIA KHALIFA", slot: .skyMia, asset: "NexusSkyMia",
-                                       imageAspect: 1, isSky: true)
-                    nativeHologramCard("CIELO SCARFACE", slot: .skyScarface, asset: "NexusSkyScarface",
-                                       imageAspect: 16.0 / 10.0, isSky: true)
                 } else if page == .textures {
                     textureRow("Goku", slot: .textureGoku, name: "GOKU")
                     textureRow("Gordo", slot: .textureGordo, name: "GORDO")
