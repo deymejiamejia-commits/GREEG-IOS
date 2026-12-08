@@ -88,12 +88,12 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         # Catch accidental line-joining/syntax damage before release packaging.
         compile(gateway, str(gateway_path), "exec")
         server_match = re.search(
-            r"SUPPORTED_SLOTS = frozenset\\(\\{(.*?)\\}\\)",
+            r"SUPPORTED_SLOTS = frozenset\(\{(.*?)\}\)",
             gateway,
             re.DOTALL,
         )
         client_match = re.search(
-            r"let requiredSlots: Set<String> = \\[(.*?)\\]",
+            r"let requiredSlots: Set<String> = \[(.*?)\]",
             SOURCE,
             re.DOTALL,
         )
