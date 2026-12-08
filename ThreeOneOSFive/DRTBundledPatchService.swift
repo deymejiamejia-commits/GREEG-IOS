@@ -192,6 +192,7 @@ enum DRTPrivatePatchMetadata {
 
     static func isEnabled(_ slot: DRTBundledPatchSlot) -> Bool {
         let metadata = entry(for: slot.privateCatalogKey)
+        if GREEGProtectedPatchDelivery.isEnabled && metadata == nil { return false }
         return metadata?.enabled != false && metadata?.deleted != true
     }
 }
@@ -356,6 +357,12 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .tocino: return "holo_morty"
         case .mencho: return "holo_bicho_verde"
         case .greggPersonalizado: return "holo_gregg"
+        case .mia: return "sky_mia"
+        case .scarface: return "sky_scarface"
+        case .cartas: return "sky_nexus"
+        case .neckAntenna: return "neck_antena"
+        case .chestAntenna: return "body_antena"
+        case .dragAntenna: return "drag_antena"
         default: return rawValue.lowercased()
         }
     }
@@ -435,7 +442,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     // sin datos reales nunca se anuncia como disponible.
     var hasBundledAsset: Bool {
         // El servidor es la autoridad de disponibilidad en modo protegido.
-        if GREEGProtectedPatchDelivery.isEnabled { return true }
+        if GREEGProtectedPatchDelivery.isEnabled { return DRTPrivatePatchMetadata.isEnabled(self) }
         switch self {
         case .neblusa, .cuadros, .tocino:
             return (1...7).allSatisfy { index in
