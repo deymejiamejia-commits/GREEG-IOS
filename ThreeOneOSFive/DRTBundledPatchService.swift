@@ -1809,7 +1809,6 @@ private enum DRTCombinedPatchCoordinator {
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
-    @State private var sky: DRTBundledPatchSlot?
     @State private var texture: DRTBundledPatchSlot?
     @State private var busy = false
     @State private var feedback: String?
@@ -1837,23 +1836,19 @@ struct DRTSelectionWorkflow: View {
         guard let aim else { return nil }
         return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
     }
-    private var chosenSky: DRTBundledPatchSlot? {
-        guard let sky else { return nil }
-        return DRTPrivatePatchMetadata.isEnabled(sky) ? sky : nil
-    }
     private var chosenTexture: DRTBundledPatchSlot? {
         guard let texture else { return nil }
         return DRTPrivatePatchMetadata.isEnabled(texture) ? texture : nil
     }
 
     private var ready: Bool {
-        hologram != nil || chosenAim != nil || chosenSky != nil || chosenTexture != nil
+        hologram != nil || chosenAim != nil || chosenTexture != nil
             || DRTSavedPatchProfile.load() != nil
     }
 
     private var savedSummary: String? {
         guard let saved = DRTSavedPatchProfile.load() else { return nil }
-        return "\(saved.hologramID) + \(saved.aimID) + \(saved.skyID ?? "") + \(saved.textureID ?? "")"
+        return "\(saved.hologramID) + \(saved.aimID) + \(saved.textureID ?? "")"
     }
 
     var body: some View {
@@ -1900,19 +1895,13 @@ struct DRTSelectionWorkflow: View {
 
 
 
-            section("CIELOS MOD", subtitle: "ELIGE UN CIELO", icon: "cloud.sun.fill",
-                    slots: skies, selected: sky) { slot in
-                sky = sky == slot ? nil : slot
-                success = false
-            }
-
             section("TEXTURAS", subtitle: "ELIGE UNA TEXTURA", icon: "square.3.layers.3d",
                     slots: textures, selected: texture) { slot in
                 texture = texture == slot ? nil : slot
                 success = false
             }
 
-            Text("ACTIVA O APAGA AIM, HOLOGRAMAS, CIELOS MOD Y TEXTURAS DESDE ATAJOS")
+            Text("ACTIVA O APAGA AIM, HOLOGRAMAS Y TEXTURAS DESDE ATAJOS")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .tracking(0.5)
                 .foregroundStyle(Color.white.opacity(0.70))
@@ -1941,7 +1930,6 @@ struct DRTSelectionWorkflow: View {
         .onAppear {
             guard let saved = DRTSavedPatchProfile.load() else { return }
             hologram = saved.hologramSlot
-            sky = saved.skySlot
             texture = saved.textureSlot
             if let a = saved.aimSlot {
                 switch a {
@@ -2124,12 +2112,12 @@ struct DRTSelectionWorkflow: View {
     private func saveSelection() {
         guard ready else { return }
         guard DRTSavedPatchProfile.save(
-            hologram: hologram, aim: chosenAim, sky: chosenSky, texture: chosenTexture
+            hologram: hologram, aim: chosenAim, sky: nil, texture: chosenTexture
         ) else {
             feedback = "No se pudo guardar la selección en este iPhone."
             return
         }
-        let selected = [hologram, chosenAim, chosenSky, chosenTexture].compactMap { $0 }
+        let selected = [hologram, chosenAim, chosenTexture].compactMap { $0 }
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         guard !selected.isEmpty else {
@@ -2137,13 +2125,13 @@ struct DRTSelectionWorkflow: View {
             return
         }
         busy = true
-        feedback = "Selección guardada. Preparando los paquetes cifrados para Atajos…"
+        feedback = "Selección guardada. Verificando paquetes remotos para Atajos…"
         Task {
             do {
                 try await Task.detached(priority: .utility) {
                     try DRTBundledPatchService.prepareShortcutPackages(selected)
                 }.value
-                feedback = "Selección guardada y paquetes preparados. Ya puedes usar ACTIVAR desde Atajos."
+                feedback = "Selección guardada y verificada. Ya puedes usar ACTIVAR desde Atajos."
             } catch {
                 feedback = "La selección quedó guardada, pero no se pudo preparar para Atajos: " + error.localizedDescription
             }
