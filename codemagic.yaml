@@ -203,9 +203,45 @@ workflows:
       - name: "4 - Empaquetar Payload en IPA"
         script: |
           set -euo pipefail
-          APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
-          test -d "$APP_PATH"
-          test -f "$APP_PATH/Info.plist"
+          PRODUCTS_DIR="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos"
+          APP_PATH="$PRODUCTS_DIR/3105.app"
+          # Xcode normalmente produce 3105.app. Si el nombre cambia por una
+          # configuración del esquema, localizar el único bundle de aplicación.
+          if [ ! -d "$APP_PATH" ]; then
+            APP_CANDIDATE="$(find "$PRODUCTS_DIR" -maxdepth 1 -type d -name '*.app' -print -quit)"
+            if [ -n "$APP_CANDIDATE" ]; then APP_PATH="$APP_CANDIDATE"; fi
+          fi
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: no se encontró el .app en $PRODUCTS_DIR"
+            find "$PRODUCTS_DIR" -maxdepth 2 -print 2>/dev/null || true
+            exit 1
+          fi
+
+          # Algunos productos pueden dejar Info.plist como enlace simbólico o
+          # no copiar el plist de entrada al bundle. IPA/ESign necesitan un
+          # archivo físico en la raíz de <nombre>.app, no un enlace roto.
+          PLIST_PATH="$APP_PATH/Info.plist"
+          if [ -L "$PLIST_PATH" ]; then
+            PLIST_TMP="$APP_PATH/.Info.plist.real"
+            if [ -s "$PLIST_PATH" ]; then
+              cp -L "$PLIST_PATH" "$PLIST_TMP"
+            else
+              cp "$CM_BUILD_DIR/ThreeOneOSFive/Info.plist" "$PLIST_TMP"
+            fi
+            rm -f "$PLIST_PATH"
+            mv "$PLIST_TMP" "$PLIST_PATH"
+          elif [ ! -s "$PLIST_PATH" ]; then
+            cp "$CM_BUILD_DIR/ThreeOneOSFive/Info.plist" "$PLIST_PATH"
+          fi
+          if ! /usr/bin/plutil -lint "$PLIST_PATH" >/dev/null 2>&1; then
+            echo "Aviso: Info.plist compilado ilegible; se restaura desde el plist fuente del target."
+            cp "$CM_BUILD_DIR/ThreeOneOSFive/Info.plist" "$PLIST_PATH"
+          fi
+          test -s "$PLIST_PATH"
+          test ! -L "$PLIST_PATH"
+          /usr/bin/plutil -lint "$PLIST_PATH"
+          echo "Info.plist físico validado en: $APP_PATH/Info.plist"
+
           # Normalizar metadatos de la app compilada antes de validar y empaquetar.
           # El nombre que verá el usuario es X TERMINIO V2; el nombre interno es 3105.
           # Escribir los valores con plistlib: PlistBuddy puede interpretar mal
