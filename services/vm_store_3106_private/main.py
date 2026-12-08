@@ -99,13 +99,12 @@ SUPPORTED_SLOTS = frozenset({
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
 })
-# The 3106 iOS client and the private Supabase manifest share the same 28 slots.
+# The 3106 client requires only active control, hologram and texture slots.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
     "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
     "holo_morty", "holo_bicho_verde", "holo_gregg",
-    "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
