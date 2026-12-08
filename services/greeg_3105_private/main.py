@@ -230,6 +230,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         raise HTTPException(403, "License denied.")
     if (http_request is not None and (
             http_request.url.path == "/api/v1/catalog"
+            or http_request.url.path == "/api/v1/freefire/profile"
             or http_request.url.path.startswith("/api/v1/patches/")
             or http_request.url.path.startswith("/api/v1/ui-assets/")
     )):
@@ -600,6 +601,30 @@ async def _load_siambhau_profile(client: httpx.AsyncClient, uid: str, region: st
     return payload if isinstance(nickname, str) and nickname.strip() else None
 
 
+async def _load_siambhau_outfit(client: httpx.AsyncClient, uid: str, region: str) -> str | None:
+    """Return only the official provider's outfit preview image; never expose the provider key."""
+    key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
+    if not key:
+        return None
+    try:
+        response = await client.get(
+            "https://siambhau69.eu.cc/outfits/outfit",
+            params={"uid": uid, "region": region.upper(), "key": key},
+            timeout=12.0,
+        )
+        content_type = response.headers.get("content-type", "").lower()
+        if (response.status_code != 200 or not content_type.startswith("image/")
+                or not response.content or len(response.content) > 4 * 1024 * 1024):
+            logging.getLogger(__name__).warning(
+                "SiamBhau outfit preview unavailable (HTTP %s)", response.status_code
+            )
+            return None
+        return base64.b64encode(response.content).decode("ascii")
+    except (httpx.HTTPError, ValueError):
+        logging.getLogger(__name__).warning("SiamBhau outfit preview unavailable")
+        return None
+
+
 async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str) -> dict:
     key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
     if not key:
@@ -715,9 +740,20 @@ async def fetch_freefire_profile(uid: str, region: str) -> dict:
                 or (profile_info.get("avatarId") if isinstance(profile_info, dict) else None)
             )
             banner_id = basic.get("bannerId")
-            avatar_image, banner_image = await asyncio.gather(
-                load_asset(avatar_id), load_asset(banner_id)
+            outfit_region = str(profile_region or region)
+            avatar_image, banner_image, outfit_preview = await asyncio.gather(
+                load_asset(avatar_id),
+                load_asset(banner_id),
+                _load_siambhau_outfit(client, uid, outfit_region),
             )
+            clothes_source = profile_info.get("clothes") if isinstance(profile_info, dict) else []
+            equipped_clothing_ids: list[str] = []
+            if isinstance(clothes_source, list):
+                for item in clothes_source[:32]:
+                    candidate = item.get("id", item.get("itemId")) if isinstance(item, dict) else item
+                    text_id = str(candidate) if candidate is not None else ""
+                    if text_id.isdigit() and len(text_id) <= 16 and text_id not in equipped_clothing_ids:
+                        equipped_clothing_ids.append(text_id)
     except HTTPException:
         raise
     except (httpx.HTTPError, ValueError):
@@ -757,6 +793,8 @@ async def fetch_freefire_profile(uid: str, region: str) -> dict:
         "gameVersion": game_version,
         "avatarImageBase64": avatar_image,
         "bannerImageBase64": banner_image,
+        "equippedClothingIDs": equipped_clothing_ids,
+        "outfitPreviewImageBase64": outfit_preview,
         "stats": stats,
         "statsAvailable": stats_available,
     }
