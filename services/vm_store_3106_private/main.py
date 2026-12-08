@@ -401,6 +401,17 @@ def _validate_private_metadata(raw: bytes) -> bytes:
         for key, entry in slots.items():
             if not isinstance(entry, dict):
                 raise ValueError("Malformed catalog entry.")
+            target_path = entry.get("targetPath")
+            if target_path is not None and (
+                not isinstance(target_path, str)
+                or not target_path
+                or target_path.startswith("/")
+                or "\\" in target_path
+                or "?" in target_path
+                or "#" in target_path
+                or ".." in target_path.split("/")
+            ):
+                raise ValueError("Invalid declared target path.")
             if re.fullmatch(r"[0-9a-fA-F-]{36}", str(entry.get("packageID", ""))) is None:
                 raise ValueError("Invalid package identity.")
             sha256 = str(entry.get("sha256", ""))
