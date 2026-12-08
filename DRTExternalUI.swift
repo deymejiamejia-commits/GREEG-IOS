@@ -890,7 +890,7 @@ private struct DRTExternalPanel: View {
                    let region = payload["region"] as? String {
                     Task { await loadFreeFireProfile(uid: uid, region: region) }
                 }
-            case "stats": showingLogs = true
+            case "stats": break
             case "sky": selectedBackdrop = name == "ESTRELLAS" ? DRTAvatarBackdrop.starfield.rawValue : DRTAvatarBackdrop.original.rawValue
             case "textures": showingLegacyTools = true
             default: break
