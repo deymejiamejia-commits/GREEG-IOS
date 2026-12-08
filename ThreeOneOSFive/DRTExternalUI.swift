@@ -3551,14 +3551,15 @@ private struct DRTExternalPanel: View {
     private func selectShortcutHologram(_ name: String) {
         let slot: DRTBundledPatchSlot?
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
-        case "HOLO FUEGO", "HOLOGRAMA NEXUS LOGO", "HOLOGRAMA LOGO NEXUS", "NEXUS_LOGO": slot = .nexusLogo
-        case "HOLO HALLOWEN", "HOLOGRAMA PERSONAJE", "HOLO_PERSONAJE": slot = .holoPersonaje
-        case "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES": slot = .bubbles
-        case "HOLO SANGRE", "PABLO": slot = .pablo
-        case "HOLO VERDE", "MENCHO": slot = .mencho
-        case "HOLO MORTY", "HOLOGRAMA MORTY", "MORTY", "HOLO_MORTY": slot = .holoMorty
-        case "HOLO BICHO RARO", "HOLOGRAMA BICHO RARO", "BICHO RARO", "HOLO_BICHO_RARO": slot = .holoBichoRaro
-        case "HOLO GREGG LOGO", "HOLOGRAMA GREGG LOGO", "GREGG LOGO", "HOLO_GREGG_LOGO": slot = .holoGreggLogo
+        // App-facing names and private source filenames resolve to the same canonical API slots.
+        case "NEXUS LOGO", "HOLO FUEGO", "HOLOGRAMA NEXUS LOGO", "HOLOGRAMA LOGO NEXUS", "NEXUS_LOGO": slot = .nexusLogo
+        case "HOLOGRAMA PERSONAJE", "HOLO HALLOWEN", "HOLO_PERSONAJE": slot = .holoPersonaje
+        case "BURBUJAS", "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES": slot = .bubbles
+        case "PABLO", "HOLO SANGRE": slot = .pablo
+        case "MENCHO", "HOLO VERDE": slot = .mencho
+        case "MORTY", "HOLO MORTY", "HOLOGRAMA MORTY", "HOLO_MORTY": slot = .holoMorty
+        case "BICHO VERDE", "HOLO BICHO VERDE", "HOLO BICHO RARO", "HOLOGRAMA BICHO RARO", "BICHO RARO", "HOLO_BICHO_RARO", "HOLO_BICHO_VERDE": slot = .holoBichoRaro
+        case "GREGG", "LOGO GREGG", "HOLO GREGG", "HOLO GREGG LOGO", "HOLOGRAMA GREGG LOGO", "GREGG LOGO", "HOLO_GREGG_LOGO", "HOLO_GREGG": slot = .holoGreggLogo
         default: slot = nil
         }
         guard let slot else { return }
