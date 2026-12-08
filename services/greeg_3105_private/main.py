@@ -812,8 +812,6 @@ async def get_package(
     await require_resource_quota(request, "download")
     if SLOT_NAME.fullmatch(slot) is None:
         raise HTTPException(404, "Unknown package.")
-    if SLOT_NAME.fullmatch(slot) is None:
-        raise HTTPException(404, "Unknown package.")
     permitted = claims.get("allowed_slots")
     if permitted is not None and (not isinstance(permitted, list) or slot not in permitted):
         raise HTTPException(403, "Slot not permitted for this key.")
