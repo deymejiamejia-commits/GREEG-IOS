@@ -1057,6 +1057,12 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
     }
 }
 
+private struct NexusRemoteOption: Identifiable {
+    let id: String
+    let title: String
+    let category: String
+}
+
 private struct NexusRemotePage: Decodable {
     let id: String
     let title: String
@@ -1094,6 +1100,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
     @Published private var manifest: Manifest?
     @Published private var remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:]
+    @Published private var catalogEntries: [String: DRTPrivatePatchMetadata.Entry] = [:]
     private var refreshing = false
 
     private init() {}
@@ -1106,13 +1113,14 @@ private final class NexusInterfaceAppearance: ObservableObject {
         defer { refreshing = false }
         for attempt in 0..<2 {
             if Task.isCancelled { return }
-            let remotePayload = await Task.detached(priority: .utility) { () -> (Data?, Data?) in
+            let remotePayload = await Task.detached(priority: .utility) { () -> (Data?, Data?, Data?) in
                 do {
                     try DRTBundledPatchService.refreshRemoteCatalogNow()
                     return (DRTPrivatePatchMetadata.remoteUIConfigData(),
-                            DRTPrivatePatchMetadata.remoteAssetsData())
+                            DRTPrivatePatchMetadata.remoteAssetsData(),
+                            DRTPrivatePatchMetadata.entriesData())
                 } catch {
-                    return (nil, nil)
+                    return (nil, nil, nil)
                 }
             }.value
             if let data = remotePayload.0, data.count <= 64_000,
@@ -1127,6 +1135,12 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 } else {
                     remoteAssets = [:]
                 }
+                if let entriesData = remotePayload.2,
+                   let entries = try? JSONDecoder().decode([String: DRTPrivatePatchMetadata.Entry].self, from: entriesData) {
+                    catalogEntries = entries
+                } else {
+                    catalogEntries = [:]
+                }
                 return
             }
             if attempt == 0 { try? await Task.sleep(for: .seconds(2)) }
@@ -1135,6 +1149,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         // unavailable, the remote interface is considered unavailable.
         manifest = nil
         remoteAssets = [:]
+        catalogEntries = [:]
     }
 
     var tabs: [NexusInterfaceTab] {
@@ -1148,6 +1163,16 @@ private final class NexusInterfaceAppearance: ObservableObject {
         }
         let visible = order.filter { $0 == .home || pageEnabled($0.rawValue) }
         return visible.contains(.home) ? visible : [.home]
+    }
+
+    var remoteOptions: [NexusRemoteOption] {
+        catalogEntries.compactMap { key, entry in
+            guard let category = entry.category,
+                  ["control", "hologram", "texture"].contains(category),
+                  entry.enabled != false, entry.deleted != true,
+                  let title = entry.displayName, !title.isEmpty else { return nil }
+            return NexusRemoteOption(id: key, title: title, category: category)
+        }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
     func pageEnabled(_ id: String) -> Bool {
@@ -1193,6 +1218,10 @@ private final class NexusInterfaceAppearance: ObservableObject {
     var remoteAssetMap: [String: DRTPrivatePatchMetadata.RemoteAsset] { remoteAssets }
 
     func artwork(_ id: String) -> URL? {
+        if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
+           url.scheme?.lowercased() == "https", url.host != nil {
+            return url
+        }
         let configured = manifest?.artwork[id]
         if let configured, let asset = remoteAssets[configured],
            ["image", "texture_image"].contains(asset.category),
