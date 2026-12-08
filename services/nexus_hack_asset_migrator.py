@@ -44,13 +44,15 @@ async def migrate():
                 raw = src.content
                 if not raw or len(raw) > 32 * 1024 * 1024:
                     raise ValueError("invalid_source_size")
-                body = {
-                    "action":"admin_upload",
-                    "object_path":path,
-                    "content_type":row.get("content_type") or "application/octet-stream",
-                    "file_base64":base64.b64encode(raw).decode("ascii"),
+                upload_headers = {
+                    "apikey": TARGET_KEY,
+                    "X-Nexus-Admin-Action": "admin_upload_raw",
+                    "X-Nexus-Admin-Token": TARGET_ADMIN,
+                    "X-Object-Path": path,
+                    "X-Asset-Content-Type": row.get("content_type") or "application/octet-stream",
+                    "Cache-Control": "no-store",
                 }
-                dst = await client.post(TARGET_URL, headers=headers(TARGET_KEY, TARGET_ADMIN), json=body)
+                dst = await client.post(TARGET_URL, headers=upload_headers, content=raw)
                 dst.raise_for_status()
                 receipt = dst.json()
                 if receipt.get("ok") is not True or receipt.get("bytes") != len(raw):
