@@ -1086,7 +1086,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         return components.url
     }
     @Published private var manifest: Manifest?
-    private var remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:]
+    @Published private var remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:]
     private var refreshing = false
 
     private init() {}
