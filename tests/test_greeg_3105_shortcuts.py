@@ -217,12 +217,19 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset", coordinator)
         self.assertIn("DRTBundledPatchService.preflightTarget(for: slot)", coordinator)
 
-    def test_private_shortcut_packages_are_not_persisted_on_disk(self):
+    def test_private_shortcut_packages_are_persisted_only_as_authenticated_ciphertext(self):
         self.assertIn("purgeLegacyPackageCache()", SOURCE)
-        self.assertIn("let data = try GREEGProtectedPatchDelivery.download(slot)", SOURCE)
-        self.assertNotIn("cachedPackage(", SOURCE)
-        self.assertNotIn("cachePackage(", SOURCE)
         self.assertIn('appendingPathComponent("DRTPrivateShortcutPackages"', SOURCE)
+        cache = SOURCE.split("private enum DRTShortcutPackageCache", 1)[1].split(
+            "enum GREEGProtectedPatchDelivery", 1
+        )[0]
+        self.assertIn("AES.GCM.seal(data, using: key", cache)
+        self.assertIn("AES.GCM.open(box, using: key", cache)
+        self.assertIn("authenticating: authenticatedData(", cache)
+        self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", cache)
+        self.assertIn("try combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])", cache)
+        self.assertNotIn("try data.write(to:", cache)
+        self.assertNotIn("Data(contentsOf:", cache)
         cache_cleanup = SOURCE.split("static func purgeLegacyPackageCache()", 1)[1].split("private static func post", 1)[0]
         self.assertNotIn("Data(contentsOf:", cache_cleanup)
         self.assertNotIn("data.write(to:", cache_cleanup)
@@ -237,7 +244,7 @@ class ShortcutActionTests(unittest.TestCase):
     def test_saving_shortcut_packages_does_not_resolve_the_game_container(self):
         prepare = SOURCE.split("static func prepareShortcutPackages(", 1)[1].split(
             "static func refreshRemoteCatalogNow()", 1)[0]
-        self.assertIn("bundledPackage(slot, resolveSkyTarget: false)", prepare)
+        self.assertIn("bundledPackage(slot, resolveSkyTarget: false, refreshCatalog: false)", prepare)
         package = SOURCE.split("private static func bundledPackage(", 1)[1].split(
             "private static func offlineSHA256", 1)[0]
         self.assertIn("slot.group == .sky && resolveSkyTarget", package)
