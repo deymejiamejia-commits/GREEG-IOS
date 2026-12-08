@@ -27,6 +27,8 @@ enum DRTPrivatePatchMetadata {
         let app_id: String
         let slots: [String: Entry]
         let backgroundImageURL: String?
+        let ui_config: String?
+        let ui_version: Int?
     }
 
     private final class Cache: @unchecked Sendable {
@@ -90,6 +92,13 @@ enum DRTPrivatePatchMetadata {
             defer { lock.unlock() }
             guard current != nil, let refreshedAt else { return false }
             return Date().timeIntervalSince(refreshedAt) < maxAge
+        }
+
+        func uiConfigData() -> Data? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let raw = current?.ui_config, !raw.isEmpty else { return nil }
+            return Data(raw.utf8)
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
@@ -178,6 +187,7 @@ enum DRTPrivatePatchMetadata {
     static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 120) }
     static func backgroundImageURL() -> URL? { shared.backgroundImageURL() }
     static func update(_ raw: Data) throws { try shared.update(raw) }
+    static func remoteUIConfigData() -> Data? { shared.uiConfigData() }
 
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
         guard let value = entry(for: slot.privateCatalogKey)?.displayName?
