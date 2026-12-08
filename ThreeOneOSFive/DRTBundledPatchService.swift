@@ -560,15 +560,19 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         // que acepta /api/v1/patches/{slot}; el gateway las resuelve a
         // los asset_key reales del almacenamiento privado.
         // El gateway traduce estas claves a los asset_key privados de Storage.
-        case .mencho: return "mencho"
+        case .tocino, .holoMorty: return "holo_morty"
+        case .mencho, .holoBichoRaro: return "holo_bicho_verde"
+        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
+        case .mia, .skyMia: return "sky_mia"
+        case .scarface, .skyScarface: return "sky_scarface"
+        case .cartas, .skyNexus: return "sky_nexus"
+        case .neckAntenna: return "neck_antena"
+        case .chestAntenna: return "body_antena"
+        case .dragAntenna: return "drag_antena"
         case .nexusLogo: return "nexus_logo"
         case .bubbles: return "bubbles"
         case .pablo: return "pablo"
         case .holoPersonaje: return "holo_personaje"
-        case .tocino, .holoMorty: return "holo_morty"
-        case .holoBichoRaro: return "holo_bicho_verde"
-        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
-        case .skyNexus, .cartas: return "sky_nexus"
         case .textureMaduroPreso2: return "texture_maduro_preso_2"
         case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"
         default: return rawValue.lowercased()
