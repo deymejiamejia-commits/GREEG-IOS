@@ -30,7 +30,7 @@ from fastapi.responses import Response, JSONResponse
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.x963kdf import X963KDF
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
@@ -309,18 +309,18 @@ def encrypt_private_response(payload: bytes, request: LicenseRequest, claims: di
         salt = os.urandom(32)
         nonce = os.urandom(12)
         info = "\n".join([
-            "VMSTORE-PATCH-ECDH-V1", request.app_id, request.device_id,
+            "VMSTORE-PATCH-ECDH-HKDF-V2", request.app_id, request.device_id,
             key_id, challenge_id, path, slot
         ]).encode("utf-8")
-        key = X963KDF(
-            algorithm=hashes.SHA256(), length=32, sharedinfo=info + salt
+        key = HKDF(
+            algorithm=hashes.SHA256(), length=32, salt=salt, info=info
         ).derive(shared_secret)
         ciphertext = AESGCM(key).encrypt(nonce, payload, info)
         ephemeral_public = ephemeral_private.public_key().public_bytes(
             serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
         )
         envelope = {
-            "v": 1, "app_id": request.app_id, "device_id": request.device_id,
+            "v": 2, "app_id": request.app_id, "device_id": request.device_id,
             "key_id": key_id, "challenge_id": challenge_id, "path": path, "slot": slot,
             "ephemeral_public_key_b64": base64.b64encode(ephemeral_public).decode("ascii"),
             "salt_b64": base64.b64encode(salt).decode("ascii"),
