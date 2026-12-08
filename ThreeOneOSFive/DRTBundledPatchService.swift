@@ -93,9 +93,8 @@ enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
-            // Debe coincidir con CATALOG_REQUIRED_SLOTS y
-            // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
-            // El catálogo canónico incluye los alias de Storage y fps144.
+            // Debe coincidir exactamente con los 28 paquetes .3105 habilitados
+            // en catalog_assets. Las imágenes de vista previa no son paquetes.
             let requiredSlots: Set<String> = [
                 // INICIO: 8 paquetes .3105
                 "head", "neck", "chest", "drag",
@@ -766,12 +765,9 @@ enum DRTBundledPatchService {
 
 
     /// Restaura TODOS los grupos que tengan un comprobante pendiente,
-    /// aunque la selección visual haya cambiado o se haya reiniciado la app.
-    /// Usa los respaldos originales; no necesita que el paquete modificado
-    /// continúe disponible en Assets ni fuerza restauraciones incompatibles.
-    static func deactivateAll() throws -> Int {
-        // Restaurar recibos locales no requiere consultar el catálogo remoto.
-        // APAGAR no restaura texturas: tienen una acción independiente.
+    /// incluidas las texturas, aunque la selección visual haya cambiado
+    /// o se haya reiniciado la app. Solo usa respaldos locales verificados;
+    /// no necesita consultar el catálogo ni descargar paquetes.
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
             (.avatar, "INICIO"),
