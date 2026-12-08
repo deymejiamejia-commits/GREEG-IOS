@@ -97,38 +97,18 @@ enum DRTPrivatePatchMetadata {
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
             let requiredSlots: Set<String> = [
-                // INICIO: 8 opciones
-                "head",
-                "neck",
-                "chest",
-                "drag",
-                "head_antena",
-                "body_antena",
-                "neck_antena",
-                "drag_antena",
-                // HOLOGRAMAS: 8 opciones
-                "bubbles",
-                "nexus_logo",
-                "holo_personaje",
-                "pablo",
-                "mencho",
-                "holo_morty",
-                "holo_bicho_verde",
-                "holo_gregg",
-                // CIELO MOD: 3 opciones
-                "sky_mia",
-                "sky_scarface",
-                "sky_nexus",
-                // TEXTURAS: 9 opciones
-                "texture_goku",
-                "texture_gordo",
-                "texture_javier_miller",
-                "texture_maduro_nike",
-                "texture_maduro_normal",
-                "texture_maduro_preso_2",
-                "texture_presidente_el_salvador",
-                "texture_zelika_gordo",
-                "texture_zelika_normal"
+                // INICIO: 8 paquetes .3105
+                "head", "neck", "chest", "drag",
+                "head_antena", "body_antena", "neck_antena", "drag_antena",
+                // HOLOGRAMAS: claves reales del catálogo privado.
+                "holo_verde", "holo_fuego", "holo_calavera", "holo_sangre",
+                "holo_hallowen", "holo_morty", "holo_bicho_verde", "holo_gregg",
+                // CIELO MOD: claves reales del catálogo privado.
+                "sky_mia", "sky_scarface", "sky_cartas",
+                // TEXTURAS: claves reales de los nueve paquetes .3105.
+                "texture_goku", "texture_gordo", "texture_javier_miller",
+                "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
+                "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
             ]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
@@ -496,9 +476,19 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     /// Keep legacy enum raw values for old receipts and map only at the catalog boundary.
     var privateCatalogKey: String {
         switch self {
+        // Los nombres de interfaz/recibos se traducen a las claves reales
+        // existentes en catalog_assets; no se inventan aliases en el servidor.
+        case .mencho: return "holo_verde"
+        case .nexusLogo: return "holo_fuego"
+        case .bubbles: return "holo_calavera"
+        case .pablo: return "holo_sangre"
+        case .holoPersonaje: return "holo_hallowen"
         case .tocino, .holoMorty: return "holo_morty"
         case .holoBichoRaro: return "holo_bicho_verde"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
+        case .skyNexus, .cartas: return "sky_cartas"
+        case .textureMaduroPreso2: return "texture_maduro_preso"
+        case .texturePresidenteElSalvador: return "texture_presidente_del_salvador"
         default: return rawValue.lowercased()
         }
     }
@@ -783,9 +773,10 @@ enum DRTBundledPatchService {
         // Restaurar recibos locales no requiere consultar el catálogo remoto.
         // APAGAR no restaura texturas: tienen una acción independiente.
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
-            (.hologram, "Holograma"),
-            (.avatar, "Aim"),
-            (.sky, "Cielos Mod")
+            (.hologram, "Hologramas"),
+            (.avatar, "INICIO"),
+            (.sky, "Cielo MOD"),
+            (.textures, "Texturas")
         ]
         var restored = 0
         var failures: [String] = []
@@ -1331,15 +1322,9 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        // APAGAR restaura AIM, hologramas y Cielo MOD. Las texturas
-        // permanecen activas y solo las restaura DESACTIVAR TEXTURA.
-        let activeTexture = DRTBundledPatchService.activeSlot(in: .textures)
+        // APAGAR restaura todos los grupos, incluidas las texturas.
         let restored = try DRTBundledPatchService.deactivateAll()
-        if let activeTexture {
-            UserDefaults.standard.set([activeTexture.rawValue], forKey: Self.activatedGroupsKey)
-        } else {
-            UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
-        }
+        UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
     }
     func deactivateTexture() throws -> Bool {
@@ -1389,7 +1374,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
 struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "APAGAR combinación guardada"
     static var description = IntentDescription(
-        "Restaura AIM, hologramas y Cielos MOD. Las texturas se desactivan por separado.")
+        "Restaura todos los grupos activos: INICIO, hologramas, Cielo MOD y texturas.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
@@ -1403,7 +1388,7 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
         if count == 0 {
             return .result(dialog: "No había opciones activas que restaurar.")
         }
-        return .result(dialog: "Se restauraron todas las opciones activas: AIM, hologramas, Cielos MOD y texturas.")
+        return .result(dialog: "Se restauraron todas las opciones activas: INICIO, hologramas, Cielo MOD y texturas.")
     }
 }
 
