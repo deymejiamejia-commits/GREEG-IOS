@@ -9,6 +9,8 @@ import Compression
 final class VMFixedCharacterCoordinator {
     var sceneIdentity: ObjectIdentifier?
     var retryCount = 0
+    var modelURLString: String?
+    var loadToken = UUID()
 }
 
 enum VMFixedCharacterRenderer {
@@ -24,26 +26,39 @@ enum VMFixedCharacterRenderer {
     ]
 
     static func install(in view: SCNView, coordinator: VMFixedCharacterCoordinator,
+                        remoteModelURL: URL? = nil,
+                        remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:],
                         onLoaded: @escaping () -> Void = {}) {
         guard let scene = view.scene else { return }
         let identity = ObjectIdentifier(scene)
-        guard coordinator.sceneIdentity != identity else { return }
+        let remoteID = remoteModelURL?.absoluteString ?? ""
+        if coordinator.sceneIdentity == identity,
+           coordinator.modelURLString == remoteID,
+           scene.rootNode.childNode(withName: characterName, recursively: false) != nil {
+            return
+        }
+        scene.rootNode.childNode(withName: characterName, recursively: false)?.removeFromParentNode()
         coordinator.sceneIdentity = identity
+        coordinator.modelURLString = remoteID
+        let token = UUID()
+        coordinator.loadToken = token
 
         modelQueue.async { [weak view, weak scene] in
-            guard view != nil else { return }
-            let model = autoreleasepool { packagedCharacter() }
+            let model = autoreleasepool {
+                if let remoteModelURL {
+                    return remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets)
+                }
+                return packagedCharacter()
+            }
             DispatchQueue.main.async { [weak view, weak scene] in
-                guard let scene, let view, view.scene === scene else { return }
+                guard let scene, let view, view.scene === scene,
+                      coordinator.loadToken == token else { return }
                 guard let model else {
-                    NSLog("Nexus Hack: no se pudo cargar el modelo ROUK; se reintentará al actualizar la vista")
-                    if coordinator.retryCount < 2 {
-                        coordinator.retryCount += 1
-                        coordinator.sceneIdentity = nil
-                    }
+                    NSLog("NEXUS: no se pudo cargar el modelo 3D remoto")
+                    coordinator.sceneIdentity = nil
+                    coordinator.modelURLString = nil
                     return
                 }
-                coordinator.retryCount = 0
                 model.name = characterName
                 scene.rootNode.addChildNode(model)
                 view.setNeedsDisplay()
@@ -52,7 +67,99 @@ enum VMFixedCharacterRenderer {
         }
     }
 
-    private static let modelQueue = DispatchQueue(label: "NexusHub.ROUKModel", qos: .userInitiated)
+    private static let modelQueue = DispatchQueue(label: "Nexus.Remote3DModel", qos: .userInitiated)
+
+    private static func remoteCharacter(
+        from modelURL: URL,
+        remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset]
+    ) -> SCNNode? {
+        guard modelURL.scheme?.lowercased() == "https",
+              let modelAsset = remoteAssets.values.first(where: {
+                  $0.category == "model3d" && $0.url == modelURL.absoluteString
+              }) else { return nil }
+
+        let manager = FileManager.default
+        let directory = manager.temporaryDirectory
+            .appendingPathComponent("NexusRemote3D-" + UUID().uuidString, isDirectory: true)
+        do { try manager.createDirectory(at: directory, withIntermediateDirectories: true) }
+        catch { return nil }
+        defer { try? manager.removeItem(at: directory) }
+
+        guard let modelFile = downloadRemoteAsset(modelAsset, into: directory) else { return nil }
+        let ext = modelFile.pathExtension.lowercased()
+        guard ["obj", "usdz", "dae", "scn"].contains(ext) else {
+            NSLog("NEXUS: formato 3D remoto no compatible; usa OBJ, USDZ, DAE o SCN")
+            return nil
+        }
+
+        if ext == "obj" {
+            guard let materialKey = modelAsset.materialAssetKey,
+                  let materialAsset = remoteAssets[materialKey],
+                  downloadRemoteAsset(materialAsset, into: directory) != nil else { return nil }
+            for key in modelAsset.textureAssetKeys ?? [] {
+                guard let texture = remoteAssets[key],
+                      ["image", "texture_image"].contains(texture.category),
+                      downloadRemoteAsset(texture, into: directory) != nil else { return nil }
+            }
+        }
+
+        guard let loadedScene = SCNSceneSource(url: modelFile, options: nil)?.scene(options: nil) else {
+            return nil
+        }
+        let model = loadedScene.rootNode.clone()
+        model.name = "nexus-remote-character"
+        let bounds = model.boundingBox
+        let minimum = bounds.min
+        let maximum = bounds.max
+        let span = max(maximum.x - minimum.x, max(maximum.y - minimum.y, maximum.z - minimum.z))
+        guard span.isFinite, span > 0, span < 100_000 else { return nil }
+        let scale = Float(2.75) / span
+        model.scale = SCNVector3(scale, scale, scale)
+        model.position = SCNVector3(
+            -0.5 * (minimum.x + maximum.x) * scale,
+            -0.5 * (minimum.y + maximum.y) * scale,
+            -0.5 * (minimum.z + maximum.z) * scale
+        )
+        return model
+    }
+
+    private static func downloadRemoteAsset(
+        _ asset: DRTPrivatePatchMetadata.RemoteAsset,
+        into directory: URL
+    ) -> URL? {
+        guard let rawName = asset.fileName,
+              rawName.range(of: "^[A-Za-z0-9._-]{1,128}$", options: .regularExpression) != nil,
+              let url = URL(string: asset.url),
+              url.scheme?.lowercased() == "https", url.host != nil else { return nil }
+
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let session = URLSession(configuration: .ephemeral)
+        let semaphore = DispatchSemaphore(value: 0)
+        var resultData: Data?
+        var statusCode = 0
+        let task = session.dataTask(with: request) { data, response, _ in
+            resultData = data
+            statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+            semaphore.signal()
+        }
+        task.resume()
+        guard semaphore.wait(timeout: .now() + 65) == .success else {
+            task.cancel()
+            session.invalidateAndCancel()
+            return nil
+        }
+        session.finishTasksAndInvalidate()
+        guard statusCode == 200, let data = resultData,
+              !data.isEmpty, data.count <= 32 * 1024 * 1024 else { return nil }
+        let destination = directory.appendingPathComponent(rawName)
+        do {
+            try data.write(to: destination, options: .atomic)
+            return destination
+        } catch {
+            return nil
+        }
+    }
 
     private static func packagedCharacter() -> SCNNode? {
         guard let directory = modelDirectory(),
