@@ -3350,9 +3350,14 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
-        case .nexusLogo: return Color(red: 0.10, green: 0.82, blue: 1.0)
-        case .holoPersonaje: return Color(red: 0.78, green: 0.20, blue: 0.95)
         case .bubbles: return Color(red: 0.20, green: 0.78, blue: 1.0)
+        case .nexusLogo: return Color(red: 1.0, green: 0.42, blue: 0.12)
+        case .holoPersonaje: return Color(red: 0.95, green: 0.78, blue: 0.18)
+        case .pablo: return Color(red: 0.95, green: 0.12, blue: 0.18)
+        case .mencho: return Color(red: 0.18, green: 0.90, blue: 0.34)
+        case .holoMorty: return Color(red: 0.25, green: 0.86, blue: 0.82)
+        case .holoBichoVerde: return Color(red: 0.42, green: 0.95, blue: 0.22)
+        case .gregg: return Color(red: 0.92, green: 0.92, blue: 1.0)
         }
     }
 
@@ -4015,39 +4020,55 @@ private struct DRTExternalPanel: View {
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
-    case nexusLogo = "HOLOGRAMA NEXUS LOGO"
-    case holoPersonaje = "HOLOGRAMA PERSONAJE"
-    case bubbles = "HOLOGRAMA BURBUJAS"
+    case bubbles = "Burbujas"
+    case nexusLogo = "Nexus Logo"
+    case holoPersonaje = "Holograma Personaje"
+    case pablo = "Pablo"
+    case mencho = "Mencho"
+    case holoMorty = "Morty"
+    case holoBichoVerde = "Bicho Verde"
+    case gregg = "Gregg"
 
     var previewAssetName: String? {
-        switch self {
-        case .nexusLogo: return nil
-        case .holoPersonaje: return nil
-        case .bubbles: return "HologramaBurbujas"
-        }
+        self == .bubbles ? "HologramaBurbujas" : nil
     }
 
     var symbol: String {
         switch self {
+        case .bubbles: return "circle.hexagongrid.fill"
         case .nexusLogo: return "n.square.fill"
         case .holoPersonaje: return "person.crop.rectangle.fill"
-        case .bubbles: return "drop.fill"
+        case .pablo: return "drop.fill"
+        case .mencho: return "leaf.fill"
+        case .holoMorty: return "person.fill"
+        case .holoBichoVerde: return "leaf.circle.fill"
+        case .gregg: return "g.square.fill"
         }
     }
 
     var index: String {
         switch self {
-        case .nexusLogo: return "01"
-        case .holoPersonaje: return "02"
-        case .bubbles: return "03"
+        case .bubbles: return "01"
+        case .nexusLogo: return "02"
+        case .holoPersonaje: return "03"
+        case .pablo: return "04"
+        case .mencho: return "05"
+        case .holoMorty: return "06"
+        case .holoBichoVerde: return "07"
+        case .gregg: return "08"
         }
     }
 
     var slot: DRTBundledPatchSlot {
         switch self {
+        case .bubbles: return .bubbles
         case .nexusLogo: return .nexusLogo
         case .holoPersonaje: return .holoPersonaje
-        case .bubbles: return .bubbles
+        case .pablo: return .pablo
+        case .mencho: return .mencho
+        case .holoMorty: return .holoMorty
+        case .holoBichoVerde: return .holoBichoRaro
+        case .gregg: return .holoGreggLogo
         }
     }
 }
