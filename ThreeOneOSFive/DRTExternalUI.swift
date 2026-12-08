@@ -1167,6 +1167,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         if let url = URL(string: key), url.scheme == "https", url.host != nil { return url }
         return nil
     }
+    var remoteAssetMap: [String: DRTPrivatePatchMetadata.RemoteAsset] { remoteAssets }
 
     func artwork(_ id: String) -> URL? {
         let configured = manifest?.artwork[id]
