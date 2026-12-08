@@ -99,15 +99,15 @@ enum DRTPrivatePatchMetadata {
                 // INICIO: 8 paquetes .3105
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
-                // HOLOGRAMAS: claves reales del catálogo privado.
-                "holo_verde", "holo_fuego", "holo_calavera", "holo_sangre",
-                "holo_hallowen", "holo_morty", "holo_bicho_verde", "holo_gregg",
-                // CIELO MOD: claves reales del catálogo privado.
-                "sky_mia", "sky_scarface", "sky_cartas",
-                // TEXTURAS: claves reales de los nueve paquetes .3105.
+                // HOLOGRAMAS: claves públicas de slot del gateway privado (no asset_key de Storage).
+                "bubbles", "nexus_logo", "holo_personaje", "pablo",
+                "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
+                // CIELO MOD: claves de slot del gateway privado.
+                "sky_mia", "sky_scarface", "sky_nexus",
+                // TEXTURAS: claves de slot del gateway privado.
                 "texture_goku", "texture_gordo", "texture_javier_miller",
-                "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
-                "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+                "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+                "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
             ]
             let allowedSlots = requiredSlots
             guard manifest.version == 2,
@@ -477,17 +477,19 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         switch self {
         // Los nombres de interfaz/recibos se traducen a las claves reales
         // existentes en catalog_assets; no se inventan aliases en el servidor.
-        case .mencho: return "holo_verde"
-        case .nexusLogo: return "holo_fuego"
-        case .bubbles: return "holo_calavera"
-        case .pablo: return "holo_sangre"
-        case .holoPersonaje: return "holo_hallowen"
+        // Mantener las claves de slot que acepta /api/v1/patches/{slot}.
+        // El gateway traduce estas claves a los asset_key privados de Storage.
+        case .mencho: return "mencho"
+        case .nexusLogo: return "nexus_logo"
+        case .bubbles: return "bubbles"
+        case .pablo: return "pablo"
+        case .holoPersonaje: return "holo_personaje"
         case .tocino, .holoMorty: return "holo_morty"
         case .holoBichoRaro: return "holo_bicho_verde"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
-        case .skyNexus, .cartas: return "sky_cartas"
-        case .textureMaduroPreso2: return "texture_maduro_preso"
-        case .texturePresidenteElSalvador: return "texture_presidente_del_salvador"
+        case .skyNexus, .cartas: return "sky_nexus"
+        case .textureMaduroPreso2: return "texture_maduro_preso_2"
+        case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"
         default: return rawValue.lowercased()
         }
     }
