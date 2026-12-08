@@ -760,7 +760,9 @@ enum DRTBundledPatchService {
     // Prefer the current catalog identities over legacy aliases that share the same package ID.
     private static var statusOrderedSlots: [DRTBundledPatchSlot] {
         let canonical: [DRTBundledPatchSlot] = [.holoMorty, .holoBichoRaro, .holoGreggLogo]
-        return canonical + DRTBundledPatchSlot.allCases.filter { !canonical.contains($0) && !$0.isRemoteCatalogOption }
+        return canonical + DRTBundledPatchSlot.allCases.filter {
+            !canonical.contains($0) && (!$0.isRemoteCatalogOption || !$0.privateCatalogKey.isEmpty)
+        }
     }
 
     static func activeSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
@@ -773,7 +775,8 @@ enum DRTBundledPatchService {
     /// deactivation. PatchTransaction.restore validates each current target
     /// against its original/replacement digest and refuses unknown contents.
     static func recoverInterruptedTransactions(in groups: [DRTBundledPatchGroup]) throws {
-        for slot in DRTBundledPatchSlot.allCases where !slot.isRemoteCatalogOption && groups.contains(slot.group) {
+        for slot in DRTBundledPatchSlot.allCases where groups.contains(slot.group) &&
+            (!slot.isRemoteCatalogOption || !slot.privateCatalogKey.isEmpty) {
             guard let receipt = latestReceipt(for: slot) else { continue }
             if confirmedReceipt(for: slot)?.id == receipt.id { continue }
 
