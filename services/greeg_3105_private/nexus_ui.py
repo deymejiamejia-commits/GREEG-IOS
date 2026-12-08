@@ -8,7 +8,7 @@ def render_nexus_ui(app_id: str) -> HTMLResponse:
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050a13"><title>X TERMINIO GREGG EXTERNAL</title>
+<meta name="theme-color" content="#050a13"><title>NEXUS HACK</title>
 <style>
 :root{color-scheme:dark;--blue:#168cff;--cyan:#48c9ff;--panel:#081321;--line:#174b79;--green:#00f58a}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#030811;color:#f4f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -48,8 +48,8 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 @media(min-width:700px){#app{max-width:480px;margin:auto}.hero{min-height:640px}.card-art{width:38%}}
 </style></head>
 <body><div id="app">
-<header><div class="brand">X TERMINIO <span>GREGG</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
-<div id="menu"><button data-page="stats">ESTADO</button><button data-page="skies">CIELO MOD</button><button data-page="textures">TEXTURAS</button></div>
+<header><div class="brand">NEXUS <span>HACK</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
+<div id="menu"><button data-page="stats">ESTADO</button><button data-page="textures">TEXTURAS</button></div>
 <main>
 <section class="page active" id="home">
 <div class="hero"><div class="hero-art" aria-hidden="true"></div>
@@ -62,11 +62,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="holo" data-action="hologram" data-name="PABLO"><div class="holo-art">HOLO SANGRE</div>HOLO SANGRE</button>
 <button class="holo" data-action="hologram" data-name="MENCHO"><div class="holo-art">HOLO VERDE</div>HOLO VERDE</button>
 </div></section>
-<section class="page" id="skies"><div class="section-title">CIELOS MOD</div>
-<div class="card" data-action="sky" data-name="SKY_NEXUS"><div class="card-art">IMAGEN 1</div><div class="card-label">CIELO CON LOGO NEXUS</div></div>
-<div class="card" data-action="sky" data-name="SKY_MIA"><div class="card-art">IMAGEN 2</div><div class="card-label">CIELO MIA KHALIFA</div></div>
-<div class="card" data-action="sky" data-name="SKY_SCARFACE"><div class="card-art">IMAGEN 3</div><div class="card-label">CIELO SCARFACE</div></div>
-</section>
+
 <section class="page" id="textures"><div class="section-title">TEXTURAS</div><div class="texture-list">
 <div class="item" data-action="texture" data-name="GOKU" data-slot="TEXTURE_GOKU"><div class="thumb">IMG</div>Goku</div>
 <div class="item" data-action="texture" data-name="GORDO" data-slot="TEXTURE_GORDO"><div class="thumb">IMG</div>Gordo</div>
@@ -91,7 +87,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <nav><button class="active" data-page="home">◎<br>INICIO</button><button data-page="holograms">⬡<br>HOLOGRAMAS</button></nav>
 </div>
 <script>
-(()=>{const appId="3105";const pages=["home","holograms","skies","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
+(()=>{const appId="3105";const pages=["home","holograms","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
 function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:appId,action,name})}catch(e){}}
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 document.getElementById("dots").addEventListener("click",()=>document.getElementById("menu").classList.toggle("open"));
