@@ -265,83 +265,6 @@ enum DRTPrivatePatchMetadata {
 /// Caché local cifrada para que App Intents no tenga que descargar paquetes grandes
 /// en segundo plano. La clave AES-GCM vive en Keychain y los bytes nunca quedan
 /// en claro en disco. El catálogo remoto sigue validándose antes de cada activación.
-private enum DRTShortcutPackageCache {
-    private static let keychainService = "com.vmstore.nexus.shortcut-cache.3105"
-    private static let directoryName = "DRTShortcutPackageCache"
-
-    private static func encryptionKey() throws -> SymmetricKey {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: "aes-gcm-cache-key",
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecSuccess, let raw = item as? Data, raw.count == 32 {
-            return SymmetricKey(data: raw)
-        }
-        guard status == errSecItemNotFound else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        let key = SymmetricKey(size: .bits256)
-        let raw = key.withUnsafeBytes { Data($0) }
-        var insert = query
-        insert.removeValue(forKey: kSecReturnData as String)
-        insert.removeValue(forKey: kSecMatchLimit as String)
-        insert[kSecValueData as String] = raw
-        insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let addStatus = SecItemAdd(insert as CFDictionary, nil)
-        guard addStatus == errSecSuccess || addStatus == errSecDuplicateItem else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        if addStatus == errSecDuplicateItem {
-            var existing: CFTypeRef?
-            guard SecItemCopyMatching(query as CFDictionary, &existing) == errSecSuccess,
-                  let stored = existing as? Data, stored.count == 32 else {
-                throw DRTBundledPatchError.unexpectedContents
-            }
-            return SymmetricKey(data: stored)
-        }
-        return key
-    }
-
-    private static func fileURL(for slot: DRTBundledPatchSlot) -> URL? {
-        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        let digest = SHA256.hash(data: Data(slot.rawValue.utf8)).map { String(format: "%02x", $0) }.joined()
-        return root.appendingPathComponent(directoryName, isDirectory: true).appendingPathComponent(digest + ".bin")
-    }
-
-    private static func authenticatedData(slot: DRTBundledPatchSlot, packageID: UUID, sha256: String) -> Data {
-        Data("\(slot.rawValue)|\(packageID.uuidString.lowercased())|\(sha256)".utf8)
-    }
-
-    static func load(slot: DRTBundledPatchSlot, packageID: UUID, sha256: String) -> Data? {
-        guard let url = fileURL(for: slot), let combined = try? Data(contentsOf: url),
-              let key = try? encryptionKey(),
-              let box = try? AES.GCM.SealedBox(combined: combined),
-              let clear = try? AES.GCM.open(box, using: key,
-                    authenticating: authenticatedData(slot: slot, packageID: packageID, sha256: sha256)) else {
-            return nil
-        }
-        return clear
-    }
-
-    static func store(_ data: Data, slot: DRTBundledPatchSlot, packageID: UUID, sha256: String) throws {
-        guard let url = fileURL(for: slot) else { throw DRTBundledPatchError.unexpectedContents }
-        let key = try encryptionKey()
-        let box = try AES.GCM.seal(data, using: key,
-            authenticating: authenticatedData(slot: slot, packageID: packageID, sha256: sha256))
-        guard let combined = box.combined else { throw DRTBundledPatchError.unexpectedContents }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true)
-        try combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-}
-
 enum GREEGProtectedPatchDelivery {
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
@@ -564,6 +487,30 @@ enum GREEGProtectedPatchDelivery {
 /// una sola opción activa por grupo protege las copias de restauración.
 enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky, textures }
 
+enum DRTRemoteOptionSelectionStore {
+    private static func storageKey(for group: DRTBundledPatchGroup) -> String {
+        switch group {
+        case .avatar: return "nexus.remote-option.control"
+        case .hologram: return "nexus.remote-option.hologram"
+        case .textures: return "nexus.remote-option.texture"
+        case .sky: return "nexus.remote-option.sky"
+        }
+    }
+
+    static func selectedKey(for group: DRTBundledPatchGroup) -> String? {
+        UserDefaults.standard.string(forKey: storageKey(for: group))
+    }
+
+    static func select(_ key: String?, for group: DRTBundledPatchGroup) {
+        let storageKey = storageKey(for: group)
+        if let key, key.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil {
+            UserDefaults.standard.set(key, forKey: storageKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: storageKey)
+        }
+    }
+}
+
 enum DRTBundledPatchSlot: String, CaseIterable {
     case head = "HEAD"
     case headAntenna = "HEAD_ANTENA"
@@ -609,6 +556,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case texturePresidenteElSalvador = "TEXTURE_PRESIDENTE_EL_SALVADOR"
     case textureZelikaGordo = "TEXTURE_ZELIKA_GORDO"
     case textureZelikaNormal = "TEXTURE_ZELIKA_NORMAL"
+    case remoteControlOption = "REMOTE_CONTROL_OPTION"
+    case remoteHologramOption = "REMOTE_HOLOGRAM_OPTION"
+    case remoteTextureOption = "REMOTE_TEXTURE_OPTION"
 
     /// Canonical private catalog keys shared with 3106.
     /// Keep legacy enum raw values for old receipts and map only at the catalog boundary.
@@ -633,6 +583,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .holoPersonaje: return "holo_personaje"
         case .textureMaduroPreso2: return "texture_maduro_preso_2"
         case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"
+        case .remoteControlOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .avatar) ?? ""
+        case .remoteHologramOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .hologram) ?? ""
+        case .remoteTextureOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .textures) ?? ""
         default: return rawValue.lowercased()
         }
     }
@@ -684,7 +637,21 @@ enum DRTBundledPatchSlot: String, CaseIterable {
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
              .textureZelikaNormal: return .textures
+        case .remoteControlOption: return .avatar
+        case .remoteHologramOption: return .hologram
+        case .remoteTextureOption: return .textures
         }
+    }
+
+    var isRemoteCatalogOption: Bool {
+        switch self {
+        case .remoteControlOption, .remoteHologramOption, .remoteTextureOption: return true
+        default: return false
+        }
+    }
+
+    var storageKey: String {
+        isRemoteCatalogOption ? rawValue + "_" + privateCatalogKey : rawValue
     }
 
     // Los UUID y SHA concretos no forman parte del binario iOS.
@@ -786,7 +753,7 @@ enum DRTBundledPatchService {
     // Prefer the current catalog identities over legacy aliases that share the same package ID.
     private static var statusOrderedSlots: [DRTBundledPatchSlot] {
         let canonical: [DRTBundledPatchSlot] = [.holoMorty, .holoBichoRaro, .holoGreggLogo]
-        return canonical + DRTBundledPatchSlot.allCases.filter { !canonical.contains($0) }
+        return canonical + DRTBundledPatchSlot.allCases.filter { !canonical.contains($0) && !$0.isRemoteCatalogOption }
     }
 
     static func activeSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
@@ -799,7 +766,7 @@ enum DRTBundledPatchService {
     /// deactivation. PatchTransaction.restore validates each current target
     /// against its original/replacement digest and refuses unknown contents.
     static func recoverInterruptedTransactions(in groups: [DRTBundledPatchGroup]) throws {
-        for slot in DRTBundledPatchSlot.allCases where groups.contains(slot.group) {
+        for slot in DRTBundledPatchSlot.allCases where !slot.isRemoteCatalogOption && groups.contains(slot.group) {
             guard let receipt = latestReceipt(for: slot) else { continue }
             if confirmedReceipt(for: slot)?.id == receipt.id { continue }
 
@@ -1063,6 +1030,25 @@ enum DRTBundledPatchService {
         return DecodedPatchPackage(project: project, contentKey: package.contentKey)
     }
 
+    private static func packageWithRemoteTarget(
+        _ package: DecodedPatchPackage,
+        slot: DRTBundledPatchSlot
+    ) throws -> DecodedPatchPackage {
+        guard slot.isRemoteCatalogOption,
+              let targetPath = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath,
+              (try? PatchPathValidator.canonicalRelativePath(targetPath)) == targetPath,
+              !targetPath.contains(".."), !targetPath.contains("\\\\"),
+              !targetPath.hasPrefix("/"),
+              let originalRule = package.project.rules.first else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        var rule = originalRule
+        rule.relativePath = targetPath
+        var project = package.project
+        project.rules = [rule]
+        return DecodedPatchPackage(project: project, contentKey: package.contentKey)
+    }
+
     private static func bundledPackage(
         _ slot: DRTBundledPatchSlot,
         resolveSkyTarget: Bool = true,
@@ -1078,8 +1064,7 @@ enum DRTBundledPatchService {
         guard DRTPrivatePatchMetadata.isEnabled(slot) else {
             throw DRTBundledPatchError.optionUnavailable
         }
-        let cached = DRTShortcutPackageCache.load(slot: slot, packageID: slot.packageID, sha256: slot.bundledSHA256)
-        let data = try cached ?? GREEGProtectedPatchDelivery.download(slot)
+        let data = try GREEGProtectedPatchDelivery.download(slot)
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else { throw DRTBundledPatchError.unexpectedContents }
         let summary = try PatchPackageCodec.inspect(data)
@@ -1088,7 +1073,9 @@ enum DRTBundledPatchService {
         }
         let decodedPackage = try PatchPackageCodec.decode(data, password: nil)
         let package: DecodedPatchPackage
-        if slot.group == .sky && resolveSkyTarget {
+        if slot.isRemoteCatalogOption {
+            package = try packageWithRemoteTarget(decodedPackage, slot: slot)
+        } else if slot.group == .sky && resolveSkyTarget {
             package = try packageWithResolvedSkyTarget(decodedPackage)
         } else {
             package = decodedPackage
@@ -1116,9 +1103,6 @@ enum DRTBundledPatchService {
               (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID)) == project.rules[0].bundleID,
               project.rules[0].relativePath == rule.relativePath else {
             throw DRTBundledPatchError.unexpectedContents
-        }
-        if cached == nil {
-            try DRTShortcutPackageCache.store(data, slot: slot, packageID: slot.packageID, sha256: slot.bundledSHA256)
         }
         return (data, package)
     }
@@ -1808,7 +1792,7 @@ private enum DRTCombinedPatchCoordinator {
     }
 
     private static func activeHashKey(for slot: DRTBundledPatchSlot) -> String {
-        "vmstore.active-package-sha256.\(slot.rawValue.lowercased())"
+        "vmstore.active-package-sha256.\(slot.storageKey.lowercased())"
     }
 }
 
@@ -1986,7 +1970,7 @@ struct DRTSelectionWorkflow: View {
             ForEach(slots, id: \.rawValue) { slot in
                 optionButton(titleFor(slot), icon: symbol(for: slot), selected: selected == slot,
                              unselectedText: slot.hasBundledAsset ? "DISPONIBLE" : "PAQUETE PENDIENTE",
-                             identifier: "drt.option." + slot.rawValue) {
+                             identifier: "drt.option." + slot.storageKey) {
                     onSelect(slot)
                 }
             }
