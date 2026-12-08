@@ -2083,10 +2083,24 @@ struct DRTSelectionWorkflow: View {
             return
         }
         let selected = [hologram, chosenAim, chosenSky, chosenTexture].compactMap { $0 }
-        feedback = selected.isEmpty
-            ? "Selección vacía guardada. Cielos MOD y las demás opciones quedaron deseleccionados."
-            : "Guardado: " + selected.map { $0.rawValue }.joined(separator: " + ")
         success = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        guard !selected.isEmpty else {
+            feedback = "Preferencia guardada."
+            return
+        }
+        busy = true
+        feedback = "Selección guardada. Preparando los paquetes cifrados para Atajos…"
+        Task {
+            do {
+                try await Task.detached(priority: .utility) {
+                    try DRTBundledPatchService.prepareShortcutPackages(selected)
+                }.value
+                feedback = "Selección guardada y paquetes preparados. Ya puedes usar ACTIVAR desde Atajos."
+            } catch {
+                feedback = "La selección quedó guardada, pero no se pudo preparar para Atajos: " + error.localizedDescription
+            }
+            busy = false
+        }
     }
 }
