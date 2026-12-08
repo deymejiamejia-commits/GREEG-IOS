@@ -81,7 +81,8 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertNotIn("chosenAim.map", save)
         self.assertNotIn("chosenSky.map", save)
         self.assertNotIn("chosenTexture.map", save)
-        self.assertIn("selected.map { $0.rawValue }", save)
+        self.assertIn("try DRTBundledPatchService.prepareShortcutPackages(selected)", save)
+        self.assertIn("guard !selected.isEmpty else", save)
         self.assertNotIn("guard hologram != nil && chosenAim != nil", save)
 
 
