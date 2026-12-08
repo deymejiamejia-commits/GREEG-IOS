@@ -20,6 +20,15 @@ enum DRTPrivatePatchMetadata {
         let enabled: Bool?
         let deleted: Bool?
         let generation: Int?
+        let category: String?
+        let targetPath: String?
+    }
+
+    struct RemoteAsset: Decodable {
+        let displayName: String
+        let category: String
+        let url: String
+        let contentType: String?
     }
 
     private struct Catalog: Decodable {
@@ -29,6 +38,7 @@ enum DRTPrivatePatchMetadata {
         let backgroundImageURL: String?
         let ui_config: String?
         let ui_version: Int?
+        let remote_assets: [String: RemoteAsset]?
     }
 
     private final class Cache: @unchecked Sendable {
@@ -100,6 +110,11 @@ enum DRTPrivatePatchMetadata {
             guard let raw = current?.ui_config, !raw.isEmpty else { return nil }
             return Data(raw.utf8)
         }
+        func remoteAssets() -> [String: RemoteAsset] {
+            lock.lock()
+            defer { lock.unlock() }
+            return current?.remote_assets ?? [:]
+        }
 
         private func isValid(_ manifest: Catalog) -> Bool {
             // Debe coincidir exactamente con los 28 paquetes .3105 habilitados
@@ -118,11 +133,14 @@ enum DRTPrivatePatchMetadata {
                 "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
                 "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
             ]
-            let allowedSlots = requiredSlots
+            let receivedSlots = Set(manifest.slots.keys)
+            let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
+                $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
+            }
             guard manifest.version == 2,
                   manifest.app_id == "3105",
-                  requiredSlots.isSubset(of: Set(manifest.slots.keys)),
-                  Set(manifest.slots.keys).isSubset(of: allowedSlots) else {
+                  requiredSlots.isSubset(of: receivedSlots),
+                  validDynamicKeys else {
                 return false
             }
             if let rawBackground = manifest.backgroundImageURL {
@@ -188,6 +206,7 @@ enum DRTPrivatePatchMetadata {
     static func backgroundImageURL() -> URL? { shared.backgroundImageURL() }
     static func update(_ raw: Data) throws { try shared.update(raw) }
     static func remoteUIConfigData() -> Data? { shared.uiConfigData() }
+    static func remoteAssets() -> [String: RemoteAsset] { shared.remoteAssets() }
 
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
         guard let value = entry(for: slot.privateCatalogKey)?.displayName?
