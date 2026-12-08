@@ -24,7 +24,7 @@ enum DRTPrivatePatchMetadata {
         let targetPath: String?
     }
 
-    struct RemoteAsset: Decodable {
+    struct RemoteAsset: Codable {
         let displayName: String
         let category: String
         let url: String
@@ -114,6 +114,12 @@ enum DRTPrivatePatchMetadata {
             lock.lock()
             defer { lock.unlock() }
             return current?.remote_assets ?? [:]
+        }
+        func remoteAssetsData() -> Data? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let values = current?.remote_assets else { return nil }
+            return try? JSONEncoder().encode(values)
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
@@ -207,6 +213,7 @@ enum DRTPrivatePatchMetadata {
     static func update(_ raw: Data) throws { try shared.update(raw) }
     static func remoteUIConfigData() -> Data? { shared.uiConfigData() }
     static func remoteAssets() -> [String: RemoteAsset] { shared.remoteAssets() }
+    static func remoteAssetsData() -> Data? { shared.remoteAssetsData() }
 
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
         guard let value = entry(for: slot.privateCatalogKey)?.displayName?
