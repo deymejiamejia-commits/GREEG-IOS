@@ -78,3 +78,8 @@ async def start_migration(token: str):
 @app.get("/status")
 async def migration_status():
     return state
+
+@app.on_event("startup")
+async def auto_migrate_on_startup():
+    if os.environ.get("AUTO_MIGRATE") == "1":
+        asyncio.create_task(migrate())
