@@ -217,6 +217,16 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset", coordinator)
         self.assertIn("DRTBundledPatchService.preflightTarget(for: slot)", coordinator)
 
+    def test_shortcut_cache_keychain_lookup_uses_the_same_account_when_storing(self):
+        keychain = SOURCE.split("private static func encryptionKey()", 1)[1].split(
+            "private static func fileURL", 1
+        )[0]
+        self.assertIn('kSecAttrAccount as String: "aes-gcm-cache-key"', keychain)
+        self.assertIn("insert[kSecValueData as String] = raw", keychain)
+        self.assertNotIn("insert.removeValue(forKey: kSecAttrAccount as String)", keychain)
+        self.assertIn("SecItemCopyMatching(query as CFDictionary", keychain)
+        self.assertIn("SecItemAdd(insert as CFDictionary", keychain)
+
     def test_private_shortcut_packages_are_persisted_only_as_authenticated_ciphertext(self):
         self.assertIn("purgeLegacyPackageCache()", SOURCE)
         self.assertIn('appendingPathComponent("DRTPrivateShortcutPackages"', SOURCE)
