@@ -221,7 +221,8 @@ enum DRTClientAttestation {
             )
         }
         let base: [String: Any] = [
-            "app_id": appID, "device_id": deviceID, "key": license
+            "app_id": appID, "device_id": deviceID, "key": license,
+            "crypto_version": 2
         ]
         let canonicalBody = try JSONSerialization.data(withJSONObject: base, options: [.sortedKeys])
         let bodyHash = sha256(canonicalBody)
@@ -235,9 +236,6 @@ enum DRTClientAttestation {
             message, reason: "Autorizar de forma segura esta operación protegida"
         )
         var payload = base
-        // Negotiate the explicit raw-ECDH + HKDF response envelope.
-        // The server defaults older clients to protocol v1.
-        payload["crypto_version"] = 2
         payload["attestation"] = [
             "key_id": current.keyID,
             "challenge_id": requestChallenge.id,
