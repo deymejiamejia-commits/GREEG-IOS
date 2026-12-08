@@ -1762,6 +1762,7 @@ private struct NexusSpaceBackdrop: View {
 
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
+    @Environment(\.scenePhase) private var scenePhase
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
     let openPage: (NexusHomePage) -> Void
@@ -1862,7 +1863,13 @@ private struct NexusNativeHome: View {
             }
         }
         .background { NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea() }
-        .task { await appearance.refresh() }
+        .task {
+            while !Task.isCancelled {
+                if scenePhase == .active { await appearance.refresh() }
+                do { try await Task.sleep(for: .seconds(30)) }
+                catch { break }
+            }
+        }
     }
 
     private var header: some View {
