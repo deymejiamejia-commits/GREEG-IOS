@@ -507,8 +507,13 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     /// shaders del juego. La huella evita que un paquete mal asociado escriba
     /// sobre otro archivo del contenedor.
     var expectedProtectedRelativePathSHA256: String? {
-        guard group == .hologram else { return nil }
-        return "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d"
+        // Only these legacy packages have a verified exact path in the staging manifest.
+        switch self {
+        case .mencho, .tocino, .holoMorty, .holoBichoRaro:
+            return "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d"
+        default:
+            return nil
+        }
     }
 
     /// Each patch category must target its own game resource family.
