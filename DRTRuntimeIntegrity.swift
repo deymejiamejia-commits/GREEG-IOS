@@ -165,7 +165,7 @@ enum DRTSecureEnclaveDeviceKey {
         return raw as Data
     }
 
-    static func deriveSharedSecret(peerPublicKeyData: Data, sharedInfo: Data) throws -> Data {
+    static func deriveRawSharedSecret(peerPublicKeyData: Data) throws -> Data {
         guard peerPublicKeyData.count == 65, peerPublicKeyData.first == 0x04 else {
             throw KeyError.invalidPeerPublicKey
         }
@@ -177,13 +177,10 @@ enum DRTSecureEnclaveDeviceKey {
         guard let peer = SecKeyCreateWithData(peerPublicKeyData as CFData, attributes as CFDictionary, nil) else {
             throw KeyError.invalidPeerPublicKey
         }
-        let parameters: [SecKeyKeyExchangeParameter: Any] = [
-            .requestedSize: 32,
-            .sharedInfo: sharedInfo
-        ]
         var error: Unmanaged<CFError>?
+        let parameters: [SecKeyKeyExchangeParameter: Any] = [:]
         guard let secret = SecKeyCopyKeyExchangeResult(
-            try encryptionPrivateKey(), .ecdhKeyExchangeStandardX963SHA256, peer,
+            try encryptionPrivateKey(), .ecdhKeyExchangeStandard, peer,
             parameters as CFDictionary, &error
         ) else {
             if let error { throw error.takeRetainedValue() as Error }
