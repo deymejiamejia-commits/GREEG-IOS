@@ -2837,6 +2837,10 @@ private struct DRTExternalPanel: View {
                             let selected = shortcutHologramSelection == .remoteHologramOption &&
                                 DRTRemoteOptionSelectionStore.selectedKey(for: .hologram) == option.id
                             Button {
+                                if let active = DRTBundledPatchService.activeSlot(in: .hologram), active.isRemoteCatalogOption {
+                                    patchDiagnostic = "Desactiva primero la opción remota activa desde Atajos antes de cambiarla."
+                                    return
+                                }
                                 let next = selected ? nil : option.id
                                 DRTRemoteOptionSelectionStore.select(next, for: .hologram)
                                 shortcutHologramSelection = next == nil ? nil : .remoteHologramOption
@@ -2868,6 +2872,10 @@ private struct DRTExternalPanel: View {
                         let selected = shortcutTextureSelection == .remoteTextureOption &&
                             DRTRemoteOptionSelectionStore.selectedKey(for: .textures) == option.id
                         Button {
+                            if let active = DRTBundledPatchService.activeSlot(in: .textures), active.isRemoteCatalogOption {
+                                patchDiagnostic = "Desactiva primero la opción remota activa desde Atajos antes de cambiarla."
+                                return
+                            }
                             let next = selected ? nil : option.id
                             DRTRemoteOptionSelectionStore.select(next, for: .textures)
                             shortcutTextureSelection = next == nil ? nil : .remoteTextureOption
@@ -2906,6 +2914,10 @@ private struct DRTExternalPanel: View {
                             let selected = shortcutAimSelection == .remoteControlOption &&
                                 DRTRemoteOptionSelectionStore.selectedKey(for: .avatar) == option.id
                             Button {
+                                if let active = DRTBundledPatchService.activeSlot(in: .avatar), active.isRemoteCatalogOption {
+                                    patchDiagnostic = "Desactiva primero la opción remota activa desde Atajos antes de cambiarla."
+                                    return
+                                }
                                 let next = selected ? nil : option.id
                                 DRTRemoteOptionSelectionStore.select(next, for: .avatar)
                                 shortcutAimSelection = next == nil ? nil : .remoteControlOption
