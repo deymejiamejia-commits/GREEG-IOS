@@ -1170,6 +1170,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
             guard let category = entry.category,
                   ["control", "hologram", "texture"].contains(category),
                   entry.enabled != false, entry.deleted != true,
+                  let targetPath = entry.targetPath, !targetPath.isEmpty,
                   let title = entry.displayName, !title.isEmpty else { return nil }
             return NexusRemoteOption(id: key, title: title, category: category)
         }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
