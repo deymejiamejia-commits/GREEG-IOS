@@ -10,6 +10,7 @@ final class VMFixedCharacterCoordinator {
     var sceneIdentity: ObjectIdentifier?
     var retryCount = 0
     var modelURLString: String?
+    var isLoading = false
     var loadToken = UUID()
 }
 
@@ -34,12 +35,13 @@ enum VMFixedCharacterRenderer {
         let remoteID = remoteModelURL?.absoluteString ?? ""
         if coordinator.sceneIdentity == identity,
            coordinator.modelURLString == remoteID,
-           scene.rootNode.childNode(withName: characterName, recursively: false) != nil {
+           (coordinator.isLoading || scene.rootNode.childNode(withName: characterName, recursively: false) != nil) {
             return
         }
         scene.rootNode.childNode(withName: characterName, recursively: false)?.removeFromParentNode()
         coordinator.sceneIdentity = identity
         coordinator.modelURLString = remoteID
+        coordinator.isLoading = true
         let token = UUID()
         coordinator.loadToken = token
 
@@ -53,6 +55,7 @@ enum VMFixedCharacterRenderer {
             DispatchQueue.main.async { [weak view, weak scene] in
                 guard let scene, let view, view.scene === scene,
                       coordinator.loadToken == token else { return }
+                coordinator.isLoading = false
                 guard let model else {
                     NSLog("NEXUS: no se pudo cargar el modelo 3D remoto")
                     coordinator.sceneIdentity = nil
