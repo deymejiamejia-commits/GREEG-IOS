@@ -232,7 +232,6 @@ private enum DRTShortcutPackageCache {
         var insert = query
         insert.removeValue(forKey: kSecReturnData as String)
         insert.removeValue(forKey: kSecMatchLimit as String)
-        insert.removeValue(forKey: kSecAttrAccount as String)
         insert[kSecValueData as String] = raw
         insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let addStatus = SecItemAdd(insert as CFDictionary, nil)
