@@ -24,7 +24,14 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIsNone(re.search(
             r'UUID\(uuidString:\s*"[0-9a-fA-F-]{36}"\)', SOURCE
         ))
-        self.assertIsNone(re.search(r'(?<![0-9a-f])[a-f0-9]{64}(?![0-9a-f])', SOURCE))
+        pinned_path_hash = "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d"
+        self.assertIn(pinned_path_hash, SOURCE)
+        self.assertIsNone(re.search(
+            r'(?<![0-9a-f])[a-f0-9]{64}(?![0-9a-f])',
+            SOURCE.replace(pinned_path_hash, "")
+        ))
+        self.assertIn("var expectedProtectedRelativePathSHA256: String?", SOURCE)
+        self.assertIn("if let requiredPathHash = slot.expectedProtectedRelativePathSHA256", SOURCE)
 
     def test_release_catalog_uses_obfuscated_endpoint_after_plist_minimization(self):
         self.assertRegex(SOURCE, r"(?m)^    static var configuredBaseURL: String")
