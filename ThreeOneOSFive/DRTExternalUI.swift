@@ -1139,9 +1139,15 @@ private final class NexusInterfaceAppearance: ObservableObject {
 
     var tabs: [NexusInterfaceTab] {
         let defaults: [NexusInterfaceTab] = [.home, .holograms]
-        guard let order = manifest?.tabs, order.count == defaults.count,
-              Set(order) == Set(defaults) else { return defaults }
-        return order
+        let order: [NexusInterfaceTab]
+        if let configured = manifest?.tabs, configured.count == defaults.count,
+           Set(configured) == Set(defaults) {
+            order = configured
+        } else {
+            order = defaults
+        }
+        let visible = order.filter { $0 == .home || pageEnabled($0.rawValue) }
+        return visible.contains(.home) ? visible : [.home]
     }
 
     func pageEnabled(_ id: String) -> Bool {
@@ -2625,7 +2631,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
-        let blue = Color(red: 0.92, green: 0.16, blue: 0.23)
+        let blue = appearance.tint(Color(red: 0.92, green: 0.16, blue: 0.23))
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
