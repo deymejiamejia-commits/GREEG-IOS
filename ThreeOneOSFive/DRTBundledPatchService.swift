@@ -1048,7 +1048,7 @@ enum DRTBundledPatchService {
               let targetPath = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath,
               (try? PatchPathValidator.canonicalRelativePath(targetPath)) == targetPath,
               !targetPath.contains(".."), !targetPath.contains("\\\\"),
-              !targetPath.hasPrefix("/"),
+              !targetPath.hasPrefix("/"), package.project.rules.count == 1,
               let originalRule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
