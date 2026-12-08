@@ -269,7 +269,7 @@ enum DRTPrivatePatchMetadata {
 // El modo protegido solo se activa cuando Codemagic inserta el endpoint HTTPS.
 // No altera el motor KERNAL ni guarda los paquetes descargados en Documents.
 
-/// Caché local cifrada para que App Intents no tenga que descargar paquetes grandes
+/// Descarga remota bajo demanda; no se guardan paquetes de activación en el dispositivo.
 /// en segundo plano. La clave AES-GCM vive en Keychain y los bytes nunca quedan
 /// en claro en disco. El catálogo remoto sigue validándose antes de cada activación.
 enum GREEGProtectedPatchDelivery {
@@ -359,7 +359,7 @@ enum GREEGProtectedPatchDelivery {
         return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
 
-    // Elimina paquetes en claro dejados por versiones antiguas. La caché
+    // Elimina paquetes en claro dejados por versiones antiguas. No se crea una caché nueva.
     // actual guarda únicamente ciphertext AES-GCM autenticado; nunca escribe
     // los bytes originales del paquete directamente en disco.
     static func purgeLegacyPackageCache() {
