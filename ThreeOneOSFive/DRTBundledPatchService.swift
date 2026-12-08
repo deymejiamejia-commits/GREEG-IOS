@@ -372,9 +372,9 @@ enum GREEGProtectedPatchDelivery {
         return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
 
-    // Remove package files left by older builds. Private patch bytes are no
-    // longer persisted: each Shortcut operation downloads them after fresh
-    // license + device attestation and keeps them in memory only.
+    // Elimina paquetes en claro dejados por versiones antiguas. La caché
+    // actual guarda únicamente ciphertext AES-GCM autenticado; nunca escribe
+    // los bytes originales del paquete directamente en disco.
     static func purgeLegacyPackageCache() {
         guard let root = FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
@@ -679,6 +679,7 @@ enum DRTBundledPatchService {
         // El catálogo recién comprobado por GUARDAR se reutiliza; si venció,
         // refreshCatalog lo consulta de nuevo antes de preparar los paquetes.
         try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
+        GREEGProtectedPatchDelivery.purgeLegacyPackageCache()
         guard (1...4).contains(slots.count), Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
@@ -1012,6 +1013,7 @@ enum DRTBundledPatchService {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
+        GREEGProtectedPatchDelivery.purgeLegacyPackageCache()
         if refreshCatalog {
             try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
         }
