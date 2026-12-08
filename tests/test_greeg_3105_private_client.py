@@ -61,9 +61,12 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         attestation = (root / "ThreeOneOSFive/DRTClientAttestation.swift").read_text(encoding="utf-8")
         delivery = (root / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encoding="utf-8")
         self.assertIn("encryptionPublicKeyData()", runtime)
-        self.assertIn("deriveSharedSecret", runtime)
+        self.assertIn("deriveRawSharedSecret", runtime)
         self.assertIn("encryption_public_key_b64", attestation)
         self.assertIn("AES.GCM.open", attestation)
+        self.assertIn('payload["crypto_version"] = 2', attestation)
+        self.assertIn("HKDF<SHA256>.deriveKey", attestation)
+        self.assertIn("envelope.v == 2", attestation)
         self.assertIn("decryptResponse(", delivery)
 
     def test_keychain_catalog_is_private_to_this_device(self):
