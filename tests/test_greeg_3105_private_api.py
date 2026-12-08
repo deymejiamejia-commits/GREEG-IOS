@@ -154,6 +154,7 @@ class Private3105APITests(unittest.TestCase):
 
     def test_catalog_allowlist_matches_all_published_slots(self) -> None:
         from services.greeg_3105_private.main import SUPPORTED_SLOTS, CATALOG_REQUIRED_SLOTS
+        from scripts.export_greeg_3105_private import SLOTS
         expected = {
             "head", "neck", "chest", "drag",
             "head_antena", "body_antena", "neck_antena", "drag_antena",
@@ -166,6 +167,8 @@ class Private3105APITests(unittest.TestCase):
         }
         self.assertEqual(SUPPORTED_SLOTS, expected)
         self.assertEqual(CATALOG_REQUIRED_SLOTS, expected)
+        self.assertEqual(len(SLOTS), 28)
+        self.assertEqual(set(SLOTS), expected)
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
         from unittest.mock import patch
