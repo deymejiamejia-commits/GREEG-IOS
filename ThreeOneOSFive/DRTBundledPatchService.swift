@@ -768,6 +768,7 @@ enum DRTBundledPatchService {
     /// incluidas las texturas, aunque la selección visual haya cambiado
     /// o se haya reiniciado la app. Solo usa respaldos locales verificados;
     /// no necesita consultar el catálogo ni descargar paquetes.
+    static func deactivateAll() throws -> Int {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
             (.avatar, "INICIO"),
