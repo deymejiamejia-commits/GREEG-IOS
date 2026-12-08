@@ -890,7 +890,7 @@ enum DRTBundledPatchService {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
             (.avatar, "INICIO"),
-            (.sky, "Cielo MOD")
+            (.sky, "Opción antigua")
         ]
         var restored = 0
         var failures: [String] = []
@@ -1521,7 +1521,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
 struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "APAGAR combinación guardada"
     static var description = IntentDescription(
-        "Restaura todos los grupos activos: INICIO, hologramas, Cielo MOD y texturas.")
+        "Restaura todos los grupos activos: INICIO, hologramas, AIM y texturas.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
@@ -1535,7 +1535,7 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
         if count == 0 {
             return .result(dialog: "No había opciones activas que restaurar.")
         }
-        return .result(dialog: "Se restauraron todas las opciones activas: INICIO, hologramas, Cielo MOD y texturas.")
+        return .result(dialog: "Se restauraron todas las opciones activas: INICIO, hologramas, AIM y texturas.")
     }
 }
 
@@ -1544,7 +1544,7 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
 struct DRTDeactivateTextureIntent: AppIntent {
     static var title: LocalizedStringResource = "DESACTIVAR TEXTURA"
     static var description = IntentDescription(
-        "Restaura únicamente el archivo original de la textura activa, sin modificar AIM, hologramas ni Cielo MOD.")
+        "Restaura únicamente el archivo original de la textura activa, sin modificar AIM ni hologramas.")
     static var openAppWhenRun: Bool = false
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .background }
@@ -1696,7 +1696,7 @@ private enum DRTCombinedPatchCoordinator {
             switch slot.group {
             case .hologram: label = "Holograma"
             case .avatar: label = "AIM"
-            case .sky: label = "Cielos Mod"
+            case .sky: label = "Opción antigua"
             case .textures: label = "Textura"
             }
             // En Release protegido, cielos, hologramas y texturas llegan
@@ -1784,7 +1784,7 @@ private enum DRTCombinedPatchCoordinator {
                     switch selected.group {
                     case .avatar: groupName = "AIM"
                     case .hologram: groupName = "Holograma"
-                    case .sky: groupName = "Cielos Mod"
+                    case .sky: groupName = "Opción antigua"
                     case .textures: groupName = "Texturas"
                     }
                     failedRestorations.append(groupName)
