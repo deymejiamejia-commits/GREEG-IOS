@@ -260,7 +260,7 @@ private enum GREEGProtectedPatchDelivery {
     // El paso minimize_release_surface.py elimina la clave del Info.plist
     // y la inyecta como bytes ofuscados en DRTObfuscatedEndpoints para Release.
     // Leer el plist en Release dejaba isEnabled=false y bloqueaba TODO el catálogo.
-    private static var configuredBaseURL: String {
+    static var configuredBaseURL: String {
 #if DEBUG
         return Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String ?? ""
 #else
