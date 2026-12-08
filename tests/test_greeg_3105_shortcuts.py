@@ -114,14 +114,34 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("static func recoverInterruptedTransactions", service)
         self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
 
-    def test_shortcut_apagar_restores_aim_hologram_and_sky_but_preserves_textures(self):
+    def test_shortcut_apagar_restores_all_four_groups_including_textures(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
-        self.assertNotIn('(.textures, "Texturas")', service)
-        self.assertIn("activeSlot(in: .textures)", coordinator)
-        self.assertIn("UserDefaults.standard.set([activeTexture.rawValue]", coordinator)
+        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
+                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+            self.assertIn(group, service)
+        self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", coordinator)
+        self.assertNotIn("DRTSavedPatchProfile.load()", coordinator)
         self.assertNotIn("ensureRemoteCatalog()", service)
+
+    def test_private_catalog_keys_match_the_28_enabled_package_records(self):
+        metadata = SOURCE.split("private func isValid(_ manifest: Catalog)", 1)[1].split("func update(_ raw: Data)", 1)[0]
+        for key in (
+            "head", "neck", "chest", "drag", "head_antena", "body_antena",
+            "neck_antena", "drag_antena",
+            "holo_verde", "holo_fuego", "holo_calavera", "holo_sangre",
+            "holo_hallowen", "holo_morty", "holo_bicho_verde", "holo_gregg",
+            "sky_mia", "sky_scarface", "sky_cartas",
+            "texture_goku", "texture_gordo", "texture_javier_miller",
+            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
+            "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+        ):
+            self.assertIn('"' + key + '"', metadata)
+        self.assertIn('case .mencho: return "holo_verde"', SOURCE)
+        self.assertIn('case .pablo: return "holo_sangre"', SOURCE)
+        self.assertIn('case .skyNexus, .cartas: return "sky_cartas"', SOURCE)
+        self.assertIn('case .textureMaduroPreso2: return "texture_maduro_preso"', SOURCE)
 
     def test_toggle_uses_per_target_restore_for_mixed_original_and_replacement_files(self):
         service = SOURCE.split("static func toggle(", 1)[1].split(
