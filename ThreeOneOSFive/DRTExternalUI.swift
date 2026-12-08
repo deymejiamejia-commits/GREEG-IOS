@@ -1659,7 +1659,7 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
-    private var blue: Color { Color(red: 0.92, green: 0.16, blue: 0.23) }
+    private var blue: Color { appearance.tint(Color(red: 0.92, green: 0.16, blue: 0.23)) }
     private let panel = Color(red: 0.075, green: 0.012, blue: 0.025)
 
     private struct Marker {
@@ -1697,7 +1697,7 @@ private struct NexusNativeHome: View {
                     header
                     characterStage
                         .frame(height: min(720, max(430, min(viewport.size.height - 105,
-                                                               (viewport.size.width - 24) * 1.48))))
+                                                               (viewport.size.width - 24) * appearance.number("home.character.heightMultiplier", fallback: 1.48, minimum: 0.8, maximum: 2.4)))))
                     profileCard
                     HStack(spacing: 8) {
                         ForEach(appearance.tabs, id: \.self) { tab in
@@ -1719,6 +1719,24 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .overlay {
+            if !appearance.isAvailable {
+                VStack(spacing: 12) {
+                    ProgressView().tint(.white)
+                    Text("CONECTANDO CON NEXUS")
+                        .font(.system(size: 15, weight: .black))
+                        .tracking(1.2)
+                    Text("Se requiere conexión al servidor para cargar la aplicación.")
+                        .font(.system(size: 11, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white.opacity(0.72))
+                }
+                .foregroundStyle(.white)
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.black.ignoresSafeArea())
+            }
+        }
         .background { NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea() }
         .task { await appearance.refresh() }
     }
@@ -1731,7 +1749,7 @@ private struct NexusNativeHome: View {
             Spacer()
             Menu {
                 Button("ID", action: editProfileID)
-                Button("TEXTURAS") { openPage(.textures) }
+                if appearance.pageEnabled("textures") { Button("TEXTURAS") { openPage(.textures) } }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .semibold))
@@ -2577,7 +2595,7 @@ private struct DRTExternalPanel: View {
                     Button("Actualizar") { Task { await loadFreeFireProfile() } }
                         .disabled(freeFireBusy || freeFireUID.isEmpty)
                     Button("Guardar para atajos", action: saveShortcutSelection).disabled(patchBusy)
-                    Button("Texturas") { openNativePage(.textures) }
+                    if appearance.pageEnabled("textures") { Button("Texturas") { openNativePage(.textures) } }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
                 }
@@ -2608,7 +2626,7 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
-                        Button("TEXTURAS") { openNativePage(.textures) }
+                        if appearance.pageEnabled("textures") { Button("TEXTURAS") { openNativePage(.textures) } }
                     } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 48, height: 48)
@@ -2658,7 +2676,7 @@ private struct DRTExternalPanel: View {
                 }
 
                 if page == .holograms {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: Int(appearance.number("holograms.columns", fallback: 2, minimum: 1, maximum: 4))), spacing: 10) {
                         hologramTile("NINGUNO", slot: nil, artwork: nil)
                         hologramTile("HOLO VERDE", slot: .mencho, artwork: "holo_verde")
                         hologramTile("HOLO FUEGO", slot: .nexusLogo, artwork: "holo_fuego")
