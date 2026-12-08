@@ -30,6 +30,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
             r'(?<![0-9a-f])[a-f0-9]{64}(?![0-9a-f])',
             SOURCE.replace(pinned_path_hash, "")
         ))
+        self.assertIn("var expectedProtectedTargetFilenamePrefix: String?", SOURCE)
+        self.assertIn("hasPrefix(expectedPrefix)", SOURCE)
         self.assertIn("var expectedProtectedRelativePathSHA256: String?", SOURCE)
         self.assertIn("if let requiredPathHash = slot.expectedProtectedRelativePathSHA256", SOURCE)
 
