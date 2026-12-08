@@ -957,7 +957,7 @@ struct DRTExternalRootView: View {
         .task(id: authorizedKey) {
             guard authorizedKey != nil else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                try? await Task.sleep(nanoseconds: 300_000_000_000)
                 guard !Task.isCancelled else { break }
                 await revalidate()
             }
@@ -1024,10 +1024,9 @@ struct DRTExternalRootView: View {
             // HTTP 401/403: revocación o bloqueo confirmado por el servidor.
             logout()
         } catch {
-            // Cerrar el panel ante una caída de red, sin destruir la key guardada.
-            // La app sigue bloqueada hasta conseguir una validación remota.
-            authorizedKey = nil
-            authorizationNotified = false
+            // Un fallo transitorio de red/servidor no revoca una licencia.
+            // Mantener el panel y la credencial; reintentar en la siguiente
+            // comprobación. Solo 401/403 o valid:false cierran la sesión.
         }
     }
 
