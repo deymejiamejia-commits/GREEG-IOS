@@ -89,25 +89,32 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         for slot in (
             "head", "neck", "chest", "drag",
             "head_antena", "body_antena", "neck_antena", "drag_antena",
-            "holo_verde", "holo_fuego", "holo_calavera", "holo_sangre",
-            "holo_hallowen", "holo_morty", "holo_bicho_verde", "holo_gregg",
-            "sky_mia", "sky_scarface", "sky_cartas",
+            "bubbles", "nexus_logo", "holo_personaje", "pablo",
+            "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
+            "sky_mia", "sky_scarface", "sky_nexus",
             "texture_goku", "texture_gordo", "texture_javier_miller",
-            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
+            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
             "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal",
         ):
             self.assertIn('"' + slot + '"', SOURCE)
         for alias in (
-            'case .mencho: return "holo_verde"',
-            'case .nexusLogo: return "holo_fuego"',
-            'case .bubbles: return "holo_calavera"',
-            'case .pablo: return "holo_sangre"',
-            'case .holoPersonaje: return "holo_hallowen"',
-            'case .skyNexus, .cartas: return "sky_cartas"',
-            'case .textureMaduroPreso2: return "texture_maduro_preso"',
-            'case .texturePresidenteElSalvador: return "texture_presidente_del_salvador"',
+            'case .mencho: return "mencho"',
+            'case .nexusLogo: return "nexus_logo"',
+            'case .bubbles: return "bubbles"',
+            'case .pablo: return "pablo"',
+            'case .holoPersonaje: return "holo_personaje"',
+            'case .skyNexus, .cartas: return "sky_nexus"',
+            'case .textureMaduroPreso2: return "texture_maduro_preso_2"',
+            'case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"',
         ):
             self.assertIn(alias, SOURCE)
+        # The mobile API uses server-defined slot aliases, not raw Supabase asset_key names.
+        self.assertIn('"holo_personaje"', SOURCE)
+        self.assertIn('"sky_nexus"', SOURCE)
+        self.assertIn('"texture_maduro_preso_2"', SOURCE)
+        self.assertIn('case .mencho: return "mencho"', SOURCE)
+        self.assertIn('case .nexusLogo: return "nexus_logo"', SOURCE)
+        self.assertIn('case .skyNexus, .cartas: return "sky_nexus"', SOURCE)
         self.assertIn("let allowedSlots = requiredSlots", SOURCE)
         self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
