@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.kdf.x963kdf import X963KDF
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.bridge import download_private, client_attestation_request, license_validate, license_sync
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
@@ -176,6 +177,7 @@ class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
     app_id: Literal["3105"]
+    crypto_version: Literal[1, 2] = 1
     attestation: ClientAttestationProof | None = None
 
 
@@ -302,19 +304,28 @@ def encrypt_private_response(payload: bytes, request: LicenseRequest, claims: di
         shared_secret = ephemeral_private.exchange(ec.ECDH(), device_public)
         salt = os.urandom(32)
         nonce = os.urandom(12)
-        info = "\n".join([
-            "VMSTORE-PATCH-ECDH-HKDF-V2", request.app_id, request.device_id,
-            key_id, challenge_id, path, slot
-        ]).encode("utf-8")
-        key = HKDF(
-            algorithm=hashes.SHA256(), length=32, salt=salt, info=info
-        ).derive(shared_secret)
+        if request.crypto_version == 2:
+            info = "\n".join([
+                "VMSTORE-PATCH-ECDH-HKDF-V2", request.app_id, request.device_id,
+                key_id, challenge_id, path, slot
+            ]).encode("utf-8")
+            key = HKDF(
+                algorithm=hashes.SHA256(), length=32, salt=salt, info=info
+            ).derive(shared_secret)
+        else:
+            info = "\n".join([
+                "VMSTORE-PATCH-ECDH-V1", request.app_id, request.device_id,
+                key_id, challenge_id, path, slot
+            ]).encode("utf-8")
+            key = X963KDF(
+                algorithm=hashes.SHA256(), length=32, sharedinfo=info + salt
+            ).derive(shared_secret)
         ciphertext = AESGCM(key).encrypt(nonce, payload, info)
         ephemeral_public = ephemeral_private.public_key().public_bytes(
             serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
         )
         envelope = {
-            "v": 2, "app_id": request.app_id, "device_id": request.device_id,
+            "v": request.crypto_version, "app_id": request.app_id, "device_id": request.device_id,
             "key_id": key_id, "challenge_id": challenge_id, "path": path, "slot": slot,
             "ephemeral_public_key_b64": base64.b64encode(ephemeral_public).decode("ascii"),
             "salt_b64": base64.b64encode(salt).decode("ascii"),
