@@ -196,7 +196,7 @@ enum DRTPrivatePatchMetadata {
                 }
                 if let targetPath = item.targetPath {
                     guard !targetPath.isEmpty, targetPath.utf8.count <= 512,
-                          !targetPath.hasPrefix("/"), !targetPath.contains("\\\\"),
+                          !targetPath.hasPrefix("/"), !targetPath.contains("\\"),
                           !targetPath.contains("?"), !targetPath.contains("#"),
                           !targetPath.split(separator: "/").contains("..") else { return false }
                 }
