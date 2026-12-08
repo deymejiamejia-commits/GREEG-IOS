@@ -503,6 +503,14 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
 
+    /// Todos los hologramas de este catálogo deben sustituir el mismo recurso
+    /// shaders del juego. La huella evita que un paquete mal asociado escriba
+    /// sobre otro archivo del contenedor.
+    var expectedProtectedRelativePathSHA256: String? {
+        guard group == .hologram else { return nil }
+        return "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d"
+    }
+
     /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
     /// Hasta que estén presentes se conserva el comportamiento local anterior.
     // ID de recibo antiguo autorizado, entregado por el servidor privado.
@@ -943,6 +951,13 @@ enum DRTBundledPatchService {
               !rule.relativePath.contains("\\"),
               !rule.relativePath.hasPrefix("/") else {
             throw DRTBundledPatchError.unexpectedContents
+        }
+        if let requiredPathHash = slot.expectedProtectedRelativePathSHA256 {
+            let actualPathHash = SHA256.hash(data: Data(rule.relativePath.utf8))
+                .map { String(format: "%02x", $0) }.joined()
+            guard actualPathHash == requiredPathHash else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
         }
         guard !project.isPrivate, project.rules.count == 1,
               (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID)) == project.rules[0].bundleID,
