@@ -275,7 +275,7 @@ enum DRTClientAttestation {
         }
         guard encrypted.count <= maximumBytes * 2 + 16_384,
               let envelope = try? JSONDecoder().decode(EncryptedResponseEnvelope.self, from: encrypted),
-              envelope.v == 1,
+              envelope.v == 2,
               envelope.app_id == appID,
               envelope.device_id == deviceID,
               envelope.key_id == keyID,
@@ -290,15 +290,21 @@ enum DRTClientAttestation {
             throw AttestationError.invalidEncryptedEnvelope
         }
         let info = Data([
-            "VMSTORE-PATCH-ECDH-V1", appID, deviceID, keyID,
+            "VMSTORE-PATCH-ECDH-HKDF-V2", appID, deviceID, keyID,
             challengeID, endpoint.path, envelope.slot
         ].joined(separator: "\n").utf8)
-        var derivationContext = info
-        derivationContext.append(salt)
-        let keyMaterial = try DRTSecureEnclaveDeviceKey.deriveSharedSecret(
-            peerPublicKeyData: peerPublic, sharedInfo: derivationContext
+        let sharedSecret = try DRTSecureEnclaveDeviceKey.deriveRawSharedSecret(
+            peerPublicKeyData: peerPublic
         )
-        let symmetricKey = SymmetricKey(data: keyMaterial)
+        guard sharedSecret.count == 32 else {
+            throw AttestationError.invalidEncryptedEnvelope
+        }
+        let symmetricKey = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: sharedSecret),
+            salt: salt,
+            info: info,
+            outputByteCount: 32
+        )
         let nonce = try AES.GCM.Nonce(data: nonceData)
         let sealedBox = try AES.GCM.SealedBox(
             nonce: nonce,
