@@ -1057,6 +1057,12 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
     }
 }
 
+private struct NexusRemotePage: Decodable {
+    let id: String
+    let title: String
+    let enabled: Bool
+}
+
 private struct NexusPreviewHologram: Decodable, Identifiable {
     let id: String
     let title: String
@@ -1073,7 +1079,8 @@ private final class NexusInterfaceAppearance: ObservableObject {
         let previewHolograms: [NexusPreviewHologram]?
         let model3DURL: String?
         let backgroundURL: String?
-        let components: [String: String]?
+        let components: [String: Double]?
+        let remotePages: [NexusRemotePage]?
     }
 
     static let shared = NexusInterfaceAppearance()
@@ -1131,10 +1138,20 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     var tabs: [NexusInterfaceTab] {
-        let defaults = NexusInterfaceTab.allCases
+        let defaults: [NexusInterfaceTab] = [.home, .holograms]
         guard let order = manifest?.tabs, order.count == defaults.count,
               Set(order) == Set(defaults) else { return defaults }
         return order
+    }
+
+    func pageEnabled(_ id: String) -> Bool {
+        guard let pages = manifest?.remotePages else { return true }
+        return pages.first(where: { $0.id == id })?.enabled ?? false
+    }
+
+    func number(_ key: String, fallback: Double, minimum: Double, maximum: Double) -> Double {
+        guard let value = manifest?.components?[key], value.isFinite else { return fallback }
+        return min(maximum, max(minimum, value))
     }
 
     var previewHolograms: [NexusPreviewHologram] {
