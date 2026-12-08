@@ -519,7 +519,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     /// Each patch category must target its own game resource family.
     var expectedProtectedTargetFilenamePrefix: String? {
         switch group {
-        case .avatar: return "assetindexer."
+        // El paquete firmado define el path AIM exacto. No imponer un nombre
+        // de archivo no verificado: preflight valida ruta, contenedor y hash.
+        case .avatar: return nil
         case .hologram: return "shaders."
         case .sky: return "optionalmap_pony."
         case .textures: return nil
