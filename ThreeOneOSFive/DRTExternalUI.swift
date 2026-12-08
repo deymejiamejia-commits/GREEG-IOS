@@ -1086,6 +1086,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         return components.url
     }
     @Published private var manifest: Manifest?
+    private var remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:]
     private var refreshing = false
 
     private init() {}
@@ -1098,20 +1099,27 @@ private final class NexusInterfaceAppearance: ObservableObject {
         defer { refreshing = false }
         for attempt in 0..<2 {
             if Task.isCancelled { return }
-            let data = await Task.detached(priority: .utility) { () -> Data? in
+            let remotePayload = await Task.detached(priority: .utility) { () -> (Data?, Data?) in
                 do {
                     try DRTBundledPatchService.refreshRemoteCatalogNow()
-                    return DRTPrivatePatchMetadata.remoteUIConfigData()
+                    return (DRTPrivatePatchMetadata.remoteUIConfigData(),
+                            DRTPrivatePatchMetadata.remoteAssetsData())
                 } catch {
-                    return nil
+                    return (nil, nil)
                 }
             }.value
-            if let data, data.count <= 64_000,
+            if let data = remotePayload.0, data.count <= 64_000,
                let updated = try? JSONDecoder().decode(Manifest.self, from: data),
                updated.version == 1, !updated.revision.isEmpty,
                updated.labels.count <= 100, updated.artwork.count <= 100 {
                 guard !Task.isCancelled else { return }
                 manifest = updated
+                if let assetsData = remotePayload.1,
+                   let assets = try? JSONDecoder().decode([String: DRTPrivatePatchMetadata.RemoteAsset].self, from: assetsData) {
+                    remoteAssets = assets
+                } else {
+                    remoteAssets = [:]
+                }
                 return
             }
             if attempt == 0 { try? await Task.sleep(for: .seconds(2)) }
@@ -1119,6 +1127,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         // No local UI manifest fallback: when the protected server is
         // unavailable, the remote interface is considered unavailable.
         manifest = nil
+        remoteAssets = [:]
     }
 
     var tabs: [NexusInterfaceTab] {
@@ -1151,8 +1160,21 @@ private final class NexusInterfaceAppearance: ObservableObject {
                      blue: Double(value & 255) / 255)
     }
 
+    var remoteModel3DURL: URL? {
+        guard let key = manifest?.model3DURL else { return nil }
+        if let asset = remoteAssets[key], asset.category == "model3d",
+           let url = URL(string: asset.url), url.scheme == "https" { return url }
+        if let url = URL(string: key), url.scheme == "https", url.host != nil { return url }
+        return nil
+    }
+
     func artwork(_ id: String) -> URL? {
         let configured = manifest?.artwork[id]
+        if let configured, let asset = remoteAssets[configured],
+           ["image", "texture_image"].contains(asset.category),
+           let remote = URL(string: asset.url), remote.scheme == "https" {
+            return remote
+        }
         if let configured, let remote = URL(string: configured),
            remote.scheme?.lowercased() == "https", remote.host != nil {
             return remote
