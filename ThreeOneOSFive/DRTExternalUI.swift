@@ -1209,6 +1209,19 @@ private final class NexusInterfaceAppearance: ObservableObject {
                      blue: Double(value & 255) / 255)
     }
 
+    var remoteBackgroundURL: URL? {
+        guard let key = manifest?.backgroundURL else { return nil }
+        if let asset = remoteAssets[key], ["image", "video"].contains(asset.category),
+           let url = URL(string: asset.url), url.scheme == "https" { return url }
+        if let url = URL(string: key), url.scheme == "https", url.host != nil { return url }
+        return nil
+    }
+
+    var remoteBackgroundIsVideo: Bool {
+        guard let key = manifest?.backgroundURL else { return false }
+        return remoteAssets[key]?.category == "video"
+    }
+
     var remoteModel3DURL: URL? {
         guard let key = manifest?.model3DURL else { return nil }
         if let asset = remoteAssets[key], asset.category == "model3d",
@@ -1658,19 +1671,85 @@ private struct NexusFreeFireProfile {
 }
 
 
+private final class NexusRemoteVideoLayerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
+private struct NexusRemoteVideoBackdrop: UIViewRepresentable {
+    let url: URL
+    let isPlaying: Bool
+
+    final class Coordinator {
+        var player: AVQueuePlayer?
+        var looper: AVPlayerLooper?
+        var currentURL: URL?
+
+        func configure(_ url: URL) {
+            guard currentURL != url else { return }
+            player?.pause()
+            looper = nil
+            let item = AVPlayerItem(url: url)
+            let queue = AVQueuePlayer()
+            queue.isMuted = true
+            looper = AVPlayerLooper(player: queue, templateItem: item)
+            player = queue
+            currentURL = url
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> NexusRemoteVideoLayerView {
+        let view = NexusRemoteVideoLayerView()
+        view.isUserInteractionEnabled = false
+        context.coordinator.configure(url)
+        view.playerLayer.player = context.coordinator.player
+        context.coordinator.player?.play()
+        return view
+    }
+
+    func updateUIView(_ view: NexusRemoteVideoLayerView, context: Context) {
+        context.coordinator.configure(url)
+        view.playerLayer.player = context.coordinator.player
+        if isPlaying { context.coordinator.player?.play() }
+        else { context.coordinator.player?.pause() }
+    }
+
+    static func dismantleUIView(_ view: NexusRemoteVideoLayerView, coordinator: Coordinator) {
+        coordinator.player?.pause()
+        coordinator.player = nil
+        coordinator.looper = nil
+    }
+}
+
 private struct NexusSpaceBackdrop: View {
     @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     let dimming: Double
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Image("NexusSpacePoster")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                DRTLoopingBackdropView(videoName: "NexusDimensionalStars",
-                          isPlaying: scenePhase == .active)
+                if let remoteURL = appearance.remoteBackgroundURL {
+                    if appearance.remoteBackgroundIsVideo {
+                        NexusRemoteVideoBackdrop(url: remoteURL, isPlaying: scenePhase == .active)
+                    } else {
+                        AsyncImage(url: remoteURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                Color.black
+                            }
+                        }
+                    }
+                } else {
+                    Image("NexusSpacePoster")
+                        .resizable()
+                        .scaledToFill()
+                    DRTLoopingBackdropView(videoName: "NexusDimensionalStars",
+                                           isPlaying: scenePhase == .active)
+                }
                 Color.black.opacity(dimming)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
