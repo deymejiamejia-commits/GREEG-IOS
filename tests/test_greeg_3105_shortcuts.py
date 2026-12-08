@@ -130,21 +130,25 @@ class ShortcutActionTests(unittest.TestCase):
 
     def test_private_catalog_keys_match_the_28_enabled_package_records(self):
         metadata = SOURCE.split("private func isValid(_ manifest: Catalog)", 1)[1].split("func update(_ raw: Data)", 1)[0]
+        # Claves públicas del gateway privado; no son los asset_key históricos de Storage.
         for key in (
             "head", "neck", "chest", "drag", "head_antena", "body_antena",
             "neck_antena", "drag_antena",
-            "holo_verde", "holo_fuego", "holo_calavera", "holo_sangre",
-            "holo_hallowen", "holo_morty", "holo_bicho_verde", "holo_gregg",
-            "sky_mia", "sky_scarface", "sky_cartas",
+            "bubbles", "nexus_logo", "holo_personaje", "pablo",
+            "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
+            "sky_mia", "sky_scarface", "sky_nexus",
             "texture_goku", "texture_gordo", "texture_javier_miller",
-            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso",
-            "texture_presidente_del_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
+            "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
         ):
             self.assertIn('"' + key + '"', metadata)
-        self.assertIn('case .mencho: return "holo_verde"', SOURCE)
-        self.assertIn('case .pablo: return "holo_sangre"', SOURCE)
-        self.assertIn('case .skyNexus, .cartas: return "sky_cartas"', SOURCE)
-        self.assertIn('case .textureMaduroPreso2: return "texture_maduro_preso"', SOURCE)
+        self.assertIn('case .mencho: return "mencho"', SOURCE)
+        self.assertIn('case .pablo: return "pablo"', SOURCE)
+        self.assertIn('case .holoPersonaje: return "holo_personaje"', SOURCE)
+        self.assertIn('case .holoBichoRaro: return "holo_bicho_verde"', SOURCE)
+        self.assertIn('case .skyNexus, .cartas: return "sky_nexus"', SOURCE)
+        self.assertIn('case .textureMaduroPreso2: return "texture_maduro_preso_2"', SOURCE)
+        self.assertIn('case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"', SOURCE)
 
     def test_toggle_uses_per_target_restore_for_mixed_original_and_replacement_files(self):
         service = SOURCE.split("static func toggle(", 1)[1].split(
