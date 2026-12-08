@@ -1677,7 +1677,6 @@ private struct NexusNativeHome: View {
             Spacer()
             Menu {
                 Button("ID", action: editProfileID)
-                Button("CIELO MOD") { openPage(.skies) }
                 Button("TEXTURAS") { openPage(.textures) }
             } label: {
                 Image(systemName: "ellipsis")
@@ -2524,7 +2523,6 @@ private struct DRTExternalPanel: View {
                     Button("Actualizar") { Task { await loadFreeFireProfile() } }
                         .disabled(freeFireBusy || freeFireUID.isEmpty)
                     Button("Guardar para atajos", action: saveShortcutSelection).disabled(patchBusy)
-                    Button("Cielo mod") { openNativePage(.skies) }
                     Button("Texturas") { openNativePage(.textures) }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
@@ -2556,7 +2554,6 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
-                        Button("CIELO MOD") { openNativePage(.skies) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -2569,7 +2566,7 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? appearance.label("HOLOGRAMAS") : (page == .skies ? appearance.label("CIELOS MOD") : (page == .textures ? appearance.label("TEXTURAS") : appearance.label("ESTADO"))))
+                Text(page == .holograms ? appearance.label("HOLOGRAMAS") : ((page == .textures ? appearance.label("TEXTURAS") : appearance.label("ESTADO"))))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
