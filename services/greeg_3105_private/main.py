@@ -243,11 +243,18 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         proof = request.attestation
         if proof is None or proof.request_scope != http_request.url.path:
             raise HTTPException(403, "Client attestation required.")
-        canonical_body = json.dumps({
+        canonical_payload = {
             "app_id": request.app_id,
             "device_id": request.device_id,
             "key": request.key,
-        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        }
+        # Bind the negotiated response cipher into the device signature.
+        # Omitted by legacy clients, which remain on protocol v1.
+        if "crypto_version" in request.model_fields_set:
+            canonical_payload["crypto_version"] = request.crypto_version
+        canonical_body = json.dumps(
+            canonical_payload, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
         expected_body_hash = hashlib.sha256(canonical_body).hexdigest()
         if proof.body_sha256 != expected_body_hash:
             raise HTTPException(403, "Client attestation body mismatch.")
