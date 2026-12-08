@@ -674,100 +674,32 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
 
 
 async def fetch_freefire_profile(uid: str, region: str) -> dict:
-    api_key = os.environ.get("FREEFIRE_API_KEY", "").strip()
-    siambhau_key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
-    if not api_key and not siambhau_key:
-        raise HTTPException(503, "Free Fire profile service is not configured.")
-    params = {"uid": uid, "region": region}
-    headers = {
-        "x-api-key": api_key,
-        "User-Agent": "XTerminioApp/2.0",
-        "Accept": "application/json, image/*",
-    }
+    """Return profile and career data exclusively from SiamBhau."""
+    if not os.environ.get("SIAMBHAU_API_KEY", "").strip():
+        raise HTTPException(503, "SiamBhau profile service is not configured.")
+
     timeout = httpx.Timeout(18.0, connect=6.0)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             info = await _load_siambhau_profile(client, uid, region)
             if info is None:
-                if not api_key:
-                    raise HTTPException(502, "Free Fire profile provider is unavailable.")
-                info_response = await client.get(
-                    "https://developers.freefirecommunity.com/api/v1/info",
-                    params=params, headers=headers
-                )
-                if info_response.status_code != 200:
-                    raise HTTPException(
-                        info_response.status_code if info_response.status_code in (400, 401, 403, 404, 429) else 502,
-                        "Free Fire profile provider rejected the request."
-                    )
-                info = info_response.json()
-            basic_info = info.get("basicInfo") if isinstance(info, dict) else None
-            profile_region = basic_info.get("region") if isinstance(basic_info, dict) else None
-            stats = await _load_siambhau_career(client, uid, str(profile_region or region))
-            stats_available = bool(stats)
-            try:
-                if not stats_available:
-                    stats_response = await client.get(
-                        "https://developers.freefirecommunity.com/api/v1/stats",
-                        params=params, headers=headers
-                    )
-                    if stats_response.status_code == 200:
-                        payload = stats_response.json()
-                        if isinstance(payload, dict):
-                            stats = payload
-                            stats_available = True
-                    if not stats_available:
-                        logging.getLogger(__name__).warning(
-                            "Free Fire detailed stats unavailable (HTTP %s)",
-                            stats_response.status_code,
-                        )
-            except (httpx.HTTPError, ValueError):
-                logging.getLogger(__name__).warning("Free Fire detailed stats unavailable")
-
-            # Ban status is separate from rank/profile data. Failure to obtain
-            # it is represented as unknown, never as a fabricated SAFE result.
-            ban_data = None
-            try:
-                ban_response = await client.get(
-                    "https://developers.freefirecommunity.com/api/v1/bancheck",
-                    params={"uid": uid}, headers=headers
-                )
-                if ban_response.status_code == 200:
-                    ban_data = ban_response.json()
-            except (httpx.HTTPError, ValueError):
-                ban_data = None
+                raise HTTPException(502, "SiamBhau profile provider is unavailable.")
 
             basic = info.get("basicInfo") if isinstance(info, dict) else None
             profile_info = info.get("profileInfo") if isinstance(info, dict) else None
-            if not isinstance(basic, dict) or not basic.get("nickname"):
-                raise HTTPException(404, "Free Fire player was not found.")
+            if not isinstance(basic, dict) or str(basic.get("accountId")) != uid or not basic.get("nickname"):
+                raise HTTPException(404, "SiamBhau player was not found.")
 
-            async def load_asset(item_id):
-                if item_id in (None, "", 0, "0"):
-                    return None
-                try:
-                    asset_response = await client.get(
-                        "https://developers.freefirecommunity.com/api/v1/image",
-                        params={"itemID": str(item_id)}, headers=headers
-                    )
-                    content_type = asset_response.headers.get("content-type", "").lower()
-                    if asset_response.status_code == 200 and content_type.startswith("image/"):
-                        return base64.b64encode(asset_response.content).decode("ascii")
-                except httpx.HTTPError:
-                    pass
-                return None
+            profile_region = basic.get("region") or region
+            stats = await _load_siambhau_career(client, uid, str(profile_region))
+            stats_available = bool(stats)
+            outfit_preview = await _load_siambhau_outfit(client, uid, str(profile_region))
 
             avatar_id = (
                 basic.get("headPic")
                 or (profile_info.get("avatarId") if isinstance(profile_info, dict) else None)
             )
             banner_id = basic.get("bannerId")
-            outfit_region = str(profile_region or region)
-            avatar_image, banner_image, outfit_preview = await asyncio.gather(
-                load_asset(avatar_id),
-                load_asset(banner_id),
-                _load_siambhau_outfit(client, uid, outfit_region),
-            )
             clothes_source = profile_info.get("clothes") if isinstance(profile_info, dict) else []
             equipped_clothing_ids: list[str] = []
             if isinstance(clothes_source, list):
@@ -779,17 +711,10 @@ async def fetch_freefire_profile(uid: str, region: str) -> dict:
     except HTTPException:
         raise
     except (httpx.HTTPError, ValueError):
-        raise HTTPException(502, "Free Fire profile provider is unavailable.")
+        raise HTTPException(502, "SiamBhau profile provider is unavailable.")
 
     clan = info.get("clanBasicInfo") if isinstance(info, dict) else None
     credit = info.get("creditScoreInfo") if isinstance(info, dict) else None
-    ban_result = ban_data.get("data") if isinstance(ban_data, dict) else None
-    is_banned = ban_result.get("is_banned") if isinstance(ban_result, dict) else None
-    game_version = (
-        basic.get("releaseVersion")
-        or os.environ.get("FREEFIRE_GAME_VERSION", "").strip()
-        or None
-    )
     return {
         "accountId": str(basic.get("accountId") or uid),
         "nickname": str(basic.get("nickname") or ""),
@@ -811,10 +736,12 @@ async def fetch_freefire_profile(uid: str, region: str) -> dict:
         "clanLevel": clan.get("clanLevel") if isinstance(clan, dict) else None,
         "clanMembers": clan.get("memberNum") if isinstance(clan, dict) else None,
         "creditScore": credit.get("creditScore") if isinstance(credit, dict) else None,
-        "isBanned": is_banned,
-        "gameVersion": game_version,
-        "avatarImageBase64": avatar_image,
-        "bannerImageBase64": banner_image,
+        # SiamBhau does not currently supply a verified ban-check field here.
+        "isBanned": None,
+        "gameVersion": basic.get("releaseVersion"),
+        # Do not fetch profile images from a second provider.
+        "avatarImageBase64": None,
+        "bannerImageBase64": None,
         "equippedClothingIDs": equipped_clothing_ids,
         "outfitPreviewImageBase64": outfit_preview,
         "stats": stats,
