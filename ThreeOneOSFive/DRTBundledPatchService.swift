@@ -11,7 +11,7 @@ import SwiftUI
 // La app mantiene una copia en Keychain únicamente después de recibirla del
 // servidor con una key autorizada. Los bytes NO se incorporan a la IPA.
 enum DRTPrivatePatchMetadata {
-    struct Entry: Decodable {
+    struct Entry: Codable {
         let packageID: UUID
         let sha256: String
         let legacyID: UUID?
@@ -122,6 +122,12 @@ enum DRTPrivatePatchMetadata {
             lock.lock()
             defer { lock.unlock() }
             guard let values = current?.remote_assets else { return nil }
+            return try? JSONEncoder().encode(values)
+        }
+        func entriesData() -> Data? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let values = current?.slots else { return nil }
             return try? JSONEncoder().encode(values)
         }
         func remoteModel3DURL() -> URL? {
@@ -235,6 +241,7 @@ enum DRTPrivatePatchMetadata {
     static func remoteUIConfigData() -> Data? { shared.uiConfigData() }
     static func remoteAssets() -> [String: RemoteAsset] { shared.remoteAssets() }
     static func remoteAssetsData() -> Data? { shared.remoteAssetsData() }
+    static func entriesData() -> Data? { shared.entriesData() }
     static func remoteModel3DURL() -> URL? { shared.remoteModel3DURL() }
 
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
