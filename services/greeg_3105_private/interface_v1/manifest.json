@@ -4,14 +4,9 @@
   "labels": {
     "X TERMINIO V2": "X TERMINIO V2",
     "INICIO": "INICIO",
-    "ESTADO": "ESTADO",
     "HOLOGRAMAS": "HOLOGRAMAS",
-    "CIELOS MOD": "CIELOS MOD",
     "TEXTURAS": "TEXTURAS",
     "FREE FIRE INFO": "FREE FIRE INFO",
-    "CIELO MOD CARTAS": "CIELO MOD CARTAS",
-    "CIELO MIA KHALIFA": "CIELO MIA KHALIFA",
-    "CIELO SCARFACE": "CIELO SCARFACE",
     "GOKU": "Goku",
     "GORDO": "Gordo",
     "JAVIER MILLER": "Javier Miller",
@@ -26,14 +21,12 @@
     "HOLO HALLOWEN": "HOLO HALLOWEN",
     "HOLO SANGRE": "HOLO SANGRE",
     "HOLO VERDE": "HOLO VERDE",
-    "HOLO HALLOWEEN": "HOLO HALLOWEEN"
+    "HOLO HALLOWEEN": "HOLO HALLOWEEN",
+    "ESTADÍSTICAS": "ESTADÍSTICAS"
   },
   "accent": "45B3FF",
   "artwork": {
     "login": "login.jpg",
-    "CieloModPoker": "CieloModPoker.jpg",
-    "NexusSkyMia": "NexusSkyMia.jpg",
-    "NexusSkyScarface": "NexusSkyScarface.jpg",
     "texture_goku": "texture_goku.jpg",
     "texture_gordo": "texture_gordo.jpg",
     "texture_javier_miller": "texture_javier_miller.jpg",
@@ -54,8 +47,8 @@
   },
   "tabs": [
     "home",
-    "status",
-    "holograms"
+    "holograms",
+    "stats"
   ],
   "previewHolograms": [
     {
