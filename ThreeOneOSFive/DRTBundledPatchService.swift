@@ -1005,11 +1005,12 @@ enum DRTBundledPatchService {
     /// CIELO MOD (solo limpieza de instalaciones antiguas) y TEXTURAS.
     /// CIELO MOD no se ofrece como opción seleccionable en la interfaz actual.
     static func deactivateAll() throws -> Int {
-        try recoverInterruptedTransactions(in: [.hologram, .avatar, .sky, .textures])
+        // APAGAR restaura únicamente los grupos vigentes de la interfaz.
+        // Cielo MOD no forma parte del catálogo actual ni de esta acción.
+        try recoverInterruptedTransactions(in: [.hologram, .avatar, .textures])
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
             (.avatar, "INICIO"),
-            (.sky, "Cielo MOD"),
             (.textures, "Texturas")
         ]
         var restored = 0
