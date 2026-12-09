@@ -123,7 +123,7 @@ class ShortcutActionTests(unittest.TestCase):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTShortcutLicenseGuard.canActivate()", coordinator)
         self.assertIn("DRTSavedPatchProfile.load()", coordinator)
-        self.assertIn("let slots = [selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap", coordinator)
+        self.assertIn("let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap", coordinator)
         self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", coordinator)
         self.assertIn("try await Task.detached(priority: .userInitiated)", SOURCE)
 
@@ -134,7 +134,7 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("static func recoverInterruptedTransactions", service)
         self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
 
-    def test_shortcut_apagar_restores_all_four_groups_including_textures(self):
+    def test_shortcut_apagar_restores_hologram_and_home_but_preserves_texture(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
@@ -184,7 +184,7 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("inspectRestore(receipt: receipt)", service)
         self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
 
-    def test_deactivate_all_includes_texture_group(self):
+    def test_deactivate_all_preserves_texture_and_excludes_legacy_sky(self):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
         for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
