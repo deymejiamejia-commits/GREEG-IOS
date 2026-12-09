@@ -1034,7 +1034,6 @@ private struct DRTExternalPanel: View {
     }
 
 
-    @ViewBuilder
     private func careerStatsCard(_ title: String, metrics: [DRTFreeFireCareerMetric]) -> some View {
         let chartMetrics = metrics.filter { ["Partidas", "Victorias", "Eliminaciones", "Muertes", "Eliminaciones de cabeza"].contains($0.name) }
         return VStack(alignment: .leading, spacing: 9) {
