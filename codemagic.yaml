@@ -1,7 +1,7 @@
 # NEXUS HACK 3105 - Seleccionar manualmente la rama remote/3105-nexus en Codemagic.
 workflows:
   drt-ios-unsigned:
-    name: "X TERMINIO 3105 - IPA sin firmar"
+    name: "NEXUS HACK 3105 - IPA sin firmar"
     max_build_duration: 120
     instance_type: mac_mini_m2
     cache:
@@ -14,7 +14,7 @@ workflows:
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
-        IPA_NAME: "VM STORE EXTERNAL"
+        IPA_NAME: "NEXUS HACK EXTERNAL"
         GREEG_3105_PROTECTED_PATCHES: "1"
         GREEG_3105_PATCH_API_URL: "https://nexus-hack-remote.onrender.com"
     scripts:
@@ -243,7 +243,7 @@ workflows:
           echo "Info.plist físico validado en: $APP_PATH/Info.plist"
 
           # Normalizar metadatos de la app compilada antes de validar y empaquetar.
-          # El nombre que verá el usuario es VM STORE; el nombre interno es 3105.
+          # El nombre visible es NEXUS HACK; el nombre interno del bundle es 3105.
           # Escribir los valores con plistlib: PlistBuddy puede interpretar mal
           # nombres con espacios si el valor no queda entre comillas internas.
           python3 - "$APP_PATH/Info.plist" <<'PY'
@@ -253,19 +253,19 @@ workflows:
           path = Path(sys.argv[1])
           with path.open("rb") as stream:
               info = plistlib.load(stream)
-          info["CFBundleDisplayName"] = "VM STORE"
+          info["CFBundleDisplayName"] = "NEXUS HACK"
           info["CFBundleName"] = "3105"
           with path.open("wb") as stream:
               plistlib.dump(info, stream, fmt=plistlib.FMT_BINARY, sort_keys=False)
           with path.open("rb") as stream:
               checked = plistlib.load(stream)
-          assert checked.get("CFBundleDisplayName") == "VM STORE", checked.get("CFBundleDisplayName")
+          assert checked.get("CFBundleDisplayName") == "NEXUS HACK", checked.get("CFBundleDisplayName")
           assert checked.get("CFBundleName") == "3105", checked.get("CFBundleName")
           print("Nombre visible e interno corregidos y verificados.")
           PY
           DISPLAY_NAME=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleDisplayName"])' "$APP_PATH/Info.plist")
           BUNDLE_NAME=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleName"])' "$APP_PATH/Info.plist")
-          test "$DISPLAY_NAME" = "VM STORE" || { echo "Nombre visible incorrecto: $DISPLAY_NAME (se esperaba VM STORE)"; exit 1; }
+          test "$DISPLAY_NAME" = "NEXUS HACK" || { echo "Nombre visible incorrecto: $DISPLAY_NAME (se esperaba NEXUS HACK)"; exit 1; }
           test "$BUNDLE_NAME" = "3105" || { echo "Nombre interno incorrecto: $BUNDLE_NAME (se esperaba 3105)"; exit 1; }
 
           echo "=== Datos reales de la aplicación compilada ==="
@@ -280,7 +280,7 @@ workflows:
           rm -rf "$OUTPUT_DIR/Payload"
           COMMIT_REF=$(git -C "$CM_BUILD_DIR" rev-parse --short=12 HEAD)
           echo "3105 checkout: $(git -C "$CM_BUILD_DIR" rev-parse HEAD)"
-          IPA_PATH="$OUTPUT_DIR/VM STORE EXTERNAL.ipa"
+          IPA_PATH="$OUTPUT_DIR/${IPA_NAME}.ipa"
           STAGED_ZIP="$OUTPUT_DIR/.3105-packaging.ipa.zip"
           rm -f "$IPA_PATH" "$STAGED_ZIP"
           echo "=== Auditoría previa al ZIP: archivos más pesados ==="
