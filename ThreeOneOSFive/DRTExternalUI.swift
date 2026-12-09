@@ -1978,7 +1978,7 @@ private struct NexusNativeHome: View {
                         .frame(height: min(720, max(430, min(viewport.size.height - 105,
                                                                (viewport.size.width - 24) * appearance.number("home.character.heightMultiplier", fallback: 1.48, minimum: 0.8, maximum: 2.4)))))
                     HStack(spacing: 8) {
-                        ForEach(appearance.tabs, id: \.self) { tab in
+                        ForEach(appearance.tabs.filter { $0 == .home || $0 == .holograms }, id: \.self) { tab in
                             if tab == .home {
                                 navigationLabel(tab.title, icon: tab.icon, active: true)
                                     .accessibilityAddTraits(.isSelected)
@@ -2027,13 +2027,13 @@ private struct NexusNativeHome: View {
 
     private var header: some View {
         HStack {
-            Text(appearance.label("X TERMINIO V2")).foregroundColor(.white)
+            Text(appearance.label("NEXUS HACK")).foregroundColor(.white)
                 .font(.system(size: 21, weight: .black))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
                 Button("ID", action: editProfileID)
-                if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openPage(.status) } }
+                if appearance.pageEnabled("status") { Button("ESTADÍSTICAS") { openPage(.status) } }
                 if appearance.pageEnabled("textures") { Button("TEXTURAS") { openPage(.textures) } }
             } label: {
                 Image(systemName: "ellipsis")
@@ -2991,7 +2991,7 @@ private struct DRTExternalPanel: View {
                     Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 42, height: 42).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
                         .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.white.opacity(0.14)))
-                }.accessibilityLabel("Opciones de Estado")
+                }.accessibilityLabel("Opciones de estadísticas")
             }
             HStack(spacing: 8) {
                 Button { editFreeFireID() } label: {
@@ -3045,7 +3045,7 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? appearance.label("HOLOGRAMAS") : ((page == .textures ? appearance.label("TEXTURAS") : appearance.label("ESTADISTICAS"))))
+                Text(page == .holograms ? appearance.label("HOLOGRAMAS") : ((page == .textures ? appearance.label("TEXTURAS") : appearance.label("ESTADÍSTICAS"))))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
