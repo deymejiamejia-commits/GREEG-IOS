@@ -363,6 +363,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .mia: return "sky_mia"
         case .scarface: return "sky_scarface"
         case .cartas: return "sky_nexus"
+        case .headAntenna: return "head_antena"
         case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
@@ -370,6 +371,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
     case head = "HEAD"
+    case headAntenna = "HEAD_ANTENA"
     case neck = "NECK"
     case chest = "CHEST"
     case magic = "MAGIC"
@@ -415,6 +417,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var assetName: String {
         if hasUpdatedPackage, let updatedAssetName { return updatedAssetName }
         switch self {
+        case .headAntenna: return "DRTAntennaHead"
         case .neckAntenna: return "DRTAntennaNeck"
         case .chestAntenna: return "DRTAntennaBody"
         case .dragAntenna: return "DRTAntennaDrag"
@@ -461,7 +464,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
 
     var group: DRTBundledPatchGroup {
         switch self {
-        case .head, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
+        case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado: return .hologram
         case .mia, .scarface, .cartas: return .sky
         }
@@ -801,7 +804,7 @@ enum DRTBundledPatchService {
         } else {
             let vault = try encryptedVaultData(for: slot)
             if slot == .greggPersonalizado || slot == .mencho || slot == .pablo || slot == .morado || slot == .celeste || slot.hasUpdatedPackage
-                || slot == .neckAntenna || slot == .chestAntenna
+                || slot == .headAntenna || slot == .neckAntenna || slot == .chestAntenna
                 || slot == .dragAntenna
                 || (slot.group == .sky && NSDataAsset(name: slot.assetName) == nil) {
                 // Ambos archivos .3105 originales se incluyen en NSDataAsset
@@ -1036,7 +1039,7 @@ struct DRTSavedPatchProfile: Codable {
         .greggPersonalizado, .cuadros, .neblusa, .tocino, .mencho, .pablo, .morado
     ]
     private static let validAims: Set<DRTBundledPatchSlot> = [
-        .head, .neck, .neckAntenna, .chest, .chestAntenna,
+        .head, .headAntenna, .neck, .neckAntenna, .chest, .chestAntenna,
         .drag, .dragAntenna, .magic
     ]
 
@@ -1460,6 +1463,7 @@ struct DRTSelectionWorkflow: View {
     private var antennaAllowed: Bool {
         guard let aim else { return false }
         switch aim {
+        case .head: return DRTPrivatePatchMetadata.isEnabled(.headAntenna)
         case .neck: return DRTPrivatePatchMetadata.isEnabled(.neckAntenna)
         case .chest: return DRTPrivatePatchMetadata.isEnabled(.chestAntenna)
         case .drag: return DRTPrivatePatchMetadata.isEnabled(.dragAntenna)
@@ -1473,6 +1477,8 @@ struct DRTSelectionWorkflow: View {
             return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
         }
         switch aim {
+        case .head:
+            return DRTPrivatePatchMetadata.isEnabled(.headAntenna) ? .headAntenna : nil
         case .neck:
             return DRTPrivatePatchMetadata.isEnabled(.neckAntenna) ? .neckAntenna : nil
         case .chest:
@@ -1603,6 +1609,8 @@ struct DRTSelectionWorkflow: View {
             else { return }
             hologram = h
             switch a {
+            case .headAntenna:
+                aim = .head; withAntenna = true
             case .neckAntenna:
                 aim = .neck; withAntenna = true
             case .chestAntenna:
