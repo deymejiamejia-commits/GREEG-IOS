@@ -1046,15 +1046,31 @@ enum DRTBundledPatchService {
         slot: DRTBundledPatchSlot
     ) throws -> DecodedPatchPackage {
         guard slot.isRemoteCatalogOption,
-              let targetPath = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath,
-              (try? PatchPathValidator.canonicalRelativePath(targetPath)) == targetPath,
-              !targetPath.contains(".."), !targetPath.contains("\\\\"),
-              !targetPath.hasPrefix("/"), package.project.rules.count == 1,
+              package.project.rules.count == 1,
               let originalRule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
         var rule = originalRule
-        rule.relativePath = targetPath
+        if let targetPath = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath {
+            guard (try? PatchPathValidator.canonicalRelativePath(targetPath)) == targetPath,
+                  !targetPath.contains(".."), !targetPath.contains("\\"),
+                  !targetPath.hasPrefix("/") else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            rule.relativePath = targetPath
+        } else {
+            // Los hologramas existentes no tienen target_path en catalog_assets.
+            // Se conserva la ruta del paquete original, validada por SHA-256/Package-ID;
+            // no se inventa ni se sustituye por una ruta genérica.
+            guard slot.group == .hologram,
+                  (try? PatchPathValidator.canonicalRelativePath(originalRule.relativePath)) == originalRule.relativePath,
+                  !originalRule.relativePath.contains(".."),
+                  !originalRule.relativePath.contains("\\"),
+                  !originalRule.relativePath.hasPrefix("/"),
+                  URL(fileURLWithPath: originalRule.relativePath).lastPathComponent.hasPrefix("shaders.") else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+        }
         var project = package.project
         project.rules = [rule]
         return DecodedPatchPackage(project: project, contentKey: package.contentKey)
