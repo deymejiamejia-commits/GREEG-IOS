@@ -3050,91 +3050,9 @@ private struct DRTExternalPanel: View {
                 } else if page == .textures {
                     textureRow("Goku", slot: .textureGoku, name: "GOKU")
                     textureRow("Gordo", slot: .textureGordo, name: "GORDO")
-                    textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")
-                    textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
                     textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
-                    ForEach(appearance.remoteOptions.filter {
-                        $0.category == "texture" &&
-                        !["texture_goku", "texture_gordo", "texture_javier_miller",
-                          "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-                          "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"].contains($0.id)
-                    }) { option in
-                        let selected = shortcutTextureSelection == .remoteTextureOption &&
-                            DRTRemoteOptionSelectionStore.selectedKey(for: .textures) == option.id
-                        Button {
-                            if let active = DRTBundledPatchService.activeSlot(in: .textures), active.isRemoteCatalogOption {
-                                patchDiagnostic = "Desactiva primero la opción remota activa desde Atajos antes de cambiarla."
-                                return
-                            }
-                            let next = selected ? nil : option.id
-                            DRTRemoteOptionSelectionStore.select(next, for: .textures)
-                            shortcutTextureSelection = next == nil ? nil : .remoteTextureOption
-                            UISelectionFeedbackGenerator().selectionChanged()
-                        } label: {
-                            HStack(spacing: 12) {
-                                if let url = appearance.artwork(option.id) {
-                                    AsyncImage(url: url) { phase in
-                                        if let image = phase.image {
-                                            image.resizable().scaledToFill()
-                                        } else {
-                                            Color.black.opacity(0.6)
-                                        }
-                                    }
-                                    .frame(width: 66, height: 66)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                }
-                                Text(option.title).font(.system(size: 13, weight: .black))
-                                Spacer()
-                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(selected ? Color.green : blue)
-                            }
-                            .padding(10)
-                            .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color.green : blue.opacity(0.55)))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    let remoteControlOptions = appearance.remoteOptions.filter { $0.category == "control" }
-                    if !remoteControlOptions.isEmpty {
-                        Text("CONTROLES REMOTOS")
-                            .font(.system(size: 11, weight: .black))
-                            .tracking(1.2)
-                            .foregroundStyle(blue)
-                        ForEach(remoteControlOptions) { option in
-                            let selected = shortcutAimSelection == .remoteControlOption &&
-                                DRTRemoteOptionSelectionStore.selectedKey(for: .avatar) == option.id
-                            Button {
-                                if let active = DRTBundledPatchService.activeSlot(in: .avatar), active.isRemoteCatalogOption {
-                                    patchDiagnostic = "Desactiva primero la opción remota activa desde Atajos antes de cambiarla."
-                                    return
-                                }
-                                let next = selected ? nil : option.id
-                                DRTRemoteOptionSelectionStore.select(next, for: .avatar)
-                                shortcutAimSelection = next == nil ? nil : .remoteControlOption
-                                UISelectionFeedbackGenerator().selectionChanged()
-                            } label: {
-                                HStack(spacing: 12) {
-                                    if let url = appearance.artwork(option.id) {
-                                        AsyncImage(url: url) { phase in
-                                            if let image = phase.image { image.resizable().scaledToFill() }
-                                            else { Color.black.opacity(0.6) }
-                                        }
-                                        .frame(width: 66, height: 66)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                                    }
-                                    Text(option.title).font(.system(size: 13, weight: .black))
-                                    Spacer()
-                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(selected ? Color.green : blue)
-                                }
-                                .padding(10)
-                                .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color.green : blue.opacity(0.55)))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
+                    textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")
+                    textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO")
                 }
 
                 interfaceTabs(selected: page == .holograms ? .holograms : nil)
@@ -4061,6 +3979,22 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
+    // Compatibilidad con perfiles Cielo MOD anteriores. La selección es reversible.
+    private func selectShortcutSky(_ slot: DRTBundledPatchSlot) {
+        switch slot {
+        case .skyMia:
+            shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia
+        case .skyScarface:
+            shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface
+        case .skyNexus:
+            shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus
+        default:
+            return
+        }
+        patchDiagnostic = nil
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
     private static func shortcutVisibleName(for slot: DRTBundledPatchSlot) -> String {
         if let catalogName = DRTPrivatePatchMetadata.displayName(for: slot),
            !catalogName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -4113,7 +4047,6 @@ private struct DRTExternalPanel: View {
             shortcutTextureSelection = nil
             if let aim = selection["a"], !aim.isEmpty { selectShortcutAim(aim) }
             if let hologram = selection["h"], !hologram.isEmpty { selectShortcutHologram(hologram) }
-            if let sky = selection["s"], !sky.isEmpty { remoteAction("sky", sky) }
             if let texture = selection["t"], !texture.isEmpty { remoteAction("texture", texture) }
         }
         guard !patchBusy else { return }
@@ -5323,7 +5256,7 @@ private struct NexusLocalInterface: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
+                  ["login", "section", "toggle", "hologram", "texture", "stats", "textures", "save"].contains(action),
                   name.count <= 512 else { return }
             onAction(action, name)
         }
