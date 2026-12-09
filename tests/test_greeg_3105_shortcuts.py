@@ -91,12 +91,9 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("intent: DRTDeactivateTextureIntent()", SOURCE)
         self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', SOURCE)
 
-    def test_shortcut_selection_groups_can_be_deselected(self):
+    def test_shortcut_selection_groups_can_be_deselected_without_sky_options(self):
         self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", UI)
         self.assertIn("shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus", UI)
 
     def test_antenna_choice_persists_across_native_page_reappearance(self):
         self.assertIn('nexus.3105.shortcut.aim.selection.v1', UI)
@@ -186,9 +183,10 @@ class ShortcutActionTests(unittest.TestCase):
     def test_deactivate_all_preserves_texture_and_excludes_legacy_sky(self):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
-        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")'):
             self.assertIn(group, service)
+        self.assertNotIn('(.sky, "Cielo MOD")', service)
+        self.assertNotIn('(.textures, "Texturas")', service)
 
     def test_sky_target_comes_from_signed_package_and_is_confined(self):
         resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
