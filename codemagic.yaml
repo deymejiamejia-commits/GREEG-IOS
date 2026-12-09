@@ -1,4 +1,4 @@
-# VM STORE - Compilar y empaquetar una IPA sin firmar.
+# NEXUS HACK 3105 - Seleccionar manualmente la rama remote/3105-nexus en Codemagic.
 workflows:
   drt-ios-unsigned:
     name: "X TERMINIO 3105 - IPA sin firmar"
