@@ -14,7 +14,7 @@ workflows:
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
-        IPA_NAME: "X TERMINIO V2"
+        IPA_NAME: "NEXUS HACK"
         GREEG_3105_PROTECTED_PATCHES: "1"
         GREEG_3105_PATCH_API_URL: "https://nexus-catalogo-privado.onrender.com"
     scripts:
