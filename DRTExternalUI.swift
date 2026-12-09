@@ -964,7 +964,7 @@ private struct DRTExternalPanel: View {
                         .padding(18)
                     }
                     .background(Neon.ink.ignoresSafeArea())
-                    .navigationTitle("ESTADO FREE FIRE")
+                    .navigationTitle("ESTADÍSTICAS FREE FIRE")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -976,7 +976,7 @@ private struct DRTExternalPanel: View {
                 .preferredColorScheme(.dark)
             }
         }
-        .alert("ESTADO FREE FIRE", isPresented: Binding(
+        .alert("ESTADÍSTICAS FREE FIRE", isPresented: Binding(
             get: { freeFireProfileError != nil },
             set: { if !$0 { freeFireProfileError = nil } }
         )) {
