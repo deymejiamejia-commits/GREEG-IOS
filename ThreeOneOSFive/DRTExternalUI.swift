@@ -75,7 +75,6 @@ private struct NexusChristmasLights<S: Shape>: View {
     let shape: S
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-
     private let colors: [Color] = [
         Color(red: 1.00, green: 0.16, blue: 0.25),
         Color(red: 1.00, green: 0.72, blue: 0.12),
@@ -83,7 +82,6 @@ private struct NexusChristmasLights<S: Shape>: View {
         Color(red: 0.18, green: 0.96, blue: 0.52),
         Color(red: 0.83, green: 0.32, blue: 1.00)
     ]
-
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
@@ -94,33 +92,25 @@ private struct NexusChristmasLights<S: Shape>: View {
                 let spacing: CGFloat = compact ? 13 : 17
                 let count = min(150, max(10, Int((bounds.width + bounds.height) * 2 / spacing)))
                 let points = (0..<count).compactMap { index -> CGPoint? in
-                    let progress = (CGFloat(index) + 0.5) / CGFloat(count)
-                    return wire.trimmedPath(from: 0, to: progress).currentPoint
+                    wire.trimmedPath(from: 0, to: (CGFloat(index) + 0.5) / CGFloat(count)).currentPoint
                 }
                 let paused = reduceMotion || scenePhase != .active
-
                 TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: paused)) { timeline in
                     let time = timeline.date.timeIntervalSinceReferenceDate
                     Canvas { context, _ in
-                        // Cable luminoso con una segunda línea tenue para dar profundidad.
                         context.stroke(wire, with: .color(Color(red: 0.34, green: 0.20, blue: 0.08).opacity(0.88)),
                                        style: StrokeStyle(lineWidth: compact ? 1.5 : 2.2, lineCap: .round))
                         context.stroke(wire, with: .color(.white.opacity(0.42)),
                                        style: StrokeStyle(lineWidth: 0.65, lineCap: .round))
-
-                        // Un destello recorre el cable como una secuencia de luces sincronizadas.
                         if !paused {
                             let chase = (time * 0.19).truncatingRemainder(dividingBy: 1)
-                            let start = chase > 0.22 ? chase - 0.22 : 0
-                            let end = min(1, chase)
-                            if end > start {
-                                context.stroke(wire.trimmedPath(from: start, to: end),
-                                               with: .color(Color.white.opacity(0.8)),
-                                               style: StrokeStyle(lineWidth: compact ? 2 : 3,
-                                                                  lineCap: .round))
+                            let start = max(0, chase - 0.22)
+                            if chase > start {
+                                context.stroke(wire.trimmedPath(from: start, to: chase),
+                                               with: .color(.white.opacity(0.8)),
+                                               style: StrokeStyle(lineWidth: compact ? 2 : 3, lineCap: .round))
                             }
                         }
-
                         for (index, point) in points.enumerated() {
                             let color = colors[index % colors.count]
                             let phase = time * (2.0 + Double(index % 4) * 0.18) + Double(index) * 1.71
@@ -129,34 +119,17 @@ private struct NexusChristmasLights<S: Shape>: View {
                             let bulb = CGRect(x: point.x - radius, y: point.y - radius,
                                               width: radius * 2, height: radius * 2)
                             let glow = bulb.insetBy(dx: compact ? -3.5 : -5.5, dy: compact ? -3.5 : -5.5)
-                            let socket = CGRect(x: point.x - radius * 0.72,
-                                                y: point.y - radius * 1.28,
+                            let socket = CGRect(x: point.x - radius * 0.72, y: point.y - radius * 1.28,
                                                 width: radius * 1.44, height: radius * 0.75)
-
                             context.fill(Path(ellipseIn: glow), with: .radialGradient(
                                 Gradient(colors: [color.opacity(0.68 * pulse), color.opacity(0.18 * pulse), .clear]),
-                                center: point, startRadius: 0, endRadius: glow.width * 0.5
-                            ))
+                                center: point, startRadius: 0, endRadius: glow.width * 0.5))
                             context.fill(Path(roundedRect: socket, cornerRadius: 1),
                                          with: .color(Color(red: 0.12, green: 0.10, blue: 0.09)))
                             context.fill(Path(ellipseIn: bulb), with: .color(color.opacity(pulse)))
-                            let shine = CGRect(x: point.x - radius * 0.48,
-                                               y: point.y - radius * 0.58,
+                            let shine = CGRect(x: point.x - radius * 0.48, y: point.y - radius * 0.58,
                                                width: radius * 0.68, height: radius * 0.48)
                             context.fill(Path(ellipseIn: shine), with: .color(.white.opacity(0.88 * pulse)))
-                        }
-
-                        // Pequeñas estrellas en esquinas visuales; decorativas y no interactivas.
-                        for (index, point) in [points.first, points.dropFirst(points.count / 2).first].compactMap({ $0 }).enumerated() {
-                            let pulse = paused ? 0.6 : 0.35 + 0.65 * (0.5 + 0.5 * sin(time * 2.1 + Double(index) * 2.4))
-                            let r: CGFloat = compact ? 2.2 : 3.2
-                            var star = Path()
-                            star.move(to: CGPoint(x: point.x - r, y: point.y))
-                            star.addLine(to: CGPoint(x: point.x + r, y: point.y))
-                            star.move(to: CGPoint(x: point.x, y: point.y - r))
-                            star.addLine(to: CGPoint(x: point.x, y: point.y + r))
-                            context.stroke(star, with: .color(.white.opacity(pulse)),
-                                           style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
                         }
                     }
                 }
@@ -170,15 +143,12 @@ private struct NexusChristmasLights<S: Shape>: View {
 private struct NexusChristmasOverlay3105: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 24.0,
                                 paused: reduceMotion || scenePhase != .active)) { timeline in
             Canvas { context, size in
                 let time = timeline.date.timeIntervalSinceReferenceDate
                 guard size.width > 0, size.height > 0 else { return }
-
-                // Nieve en varias profundidades: copos finos al fondo y cristales suaves al frente.
                 for index in 0..<76 {
                     let seed = Double(index)
                     let depth = CGFloat(index % 4)
@@ -190,8 +160,7 @@ private struct NexusChristmasOverlay3105: View {
                     let y = CGFloat(progress) * (size.height + 34) - 17
                     let radius = 0.8 + depth * 0.48
                     let opacity = 0.30 + Double(index % 5) * 0.12
-                    let flake = CGRect(x: x - radius, y: y - radius,
-                                       width: radius * 2, height: radius * 2)
+                    let flake = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
                     context.fill(Path(ellipseIn: flake), with: .color(.white.opacity(opacity)))
                     if index % 7 == 0 {
                         var crystal = Path()
@@ -199,20 +168,16 @@ private struct NexusChristmasOverlay3105: View {
                         crystal.addLine(to: CGPoint(x: x + radius * 2.2, y: y))
                         crystal.move(to: CGPoint(x: x, y: y - radius * 2.2))
                         crystal.addLine(to: CGPoint(x: x, y: y + radius * 2.2))
-                        context.stroke(crystal, with: .color(.white.opacity(opacity * 0.75)),
-                                       lineWidth: 0.7)
+                        context.stroke(crystal, with: .color(.white.opacity(opacity * 0.75)), lineWidth: 0.7)
                     }
                 }
-
-                // Brillos dorados y rojos flotando discretamente por el fondo.
                 for index in 0..<13 {
                     let seed = Double(index)
                     let x = CGFloat((index * 79 + 23) % 101) / 101 * size.width
                     let y = CGFloat((index * 43 + 19) % 97) / 97 * size.height
                     let pulse = 0.25 + 0.55 * (0.5 + 0.5 * sin(time * 1.35 + seed * 1.9))
                     let radius: CGFloat = index % 3 == 0 ? 2.0 : 1.15
-                    let dot = CGRect(x: x - radius, y: y - radius,
-                                     width: radius * 2, height: radius * 2)
+                    let dot = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
                     let tint: Color = index % 2 == 0
                         ? Color(red: 1, green: 0.76, blue: 0.30)
                         : Color(red: 1, green: 0.34, blue: 0.40)
@@ -225,7 +190,6 @@ private struct NexusChristmasOverlay3105: View {
         .accessibilityHidden(true)
     }
 }
-
 private struct VMFixedCharacterPanel: View {
     var body: some View {
         VStack(spacing: 8) {
