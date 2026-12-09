@@ -1312,7 +1312,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
            remote.scheme?.lowercased() == "https", remote.host != nil {
             return remote
         }
-        let filename = configured ?? "\\(id).jpg"
+        let filename = configured ?? "\(id).jpg"
         guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\\\.jpg$", options: .regularExpression) != nil
         else { return nil }
         guard let url = Self.baseURL?.appendingPathComponent(filename) else { return nil }
@@ -2593,9 +2593,9 @@ private struct DRTExternalPanel: View {
 
     private func freeFireCareerReport(_ profile: NexusFreeFireProfile, tint: Color) -> some View {
         let modes = ["SOLO", "DÚO", "ESCUADRA"]
-        let available = modes.filter { mode in profile.statistics.contains { $0.0.hasPrefix("BR · \\(mode) · ") } }
+        let available = modes.filter { mode in profile.statistics.contains { $0.0.hasPrefix("BR · \(mode) · ") } }
         let selected = available.contains(freeFireCareerMode) ? freeFireCareerMode : available.first ?? ""
-        let prefix = "BR · \\(selected) · "
+        let prefix = "BR · \(selected) · "
         let metrics = available.isEmpty ? profile.statistics : profile.statistics.compactMap { item -> (String, String)? in
             guard item.0.hasPrefix(prefix) else { return nil }
             return (String(item.0.dropFirst(prefix.count)), item.1)
@@ -2686,7 +2686,7 @@ private struct DRTExternalPanel: View {
                             Image(systemName: "square.grid.2x2.fill").foregroundStyle(tint)
                             Text("EXPLORAR TODAS LAS MÉTRICAS").font(.system(size: 9, weight: .black)).tracking(0.6)
                             Spacer()
-                            Text("\\(additional.count)").font(.system(size: 9, weight: .black, design: .monospaced)).foregroundStyle(tint)
+                            Text("\(additional.count)").font(.system(size: 9, weight: .black, design: .monospaced)).foregroundStyle(tint)
                         }.foregroundStyle(.white)
                     }
                     .tint(tint).padding(11)
