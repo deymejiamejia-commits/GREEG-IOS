@@ -1005,6 +1005,7 @@ enum DRTBundledPatchService {
     /// Las texturas se conservan y se restauran exclusivamente con DESACTIVAR TEXTURA.
     /// CIELO MOD ya no forma parte de la aplicación.
     static func deactivateAll() throws -> Int {
+        try recoverInterruptedTransactions(in: [.hologram, .avatar])
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
             (.avatar, "INICIO")
