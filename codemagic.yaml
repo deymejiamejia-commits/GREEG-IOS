@@ -268,6 +268,14 @@ workflows:
           test "$DISPLAY_NAME" = "NEXUS HACK" || { echo "Nombre visible incorrecto: $DISPLAY_NAME (se esperaba NEXUS HACK)"; exit 1; }
           test "$BUNDLE_NAME" = "3105" || { echo "Nombre interno incorrecto: $BUNDLE_NAME (se esperaba 3105)"; exit 1; }
 
+          BUNDLE_ID=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleIdentifier"])' "$APP_PATH/Info.plist")
+          test "$BUNDLE_ID" = "com.nexushack.external.3105" || { echo "ERROR: Bundle ID no válido para NEXUS HACK: $BUNDLE_ID"; exit 1; }
+          if [ "$BUNDLE_ID" = "com.apple.mobile.MobileHouseArrest" ]; then
+            echo "ERROR: se detectó el identificador reservado de Apple." >&2
+            exit 1
+          fi
+          echo "Bundle ID externo verificado: $BUNDLE_ID"
+
           echo "=== Datos reales de la aplicación compilada ==="
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist"
