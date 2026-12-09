@@ -2168,14 +2168,6 @@ private struct DRTExternalPanel: View {
                 }
             case "stats":
                 break
-            case "sky":
-                let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                switch normalized {
-                case "CIELO MOD MIA KHALIFA", "SKY_MIA": shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia
-                case "CIELO MOD SCARFACE", "SKY_SCARFACE": shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface
-                case "CIELO MOD CARTAS", "CIELO MOD CARTAS.3105", "CIELO NEXUS", "SKY_NEXUS": shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus
-                default: if name.isEmpty { shortcutSkySelection = nil } else { setRemoteBackdrop(name) }
-                }
             case "textures":
                 showingTextureOptions = true
             default:
@@ -3196,7 +3188,7 @@ private struct DRTExternalPanel: View {
             if let saved = DRTSavedPatchProfile.load() {
                 shortcutHologramSelection = saved.hologramSlot
                 shortcutAimSelection = saved.aimSlot
-                shortcutSkySelection = saved.skySlot
+                shortcutSkySelection = nil
                 shortcutTextureSelection = saved.textureSlot
             }
             // La selección de la pantalla INICIO es independiente del perfil
@@ -3930,7 +3922,6 @@ private struct DRTExternalPanel: View {
         let selections: [(label: String, slot: DRTBundledPatchSlot)] = [
             shortcutHologramSelection.map { ("Holograma", $0) },
             shortcutAimSelection.map { ("AIM", $0) },
-            shortcutSkySelection.map { ("Cielo", $0) },
             shortcutTextureSelection.map { ("Textura", $0) }
         ].compactMap { $0 }
         guard !selections.isEmpty else {
@@ -3939,7 +3930,7 @@ private struct DRTExternalPanel: View {
         }
         let selectedHologram = shortcutHologramSelection
         let selectedAim = shortcutAimSelection
-        let selectedSky = shortcutSkySelection
+        let selectedSky: DRTBundledPatchSlot? = nil
         let selectedTexture = shortcutTextureSelection
         patchBusy = true
         Task.detached(priority: .userInitiated) {
@@ -4929,7 +4920,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
+                  ["login", "section", "toggle", "hologram", "texture", "stats", "textures", "save"].contains(action),
                   name.count <= 512 else { return }
             onAction(action, name)
         }
@@ -4954,9 +4945,6 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                     "holo_personaje": "GreggWarriorHologram",
                     "pablo": "GreggWarriorHologram",
                     "mencho": "GreggWarriorHologram",
-                    "sky_nexus": "LucioSkyCartas",
-                    "sky_mia": "LucioSkyMia",
-                    "sky_scarface": "LucioSkyScarface"
                 ]
                 for (slot, assetName) in fallbackAssets where images[slot] == nil {
                     guard let image = UIImage(named: assetName),
