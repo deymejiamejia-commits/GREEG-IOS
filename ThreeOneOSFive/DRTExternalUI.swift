@@ -1885,7 +1885,6 @@ private struct NexusNativeHome: View {
             Spacer()
             Menu {
                 if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openPage(.status) } }
-                if appearance.pageEnabled("skies") { Button("CIELO MOD") { openPage(.skies) } }
                 if appearance.pageEnabled("textures") { Button("TEXTURAS") { openPage(.textures) } }
             } label: {
                 Image(systemName: "ellipsis")
@@ -2077,7 +2076,6 @@ private struct DRTExternalPanel: View {
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
     @State private var selectedHologramPreviewID: String?
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
-    @State private var shortcutSkySelection: DRTBundledPatchSlot?
     @State private var shortcutTextureSelection: DRTBundledPatchSlot?
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
@@ -2173,14 +2171,6 @@ private struct DRTExternalPanel: View {
                 }
             case "stats":
                 break
-            case "sky":
-                let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                switch normalized {
-                case "CIELO MOD MIA KHALIFA", "SKY_MIA": shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia
-                case "CIELO MOD SCARFACE", "SKY_SCARFACE": shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface
-                case "CIELO MOD CARTAS", "CIELO MOD CARTAS.3105", "CIELO NEXUS", "SKY_NEXUS": shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus
-                default: if name.isEmpty { shortcutSkySelection = nil } else { setRemoteBackdrop(name) }
-                }
             case "textures":
                 showingTextureOptions = true
             default:
@@ -2763,7 +2753,6 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openNativePage(.status) } }
-                        if appearance.pageEnabled("skies") { Button("CIELO MOD") { openNativePage(.skies) } }
                         if appearance.pageEnabled("textures") { Button("TEXTURAS") { openNativePage(.textures) } }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -3032,19 +3021,12 @@ private struct DRTExternalPanel: View {
     }
 
     private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
-                                    asset: String? = nil, imageAspect: CGFloat = 1,
-                                    isSky: Bool = false) -> some View {
-        let selected = (isSky ? shortcutSkySelection : shortcutHologramSelection) == slot
+                                    asset: String? = nil, imageAspect: CGFloat = 1) -> some View {
+        let selected = shortcutHologramSelection == slot
         let outline = selected ? Color.white : (asset == nil ? Color.red.opacity(0.55) : Color.red.opacity(0.88))
         let shape = RoundedRectangle(cornerRadius: 20)
         return Button {
-            if isSky {
-                shortcutSkySelection = shortcutSkySelection == slot ? nil : slot
-                patchDiagnostic = nil
-                UISelectionFeedbackGenerator().selectionChanged()
-            } else {
-                selectShortcutHologram(slot.rawValue)
-            }
+            selectShortcutHologram(slot.rawValue)
         } label: {
             Group {
                 if let asset {
@@ -3166,7 +3148,6 @@ private struct DRTExternalPanel: View {
             if let saved = DRTSavedPatchProfile.load() {
                 shortcutHologramSelection = saved.hologramSlot
                 shortcutAimSelection = saved.aimSlot
-                shortcutSkySelection = saved.skySlot
                 shortcutTextureSelection = saved.textureSlot
             }
             // La selección de la pantalla INICIO es independiente del perfil
@@ -3859,9 +3840,6 @@ private struct DRTExternalPanel: View {
         case .neck, .neckAntenna: return "NECK"
         case .chest, .chestAntenna: return "CHEST"
         case .drag, .dragAntenna: return "DRAG"
-        case .skyMia: return "CIELO MIA KHALIFA"
-        case .skyScarface: return "CIELO SCARFACE"
-        case .skyNexus: return "OPCIÓN ANTIGUA"
         case .textureGoku: return "GOKU"
         case .textureGordo: return "GORDO"
         case .textureZelikaGordo: return "ZELIKA GORDO"
@@ -3889,18 +3867,15 @@ private struct DRTExternalPanel: View {
            let selection = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] {
             shortcutAimSelection = nil
             shortcutHologramSelection = nil
-            shortcutSkySelection = nil
             shortcutTextureSelection = nil
             if let aim = selection["a"], !aim.isEmpty { selectShortcutAim(aim) }
             if let hologram = selection["h"], !hologram.isEmpty { selectShortcutHologram(hologram) }
-            if let sky = selection["s"], !sky.isEmpty { remoteAction("sky", sky) }
             if let texture = selection["t"], !texture.isEmpty { remoteAction("texture", texture) }
         }
         guard !patchBusy else { return }
         let selections: [(label: String, slot: DRTBundledPatchSlot)] = [
             shortcutHologramSelection.map { ("Holograma", $0) },
             shortcutAimSelection.map { ("AIM", $0) },
-            shortcutSkySelection.map { ("Cielo", $0) },
             shortcutTextureSelection.map { ("Textura", $0) }
         ].compactMap { $0 }
         guard !selections.isEmpty else {
@@ -3909,7 +3884,6 @@ private struct DRTExternalPanel: View {
         }
         let selectedHologram = shortcutHologramSelection
         let selectedAim = shortcutAimSelection
-        let selectedSky = shortcutSkySelection
         let selectedTexture = shortcutTextureSelection
         patchBusy = true
         Task.detached(priority: .userInitiated) {
@@ -3930,7 +3904,7 @@ private struct DRTExternalPanel: View {
                 guard DRTSavedPatchProfile.save(
                     hologram: selectedHologram,
                     aim: selectedAim,
-                    sky: selectedSky,
+                    sky: nil,
                     texture: selectedTexture
                 ) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
@@ -4770,7 +4744,6 @@ private struct DRTOfflineWorkshopView: View {
         switch selectedSlot.group {
         case .avatar: return "assetindexer.*"
         case .hologram: return "shaders.*"
-        case .sky: return "optionalmap_pony.*"
         case .textures: return "archivo de textura .3105"
         }
     }
@@ -4924,9 +4897,6 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                     "holo_personaje": "GreggWarriorHologram",
                     "pablo": "GreggWarriorHologram",
                     "mencho": "GreggWarriorHologram",
-                    "sky_nexus": "LucioSkyCartas",
-                    "sky_mia": "LucioSkyMia",
-                    "sky_scarface": "LucioSkyScarface"
                 ]
                 for (slot, assetName) in fallbackAssets where images[slot] == nil {
                     guard let image = UIImage(named: assetName),
