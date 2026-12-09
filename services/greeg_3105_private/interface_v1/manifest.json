@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "20261208-2",
+  "revision": "20261208-3",
   "labels": {
     "INICIO": "INICIO",
     "HOLOGRAMAS": "HOLOGRAMAS",
@@ -47,8 +47,7 @@
   },
   "tabs": [
     "home",
-    "holograms",
-    "stats"
+    "holograms"
   ],
   "previewHolograms": [
     {
