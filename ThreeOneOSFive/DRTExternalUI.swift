@@ -1329,7 +1329,7 @@ private struct DRTExternalLogin: View {
                         .position(x: width * 0.495, y: height * 0.67)
                         .accessibilityHidden(true)
 
-                    TextField(hasArtwork ? "" : "Ingresa tu KEY", text: $key)
+                    TextField(hasArtwork ? "" : "TU KEY AQUÍ", text: $key)
                         .textFieldStyle(.plain)
                         .font(.system(size: max(14, width * 0.035), weight: .semibold))
                         .foregroundStyle(.white)
@@ -1343,7 +1343,7 @@ private struct DRTExternalLogin: View {
                         .frame(width: width * 0.51, height: height * 0.054, alignment: .leading)
                         .background((keyboardFocused || !key.isEmpty) || !hasArtwork ? Color.black : Color.clear)
                         .position(x: width * 0.542, y: height * 0.67)
-                        .accessibilityLabel("Ingresa tu KEY")
+                        .accessibilityLabel("TU KEY AQUÍ")
 
                     Button {
                         Task { await checkKey() }
