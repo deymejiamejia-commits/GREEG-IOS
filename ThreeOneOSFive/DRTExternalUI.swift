@@ -1879,7 +1879,7 @@ private struct NexusNativeHome: View {
 
     private var header: some View {
         HStack {
-            Text(appearance.label("NEXUS HACK")).foregroundColor(.white)
+            Text("NEXUS HACK").foregroundColor(.white)
                 .font(.system(size: 21, weight: .black))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -2040,7 +2040,7 @@ private struct NexusNativeHome: View {
     private func navigationLabel(_ title: String, icon: String, active: Bool) -> some View {
         VStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 18))
-            Text(appearance.label(title)).font(.system(size: 12, weight: .semibold))
+            Text(title).font(.system(size: 12, weight: .semibold))
         }
         .foregroundStyle(active ? blue : .white.opacity(0.66))
         .frame(maxWidth: .infinity, minHeight: 60)
@@ -3019,7 +3019,7 @@ private struct DRTExternalPanel: View {
                     }
                 }
                 .accessibilityHidden(true)
-            Text(appearance.label(title))
+            Text(title)
                 .font(.system(size: 11, weight: .black))
                 .tracking(0.6)
                 .foregroundStyle(.white)
