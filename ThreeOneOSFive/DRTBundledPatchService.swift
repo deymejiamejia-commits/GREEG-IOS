@@ -154,8 +154,6 @@ enum DRTPrivatePatchMetadata {
                 // HOLOGRAMAS: claves públicas de slot del gateway privado (no asset_key de Storage).
                 "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
                 "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
-                // CIELO MOD: claves canónicas del catálogo privado.
-                "sky_mia", "sky_scarface", "sky_nexus",
                 // TEXTURAS: claves de slot del gateway privado.
                 "texture_goku", "texture_gordo", "texture_javier_miller",
                 "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
@@ -1304,7 +1302,8 @@ struct DRTSavedPatchProfile: Codable {
 
     var hologramSlot: DRTBundledPatchSlot? { hologramID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
     var aimSlot: DRTBundledPatchSlot? { aimID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
-    var skySlot: DRTBundledPatchSlot? { skyID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
+    // Campo retenido solo para decodificar perfiles antiguos; CIELO MOD ya no se ofrece ni activa.
+    var skySlot: DRTBundledPatchSlot? { nil }
     var textureSlot: DRTBundledPatchSlot? { textureID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [
@@ -1312,14 +1311,13 @@ struct DRTSavedPatchProfile: Codable {
         .holoGreggLogo, .holoMorty, .holoBichoRaro, .mencho
     ]
     private static let validAims: Set<DRTBundledPatchSlot> = [.head, .headAntenna, .neck, .neckAntenna, .chest, .chestAntenna, .drag, .dragAntenna]
-    private static let validSkies: Set<DRTBundledPatchSlot> = [.skyMia, .skyScarface, .skyNexus]
     private static let validTextures: Set<DRTBundledPatchSlot> = [
         .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
         .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
     ]
 
     private var valid: Bool {
-        let selected = [hologramSlot, aimSlot, skySlot, textureSlot].compactMap { $0 }
+        let selected = [hologramSlot, aimSlot, textureSlot].compactMap { $0 }
         guard Set(selected.map { String(describing: $0.group) }).count == selected.count else { return false }
         if let h = hologramSlot {
             guard h.group == .hologram,
@@ -1328,10 +1326,6 @@ struct DRTSavedPatchProfile: Codable {
         if let a = aimSlot {
             guard a.group == .avatar,
                   aimGeneration == DRTPrivatePatchMetadata.entry(for: a.privateCatalogKey)?.generation else { return false }
-        }
-        if let sky = skySlot {
-            guard sky.group == .sky,
-                  skyGeneration == DRTPrivatePatchMetadata.entry(for: sky.privateCatalogKey)?.generation else { return false }
         }
         if let texture = textureSlot {
             guard texture.group == .textures,
@@ -1654,7 +1648,7 @@ private enum DRTShortcutLicenseGuard {
     }
 }
 
-// MARK: - Selección guiada (Visor 3D → Hologramas → AIM → Cielos Mod)
+// MARK: - Selección guiada (Visor 3D → Hologramas → AIM → Texturas)
 // Las tarjetas cambian una selección pendiente; ningún parche se aplica
 // hasta pulsar GUARDAR. La activación se hace desde Atajos. Cada grupo tiene un destino independiente.
 private enum DRTPatchUX {
@@ -1847,9 +1841,6 @@ struct DRTSelectionWorkflow: View {
     private var aims: [DRTBundledPatchSlot] {
         [.head, .neck, .chest, .drag]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
-    }
-    private var skies: [DRTBundledPatchSlot] {
-        [.skyMia, .skyScarface, .skyNexus].filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var textures: [DRTBundledPatchSlot] {
         [.textureGoku, .textureGordo, .textureZelikaGordo, .textureZelikaNormal,
