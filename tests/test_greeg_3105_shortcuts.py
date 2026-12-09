@@ -62,6 +62,18 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("case .sky: return false", coordinator)
         self.assertIn("let targetPath = entry.targetPath, !targetPath.isEmpty", coordinator)
 
+    def test_texture_catalog_shows_only_the_five_requested_options(self):
+        for row in (
+            'textureRow("Goku", slot: .textureGoku, name: "GOKU")',
+            'textureRow("Gordo", slot: .textureGordo, name: "GORDO")',
+            'textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")',
+            'textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")',
+            'textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO")',
+        ):
+            self.assertIn(row, UI)
+        for hidden in ("Maduro Nike", "Maduro Normal", "Presidente del Salvador", "Zelika Normal"):
+            self.assertNotIn(f'textureRow("{hidden}"', UI)
+
     def test_probe_remains_available_and_non_mutating(self):
         self.assertIn('static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"', SOURCE)
         self.assertIn("Prueba completada. No se modificó ningún archivo.", SOURCE)
