@@ -95,7 +95,7 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", UI)
         self.assertIn("shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot", UI)
 
-    def test_cielo_mod_is_absent_from_native_ui_and_deactivation_preserves_textures(self):
+    def test_cielo_mod_is_absent_and_deactivation_restores_textures(self):
         self.assertNotIn("CIELO MOD", UI)
         self.assertNotIn("CIELO MIA", UI)
         self.assertNotIn("shortcutSkySelection", UI)
@@ -103,7 +103,7 @@ class ShortcutActionTests(unittest.TestCase):
         deactivate = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
         self.assertNotIn("(.sky,", deactivate)
-        self.assertNotIn("(.textures,", deactivate)
+        self.assertIn('(.textures, "Texturas")', deactivate)
         self.assertIn("func deactivateTexture() throws -> Bool", SOURCE)
 
     def test_antenna_choice_persists_across_native_page_reappearance(self):
@@ -142,16 +142,14 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("static func recoverInterruptedTransactions", service)
         self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
 
-    def test_shortcut_apagar_restores_hologram_and_home_but_preserves_texture(self):
+    def test_shortcut_apagar_restores_every_active_group(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
-        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")'):
+        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")', '(.textures, "Texturas")'):
             self.assertIn(group, service)
         self.assertNotIn('(.sky, "Cielo MOD")', service)
-        self.assertNotIn('(.textures, "Texturas")', service)
-        self.assertIn("filter { $0.group == .textures }", coordinator)
-        self.assertIn("UserDefaults.standard.set(retainedTextureIDs.map(\\.rawValue)", coordinator)
+        self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", coordinator)
         activate = coordinator.split("func activate()", 1)[1].split("func deactivate()", 1)[0]
         self.assertIn("DRTSavedPatchProfile.load()", activate)
         deactivate = coordinator.split("func deactivate()", 1)[1].split("func deactivateTexture()", 1)[0]
@@ -192,13 +190,12 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("inspectRestore(receipt: receipt)", service)
         self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
 
-    def test_deactivate_all_preserves_texture_and_excludes_legacy_sky(self):
+    def test_deactivate_all_restores_textures_and_excludes_legacy_sky(self):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
-        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")'):
+        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")', '(.textures, "Texturas")'):
             self.assertIn(group, service)
         self.assertNotIn('(.sky, "Cielo MOD")', service)
-        self.assertNotIn('(.textures, "Texturas")', service)
 
     def test_sky_target_comes_from_signed_package_and_is_confined(self):
         resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
