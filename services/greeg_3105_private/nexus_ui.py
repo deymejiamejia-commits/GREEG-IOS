@@ -8,44 +8,44 @@ def render_nexus_ui(app_id: str) -> HTMLResponse:
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050a13"><title>VM STORE</title>
+<meta name="theme-color" content="#050a13"><title>NEXUS HACK</title>
 <style>
-:root{color-scheme:dark;--blue:#168cff;--cyan:#48c9ff;--panel:#081321;--line:#174b79;--green:#00f58a}
+:root{color-scheme:dark;--blue:#347dff;--cyan:#70e5ff;--panel:#081321;--line:#285f94;--green:#00f5a0;--violet:#9165ff;--gold:#e9c779}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#030811;color:#f4f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-body{overflow:hidden;background:radial-gradient(ellipse at 50% 12%,#102d4e 0,#071323 38%,#02060d 78%)}
+body{overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#173c68 0,#0a1729 38%,#030711 78%);background-attachment:fixed}
 #app{height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 header{height:42px;display:flex;align-items:center;justify-content:space-between;flex:none}
 .brand{font-weight:1000;letter-spacing:.7px;font-size:17px}.brand span{color:#2b9dff;text-shadow:0 0 12px #148dff}
 .dots{width:38px;height:38px;border:1px solid #1c5685;border-radius:12px;background:#07111f;color:white;font-size:23px;line-height:1}
 main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px}main::-webkit-scrollbar{display:none}
 .page{display:none;min-height:100%;animation:fade .18s ease}.page.active{display:block}#home,#holograms{padding-top:12px}@keyframes fade{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
-.hero{position:relative;min-height:min(66vh,640px);height:100%;max-height:720px;border:1px solid #1d6db0;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#184d7d 0,#09213d 35%,#030b17 76%);box-shadow:0 0 18px #0879d855,inset 0 0 30px #0a67aa33}
+.hero{position:relative;min-height:min(66vh,640px);height:100%;max-height:720px;border:1px solid #347dff88;border-radius:24px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#184d7d 0,#09213d 35%,#030b17 76%);box-shadow:0 18px 48px #0009,0 0 28px #0879d855,inset 0 0 42px #0a67aa44}
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 18% 18%,#168dff55,transparent 35%),radial-gradient(ellipse at 85% 80%,#0c5dbb66,transparent 40%),repeating-linear-gradient(135deg,transparent 0 23px,#2e9cff0c 24px 26px)}
 .hero-art{position:absolute;inset:4% 2% 3%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#2469a644,transparent 65%)}.hero-art:before{content:"VM STORE";position:absolute;top:4%;left:0;right:0;text-align:center;font-size:clamp(24px,8vw,42px);font-weight:1000;letter-spacing:5px;color:#d7eaff;text-shadow:0 0 8px #168cff,0 0 24px #8b35ff;opacity:.82;pointer-events:none}
 .hero-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 15px #138bff99)}
 .hero-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:#a9d9ff;font-weight:900;letter-spacing:3px;text-shadow:0 0 16px #168cff}
-.target{position:absolute;min-width:86px;padding:8px 10px;border-radius:22px;background:#06101def;border:1.5px solid #51c9ff;box-shadow:0 0 10px #138dff88;color:#fff;font-size:10px;font-weight:900;letter-spacing:.8px}
+.target{position:absolute;min-width:92px;padding:10px 13px;border-radius:22px;background:linear-gradient(145deg,#10243bfa,#040a14f5);border:1px solid #8adfffaa;box-shadow:0 5px 16px #0009,0 0 15px #138dff77,inset 0 1px #ffffff26;color:#fff;font-size:10px;font-weight:950;letter-spacing:1px;backdrop-filter:blur(12px);transition:transform .18s,border-color .18s,box-shadow .18s}
 .target.on,.item.selected,.holo.selected{border-color:var(--green);box-shadow:0 0 15px #00f58a99;color:#b9ffdf;background:#05251b}
 #head{left:4%;top:16%}#drag{right:4%;top:12%}#chest{left:4%;bottom:19%}#neck{right:4%;bottom:42%}
 .holo-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 2px 12px}.holo-heading .section-title{margin:0}#saveConfig{flex:none;padding:12px 15px;border:1px solid #168cff;border-radius:12px;background:#071321;color:#fff;font-size:11px;font-weight:1000;letter-spacing:.8px}#saveConfig:active{border-color:var(--green);color:#b9ffdf}.section-title{font-size:16px;font-weight:1000;letter-spacing:1.2px;margin:4px 2px 12px;text-shadow:0 0 10px #168cff77}
-.card{display:flex;align-items:center;gap:12px;min-height:112px;padding:10px;margin:0 0 10px;border-radius:13px;border:1px solid #1c5e94;background:linear-gradient(110deg,#071321,#111d2b 70%,#07101b);box-shadow:0 0 10px #0879ff22}
+.card{display:flex;align-items:center;gap:12px;min-height:112px;padding:12px;margin:0 0 12px;border-radius:18px;border:1px solid #347dff66;background:linear-gradient(125deg,#0a1c30ee,#101a2bed 70%,#07101bf2);box-shadow:0 12px 28px #0007,0 0 18px #0879ff24,inset 0 1px #ffffff13;backdrop-filter:blur(14px)}
 .card-art{width:42%;height:90px;flex:none;border-radius:8px;overflow:hidden;background:radial-gradient(circle,#1b6bb5,#061426 70%);display:grid;place-items:center;color:#c5e8ff;font-size:11px;font-weight:900;text-align:center}
 .card-art img{width:100%;height:100%;object-fit:cover}.card-label{font-size:11px;font-weight:1000;letter-spacing:.45px;line-height:1.45;text-transform:uppercase}
 .texture-list{display:flex;flex-direction:column;gap:8px}.item{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 12px;border:1px solid #164d7d;border-radius:12px;background:#050a11d9;font-size:12px;font-weight:850}
 .thumb{width:38px;height:38px;border-radius:7px;flex:none;background:linear-gradient(135deg,#234e79,#080d17);display:grid;place-items:center;overflow:hidden}.thumb img{width:100%;height:100%;object-fit:cover}
-.holo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.holo{border:1px solid #1a5a91;border-radius:13px;padding:8px 4px;background:linear-gradient(160deg,#0b1b2d,#030912);text-align:center;min-height:145px;color:#fff;font-size:10px;font-weight:900}
+.holo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.holo{border:1px solid #347dff88;border-radius:17px;padding:9px 6px;background:linear-gradient(155deg,#102844,#07111f 58%,#030811);text-align:center;min-height:152px;color:#fff;font-size:10px;font-weight:950;box-shadow:0 9px 22px #0008,0 0 14px #168cff20,inset 0 1px #ffffff16;transition:transform .18s,border-color .18s,box-shadow .18s}
 .holo-art{height:78px;border-radius:8px;background:radial-gradient(circle,#1c6ab0,#081323 70%);display:grid;place-items:center;color:#c9eaff;font-size:10px;margin-bottom:8px}
-nav{display:flex;gap:7px;flex:none;height:54px}
-nav button{flex:1;border:1px solid #233c53;border-radius:12px;background:#0a111b;color:#9fb0c2;font-size:11px;font-weight:850}
-nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(120deg,#10263b,#07111e);box-shadow:0 0 12px #158cff44}
-#menu{position:fixed;z-index:5;right:14px;top:calc(env(safe-area-inset-top) + 55px);width:168px;padding:6px;border:1px solid #1d5d91;border-radius:12px;background:#07111ff5;box-shadow:0 12px 30px #000b;display:none}
+nav{display:flex;gap:9px;flex:none;height:58px}
+nav button{flex:1;border:1px solid #315174;border-radius:15px;background:linear-gradient(145deg,#0c1a2b,#050b14);color:#a9bed4;font-size:11px;font-weight:950;letter-spacing:.7px;box-shadow:0 5px 16px #0007,inset 0 1px #ffffff12}
+nav button.active{border-color:#70e5ff;color:#e4fbff;background:linear-gradient(120deg,#173d61,#0a1b2d);box-shadow:0 0 18px #158cff66,0 6px 18px #0008,inset 0 1px #ffffff30}
+#menu{position:fixed;z-index:5;right:14px;top:calc(env(safe-area-inset-top) + 55px);width:180px;padding:7px;border:1px solid #5ca9df88;border-radius:16px;background:#07111ff5;box-shadow:0 16px 36px #000d,0 0 18px #168cff33;backdrop-filter:blur(18px);display:none}
 #menu.open{display:block}#menu button{display:block;width:100%;padding:12px 10px;text-align:left;background:transparent;border:0;color:white;font-size:12px;font-weight:850}
-#stats .card{display:flex;flex-direction:column;gap:10px;padding:16px}
+#stats .card{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:18px;border-color:#e9c77988;background:linear-gradient(145deg,#182b43f2,#080f1bf7);box-shadow:0 14px 36px #0009,0 0 22px #e9c7791b,inset 0 1px #ffffff20}
 #stats label{font-size:10px;font-weight:900;letter-spacing:1px;color:#78caff}
 #stats input,#stats select{width:100%;height:48px;padding:0 13px;border:1px solid #27618e;border-radius:11px;background:#030912;color:white;font-size:15px;font-weight:800;outline:none}
-#stats #ffLoad{height:48px;border:1px solid #e8bb58;border-radius:12px;background:linear-gradient(110deg,#6d3d09,#d9a33d);color:#080a10;font-size:11px;font-weight:950;letter-spacing:.5px}
-#stats .hint{margin:0;color:#a9bdd0;font-size:10px;line-height:1.5}
-@media(min-width:700px){#app{max-width:480px;margin:auto}.hero{min-height:640px}.card-art{width:38%}}
+#stats #ffLoad{height:52px;border:1px solid #ffe4a0;border-radius:13px;background:linear-gradient(115deg,#87602a,#f0d18a 48%,#b47a2c);color:#11151c;font-size:11px;font-weight:1000;letter-spacing:.9px;box-shadow:0 8px 20px #c18b3933,inset 0 1px #fff9}
+#stats .hint{margin:0;color:#b7c8da;font-size:10px;line-height:1.6}
+button,.item{ -webkit-tap-highlight-color:transparent } button:active,.holo:active,.item:active{transform:scale(.985)} @media(min-width:700px){#app{max-width:480px;margin:auto}.hero{min-height:640px}.card-art{width:38%}}
 </style></head>
 <body><div id="app">
 <header><div class="brand">NEXUS <span>HACK</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
