@@ -1878,7 +1878,6 @@ private struct NexusNativeHome: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
-                Button("ID", action: editProfileID)
                 if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openPage(.status) } }
                 if appearance.pageEnabled("skies") { Button("CIELO MOD") { openPage(.skies) } }
                 if appearance.pageEnabled("textures") { Button("TEXTURAS") { openPage(.textures) } }
@@ -2757,7 +2756,6 @@ private struct DRTExternalPanel: View {
                         .tracking(0.8)
                     Spacer()
                     Menu {
-                        Button("ID") { editFreeFireID() }
                         if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openNativePage(.status) } }
                         if appearance.pageEnabled("skies") { Button("CIELO MOD") { openNativePage(.skies) } }
                         if appearance.pageEnabled("textures") { Button("TEXTURAS") { openNativePage(.textures) } }
