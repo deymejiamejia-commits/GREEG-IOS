@@ -1046,7 +1046,8 @@ private struct DRTExternalPanel: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white.opacity(0.55))
             } else {
-                Chart(metrics) { metric in
+                if !chartMetrics.isEmpty {
+                    Chart(chartMetrics) { metric in
                     BarMark(
                         x: .value("Métrica", metric.name),
                         y: .value("Total", metric.value)
@@ -1056,7 +1057,8 @@ private struct DRTExternalPanel: View {
                     .cornerRadius(5)
                 }
                 .chartLegend(.hidden)
-                .frame(height: 155)
+                    .frame(height: 155)
+                }
                 VStack(spacing: 6) {
                     ForEach(metrics) { metric in
                         HStack {
@@ -1160,9 +1162,7 @@ private struct DRTExternalPanel: View {
             let rawCareerStats = root["stats"] as? [String: [String: Any]] ?? [:]
             func careerMetrics(_ mode: String) -> [DRTFreeFireCareerMetric] {
                 let source = rawCareerStats[mode] ?? [:]
-                let chartNames: Set<String> = ["Partidas", "Victorias", "Eliminaciones", "Muertes", "Eliminaciones de cabeza"]
                 return source.compactMap { name, raw -> DRTFreeFireCareerMetric? in
-                    guard chartNames.contains(name) else { return nil }
                     let value: Double?
                     if let number = raw as? NSNumber { value = number.doubleValue }
                     else if let string = raw as? String { value = Double(string.replacingOccurrences(of: "%", with: "")) }
