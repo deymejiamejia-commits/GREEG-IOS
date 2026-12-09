@@ -96,12 +96,15 @@ enum DRTPrivatePatchMetadata {
             // Debe coincidir con CATALOG_REQUIRED_SLOTS y
             // CATALOG_OPTIONAL_SLOTS del servicio privado 3105.
             // El catálogo canónico incluye los alias de Storage y fps144.
+            // Debe coincidir exactamente con CATALOG_REQUIRED_SLOTS de
+            // services/greeg_3105_private/main.py y el catálogo privado vigente.
+            // Incluye controles normales, variantes de antena, hologramas y texturas.
+            // No exige entradas históricas ni CIELO MOD que ya no existen.
             let requiredSlots: Set<String> = [
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
-                "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
-                "holo_morty", "holo_bicho_verde", "holo_gregg",
-                "sky_mia", "sky_scarface", "sky_nexus",
+                "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
+                "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
                 "texture_goku", "texture_gordo", "texture_javier_miller",
                 "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
                 "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
