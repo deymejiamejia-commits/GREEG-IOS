@@ -1777,7 +1777,7 @@ private struct NexusNativeHome: View {
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
     let openPage: (NexusHomePage) -> Void
-    let activateTarget: (String) -> Void
+    let selectTarget: (String) -> Void
     let activeSlot: DRTBundledPatchSlot?
     let saveSelection: () -> Void
     let isSaving: Bool
@@ -1969,7 +1969,7 @@ private struct NexusNativeHome: View {
                     let color = selected || antennaSelected ? Color.green : blue
                     Button {
                         expandedMarker = expanded ? nil : marker.title
-                        activateTarget(marker.title)
+                        selectTarget(marker.title)
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
@@ -1997,7 +1997,7 @@ private struct NexusNativeHome: View {
 
                     if expanded {
                         Button {
-                            activateTarget("\(marker.title)_ANTENA")
+                            selectTarget("\(marker.title)_ANTENA")
                         } label: {
                             Label("\(marker.label) ANTENA", systemImage: antennaSelected ? "checkmark" : "antenna.radiowaves.left.and.right")
                                 .font(.system(size: 10, weight: .heavy))
@@ -3141,7 +3141,7 @@ private struct DRTExternalPanel: View {
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
-                                openPage: openNativePage, activateTarget: activateHomeTarget,
+                                openPage: openNativePage, selectTarget: selectHomeTarget,
                                 activeSlot: activeAvatarSlot,
                                 saveSelection: saveShortcutSelection, isSaving: patchBusy,
                                 editProfileID: editFreeFireID)
@@ -3801,7 +3801,7 @@ private struct DRTExternalPanel: View {
 
     // INICIO solo modifica la selección que se guardará para Atajos.
     // La aplicación real del paquete ocurre exclusivamente desde ACTIVAR.
-    private func activateHomeTarget(_ name: String) {
+    private func selectHomeTarget(_ name: String) {
         guard !patchBusy else { return }
         selectShortcutAim(name)
     }
