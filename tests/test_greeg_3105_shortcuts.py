@@ -138,9 +138,10 @@ class ShortcutActionTests(unittest.TestCase):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
-        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")'):
             self.assertIn(group, service)
+        self.assertNotIn('(.sky, "Cielo MOD")', service)
+        self.assertNotIn('(.textures, "Texturas")', service)
         self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", coordinator)
         activate = coordinator.split("func activate()", 1)[1].split("func deactivate()", 1)[0]
         self.assertIn("DRTSavedPatchProfile.load()", activate)
@@ -156,7 +157,6 @@ class ShortcutActionTests(unittest.TestCase):
             "neck_antena", "drag_antena",
             "bubbles", "nexus_logo", "holo_personaje", "pablo",
             "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
-            "sky_mia", "sky_scarface", "sky_nexus",
             "texture_goku", "texture_gordo", "texture_javier_miller",
             "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
             "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
@@ -166,7 +166,6 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('case .pablo: return "pablo"', SOURCE)
         self.assertIn('case .holoPersonaje: return "holo_personaje"', SOURCE)
         self.assertIn('case .holoBichoRaro: return "holo_bicho_verde"', SOURCE)
-        self.assertIn('case .skyNexus, .cartas: return "sky_nexus"', SOURCE)
         self.assertIn('case .textureMaduroPreso2: return "texture_maduro_preso_2"', SOURCE)
         self.assertIn('case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"', SOURCE)
 
