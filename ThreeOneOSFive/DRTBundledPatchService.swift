@@ -1005,10 +1005,11 @@ enum DRTBundledPatchService {
     /// Las texturas se conservan y se restauran exclusivamente con DESACTIVAR TEXTURA.
     /// CIELO MOD ya no forma parte de la aplicación.
     static func deactivateAll() throws -> Int {
-        try recoverInterruptedTransactions(in: [.hologram, .avatar])
+        try recoverInterruptedTransactions(in: [.hologram, .avatar, .textures])
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
-            (.avatar, "INICIO")
+            (.avatar, "INICIO"),
+            (.textures, "Texturas")
         ]
         var restored = 0
         var failures: [String] = []
@@ -1581,12 +1582,10 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        // APAGAR restaura hologramas y opciones INICIO; conserva las texturas.
+        // APAGAR restaura todos los recibos activos, sin depender de la selección guardada.
+        // La clave se elimina solo cuando todas las restauraciones terminaron correctamente.
         let restored = try DRTBundledPatchService.deactivateAll()
-        let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
-        let retainedTextureIDs = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
-            .filter { $0.group == .textures }
-        UserDefaults.standard.set(retainedTextureIDs.map(\.rawValue), forKey: Self.activatedGroupsKey)
+        UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
     }
     func deactivateTexture() throws -> Bool {
