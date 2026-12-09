@@ -1463,7 +1463,7 @@ private struct DRTExternalLogin: View {
                             .accessibilityHidden(true)
                             .allowsHitTesting(false)
                     } else if appearance.loginVideoURL == nil {
-                        Text(appearance.label("X TERMINIO V2"))
+                        Text(appearance.label("NEXUS HACK"))
                             .font(.largeTitle.weight(.black))
                             .foregroundStyle(.white)
                             .position(x: width * 0.5, y: height * 0.35)
@@ -2976,12 +2976,11 @@ private struct DRTExternalPanel: View {
                     Image(systemName: "chart.bar.xaxis").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
                 }.frame(width: 43, height: 43)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("ESTADO").font(.system(size: 18, weight: .black)).tracking(1)
+                    Text("ESTADÍSTICAS").font(.system(size: 18, weight: .black)).tracking(1)
                     Text("PANEL DE ESTADÍSTICAS").font(.system(size: 8, weight: .heavy)).tracking(1.1).foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer()
                 Menu {
-                    Button("Editar UID") { editFreeFireID() }
                     Button("Actualizar datos") { Task { await loadFreeFireProfile() } }
                         .disabled(freeFireBusy || freeFireUID.isEmpty)
                     Button("Guardar para Atajos", action: saveShortcutSelection).disabled(patchBusy)
