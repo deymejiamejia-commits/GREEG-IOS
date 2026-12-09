@@ -2117,9 +2117,9 @@ struct DRTSelectionWorkflow: View {
         case .cuadros: return "HOLOGRAMA CUADROS"
         case .neblusa: return "HOLOGRAMA NEBLUSA"
         case .pablo: return "HOLOGRAMA NARCOS P"
-        case .head: return "HEAD"
-        case .neck: return "NECK"
-        case .chest: return "BODY"
+        case .head: return "CABEZA"
+        case .neck: return "CUELLO"
+        case .chest: return "PECHO"
         case .drag: return "DRAG"
       default: return slot.rawValue
         }
