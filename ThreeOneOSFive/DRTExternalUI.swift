@@ -1246,7 +1246,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
 
     var previewHolograms: [NexusPreviewHologram] {
         guard let cards = manifest?.previewHolograms, cards.count <= 24,
-              Set(cards.map(\\.id)).count == cards.count else { return [] }
+              Set(cards.map(\.id)).count == cards.count else { return [] }
         return cards.filter {
             $0.id.hasPrefix("holo_") && !$0.title.isEmpty && $0.title.count <= 80 &&
                 manifest?.artwork[$0.id] != nil && artwork($0.id) != nil
