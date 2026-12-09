@@ -154,7 +154,8 @@ enum DRTPrivatePatchMetadata {
                 // HOLOGRAMAS: claves públicas de slot del gateway privado (no asset_key de Storage).
                 "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
                 "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
-                // CIELO MOD: claves de slot del gateway privado.
+                // CIELO MOD: claves canónicas del catálogo privado.
+                "sky_mia", "sky_scarface", "sky_nexus",
                 // TEXTURAS: claves de slot del gateway privado.
                 "texture_goku", "texture_gordo", "texture_javier_miller",
                 "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
