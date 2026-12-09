@@ -11,6 +11,7 @@ import CoreImage
 import ImageIO
 import CoreVideo
 import UniformTypeIdentifiers
+import Charts
 
 
 
@@ -76,11 +77,11 @@ private struct NexusChristmasLights<S: Shape>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     private let colors: [Color] = [
-        Color(red: 1.00, green: 0.16, blue: 0.25),
-        Color(red: 1.00, green: 0.72, blue: 0.12),
-        Color(red: 0.12, green: 0.78, blue: 1.00),
-        Color(red: 0.18, green: 0.96, blue: 0.52),
-        Color(red: 0.83, green: 0.32, blue: 1.00)
+        Color(red: 1.00, green: 0.88, blue: 0.66),
+        Color(red: 0.92, green: 0.18, blue: 0.22),
+        Color(red: 0.14, green: 0.72, blue: 0.39),
+        Color(red: 1.00, green: 0.69, blue: 0.28),
+        Color(red: 0.78, green: 0.91, blue: 1.00)
     ]
     var body: some View {
         GeometryReader { geometry in
@@ -115,7 +116,7 @@ private struct NexusChristmasLights<S: Shape>: View {
                             let color = colors[index % colors.count]
                             let phase = time * (2.0 + Double(index % 4) * 0.18) + Double(index) * 1.71
                             let pulse = paused ? 0.72 : 0.42 + 0.58 * (0.5 + 0.5 * sin(phase))
-                            let radius: CGFloat = compact ? 2.0 : 2.8
+                            let radius: CGFloat = compact ? 2.2 : 3.1
                             let bulb = CGRect(x: point.x - radius, y: point.y - radius,
                                               width: radius * 2, height: radius * 2)
                             let glow = bulb.insetBy(dx: compact ? -3.5 : -5.5, dy: compact ? -3.5 : -5.5)
@@ -149,7 +150,7 @@ private struct NexusChristmasOverlay3105: View {
             Canvas { context, size in
                 let time = timeline.date.timeIntervalSinceReferenceDate
                 guard size.width > 0, size.height > 0 else { return }
-                for index in 0..<76 {
+                for index in 0..<96 {
                     let seed = Double(index)
                     let depth = CGFloat(index % 4)
                     let speed = 0.045 + Double(index % 9) * 0.012
@@ -158,17 +159,35 @@ private struct NexusChristmasOverlay3105: View {
                     let sway = CGFloat(sin(time * (0.55 + seed * 0.017) + seed)) * (5 + depth * 3)
                     let x = min(max(baseX + sway, 3), size.width - 3)
                     let y = CGFloat(progress) * (size.height + 34) - 17
-                    let radius = 0.8 + depth * 0.48
-                    let opacity = 0.30 + Double(index % 5) * 0.12
+                    let radius = 0.85 + depth * 0.58
+                    let opacity = 0.34 + Double(index % 5) * 0.11
                     let flake = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
+                    let halo = flake.insetBy(dx: -radius * 2.2, dy: -radius * 2.2)
+                    context.fill(Path(ellipseIn: halo), with: .radialGradient(
+                        Gradient(colors: [.white.opacity(opacity * 0.22), .clear]),
+                        center: CGPoint(x: x, y: y), startRadius: 0, endRadius: radius * 2.2
+                    ))
                     context.fill(Path(ellipseIn: flake), with: .color(.white.opacity(opacity)))
-                    if index % 7 == 0 {
+                    if index % 6 == 0 {
                         var crystal = Path()
-                        crystal.move(to: CGPoint(x: x - radius * 2.2, y: y))
-                        crystal.addLine(to: CGPoint(x: x + radius * 2.2, y: y))
-                        crystal.move(to: CGPoint(x: x, y: y - radius * 2.2))
-                        crystal.addLine(to: CGPoint(x: x, y: y + radius * 2.2))
-                        context.stroke(crystal, with: .color(.white.opacity(opacity * 0.75)), lineWidth: 0.7)
+                        for arm in 0..<6 {
+                            let angle = Double(arm) * .pi / 3
+                            let dx = CGFloat(cos(angle)) * radius * 3.1
+                            let dy = CGFloat(sin(angle)) * radius * 3.1
+                            crystal.move(to: CGPoint(x: x - dx, y: y - dy))
+                            crystal.addLine(to: CGPoint(x: x + dx, y: y + dy))
+                            let branchX = x + dx * 0.42
+                            let branchY = y + dy * 0.42
+                            let branchAngle = angle + .pi / 3
+                            let bx = CGFloat(cos(branchAngle)) * radius * 0.9
+                            let by = CGFloat(sin(branchAngle)) * radius * 0.9
+                            crystal.move(to: CGPoint(x: branchX, y: branchY))
+                            crystal.addLine(to: CGPoint(x: branchX - bx, y: branchY - by))
+                            crystal.move(to: CGPoint(x: branchX, y: branchY))
+                            crystal.addLine(to: CGPoint(x: branchX + bx, y: branchY + by))
+                        }
+                        context.stroke(crystal, with: .color(.white.opacity(opacity * 0.72)),
+                                       style: StrokeStyle(lineWidth: 0.7, lineCap: .round))
                     }
                 }
                 for index in 0..<13 {
@@ -1775,7 +1794,13 @@ private struct VMCharacterModelView: UIViewRepresentable {
     }
 }
 
-private enum NexusHomePage: String { case holograms, skies, textures, status }
+private enum NexusHomePage: String { case holograms, textures, status }
+private struct NexusCareerChartMetric: Identifiable {
+    let label: String
+    let value: Double
+    var id: String { label }
+}
+
 private struct NexusFreeFireProfile {
     let uid: String
     let nickname: String
@@ -2610,6 +2635,19 @@ private struct DRTExternalPanel: View {
         let core = ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"]
         let summary = core.compactMap { key in metrics.first { $0.0 == key } }
         let additional = metrics.filter { item in !core.contains(item.0) && !highlights.contains { $0.key == item.0 } }
+        let chartDefinitions: [(String, String)] = [
+            ("PARTIDAS", "PARTIDAS"),
+            ("VICTORIAS", "VICTORIAS"),
+            ("ELIMINACIONES", "KILLS"),
+            ("MUERTES", "MUERTES"),
+            ("ELIMINACIONES DE CABEZA", "HEADSHOTS")
+        ]
+        let chartMetrics: [NexusCareerChartMetric] = chartDefinitions.compactMap { key, label in
+            guard let raw = metrics.first(where: { $0.0 == key })?.1 else { return nil }
+            let clean = raw.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " ", with: "")
+            guard let value = Double(clean), value.isFinite else { return nil }
+            return NexusCareerChartMetric(label: label, value: value)
+        }
 
         return VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 11) {
@@ -2647,6 +2685,51 @@ private struct DRTExternalPanel: View {
                         }
                         .pickerStyle(.segmented).tint(tint)
                     }
+                }
+
+                if !chartMetrics.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("GRÁFICA DE RENDIMIENTO")
+                                .font(.system(size: 9, weight: .black))
+                                .tracking(0.9)
+                                .foregroundStyle(.white.opacity(0.72))
+                            Spacer()
+                            Text(selected)
+                                .font(.system(size: 8, weight: .black, design: .monospaced))
+                                .foregroundStyle(tint)
+                        }
+                        Chart(chartMetrics) { metric in
+                            BarMark(
+                                x: .value("Total", metric.value),
+                                y: .value("Métrica", metric.label)
+                            )
+                            .foregroundStyle(LinearGradient(
+                                colors: [tint.opacity(0.55), tint, .white.opacity(0.92)],
+                                startPoint: .leading, endPoint: .trailing
+                            ))
+                            .cornerRadius(6)
+                        }
+                        .chartLegend(.hidden)
+                        .chartXAxis {
+                            AxisMarks { _ in
+                                AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                                AxisValueLabel().foregroundStyle(.white.opacity(0.58))
+                            }
+                        }
+                        .chartYAxis {
+                            AxisMarks { _ in
+                                AxisValueLabel().foregroundStyle(.white.opacity(0.78))
+                            }
+                        }
+                        .frame(height: CGFloat(chartMetrics.count) * 29 + 24)
+                        Text("Métricas devueltas por el proveedor; no se estiman valores.")
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.46))
+                    }
+                    .padding(12)
+                    .background(Color.black.opacity(0.48), in: RoundedRectangle(cornerRadius: 13))
+                    .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(tint.opacity(0.24)))
                 }
                 if hasHighlights {
                     VStack(alignment: .leading, spacing: 8) {
