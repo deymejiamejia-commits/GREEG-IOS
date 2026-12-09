@@ -16,7 +16,7 @@ const PUBLIC_KEYS: Record<string, string> = {
 const SLOT_ALIASES: Record<string, string> = {
   bubbles: "holo_calavera", nexus_logo: "holo_fuego",
   holo_personaje: "holo_hallowen", pablo: "holo_sangre",
-  mencho: "holo_verde", sky_nexus: "sky_cartas",
+  mencho: "holo_verde",
   texture_maduro_preso_2: "texture_maduro_preso",
   texture_presidente_el_salvador: "texture_presidente_del_salvador",
 };
@@ -29,7 +29,7 @@ const ALLOWED_EVENTS = new Set([
 const ALLOWED_SLOTS = [
   "head","neck","chest","drag","head_antena","body_antena","neck_antena","drag_antena",
   "bubbles","nexus_logo","holo_personaje","pablo","mencho","holo_morty","holo_bicho_verde",
-  "holo_gregg","sky_mia","sky_scarface","sky_nexus","texture_goku","texture_gordo",
+  "holo_gregg","texture_goku","texture_gordo",
   "texture_javier_miller","texture_maduro_nike","texture_maduro_normal","texture_maduro_preso_2",
   "texture_presidente_el_salvador","texture_zelika_gordo","texture_zelika_normal"
 ];
@@ -83,7 +83,7 @@ async function downloadAsset(appId: string, slot: string): Promise<Response> {
     .select("asset_key,object_path,content_type,category,app_ids")
     .eq("asset_key", assetKey).eq("enabled", true).maybeSingle();
   if (error || !row || !Array.isArray(row.app_ids) || !row.app_ids.includes(appId) ||
-      !["control", "hologram", "sky", "texture"].includes(row.category)) {
+      !["control", "hologram", "texture"].includes(row.category)) {
     return json({ error: "package_not_found" }, 404);
   }
   const { data: file, error: storageError } = await admin.storage.from(BUCKET).download(row.object_path);
