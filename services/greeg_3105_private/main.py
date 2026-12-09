@@ -361,8 +361,16 @@ def private_catalog() -> tuple[Path, dict]:
 
 @app.get("/nexus-ui")
 async def nexus_ui() -> Response:
-    """Serve the visual shell; protected data/actions remain behind the signed API."""
+    """Backward-compatible route for the 3105 remote interface."""
     return render_nexus_ui("3105")
+
+
+@app.get("/nexus-ui/{app_id}")
+async def nexus_ui_for_app(app_id: str) -> Response:
+    """Serve the shared NEXUS shell with the requested app identity."""
+    if app_id not in {"3105", "3106"}:
+        raise HTTPException(404, "Unknown application.")
+    return render_nexus_ui(app_id)
 
 @app.get("/nexus-admin", include_in_schema=False)
 async def nexus_admin_page() -> FileResponse:
