@@ -1796,7 +1796,7 @@ private struct NexusNativeHome: View {
     }
 
     private var markers: [Marker] { [
-        Marker(title: "HEAD", label: "CABEZA", slot: .head, button: CGPoint(x: appearance.number("home.markers.head.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
+        Marker(title: "HEAD", label: "HEAD", slot: .head, button: CGPoint(x: appearance.number("home.markers.head.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.markers.head.y", fallback: 0.21, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.head.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.head.y", fallback: 0.18, minimum: 0.02, maximum: 0.98))),
@@ -1823,7 +1823,6 @@ private struct NexusNativeHome: View {
                     characterStage
                         .frame(height: min(720, max(430, min(viewport.size.height - 105,
                                                                (viewport.size.width - 24) * appearance.number("home.character.heightMultiplier", fallback: 1.48, minimum: 0.8, maximum: 2.4)))))
-                    profileCard
                     HStack(spacing: 8) {
                         ForEach(appearance.tabs, id: \.self) { tab in
                             if tab == .home {
@@ -1874,13 +1873,14 @@ private struct NexusNativeHome: View {
 
     private var header: some View {
         HStack {
-            Text(appearance.label("X TERMINIO V2")).foregroundColor(.white)
+            Text(appearance.label("NEXUS HACK")).foregroundColor(.white)
                 .font(.system(size: 21, weight: .black))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
                 Button("ID", action: editProfileID)
                 if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openPage(.status) } }
+                if appearance.pageEnabled("skies") { Button("CIELO MOD") { openPage(.skies) } }
                 if appearance.pageEnabled("textures") { Button("TEXTURAS") { openPage(.textures) } }
             } label: {
                 Image(systemName: "ellipsis")
@@ -2752,12 +2752,14 @@ private struct DRTExternalPanel: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    (Text("X TERMINIO ") + Text("V2").foregroundColor(blue))
+                    (Text("NEXUS HACK").foregroundColor(.white))
                         .font(.system(size: 22, weight: .black))
                         .tracking(0.8)
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
+                        if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openNativePage(.status) } }
+                        if appearance.pageEnabled("skies") { Button("CIELO MOD") { openNativePage(.skies) } }
                         if appearance.pageEnabled("textures") { Button("TEXTURAS") { openNativePage(.textures) } }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -2809,50 +2811,14 @@ private struct DRTExternalPanel: View {
 
                 if page == .holograms {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: Int(appearance.number("holograms.columns", fallback: 2, minimum: 1, maximum: 4))), spacing: 10) {
-                        hologramTile("NINGUNO", slot: nil, artwork: nil)
-                        hologramTile("HOLO VERDE", slot: .mencho, artwork: "holo_verde")
-                        hologramTile("HOLO FUEGO", slot: .nexusLogo, artwork: "holo_fuego")
                         hologramTile("HOLO CALAVERA", slot: .bubbles, artwork: "holo_calavera")
+                        hologramTile("HOLO FUEGO", slot: .nexusLogo, artwork: "holo_fuego")
+                        hologramTile("HOLO HALLOWEN", slot: .holoPersonaje, artwork: "holo_hallowen")
                         hologramTile("HOLO SANGRE", slot: .pablo, artwork: "holo_sangre")
-                        hologramTile("HOLO HALLOWEEN", slot: .holoPersonaje, artwork: "holo_halloween")
+                        hologramTile("HOLO GREGG LOGO", slot: .holoGreggLogo, artwork: "holo_gregg_logo")
                         hologramTile("HOLO MORTY", slot: .holoMorty, artwork: "holo_morty")
                         hologramTile("HOLO BICHO RARO", slot: .holoBichoRaro, artwork: "holo_bicho_raro")
-                        hologramTile("HOLO GREGG LOGO", slot: .holoGreggLogo, artwork: "holo_gregg_logo")
-                        ForEach(appearance.previewHolograms.filter { !["holo_morty", "holo_bicho_raro", "holo_gregg_logo"].contains($0.id) }) { card in
-                            let selected = selectedHologramPreviewID == card.id
-                            Button {
-                                selectedHologramPreviewID = selected ? nil : card.id
-                                UISelectionFeedbackGenerator().selectionChanged()
-                            } label: {
-                                hologramCardArtwork(card.title, artwork: card.id, selected: selected)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                            .accessibilityHint("Solo vista previa")
-                        }
-                        ForEach(appearance.remoteOptions.filter {
-                            $0.category == "hologram" &&
-                            !["bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
-                              "holo_morty", "holo_bicho_verde", "holo_gregg"].contains($0.id)
-                        }) { option in
-                            let selected = shortcutHologramSelection == .remoteHologramOption &&
-                                DRTRemoteOptionSelectionStore.selectedKey(for: .hologram) == option.id
-                            Button {
-                                if let active = DRTBundledPatchService.activeSlot(in: .hologram), active.isRemoteCatalogOption {
-                                    patchDiagnostic = "Desactiva primero la opción remota activa desde Atajos antes de cambiarla."
-                                    return
-                                }
-                                let next = selected ? nil : option.id
-                                DRTRemoteOptionSelectionStore.select(next, for: .hologram)
-                                shortcutHologramSelection = next == nil ? nil : .remoteHologramOption
-                                selectedHologramPreviewID = nil
-                                UISelectionFeedbackGenerator().selectionChanged()
-                            } label: {
-                                hologramCardArtwork(option.title, artwork: option.id, selected: selected)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
+                        hologramTile("HOLO VERDE", slot: .mencho, artwork: "holo_verde")
                     }
                 } else if page == .textures {
                     textureRow("Goku", slot: .textureGoku, name: "GOKU")
