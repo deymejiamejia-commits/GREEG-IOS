@@ -189,6 +189,10 @@ workflows:
             -jobs "$(sysctl -n hw.ncpu)" \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            PROVISIONING_PROFILE="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
             SWIFT_OPTIMIZATION_LEVEL=-Osize \
             SWIFT_COMPILATION_MODE=incremental \
             DEAD_CODE_STRIPPING=YES \
@@ -319,17 +323,24 @@ workflows:
           fi
           echo "=== Assets.car y Frameworks ==="
           du -sh "$APP_PATH/Assets.car" "$APP_PATH/Frameworks" 2>/dev/null || true
+          # Entregar una IPA realmente sin firmar: ESign/GBox aplicarán después
+          # su certificado, perfil y firma. No incluir perfiles ni firmas obsoletas.
+          find "$APP_PATH" -type d -name '_CodeSignature' -prune -exec rm -rf {} +
+          find "$APP_PATH" -type f \( -name 'embedded.mobileprovision' -o -name 'CodeResources' \) -delete
+          if find "$APP_PATH" \( -name '_CodeSignature' -o -name 'embedded.mobileprovision' -o -name 'CodeResources' \) -print | grep -q .; then
+            echo "ERROR: quedaron restos de firma/perfil en la app sin firmar."
+            exit 1
+          fi
+
           mkdir -p "$OUTPUT_DIR/Payload"
           /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
-          # La ruta del artefacto solo se crea después de verificar el ZIP completo.
+          # ditto es el empaquetador de Apple: conserva correctamente enlaces
+          # simbólicos, permisos y metadatos del bundle iOS al crear el ZIP IPA.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          # Una IPA estándar es un ZIP con Payload/ en la raíz. Usar el
-          # ZIP clásico de macOS evita formatos/atributos adicionales de ditto
-          # que algunos gestores de archivos de Windows muestran como desconocidos.
           (
             cd "$OUTPUT_DIR"
-            COPYFILE_DISABLE=1 /usr/bin/zip -qry -X "$STAGED_ZIP" Payload
+            /usr/bin/ditto -c -k --keepParent Payload "$STAGED_ZIP"
           )
 
           test -s "$STAGED_ZIP"
