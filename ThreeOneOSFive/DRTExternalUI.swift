@@ -3245,8 +3245,26 @@ private struct DRTExternalPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(7)
-        .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : Color(red: 0.055, green: 0.025, blue: 0.035), in: card)
+        .background(
+            LinearGradient(
+                colors: selected
+                    ? [Color(red: 0.22, green: 0.035, blue: 0.065), Color(red: 0.035, green: 0.012, blue: 0.025)]
+                    : [Color(red: 0.075, green: 0.12, blue: 0.20), Color(red: 0.018, green: 0.028, blue: 0.05)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ),
+            in: card
+        )
+        .overlay(card.strokeBorder(
+            LinearGradient(
+                colors: selected ? [.white.opacity(0.92), Color.red, Color(red: 1, green: 0.70, blue: 0.28)]
+                    : [Color.cyan.opacity(0.82), Color.blue.opacity(0.28), .white.opacity(0.16)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ),
+            lineWidth: selected ? 1.9 : 1.1
+        ))
         .overlay { NexusChristmasLights(shape: card) }
+        .shadow(color: selected ? Color.red.opacity(0.30) : Color.cyan.opacity(0.12),
+                radius: selected ? 16 : 9, y: 5)
         .contentShape(card)
     }
 
@@ -3328,9 +3346,26 @@ private struct DRTExternalPanel: View {
             }
             .padding(.horizontal, 13)
             .frame(minHeight: 85)
-            .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : .black.opacity(0.94),
-                        in: shape)
+            .background(
+                LinearGradient(
+                    colors: selected
+                        ? [Color(red: 0.19, green: 0.035, blue: 0.055), Color.black]
+                        : [Color(red: 0.065, green: 0.12, blue: 0.19), Color(red: 0.012, green: 0.025, blue: 0.045)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ),
+                in: shape
+            )
+            .overlay(shape.strokeBorder(
+                LinearGradient(
+                    colors: selected ? [Color.white.opacity(0.88), Color.red, Color(red: 1, green: 0.72, blue: 0.28)]
+                        : [Color.cyan.opacity(0.72), Color.blue.opacity(0.28), .white.opacity(0.12)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ),
+                lineWidth: selected ? 1.8 : 1.0
+            ))
             .overlay { NexusChristmasLights(shape: shape) }
+            .shadow(color: selected ? Color.red.opacity(0.26) : Color.cyan.opacity(0.10),
+                    radius: selected ? 14 : 8, y: 4)
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
