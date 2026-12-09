@@ -2304,7 +2304,7 @@ private struct DRTExternalPanel: View {
 
     private func visibleTarget(for slot: DRTBundledPatchSlot) -> Target? {
         switch slot {
-        case .head: return .head
+        case .head, .headAntenna: return .head
         case .neck, .neckAntenna: return .neck
         case .chest, .chestAntenna: return .chest
         case .drag, .dragAntenna: return .drag
@@ -2324,7 +2324,7 @@ private struct DRTExternalPanel: View {
 
     private func slotForTarget(_ target: Target, useAntenna: Bool) -> DRTBundledPatchSlot {
         switch target {
-        case .head: return .head // El archivo Head nuevo es idéntico al anterior.
+        case .head: return useAntenna ? .headAntenna : .head
         case .neck: return useAntenna ? .neckAntenna : .neck
         case .chest: return useAntenna ? .chestAntenna : .chest
         case .drag: return useAntenna ? .dragAntenna : .drag
