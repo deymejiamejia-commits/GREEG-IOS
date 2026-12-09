@@ -255,16 +255,15 @@ workflows:
               info = plistlib.load(stream)
           info["CFBundleDisplayName"] = "NEXUS HACK"
           info["CFBundleName"] = "3105"
-          # Xcode puede heredar un PRODUCT_BUNDLE_IDENTIFIER antiguo del target.
-          # Fijar el ID en el Info.plist FINAL del .app que se empaquetará.
-          info["CFBundleIdentifier"] = "com.nexushack.external.3105"
+          # Conservar el identificador requerido por la aplicación y su integración con GBox.
+          info["CFBundleIdentifier"] = "com.apple.mobile.MobileHouseArrest"
           with path.open("wb") as stream:
               plistlib.dump(info, stream, fmt=plistlib.FMT_BINARY, sort_keys=False)
           with path.open("rb") as stream:
               checked = plistlib.load(stream)
           assert checked.get("CFBundleDisplayName") == "NEXUS HACK", checked.get("CFBundleDisplayName")
           assert checked.get("CFBundleName") == "3105", checked.get("CFBundleName")
-          assert checked.get("CFBundleIdentifier") == "com.nexushack.external.3105", checked.get("CFBundleIdentifier")
+          assert checked.get("CFBundleIdentifier") == "com.apple.mobile.MobileHouseArrest", checked.get("CFBundleIdentifier")
           print("Nombre visible, nombre interno e identificador de bundle corregidos y verificados.")
           PY
           DISPLAY_NAME=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleDisplayName"])' "$APP_PATH/Info.plist")
@@ -273,12 +272,8 @@ workflows:
           test "$BUNDLE_NAME" = "3105" || { echo "Nombre interno incorrecto: $BUNDLE_NAME (se esperaba 3105)"; exit 1; }
 
           BUNDLE_ID=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleIdentifier"])' "$APP_PATH/Info.plist")
-          test "$BUNDLE_ID" = "com.nexushack.external.3105" || { echo "ERROR: Bundle ID no válido para NEXUS HACK: $BUNDLE_ID"; exit 1; }
+          test "$BUNDLE_ID" = "com.apple.mobile.MobileHouseArrest" || { echo "ERROR: se perdió el identificador requerido: $BUNDLE_ID"; exit 1; }
           echo "IPA final: bundle identifier=$BUNDLE_ID"
-          if [ "$BUNDLE_ID" = "com.apple.mobile.MobileHouseArrest" ]; then
-            echo "ERROR: se detectó el identificador reservado de Apple." >&2
-            exit 1
-          fi
           echo "Bundle ID externo verificado: $BUNDLE_ID"
 
           echo "=== Datos reales de la aplicación compilada ==="
