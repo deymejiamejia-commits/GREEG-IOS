@@ -54,8 +54,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         for mapping in (
             'case .tocino, .holoMorty: return "holo_morty"',
             'case .mencho: return "holo_verde"',
-            'case .holoBichoRaro: return "holo_bicho_raro"',
-            'case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"',
+            'case .holoBichoRaro: return "holo_bicho_verde"',
+            'case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"',
             'case .nexusLogo: return "holo_fuego"',
             'case .bubbles: return "holo_calavera"',
             'case .pablo: return "holo_sangre"',
@@ -117,7 +117,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
             "head", "neck", "chest", "drag",
             "head_antena", "body_antena", "neck_antena", "drag_antena",
             "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
+            "holo_gregg", "holo_morty", "holo_bicho_verde", "holo_verde",
             "texture_goku", "texture_gordo", "texture_javier_miller",
             "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
             "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
@@ -163,7 +163,12 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('Marker(title: "DRAG", label: "DRAG"', ui)
         self.assertIn("activateTarget: activateHomeTarget", ui)
         self.assertIn("private func activateHomeTarget(_ name: String)", ui)
-        self.assertIn("toggleLucioSlot(slot, title: title)", ui)
+        home_selector = ui.split("private func activateHomeTarget(_ name: String)", 1)[1].split("private func selectShortcutAim", 1)[0]
+        self.assertIn("selectShortcutAim(name)", home_selector)
+        self.assertNotIn("toggleLucioSlot", home_selector)
+        self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", ui)
+        self.assertIn("shortcutHologramSelection = selected ? nil : slot", ui)
+        self.assertIn("shortcutTextureSelection = shortcutTextureSelection == slot ? nil : slot", ui)
 
 if __name__ == "__main__":
     unittest.main()
