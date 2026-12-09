@@ -1092,7 +1092,7 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
     var title: String {
         switch self {
         case .home: return "INICIO"
-        case .status: return "ESTADO"
+        case .status: return "ESTADÍSTICAS"
         case .holograms: return "HOLOGRAMAS"
         }
     }
@@ -2032,7 +2032,6 @@ private struct NexusNativeHome: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
-                Button("ID", action: editProfileID)
                 if appearance.pageEnabled("status") { Button("ESTADÍSTICAS") { openPage(.status) } }
                 if appearance.pageEnabled("textures") { Button("TEXTURAS") { openPage(.textures) } }
             } label: {
@@ -3032,7 +3031,7 @@ private struct DRTExternalPanel: View {
                         .tracking(0.8)
                     Spacer()
                     Menu {
-                        Button("ID") { editFreeFireID() }
+                        if appearance.pageEnabled("status") { Button("ESTADÍSTICAS") { openNativePage(.status) } }
                         if appearance.pageEnabled("textures") { Button("TEXTURAS") { openNativePage(.textures) } }
                     } label: {
                         Image(systemName: "ellipsis")
