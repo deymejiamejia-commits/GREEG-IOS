@@ -162,14 +162,14 @@ enum DRTPrivatePatchMetadata {
                 "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
                 "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
             ]
+            // El servidor y el cliente deben aceptar exactamente el mismo catálogo.
+            // No se permiten slots adicionales aunque tengan nombres sintácticamente válidos.
+            let allowedSlots = requiredSlots
             let receivedSlots = Set(manifest.slots.keys)
-            let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
-                $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
-            }
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: receivedSlots),
-                  validDynamicKeys else {
+                  receivedSlots.isSubset(of: allowedSlots) else {
                 return false
             }
             if let rawBackground = manifest.backgroundImageURL {
