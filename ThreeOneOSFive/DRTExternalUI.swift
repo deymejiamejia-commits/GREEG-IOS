@@ -1812,7 +1812,7 @@ private struct NexusNativeHome: View {
                                 y: appearance.number("home.markers.neck.y", fallback: 0.36, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.neck.x", fallback: 0.52, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.neck.y", fallback: 0.26, minimum: 0.02, maximum: 0.98))),
-        Marker(title: "CHEST", label: "PECHO", slot: .chest, button: CGPoint(x: appearance.number("home.markers.chest.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
+        Marker(title: "CHEST", label: "CHEST", slot: .chest, button: CGPoint(x: appearance.number("home.markers.chest.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.markers.chest.y", fallback: 0.52, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.chest.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.chest.y", fallback: 0.38, minimum: 0.02, maximum: 0.98))),
