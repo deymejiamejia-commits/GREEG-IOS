@@ -1,8 +1,7 @@
 {
   "version": 1,
-  "revision": "20261206-5",
+  "revision": "20261208-2",
   "labels": {
-    "X TERMINIO V2": "X TERMINIO V2",
     "INICIO": "INICIO",
     "HOLOGRAMAS": "HOLOGRAMAS",
     "TEXTURAS": "TEXTURAS",
@@ -22,7 +21,8 @@
     "HOLO SANGRE": "HOLO SANGRE",
     "HOLO VERDE": "HOLO VERDE",
     "HOLO HALLOWEEN": "HOLO HALLOWEEN",
-    "ESTADÍSTICAS": "ESTADÍSTICAS"
+    "ESTADÍSTICAS": "ESTADÍSTICAS",
+    "NEXUS HACK": "NEXUS HACK"
   },
   "accent": "45B3FF",
   "artwork": {
