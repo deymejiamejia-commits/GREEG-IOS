@@ -3970,22 +3970,6 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    // Compatibilidad con perfiles Cielo MOD anteriores. La selección es reversible.
-    private func selectShortcutSky(_ slot: DRTBundledPatchSlot) {
-        switch slot {
-        case .skyMia:
-            shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia
-        case .skyScarface:
-            shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface
-        case .skyNexus:
-            shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus
-        default:
-            return
-        }
-        patchDiagnostic = nil
-        UISelectionFeedbackGenerator().selectionChanged()
-    }
-
     private static func shortcutVisibleName(for slot: DRTBundledPatchSlot) -> String {
         if let catalogName = DRTPrivatePatchMetadata.displayName(for: slot),
            !catalogName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
