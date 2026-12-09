@@ -87,7 +87,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <nav><button class="active" data-page="home">◎<br>INICIO</button><button data-page="holograms">⬡<br>HOLOGRAMAS</button></nav>
 </div>
 <script>
-(()=>{const appId="3105";const pages=["home","holograms","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
+(()=>{const appId="__NEXUS_APP_ID__";const pages=["home","holograms","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
 function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:appId,action,name})}catch(e){}}
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 document.getElementById("dots").addEventListener("click",()=>document.getElementById("menu").classList.toggle("open"));
@@ -120,4 +120,5 @@ send("save",JSON.stringify(selection));
 document.getElementById("saveConfig")?.addEventListener("click",resendSelectionsAndSave);
 })();
 </script></body></html>'''
+    html = html.replace("__NEXUS_APP_ID__", app_id)
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
