@@ -1823,7 +1823,6 @@ private struct NexusNativeHome: View {
                     characterStage
                         .frame(height: min(720, max(430, min(viewport.size.height - 105,
                                                                (viewport.size.width - 24) * appearance.number("home.character.heightMultiplier", fallback: 1.48, minimum: 0.8, maximum: 2.4)))))
-                    profileCard
                     HStack(spacing: 8) {
                         ForEach(appearance.tabs, id: \.self) { tab in
                             if tab == .home {
