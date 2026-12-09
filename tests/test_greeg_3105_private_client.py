@@ -161,9 +161,9 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('Marker(title: "NECK", label: "CUELLO"', ui)
         self.assertIn('Marker(title: "CHEST", label: "PECHO"', ui)
         self.assertIn('Marker(title: "DRAG", label: "DRAG"', ui)
-        self.assertIn("activateTarget: activateHomeTarget", ui)
-        self.assertIn("private func activateHomeTarget(_ name: String)", ui)
-        home_selector = ui.split("private func activateHomeTarget(_ name: String)", 1)[1].split("private func selectShortcutAim", 1)[0]
+        self.assertIn("selectTarget: selectHomeTarget", ui)
+        self.assertIn("private func selectHomeTarget(_ name: String)", ui)
+        home_selector = ui.split("private func selectHomeTarget(_ name: String)", 1)[1].split("private func selectShortcutAim", 1)[0]
         self.assertIn("selectShortcutAim(name)", home_selector)
         self.assertNotIn("toggleLucioSlot", home_selector)
         self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", ui)
