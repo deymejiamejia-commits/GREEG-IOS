@@ -152,8 +152,8 @@ enum DRTPrivatePatchMetadata {
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
                 // HOLOGRAMAS: claves públicas de slot del gateway privado (no asset_key de Storage).
-                "bubbles", "nexus_logo", "holo_personaje", "pablo",
-                "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
+                "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
+                "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
                 // CIELO MOD: claves de slot del gateway privado.
                 // TEXTURAS: claves de slot del gateway privado.
                 "texture_goku", "texture_gordo", "texture_javier_miller",
@@ -576,18 +576,19 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         // los asset_key reales del almacenamiento privado.
         // El gateway traduce estas claves a los asset_key privados de Storage.
         case .tocino, .holoMorty: return "holo_morty"
-        case .mencho, .holoBichoRaro: return "holo_bicho_verde"
-        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
+        case .mencho: return "holo_verde"
+        case .holoBichoRaro: return "holo_bicho_raro"
+        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
         case .mia, .skyMia: return "sky_mia"
         case .scarface, .skyScarface: return "sky_scarface"
         case .cartas, .skyNexus: return "sky_nexus"
         case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
-        case .nexusLogo: return "nexus_logo"
-        case .bubbles: return "bubbles"
-        case .pablo: return "pablo"
-        case .holoPersonaje: return "holo_personaje"
+        case .nexusLogo: return "holo_fuego"
+        case .bubbles: return "holo_calavera"
+        case .pablo: return "holo_sangre"
+        case .holoPersonaje: return "holo_hallowen"
         case .textureMaduroPreso2: return "texture_maduro_preso_2"
         case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"
         case .remoteControlOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .avatar) ?? ""
@@ -1289,7 +1290,10 @@ struct DRTSavedPatchProfile: Codable {
     var skySlot: DRTBundledPatchSlot? { skyID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
     var textureSlot: DRTBundledPatchSlot? { textureID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
 
-    private static let validHolograms: Set<DRTBundledPatchSlot> = [.nexusLogo, .holoPersonaje, .bubbles]
+    private static let validHolograms: Set<DRTBundledPatchSlot> = [
+        .bubbles, .nexusLogo, .holoPersonaje, .pablo,
+        .holoGreggLogo, .holoMorty, .holoBichoRaro, .mencho
+    ]
     private static let validAims: Set<DRTBundledPatchSlot> = [.head, .headAntenna, .neck, .neckAntenna, .chest, .chestAntenna, .drag, .dragAntenna]
     private static let validSkies: Set<DRTBundledPatchSlot> = [.skyMia, .skyScarface, .skyNexus]
     private static let validTextures: Set<DRTBundledPatchSlot> = [
@@ -1819,7 +1823,8 @@ struct DRTSelectionWorkflow: View {
     @State private var catalogRevision = 0
 
     private var holograms: [DRTBundledPatchSlot] {
-        [.nexusLogo, .holoPersonaje, .bubbles]
+        [.bubbles, .nexusLogo, .holoPersonaje, .pablo,
+         .holoGreggLogo, .holoMorty, .holoBichoRaro, .mencho]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
