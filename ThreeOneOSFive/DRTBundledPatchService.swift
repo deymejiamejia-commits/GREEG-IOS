@@ -1453,7 +1453,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard let selection = DRTSavedPatchProfile.load() else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        let slots = [selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap { $0 }
+        let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }
         guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
         try DRTCombinedPatchCoordinator.apply(slots)
         UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.activatedGroupsKey)
