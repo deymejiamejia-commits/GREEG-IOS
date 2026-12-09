@@ -1773,6 +1773,8 @@ private struct NexusNativeHome: View {
     let profile: NexusFreeFireProfile?
     let openPage: (NexusHomePage) -> Void
     let selectTarget: (String) -> Void
+    let saveSelection: () -> Void
+    let isSaving: Bool
     let editProfileID: () -> Void
     @State private var characterLoaded = false
     @State private var expandedMarker: String?
@@ -1829,6 +1831,16 @@ private struct NexusNativeHome: View {
                     characterStage
                         .frame(height: min(720, max(430, min(viewport.size.height - 105,
                                                                (viewport.size.width - 24) * appearance.number("home.character.heightMultiplier", fallback: 1.48, minimum: 0.8, maximum: 2.4)))))
+                    Button(isSaving ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveSelection)
+                        .font(.system(size: 14, weight: .black))
+                        .tracking(1.4)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(LinearGradient(colors: [blue.opacity(0.27), .black.opacity(0.66)],
+                                                   startPoint: .leading, endPoint: .trailing),
+                                    in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
+                        .disabled(isSaving)
                     HStack(spacing: 8) {
                         ForEach(appearance.tabs, id: \.self) { tab in
                             if tab == .home {
@@ -2804,6 +2816,7 @@ private struct DRTExternalPanel: View {
 
                 if page == .holograms {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: Int(appearance.number("holograms.columns", fallback: 2, minimum: 1, maximum: 4))), spacing: 10) {
+                        hologramTile("SIN HOLO", slot: nil, artwork: nil)
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
                         hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_halloween")
@@ -3126,6 +3139,7 @@ private struct DRTExternalPanel: View {
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
                                 openPage: openNativePage, selectTarget: selectShortcutAim,
+                                saveSelection: saveShortcutSelection, isSaving: patchBusy,
                                 editProfileID: editFreeFireID)
                     .transition(.opacity)
             }
