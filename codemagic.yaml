@@ -324,12 +324,12 @@ workflows:
           # La ruta del artefacto solo se crea después de verificar el ZIP completo.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          # Generar la IPA con el empaquetador de Apple. --keepParent conserva
-          # Payload/ como raíz del archivo (no crea una carpeta contenedora extra).
-          # COPYFILE_DISABLE impide adjuntar metadatos AppleDouble de macOS.
+          # Una IPA estándar es un ZIP con Payload/ en la raíz. Usar el
+          # ZIP clásico de macOS evita formatos/atributos adicionales de ditto
+          # que algunos gestores de archivos de Windows muestran como desconocidos.
           (
             cd "$OUTPUT_DIR"
-            COPYFILE_DISABLE=1 /usr/bin/ditto -c -k --keepParent Payload "$STAGED_ZIP"
+            COPYFILE_DISABLE=1 /usr/bin/zip -qry -X "$STAGED_ZIP" Payload
           )
 
           test -s "$STAGED_ZIP"
