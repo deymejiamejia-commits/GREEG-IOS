@@ -109,7 +109,13 @@ enum DRTPrivatePatchMetadata {
                 "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
                 "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
             ]
-            let allowedSlots = requiredSlots
+            // El gateway agrega solo estos alias históricos de hologramas
+            // para compatibilidad con clientes anteriores. No son slots nuevos.
+            let legacyAliasSlots: Set<String> = [
+                "bubbles", "nexus_logo", "holo_personaje", "pablo",
+                "mencho", "holo_gregg", "holo_bicho_verde"
+            ]
+            let allowedSlots = requiredSlots.union(legacyAliasSlots)
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: Set(manifest.slots.keys)),
