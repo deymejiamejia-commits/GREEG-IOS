@@ -15,7 +15,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         root = pathlib.Path(__file__).resolve().parents[1]
         info = (root / "ThreeOneOSFive/Info.plist").read_text(encoding="utf-8")
         codemagic = (root / "codemagic.yaml").read_text(encoding="utf-8")
-        gateway = "https://nexus-catalogo-privado.onrender.com"
+        gateway = "https://nexus-hack-remote.onrender.com"
         self.assertIn(gateway + "/api/validate", info)
         self.assertIn(gateway, info)
         self.assertIn(gateway, codemagic)
