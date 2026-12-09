@@ -1,7 +1,7 @@
 """Regression checks for saved-selection activation and complete Shortcut restoration.
 
-CIELO MOD is not selectable in the current UI; APAGAR still cleans legacy sky
-receipts from older installations. Texture-only restore remains separate.
+CIELO MOD is not selectable in the current UI or included in APAGAR.
+Texture-only restore remains a separate action.
 """
 import pathlib
 import unittest
@@ -53,8 +53,9 @@ class LatestSavedSelectionTests(unittest.TestCase):
             "fileprivate static func preflightTarget", 1
         )[0]
         for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+                      '(.textures, "Texturas")'):
             self.assertIn(group, service)
+        self.assertNotIn('(.sky, "Cielo MOD")', service)
         self.assertNotIn("ensureRemoteCatalog()", service)
 
     def test_texture_only_activation_is_preserved_by_apagar_and_texture_action_is_separate(self):
