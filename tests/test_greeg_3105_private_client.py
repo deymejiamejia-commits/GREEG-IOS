@@ -157,7 +157,13 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("saveSelection: saveShortcutSelection", ui)
         self.assertIn('Button(isSaving ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveSelection)', ui)
         self.assertIn('hologramTile("SIN HOLO", slot: nil, artwork: nil)', ui)
-        self.assertIn('Marker(title: "CHEST", label: "CHEST"', ui)
+        self.assertIn('Marker(title: "HEAD", label: "CABEZA"', ui)
+        self.assertIn('Marker(title: "NECK", label: "CUELLO"', ui)
+        self.assertIn('Marker(title: "CHEST", label: "PECHO"', ui)
+        self.assertIn('Marker(title: "DRAG", label: "DRAG"', ui)
+        self.assertIn("activateTarget: activateHomeTarget", ui)
+        self.assertIn("private func activateHomeTarget(_ name: String)", ui)
+        self.assertIn("toggleLucioSlot(slot, title: title)", ui)
 
 if __name__ == "__main__":
     unittest.main()
