@@ -148,13 +148,9 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
     now = time.monotonic()
     if cached and now - cached[0] < _LICENSE_VALIDATION_CACHE_TTL:
         return dict(cached[1])
-    # 3106 licenses are issued by the Gregg bot; 3105 keeps its existing
-    # validator to avoid changing the working production flow.
-    validator_url = (
-        "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/validate"
-        if app_id == "3106"
-        else "https://nexus-hacks-keys.onrender.com/api/validate"
-    )
+    # Both official apps validate against the single VM STORE LOCO key service.
+    # The issuing bot is audit metadata; app_id still scopes device binding.
+    validator_url = "https://vm-store-loco-keys.onrender.com/api/validate"
     response = httpx.post(
         validator_url,
         json={"key": normalized_key, "device_id": normalized_device, "app_id": app_id},
