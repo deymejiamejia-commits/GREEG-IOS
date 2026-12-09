@@ -1231,6 +1231,14 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
     var remoteAssetMap: [String: DRTPrivatePatchMetadata.RemoteAsset] { remoteAssets }
 
+    func videoArtwork(_ id: String) -> URL? {
+        guard let configured = manifest?.artwork[id],
+              let asset = remoteAssets[configured], asset.category == "video",
+              let remote = URL(string: asset.url), remote.scheme?.lowercased() == "https",
+              remote.host != nil else { return nil }
+        return remote
+    }
+
     func artwork(_ id: String) -> URL? {
         if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
            url.scheme?.lowercased() == "https", url.host != nil {
@@ -1289,6 +1297,62 @@ private struct NexusRemoteArtwork<Content: View>: View {
     }
 }
 
+private final class NexusRemoteLoopingVideoUIView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    private var currentURL: URL?
+    private var queuePlayer: AVQueuePlayer?
+    private var playerLooper: AVPlayerLooper?
+
+    func configure(url: URL?) {
+        guard url != currentURL else { return }
+        stop()
+        guard let url, url.scheme?.lowercased() == "https" else { return }
+        let queue = AVQueuePlayer()
+        queue.isMuted = true
+        queue.actionAtItemEnd = .none
+        let looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
+        let playerLayer = layer as? AVPlayerLayer
+        playerLayer?.videoGravity = .resizeAspectFill
+        playerLayer?.player = queue
+        currentURL = url
+        queuePlayer = queue
+        playerLooper = looper
+        queue.play()
+    }
+
+    func stop() {
+        queuePlayer?.pause()
+        (layer as? AVPlayerLayer)?.player = nil
+        playerLooper = nil
+        queuePlayer = nil
+        currentURL = nil
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { queuePlayer?.pause() } else { queuePlayer?.play() }
+    }
+}
+
+private struct NexusRemoteLoopingVideoBackground: UIViewRepresentable {
+    let url: URL?
+
+    func makeUIView(context: Context) -> NexusRemoteLoopingVideoUIView {
+        let view = NexusRemoteLoopingVideoUIView()
+        view.isUserInteractionEnabled = false
+        view.configure(url: url)
+        return view
+    }
+
+    func updateUIView(_ view: NexusRemoteLoopingVideoUIView, context: Context) {
+        view.configure(url: url)
+    }
+
+    static func dismantleUIView(_ view: NexusRemoteLoopingVideoUIView, coordinator: ()) {
+        view.stop()
+    }
+}
+
 private struct DRTExternalLogin: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
@@ -1310,12 +1374,17 @@ private struct DRTExternalLogin: View {
                 let hasArtwork = image != nil
 
                 ZStack {
+                    NexusRemoteLoopingVideoBackground(url: appearance.videoArtwork("login"))
+                        .frame(width: width, height: height)
+                        .clipped()
+                        .allowsHitTesting(false)
+
                     if let image {
                         image.resizable()
                             .frame(width: width, height: height)
                             .accessibilityHidden(true)
                             .allowsHitTesting(false)
-                    } else {
+                    } else if appearance.videoArtwork("login") == nil {
                         Text(appearance.label("X TERMINIO V2"))
                             .font(.largeTitle.weight(.black))
                             .foregroundStyle(.white)
