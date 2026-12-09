@@ -2200,7 +2200,6 @@ private struct DRTExternalPanel: View {
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
     @State private var selectedHologramPreviewID: String?
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
-    @State private var shortcutSkySelection: DRTBundledPatchSlot?
     @State private var shortcutTextureSelection: DRTBundledPatchSlot?
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
@@ -3169,19 +3168,12 @@ private struct DRTExternalPanel: View {
     }
 
     private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
-                                    asset: String? = nil, imageAspect: CGFloat = 1,
-                                    isSky: Bool = false) -> some View {
-        let selected = (isSky ? shortcutSkySelection : shortcutHologramSelection) == slot
+                                    asset: String? = nil, imageAspect: CGFloat = 1) -> some View {
+        let selected = shortcutHologramSelection == slot
         let outline = selected ? Color.white : (asset == nil ? Color.red.opacity(0.55) : Color.red.opacity(0.88))
         let shape = RoundedRectangle(cornerRadius: 20)
         return Button {
-            if isSky {
-                shortcutSkySelection = shortcutSkySelection == slot ? nil : slot
-                patchDiagnostic = nil
-                UISelectionFeedbackGenerator().selectionChanged()
-            } else {
-                selectShortcutHologram(slot.rawValue)
-            }
+            selectShortcutHologram(slot.rawValue)
         } label: {
             Group {
                 if let asset {
@@ -3304,7 +3296,6 @@ private struct DRTExternalPanel: View {
             if let saved = DRTSavedPatchProfile.load() {
                 shortcutHologramSelection = saved.hologramSlot
                 shortcutAimSelection = saved.aimSlot
-                shortcutSkySelection = nil
                 shortcutTextureSelection = saved.textureSlot
             }
             // La selección de la pantalla INICIO es independiente del perfil
@@ -4013,9 +4004,6 @@ private struct DRTExternalPanel: View {
         case .neck, .neckAntenna: return "NECK"
         case .chest, .chestAntenna: return "CHEST"
         case .drag, .dragAntenna: return "DRAG"
-        case .skyMia: return "CIELO MIA KHALIFA"
-        case .skyScarface: return "CIELO SCARFACE"
-        case .skyNexus: return "OPCIÓN ANTIGUA"
         case .textureGoku: return "GOKU"
         case .textureGordo: return "GORDO"
         case .textureZelikaGordo: return "ZELIKA GORDO"
@@ -4043,7 +4031,6 @@ private struct DRTExternalPanel: View {
            let selection = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] {
             shortcutAimSelection = nil
             shortcutHologramSelection = nil
-            shortcutSkySelection = nil
             shortcutTextureSelection = nil
             if let aim = selection["a"], !aim.isEmpty { selectShortcutAim(aim) }
             if let hologram = selection["h"], !hologram.isEmpty { selectShortcutHologram(hologram) }
