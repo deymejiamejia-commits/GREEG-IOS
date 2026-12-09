@@ -2850,12 +2850,8 @@ private struct DRTExternalPanel: View {
                     textureRow("Goku", slot: .textureGoku, name: "GOKU")
                     textureRow("Gordo", slot: .textureGordo, name: "GORDO")
                     textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")
-                    textureRow("Maduro Nike", slot: .textureMaduroNike, name: "MADURO NIKE")
-                    textureRow("Maduro Normal", slot: .textureMaduroNormal, name: "MADURO NORMAL")
                     textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
-                    textureRow("Presidente del Salvador", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
                     textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
-                    textureRow("Zelika Normal", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
                     ForEach(appearance.remoteOptions.filter {
                         $0.category == "texture" &&
                         !["texture_goku", "texture_gordo", "texture_javier_miller",
