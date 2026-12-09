@@ -2837,12 +2837,8 @@ private struct DRTExternalPanel: View {
                     textureRow("Goku", slot: .textureGoku, name: "GOKU")
                     textureRow("Gordo", slot: .textureGordo, name: "GORDO")
                     textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")
-                    textureRow("Maduro Nike", slot: .textureMaduroNike, name: "MADURO NIKE")
-                    textureRow("Maduro Normal", slot: .textureMaduroNormal, name: "MADURO NORMAL")
                     textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
-                    textureRow("Presidente del Salvador", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
                     textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
-                    textureRow("Zelika Normal", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
                     ForEach(appearance.remoteOptions.filter {
                         $0.category == "texture" &&
                         !["texture_goku", "texture_gordo", "texture_javier_miller",
@@ -3204,8 +3200,13 @@ private struct DRTExternalPanel: View {
             LogView().presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingTextureOptions) {
-            DRTTextureOptionsSheet(activeSlots: activeTextureSlots, isBusy: patchBusy) { slot, title in
-                toggleLucioSlot(slot, title: title)
+            DRTTextureOptionsSheet(
+                activeSlots: Set(shortcutTextureSelection.map { [$0.rawValue] } ?? []),
+                isBusy: patchBusy
+            ) { slot, _ in
+                // Elegir textura no aplica el parche: solo prepara el perfil del atajo.
+                shortcutTextureSelection = shortcutTextureSelection == slot ? nil : slot
+                patchDiagnostic = nil
             }
         }
         .fullScreenCover(isPresented: $showingLegacyTools) {
@@ -3798,24 +3799,11 @@ private struct DRTExternalPanel: View {
         .shadow(color: active ? lucioViolet : .clear, radius: active ? 13 : 0)
     }
 
+    // INICIO solo modifica la selección que se guardará para Atajos.
+    // La aplicación real del paquete ocurre exclusivamente desde ACTIVAR.
     private func activateHomeTarget(_ name: String) {
         guard !patchBusy else { return }
-        let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let slot: DRTBundledPatchSlot
-        let title: String
-        switch normalized {
-        case "CABEZA", "HEAD": slot = .head; title = "CABEZA"
-        case "CABEZA_ANTENA", "HEAD_ANTENA", "HEAD ANTENA": slot = .headAntenna; title = "CABEZA"
-        case "CUELLO", "NECK": slot = .neck; title = "CUELLO"
-        case "CUELLO_ANTENA", "NECK_ANTENA", "NECK ANTENA": slot = .neckAntenna; title = "CUELLO"
-        case "PECHO", "CHEST", "BODY": slot = .chest; title = "PECHO"
-        case "PECHO_ANTENA", "CHEST_ANTENA", "BODY_ANTENA", "CHEST ANTENA", "BODY ANTENA": slot = .chestAntenna; title = "PECHO"
-        case "DRAG": slot = .drag; title = "DRAG"
-        case "DRAG_ANTENA", "DRAG ANTENA": slot = .dragAntenna; title = "DRAG"
-        default: patchDiagnostic = "Control de INICIO no reconocido."; return
-        }
         selectShortcutAim(name)
-        toggleLucioSlot(slot, title: title)
     }
 
     private func selectShortcutAim(_ name: String) {
@@ -5026,7 +5014,7 @@ private struct DRTTextureOptionsSheet: View {
                     .font(.system(size: 15, weight: .black, design: .rounded))
                     .foregroundStyle(Color.white)
                 Spacer()
-                Text(active ? "ACTIVA" : "ACTIVAR")
+                Text(active ? "SELECCIONADA" : "SELECCIONAR")
                     .font(.system(size: 10, weight: .black))
                     .foregroundStyle(active ? Color.black : VMStoreTheme.gold)
             }
