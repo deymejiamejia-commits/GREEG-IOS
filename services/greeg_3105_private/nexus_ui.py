@@ -49,7 +49,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 </style></head>
 <body><div id="app">
 <header><div class="brand">NEXUS <span>HACK</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
-<div id="menu"><button data-page="stats">ESTADO</button><button data-page="textures">TEXTURAS</button></div>
+<div id="menu"><button data-page="stats">ESTADÍSTICAS</button><button data-page="textures">TEXTURAS</button></div>
 <main>
 <section class="page active" id="home">
 <div class="hero"><div class="hero-art" aria-hidden="true"></div>
@@ -74,7 +74,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <div class="item" data-action="texture" data-name="ZELIKA NORMAL" data-slot="TEXTURE_ZELIKA_NORMAL"><div class="thumb">IMG</div>Zelika Normal</div>
 <div class="item" data-action="texture" data-name="PRESIDENTE DEL SALVADOR" data-slot="TEXTURE_PRESIDENTE_EL_SALVADOR"><div class="thumb">IMG</div>Presidente del Salvador</div>
 </div></section>
-<section class="page" id="stats"><div class="section-title">ESTADO / ESTADÍSTICAS</div>
+<section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div>
 <div class="card"><div class="card-label">PERFIL FREE FIRE</div>
 <label for="ffUid">UID DE FREE FIRE</label>
 <input id="ffUid" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="Escribe tu UID">
