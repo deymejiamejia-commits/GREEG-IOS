@@ -52,6 +52,16 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("DRTSavedPatchProfile.save(", save)
         self.assertIn("guard !selections.isEmpty", save)
 
+    def test_remote_catalog_options_are_bound_to_their_category(self):
+        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1].split(
+            "private enum DRTSavedPatchShortcutError", 1)[0]
+        self.assertIn("let remoteCategoriesAllowed = slots.allSatisfy", coordinator)
+        self.assertIn('case .hologram: return entry.category == "hologram"', coordinator)
+        self.assertIn('case .avatar: return entry.category == "control"', coordinator)
+        self.assertIn('case .textures: return entry.category == "texture"', coordinator)
+        self.assertIn("case .sky: return false", coordinator)
+        self.assertIn("let targetPath = entry.targetPath, !targetPath.isEmpty", coordinator)
+
     def test_probe_remains_available_and_non_mutating(self):
         self.assertIn('static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"', SOURCE)
         self.assertIn("Prueba completada. No se modificó ningún archivo.", SOURCE)
