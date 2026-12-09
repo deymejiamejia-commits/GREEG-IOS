@@ -872,7 +872,7 @@ private struct DRTExternalPanel: View {
     var body: some View {
         NexusRemoteWebView(
             appID: "3105",
-            url: URL(string: "https://nexus-seguridad-3105.onrender.com/nexus-ui")!
+            url: URL(string: "https://nexus-hack-remote.onrender.com/nexus-ui/3105")!
         ) { action, name in
             switch action {
             case "toggle":
