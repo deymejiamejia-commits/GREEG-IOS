@@ -21,11 +21,37 @@ class AppIdDispatcher:
                                if isinstance(item, dict) and isinstance(item.get("imageURL"), str))
                 if count < 25 or previews < 9:
                     raise RuntimeError("catalog_slot_or_preview_count_mismatch")
-                package = await asyncio.to_thread(loader, "/internal/download", app_id, "head")
-                if not package or len(package) < 1024:
-                    raise RuntimeError("private_package_download_empty")
                 print(f"Private catalog ready: {app_id} ({count} slots, {previews} signed previews)", flush=True)
-                print(f"Private package download ready: {app_id} HEAD ({len(package)} bytes)", flush=True)
+                control_slots = (
+                    "head", "neck", "chest", "drag",
+                    "head_antena", "neck_antena", "body_antena", "drag_antena",
+                )
+                failures = []
+                for slot in control_slots:
+                    try:
+                        package = await asyncio.to_thread(
+                            loader, "/internal/download", app_id, slot
+                        )
+                        if not package or len(package) < 1024:
+                            raise RuntimeError("private_control_package_empty")
+                        # private_asset_api_request verifies the returned SHA-256.
+                        print(
+                            f"Private control package ready: {app_id} {slot} ({len(package)} bytes)",
+                            flush=True,
+                        )
+                    except Exception as exc:
+                        failures.append(slot)
+                        status = getattr(getattr(exc, "response", None), "status_code", "")
+                        print(
+                            f"Private control package failed: {app_id} {slot} "
+                            f"{type(exc).__name__} {status}",
+                            flush=True,
+                        )
+                if failures:
+                    print(
+                        f"Private control package warm-up incomplete: {app_id} {','.join(failures)}",
+                        flush=True,
+                    )
             except Exception as exc:
                 status = getattr(getattr(exc, "response", None), "status_code", "")
                 print(f"Private catalog warm-up failed: {app_id} {type(exc).__name__} {status}", flush=True)
