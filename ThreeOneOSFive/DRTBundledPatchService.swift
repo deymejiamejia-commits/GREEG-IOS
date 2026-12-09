@@ -1686,6 +1686,26 @@ private enum DRTCombinedPatchCoordinator {
               Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
+        // Las opciones creadas desde el panel solo pueden aplicarse en su
+        // familia autorizada. El path procede del paquete firmado y el
+        // manifiesto privado; no se acepta una categoría cruzada.
+        let remoteCategoriesAllowed = slots.allSatisfy { slot in
+            guard slot.isRemoteCatalogOption else { return true }
+            guard let entry = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey),
+                  entry.enabled != false, entry.deleted != true,
+                  let targetPath = entry.targetPath, !targetPath.isEmpty else {
+                return false
+            }
+            switch slot.group {
+            case .hologram: return entry.category == "hologram"
+            case .avatar: return entry.category == "control"
+            case .textures: return entry.category == "texture"
+            case .sky: return false
+            }
+        }
+        guard remoteCategoriesAllowed else {
+            throw DRTCombinedSelectionError.incomplete
+        }
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
             throw DRTBundledPatchError.optionUnavailable
         }
