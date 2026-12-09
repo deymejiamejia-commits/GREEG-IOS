@@ -150,14 +150,15 @@ class ShortcutActionTests(unittest.TestCase):
             self.assertIn(group, service)
         self.assertNotIn('(.sky, "Cielo MOD")', service)
         self.assertNotIn('(.textures, "Texturas")', service)
-        self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", coordinator)
+        self.assertIn("filter { $0.group == .textures }", coordinator)
+        self.assertIn("UserDefaults.standard.set(retainedTextureIDs.map(\\.rawValue)", coordinator)
         activate = coordinator.split("func activate()", 1)[1].split("func deactivate()", 1)[0]
         self.assertIn("DRTSavedPatchProfile.load()", activate)
         deactivate = coordinator.split("func deactivate()", 1)[1].split("func deactivateTexture()", 1)[0]
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
         self.assertNotIn("ensureRemoteCatalog()", service)
 
-    def test_private_catalog_keys_match_the_28_enabled_package_records(self):
+    def test_private_catalog_keys_match_the_25_enabled_package_records(self):
         metadata = SOURCE.split("private func isValid(_ manifest: Catalog)", 1)[1].split("func update(_ raw: Data)", 1)[0]
         # Claves públicas del gateway privado; no son los asset_key históricos de Storage.
         for key in (
