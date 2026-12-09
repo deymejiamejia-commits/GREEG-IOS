@@ -1002,13 +1002,13 @@ enum DRTBundledPatchService {
     }
 
 
-    /// DESACTIVAR restaura los cuatro grupos: INICIO, HOLOGRAMAS, CIELO MOD y TEXTURAS.
+    /// DESACTIVAR restaura solo HOLOGRAMAS e INICIO.
+    /// Las texturas se conservan y se restauran exclusivamente con DESACTIVAR TEXTURA.
+    /// CIELO MOD ya no forma parte de la aplicación.
     static func deactivateAll() throws -> Int {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
-            (.avatar, "INICIO"),
-            (.sky, "Cielo MOD"),
-            (.textures, "Texturas")
+            (.avatar, "INICIO")
         ]
         var restored = 0
         var failures: [String] = []
@@ -1574,21 +1574,21 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard let selection = DRTSavedPatchProfile.load() else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        let slots = [selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap { $0 }
+        let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }
         guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
         try DRTCombinedPatchCoordinator.apply(slots)
         UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.activatedGroupsKey)
     }
 
     func deactivate() throws -> Int {
-        // APAGAR restaura hologramas, AIM y Cielo MOD; conserva las texturas.
+        // APAGAR restaura hologramas y opciones INICIO; conserva las texturas.
         let restored = try DRTBundledPatchService.deactivateAll()
         UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
     }
     func deactivateTexture() throws -> Bool {
         // Restaurar solo el recibo de la textura actualmente aplicada.
-        // No consulta el catálogo ni toca AIM, hologramas o Cielo MOD.
+        // No consulta el catálogo ni toca AIM, hologramas ni otras opciones.
         guard let active = DRTBundledPatchService.activeSlot(in: .textures) else {
             return false
         }
