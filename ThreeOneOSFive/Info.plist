@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>VM_STORE_LICENSE_URL</key>
-	<string>https://nexus-hack-remote.onrender.com/api/validate</string>
+	<string>https://vm-store-loco-keys.onrender.com/api/validate</string>
 	<key>GREEG_3105_PATCH_API_URL</key>
 	<string>https://nexus-hack-remote.onrender.com</string>
     <key>CFBundleDisplayName</key>
