@@ -14,7 +14,6 @@ workflows:
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
-        IPA_NAME: "NEXUS HACK EXTERNAL"
         GREEG_3105_PROTECTED_PATCHES: "1"
         GREEG_3105_PATCH_API_URL: "https://nexus-hack-remote.onrender.com"
     scripts:
@@ -300,7 +299,7 @@ workflows:
           rm -rf "$OUTPUT_DIR/Payload"
           COMMIT_REF=$(git -C "$CM_BUILD_DIR" rev-parse --short=12 HEAD)
           echo "3105 checkout: $(git -C "$CM_BUILD_DIR" rev-parse HEAD)"
-          IPA_PATH="$OUTPUT_DIR/${IPA_NAME}.ipa"
+          IPA_PATH="$OUTPUT_DIR/NEXUS-3105.ipa"
           STAGED_ZIP="$OUTPUT_DIR/.3105-packaging.ipa.zip"
           rm -f "$IPA_PATH" "$STAGED_ZIP"
           echo "=== Auditoría previa al ZIP: archivos más pesados ==="
@@ -427,9 +426,8 @@ workflows:
           python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --display-name "$DISPLAY_NAME" --output "$OUTPUT_DIR/security-release-manifest.json"
 
     artifacts:
-      - build/ios/ipa/*.ipa
+      - build/ios/ipa/NEXUS-3105.ipa
       - build/ios/ipa/security-release-manifest.json
       - build/ios/ipa/greeg-3105-assets-audit.json
       - build/ios/ipa/*.log
       - /tmp/xcodebuild_logs/*.log
-      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
