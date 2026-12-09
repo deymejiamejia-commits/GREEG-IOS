@@ -1170,10 +1170,16 @@ private final class NexusInterfaceAppearance: ObservableObject {
             guard let category = entry.category,
                   ["control", "hologram", "texture"].contains(category),
                   entry.enabled != false, entry.deleted != true,
-                  let targetPath = entry.targetPath, !targetPath.isEmpty,
                   let title = entry.displayName, !title.isEmpty else { return nil }
+            // Los hologramas conservan su destino dentro del paquete .3105.
+            // Controles y texturas remotos sí requieren target_path del catálogo.
+            if category != "hologram" && (entry.targetPath?.isEmpty ?? true) { return nil }
             return NexusRemoteOption(id: key, title: title, category: category)
         }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    func catalogTitle(_ key: String, fallback: String) -> String {
+        remoteOptions.first(where: { $0.id == key })?.title ?? fallback
     }
 
     func pageEnabled(_ id: String) -> Bool {
@@ -1800,7 +1806,7 @@ private struct NexusNativeHome: View {
                                 y: appearance.number("home.markers.head.y", fallback: 0.21, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.head.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.head.y", fallback: 0.18, minimum: 0.02, maximum: 0.98))),
-        Marker(title: "NECK", label: "CUELLO", slot: .neck, button: CGPoint(x: appearance.number("home.markers.neck.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
+        Marker(title: "NECK", label: "NECK", slot: .neck, button: CGPoint(x: appearance.number("home.markers.neck.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.markers.neck.y", fallback: 0.36, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.neck.x", fallback: 0.52, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.neck.y", fallback: 0.26, minimum: 0.02, maximum: 0.98))),
@@ -2809,14 +2815,14 @@ private struct DRTExternalPanel: View {
 
                 if page == .holograms {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: Int(appearance.number("holograms.columns", fallback: 2, minimum: 1, maximum: 4))), spacing: 10) {
-                        hologramTile("HOLO CALAVERA", slot: .bubbles, artwork: "holo_calavera")
-                        hologramTile("HOLO FUEGO", slot: .nexusLogo, artwork: "holo_fuego")
-                        hologramTile("HOLO HALLOWEN", slot: .holoPersonaje, artwork: "holo_hallowen")
-                        hologramTile("HOLO SANGRE", slot: .pablo, artwork: "holo_sangre")
-                        hologramTile("HOLO GREGG LOGO", slot: .holoGreggLogo, artwork: "holo_gregg_logo")
-                        hologramTile("HOLO MORTY", slot: .holoMorty, artwork: "holo_morty")
-                        hologramTile("HOLO BICHO RARO", slot: .holoBichoRaro, artwork: "holo_bicho_raro")
-                        hologramTile("HOLO VERDE", slot: .mencho, artwork: "holo_verde")
+                        hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
+                        hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
+                        hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
+                        hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
+                        hologramTile(appearance.catalogTitle("holo_gregg_logo", fallback: "HOLO GREGG LOGO"), slot: .holoGreggLogo, artwork: "holo_gregg_logo")
+                        hologramTile(appearance.catalogTitle("holo_morty", fallback: "HOLO MORTY"), slot: .holoMorty, artwork: "holo_morty")
+                        hologramTile(appearance.catalogTitle("holo_bicho_raro", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_raro")
+                        hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                     }
                 } else if page == .textures {
                     textureRow("Goku", slot: .textureGoku, name: "GOKU")
