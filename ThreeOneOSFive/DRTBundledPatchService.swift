@@ -1001,8 +1001,7 @@ enum DRTBundledPatchService {
     }
 
 
-    /// DESACTIVAR restaura solo HOLOGRAMAS e INICIO.
-    /// Las texturas se conservan y se restauran exclusivamente con DESACTIVAR TEXTURA.
+    /// APAGAR restaura todos los recibos activos de INICIO, HOLOGRAMAS y TEXTURAS.
     /// CIELO MOD ya no forma parte de la aplicación.
     static func deactivateAll() throws -> Int {
         try recoverInterruptedTransactions(in: [.hologram, .avatar, .textures])
@@ -1014,24 +1013,27 @@ enum DRTBundledPatchService {
         var restored = 0
         var failures: [String] = []
 
-        // Se continúa con los otros grupos aunque uno falle. Nunca declarar
-        // éxito total si queda una opción activa o una restauración pendiente.
+        // Puede haber más de un recibo histórico activo dentro del mismo grupo.
+        // Se restauran uno por uno, sin depender de la selección guardada.
         for entry in groups {
-            guard let slot = activeSlot(in: entry.group) else { continue }
-            do {
-                guard let receipt = latestReceipt(for: slot) else {
-                    throw DRTBundledPatchError.unexpectedContents
+            while let slot = activeSlot(in: entry.group) {
+                do {
+                    guard let receipt = latestReceipt(for: slot) else {
+                        throw DRTBundledPatchError.unexpectedContents
+                    }
+                    // La restauración transaccional admite estados mixtos seguros:
+                    // originales ya restaurados, reemplazos aún aplicados y destinos
+                    // ausentes con respaldo. Los contenidos desconocidos siguen bloqueados.
+                    try DevicePatchService.restore(receipt: receipt)
+                    guard confirmedReceipt(for: slot) == nil else {
+                        throw DRTBundledPatchError.unexpectedContents
+                    }
+                    restored += 1
+                } catch {
+                    failures.append(entry.name + ": " + error.localizedDescription)
+                    // Evitar un bucle si el recibo de este grupo no se pudo restaurar.
+                    break
                 }
-                // La restauración transaccional admite estados mixtos seguros:
-                // originales ya restaurados, reemplazos aún aplicados y destinos
-                // ausentes con respaldo. Los contenidos desconocidos siguen bloqueados.
-                try DevicePatchService.restore(receipt: receipt)
-                guard activeSlot(in: entry.group) == nil else {
-                    throw DRTBundledPatchError.unexpectedContents
-                }
-                restored += 1
-            } catch {
-                failures.append(entry.name + ": " + error.localizedDescription)
             }
         }
         if !failures.isEmpty {
