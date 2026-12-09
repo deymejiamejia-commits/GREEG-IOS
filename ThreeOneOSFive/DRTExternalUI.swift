@@ -1326,7 +1326,7 @@ private struct DRTExternalLogin: View {
                         .frame(width: width * 0.68, height: height * 0.087)
                         .contentShape(Rectangle())
                         .onTapGesture { keyboardFocused = true }
-                        .position(x: width * 0.495, y: height * 0.807)
+                        .position(x: width * 0.495, y: height * 0.67)
                         .accessibilityHidden(true)
 
                     TextField(hasArtwork ? "" : "Ingresa tu KEY", text: $key)
@@ -1342,7 +1342,7 @@ private struct DRTExternalLogin: View {
                         .onSubmit { Task { await checkKey() } }
                         .frame(width: width * 0.51, height: height * 0.054, alignment: .leading)
                         .background((keyboardFocused || !key.isEmpty) || !hasArtwork ? Color.black : Color.clear)
-                        .position(x: width * 0.542, y: height * 0.807)
+                        .position(x: width * 0.542, y: height * 0.67)
                         .accessibilityLabel("Ingresa tu KEY")
 
                     Button {
@@ -1359,12 +1359,12 @@ private struct DRTExternalLogin: View {
                                     .background(.blue, in: RoundedRectangle(cornerRadius: 8))
                             }
                         }
-                        .frame(width: width * 0.31, height: max(44, height * 0.085))
+                        .frame(width: width * 0.65, height: max(44, height * 0.11))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .position(x: width * 0.5, y: height * 0.9)
+                    .position(x: width * 0.5, y: height * 0.80)
                     .accessibilityLabel("Activar")
                 }
                 .frame(width: width, height: height)
