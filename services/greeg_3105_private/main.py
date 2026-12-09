@@ -88,12 +88,11 @@ def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_
 
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
-    # 28 claves canónicas que emite private-catalog y consume iOS.
+    # 25 claves activas: controles, hologramas y texturas; CIELO MOD eliminado.
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
     "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
-    "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
@@ -105,10 +104,9 @@ CATALOG_REQUIRED_SLOTS = frozenset({
     "head_antena", "body_antena", "neck_antena", "drag_antena",
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
     "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
-    "sky_mia", "sky_scarface", "sky_nexus",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
 app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
