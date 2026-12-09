@@ -1757,7 +1757,7 @@ private enum DRTShortcutLicenseGuard {
     }
 }
 
-// MARK: - Selección guiada (Visor 3D → Hologramas → AIM → Cielos Mod)
+// MARK: - Selección guiada (Visor 3D → Hologramas → INICIO)
 // Las tarjetas cambian una selección pendiente; ningún parche se aplica
 // hasta pulsar GUARDAR. La activación se hace desde Atajos. Cada grupo tiene un destino independiente.
 private enum DRTPatchUX {
@@ -1952,7 +1952,7 @@ private enum DRTCombinedPatchCoordinator {
 
 /// Componente compartido entre 3105 y 3106. No muestra URLs ni datos de APIs.
 /// Interfaz minimalista: las opciones se muestran directamente sobre negro.
-/// La sección de Cielos Mod y todos los fondos/fotografías se eliminaron.
+/// La sección de Cielo MOD se eliminó; HOLOGRAMAS y TEXTURAS permanecen independientes.
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
