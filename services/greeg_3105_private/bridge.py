@@ -151,10 +151,8 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
     response = None
     for attempt in range(3):
         try:
-            license_api_url = os.environ.get(
-                "GREGG_LICENSE_API_URL",
-                "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate",
-            ).strip()
+            # The single shared license authority for both official app IDs.
+            license_api_url = "https://vm-store-loco-keys.onrender.com/api/validate"
             candidate = httpx.post(
                 license_api_url,
                 json={"key": normalized_key, "device_id": normalized_device, "app_id": app_id},
