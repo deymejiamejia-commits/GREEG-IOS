@@ -19,7 +19,7 @@
 <p class="muted">Coordenadas normalizadas de 0.02 a 0.98. “Botón” mueve la etiqueta; “anclaje” mueve el punto de conexión sobre el personaje.</p>
 <div class="grid">
 <label>Color principal<input id="accent_color" type="color" value="#45B3FF"></label>
-<label>Título de la aplicación<input id="brand_title" value="NEXUS HACK"></label>
+<label>Nombre de la aplicación (título interno remoto)<input id="brand_title" value="VM STORE"></label>
 <label>Etiqueta HOLOGRAMAS<input id="label_holograms" value="HOLOGRAMAS"></label>
 <label>Etiqueta TEXTURAS<input id="label_textures" value="TEXTURAS"></label>
 <label>Etiqueta ESTADÍSTICAS<input id="label_stats" value="ESTADISTICAS"></label>
@@ -51,7 +51,7 @@ var layoutFields=[
 ];
 function loadLayoutControls(cfg){var values=cfg.components||{};layoutFields.forEach(function(f){$(f[0]).value=values[f[1]]==null?f[2]:values[f[1]]})}
 function saveLayoutControls(cfg){cfg.components=cfg.components||{};layoutFields.forEach(function(f){var raw=$(f[0]).value;if(raw==="")return;var n=Number(raw);if(Number.isFinite(n)){var min=f[0]==="character_height"?0.8:(f[0]==="hologram_columns"?1:0.02),max=f[0]==="character_height"?2.4:(f[0]==="hologram_columns"?4:0.98);cfg.components[f[1]]=Math.min(max,Math.max(min,n))}})}
-function loadBrandControls(cfg){var labels=cfg.labels||{};$("accent_color").value="#"+(cfg.accent||"45B3FF");$("brand_title").value=labels["X TERMINIO V2"]||"NEXUS HACK";$("label_holograms").value=labels.HOLOGRAMAS||"HOLOGRAMAS";$("label_textures").value=labels.TEXTURAS||"TEXTURAS";$("label_stats").value=labels.ESTADISTICAS||"ESTADISTICAS"}
+function loadBrandControls(cfg){var labels=cfg.labels||{};$("accent_color").value="#"+(cfg.accent||"45B3FF");$("brand_title").value=labels["X TERMINIO V2"]||"VM STORE";$("label_holograms").value=labels.HOLOGRAMAS||"HOLOGRAMAS";$("label_textures").value=labels.TEXTURAS||"TEXTURAS";$("label_stats").value=labels.ESTADISTICAS||"ESTADISTICAS"}
 function saveBrandControls(cfg){cfg.labels=cfg.labels||{};cfg.accent=$("accent_color").value.replace("#","").toUpperCase();cfg.labels["X TERMINIO V2"]=$("brand_title").value.trim();cfg.labels.HOLOGRAMAS=$("label_holograms").value.trim();cfg.labels.TEXTURAS=$("label_textures").value.trim();cfg.labels.ESTADISTICAS=$("label_stats").value.trim()}
 function showApp(){$("login").classList.add("hidden");$("app").classList.remove("hidden");$("logout").classList.remove("hidden");loadAssets().catch(function(e){notice(e.message,true)})}
 $("enter").onclick=function(){token=$("token").value.trim();if(token.length<40)return notice("Clave no válida",true);sessionStorage.setItem("nexus_admin_token",token);showApp()};
