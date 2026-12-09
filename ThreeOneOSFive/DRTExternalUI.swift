@@ -3294,6 +3294,7 @@ private struct DRTExternalPanel: View {
             }
             NexusChristmasOverlay3105()
         }
+        .animation(.spring(response: 0.42, dampingFraction: 0.88), value: nativePage)
         .alert("Atajos de X TERMINIO EXTERNAL", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
