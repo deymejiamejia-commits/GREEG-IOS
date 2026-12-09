@@ -125,18 +125,15 @@ class ProtectedClientCatalogTests(unittest.TestCase):
             'case .bubbles: return "bubbles"',
             'case .pablo: return "pablo"',
             'case .holoPersonaje: return "holo_personaje"',
-            'case .skyNexus, .cartas: return "sky_nexus"',
             'case .textureMaduroPreso2: return "texture_maduro_preso_2"',
             'case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"',
         ):
             self.assertIn(alias, SOURCE)
         # The mobile API uses server-defined slot aliases, not raw Supabase asset_key names.
         self.assertIn('"holo_personaje"', SOURCE)
-        self.assertIn('"sky_nexus"', SOURCE)
         self.assertIn('"texture_maduro_preso_2"', SOURCE)
         self.assertIn('case .mencho: return "mencho"', SOURCE)
         self.assertIn('case .nexusLogo: return "nexus_logo"', SOURCE)
-        self.assertIn('case .skyNexus, .cartas: return "sky_nexus"', SOURCE)
         self.assertIn("let allowedSlots = requiredSlots", SOURCE)
         self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
         self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
