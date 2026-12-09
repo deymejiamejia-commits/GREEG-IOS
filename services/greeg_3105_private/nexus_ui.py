@@ -80,8 +80,8 @@ button,.item{ -webkit-tap-highlight-color:transparent } button:active,.holo:acti
 <input id="ffUid" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="Escribe tu UID">
 <label for="ffRegion">REGIÓN</label>
 <select id="ffRegion"><option value="br">BR</option><option value="ind">IND</option><option value="sg">SG</option></select>
-<button id="ffLoad" type="button">CONSULTAR Y ACTUALIZAR PERSONAJE</button>
-<p class="hint">El mismo UID consulta tus estadísticas y obtiene las prendas equipadas.</p>
+<button id="ffLoad" type="button">GENERAR PANEL DE ESTADÍSTICAS</button>
+<p class="hint">Consulta partidas, victorias, eliminaciones, K/D, tiros a la cabeza y rangos cuando el proveedor disponga de esos datos. También carga la vista previa del atuendo.</p>
 </div></section>
 </main>
 <nav><button class="active" data-page="home">◎<br>INICIO</button><button data-page="holograms">⬡<br>HOLOGRAMAS</button></nav>
