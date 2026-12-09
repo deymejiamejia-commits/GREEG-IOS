@@ -303,6 +303,8 @@ class ShortcutActionTests(unittest.TestCase):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
         self.assertIn('(.textures, "Texturas")', service)
+        self.assertIn("while let slot = activeSlot(in: entry.group)", service)
+        self.assertIn("confirmedReceipt(for: slot) == nil", service)
 
     def test_deactivation_does_not_require_remote_catalog(self):
         service = SOURCE.split("static func toggle(", 1)[1].split(
