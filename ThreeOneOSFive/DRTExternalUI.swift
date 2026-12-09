@@ -1118,7 +1118,11 @@ private enum Target: String, Hashable {
         }
     }
     var spokenName: String {
-        self == .magic ? "BALAS MÁGICAS" : rawValue
+        switch self {
+        case .magic: return "BALAS MÁGICAS" // Compatibilidad interna con recibos anteriores.
+        case .chest: return "CHEST"
+        default: return rawValue
+        }
     }
     var activationWord: String {
         self == .magic ? "ACTIVADAS" : "ACTIVADO"
@@ -1693,8 +1697,9 @@ private struct DRTExternalPanel: View {
                             lucioTargetButton(.chest, width: third)
                         }
                         HStack(spacing: 10) {
-                            lucioTargetButton(.magic, width: max(85, (width - 10) / 2))
+                            Spacer(minLength: 0)
                             lucioTargetButton(.drag, width: max(85, (width - 10) / 2))
+                            Spacer(minLength: 0)
                         }
                     }
                 }
@@ -1743,7 +1748,7 @@ private struct DRTExternalPanel: View {
                     .font(.system(size: 17, weight: .black))
                     .foregroundStyle(active ? .green : .white)
                     .frame(width: 24)
-                Text(target == .magic ? "BALAS MÁGICAS" : target.rawValue.uppercased())
+                Text(target.spokenName)
                     .font(.system(size: 12, weight: .black, design: .rounded))
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .lineLimit(2)
