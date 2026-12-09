@@ -2593,106 +2593,156 @@ private struct DRTExternalPanel: View {
 
     private func freeFireCareerReport(_ profile: NexusFreeFireProfile, tint: Color) -> some View {
         let modes = ["SOLO", "DÚO", "ESCUADRA"]
-        let available = modes.filter { mode in
-            profile.statistics.contains { $0.0.hasPrefix("BR · \(mode) · ") }
-        }
+        let available = modes.filter { mode in profile.statistics.contains { $0.0.hasPrefix("BR · \\(mode) · ") } }
         let selected = available.contains(freeFireCareerMode) ? freeFireCareerMode : available.first ?? ""
-        let prefix = "BR · \(selected) · "
+        let prefix = "BR · \\(selected) · "
         let metrics = available.isEmpty ? profile.statistics : profile.statistics.compactMap { item -> (String, String)? in
             guard item.0.hasPrefix(prefix) else { return nil }
             return (String(item.0.dropFirst(prefix.count)), item.1)
         }
         let highlights: [(key: String, label: String, color: Color)] = [
-            ("ELIMINACIONES DE CABEZA %", "BAJAS DE CABEZA", tint),
-            ("VICTORIAS %", "VICTORIAS", .mint),
+            ("ELIMINACIONES DE CABEZA %", "PRECISIÓN A LA CABEZA", tint),
+            ("VICTORIAS %", "TASA DE VICTORIA", .mint),
             ("DAÑO POR PARTIDA", "DAÑO PROMEDIO", .purple),
-            ("K/D", "K/D", .orange),
+            ("K/D", "RELACIÓN K/D", .orange)
         ]
         let hasHighlights = highlights.contains { metric in metrics.contains { $0.0 == metric.key } }
+        let core = ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"]
+        let summary = core.compactMap { key in metrics.first { $0.0 == key } }
+        let additional = metrics.filter { item in !core.contains(item.0) && !highlights.contains { $0.key == item.0 } }
 
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("BR · CARRERA")
-                .font(.caption.weight(.heavy)).tracking(1).foregroundStyle(tint)
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 11) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 13)
+                        .fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Image(systemName: "chart.xyaxis.line").font(.system(size: 20, weight: .bold)).foregroundStyle(tint)
+                }.frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("CENTRO DE RENDIMIENTO").font(.system(size: 12, weight: .black)).tracking(0.8)
+                    Text("ANÁLISIS DE CARRERA · BATTLE ROYALE")
+                        .font(.system(size: 8, weight: .bold)).tracking(0.6).foregroundStyle(.white.opacity(0.52))
+                }
+                Spacer()
+                Image(systemName: "waveform.path.ecg").font(.system(size: 17, weight: .semibold)).foregroundStyle(tint)
+            }
+            .foregroundStyle(.white)
+
             if metrics.isEmpty {
-                Text("Estadísticas detalladas no disponibles.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                VStack(spacing: 8) {
+                    Image(systemName: "chart.bar.xaxis").font(.system(size: 28, weight: .light)).foregroundStyle(tint)
+                    Text("ESTADÍSTICAS NO DISPONIBLES").font(.caption.weight(.heavy)).foregroundStyle(.white)
+                    Text("El servidor no entregó métricas detalladas para este modo.")
+                        .font(.caption2).foregroundStyle(.white.opacity(0.58)).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity).padding(.vertical, 22)
             } else {
                 if available.count > 1 {
-                    Picker("Modo de carrera", selection: Binding(
-                        get: { selected },
-                        set: {
-                            freeFireCareerMode = $0
-                            expandedCareerStats = false
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("MODO DE JUEGO").font(.system(size: 9, weight: .black)).tracking(0.8).foregroundStyle(.white.opacity(0.58))
+                        Picker("Modo de carrera", selection: Binding(
+                            get: { selected },
+                            set: { freeFireCareerMode = $0; expandedCareerStats = false }
+                        )) {
+                            ForEach(available, id: \.self) { mode in Text(mode).tag(mode) }
                         }
-                    )) {
-                        ForEach(available, id: \.self) { mode in
-                            Text(mode).tag(mode)
-                        }
+                        .pickerStyle(.segmented).tint(tint)
                     }
-                    .pickerStyle(.segmented)
                 }
                 if hasHighlights {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 65))], spacing: 8) {
-                        ForEach(Array(highlights.enumerated()), id: \.offset) { _, metric in
-                            if let value = metrics.first(where: { $0.0 == metric.key })?.1 {
-                                freeFireMetricCard(metric.label, value: value, tint: metric.color)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("INDICADORES CLAVE").font(.system(size: 9, weight: .black)).tracking(0.9).foregroundStyle(.white.opacity(0.66))
+                            Spacer()
+                            Text("DATOS DE CUENTA").font(.system(size: 8, weight: .black, design: .monospaced)).foregroundStyle(tint)
+                        }
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                            ForEach(Array(highlights.enumerated()), id: \.offset) { _, metric in
+                                if let value = metrics.first(where: { $0.0 == metric.key })?.1 {
+                                    freeFireMetricCard(metric.label, value: value, tint: metric.color)
+                                }
                             }
                         }
                     }
                 }
-                Text("REPORTE GENERAL").font(.caption.weight(.heavy)).foregroundStyle(tint)
-                let core = ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"]
-                let summary = core.compactMap { key in metrics.first { $0.0 == key } }
-                let additional = metrics.filter { item in
-                    !core.contains(item.0) && !highlights.contains { $0.key == item.0 }
-                }
                 if !summary.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 80))], spacing: 5) {
-                        ForEach(Array(summary.enumerated()), id: \.offset) { _, item in
-                            freeFireMetricCard(item.0, value: item.1, tint: tint)
-                        }
-                    }
-                }
-                if !additional.isEmpty {
-                    DisclosureGroup("Más estadísticas", isExpanded: $expandedCareerStats) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 5) {
-                            ForEach(Array(additional.enumerated()), id: \.offset) { _, item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("RESUMEN DE PARTIDAS").font(.system(size: 9, weight: .black)).tracking(0.9).foregroundStyle(.white.opacity(0.66))
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                            ForEach(Array(summary.enumerated()), id: \.offset) { _, item in
                                 freeFireMetricCard(item.0, value: item.1, tint: tint)
                             }
                         }
                     }
-                    .font(.caption)
+                }
+                if !additional.isEmpty {
+                    DisclosureGroup(isExpanded: $expandedCareerStats) {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                            ForEach(Array(additional.enumerated()), id: \.offset) { _, item in
+                                freeFireMetricCard(item.0, value: item.1, tint: tint)
+                            }
+                        }.padding(.top, 9)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.grid.2x2.fill").foregroundStyle(tint)
+                            Text("EXPLORAR TODAS LAS MÉTRICAS").font(.system(size: 9, weight: .black)).tracking(0.6)
+                            Spacer()
+                            Text("\\(additional.count)").font(.system(size: 9, weight: .black, design: .monospaced)).foregroundStyle(tint)
+                        }.foregroundStyle(.white)
+                    }
+                    .tint(tint).padding(11)
+                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(tint.opacity(0.24)))
                 }
             }
         }
-        .padding(7)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.55)))
+        .padding(13)
+        .background(LinearGradient(colors: [Color(red: 0.035, green: 0.075, blue: 0.12), .black], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(LinearGradient(colors: [tint.opacity(0.72), tint.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        .shadow(color: tint.opacity(0.13), radius: 18, y: 7)
+        .animation(.spring(response: 0.42, dampingFraction: 0.84), value: selected)
     }
 
     private func freeFireMetricCard(_ label: String, value: String, tint: Color) -> some View {
         let progress = value.hasSuffix("%") ? Double(value.dropLast().replacingOccurrences(of: ",", with: ".")) : nil
-        return VStack(spacing: 5) {
-            Text(label).font(.caption2.weight(.bold))
-                .foregroundStyle(.secondary).multilineTextAlignment(.center)
-            if let progress, (0...100).contains(progress) {
-                ZStack {
-                    Circle().stroke(tint.opacity(0.2), lineWidth: 4)
-                    Circle().trim(from: 0, to: CGFloat(progress / 100))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Text(value).font(.caption.weight(.heavy)).monospacedDigit()
-                }
-                .frame(width: 40, height: 40)
-            } else {
-                Text(value).font(.headline.weight(.heavy)).monospacedDigit()
-                    .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+        let isPercentage = progress.map { (0...100).contains($0) } ?? false
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5) {
+                Circle().fill(tint).frame(width: 5, height: 5).shadow(color: tint.opacity(0.9), radius: 4)
+                Text(label).font(.system(size: 8, weight: .black)).tracking(0.45)
+                    .foregroundStyle(.white.opacity(0.66)).lineLimit(2).minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
             }
+            HStack(alignment: .center, spacing: 8) {
+                if isPercentage, let progress {
+                    ZStack {
+                        Circle().stroke(tint.opacity(0.15), lineWidth: 5)
+                        Circle().trim(from: 0, to: CGFloat(progress / 100))
+                            .stroke(AngularGradient(colors: [tint.opacity(0.45), tint, .white.opacity(0.9)], center: .center),
+                                    style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Text(value).font(.system(size: 10, weight: .black, design: .rounded))
+                            .monospacedDigit().minimumScaleFactor(0.65).lineLimit(1)
+                    }.frame(width: 48, height: 48)
+                } else {
+                    Text(value).font(.system(size: 23, weight: .black, design: .rounded))
+                        .monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.58)
+                        .shadow(color: tint.opacity(0.28), radius: 8)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: isPercentage ? "target" : "chart.bar.fill")
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint.opacity(0.72))
+            }
+            Capsule().fill(tint.opacity(0.12)).frame(height: 3)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(LinearGradient(colors: [tint, tint.opacity(0.28)], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: isPercentage ? nil : 28)
+                }
         }
-        .frame(maxWidth: .infinity, minHeight: 32)
-        .padding(5)
-        .background(Color(red: 0.025, green: 0.045, blue: 0.085), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(tint.opacity(0.3)))
+        .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+        .padding(10)
+        .background(LinearGradient(colors: [tint.opacity(0.13), Color(red: 0.025, green: 0.04, blue: 0.07)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(LinearGradient(colors: [tint.opacity(0.52), tint.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .shadow(color: tint.opacity(0.09), radius: 9, y: 4)
         .accessibilityElement(children: .combine)
     }
 
@@ -2836,22 +2886,46 @@ private struct DRTExternalPanel: View {
     }
 
     private var compactStatusPage: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Text(appearance.label("X TERMINIO V2") + " · " + appearance.label("ESTADISTICAS")).font(.headline.weight(.heavy))
-                    .accessibilityAddTraits(.isHeader)
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 13)
+                        .fill(LinearGradient(colors: [Color.red.opacity(0.28), Color.purple.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Image(systemName: "chart.bar.xaxis").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                }.frame(width: 43, height: 43)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("ESTADO").font(.system(size: 18, weight: .black)).tracking(1)
+                    Text("PANEL DE ESTADÍSTICAS").font(.system(size: 8, weight: .heavy)).tracking(1.1).foregroundStyle(.white.opacity(0.55))
+                }
                 Spacer()
                 Menu {
-                    Button("ID") { editFreeFireID() }
-                    Button("Actualizar") { Task { await loadFreeFireProfile() } }
+                    Button("Editar UID", systemImage: "person.text.rectangle") { editFreeFireID() }
+                    Button("Actualizar datos", systemImage: "arrow.clockwise") { Task { await loadFreeFireProfile() } }
                         .disabled(freeFireBusy || freeFireUID.isEmpty)
-                    Button("Guardar para atajos", action: saveShortcutSelection).disabled(patchBusy)
-                    if appearance.pageEnabled("textures") { Button("Texturas") { openNativePage(.textures) } }
+                    Button("Guardar para Atajos", systemImage: "checkmark.icloud", action: saveShortcutSelection).disabled(patchBusy)
+                    if appearance.pageEnabled("textures") { Button("Texturas", systemImage: "square.grid.2x2") { openNativePage(.textures) } }
                 } label: {
-                    Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Opciones de Estado")
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 42, height: 42).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
+                        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.white.opacity(0.14)))
+                }.accessibilityLabel("Opciones de Estado")
             }
+            HStack(spacing: 8) {
+                Button { editFreeFireID() } label: {
+                    Label("EDITAR UID", systemImage: "person.crop.circle.badge.gearshape")
+                        .font(.system(size: 9, weight: .black)).tracking(0.4)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(LinearGradient(colors: [Color.red.opacity(0.30), Color.red.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 11))
+                        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color.red.opacity(0.45)))
+                }.buttonStyle(.plain)
+                Button { Task { await loadFreeFireProfile() } } label: {
+                    Label(freeFireBusy ? "CONSULTANDO" : "ACTUALIZAR", systemImage: "arrow.clockwise")
+                        .font(.system(size: 9, weight: .black)).tracking(0.4)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(LinearGradient(colors: [Color.cyan.opacity(0.25), Color.blue.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 11))
+                        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color.cyan.opacity(0.42)))
+                }.buttonStyle(.plain).disabled(freeFireBusy || freeFireUID.isEmpty)
+            }.foregroundStyle(.white)
             ViewThatFits(in: .vertical) {
                 compactStatusContent.fixedSize(horizontal: false, vertical: true)
                 ScrollView { compactStatusContent }
@@ -2859,10 +2933,9 @@ private struct DRTExternalPanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             interfaceTabs(selected: .status, compact: true)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .frame(maxWidth: 600)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .frame(maxWidth: 600).frame(maxWidth: .infinity)
+        .background(LinearGradient(colors: [Color(red: 0.025, green: 0.035, blue: 0.07), .black], startPoint: .top, endPoint: .bottom))
         .buttonStyle(.plain)
     }
 
