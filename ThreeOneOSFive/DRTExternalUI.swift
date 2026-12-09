@@ -1102,6 +1102,35 @@ private final class NexusInterfaceAppearance: ObservableObject {
     @Published private var remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:]
     @Published private var catalogEntries: [String: DRTPrivatePatchMetadata.Entry] = [:]
     private var refreshing = false
+    @Published private(set) var loginVideoURL: URL?
+
+    private struct LoginBackgroundResponse: Decodable {
+        let url: String
+    }
+
+    @MainActor func refreshLoginVideo(appID: String) async {
+        guard appID == "3105" || appID == "3106",
+              let endpoint = URL(string: "https://klyjjjebzsahehqrlenz.supabase.co/functions/v1/private-catalog") else { return }
+        var request = URLRequest(url: endpoint, timeoutInterval: 20)
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("sb_publishable_6LvHbp6JfrfU0TeOnJw0JQ_t6aNcqwf", forHTTPHeaderField: "apikey")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "action": "login_background", "app_id": appID
+        ], options: [.sortedKeys])
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let payload = try? JSONDecoder().decode(LoginBackgroundResponse.self, from: data),
+                  let url = URL(string: payload.url),
+                  url.scheme?.lowercased() == "https", url.host != nil else { return }
+            loginVideoURL = url
+        } catch {
+            // El login sigue disponible con su fondo alternativo si la red falla.
+        }
+    }
+
 
     private init() {}
 
@@ -1374,7 +1403,7 @@ private struct DRTExternalLogin: View {
                 let hasArtwork = image != nil
 
                 ZStack {
-                    NexusRemoteLoopingVideoBackground(url: appearance.videoArtwork("login"))
+                    NexusRemoteLoopingVideoBackground(url: appearance.loginVideoURL)
                         .frame(width: width, height: height)
                         .clipped()
                         .allowsHitTesting(false)
@@ -1384,7 +1413,7 @@ private struct DRTExternalLogin: View {
                             .frame(width: width, height: height)
                             .accessibilityHidden(true)
                             .allowsHitTesting(false)
-                    } else if appearance.videoArtwork("login") == nil {
+                    } else if appearance.loginVideoURL == nil {
                         Text(appearance.label("X TERMINIO V2"))
                             .font(.largeTitle.weight(.black))
                             .foregroundStyle(.white)
@@ -1467,6 +1496,7 @@ private struct DRTExternalLogin: View {
         .ignoresSafeArea(.container)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            await appearance.refreshLoginVideo(appID: "3105")
             await appearance.refresh()
         }
     }
