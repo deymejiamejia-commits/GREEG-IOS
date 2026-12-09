@@ -8,6 +8,7 @@ import CoreImage
 import CoreVideo
 import UniformTypeIdentifiers
 import WebKit
+import Charts
 
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
@@ -824,6 +825,12 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
     func updateUIView(_ view: SCNView, context: Context) {}
 }
 
+private struct DRTFreeFireCareerMetric: Identifiable {
+    let name: String
+    let value: Double
+    var id: String { name }
+}
+
 private struct DRTFreeFireProfileSummary {
     let uid: String
     let nickname: String
@@ -838,6 +845,9 @@ private struct DRTFreeFireProfileSummary {
     let creditScore: String
     let equippedClothingIDs: [String]
     let outfitPreview: UIImage?
+    let soloStats: [DRTFreeFireCareerMetric]
+    let duoStats: [DRTFreeFireCareerMetric]
+    let squadStats: [DRTFreeFireCareerMetric]
 }
 
 private struct DRTExternalPanel: View {
@@ -922,6 +932,10 @@ private struct DRTExternalPanel: View {
                             Text("LIKES: \(profile.likes)  ·  CRÉDITO: \(profile.creditScore)")
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.75))
+
+                            careerStatsCard("BATALLA CAMPAL · SOLO", metrics: profile.soloStats)
+                            careerStatsCard("BATALLA CAMPAL · DÚO", metrics: profile.duoStats)
+                            careerStatsCard("BATALLA CAMPAL · ESCUADRA", metrics: profile.squadStats)
                             if let image = profile.outfitPreview {
                                 Image(uiImage: image)
                                     .resizable()
@@ -1019,6 +1033,50 @@ private struct DRTExternalPanel: View {
         }
     }
 
+
+    @ViewBuilder
+    private func careerStatsCard(_ title: String, metrics: [DRTFreeFireCareerMetric]) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(title)
+                .font(.system(size: 11, weight: .black, design: .rounded))
+                .tracking(0.8)
+                .foregroundStyle(Neon.cyan)
+            if metrics.isEmpty {
+                Text("El proveedor no entregó estadísticas para este modo.")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+            } else {
+                Chart(metrics) { metric in
+                    BarMark(
+                        x: .value("Métrica", metric.name),
+                        y: .value("Total", metric.value)
+                    )
+                    .foregroundStyle(LinearGradient(colors: [Neon.cyan, Neon.purple],
+                                                    startPoint: .bottom, endPoint: .top))
+                    .cornerRadius(5)
+                }
+                .chartLegend(.hidden)
+                .frame(height: 155)
+                VStack(spacing: 6) {
+                    ForEach(metrics) { metric in
+                        HStack {
+                            Text(metric.name)
+                                .foregroundStyle(.white.opacity(0.72))
+                            Spacer()
+                            Text(metric.value.formatted(.number.precision(.fractionLength(0...2))))
+                                .font(.system(.caption, design: .monospaced).weight(.bold))
+                                .foregroundStyle(.white)
+                        }
+                        .font(.system(size: 10, weight: .semibold))
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).stroke(Neon.cyan.opacity(0.20), lineWidth: 1))
+    }
+
     @MainActor private func loadFreeFireProfile(uid: String, region: String) async {
         guard !freeFireProfileBusy else { return }
         let cleanUID = uid.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1098,6 +1156,22 @@ private struct DRTExternalPanel: View {
             let image = (root["outfitPreviewImageBase64"] as? String)
                 .flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }
             let clothingIDs = (root["equippedClothingIDs"] as? [String] ?? []).prefix(32).map { $0 }
+
+            let rawCareerStats = root["stats"] as? [String: [String: Any]] ?? [:]
+            func careerMetrics(_ mode: String) -> [DRTFreeFireCareerMetric] {
+                let source = rawCareerStats[mode] ?? [:]
+                let chartNames: Set<String> = ["Partidas", "Victorias", "Eliminaciones", "Muertes", "Eliminaciones de cabeza"]
+                return source.compactMap { name, raw -> DRTFreeFireCareerMetric? in
+                    guard chartNames.contains(name) else { return nil }
+                    let value: Double?
+                    if let number = raw as? NSNumber { value = number.doubleValue }
+                    else if let string = raw as? String { value = Double(string.replacingOccurrences(of: "%", with: "")) }
+                    else { value = nil }
+                    guard let value, value.isFinite else { return nil }
+                    return DRTFreeFireCareerMetric(name: name, value: value)
+                }.sorted { $0.value > $1.value }
+            }
+
             freeFireProfile = DRTFreeFireProfileSummary(
                 uid: cleanUID,
                 nickname: root["nickname"] as? String ?? "Jugador",
@@ -1111,7 +1185,10 @@ private struct DRTExternalPanel: View {
                 likes: String(describing: root["likes"] ?? "—"),
                 creditScore: String(describing: root["creditScore"] ?? "—"),
                 equippedClothingIDs: clothingIDs,
-                outfitPreview: image
+                outfitPreview: image,
+                soloStats: careerMetrics("brCareer_solo"),
+                duoStats: careerMetrics("brCareer_duo"),
+                squadStats: careerMetrics("brCareer_squad")
             )
             showingFreeFireProfile = true
         } catch {
