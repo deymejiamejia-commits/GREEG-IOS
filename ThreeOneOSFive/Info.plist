@@ -9,7 +9,7 @@
 	<key>GREEG_3105_PATCH_API_URL</key>
 	<string>https://nexus-hack-remote.onrender.com</string>
     <key>CFBundleDisplayName</key>
-	<string>X TERMINIO V2</string>
+	<string>VM STORE</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
