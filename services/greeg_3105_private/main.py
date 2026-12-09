@@ -98,7 +98,7 @@ SUPPORTED_SLOTS = frozenset({
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
 })
 LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
-# Must match the 28-slot manifest emitted by the private Supabase catalog.
+# Must match the 25 canonical slots emitted by the private Supabase catalog.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
