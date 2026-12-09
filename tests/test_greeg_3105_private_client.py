@@ -44,19 +44,24 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("#if DEBUG", SOURCE)
         self.assertIn("configuredBaseURL.trimmingCharacters", SOURCE)
 
-    def test_remote_catalog_replaces_old_static_mappings(self):
+    def test_remote_catalog_uses_canonical_slot_mappings(self):
         self.assertIn("var packageID: UUID {", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID", SOURCE)
         self.assertNotIn("?? UUID()", SOURCE)
         self.assertIn("UUID(uuid: (0, 0, 0, 0", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256", SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID", SOURCE)
-        self.assertIn('case .tocino, .holoMorty: return "holo_morty"', SOURCE)
-        self.assertIn('case .holoBichoRaro: return "holo_bicho_verde"', SOURCE)
-        self.assertIn('case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"', SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID", SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256", SOURCE)
-        self.assertIn("DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID", SOURCE)
+        for mapping in (
+            'case .tocino, .holoMorty: return "holo_morty"',
+            'case .mencho: return "holo_verde"',
+            'case .holoBichoRaro: return "holo_bicho_raro"',
+            'case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"',
+            'case .nexusLogo: return "holo_fuego"',
+            'case .bubbles: return "holo_calavera"',
+            'case .pablo: return "holo_sangre"',
+            'case .holoPersonaje: return "holo_hallowen"',
+        ):
+            self.assertIn(mapping, SOURCE)
 
     def test_legacy_holograms_resolve_to_shared_catalog_slots(self):
         ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
@@ -107,40 +112,20 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        # Catálogo vigente: 8 controles, 8 hologramas, 3 cielos y 9 texturas.
-        # Se comprueban las claves reales de catalog_assets, no los alias visuales.
+        # 28 claves canónicas: 8 controles, 8 hologramas, 3 cielos y 9 texturas.
         for slot in (
             "head", "neck", "chest", "drag",
             "head_antena", "body_antena", "neck_antena", "drag_antena",
-            "bubbles", "nexus_logo", "holo_personaje", "pablo",
-            "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
+            "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
+            "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
             "sky_mia", "sky_scarface", "sky_nexus",
             "texture_goku", "texture_gordo", "texture_javier_miller",
             "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
             "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
         ):
             self.assertIn('"' + slot + '"', SOURCE)
-        for alias in (
-            'case .mencho: return "mencho"',
-            'case .nexusLogo: return "nexus_logo"',
-            'case .bubbles: return "bubbles"',
-            'case .pablo: return "pablo"',
-            'case .holoPersonaje: return "holo_personaje"',
-            'case .skyNexus, .cartas: return "sky_nexus"',
-            'case .textureMaduroPreso2: return "texture_maduro_preso_2"',
-            'case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"',
-        ):
-            self.assertIn(alias, SOURCE)
-        # The mobile API uses server-defined slot aliases, not raw Supabase asset_key names.
-        self.assertIn('"holo_personaje"', SOURCE)
-        self.assertIn('"sky_nexus"', SOURCE)
-        self.assertIn('"texture_maduro_preso_2"', SOURCE)
-        self.assertIn('case .mencho: return "mencho"', SOURCE)
-        self.assertIn('case .nexusLogo: return "nexus_logo"', SOURCE)
-        self.assertIn('case .skyNexus, .cartas: return "sky_nexus"', SOURCE)
-        self.assertIn("let allowedSlots = requiredSlots", SOURCE)
-        self.assertIn("requiredSlots.isSubset(of: Set(manifest.slots.keys))", SOURCE)
-        self.assertIn("Set(manifest.slots.keys).isSubset(of: allowedSlots)", SOURCE)
+        self.assertIn("requiredSlots.isSubset(of: receivedSlots)", SOURCE)
+        self.assertIn("validDynamicKeys", SOURCE)
 
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
