@@ -95,6 +95,17 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", UI)
         self.assertIn("shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot", UI)
 
+    def test_cielo_mod_is_absent_from_native_ui_and_deactivation_preserves_textures(self):
+        self.assertNotIn("CIELO MOD", UI)
+        self.assertNotIn("CIELO MIA", UI)
+        self.assertNotIn("shortcutSkySelection", UI)
+        self.assertNotIn("selectShortcutSky", UI)
+        deactivate = SOURCE.split("static func deactivateAll()", 1)[1].split(
+            "fileprivate static func preflightTarget", 1)[0]
+        self.assertNotIn("(.sky,", deactivate)
+        self.assertNotIn("(.textures,", deactivate)
+        self.assertIn("func deactivateTexture() throws -> Bool", SOURCE)
+
     def test_antenna_choice_persists_across_native_page_reappearance(self):
         self.assertIn('nexus.3105.shortcut.aim.selection.v1', UI)
         self.assertIn('shortcutAimSelection?.rawValue ?? "__NONE__"', UI)
