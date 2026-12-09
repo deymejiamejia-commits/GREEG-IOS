@@ -2899,11 +2899,11 @@ private struct DRTExternalPanel: View {
                 }
                 Spacer()
                 Menu {
-                    Button("Editar UID", systemImage: "person.text.rectangle") { editFreeFireID() }
-                    Button("Actualizar datos", systemImage: "arrow.clockwise") { Task { await loadFreeFireProfile() } }
+                    Button("Editar UID") { editFreeFireID() }
+                    Button("Actualizar datos") { Task { await loadFreeFireProfile() } }
                         .disabled(freeFireBusy || freeFireUID.isEmpty)
-                    Button("Guardar para Atajos", systemImage: "checkmark.icloud", action: saveShortcutSelection).disabled(patchBusy)
-                    if appearance.pageEnabled("textures") { Button("Texturas", systemImage: "square.grid.2x2") { openNativePage(.textures) } }
+                    Button("Guardar para Atajos", action: saveShortcutSelection).disabled(patchBusy)
+                    if appearance.pageEnabled("textures") { Button("Texturas") { openNativePage(.textures) } }
                 } label: {
                     Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 42, height: 42).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
