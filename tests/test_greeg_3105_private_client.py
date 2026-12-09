@@ -151,5 +151,12 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('storageURL(fileName: "a.bin")', runtime)
         self.assertIn("removeItem(at: legacyKeyURL)", runtime)
 
+
+    def test_home_selection_can_be_saved_and_holograms_include_none(self):
+        ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
+        self.assertIn("saveSelection: saveShortcutSelection", ui)
+        self.assertIn('Button(isSaving ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveSelection)', ui)
+        self.assertIn('hologramTile("SIN HOLO", slot: nil, artwork: nil)', ui)
+
 if __name__ == "__main__":
     unittest.main()
