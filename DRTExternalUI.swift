@@ -897,7 +897,6 @@ private struct DRTExternalPanel: View {
                     Task { await loadFreeFireProfile(uid: uid, region: region) }
                 }
             case "stats": break
-            case "sky": selectedBackdrop = name == "ESTRELLAS" ? DRTAvatarBackdrop.starfield.rawValue : DRTAvatarBackdrop.original.rawValue
             case "textures": showingLegacyTools = true
             default: break
             }
@@ -2892,7 +2891,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["toggle", "hologram", "stats", "sky", "texture", "textures", "profile"].contains(action),
+                  ["toggle", "hologram", "stats", "texture", "textures", "profile"].contains(action),
                   name.count <= 80 else { return }
             onAction(action, name)
         }
