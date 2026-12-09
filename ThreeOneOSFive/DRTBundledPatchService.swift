@@ -147,7 +147,7 @@ enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
-            // Debe coincidir exactamente con los 28 paquetes .3105 habilitados
+            // Debe coincidir con los 25 paquetes .3105 habilitados (8 INICIO, 8 hologramas, 9 texturas).
             // en catalog_assets. Las imágenes de vista previa no son paquetes.
             let requiredSlots: Set<String> = [
                 // INICIO: 8 paquetes .3105
@@ -1582,7 +1582,10 @@ private actor DRTSavedPatchShortcutCoordinator {
     func deactivate() throws -> Int {
         // APAGAR restaura hologramas y opciones INICIO; conserva las texturas.
         let restored = try DRTBundledPatchService.deactivateAll()
-        UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
+        let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
+        let retainedTextureIDs = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+            .filter { $0.group == .textures }
+        UserDefaults.standard.set(retainedTextureIDs.map(\.rawValue), forKey: Self.activatedGroupsKey)
         return restored
     }
     func deactivateTexture() throws -> Bool {
