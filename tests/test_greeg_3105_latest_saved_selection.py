@@ -1,7 +1,7 @@
 """Regression checks for saved-selection activation and complete Shortcut restoration.
 
-APAGAR restores all four groups; the dedicated texture action remains available
-for users who want to restore only the texture without changing other groups.
+CIELO MOD is a remote video page, not a patch-selection group. APAGAR restores
+all patch groups used by the saved combination; texture-only restore remains separate.
 """
 import pathlib
 import unittest
@@ -31,7 +31,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("DRTShortcutLicenseGuard.canActivate()", activate)
         self.assertIn("DRTSavedPatchProfile.load()", activate)
         self.assertIn(
-            "[selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap { $0 }",
+            "[selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }",
             activate,
         )
         self.assertIn("guard !slots.isEmpty", activate)
@@ -53,8 +53,9 @@ class LatestSavedSelectionTests(unittest.TestCase):
             "fileprivate static func preflightTarget", 1
         )[0]
         for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+                      '(.textures, "Texturas")'):
             self.assertIn(group, service)
+        self.assertNotIn('(.sky, "Cielo MOD")', service)
         self.assertNotIn("ensureRemoteCatalog()", service)
 
     def test_texture_only_activation_is_preserved_by_apagar_and_texture_action_is_separate(self):
@@ -73,11 +74,12 @@ class LatestSavedSelectionTests(unittest.TestCase):
         save = SOURCE.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
         self.assertIn("guard ready else { return }", save)
         self.assertIn(
-            "DRTSavedPatchProfile.save(\n            hologram: hologram, aim: chosenAim, sky: chosenSky, texture: chosenTexture",
+            "DRTSavedPatchProfile.save(\n            hologram: hologram, aim: chosenAim, sky: nil, texture: chosenTexture",
             save,
         )
-        self.assertIn("aim: chosenAim, sky: chosenSky, texture: chosenTexture", save)
-        self.assertIn("[hologram, chosenAim, chosenSky, chosenTexture].compactMap { $0 }", save)
+        self.assertIn("aim: chosenAim, sky: nil, texture: chosenTexture", save)
+        self.assertIn("[hologram, chosenAim, chosenTexture].compactMap { $0 }", save)
+        self.assertNotIn("chosenSky", save)
         self.assertNotIn("chosenAim.map", save)
         self.assertNotIn("chosenSky.map", save)
         self.assertNotIn("chosenTexture.map", save)
