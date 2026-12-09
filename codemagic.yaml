@@ -217,6 +217,14 @@ workflows:
             exit 1
           fi
 
+          # Un bundle iOS distribuible debe conservar sus metadatos de paquete.
+          # Normalizar PkgInfo evita importadores que no reconocen bundles sin él.
+          PkgInfo="$APP_PATH/PkgInfo"
+          if [ ! -s "$PkgInfo" ]; then
+            printf 'APPL????' > "$PkgInfo"
+          fi
+          test "$(cat "$PkgInfo")" = 'APPL????'
+
           # Algunos productos pueden dejar Info.plist como enlace simbólico o
           # no copiar el plist de entrada al bundle. IPA/ESign necesitan un
           # archivo físico en la raíz de <nombre>.app, no un enlace roto.
@@ -316,15 +324,12 @@ workflows:
           # La ruta del artefacto solo se crea después de verificar el ZIP completo.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          # Crear el ZIP desde el directorio padre para que Payload/ quede
-          # exactamente en la raíz del archivo. Evitar --keepParent aquí:
-          # GBox busca Payload/<App>.app/Info.plist y rechaza bundles anidados.
+          # Generar la IPA con el empaquetador de Apple. --keepParent conserva
+          # Payload/ como raíz del archivo (no crea una carpeta contenedora extra).
+          # COPYFILE_DISABLE impide adjuntar metadatos AppleDouble de macOS.
           (
             cd "$OUTPUT_DIR"
-            # No usar -y: hace que ZIP almacene enlaces simbólicos como enlaces.
-            # Algunos importadores iOS no resuelven un Info.plist enlazado; se
-            # empaqueta su contenido como archivo normal dentro de Payload/.
-            /usr/bin/zip -qry -X "$STAGED_ZIP" Payload
+            COPYFILE_DISABLE=1 /usr/bin/ditto -c -k --keepParent Payload "$STAGED_ZIP"
           )
 
           test -s "$STAGED_ZIP"
@@ -377,9 +382,19 @@ workflows:
                   extracted_info = plistlib.load(stream)
               if archived_info != extracted_info:
                   raise SystemExit("Info.plist del ZIP no coincide con el bundle extraído.")
+              if archived_info.get("CFBundlePackageType") != "APPL":
+                  raise SystemExit("IPA inválida: CFBundlePackageType no es APPL.")
               if not archived_info.get("CFBundleExecutable") or not archived_info.get("CFBundleIdentifier"):
                   raise SystemExit("Info.plist incompleto: falta ejecutable o identificador.")
-              print("IPA auditada: Info.plist legible y ubicado en Payload/3105.app/.")
+              pkginfo = archive.getinfo("Payload/3105.app/PkgInfo")
+              with archive.open("Payload/3105.app/PkgInfo") as stream:
+                  if stream.read() != b"APPL????":
+                      raise SystemExit("IPA inválida: PkgInfo no contiene APPL????.")
+              executable_entry = archive.getinfo("Payload/3105.app/" + archived_info["CFBundleExecutable"])
+              executable_mode = (executable_entry.external_attr >> 16) & 0o777
+              if not (executable_mode & 0o111):
+                  raise SystemExit("IPA inválida: el ejecutable perdió los permisos de ejecución al empaquetarse.")
+              print("IPA auditada: Info.plist, PkgInfo, ejecutable y permisos dentro de Payload/3105.app.")
           PYTHON
           EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
           test -n "$EXECUTABLE"
