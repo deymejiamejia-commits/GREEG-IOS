@@ -1456,7 +1456,12 @@ private enum Target: String, Hashable {
         }
     }
     var spokenName: String {
-        rawValue
+        switch self {
+        case .head: return "CABEZA"
+        case .neck: return "CUELLO"
+        case .chest: return "PECHO"
+        case .drag: return "DRAG"
+        }
     }
     var activationWord: String {
         "ACTIVADO"
@@ -1772,7 +1777,8 @@ private struct NexusNativeHome: View {
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
     let openPage: (NexusHomePage) -> Void
-    let selectTarget: (String) -> Void
+    let activateTarget: (String) -> Void
+    let activeSlot: DRTBundledPatchSlot?
     let saveSelection: () -> Void
     let isSaving: Bool
     let editProfileID: () -> Void
@@ -1804,15 +1810,15 @@ private struct NexusNativeHome: View {
     }
 
     private var markers: [Marker] { [
-        Marker(title: "HEAD", label: "HEAD", slot: .head, button: CGPoint(x: appearance.number("home.markers.head.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
+        Marker(title: "HEAD", label: "CABEZA", slot: .head, button: CGPoint(x: appearance.number("home.markers.head.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.markers.head.y", fallback: 0.21, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.head.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.head.y", fallback: 0.18, minimum: 0.02, maximum: 0.98))),
-        Marker(title: "NECK", label: "NECK", slot: .neck, button: CGPoint(x: appearance.number("home.markers.neck.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
+        Marker(title: "NECK", label: "CUELLO", slot: .neck, button: CGPoint(x: appearance.number("home.markers.neck.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.markers.neck.y", fallback: 0.36, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.neck.x", fallback: 0.52, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.neck.y", fallback: 0.26, minimum: 0.02, maximum: 0.98))),
-        Marker(title: "CHEST", label: "CHEST", slot: .chest, button: CGPoint(x: appearance.number("home.markers.chest.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
+        Marker(title: "CHEST", label: "PECHO", slot: .chest, button: CGPoint(x: appearance.number("home.markers.chest.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.markers.chest.y", fallback: 0.52, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.chest.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.chest.y", fallback: 0.38, minimum: 0.02, maximum: 0.98))),
@@ -1947,7 +1953,7 @@ private struct NexusNativeHome: View {
                         line.move(to: CGPoint(x: marker.button.x * canvasSize.width,
                                               y: max(70, marker.button.y * canvasSize.height)))
                         line.addLine(to: target)
-                        let color = selection == marker.slot ? Color.green : blue
+                        let color = (activeSlot == marker.slot || activeSlot == marker.antennaSlot) ? Color.green : blue
                         context.stroke(line, with: .color(color.opacity(0.8)), lineWidth: 1)
                     }
                 }
@@ -1955,15 +1961,15 @@ private struct NexusNativeHome: View {
                 .accessibilityHidden(true)
 
                 ForEach(markers, id: \.title) { marker in
-                    let selected = selection == marker.slot || selection == marker.antennaSlot
+                    let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot || selection == marker.slot || selection == marker.antennaSlot
                     let expanded = expandedMarker == marker.title
-                    let antennaSelected = selection == marker.antennaSlot
+                    let antennaSelected = activeSlot == marker.antennaSlot || selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(70, marker.button.y * size.height)
                     let color = selected || antennaSelected ? Color.green : blue
                     Button {
                         expandedMarker = expanded ? nil : marker.title
-                        selectTarget(marker.title)
+                        activateTarget(marker.title)
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
@@ -1991,7 +1997,7 @@ private struct NexusNativeHome: View {
 
                     if expanded {
                         Button {
-                            selectTarget("\(marker.title)_ANTENA")
+                            activateTarget("\(marker.title)_ANTENA")
                         } label: {
                             Label("\(marker.label) ANTENA", systemImage: antennaSelected ? "checkmark" : "antenna.radiowaves.left.and.right")
                                 .font(.system(size: 10, weight: .heavy))
@@ -2072,6 +2078,7 @@ private struct DRTExternalPanel: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeTargets: Set<Target> = []
+    @State private var activeAvatarSlot: DRTBundledPatchSlot?
     @State private var patchBusy = false
     @State private var patchDiagnostic: String?
     @State private var showingHologramWeapons = false
@@ -3138,7 +3145,8 @@ private struct DRTExternalPanel: View {
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
-                                openPage: openNativePage, selectTarget: selectShortcutAim,
+                                openPage: openNativePage, activateTarget: activateHomeTarget,
+                                activeSlot: activeAvatarSlot,
                                 saveSelection: saveShortcutSelection, isSaving: patchBusy,
                                 editProfileID: editFreeFireID)
                     .transition(.opacity)
@@ -3790,20 +3798,47 @@ private struct DRTExternalPanel: View {
         .shadow(color: active ? lucioViolet : .clear, radius: active ? 13 : 0)
     }
 
+    private func activateHomeTarget(_ name: String) {
+        guard !patchBusy else { return }
+        let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let slot: DRTBundledPatchSlot
+        let title: String
+        switch normalized {
+        case "CABEZA", "HEAD": slot = .head; title = "CABEZA"
+        case "CABEZA_ANTENA", "HEAD_ANTENA", "HEAD ANTENA": slot = .headAntenna; title = "CABEZA"
+        case "CUELLO", "NECK": slot = .neck; title = "CUELLO"
+        case "CUELLO_ANTENA", "NECK_ANTENA", "NECK ANTENA": slot = .neckAntenna; title = "CUELLO"
+        case "PECHO", "CHEST", "BODY": slot = .chest; title = "PECHO"
+        case "PECHO_ANTENA", "CHEST_ANTENA", "BODY_ANTENA", "CHEST ANTENA", "BODY ANTENA": slot = .chestAntenna; title = "PECHO"
+        case "DRAG": slot = .drag; title = "DRAG"
+        case "DRAG_ANTENA", "DRAG ANTENA": slot = .dragAntenna; title = "DRAG"
+        default: patchDiagnostic = "Control de INICIO no reconocido."; return
+        }
+        selectShortcutAim(name)
+        toggleLucioSlot(slot, title: title)
+    }
+
     private func selectShortcutAim(_ name: String) {
         let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let antennaSlot: DRTBundledPatchSlot?
         switch normalized {
-        case "HEAD_ANTENA", "HEAD ANTENA": antennaSlot = .headAntenna
-        case "NECK_ANTENA", "NECK ANTENA": antennaSlot = .neckAntenna
-        case "CHEST_ANTENA", "BODY_ANTENA", "CHEST ANTENA", "BODY ANTENA": antennaSlot = .chestAntenna
+        case "CABEZA_ANTENA", "HEAD_ANTENA", "HEAD ANTENA": antennaSlot = .headAntenna
+        case "CUELLO_ANTENA", "NECK_ANTENA", "NECK ANTENA": antennaSlot = .neckAntenna
+        case "PECHO_ANTENA", "CHEST_ANTENA", "BODY_ANTENA", "CHEST ANTENA", "BODY ANTENA": antennaSlot = .chestAntenna
         case "DRAG_ANTENA", "DRAG ANTENA": antennaSlot = .dragAntenna
         default: antennaSlot = nil
         }
         let slot: DRTBundledPatchSlot
         if let antennaSlot { slot = antennaSlot }
         else {
-            let targetName = normalized == "CHEST" ? "BODY" : normalized
+            let targetName: String
+            switch normalized {
+            case "CABEZA", "HEAD": targetName = "HEAD"
+            case "CUELLO", "NECK": targetName = "NECK"
+            case "PECHO", "CHEST", "BODY": targetName = "BODY"
+            case "DRAG": targetName = "DRAG"
+            default: targetName = normalized
+            }
             guard let target = Target(rawValue: targetName) else { return }
             slot = slotForTarget(target, useAntenna: false)
         }
@@ -3850,9 +3885,9 @@ private struct DRTExternalPanel: View {
         case .holoMorty: return "HOLO MORTY"
         case .holoBichoRaro: return "HOLO BICHO RARO"
         case .holoGreggLogo: return "HOLO GREGG LOGO"
-        case .head, .headAntenna: return "HEAD"
-        case .neck, .neckAntenna: return "NECK"
-        case .chest, .chestAntenna: return "CHEST"
+        case .head, .headAntenna: return "CABEZA"
+        case .neck, .neckAntenna: return "CUELLO"
+        case .chest, .chestAntenna: return "PECHO"
         case .drag, .dragAntenna: return "DRAG"
         case .textureGoku: return "GOKU"
         case .textureGordo: return "GORDO"
@@ -3943,6 +3978,7 @@ private struct DRTExternalPanel: View {
 
     private func refreshPatchSelections() {
         let avatar = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
+        activeAvatarSlot = avatar
         let hologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
         if let avatar, let target = visibleTarget(for: avatar) {
             activeTargets = [target]
