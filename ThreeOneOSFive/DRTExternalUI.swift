@@ -1400,7 +1400,7 @@ private struct DRTExternalLogin: View {
             let height = geometry.size.height
 
             NexusRemoteArtwork(url: appearance.artwork("login")) { image in
-                let hasArtwork = image != nil
+                let hasArtwork = image != nil || appearance.loginVideoURL != nil
 
                 ZStack {
                     NexusRemoteLoopingVideoBackground(url: appearance.loginVideoURL)
