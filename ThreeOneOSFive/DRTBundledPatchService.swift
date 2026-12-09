@@ -1001,13 +1001,15 @@ enum DRTBundledPatchService {
     }
 
 
-    /// APAGAR restaura todos los recibos activos de INICIO, HOLOGRAMAS y TEXTURAS.
-    /// CIELO MOD ya no forma parte de la aplicación.
+    /// APAGAR restaura recibos actuales y heredados: INICIO, HOLOGRAMAS,
+    /// CIELO MOD (solo limpieza de instalaciones antiguas) y TEXTURAS.
+    /// CIELO MOD no se ofrece como opción seleccionable en la interfaz actual.
     static func deactivateAll() throws -> Int {
-        try recoverInterruptedTransactions(in: [.hologram, .avatar, .textures])
+        try recoverInterruptedTransactions(in: [.hologram, .avatar, .sky, .textures])
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
             (.avatar, "INICIO"),
+            (.sky, "Cielo MOD"),
             (.textures, "Texturas")
         ]
         var restored = 0
