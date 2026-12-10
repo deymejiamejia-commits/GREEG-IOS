@@ -15,6 +15,7 @@ from pathlib import Path
 # prefix used by the client to constrain a server-signed relativePath.
 # The prefix "Documents/contentcache/" alone is not a game target or secret.
 RAW_PATTERNS = (
+    re.compile(rb"Documents/contentcache/", re.IGNORECASE),
     re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}", re.IGNORECASE),
 )
 # Server credentials and private signing material must NEVER be compiled into
