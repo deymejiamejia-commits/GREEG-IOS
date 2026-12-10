@@ -40,7 +40,7 @@ def _item_rows(profile: dict) -> list[dict]:
 
 
 async def _cache_thumbnail(item_id: str, client: httpx.AsyncClient, api_key: str,
-                           gateway_url: str, gateway_token: str, supabase_key: str) -> bool:
+                           gateway_url: str, gateway_token: str, supabase_key: str, app_id: str) -> bool:
     try:
         response = await client.get(
             FREEFIRE_BASE + "/image", params={"itemID": item_id},
@@ -53,7 +53,7 @@ async def _cache_thumbnail(item_id: str, client: httpx.AsyncClient, api_key: str
             return False
         saved = await client.post(
             gateway_url,
-            json={"action": "store_thumbnail", "app_id": "3105", "item_id": item_id,
+            json={"action": "store_thumbnail", "app_id": app_id, "item_id": item_id,
                   "image_base64": base64.b64encode(response.content).decode("ascii"),
                   "content_type": content_type},
             headers={"X-Asset-Gateway-Token": gateway_token, "apikey": supabase_key,
@@ -69,7 +69,7 @@ async def _cache_thumbnail(item_id: str, client: httpx.AsyncClient, api_key: str
 
 async def _cache_pending_thumbnails(items: list[dict], api_key: str,
                                     gateway_url: str, gateway_token: str,
-                                    supabase_key: str) -> int:
+                                    supabase_key: str, app_id: str) -> int:
     pending = [str(item.get("item_id")) for item in items
                if item.get("thumbnail_status") != "stored" and
                re.fullmatch(r"[0-9]{1,16}", str(item.get("item_id", "")))]
@@ -83,7 +83,7 @@ async def _cache_pending_thumbnails(items: list[dict], api_key: str,
         async def run(item_id: str) -> bool:
             async with semaphore:
                 return await _cache_thumbnail(item_id, client, api_key, gateway_url,
-                                               gateway_token, supabase_key)
+                                               gateway_token, supabase_key, app_id)
         results = await asyncio.gather(*(run(item_id) for item_id in pending))
     return sum(1 for result in results if result)
 
@@ -152,7 +152,7 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
     thumbnail_updates = 0
     if isinstance(catalog_rows, list) and catalog_rows:
         thumbnail_updates = await _cache_pending_thumbnails(
-            catalog_rows, api_key, base, token, api_key_supabase
+            catalog_rows, api_key, base, token, api_key_supabase, app_id
         )
     return {
         "ok": True,
@@ -166,3 +166,26 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
         "catalog": catalog_rows,
         "geometry_notice": "Los IDs y miniaturas no contienen geometría 3D. Un modelo solo se marcará como verificado cuando exista un recurso 3D completo validado.",
     }
+
+
+async def get_freefire_catalog_items(region: str, app_id: str) -> dict:
+    base = os.environ.get("PRIVATE_ASSET_API_URL", "").strip().rstrip("/")
+    token = os.environ.get("PRIVATE_ASSET_API_TOKEN", "").strip()
+    supabase_key = os.environ.get("PRIVATE_ASSET_API_KEY", "").strip()
+    if not base.startswith("https://") or len(token) < 48 or not supabase_key:
+        raise HTTPException(503, "El catálogo progresivo privado no está configurado.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(18.0, connect=6.0),
+                                     follow_redirects=False) as client:
+            response = await client.post(
+                base, json={"action": "catalog_items", "app_id": app_id, "region": region},
+                headers={"X-Asset-Gateway-Token": token, "apikey": supabase_key,
+                         "Content-Type": "application/json", "Cache-Control": "no-store"},
+            )
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, "No se pudo consultar el catálogo progresivo privado.")
+    if not isinstance(payload, dict) or payload.get("ok") is not True:
+        raise HTTPException(503, "Respuesta inválida del catálogo progresivo.")
+    return payload
