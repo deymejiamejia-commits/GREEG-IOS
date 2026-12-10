@@ -1925,8 +1925,8 @@ private struct NexusNativeHome: View {
             Spacer()
             Menu {
                 Button("ID") { editProfileID() }
-                Button("CIELO MOD") { openPage(.skies) }
                 Button("TEXTURAS") { openPage(.textures) }
+                Button("CIELO MOD") { openPage(.skies) }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .semibold))
@@ -2864,8 +2864,8 @@ private struct DRTExternalPanel: View {
                 Spacer()
                 Menu {
                     Button("ID") { editFreeFireID() }
-                    Button("CIELO MOD") { openNativePage(.skies) }
                     Button("TEXTURAS") { openNativePage(.textures) }
+                    Button("CIELO MOD") { openNativePage(.skies) }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
                 }
