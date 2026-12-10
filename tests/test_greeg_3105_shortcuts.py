@@ -94,11 +94,13 @@ class ShortcutActionTests(unittest.TestCase):
 
     def test_probe_and_mutating_actions_remain_independent(self):
         provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split("private enum DRTShortcutLicenseGuard", 1)[0]
-        self.assertIn("intent: DRTBackgroundProbeIntent()", provider)
+        self.assertNotIn("intent: DRTBackgroundProbeIntent()", provider)
+        self.assertEqual(provider.count("AppShortcut("), 3)
         self.assertLess(provider.index("intent: DRTActivateSavedCombinationIntent()"),
                         provider.index("intent: DRTDeactivateSavedCombinationIntent()"))
         self.assertIn('shortTitle: "ACTIVAR"', provider)
-        self.assertIn('shortTitle: "APAGAR"', provider)
+        self.assertIn('shortTitle: "DESACTIVAR"', provider)
+        self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', provider)
 
     def test_activate_still_checks_saved_selection_and_license(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
@@ -115,20 +117,18 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("static func recoverInterruptedTransactions", service)
         self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
 
-    def test_shortcut_apagar_restores_all_four_groups_including_textures(self):
-
+    def test_general_deactivate_excludes_textures_and_texture_has_its_own_action(self):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1)[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
-        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.textures, "Texturas")', '(.sky, "Opción antigua")'):
-            self.assertIn(group, service)
-        self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", coordinator)
-        activate = coordinator.split("func activate()", 1)[1].split("func deactivate()", 1)[0]
-        self.assertIn("DRTSavedPatchProfile.load()", activate)
-        deactivate = coordinator.split("func deactivate()", 1)[1].split("func deactivateTexture()", 1)[0]
-        self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
+        self.assertIn('(.hologram, "HOLOGRAMAS")', service)
+        self.assertIn('(.avatar, "INICIO")', service)
+        self.assertNotIn('(.textures, "Texturas")', service)
+        self.assertIn('(.sky, "Opción antigua")', service)
+        texture_action = coordinator.split("func deactivateTexture()", 1)[1]
+        self.assertIn("activeSlot(in: .textures)", texture_action)
+        self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
         self.assertNotIn("ensureRemoteCatalog()", service)
 
     def test_private_catalog_keys_match_the_25_enabled_package_records(self):
@@ -169,13 +169,12 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("inspectRestore(receipt: receipt)", service)
         self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
 
-    def test_deactivate_all_includes_texture_group(self):
-
+    def test_deactivate_all_does_not_include_texture_group(self):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
-        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.textures, "Texturas")', '(.sky, "Opción antigua")'):
-            self.assertIn(group, service)
+        self.assertIn('(.hologram, "HOLOGRAMAS")', service)
+        self.assertIn('(.avatar, "INICIO")', service)
+        self.assertNotIn('(.textures, "Texturas")', service)
 
     def test_sky_target_comes_from_signed_package_and_is_confined(self):
         resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
