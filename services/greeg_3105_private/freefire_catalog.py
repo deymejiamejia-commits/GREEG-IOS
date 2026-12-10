@@ -23,7 +23,7 @@ def _item_rows(profile: dict) -> list[dict]:
     if not isinstance(clothes, list):
         return []
     found: dict[str, dict] = {}
-    for entry in clothes[:64]:
+    for entry in clothes[:32]:
         raw_id = entry.get("id", entry.get("itemID", entry.get("itemId"))) if isinstance(entry, dict) else entry
         item_id = str(raw_id) if raw_id is not None else ""
         if not re.fullmatch(r"[0-9]{1,16}", item_id):
@@ -154,6 +154,10 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
         thumbnail_updates = await _cache_pending_thumbnails(
             catalog_rows, api_key, base, token, api_key_supabase, app_id
         )
+        if thumbnail_updates:
+            refreshed = await get_freefire_catalog_items(region, app_id)
+            if isinstance(refreshed.get("items"), list):
+                catalog_rows = refreshed["items"]
     return {
         "ok": True,
         "app_id": app_id,
