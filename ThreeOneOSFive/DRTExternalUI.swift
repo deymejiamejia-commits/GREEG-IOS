@@ -1915,8 +1915,9 @@ private struct NexusNativeHome: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
-                if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openPage(.status) } }
-                if appearance.pageEnabled("textures") { Button("TEXTURAS") { openPage(.textures) } }
+                Button("ESTADISTICAS") { openPage(.status) }
+                Button("CIELO MOD") { openPage(.skies) }
+                Button("TEXTURAS") { openPage(.textures) }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .semibold))
@@ -2849,7 +2850,7 @@ private struct DRTExternalPanel: View {
     private var compactStatusPage: some View {
         VStack(spacing: 6) {
             HStack {
-                Text(appearance.label("X TERMINIO V2") + " · " + appearance.label("ESTADISTICAS")).font(.headline.weight(.heavy))
+                Text(appearance.label("NEXUS HACK") + " · " + appearance.label("ESTADISTICAS")).font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
@@ -2857,7 +2858,8 @@ private struct DRTExternalPanel: View {
                     Button("Actualizar") { Task { await loadFreeFireProfile() } }
                         .disabled(freeFireBusy || freeFireUID.isEmpty)
                     Button("Guardar para atajos", action: saveShortcutSelection).disabled(patchBusy)
-                    if appearance.pageEnabled("textures") { Button("Texturas") { openNativePage(.textures) } }
+                    Button("CIELO MOD") { openNativePage(.skies) }
+                    Button("TEXTURAS") { openNativePage(.textures) }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
                 }
@@ -2879,6 +2881,13 @@ private struct DRTExternalPanel: View {
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
         let blue = appearance.tint(Color(red: 0.92, green: 0.16, blue: 0.23))
+        let pageTitle: String
+        switch page {
+        case .holograms: pageTitle = "HOLOGRAMAS"
+        case .skies: pageTitle = "CIELO MOD"
+        case .textures: pageTitle = "TEXTURAS"
+        case .status: pageTitle = "ESTADISTICAS"
+        }
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -2887,8 +2896,9 @@ private struct DRTExternalPanel: View {
                         .tracking(0.8)
                     Spacer()
                     Menu {
-                        if appearance.pageEnabled("status") { Button("ESTADISTICAS") { openNativePage(.status) } }
-                        if appearance.pageEnabled("textures") { Button("TEXTURAS") { openNativePage(.textures) } }
+                        Button("ESTADISTICAS") { openNativePage(.status) }
+                        Button("CIELO MOD") { openNativePage(.skies) }
+                        Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 48, height: 48)
@@ -2900,11 +2910,12 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(.bottom, 12)
 
-                Text(page == .holograms ? appearance.label("HOLOGRAMAS") : ((page == .textures ? appearance.label("TEXTURAS") : appearance.label("ESTADISTICAS"))))
+                Text(appearance.label(pageTitle))
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
 
+                if page != .skies {
                 Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
                     .font(.system(size: 14, weight: .black))
                     .tracking(1.4)
@@ -2914,6 +2925,30 @@ private struct DRTExternalPanel: View {
                                 in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
                     .disabled(patchBusy || (page == .holograms && selectedHologramPreviewID != nil))
+                }
+
+                if page == .skies {
+                    ZStack {
+                        NexusSpaceBackdrop(dimming: 0.16)
+                        LinearGradient(
+                            colors: [.black.opacity(0.04), .black.opacity(0.52)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        VStack {
+                            Spacer()
+                            Text("VISTA PREVIA · CIELO MOD")
+                                .font(.system(size: 12, weight: .black))
+                                .tracking(1.4)
+                                .foregroundStyle(.white)
+                                .shadow(color: .cyan, radius: 8)
+                        }
+                        .padding(14)
+                    }
+                    .frame(height: 250)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue, lineWidth: 1.2))
+                }
 
                 if page == .textures {
                     VStack(spacing: 6) {
