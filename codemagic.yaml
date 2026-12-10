@@ -86,7 +86,8 @@ workflows:
           expected = (
               "test_panel_never_opens_from_keychain_without_server_validation",
               "test_server_expiration_is_persisted_and_used_on_relaunch",
-              "test_transient_network_failure_preserves_key_but_closes_panel",
+              "test_restore_transient_failure_preserves_key_but_keeps_panel_closed",
+              "test_revalidation_transient_failure_keeps_current_session",
               "test_explicit_server_denial_removes_key",
               "test_active_session_is_revalidated_periodically",
           )
@@ -96,7 +97,7 @@ workflows:
                   "ERROR: Codemagic no recibió la suite vigente de persistencia; "
                   f"faltan: {missing}"
               )
-          print("Suite de persistencia vigente verificada: 5 pruebas.")
+          print("Suite de persistencia vigente verificada: 6 pruebas.")
           PY
           python3 -m pip install --disable-pip-version-check 'httpx==0.28.1'
           # Mantener exactamente las pruebas que ya ejecutaba el flujo.
