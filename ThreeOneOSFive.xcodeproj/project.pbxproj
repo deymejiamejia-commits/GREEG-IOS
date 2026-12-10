@@ -84,6 +84,7 @@
 		3105A228 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3105A120; };
 		3105A211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3105A031; };
 		DRTSEC000000000000000001 /* DRTServerTrustPinning.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRTSEC000000000000000002; };
+		5A6F7E8D9C0B1A2D3E4F5061 /* GLTFKit2 in Frameworks */ = {isa = PBXBuildFile; productRef = 5A6F7E8D9C0B1A2D3E4F5062 /* GLTFKit2 */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -186,10 +187,11 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		3105A300 /* Frameworks */ = {
+3105A300 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A6F7E8D9C0B1A2D3E4F5061 /* GLTFKit2 in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -375,6 +377,9 @@
 			);
 			dependencies = (
 			);
+			packageProductDependencies = (
+				5A6F7E8D9C0B1A2D3E4F5062 /* GLTFKit2 */,
+			);
 			name = 3105;
 			productName = 3105;
 			productReference = 3105A010;
@@ -402,6 +407,9 @@
 			);
 			mainGroup = 3105A400;
 			productRefGroup = 3105A402;
+			packageReferences = (
+				5A6F7E8D9C0B1A2D3E4F5063 /* XCRemoteSwiftPackageReference "GLTFKit2" */,
+			);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -409,6 +417,25 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5A6F7E8D9C0B1A2D3E4F5063 /* XCRemoteSwiftPackageReference "GLTFKit2" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/warrenm/GLTFKit2.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.5.15;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5A6F7E8D9C0B1A2D3E4F5062 /* GLTFKit2 */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A6F7E8D9C0B1A2D3E4F5063 /* XCRemoteSwiftPackageReference "GLTFKit2" */;
+			productName = GLTFKit2;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 
 
