@@ -196,7 +196,7 @@ def main():
     # La interfaz actual ofrece los ocho hologramas del catálogo privado.
     # Comparar como conjunto evita fallos falsos por el orden de los casos Swift.
     valid_start = patch.find("private static let validHolograms: Set<DRTBundledPatchSlot> = [")
-    valid_end = patch.find("\\n    ]", valid_start)
+    valid_end = patch.find("\n    ]", valid_start)
     verify(valid_start >= 0 and valid_end > valid_start,
            "Falta la lista de hologramas permitidos")
     valid_block = patch[valid_start:valid_end]
