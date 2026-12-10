@@ -148,7 +148,7 @@ enum VMFixedCharacterRenderer {
                 NSLog("NEXUS: error al abrir Golden Sakura GLB: %@", error.localizedDescription)
                 finished = true
                 semaphore.signal()
-            } else if status == .error {
+            } else if status == .error || status == .complete {
                 finished = true
                 semaphore.signal()
             }
