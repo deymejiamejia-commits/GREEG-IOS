@@ -1197,6 +1197,7 @@ struct DRTSavedPatchProfile: Codable {
               texture.map({ $0.group == .textures }) ?? true else { return false }
         let item = Self(
             hologramID: hologram?.rawValue, aimID: aim?.rawValue,
+            textureID: texture?.rawValue,
             textureGeneration: texture.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
             hologramGeneration: hologram.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
             aimGeneration: aim.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
@@ -1288,6 +1289,7 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard let selection = DRTSavedPatchProfile.load() else {
             throw DRTSavedPatchShortcutError.noSelection
         }
+        let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }
         guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
         try DRTCombinedPatchCoordinator.apply(slots)
         UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.activatedGroupsKey)
