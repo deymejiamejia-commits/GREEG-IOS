@@ -21,7 +21,6 @@ enum DRTPrivatePatchMetadata {
         let deleted: Bool?
         let generation: Int?
         let category: String?
-        let targetPath: String?
     }
 
     struct RemoteAsset: Codable {
@@ -192,14 +191,7 @@ enum DRTPrivatePatchMetadata {
                           let url = URL(string: rawURL),
                           url.scheme?.lowercased() == "https",
                           url.host != nil else { return false }
-                }
-                if let targetPath = item.targetPath {
-                    guard !targetPath.isEmpty, targetPath.utf8.count <= 512,
-                          !targetPath.hasPrefix("/"), !targetPath.contains("\\"),
-                          !targetPath.contains("?"), !targetPath.contains("#"),
-                          !targetPath.split(separator: "/").contains("..") else { return false }
-                }
-                if let generation = item.generation, generation < 0 { return false }
+                }                if let generation = item.generation, generation < 0 { return false }
             }
             return true
         }
@@ -597,33 +589,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
 
-    /// Todos los hologramas de este catálogo deben sustituir el mismo recurso
-    /// shaders del juego. La huella evita que un paquete mal asociado escriba
-    /// sobre otro archivo del contenedor.
-    var expectedProtectedRelativePathSHA256: String? {
-        // Only these legacy packages have a verified exact path in the staging manifest.
-        switch self {
-        case .mencho, .tocino, .holoMorty, .holoBichoRaro:
-            return "38cb0d63890d12a99a45be66dff18f76771dc9b42860fbfe0c7f70d9013c020d"
-        default:
-            return nil
-        }
-    }
-
-    /// Each patch category must target its own game resource family.
-    var expectedProtectedTargetFilenamePrefix: String? {
-        switch group {
-        // El paquete firmado define el path AIM exacto. No imponer un nombre
-        // de archivo no verificado: preflight valida ruta, contenedor y hash.
-        case .avatar: return nil
-        case .hologram: return "shaders."
-        case .sky: return "optionalmap_pony."
-        case .textures: return nil
-        }
-    }
-
-    /// Los paquetes nuevos se integran como recursos de datos en Assets.xcassets.
-    /// Hasta que estén presentes se conserva el comportamiento local anterior.
     // ID de recibo antiguo autorizado, entregado por el servidor privado.
     var legacyPackageID: UUID? {
         DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID
@@ -1040,41 +1005,6 @@ enum DRTBundledPatchService {
         return DecodedPatchPackage(project: project, contentKey: package.contentKey)
     }
 
-    private static func packageWithRemoteTarget(
-        _ package: DecodedPatchPackage,
-        slot: DRTBundledPatchSlot
-    ) throws -> DecodedPatchPackage {
-        guard slot.isRemoteCatalogOption,
-              package.project.rules.count == 1,
-              let originalRule = package.project.rules.first else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        var rule = originalRule
-        if let targetPath = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath {
-            guard (try? PatchPathValidator.canonicalRelativePath(targetPath)) == targetPath,
-                  !targetPath.contains(".."), !targetPath.contains("\\"),
-                  !targetPath.hasPrefix("/") else {
-                throw DRTBundledPatchError.unexpectedContents
-            }
-            rule.relativePath = targetPath
-        } else {
-            // Los hologramas existentes no tienen target_path en catalog_assets.
-            // Se conserva la ruta del paquete original, validada por SHA-256/Package-ID;
-            // no se inventa ni se sustituye por una ruta genérica.
-            guard slot.group == .hologram,
-                  (try? PatchPathValidator.canonicalRelativePath(originalRule.relativePath)) == originalRule.relativePath,
-                  !originalRule.relativePath.contains(".."),
-                  !originalRule.relativePath.contains("\\"),
-                  !originalRule.relativePath.hasPrefix("/"),
-                  URL(fileURLWithPath: originalRule.relativePath).lastPathComponent.hasPrefix("shaders.") else {
-                throw DRTBundledPatchError.unexpectedContents
-            }
-        }
-        var project = package.project
-        project.rules = [rule]
-        return DecodedPatchPackage(project: project, contentKey: package.contentKey)
-    }
-
     private static func bundledPackage(
         _ slot: DRTBundledPatchSlot,
         resolveSkyTarget: Bool = true,
@@ -1099,9 +1029,7 @@ enum DRTBundledPatchService {
         }
         let decodedPackage = try PatchPackageCodec.decode(data, password: nil)
         let package: DecodedPatchPackage
-        if slot.isRemoteCatalogOption {
-            package = try packageWithRemoteTarget(decodedPackage, slot: slot)
-        } else if slot.group == .sky && resolveSkyTarget {
+        if slot.group == .sky && resolveSkyTarget {
             package = try packageWithResolvedSkyTarget(decodedPackage)
         } else {
             package = decodedPackage
@@ -1113,17 +1041,6 @@ enum DRTBundledPatchService {
               !rule.relativePath.contains("\\"),
               !rule.relativePath.hasPrefix("/") else {
             throw DRTBundledPatchError.unexpectedContents
-        }
-        if let expectedPrefix = slot.expectedProtectedTargetFilenamePrefix,
-           !URL(fileURLWithPath: rule.relativePath).lastPathComponent.hasPrefix(expectedPrefix) {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        if let requiredPathHash = slot.expectedProtectedRelativePathSHA256 {
-            let actualPathHash = SHA256.hash(data: Data(rule.relativePath.utf8))
-                .map { String(format: "%02x", $0) }.joined()
-            guard actualPathHash == requiredPathHash else {
-                throw DRTBundledPatchError.unexpectedContents
-            }
         }
         guard !project.isPrivate, project.rules.count == 1,
               (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID)) == project.rules[0].bundleID,
