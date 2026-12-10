@@ -1662,7 +1662,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
     }
 }
 
-private enum NexusHomePage: String { case holograms, skies, textures, status }
+private enum NexusHomePage: String { case holograms, textures, status }
 private struct NexusFreeFireProfile {
     let uid: String
     let nickname: String
@@ -1926,7 +1926,6 @@ private struct NexusNativeHome: View {
             Menu {
                 Button("ID") { editProfileID() }
                 Button("TEXTURAS") { openPage(.textures) }
-                Button("CIELO MOD") { openPage(.skies) }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .semibold))
@@ -2865,7 +2864,6 @@ private struct DRTExternalPanel: View {
                 Menu {
                     Button("ID") { editFreeFireID() }
                     Button("TEXTURAS") { openNativePage(.textures) }
-                    Button("CIELO MOD") { openNativePage(.skies) }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
                 }
@@ -2908,7 +2906,6 @@ private struct DRTExternalPanel: View {
         let pageTitle: String
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
-        case .skies: pageTitle = "CIELO MOD"
         case .textures: pageTitle = "TEXTURAS"
         case .status: pageTitle = "ESTADO"
         }
@@ -2921,7 +2918,6 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
-                        Button("CIELO MOD") { openNativePage(.skies) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -2939,7 +2935,6 @@ private struct DRTExternalPanel: View {
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
 
-                if page != .skies {
                 Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
                     .font(.system(size: 14, weight: .black))
                     .tracking(1.4)
@@ -2949,26 +2944,7 @@ private struct DRTExternalPanel: View {
                                 in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
                     .disabled(patchBusy || (page == .holograms && selectedHologramPreviewID != nil))
-                }
 
-                if page == .skies {
-                    ZStack {
-                        NexusSpaceBackdrop(dimming: 0.16, videoOnly: true, videoName: "NexusSectionsBackground")
-                        .saturation(1.28)
-                        .contrast(1.10)
-                        LinearGradient(
-                            colors: [.black.opacity(0.04), .black.opacity(0.52)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        VStack {
-                            Spacer()
-                            Text("VISTA PREVIA · CIELO MOD")
-                                .font(.system(size: 12, weight: .black))
-                                .tracking(1.4)
-                                .foregroundStyle(.white)
-                                .shadow(color: .cyan, radius: 8)
-                        }
                         .padding(14)
                     }
                     .frame(height: 250)
@@ -5047,7 +5023,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
+                  ["login", "section", "toggle", "hologram", "texture", "stats", "textures", "save"].contains(action),
                   name.count <= 512 else { return }
             onAction(action, name)
         }
@@ -5252,7 +5228,7 @@ private struct NexusLocalInterface: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "texture", "stats", "sky", "textures", "save"].contains(action),
+                  ["login", "section", "toggle", "hologram", "texture", "stats", "textures", "save"].contains(action),
                   name.count <= 512 else { return }
             onAction(action, name)
         }
