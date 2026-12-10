@@ -1153,7 +1153,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     var tabs: [NexusInterfaceTab] {
-        let defaults: [NexusInterfaceTab] = [.home, .holograms]
+        let defaults: [NexusInterfaceTab] = [.home, .status, .holograms]
         let order: [NexusInterfaceTab]
         if let configured = manifest?.tabs, configured.count == defaults.count,
            Set(configured) == Set(defaults) {
@@ -1924,7 +1924,7 @@ private struct NexusNativeHome: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
-                Button("ESTADISTICAS") { openPage(.status) }
+                Button("ID") { editProfileID() }
                 Button("CIELO MOD") { openPage(.skies) }
                 Button("TEXTURAS") { openPage(.textures) }
             } label: {
@@ -2859,14 +2859,11 @@ private struct DRTExternalPanel: View {
     private var compactStatusPage: some View {
         VStack(spacing: 6) {
             HStack {
-                Text(appearance.label("NEXUS HACK") + " · " + appearance.label("ESTADISTICAS")).font(.headline.weight(.heavy))
+                Text(appearance.label("NEXUS HACK") + " · " + appearance.label("ESTADO")).font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
                     Button("ID") { editFreeFireID() }
-                    Button("Actualizar") { Task { await loadFreeFireProfile() } }
-                        .disabled(freeFireBusy || freeFireUID.isEmpty)
-                    Button("Guardar para atajos", action: saveShortcutSelection).disabled(patchBusy)
                     Button("CIELO MOD") { openNativePage(.skies) }
                     Button("TEXTURAS") { openNativePage(.textures) }
                 } label: {
@@ -2913,7 +2910,7 @@ private struct DRTExternalPanel: View {
         case .holograms: pageTitle = "HOLOGRAMAS"
         case .skies: pageTitle = "CIELO MOD"
         case .textures: pageTitle = "TEXTURAS"
-        case .status: pageTitle = "ESTADISTICAS"
+        case .status: pageTitle = "ESTADO"
         }
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -2923,7 +2920,7 @@ private struct DRTExternalPanel: View {
                         .tracking(0.8)
                     Spacer()
                     Menu {
-                        Button("ESTADISTICAS") { openNativePage(.status) }
+                        Button("ID") { editFreeFireID() }
                         Button("CIELO MOD") { openNativePage(.skies) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
