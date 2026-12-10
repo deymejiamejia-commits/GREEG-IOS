@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 import re
+import base64
+import asyncio
 import httpx
 from fastapi import HTTPException
 
@@ -35,6 +37,55 @@ def _item_rows(profile: dict) -> list[dict]:
             "source_metadata": {"source": "profileInfo.clothes"},
         }
     return list(found.values())
+
+
+async def _cache_thumbnail(item_id: str, client: httpx.AsyncClient, api_key: str,
+                           gateway_url: str, gateway_token: str, supabase_key: str) -> bool:
+    try:
+        response = await client.get(
+            FREEFIRE_BASE + "/image", params={"itemID": item_id},
+            headers={"x-api-key": api_key, "User-Agent": USER_AGENT, "Accept": "image/*"},
+        )
+        content_type = response.headers.get("content-type", "").split(";")[0].lower()
+        if response.status_code != 200 or content_type not in ("image/png", "image/jpeg", "image/webp"):
+            return False
+        if not response.content or len(response.content) > 1_500_000:
+            return False
+        saved = await client.post(
+            gateway_url,
+            json={"action": "store_thumbnail", "app_id": "3105", "item_id": item_id,
+                  "image_base64": base64.b64encode(response.content).decode("ascii"),
+                  "content_type": content_type},
+            headers={"X-Asset-Gateway-Token": gateway_token, "apikey": supabase_key,
+                     "Content-Type": "application/json", "Cache-Control": "no-store"},
+        )
+        # The edge function accepts either app id after checking the shared gateway token.
+        if saved.status_code != 200:
+            return False
+        return saved.json().get("thumbnail_status") == "stored"
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
+async def _cache_pending_thumbnails(items: list[dict], api_key: str,
+                                    gateway_url: str, gateway_token: str,
+                                    supabase_key: str) -> int:
+    pending = [str(item.get("item_id")) for item in items
+               if item.get("thumbnail_status") != "stored" and
+               re.fullmatch(r"[0-9]{1,16}", str(item.get("item_id", "")))]
+    # Work in small batches so a single UID lookup does not exhaust provider quota.
+    pending = pending[:8]
+    if not pending:
+        return 0
+    semaphore = asyncio.Semaphore(3)
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
+                                 follow_redirects=False) as client:
+        async def run(item_id: str) -> bool:
+            async with semaphore:
+                return await _cache_thumbnail(item_id, client, api_key, gateway_url,
+                                               gateway_token, supabase_key)
+        results = await asyncio.gather(*(run(item_id) for item_id in pending))
+    return sum(1 for result in results if result)
 
 
 async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
@@ -97,6 +148,12 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
                 persisted = saved.json()
         except (httpx.HTTPError, ValueError):
             raise HTTPException(503, "No se pudo guardar el descubrimiento en el catálogo privado.")
+    catalog_rows = persisted.get("items", [])
+    thumbnail_updates = 0
+    if isinstance(catalog_rows, list) and catalog_rows:
+        thumbnail_updates = await _cache_pending_thumbnails(
+            catalog_rows, api_key, base, token, api_key_supabase
+        )
     return {
         "ok": True,
         "app_id": app_id,
@@ -105,6 +162,7 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
         "region": region,
         "discovered_count": len(items),
         "new_items": int(persisted.get("new_items", 0)),
-        "catalog": persisted.get("items", []),
+        "thumbnails_stored_now": thumbnail_updates,
+        "catalog": catalog_rows,
         "geometry_notice": "Los IDs y miniaturas no contienen geometría 3D. Un modelo solo se marcará como verificado cuando exista un recurso 3D completo validado.",
     }
