@@ -856,9 +856,8 @@ enum DRTBundledPatchService {
     /// Las texturas se restauran exclusivamente con DESACTIVAR TEXTURA.
     static func deactivateAll() throws -> Int {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
-            (.hologram, "Hologramas"),
+            (.hologram, "HOLOGRAMAS"),
             (.avatar, "INICIO"),
-            (.textures, "Texturas"),
             // Solo para restaurar recibos antiguos; ya no existe en el catálogo ni en la UI.
             (.sky, "Opción antigua")
         ]
@@ -1388,7 +1387,7 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        // APAGAR restaura hologramas, AIM y Cielo MOD; conserva las texturas.
+        // DESACTIVAR restaura INICIO y HOLOGRAMAS; las texturas tienen acción propia.
         let restored = try DRTBundledPatchService.deactivateAll()
         UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
@@ -1450,9 +1449,9 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct DRTDeactivateSavedCombinationIntent: AppIntent {
-    static var title: LocalizedStringResource = "APAGAR combinación guardada"
+    static var title: LocalizedStringResource = "DESACTIVAR combinación guardada"
     static var description = IntentDescription(
-        "Restaura todos los grupos activos: INICIO, hologramas, AIM y texturas.")
+        "Restaura INICIO y HOLOGRAMAS. Las texturas se desactivan con su acción independiente.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
@@ -1466,7 +1465,7 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
         if count == 0 {
             return .result(dialog: "No había opciones activas que restaurar.")
         }
-        return .result(dialog: "Se restauraron todas las opciones activas: INICIO, hologramas, AIM y texturas.")
+        return .result(dialog: "Se restauraron INICIO y HOLOGRAMAS. Las texturas no se modificaron.")
     }
 }
 
@@ -1511,14 +1510,6 @@ struct DRTBackgroundProbeIntent: AppIntent {
 @available(iOS 16.0, *)
 struct DRTPatchAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        // El diagnóstico histórico sigue publicado: algunos atajos personales
-        // lo usan para verificar el modo en segundo plano, sin abrir la app.
-        AppShortcut(
-            intent: DRTBackgroundProbeIntent(),
-            phrases: ["Probar segundo plano con \(.applicationName)"],
-            shortTitle: "PROBAR SIN ABRIR",
-            systemImageName: "checkmark.shield"
-        )
         AppShortcut(
             intent: DRTActivateSavedCombinationIntent(),
             phrases: ["Activar mi selección con \(.applicationName)"],
@@ -1528,7 +1519,7 @@ struct DRTPatchAppShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: DRTDeactivateSavedCombinationIntent(),
             phrases: ["Apagar mi selección con \(.applicationName)"],
-            shortTitle: "APAGAR",
+            shortTitle: "DESACTIVAR",
             systemImageName: "power"
         )
         AppShortcut(
