@@ -24,7 +24,7 @@ import time
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.vm_store_3106_private.bridge import download_private, client_attestation_request, license_validate
 from services.greeg_3105_private.main import fetch_freefire_profile
-from services.greeg_3105_private.freefire_catalog import discover_freefire_catalog
+from services.greeg_3105_private.freefire_catalog import discover_freefire_catalog, get_freefire_catalog_items
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.vm_store_3106_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -177,6 +177,9 @@ class FreeFireLookupRequest(LicenseRequest):
     uid: str = Field(pattern=r"^[0-9]{5,15}$")
     region: Literal["sg", "ind", "br"] = "br"
 
+class FreeFireCatalogItemsRequest(LicenseRequest):
+    region: Literal["sg", "ind", "br"] = "br"
+
 
 class AttestationChallengeRequest(LicenseRequest):
     purpose: Literal["enroll", "request"]
@@ -232,7 +235,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
     if (http_request is not None and (
             http_request.url.path == "/api/v1/catalog"
             or http_request.url.path == "/api/v1/freefire/profile"
-            or http_request.url.path == "/api/v1/freefire/catalog"
+            or http_request.url.path.startswith("/api/v1/freefire/catalog")
             or http_request.url.path.startswith("/api/v1/patches/")
             or http_request.url.path.startswith("/api/v1/ui-assets/")
     )):
@@ -454,7 +457,7 @@ async def create_client_attestation_challenge(
     else:
         if not request.key_id or request.request_scope not in {
             "/api/v1/catalog", "/api/v1/freefire/profile", "/api/v1/freefire/catalog"
-        } and not request.request_scope.startswith("/api/v1/patches/") and not request.request_scope.startswith("/api/v1/ui-assets/"):
+        } and not request.request_scope.startswith("/api/v1/freefire/catalog") and not request.request_scope.startswith("/api/v1/patches/") and not request.request_scope.startswith("/api/v1/ui-assets/"):
             raise HTTPException(400, "Invalid protected request scope.")
     metadata = {
         "purpose": request.purpose,
@@ -578,6 +581,12 @@ async def get_save_button_image(
 async def freefire_catalog(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
     await require_resource_quota(request, "catalog")
     return await discover_freefire_catalog(request.uid, request.region, "3106")
+
+
+@vmstore_app.post("/api/v1/freefire/catalog/items")
+async def freefire_catalog_items(request: FreeFireCatalogItemsRequest, claims: dict = Depends(authorize)) -> dict:
+    await require_resource_quota(request, "catalog")
+    return await get_freefire_catalog_items(request.region, "3106")
 
 
 @vmstore_app.post("/api/v1/freefire/profile")
