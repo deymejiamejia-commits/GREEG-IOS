@@ -3398,10 +3398,10 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Cerrar herramientas 3105")
             }.preferredColorScheme(.dark)
         }
-        .alert("X TERMINIO", isPresented: $showingLucioInfo) {
+        .alert("NEXUS HACK", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("NEXUS HACK 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -3474,7 +3474,7 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
                     .shadow(color: lucioViolet, radius: 12)
-                Text("X TERMINIO")
+                Text("NEXUS HACK")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
@@ -4222,7 +4222,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. X TERMINIO no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. NEXUS HACK no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -4577,7 +4577,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("X TERMINIO")
+                                Text("NEXUS HACK")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
@@ -4813,7 +4813,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en NEXUS HACK y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 
