@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.x963kdf import X963KDF
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.bridge import download_private, client_attestation_request, license_validate, license_sync
+from services.greeg_3105_private.freefire_catalog import discover_freefire_catalog
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
@@ -236,6 +237,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
     if (http_request is not None and (
             http_request.url.path == "/api/v1/catalog"
             or http_request.url.path == "/api/v1/freefire/profile"
+            or http_request.url.path == "/api/v1/freefire/catalog"
             or http_request.url.path.startswith("/api/v1/patches/")
             or http_request.url.path.startswith("/api/v1/ui-assets/")
     )):
@@ -509,6 +511,7 @@ async def create_client_attestation_challenge(
         if not request.key_id or not (
             request.request_scope == "/api/v1/catalog"
             or request.request_scope == "/api/v1/freefire/profile"
+            or request.request_scope == "/api/v1/freefire/catalog"
             or request.request_scope.startswith("/api/v1/patches/")
         ):
             raise HTTPException(400, "Invalid protected request scope.")
@@ -721,6 +724,12 @@ async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str
     except (httpx.HTTPError, ValueError):
         logging.getLogger(__name__).warning("SiamBhau career stats unavailable")
     return {}
+
+
+@app.post("/api/v1/freefire/catalog")
+async def freefire_catalog(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
+    await require_resource_quota(request, "catalog")
+    return await discover_freefire_catalog(request.uid, request.region, "3105")
 
 
 @app.post("/api/v1/freefire/profile")
