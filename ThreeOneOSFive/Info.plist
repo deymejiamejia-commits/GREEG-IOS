@@ -9,7 +9,7 @@
 	<key>GREEG_3105_PATCH_API_URL</key>
 	<string>https://nexus-catalogo-privado.onrender.com</string>
     <key>CFBundleDisplayName</key>
-	<string>X TERMINIO V2</string>
+	<string>NEXUS HACK</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,7 +17,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>3105</string>
+	<string>NEXUS HACK</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
