@@ -3015,9 +3015,9 @@ private struct DRTExternalPanel: View {
                 } else if page == .textures {
                     textureRow("Goku", slot: .textureGoku, name: "GOKU")
                     textureRow("Gordo", slot: .textureGordo, name: "GORDO")
+                    textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
                     textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")
                     textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
-                    textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
                     ForEach(appearance.remoteOptions.filter {
                         $0.category == "texture" &&
                         !["texture_goku", "texture_gordo", "texture_javier_miller",
