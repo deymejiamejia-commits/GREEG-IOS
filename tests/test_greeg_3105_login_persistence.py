@@ -29,18 +29,23 @@ class LoginPersistenceRegression(unittest.TestCase):
         self.assertIn('case "revoked":', self.ui)
         self.assertIn("if AccessKeyStore.hasExpired()", self.ui)
 
-    def test_transient_network_failure_preserves_key_but_closes_panel(self):
+    def test_restore_transient_failure_preserves_key_but_keeps_panel_closed(self):
         restore = self.ui.split("@MainActor private func restore() async {", 1)[1].split(
             "@MainActor private func revalidate() async {", 1
         )[0]
+        catch = restore.split("} catch {", 1)[1]
+        self.assertNotIn("logout()", catch)
+        self.assertIn("authorizedKey = nil", catch)
+        self.assertNotIn("AccessKeyStore.remove()", catch)
+
+    def test_revalidation_transient_failure_keeps_current_session(self):
         revalidate = self.ui.split("@MainActor private func revalidate() async {", 1)[1].split(
             "@MainActor private func logout() {", 1
         )[0]
-        for body in (restore, revalidate):
-            catch = body.split("} catch {", 1)[1]
-            self.assertNotIn("logout()", catch)
-            self.assertIn("authorizedKey = nil", catch)
-            self.assertNotIn("AccessKeyStore.remove()", catch)
+        catch = revalidate.split("} catch {", 1)[1]
+        self.assertNotIn("logout()", catch)
+        self.assertNotIn("authorizedKey = nil", catch)
+        self.assertNotIn("AccessKeyStore.remove()", catch)
 
     def test_explicit_server_denial_removes_key(self):
         self.assertIn("if http.statusCode == 401 || http.statusCode == 403", self.ui)
@@ -48,7 +53,7 @@ class LoginPersistenceRegression(unittest.TestCase):
         self.assertIn("AccessKeyStore.remove()", self.ui)
 
     def test_active_session_is_revalidated_periodically(self):
-        self.assertIn("Task.sleep(nanoseconds: 30_000_000_000)", self.ui)
+        self.assertIn("Task.sleep(nanoseconds: 300_000_000_000)", self.ui)
         self.assertIn("await revalidate()", self.ui)
 
 
