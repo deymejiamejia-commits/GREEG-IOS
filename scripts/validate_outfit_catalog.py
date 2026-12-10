@@ -193,10 +193,25 @@ def main():
                "Falta el slot interno de holograma: " + declaration)
     verify("GREGG PERZONALIZADO" not in ui,
            "Sigue visible el holograma Gregg personalizado")
-    verify("validHolograms: Set<DRTBundledPatchSlot> = ["
-           in patch
-           and ".nexusLogo, .holoPersonaje, .bubbles" in patch,
-           "La lista de hologramas permitidos no coincide con el catálogo")
+    # La interfaz actual ofrece los ocho hologramas del catálogo privado.
+    # Comparar como conjunto evita fallos falsos por el orden de los casos Swift.
+    valid_start = patch.find("private static let validHolograms: Set<DRTBundledPatchSlot> = [")
+    valid_end = patch.find("\\n    ]", valid_start)
+    verify(valid_start >= 0 and valid_end > valid_start,
+           "Falta la lista de hologramas permitidos")
+    valid_block = patch[valid_start:valid_end]
+    declared_holograms = {
+        ".bubbles", ".nexusLogo", ".holoPersonaje", ".pablo",
+        ".holoGreggLogo", ".holoMorty", ".holoBichoRaro", ".mencho",
+    }
+    verify(all(slot in valid_block for slot in declared_holograms),
+           "La lista de hologramas permitidos no coincide con el catálogo de ocho opciones")
+    approved_catalog_names = (
+        "HOLO CALAVERA", "HOLO FUEGO", "HOLO HALLOWEN", "HOLO SANGRE",
+        "HOLO GREGG LOGO", "HOLO MORTY", "HOLO BICHO RARO", "HOLO VERDE",
+    )
+    for name in approved_catalog_names:
+        verify(name in ui, "Falta el holograma del catálogo: " + name)
     verify("HOLOGRAMA MORADO" not in ui
            and "HOLOGRAMA CELESTE" not in ui,
            "Siguen visibles los hologramas eliminados")
