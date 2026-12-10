@@ -1752,6 +1752,7 @@ private struct NexusSpaceBackdrop: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     let dimming: Double
     var videoOnly: Bool = false
+    var videoName: String = "NexusDimensionalStars"
 
     var body: some View {
         GeometryReader { geometry in
@@ -1760,7 +1761,7 @@ private struct NexusSpaceBackdrop: View {
                     if appearance.remoteBackgroundIsVideo, let remoteURL = appearance.remoteBackgroundURL {
                         NexusRemoteVideoBackdrop(url: remoteURL, isPlaying: scenePhase == .active)
                     } else {
-                        DRTLoopingBackdropView(videoName: "NexusDimensionalStars",
+                        DRTLoopingBackdropView(videoName: videoName,
                                                isPlaying: scenePhase == .active)
                     }
                 } else if let remoteURL = appearance.remoteBackgroundURL {
@@ -1779,7 +1780,7 @@ private struct NexusSpaceBackdrop: View {
                     Image("NexusSpacePoster")
                         .resizable()
                         .scaledToFill()
-                    DRTLoopingBackdropView(videoName: "NexusDimensionalStars",
+                    DRTLoopingBackdropView(videoName: videoName,
                                            isPlaying: scenePhase == .active)
                 }
                 Color.black.opacity(dimming)
@@ -2955,7 +2956,7 @@ private struct DRTExternalPanel: View {
 
                 if page == .skies {
                     ZStack {
-                        NexusSpaceBackdrop(dimming: 0.16, videoOnly: true)
+                        NexusSpaceBackdrop(dimming: 0.16, videoOnly: true, videoName: "NexusSectionsBackground")
                         .saturation(1.28)
                         .contrast(1.10)
                         LinearGradient(
