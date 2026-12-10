@@ -34,6 +34,7 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     info_path = root / "ThreeOneOSFive" / "Info.plist"
     if not assets.is_dir() or not service_path.is_file() or not info_path.is_file():
         raise FileNotFoundError("Required 3105 Assets, Swift service or Info.plist missing.")
+    outfit_catalog = root / "ThreeOneOSFive" / "AlokModel" / "catalogo_ropa.json"
     datasets = sorted(p for p in assets.iterdir() if p.is_dir() and is_private_dataset(p.name))
     if 0 < len(datasets) < 20:
         raise ValueError("Incomplete patch dataset removal; refusing protected build.")
@@ -52,7 +53,13 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
         info = plistlib.load(f)
     info["GREEG_3105_PATCH_API_URL"] = endpoint.rstrip("/")
 
+    # Keep visual textures, but remove local outfit/path metadata from the CI copy.
+    if outfit_catalog.is_symlink():
+        raise ValueError("Unsafe local outfit catalog symlink.")
+
     # Apply only after all validation succeeds.
+    if outfit_catalog.exists():
+        outfit_catalog.unlink()
     for folder in datasets:
         shutil.rmtree(folder)
     with info_path.open("wb") as f:
@@ -60,6 +67,8 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     remains = [p.name for p in assets.iterdir() if p.is_dir() and is_private_dataset(p.name)]
     if remains:
         raise RuntimeError(f"Sensitive datasets remain: {remains}")
+    if outfit_catalog.exists():
+        raise RuntimeError("Local outfit/path catalog remains in the disposable build checkout.")
     print(f"GREEG 3105 remote-only IPA: excluded {len(datasets)} local patch datasets.")
     print("Package bytes and game target paths are resolved only from the private server.")
     return len(datasets)
