@@ -106,7 +106,7 @@ class ShortcutActionTests(unittest.TestCase):
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
         self.assertIn("DRTShortcutLicenseGuard.canActivate()", coordinator)
         self.assertIn("DRTSavedPatchProfile.load()", coordinator)
-        self.assertIn("let slots = [selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap", coordinator)
+        self.assertIn("let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap", coordinator)
         self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", coordinator)
         self.assertIn("try await Task.detached(priority: .userInitiated)", SOURCE)
 
@@ -125,7 +125,7 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('(.hologram, "HOLOGRAMAS")', service)
         self.assertIn('(.avatar, "INICIO")', service)
         self.assertNotIn('(.textures, "Texturas")', service)
-        self.assertIn('(.sky, "Opción antigua")', service)
+        self.assertNotIn("(.sky", service)
         texture_action = coordinator.split("func deactivateTexture()", 1)[1]
         self.assertIn("activeSlot(in: .textures)", texture_action)
         self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
@@ -151,7 +151,7 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('case .pablo: return "holo_sangre"', SOURCE)
         self.assertIn('case .holoPersonaje: return "holo_hallowen"', SOURCE)
         self.assertIn('case .holoBichoRaro: return "holo_bicho_verde"', SOURCE)
-        self.assertIn('case .cartas, .skyNexus: return "sky_nexus"', SOURCE)
+        self.assertNotIn("sky_nexus", SOURCE)
         self.assertIn('case .textureMaduroPreso2: return "texture_maduro_preso_2"', SOURCE)
         self.assertIn('case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"', SOURCE)
 
@@ -176,37 +176,11 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('(.avatar, "INICIO")', service)
         self.assertNotIn('(.textures, "Texturas")', service)
 
-    def test_sky_target_comes_from_signed_package_and_is_confined(self):
-        resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
-            "private static func bundledPackage", 1
-        )[0]
-        self.assertIn("let relativePath = rule.relativePath", resolver)
-        self.assertNotIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
-        self.assertIn("!relativePath.contains(\"..\")", resolver)
-        self.assertIn("PatchPathValidator.canonicalRelativePath(relativePath)", resolver)
-        self.assertIn("PatchPathValidator.resolveContainedTargetURL(", resolver)
-        self.assertIn("values?.isRegularFile == true", resolver)
-        self.assertIn("values?.isSymbolicLink == false", resolver)
-        self.assertIn("verifiedRelativePath == relativePath", resolver)
-        self.assertNotIn("optionalmap_pony", resolver)
-        self.assertNotIn("optionalmapponyres", resolver)
-
-    def test_protected_sky_path_is_signed_and_validated_before_use(self):
-        resolver = SOURCE.split("private static func packageWithResolvedSkyTarget(", 1)[1].split(
-            "private static func bundledPackage", 1
-        )[0]
-        self.assertIn("let relativePath = rule.relativePath", resolver)
-        self.assertNotIn('relativePath.hasPrefix("Documents/contentcache/Optional/ios/")', resolver)
-        self.assertIn("!relativePath.contains(\"..\")", resolver)
-        self.assertIn("PatchPathValidator.canonicalRelativePath(relativePath)", resolver)
-        self.assertIn("PatchPathValidator.resolveContainedTargetURL(", resolver)
-        self.assertIn("values?.isRegularFile == true", resolver)
-        self.assertIn("values?.isSymbolicLink == false", resolver)
-        self.assertIn("verifiedRelativePath == relativePath", resolver)
-        delivery = SOURCE.split("private static func bundledPackage(", 1)[1].split(
-            "// MARK: - Modo Archivos", 1
-        )[0]
-        self.assertIn("GREEGProtectedPatchDelivery.download(slot)", delivery)
+    def test_removed_sky_catalog_and_target_resolution_stay_absent(self):
+        self.assertNotIn("packageWithResolvedSkyTarget", SOURCE)
+        self.assertNotIn("resolveSkyTarget", SOURCE)
+        self.assertNotIn("skySlot", SOURCE)
+        self.assertNotIn("sky_nexus", SOURCE)
 
     def test_activation_restores_verified_older_projects_before_reusing_targets(self):
         transaction = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
@@ -241,7 +215,7 @@ class ShortcutActionTests(unittest.TestCase):
         prepare = SOURCE.split("static func prepareShortcutPackages(", 1)[1].split(
             "static func refreshRemoteCatalogNow()", 1)[0]
         self.assertIn("GREEGProtectedPatchDelivery.purgeLegacyPackageCache()", prepare)
-        self.assertIn("bundledPackage(slot, resolveSkyTarget: false, refreshCatalog: false)", prepare)
+        self.assertNotIn("resolveSkyTarget", prepare)
         self.assertNotIn("DRTShortcutPackageCache", SOURCE)
         self.assertNotIn("private static func encryptionKey()", SOURCE)
 
@@ -255,10 +229,10 @@ class ShortcutActionTests(unittest.TestCase):
     def test_saving_shortcut_packages_does_not_resolve_the_game_container(self):
         prepare = SOURCE.split("static func prepareShortcutPackages(", 1)[1].split(
             "static func refreshRemoteCatalogNow()", 1)[0]
-        self.assertIn("bundledPackage(slot, resolveSkyTarget: false, refreshCatalog: false)", prepare)
+        self.assertNotIn("bundledPackage(slot, resolveSkyTarget:", prepare)
         package = SOURCE.split("private static func bundledPackage(", 1)[1].split(
             "private static func offlineSHA256", 1)[0]
-        self.assertIn("slot.group == .sky && resolveSkyTarget", package)
+        self.assertNotIn("resolveSkyTarget", package)
         preflight = SOURCE.split("fileprivate static func preflightTarget(", 1)[1].split(
             "fileprivate static func requireExistingGameTarget", 1)[0]
         self.assertIn("requireExistingGameTarget(", preflight)
