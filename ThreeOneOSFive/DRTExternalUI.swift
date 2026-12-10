@@ -2262,7 +2262,7 @@ private struct DRTExternalPanel: View {
                 id: itemID,
                 name: row["item_name"] as? String ?? "Prenda \(itemID)",
                 itemType: row["item_type"] as? String ?? "Prenda",
-                thumbnailURL: (row["thumbnail_url"] as? String).flatMap(URL.init(string:)),
+                thumbnailURL: (row["thumbnail_url"] as? String).flatMap { URL(string: $0) },
                 modelStatus: row["model_status"] as? String ?? "pending"
             )
         }
