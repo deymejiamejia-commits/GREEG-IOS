@@ -30,6 +30,8 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"vm-store-keys.onrender.com/api/validate",
     b"greeg-3105-private-patches-v2.onrender.com",
     b"client-private-key.p256",
+    b"catalogo_ropa.json",
+    b"targetPath",
 )
 SERVER_SECRET_MARKERS = (
     b"SUPABASE_SERVICE_ROLE_KEY",
