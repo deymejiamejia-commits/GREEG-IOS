@@ -2544,6 +2544,8 @@ private struct DRTExternalPanel: View {
                                 }
                                 .frame(height: 62)
                                 Text(item.name).font(.system(size: 8, weight: .bold)).lineLimit(2)
+                                Text(item.modelStatus == "verified" ? "3D VALIDADO" : "3D PENDIENTE")
+                                    .font(.system(size: 6, weight: .heavy)).foregroundStyle(item.modelStatus == "verified" ? .mint : .orange)
                                 Text("#\(item.id)").font(.system(size: 7, design: .monospaced)).foregroundStyle(.secondary)
                             }
                             .frame(maxWidth: .infinity)
