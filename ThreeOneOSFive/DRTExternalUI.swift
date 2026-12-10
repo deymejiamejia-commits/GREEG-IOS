@@ -1322,7 +1322,7 @@ private struct DRTExternalLogin: View {
                             .accessibilityHidden(true)
                             .allowsHitTesting(false)
                     } else {
-                        Text(appearance.label("X TERMINIO V2"))
+                        Text(appearance.label("NEXUS HACK"))
                             .font(.largeTitle.weight(.black))
                             .foregroundStyle(.white)
                             .position(x: width * 0.5, y: height * 0.35)
@@ -3300,7 +3300,7 @@ private struct DRTExternalPanel: View {
             }
             NexusChristmasOverlay3105()
         }
-        .alert("Atajos de X TERMINIO EXTERNAL", isPresented: Binding(
+        .alert("Atajos de NEXUS HACK", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
