@@ -1751,11 +1751,19 @@ private struct NexusSpaceBackdrop: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     let dimming: Double
+    let videoOnly: Bool = false
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                if let remoteURL = appearance.remoteBackgroundURL {
+                if videoOnly {
+                    if appearance.remoteBackgroundIsVideo, let remoteURL = appearance.remoteBackgroundURL {
+                        NexusRemoteVideoBackdrop(url: remoteURL, isPlaying: scenePhase == .active)
+                    } else {
+                        DRTLoopingBackdropView(videoName: "NexusDimensionalStars",
+                                               isPlaying: scenePhase == .active)
+                    }
+                } else if let remoteURL = appearance.remoteBackgroundURL {
                     if appearance.remoteBackgroundIsVideo {
                         NexusRemoteVideoBackdrop(url: remoteURL, isPlaying: scenePhase == .active)
                     } else {
@@ -2866,7 +2874,7 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Opciones de Estado")
             }
             ZStack {
-                NexusSpaceBackdrop(dimming: 0.18)
+                NexusSpaceBackdrop(dimming: 0.18, videoOnly: true)
                         .saturation(1.28)
                         .contrast(1.10)
                 LinearGradient(colors: [.black.opacity(0.04), .black.opacity(0.52)],
@@ -2947,7 +2955,7 @@ private struct DRTExternalPanel: View {
 
                 if page == .skies {
                     ZStack {
-                        NexusSpaceBackdrop(dimming: 0.16)
+                        NexusSpaceBackdrop(dimming: 0.16, videoOnly: true)
                         .saturation(1.28)
                         .contrast(1.10)
                         LinearGradient(
