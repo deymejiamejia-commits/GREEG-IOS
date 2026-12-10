@@ -2219,7 +2219,7 @@ private struct DRTExternalPanel: View {
         }
         guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
               components.scheme == "https" else { throw URLError(.badURL) }
-        components.path = "/api/v1/freefire/catalog/items"
+        components.path = "/api/v1/freefire/catalog"
         guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
         let session = URLSession(configuration: .ephemeral,
             delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
@@ -2233,6 +2233,7 @@ private struct DRTExternalPanel: View {
                         deviceID: deviceID, session: session
                     )
                     var complete = payload
+                    complete["uid"] = uid
                     complete["region"] = region
                     let encoded = try JSONSerialization.data(withJSONObject: complete, options: [.sortedKeys])
                     continuation.resume(returning: encoded)
@@ -2254,7 +2255,7 @@ private struct DRTExternalPanel: View {
                           userInfo: [NSLocalizedDescriptionKey: detail ?? "La API no entregó el catálogo de ropa (HTTP \(code))."])
         }
         let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-        let rows = root["items"] as? [[String: Any]] ?? []
+        let rows = root["catalog"] as? [[String: Any]] ?? []
         return rows.compactMap { row in
             guard let itemID = row["item_id"] as? String, !itemID.isEmpty else { return nil }
             return NexusFreeFireClothingItem3105(
