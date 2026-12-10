@@ -483,7 +483,7 @@ enum GREEGProtectedPatchDelivery {
 
 /// Los parches de un mismo grupo comparten un archivo de destino. Mantener
 /// una sola opción activa por grupo protege las copias de restauración.
-enum DRTBundledPatchGroup: Equatable { case avatar, hologram, sky, textures }
+enum DRTBundledPatchGroup: Equatable { case avatar, hologram, textures }
 
 enum DRTRemoteOptionSelectionStore {
     private static func storageKey(for group: DRTBundledPatchGroup) -> String {
@@ -491,7 +491,6 @@ enum DRTRemoteOptionSelectionStore {
         case .avatar: return "nexus.remote-option.control"
         case .hologram: return "nexus.remote-option.hologram"
         case .textures: return "nexus.remote-option.texture"
-        case .sky: return "nexus.remote-option.sky"
         }
     }
 
@@ -530,9 +529,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case morado = "MORADO"
     case celeste = "CELESTE" // Solo recibos antiguos; no se ofrece en el menú.
     case greggPersonalizado = "GREGG_PERSONALIZADO"
-    case mia = "MIA"
-    case scarface = "SCARFACE"
-    case cartas = "CARTAS"
     case goku = "GOKU"
     case gordo = "GORDO"
     case zelikaGordo = "ZELIKA_GORDO"
@@ -542,9 +538,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case holoMorty = "HOLO_MORTY"
     case holoBichoRaro = "HOLO_BICHO_RARO"
     case holoGreggLogo = "HOLO_GREGG_LOGO"
-    case skyMia = "SKY_MIA"
-    case skyScarface = "SKY_SCARFACE"
-    case skyNexus = "SKY_NEXUS"
     case textureGoku = "TEXTURE_GOKU"
     case textureGordo = "TEXTURE_GORDO"
     case textureJavierMiller = "TEXTURE_JAVIER_MILLER"
@@ -570,9 +563,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_verde"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
-        case .mia, .skyMia: return "sky_mia"
-        case .scarface, .skyScarface: return "sky_scarface"
-        case .cartas, .skyNexus: return "sky_nexus"
         case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
@@ -604,7 +594,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
         case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .bubbles, .nexusLogo: return .hologram
-                case .mia, .scarface, .cartas, .skyMia, .skyScarface, .skyNexus: return .sky
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
@@ -690,7 +679,6 @@ enum DRTBundledPatchService {
             // Guardar para Atajos solo descarga y verifica el paquete privado.
             // No debe exigir acceso al contenedor de Free Fire; esa comprobación
             // se realiza al activar, dentro del preflight protegido.
-            _ = try bundledPackage(slot, resolveSkyTarget: false, refreshCatalog: false)
         }
     }
 
@@ -852,14 +840,13 @@ enum DRTBundledPatchService {
     }
 
 
-    /// DESACTIVAR restaura hologramas, AIM y Cielo MOD.
+    /// DESACTIVAR restaura hologramas e INICIO.
     /// Las texturas se restauran exclusivamente con DESACTIVAR TEXTURA.
     static func deactivateAll() throws -> Int {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "HOLOGRAMAS"),
             (.avatar, "INICIO"),
             // Solo para restaurar recibos antiguos; ya no existe en el catálogo ni en la UI.
-            (.sky, "Opción antigua")
         ]
         var restored = 0
         var failures: [String] = []
@@ -944,71 +931,8 @@ enum DRTBundledPatchService {
         }
     }
 
-    /// Resuelve el recurso de cielo dentro del contenedor autorizado del juego.
-    /// Usa la ubicación y el nombre exactos confirmados para este paquete.
-    /// No crea destinos ni busca archivos alternativos.
-    /// Solo acepta un archivo regular y confirma explícitamente que no es
-    /// un enlace simbólico antes de validar que permanezca dentro del contenedor.
-    private static func packageWithResolvedSkyTarget(
-        _ package: DecodedPatchPackage
-    ) throws -> DecodedPatchPackage {
-        guard package.project.rules.count == 1,
-              var rule = package.project.rules.first,
-              (try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID,
-              let containerPath = ContainerStore.resolveAppContainerPath(bundleID: rule.bundleID),
-              ContainerStore.isApplicationContainerPath(containerPath)
-        else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-
-        // La ruta exacta y el nombre del archivo vienen dentro del paquete
-        // privado firmado; no se incrustan rutas concretas del juego en la IPA.
-        let relativePath = rule.relativePath
-        guard (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath,
-              !relativePath.contains(".."),
-              !relativePath.contains("\\"),
-              !relativePath.hasPrefix("/") else {
-            throw DRTBundledPatchError.targetMissing
-        }
-
-        let grant = ContainerStore.grantContainerAccess(containerPath)
-        defer { if grant >= 0 { bad_query_release(grant) } }
-        let root = URL(fileURLWithPath: containerPath, isDirectory: true)
-        let candidate = try PatchPathValidator.resolveContainedTargetURL(
-            relativePath: relativePath, containerRoot: root
-        )
-        let values = try? candidate.resourceValues(forKeys: [
-            .isRegularFileKey, .isSymbolicLinkKey
-        ])
-        guard values?.isRegularFile == true,
-              values?.isSymbolicLink == false,
-              FileManager.default.fileExists(atPath: candidate.path) else {
-            throw DRTBundledPatchError.targetMissing
-        }
-
-        let standardizedRoot = root.standardizedFileURL.path
-        let standardizedCandidate = candidate.standardizedFileURL.path
-        guard standardizedCandidate.hasPrefix(standardizedRoot + "/") else {
-            throw DRTBundledPatchError.targetMissing
-        }
-        let verifiedRelativePath = String(
-            standardizedCandidate.dropFirst(standardizedRoot.count + 1)
-        )
-        guard verifiedRelativePath == relativePath,
-              (try? PatchPathValidator.canonicalRelativePath(verifiedRelativePath)) == verifiedRelativePath
-        else {
-            throw DRTBundledPatchError.targetMissing
-        }
-
-        rule.relativePath = verifiedRelativePath
-        var project = package.project
-        project.rules = [rule]
-        return DecodedPatchPackage(project: project, contentKey: package.contentKey)
-    }
-
     private static func bundledPackage(
         _ slot: DRTBundledPatchSlot,
-        resolveSkyTarget: Bool = true,
         refreshCatalog: Bool = true
     ) throws -> (Data, DecodedPatchPackage) {
         guard GREEGProtectedPatchDelivery.isEnabled else {
@@ -1029,12 +953,7 @@ enum DRTBundledPatchService {
             throw DRTBundledPatchError.unexpectedContents
         }
         let decodedPackage = try PatchPackageCodec.decode(data, password: nil)
-        let package: DecodedPatchPackage
-        if slot.group == .sky && resolveSkyTarget {
-            package = try packageWithResolvedSkyTarget(decodedPackage)
-        } else {
-            package = decodedPackage
-        }
+        let package = decodedPackage
         let project = package.project
         guard let rule = project.rules.first,
               (try? PatchPathValidator.canonicalRelativePath(rule.relativePath)) == rule.relativePath,
@@ -1204,9 +1123,7 @@ struct DRTSavedPatchProfile: Codable {
 
     let hologramID: String?
     let aimID: String?
-    let skyID: String?
     let textureID: String?
-    let skyGeneration: Int?
     let textureGeneration: Int?
     let hologramGeneration: Int?
     let aimGeneration: Int?
@@ -1214,8 +1131,6 @@ struct DRTSavedPatchProfile: Codable {
 
     var hologramSlot: DRTBundledPatchSlot? { hologramID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
     var aimSlot: DRTBundledPatchSlot? { aimID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
-    // Campo retenido solo para decodificar perfiles antiguos; CIELO MOD ya no se ofrece ni activa.
-    var skySlot: DRTBundledPatchSlot? { nil }
     var textureSlot: DRTBundledPatchSlot? { textureID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
 
     private static let validHolograms: Set<DRTBundledPatchSlot> = [
@@ -1274,18 +1189,14 @@ struct DRTSavedPatchProfile: Codable {
     @discardableResult
     static func save(hologram: DRTBundledPatchSlot?,
                      aim: DRTBundledPatchSlot?,
-                     sky: DRTBundledPatchSlot?,
                      texture: DRTBundledPatchSlot?) -> Bool {
-        let selected = [hologram, aim, sky, texture].compactMap { $0 }
+        let selected = [hologram, aim, texture].compactMap { $0 }
         guard Set(selected.map { String(describing: $0.group) }).count == selected.count,
               hologram.map({ $0.group == .hologram }) ?? true,
               aim.map({ $0.group == .avatar }) ?? true,
-              sky.map({ $0.group == .sky }) ?? true,
               texture.map({ $0.group == .textures }) ?? true else { return false }
         let item = Self(
             hologramID: hologram?.rawValue, aimID: aim?.rawValue,
-            skyID: sky?.rawValue, textureID: texture?.rawValue,
-            skyGeneration: sky.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
             textureGeneration: texture.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
             hologramGeneration: hologram.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
             aimGeneration: aim.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
@@ -1299,7 +1210,6 @@ struct DRTSavedPatchProfile: Codable {
               verified.valid,
               verified.hologramID == item.hologramID,
               verified.aimID == item.aimID,
-              verified.skyID == item.skyID,
               verified.textureID == item.textureID else { return false }
         UserDefaults.standard.set(data, forKey: storageKey)
         _ = UserDefaults.standard.synchronize()
@@ -1308,7 +1218,6 @@ struct DRTSavedPatchProfile: Codable {
            reloaded.valid,
            reloaded.hologramID == item.hologramID,
            reloaded.aimID == item.aimID,
-           reloaded.skyID == item.skyID,
            reloaded.textureID == item.textureID,
            reloaded.savedAt == item.savedAt {
             // tratarlo como caché secundaria y no como condición de éxito.
@@ -1340,7 +1249,6 @@ struct DRTSavedPatchProfile: Codable {
                   reloaded.valid,
                   reloaded.hologramID == item.hologramID,
                   reloaded.aimID == item.aimID,
-                  reloaded.skyID == item.skyID,
                   reloaded.textureID == item.textureID,
                   reloaded.savedAt == item.savedAt else { return false }
             return true
@@ -1380,7 +1288,6 @@ private actor DRTSavedPatchShortcutCoordinator {
         guard let selection = DRTSavedPatchProfile.load() else {
             throw DRTSavedPatchShortcutError.noSelection
         }
-        let slots = [selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap { $0 }
         guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
         try DRTCombinedPatchCoordinator.apply(slots)
         UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.activatedGroupsKey)
@@ -1394,7 +1301,6 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
     func deactivateTexture() throws -> Bool {
         // Restaurar solo el recibo de la textura actualmente aplicada.
-        // No consulta el catálogo ni toca AIM, hologramas o Cielo MOD.
         guard let active = DRTBundledPatchService.activeSlot(in: .textures) else {
             return false
         }
@@ -1618,10 +1524,9 @@ private enum DRTCombinedPatchCoordinator {
             switch slot.group {
             case .hologram: label = "Holograma"
             case .avatar: label = "AIM"
-            case .sky: label = "Opción antigua"
             case .textures: label = "Textura"
             }
-            // En Release protegido, cielos, hologramas y texturas llegan
+            // En Release protegido, hologramas y texturas llegan
             // desde el catálogo/Storage privado. Exigir un recurso dentro de
             // la IPA bloqueaba las opciones remotas aunque ya estuvieran autorizadas.
             if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset {
@@ -1706,7 +1611,6 @@ private enum DRTCombinedPatchCoordinator {
                     switch selected.group {
                     case .avatar: groupName = "AIM"
                     case .hologram: groupName = "Holograma"
-                    case .sky: groupName = "Opción antigua"
                     case .textures: groupName = "Texturas"
                     }
                     failedRestorations.append(groupName)
@@ -1727,7 +1631,6 @@ private enum DRTCombinedPatchCoordinator {
 
 /// Componente compartido entre 3105 y 3106. No muestra URLs ni datos de APIs.
 /// Interfaz minimalista: las opciones se muestran directamente sobre negro.
-/// La sección de Cielos Mod y todos los fondos/fotografías se eliminaron.
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
@@ -2005,7 +1908,6 @@ struct DRTSelectionWorkflow: View {
         switch slot.group {
         case .hologram: return slot == .celeste ? DRTPatchUX.cyan : DRTPatchUX.violet
         case .avatar: return Color(red: 1, green: 0.78, blue: 0.26)
-        case .sky: return DRTPatchUX.cyan
         case .textures: return DRTPatchUX.gold
         }
     }
@@ -2032,7 +1934,6 @@ struct DRTSelectionWorkflow: View {
     private func saveSelection() {
         guard ready else { return }
         guard DRTSavedPatchProfile.save(
-            hologram: hologram, aim: chosenAim, sky: nil, texture: chosenTexture
         ) else {
             feedback = "No se pudo guardar la selección en este iPhone."
             return
