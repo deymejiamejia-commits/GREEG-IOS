@@ -4,7 +4,7 @@ import bplistParser from "npm:bplist-parser@0.3.2";
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "");
 const SERVICE_KEY = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 if (!SUPABASE_URL || !SERVICE_KEY) throw new Error("Supabase server credentials are not configured.");
-const BUCKET = "nexus-hack-private";
+const BUCKET = "gregg-catalogo-privado";
 const TOKEN_TABLE = "private_gateway_tokens";
 const CACHE_TTL_MS = 180_000;
 const MAX_ASSET_BYTES = 32 * 1024 * 1024;
@@ -203,7 +203,7 @@ async function buildManifest(appId: string): Promise<string> {
     Array.from(rows.entries()).filter(([, row]) => row.category === "texture_image" && row.enabled === true),
   );
   const packages = Array.from(rows.values()).filter((row) =>
-    row.enabled === true && ["control", "hologram", "texture"].includes(row.category)
+    ["control", "hologram", "texture"].includes(row.category)
   );
   const entries = await mapLimit(packages, 6, async (row) => {
     const slot = assetToSlot[row.asset_key] || row.asset_key;
@@ -467,32 +467,6 @@ async function handleAdmin(body: any): Promise<Response> {
     for (const appId of updated[0].app_ids) manifestCache.delete(appId);
     return json({ ok: true });
   }
-  if (action === "admin_archive") {
-    const assetKey = body.asset_key;
-    if (typeof assetKey !== "string" || !/^[a-z][a-z0-9_]{1,49}$/.test(assetKey)) {
-      return json({ error: "invalid_asset_key" }, 400);
-    }
-    if (requiredSlots.has(assetKey)) {
-      return json({ error: "required_asset_cannot_be_archived" }, 409);
-    }
-    const existing = await adminRest(
-      "catalog_assets",
-      "select=app_ids,metadata&asset_key=eq." + encodeURIComponent(assetKey) + "&limit=1",
-    );
-    if (!Array.isArray(existing) || !existing.length) return json({ error: "not_found" }, 404);
-    const metadata = existing[0].metadata && typeof existing[0].metadata === "object"
-      ? existing[0].metadata : {};
-    const updatedMetadata = { ...metadata, archived: true, archived_at: new Date().toISOString() };
-    await adminRest(
-      "catalog_assets",
-      "asset_key=eq." + encodeURIComponent(assetKey),
-      { method: "PATCH", headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ enabled: false, metadata: updatedMetadata }) },
-    );
-    await adminAudit(existing[0].app_ids, "archive", assetKey);
-    for (const appId of existing[0].app_ids) manifestCache.delete(appId);
-    return json({ ok: true, archived: true });
-  }
   if (action === "admin_upload") {
     const path = body.object_path;
     const encoded = body.file_base64;
@@ -566,21 +540,6 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); }
   catch { return json({ error: "invalid_json" }, 400); }
   try {
-    if (body?.action === "login_background") {
-      try {
-        const appId = body.app_id;
-        if (appId !== "3105" && appId !== "3106") return json({ error: "invalid_app_id" }, 400);
-        const rows = await rowsFor(appId);
-        const asset = rows.get("vm_store_login_video");
-        if (!asset || asset.enabled !== true || asset.category !== "video" ||
-            asset.content_type !== "video/mp4") return json({ error: "login_background_not_ready" }, 404);
-        const url = await signedPreview(asset.object_path);
-        return json({ url, content_type: "video/mp4", expires_in: 600 });
-      } catch (error) {
-        console.error("Login background request failed:", error instanceof Error ? error.message : "unknown");
-        return json({ error: "login_background_unavailable" }, 503);
-      }
-    }
     if (typeof body?.action === "string" && body.action.startsWith("admin_")) {
       if (!(await adminAuthorized(req))) return json({ error: "unauthorized" }, 401);
       return await handleAdmin(body);
@@ -602,27 +561,26 @@ Deno.serve(async (req: Request) => {
       })).filter((item: any) => /^[0-9]{1,16}$/.test(item.item_id));
       if (!clean.length) return json({ error: "no_valid_item_ids" }, 400);
       const ids = [...new Set(clean.map((item: any) => item.item_id))];
-      const existing = await adminRest(
-        "nexus_ff_catalog_items",
-        "select=item_id,regions,seen_count&item_id=in.(" + ids.join(",") + ")",
-      );
+      const existing = await adminRest("nexus_ff_catalog_items",
+        "select=item_id,regions,seen_count&item_id=in.(" + ids.join(",") + ")");
       const byId = new Map((Array.isArray(existing) ? existing : []).map((row: any) => [row.item_id, row]));
       const now = new Date().toISOString();
       const rows = ids.map((id) => {
         const item = clean.find((candidate: any) => candidate.item_id === id)!;
         const old: any = byId.get(id);
-        const regions = [...new Set([...(Array.isArray(old?.regions) ? old.regions : []), region])];
         return {
-          item_id: id, regions, item_name: item.item_name, item_type: item.item_type,
+          item_id: id,
+          regions: [...new Set([...(Array.isArray(old?.regions) ? old.regions : []), region])],
+          item_name: item.item_name, item_type: item.item_type,
           source: "freefirecommunity", source_metadata: item.source_metadata,
           first_seen_at: old ? undefined : now, last_seen_at: now,
           seen_count: Number(old?.seen_count || 0) + 1, updated_at: now,
         };
       });
-      const saved = await adminRest(
-        "nexus_ff_catalog_items", "on_conflict=item_id",
-        { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(rows) },
-      );
+      const saved = await adminRest("nexus_ff_catalog_items", "on_conflict=item_id", {
+        method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify(rows),
+      });
       return json({
         ok: true, discovered: ids.length,
         new_items: ids.filter((id) => !byId.has(id)).length,
@@ -655,12 +613,10 @@ Deno.serve(async (req: Request) => {
         { method: "POST", headers, body: bytes },
       );
       if (!upload.ok) throw new Error("thumbnail_storage_http_" + upload.status);
-      await adminRest(
-        "nexus_ff_catalog_items",
-        "item_id=eq." + itemId,
-        { method: "PATCH", headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({ thumbnail_path: path, thumbnail_status: "stored", updated_at: new Date().toISOString() }) },
-      );
+      await adminRest("nexus_ff_catalog_items", "item_id=eq." + itemId, {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ thumbnail_path: path, thumbnail_status: "stored", updated_at: new Date().toISOString() }),
+      });
       return json({ ok: true, item_id: itemId, thumbnail_status: "stored" });
     }
     if (body.action === "store_model") {
@@ -668,31 +624,24 @@ Deno.serve(async (req: Request) => {
       const encoded = body.model_base64;
       if (!/^[0-9]{1,16}$/.test(itemId) || typeof encoded !== "string" ||
           encoded.length > 11_200_000 || body.content_type !== "model/gltf-binary" ||
-          body.model_status !== "approximate") {
-        return json({ error: "invalid_model_payload" }, 400);
-      }
+          body.model_status !== "approximate") return json({ error: "invalid_model_payload" }, 400);
       let bytes: Uint8Array;
       try { bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)); }
       catch { return json({ error: "invalid_model_base64" }, 400); }
       if (bytes.length < 32 || bytes.length > 8_000_000 ||
-          new TextDecoder().decode(bytes.slice(0, 4)) !== "glTF") {
-        return json({ error: "invalid_glb_header" }, 400);
-      }
+          new TextDecoder().decode(bytes.slice(0, 4)) !== "glTF") return json({ error: "invalid_glb_header" }, 400);
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       if (view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== bytes.length) {
         return json({ error: "invalid_glb_length_or_version" }, 400);
       }
       const jsonLength = view.getUint32(12, true);
       if (jsonLength < 2 || 20 + jsonLength > bytes.length ||
-          view.getUint32(16, true) !== 0x4E4F534A) {
-        return json({ error: "invalid_glb_json_chunk" }, 400);
-      }
+          view.getUint32(16, true) !== 0x4E4F534A) return json({ error: "invalid_glb_json_chunk" }, 400);
       let gltf: any;
       try { gltf = JSON.parse(new TextDecoder().decode(bytes.slice(20, 20 + jsonLength)).trim()); }
       catch { return json({ error: "invalid_glb_json" }, 400); }
-      if (gltf?.asset?.version !== "2.0" ||
-          gltf?.extras?.approximateGeometry !== true || gltf?.extras?.rigged !== false ||
-          gltf?.extras?.validationStatus !== "3D_PENDING") {
+      if (gltf?.asset?.version !== "2.0" || gltf?.extras?.approximateGeometry !== true ||
+          gltf?.extras?.rigged !== false || gltf?.extras?.validationStatus !== "3D_PENDING") {
         return json({ error: "model_geometry_metadata_invalid" }, 400);
       }
       const path = "freefire-models/" + itemId + ".glb";
@@ -704,15 +653,12 @@ Deno.serve(async (req: Request) => {
         { method: "POST", headers, body: bytes },
       );
       if (!upload.ok) throw new Error("model_storage_http_" + upload.status);
-      const updated = await adminRest(
-        "nexus_ff_catalog_items",
-        "item_id=eq." + itemId,
-        { method: "PATCH", headers: { Prefer: "return=representation" },
-          body: JSON.stringify({ model_path: path, model_status: "approximate", updated_at: new Date().toISOString() }) },
-      );
+      const updated = await adminRest("nexus_ff_catalog_items", "item_id=eq." + itemId, {
+        method: "PATCH", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ model_path: path, model_status: "approximate", updated_at: new Date().toISOString() }),
+      });
       if (!Array.isArray(updated) || updated.length !== 1) throw new Error("model_catalog_update_failed");
-      return json({ ok: true, item_id: itemId, model_status: "approximate",
-                    model_url: await signedPreview(path) });
+      return json({ ok: true, item_id: itemId, model_status: "approximate", model_url: await signedPreview(path) });
     }
     if (body.action === "catalog_items") {
       const region = body.region;
@@ -723,12 +669,10 @@ Deno.serve(async (req: Request) => {
         return json({ error: "invalid_item_ids" }, 400);
       }
       const uniqueIds = Array.isArray(requestedIds) ? [...new Set(requestedIds as string[])] : [];
-      const filter = (region ? "&regions=cs.{"+region+"}" : "") +
+      const filter = (region ? "&regions=cs.{" + region + "}" : "") +
         (uniqueIds.length ? "&item_id=in.(" + uniqueIds.join(",") + ")" : "");
-      const rows = await adminRest(
-        "nexus_ff_catalog_items",
-        "select=item_id,regions,item_name,item_type,thumbnail_path,thumbnail_status,model_status,model_path,first_seen_at,last_seen_at,seen_count&order=last_seen_at.desc&limit=500" + filter,
-      );
+      const rows = await adminRest("nexus_ff_catalog_items",
+        "select=item_id,regions,item_name,item_type,thumbnail_path,thumbnail_status,model_status,model_path,first_seen_at,last_seen_at,seen_count&order=last_seen_at.desc&limit=500" + filter);
       const items = await mapLimit(Array.isArray(rows) ? rows : [], 6, async (row: any) => ({
         ...row,
         thumbnail_url: typeof row.thumbnail_path === "string" && row.thumbnail_path
