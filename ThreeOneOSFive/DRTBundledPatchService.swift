@@ -1064,7 +1064,7 @@ struct DRTOfflinePreparedFiles {
 }
 
 enum DRTOfflinePreparationError: LocalizedError {
-    case unexpectedFilename(String)
+    case unexpectedFilename
     case invalidSource
     case sourceTooLarge
     case emptyReplacement
@@ -1072,8 +1072,8 @@ enum DRTOfflinePreparationError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unexpectedFilename(let prefix):
-            return "Elige el archivo original cuyo nombre comience por \(prefix). No selecciones un paquete .3105."
+        case .unexpectedFilename:
+            return "El nombre del archivo seleccionado no es válido. No selecciones un paquete .3105."
         case .invalidSource:
             return "El archivo seleccionado no es un documento normal y legible."
         case .sourceTooLarge:
@@ -1085,6 +1085,7 @@ enum DRTOfflinePreparationError: LocalizedError {
         }
     }
 }
+}
 
 extension DRTBundledPatchService {
     /// No busca ni escribe en contenedores ajenos. Las copias se preparan
@@ -1094,19 +1095,13 @@ extension DRTBundledPatchService {
         for slot: DRTBundledPatchSlot,
         importing source: URL
     ) throws -> DRTOfflinePreparedFiles {
-        let expectedPrefix: String
-        switch slot.group {
-        case .avatar: expectedPrefix = "assetindexer."
-        case .hologram: expectedPrefix = "shaders."
-        case .sky: expectedPrefix = "optionalmap_pony."
-        case .textures: throw DRTBundledPatchError.optionUnavailable
+        guard slot.group != .textures else {
+            throw DRTBundledPatchError.optionUnavailable
         }
-
         let name = source.lastPathComponent
-        guard name.hasPrefix(expectedPrefix),
-              name.utf8.count <= 255,
-              !name.contains("/") else {
-            throw DRTOfflinePreparationError.unexpectedFilename(expectedPrefix)
+        guard !name.isEmpty, name.utf8.count <= 255,
+              !name.contains("/"), !name.contains("\\") else {
+            throw DRTOfflinePreparationError.unexpectedFilename
         }
 
         // Se valida el paquete descargado del catálogo privado, igual que en el flujo normal.
