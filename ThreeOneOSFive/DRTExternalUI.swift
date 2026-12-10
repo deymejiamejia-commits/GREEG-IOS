@@ -2867,6 +2867,8 @@ private struct DRTExternalPanel: View {
             }
             ZStack {
                 NexusSpaceBackdrop(dimming: 0.18)
+                        .saturation(1.28)
+                        .contrast(1.10)
                 LinearGradient(colors: [.black.opacity(0.04), .black.opacity(0.52)],
                                startPoint: .top, endPoint: .bottom)
                 VStack {
@@ -2946,6 +2948,8 @@ private struct DRTExternalPanel: View {
                 if page == .skies {
                     ZStack {
                         NexusSpaceBackdrop(dimming: 0.16)
+                        .saturation(1.28)
+                        .contrast(1.10)
                         LinearGradient(
                             colors: [.black.opacity(0.04), .black.opacity(0.52)],
                             startPoint: .top,
