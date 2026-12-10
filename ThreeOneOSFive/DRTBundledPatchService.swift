@@ -1085,7 +1085,6 @@ enum DRTOfflinePreparationError: LocalizedError {
         }
     }
 }
-}
 
 extension DRTBundledPatchService {
     /// No busca ni escribe en contenedores ajenos. Las copias se preparan
