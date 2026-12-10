@@ -1,11 +1,11 @@
 import Foundation
 import SceneKit
+import GLTFKit2
 import UIKit
 import Compression
 
-// Modelo 3D original enviado por el usuario: FREE FIRE ROUK FF.
-// Las piezas OBJ y sus texturas se empaquetan como NSDataAsset para evitar
-// el importador GLB nativo de SceneKit y conservar la geometría/texturas.
+// Modelo Golden Sakura remoto (GLB con rig y animaciones) desde el catálogo privado.
+// El modelo ROUK empaquetado se conserva únicamente como fallback si no hay asset remoto.
 final class VMFixedCharacterCoordinator {
     var sceneIdentity: ObjectIdentifier?
     var retryCount = 0
@@ -90,8 +90,8 @@ enum VMFixedCharacterRenderer {
 
         guard let modelFile = downloadRemoteAsset(modelAsset, into: directory) else { return nil }
         let ext = modelFile.pathExtension.lowercased()
-        guard ["obj", "usdz", "dae", "scn"].contains(ext) else {
-            NSLog("NEXUS: formato 3D remoto no compatible; usa OBJ, USDZ, DAE o SCN")
+        guard ["obj", "usdz", "dae", "scn", "glb"].contains(ext) else {
+            NSLog("NEXUS: formato 3D remoto no compatible; usa OBJ, USDZ, DAE, SCN o GLB")
             return nil
         }
 
@@ -106,9 +106,16 @@ enum VMFixedCharacterRenderer {
             }
         }
 
-        guard let source = SCNSceneSource(url: modelFile, options: nil),
-              let loadedScene = try? source.scene(options: nil) else {
-            return nil
+        let loadedScene: SCNScene
+        if ext == "glb" {
+            guard let gltfScene = loadGLTFScene(from: modelFile) else { return nil }
+            loadedScene = gltfScene
+        } else {
+            guard let source = SCNSceneSource(url: modelFile, options: nil),
+                  let scene = try? source.scene(options: nil) else {
+                return nil
+            }
+            loadedScene = scene
         }
         let model = loadedScene.rootNode.clone()
         model.name = "nexus-remote-character"
@@ -125,6 +132,32 @@ enum VMFixedCharacterRenderer {
             -0.5 * (minimum.z + maximum.z) * scale
         )
         return model
+    }
+
+    private static func loadGLTFScene(from url: URL) -> SCNScene? {
+        let semaphore = DispatchSemaphore(value: 0)
+        var result: SCNScene?
+        var finished = false
+        GLTFAsset.load(with: url, options: [:]) { _, status, asset, error, _ in
+            guard !finished else { return }
+            if let asset {
+                result = SCNScene.sceneWithGLTFAsset(asset)
+                finished = true
+                semaphore.signal()
+            } else if let error {
+                NSLog("NEXUS: error al abrir Golden Sakura GLB: %@", error.localizedDescription)
+                finished = true
+                semaphore.signal()
+            } else if status == .error {
+                finished = true
+                semaphore.signal()
+            }
+        }
+        guard semaphore.wait(timeout: .now() + 60) == .success else {
+            NSLog("NEXUS: timeout cargando Golden Sakura GLB")
+            return nil
+        }
+        return result
     }
 
     private static func downloadRemoteAsset(
