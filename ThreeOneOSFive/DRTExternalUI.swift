@@ -1751,7 +1751,7 @@ private struct NexusSpaceBackdrop: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     let dimming: Double
-    let videoOnly: Bool = false
+    var videoOnly: Bool = false
 
     var body: some View {
         GeometryReader { geometry in
