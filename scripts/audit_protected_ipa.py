@@ -11,9 +11,7 @@ import argparse
 import re
 from pathlib import Path
 
-# Reject concrete randomized game filenames, not the generic directory
-# prefix used by the client to constrain a server-signed relativePath.
-# The prefix "Documents/contentcache/" alone is not a game target or secret.
+# Reject any game-container prefix or concrete randomized game filename.
 RAW_PATTERNS = (
     re.compile(rb"Documents/contentcache/", re.IGNORECASE),
     re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}", re.IGNORECASE),
@@ -57,12 +55,15 @@ def _utf16_filename_pattern(prefix: bytes, little_endian: bool) -> re.Pattern[by
     return re.compile(encoded_prefix + encoded_suffix, re.IGNORECASE)
 
 
-# A generic Documents/contentcache/ prefix is a path-validation boundary,
-# not a concrete game asset path. Only reject concrete randomized filenames.
-UTF16_PATTERNS = tuple(
-    _utf16_filename_pattern(prefix, little_endian)
-    for prefix in (b"assetindexer.", b"shaders.", b"optionalmap_pony.")
-    for little_endian in (True, False)
+# Reject UTF-16 encoded game-container prefixes as well as filename patterns.
+UTF16_PATTERNS = (
+    re.compile("Documents/contentcache/".encode("utf-16le"), re.IGNORECASE),
+    re.compile("Documents/contentcache/".encode("utf-16be"), re.IGNORECASE),
+    *(
+        _utf16_filename_pattern(prefix, little_endian)
+        for prefix in (b"assetindexer.", b"shaders.", b"optionalmap_pony.")
+        for little_endian in (True, False)
+    ),
 )
 INSTRUMENTATION_MARKERS = (
     "fridagadget", "libcycript", "mobilesubstrate.dylib",
