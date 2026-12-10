@@ -3005,7 +3005,7 @@ private struct DRTExternalPanel: View {
                         hologramTile("SIN HOLO", slot: nil, artwork: nil)
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
-                        hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_halloween")
+                        hologramTile("Holograma Personaje", slot: .holoPersonaje, artwork: "holo_halloween")
                         hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
                         hologramTile(appearance.catalogTitle("holo_gregg", fallback: "HOLO GREGG LOGO"), slot: .holoGreggLogo, artwork: "holo_gregg_logo")
                         hologramTile(appearance.catalogTitle("holo_morty", fallback: "HOLO MORTY"), slot: .holoMorty, artwork: "holo_morty")
@@ -4045,7 +4045,7 @@ private struct DRTExternalPanel: View {
         }
         switch slot {
         case .nexusLogo: return "HOLO FUEGO"
-        case .holoPersonaje: return "HOLO HALLOWEEN"
+        case .holoPersonaje: return "Holograma Personaje"
         case .bubbles: return "HOLO CALAVERA"
         case .pablo: return "HOLO SANGRE"
         case .mencho: return "HOLO VERDE"
