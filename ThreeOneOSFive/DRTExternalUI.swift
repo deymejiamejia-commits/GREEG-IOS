@@ -2945,12 +2945,6 @@ private struct DRTExternalPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
                     .disabled(patchBusy || (page == .holograms && selectedHologramPreviewID != nil))
 
-                        .padding(14)
-                    }
-                    .frame(height: 250)
-                    .clipShape(RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue, lineWidth: 1.2))
-                }
 
                 if page == .textures {
                     VStack(spacing: 6) {
