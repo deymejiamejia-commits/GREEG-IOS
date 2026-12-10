@@ -24,6 +24,7 @@ import time
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.vm_store_3106_private.bridge import download_private, client_attestation_request, license_validate
 from services.greeg_3105_private.main import fetch_freefire_profile
+from services.greeg_3105_private.freefire_catalog import discover_freefire_catalog
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.vm_store_3106_private import security_monitor
 from fastapi.responses import Response, JSONResponse
@@ -231,6 +232,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
     if (http_request is not None and (
             http_request.url.path == "/api/v1/catalog"
             or http_request.url.path == "/api/v1/freefire/profile"
+            or http_request.url.path == "/api/v1/freefire/catalog"
             or http_request.url.path.startswith("/api/v1/patches/")
             or http_request.url.path.startswith("/api/v1/ui-assets/")
     )):
@@ -570,6 +572,12 @@ async def get_save_button_image(
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+@vmstore_app.post("/api/v1/freefire/catalog")
+async def freefire_catalog(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
+    await require_resource_quota(request, "catalog")
+    return await discover_freefire_catalog(request.uid, request.region, "3106")
 
 
 @vmstore_app.post("/api/v1/freefire/profile")
