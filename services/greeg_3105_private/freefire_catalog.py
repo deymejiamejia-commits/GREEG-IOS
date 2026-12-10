@@ -10,7 +10,10 @@ import os
 import re
 import base64
 import asyncio
+import tempfile
+from pathlib import Path
 import httpx
+from services.greeg_3105_private.garment_generator import build_glb_from_bytes
 from fastapi import HTTPException
 
 FREEFIRE_BASE = "https://developers.freefirecommunity.com/api/v1"
@@ -159,6 +162,17 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
         )
         if isinstance(refreshed.get("items"), list):
             catalog_rows = refreshed["items"]
+        generated_models_now = await _generate_pending_models(
+            catalog_rows, base, token, api_key_supabase, app_id
+        )
+        if generated_models_now:
+            refreshed = await get_freefire_catalog_items(
+                region, app_id, [str(item["item_id"]) for item in items]
+            )
+            if isinstance(refreshed.get("items"), list):
+                catalog_rows = refreshed["items"]
+    else:
+        generated_models_now = 0
     return {
         "ok": True,
         "app_id": app_id,
@@ -168,8 +182,9 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
         "discovered_count": len(items),
         "new_items": int(persisted.get("new_items", 0)),
         "thumbnails_stored_now": thumbnail_updates,
+        "approximate_models_generated_now": generated_models_now,
         "catalog": catalog_rows,
-        "geometry_notice": "Los IDs y miniaturas no contienen geometría 3D. Un modelo solo se marcará como verificado cuando exista un recurso 3D completo validado.",
+        "geometry_notice": "Los modelos generados desde miniaturas son aproximaciones estáticas sin rigging. No son prendas verificadas ni están ajustadas al personaje Golden Sakura.",
     }
 
 
@@ -194,3 +209,55 @@ async def get_freefire_catalog_items(region: str, app_id: str, item_ids: list[st
     if not isinstance(payload, dict) or payload.get("ok") is not True:
         raise HTTPException(503, "Respuesta inválida del catálogo progresivo.")
     return payload
+
+ 
+async def _generate_pending_models(items: list[dict], gateway_url: str, gateway_token: str,
+                                   supabase_key: str, app_id: str) -> int:
+    """Generate at most two clearly-labelled approximate GLBs per UID lookup."""
+    pending = [
+        row for row in items
+        if isinstance(row, dict)
+        and row.get("thumbnail_status") == "stored"
+        and row.get("model_status") in ("pending", "error")
+        and isinstance(row.get("thumbnail_url"), str)
+        and row["thumbnail_url"].startswith("https://")
+        and re.fullmatch(r"[0-9]{1,16}", str(row.get("item_id", "")))
+    ][:2]
+    if not pending:
+        return 0
+    stored = 0
+    async with httpx.AsyncClient(timeout=httpx.Timeout(24.0, connect=6.0),
+                                 follow_redirects=False) as client:
+        for row in pending:
+            try:
+                image_response = await client.get(row["thumbnail_url"])
+                image_response.raise_for_status()
+                if image_response.headers.get("content-type", "").split(";")[0].lower() not in (
+                    "image/png", "image/jpeg", "image/webp"
+                ):
+                    continue
+                with tempfile.TemporaryDirectory(prefix="nexus-garment-") as directory:
+                    output = Path(directory) / (str(row["item_id"]) + ".glb")
+                    await asyncio.to_thread(
+                        build_glb_from_bytes, image_response.content, output,
+                        str(row.get("item_type") or "upper")
+                    )
+                    model_bytes = output.read_bytes()
+                if not model_bytes.startswith(b"glTF") or len(model_bytes) > 8_000_000:
+                    continue
+                saved = await client.post(
+                    gateway_url,
+                    json={
+                        "action": "store_model", "app_id": app_id,
+                        "item_id": str(row["item_id"]),
+                        "model_base64": base64.b64encode(model_bytes).decode("ascii"),
+                        "content_type": "model/gltf-binary", "model_status": "approximate",
+                    },
+                    headers={"X-Asset-Gateway-Token": gateway_token, "apikey": supabase_key,
+                             "Content-Type": "application/json", "Cache-Control": "no-store"},
+                )
+                if saved.status_code == 200 and saved.json().get("model_status") == "approximate":
+                    stored += 1
+            except (httpx.HTTPError, ValueError, OSError, RuntimeError):
+                continue
+    return stored
