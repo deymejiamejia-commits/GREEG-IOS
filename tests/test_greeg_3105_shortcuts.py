@@ -151,7 +151,7 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('case .pablo: return "holo_sangre"', SOURCE)
         self.assertIn('case .holoPersonaje: return "holo_hallowen"', SOURCE)
         self.assertIn('case .holoBichoRaro: return "holo_bicho_verde"', SOURCE)
-        self.assertIn('case .skyNexus, .cartas: return "sky_nexus"', SOURCE)
+        self.assertIn('case .cartas, .skyNexus: return "sky_nexus"', SOURCE)
         self.assertIn('case .textureMaduroPreso2: return "texture_maduro_preso_2"', SOURCE)
         self.assertIn('case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"', SOURCE)
 
@@ -279,7 +279,10 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
-        self.assertIn('(.textures, "Texturas")', service)
+        self.assertNotIn('(.textures, "Texturas")', service)
+        texture_action = coordinator.split("func deactivateTexture()", 1)[1]
+        self.assertIn("activeSlot(in: .textures)", texture_action)
+        self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
 
     def test_deactivation_does_not_require_remote_catalog(self):
         service = SOURCE.split("static func toggle(", 1)[1].split(
