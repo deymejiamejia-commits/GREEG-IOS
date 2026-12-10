@@ -9,7 +9,7 @@ class ShortcutActionTests(unittest.TestCase):
     def test_nexus_local_bridge_delivers_save_and_texture_actions(self):
 
         self.assertIn('"texture", "stats", "sky", "textures", "save"', UI)
-        self.assertIn('case "save":\\n                saveShortcutSelection(name)', UI)
+        self.assertIn('case "save":\n                saveShortcutSelection(name)', UI)
         self.assertIn('case "texture":', UI)
         self.assertIn("shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot", UI)
         self.assertNotIn("shortcutSkySelection", UI)
