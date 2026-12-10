@@ -144,7 +144,7 @@ enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
-            // Debe coincidir exactamente con los 28 paquetes .3105 habilitados
+            // Debe coincidir exactamente con los 25 paquetes .3105 habilitados
             // en catalog_assets. Las imágenes de vista previa no son paquetes.
             let requiredSlots: Set<String> = [
                 // INICIO: 8 paquetes .3105
@@ -858,6 +858,8 @@ enum DRTBundledPatchService {
         let groups: [(group: DRTBundledPatchGroup, name: String)] = [
             (.hologram, "Hologramas"),
             (.avatar, "INICIO"),
+            (.textures, "Texturas"),
+            // Solo para restaurar recibos antiguos; ya no existe en el catálogo ni en la UI.
             (.sky, "Opción antigua")
         ]
         var restored = 0
