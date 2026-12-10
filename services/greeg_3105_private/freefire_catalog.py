@@ -154,10 +154,11 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
         thumbnail_updates = await _cache_pending_thumbnails(
             catalog_rows, api_key, base, token, api_key_supabase, app_id
         )
-        if thumbnail_updates:
-            refreshed = await get_freefire_catalog_items(region, app_id)
-            if isinstance(refreshed.get("items"), list):
-                catalog_rows = refreshed["items"]
+        refreshed = await get_freefire_catalog_items(
+            region, app_id, [str(item["item_id"]) for item in items]
+        )
+        if isinstance(refreshed.get("items"), list):
+            catalog_rows = refreshed["items"]
     return {
         "ok": True,
         "app_id": app_id,
@@ -172,7 +173,7 @@ async def discover_freefire_catalog(uid: str, region: str, app_id: str) -> dict:
     }
 
 
-async def get_freefire_catalog_items(region: str, app_id: str) -> dict:
+async def get_freefire_catalog_items(region: str, app_id: str, item_ids: list[str] | None = None) -> dict:
     base = os.environ.get("PRIVATE_ASSET_API_URL", "").strip().rstrip("/")
     token = os.environ.get("PRIVATE_ASSET_API_TOKEN", "").strip()
     supabase_key = os.environ.get("PRIVATE_ASSET_API_KEY", "").strip()
@@ -182,7 +183,7 @@ async def get_freefire_catalog_items(region: str, app_id: str) -> dict:
         async with httpx.AsyncClient(timeout=httpx.Timeout(18.0, connect=6.0),
                                      follow_redirects=False) as client:
             response = await client.post(
-                base, json={"action": "catalog_items", "app_id": app_id, "region": region},
+                base, json={"action": "catalog_items", "app_id": app_id, "region": region, "item_ids": (item_ids or [])},
                 headers={"X-Asset-Gateway-Token": token, "apikey": supabase_key,
                          "Content-Type": "application/json", "Cache-Control": "no-store"},
             )
