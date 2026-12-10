@@ -7,33 +7,33 @@ UI = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift"
 
 class ShortcutActionTests(unittest.TestCase):
     def test_nexus_local_bridge_delivers_save_and_texture_actions(self):
+
         self.assertIn('"texture", "stats", "sky", "textures", "save"', UI)
-        self.assertIn('case "save":\n                saveShortcutSelection(name)', UI)
+        self.assertIn('case "save":\\n                saveShortcutSelection(name)', UI)
         self.assertIn('case "texture":', UI)
         self.assertIn("shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus", UI)
-        # Las nueve texturas vigentes se pueden seleccionar desde Atajos.
-        # Las opciones antiguas se conservan solo para recibos históricos.
+        self.assertNotIn("shortcutSkySelection", UI)
         texture_action = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
         for slot in ("textureGoku", "textureGordo", "textureJavierMiller",
                      "textureMaduroNike", "textureMaduroPreso2", "textureMaduroNormal",
                      "textureZelikaGordo", "textureZelikaNormal", "texturePresidenteElSalvador"):
             self.assertIn("slot = ." + slot, texture_action)
 
-    def test_save_for_shortcuts_is_available_on_holograms_skies_and_textures(self):
-        sections = UI.split('Text(page == .holograms', 1)[1].split('HStack(spacing: 10)', 1)[0]
-        self.assertIn('Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)', sections)
-        self.assertLess(sections.index('GUARDAR PARA ATAJOS'), sections.index('if page == .holograms'))
-        self.assertIn('} else if page == .skies {', sections)
-        self.assertIn('} else {', sections)
+    def test_save_for_shortcuts_is_available_on_holograms_and_textures(self):
+
+        self.assertIn('Button(isSaving ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveSelection)', UI)
+        self.assertIn('Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)', UI)
+        self.assertIn("saveSelection: saveShortcutSelection", UI)
+        self.assertIn('case "texture":', UI)
+        self.assertNotIn("shortcutSkySelection", UI)
 
     def test_remote_save_applies_atomic_compact_selection_payload(self):
+
         save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
             "private func refreshPatchSelections()", 1)[0]
-        for key in ('selection["a"]', 'selection["h"]', 'selection["s"]', 'selection["t"]'):
+        for key in ('selection["a"]', 'selection["h"]', 'selection["t"]'):
             self.assertIn(key, save)
+        self.assertNotIn('selection["s"]', save)
         self.assertIn("JSONSerialization.jsonObject", save)
         self.assertIn("saveShortcutSelection(name)", UI)
         self.assertIn("name.count <= 512", UI)
@@ -45,12 +45,13 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("toggleLucioSlot", callback)
 
     def test_shortcut_save_persists_any_nonempty_subset_of_categories(self):
-        save = UI.split("private func saveShortcutSelection()", 1)[1].split(
+
+        save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
             "private func refreshPatchSelections()", 1)[0]
         self.assertIn("shortcutHologramSelection", save)
         self.assertIn("shortcutAimSelection", save)
-        self.assertIn("shortcutSkySelection", save)
         self.assertIn("shortcutTextureSelection", save)
+        self.assertNotIn("shortcutSkySelection", UI)
         self.assertIn("DRTSavedPatchProfile.save(", save)
         self.assertIn("guard !selections.isEmpty", save)
 
@@ -72,11 +73,11 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', SOURCE)
 
     def test_shortcut_selection_groups_can_be_deselected(self):
+
         self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", UI)
         self.assertIn("shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyMia ? nil : .skyMia", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyScarface ? nil : .skyScarface", UI)
-        self.assertIn("shortcutSkySelection = shortcutSkySelection == .skyNexus ? nil : .skyNexus", UI)
+        self.assertIn("shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot", UI)
+        self.assertNotIn("shortcutSkySelection", UI)
 
     def test_antenna_choice_persists_across_native_page_reappearance(self):
         self.assertIn('nexus.3105.shortcut.aim.selection.v1', UI)
@@ -115,11 +116,13 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
 
     def test_shortcut_apagar_restores_all_four_groups_including_textures(self):
-        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
+
+        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
+            "// Los App Intents", 1)[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
         for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+                      '(.textures, "Texturas")', '(.sky, "Opción antigua")'):
             self.assertIn(group, service)
         self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", coordinator)
         activate = coordinator.split("func activate()", 1)[1].split("func deactivate()", 1)[0]
@@ -128,23 +131,25 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
         self.assertNotIn("ensureRemoteCatalog()", service)
 
-    def test_private_catalog_keys_match_the_28_enabled_package_records(self):
+    def test_private_catalog_keys_match_the_25_enabled_package_records(self):
+
         metadata = SOURCE.split("private func isValid(_ manifest: Catalog)", 1)[1].split("func update(_ raw: Data)", 1)[0]
-        # Claves públicas del gateway privado; no son los asset_key históricos de Storage.
-        for key in (
+        required = metadata.split("let requiredSlots: Set<String> = [", 1)[1].split("]", 1)[0]
+        expected = (
             "head", "neck", "chest", "drag", "head_antena", "body_antena",
-            "neck_antena", "drag_antena",
-            "bubbles", "nexus_logo", "holo_personaje", "pablo",
-            "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
-            "sky_mia", "sky_scarface", "sky_nexus",
-            "texture_goku", "texture_gordo", "texture_javier_miller",
-            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-            "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
-        ):
-            self.assertIn('"' + key + '"', metadata)
-        self.assertIn('case .mencho: return "mencho"', SOURCE)
-        self.assertIn('case .pablo: return "pablo"', SOURCE)
-        self.assertIn('case .holoPersonaje: return "holo_personaje"', SOURCE)
+            "neck_antena", "drag_antena", "holo_calavera", "holo_fuego",
+            "holo_hallowen", "holo_sangre", "holo_gregg", "holo_morty",
+            "holo_bicho_verde", "holo_verde", "texture_goku", "texture_gordo",
+            "texture_javier_miller", "texture_maduro_nike", "texture_maduro_normal",
+            "texture_maduro_preso_2", "texture_presidente_el_salvador",
+            "texture_zelika_gordo", "texture_zelika_normal"
+        )
+        for key in expected:
+            self.assertIn('"' + key + '"', required)
+        self.assertEqual(required.count('"'), 50)
+        self.assertIn('case .mencho: return "holo_verde"', SOURCE)
+        self.assertIn('case .pablo: return "holo_sangre"', SOURCE)
+        self.assertIn('case .holoPersonaje: return "holo_hallowen"', SOURCE)
         self.assertIn('case .holoBichoRaro: return "holo_bicho_verde"', SOURCE)
         self.assertIn('case .skyNexus, .cartas: return "sky_nexus"', SOURCE)
         self.assertIn('case .textureMaduroPreso2: return "texture_maduro_preso_2"', SOURCE)
@@ -165,10 +170,11 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
 
     def test_deactivate_all_includes_texture_group(self):
+
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1)[0]
         for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+                      '(.textures, "Texturas")', '(.sky, "Opción antigua")'):
             self.assertIn(group, service)
 
     def test_sky_target_comes_from_signed_package_and_is_confined(self):
@@ -217,31 +223,28 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset", coordinator)
         self.assertIn("DRTBundledPatchService.preflightTarget(for: slot)", coordinator)
 
-    def test_shortcut_cache_keychain_lookup_uses_the_same_account_when_storing(self):
-        keychain = SOURCE.split("private static func encryptionKey()", 1)[1].split(
-            "private static func fileURL", 1
-        )[0]
-        self.assertIn('kSecAttrAccount as String: "aes-gcm-cache-key"', keychain)
-        self.assertIn("insert[kSecValueData as String] = raw", keychain)
-        self.assertNotIn("insert.removeValue(forKey: kSecAttrAccount as String)", keychain)
-        self.assertIn("SecItemCopyMatching(query as CFDictionary", keychain)
-        self.assertIn("SecItemAdd(insert as CFDictionary", keychain)
+    def test_private_catalog_keychain_update_uses_same_query_for_update_and_insert(self):
 
-    def test_private_shortcut_packages_are_persisted_only_as_authenticated_ciphertext(self):
-        self.assertIn("purgeLegacyPackageCache()", SOURCE)
-        self.assertIn('appendingPathComponent("DRTPrivateShortcutPackages"', SOURCE)
-        cache = SOURCE.split("private enum DRTShortcutPackageCache", 1)[1].split(
-            "enum GREEGProtectedPatchDelivery", 1
-        )[0]
-        self.assertIn("AES.GCM.seal(data, using: key", cache)
-        self.assertIn("AES.GCM.open(box, using: key", cache)
-        self.assertIn("authenticating: authenticatedData(", cache)
-        self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", cache)
-        self.assertIn("try combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])", cache)
-        self.assertNotIn("try data.write(to:", cache)
-        cache_cleanup = SOURCE.split("static func purgeLegacyPackageCache()", 1)[1].split("private static func post", 1)[0]
-        self.assertNotIn("Data(contentsOf:", cache_cleanup)
-        self.assertNotIn("data.write(to:", cache_cleanup)
+        update = SOURCE.split("func update(_ raw: Data)", 1)[1].split("private static let shared", 1)[0]
+        self.assertIn("let query: [String: Any]", update)
+        self.assertIn("var insert = query", update)
+        self.assertIn("insert[kSecValueData as String] = raw", update)
+        self.assertIn("SecItemUpdate(query as CFDictionary", update)
+        self.assertIn("SecItemAdd(insert as CFDictionary", update)
+        self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", update)
+
+    def test_legacy_shortcut_package_cache_is_purged_before_preparation(self):
+
+        self.assertIn("static func purgeLegacyPackageCache()", SOURCE)
+        cleanup = SOURCE.split("static func purgeLegacyPackageCache()", 1)[1].split("private static func post", 1)[0]
+        self.assertIn('appendingPathComponent("DRTPrivateShortcutPackages"', cleanup)
+        self.assertIn("removeItem(at: directory)", cleanup)
+        prepare = SOURCE.split("static func prepareShortcutPackages(", 1)[1].split(
+            "static func refreshRemoteCatalogNow()", 1)[0]
+        self.assertIn("GREEGProtectedPatchDelivery.purgeLegacyPackageCache()", prepare)
+        self.assertIn("bundledPackage(slot, resolveSkyTarget: false, refreshCatalog: false)", prepare)
+        self.assertNotIn("DRTShortcutPackageCache", SOURCE)
+        self.assertNotIn("private static func encryptionKey()", SOURCE)
 
     def test_save_prepares_only_selected_packages_before_persisting_shortcut_profile(self):
         save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
@@ -268,6 +271,7 @@ class ShortcutActionTests(unittest.TestCase):
         self.assertIn("failedRestorations.append(groupName)", coordinator)
 
     def test_deactivation_uses_all_active_receipts_not_the_new_saved_selection(self):
+
         coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1)[0]
         deactivate = coordinator.split("func deactivate()", 1)[1].split("func deactivateTexture()", 1)[0]
