@@ -1423,7 +1423,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("X TERMINIO, acceso autorizado")
+                announcer.announce("NEXUS HACK, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned, result.expires_at) {
                     granted = false
@@ -2865,6 +2865,22 @@ private struct DRTExternalPanel: View {
                 }
                 .accessibilityLabel("Opciones de Estado")
             }
+            ZStack {
+                NexusSpaceBackdrop(dimming: 0.18)
+                LinearGradient(colors: [.black.opacity(0.04), .black.opacity(0.52)],
+                               startPoint: .top, endPoint: .bottom)
+                VStack {
+                    Spacer()
+                    Text("VISTA PREVIA · ESTADISTICAS")
+                        .font(.system(size: 11, weight: .black))
+                        .tracking(1.2)
+                        .foregroundStyle(.white)
+                        .shadow(color: .cyan, radius: 8)
+                }
+                .padding(12)
+            }
+            .frame(height: 132)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
             ViewThatFits(in: .vertical) {
                 compactStatusContent.fixedSize(horizontal: false, vertical: true)
                 ScrollView { compactStatusContent }
