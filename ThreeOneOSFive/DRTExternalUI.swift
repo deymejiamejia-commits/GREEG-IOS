@@ -1681,6 +1681,14 @@ private struct NexusFreeFireProfile {
     let statistics: [(String, String)]
 }
 
+private struct NexusFreeFireClothingItem3105: Identifiable {
+    let id: String
+    let name: String
+    let itemType: String
+    let thumbnailURL: URL?
+    let modelStatus: String
+}
+
 
 private final class NexusRemoteVideoLayerView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
@@ -2102,6 +2110,7 @@ private struct DRTExternalPanel: View {
     @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.3105") ?? ""
     @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
+    @State private var freeFireClothingItems: [NexusFreeFireClothingItem3105] = []
     @State private var showingProfileID = false
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
@@ -2200,6 +2209,62 @@ private struct DRTExternalPanel: View {
 
     private func openNativePage(_ page: NexusHomePage) {
         withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { nativePage = page }
+    }
+
+
+    private func fetchFreeFireClothingCatalog3105(uid: String, region: String) async throws -> [NexusFreeFireClothingItem3105] {
+        guard let key = AccessKeyStore.load(), !key.isEmpty else {
+            throw NSError(domain: "NexusFreeFireCatalog3105", code: 401,
+                          userInfo: [NSLocalizedDescriptionKey: "La sesión de NEXUS expiró."])
+        }
+        guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
+              components.scheme == "https" else { throw URLError(.badURL) }
+        components.path = "/api/v1/freefire/catalog/items"
+        guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
+        let session = URLSession(configuration: .ephemeral,
+            delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let deviceID = DeviceIdentityStore.identifier()
+        let bodyData: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    let payload = try DRTClientAttestation.attestedPayload(
+                        endpoint: url, appID: "3105", license: key,
+                        deviceID: deviceID, session: session
+                    )
+                    var complete = payload
+                    complete["region"] = region
+                    let encoded = try JSONSerialization.data(withJSONObject: complete, options: [.sortedKeys])
+                    continuation.resume(returning: encoded)
+                } catch { continuation.resume(throwing: error) }
+            }
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 40
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        request.httpBody = bodyData
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
+            throw NSError(domain: "NexusFreeFireCatalog3105", code: code,
+                          userInfo: [NSLocalizedDescriptionKey: detail ?? "La API no entregó el catálogo de ropa (HTTP \(code))."])
+        }
+        let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        let rows = root["items"] as? [[String: Any]] ?? []
+        return rows.compactMap { row in
+            guard let itemID = row["item_id"] as? String, !itemID.isEmpty else { return nil }
+            return NexusFreeFireClothingItem3105(
+                id: itemID,
+                name: row["item_name"] as? String ?? "Prenda \(itemID)",
+                itemType: row["item_type"] as? String ?? "Prenda",
+                thumbnailURL: (row["thumbnail_url"] as? String).flatMap(URL.init(string:)),
+                modelStatus: row["model_status"] as? String ?? "pending"
+            )
+        }
     }
 
     @MainActor private func loadFreeFireProfile() async {
@@ -2306,6 +2371,7 @@ private struct DRTExternalPanel: View {
             let bannedNumber = (root["isBanned"] as? NSNumber)?.intValue
             let banStatus = bannedNumber == 1 ? "CUENTA SUSPENDIDA" :
                 (bannedNumber == 0 ? "SIN SUSPENSIÓN REPORTADA" : "NO DISPONIBLE")
+            freeFireClothingItems = try await fetchFreeFireClothingCatalog3105(uid: uid, region: freeFireRegion)
             freeFireProfile = NexusFreeFireProfile(
                 uid: uid,
                 nickname: root["nickname"] as? String ?? "Jugador",
@@ -2448,6 +2514,48 @@ private struct DRTExternalPanel: View {
             }
 
             freeFireCareerReport(profile, tint: cyan)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("VISTA DEL PERSONAJE 3D")
+                    .font(.system(size: 10, weight: .black)).foregroundStyle(cyan)
+                VMCharacterModelView()
+                    .frame(height: 250)
+                    .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
+                Text("PRENDAS EQUIPADAS DETECTADAS POR LA API")
+                    .font(.system(size: 10, weight: .black)).foregroundStyle(cyan)
+                if freeFireClothingItems.isEmpty {
+                    Text("La API no devolvió IDs de prendas para este UID.")
+                        .font(.system(size: 9, weight: .medium)).foregroundStyle(.orange)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], spacing: 8) {
+                        ForEach(freeFireClothingItems) { item in
+                            VStack(spacing: 4) {
+                                Group {
+                                    if let url = item.thumbnailURL {
+                                        AsyncImage(url: url) { phase in
+                                            if let image = phase.image { image.resizable().scaledToFit() }
+                                            else if phase.error != nil { Image(systemName: "tshirt").foregroundStyle(.secondary) }
+                                            else { ProgressView() }
+                                        }
+                                    } else {
+                                        Image(systemName: "tshirt").resizable().scaledToFit().padding(12)
+                                    }
+                                }
+                                .frame(height: 62)
+                                Text(item.name).font(.system(size: 8, weight: .bold)).lineLimit(2)
+                                Text("#\(item.id)").font(.system(size: 7, design: .monospaced)).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(6)
+                            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
+                        }
+                    }
+                }
+            }
+            .padding(8)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(cyan.opacity(0.45)))
+
 
             HStack(spacing: 8) {
                 Image(systemName: profile.banStatus == "CUENTA SUSPENDIDA" ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
