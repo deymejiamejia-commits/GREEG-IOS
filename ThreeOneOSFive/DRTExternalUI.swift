@@ -1647,7 +1647,12 @@ private struct VMCharacterModelView: UIViewRepresentable {
         if let screen = view.window?.windowScene?.screen {
             view.contentScaleFactor = screen.scale
         }
-        VMFixedCharacterRenderer.install(in: view, coordinator: context.coordinator, onLoaded: onCharacterLoaded)
+        VMFixedCharacterRenderer.install(
+            in: view, coordinator: context.coordinator,
+            remoteModelURL: appearance.remoteModel3DURL,
+            remoteAssets: appearance.remoteAssetMap,
+            onLoaded: onCharacterLoaded
+        )
         view.isPlaying = true
         guard let camera = view.pointOfView else { return }
         camera.position = SCNVector3(Float(sin(rotation) * 5), 0, Float(cos(rotation) * 5))
