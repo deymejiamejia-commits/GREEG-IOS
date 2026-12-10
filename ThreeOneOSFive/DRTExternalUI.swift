@@ -1173,7 +1173,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
                   let title = entry.displayName, !title.isEmpty else { return nil }
             // Los hologramas conservan su destino dentro del paquete .3105.
             // Controles y texturas remotos sí requieren target_path del catálogo.
-            if category != "hologram" && (entry.targetPath?.isEmpty ?? true) { return nil }
+            
             return NexusRemoteOption(id: key, title: title, category: category)
         }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
@@ -3019,8 +3019,7 @@ private struct DRTExternalPanel: View {
                     ForEach(appearance.remoteOptions.filter {
                         $0.category == "texture" &&
                         !["texture_goku", "texture_gordo", "texture_javier_miller",
-                          "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-                          "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"].contains($0.id)
+                          "texture_maduro_preso_2", "texture_zelika_gordo"].contains($0.id)
                     }) { option in
                         let selected = shortcutTextureSelection == .remoteTextureOption &&
                             DRTRemoteOptionSelectionStore.selectedKey(for: .textures) == option.id
@@ -3057,46 +3056,7 @@ private struct DRTExternalPanel: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    let remoteControlOptions = appearance.remoteOptions.filter { $0.category == "control" }
-                    if !remoteControlOptions.isEmpty {
-                        Text("CONTROLES REMOTOS")
-                            .font(.system(size: 11, weight: .black))
-                            .tracking(1.2)
-                            .foregroundStyle(blue)
-                        ForEach(remoteControlOptions) { option in
-                            let selected = shortcutAimSelection == .remoteControlOption &&
-                                DRTRemoteOptionSelectionStore.selectedKey(for: .avatar) == option.id
-                            Button {
-                                if let active = DRTBundledPatchService.activeSlot(in: .avatar), active.isRemoteCatalogOption {
-                                    patchDiagnostic = "Desactiva primero la opción remota activa desde Atajos antes de cambiarla."
-                                    return
-                                }
-                                let next = selected ? nil : option.id
-                                DRTRemoteOptionSelectionStore.select(next, for: .avatar)
-                                shortcutAimSelection = next == nil ? nil : .remoteControlOption
-                                UISelectionFeedbackGenerator().selectionChanged()
-                            } label: {
-                                HStack(spacing: 12) {
-                                    if let url = appearance.artwork(option.id) {
-                                        AsyncImage(url: url) { phase in
-                                            if let image = phase.image { image.resizable().scaledToFill() }
-                                            else { Color.black.opacity(0.6) }
-                                        }
-                                        .frame(width: 66, height: 66)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                                    }
-                                    Text(option.title).font(.system(size: 13, weight: .black))
-                                    Spacer()
-                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(selected ? Color.green : blue)
-                                }
-                                .padding(10)
-                                .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color.green : blue.opacity(0.55)))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+
 
                 }
 
