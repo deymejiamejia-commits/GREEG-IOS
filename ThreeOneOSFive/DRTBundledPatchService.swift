@@ -191,7 +191,8 @@ enum DRTPrivatePatchMetadata {
                           let url = URL(string: rawURL),
                           url.scheme?.lowercased() == "https",
                           url.host != nil else { return false }
-                }                if let generation = item.generation, generation < 0 { return false }
+                }
+                if let generation = item.generation, generation < 0 { return false }
             }
             return true
         }
