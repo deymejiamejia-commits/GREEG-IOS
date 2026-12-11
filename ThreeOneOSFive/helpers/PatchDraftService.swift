@@ -246,7 +246,7 @@ enum PatchDraftService {
         let rootPath = containerRoot.path
         let itemPath = item.path
         guard itemPath.hasPrefix(rootPath + "/") else {
-            throw PatchPackageError.unsafeTargetPath
+            throw PatchPackageError.unsafeDestination
         }
         let relativePath = String(itemPath.dropFirst(rootPath.count + 1))
         return try PatchPathValidator.canonicalRelativePath(relativePath)
