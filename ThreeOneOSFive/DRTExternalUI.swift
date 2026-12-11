@@ -407,7 +407,7 @@ private struct VMExternalExactLoginView: View {
         let artHeight = 941 * sy
 
         return ZStack {
-            Image("GreggLionKeyLogin")
+            Image("GreggChristmasLogin")
                 .resizable()
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
