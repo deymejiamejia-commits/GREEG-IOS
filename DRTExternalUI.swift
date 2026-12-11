@@ -450,7 +450,13 @@ struct DRTExternalRootView: View {
                     AccessKeyStore.markValidated()
                     authorizedKey = key
                 } else { logout() }
-            } catch { /* Do not delete a valid key on a temporary outage. */ }
+            } catch {
+                let failure = error as NSError
+                if failure.domain == "XTerminioLicense" && (failure.code == 401 || failure.code == 403) {
+                    logout()
+                }
+                // Los errores de red no borran una licencia que no pudo verificarse.
+            }
         }
         restoring = false
     }
@@ -459,9 +465,16 @@ struct DRTExternalRootView: View {
         do {
             if (try await AccessAPI.validate(key)).valid {
                 AccessKeyStore.markValidated()
-            } else { logout() }
+            } else {
+                logout()
+            }
+        } catch {
+            let failure = error as NSError
+            if failure.domain == "XTerminioLicense" && (failure.code == 401 || failure.code == 403) {
+                logout()
+            }
+            // Una caída temporal del servidor conserva la sesión hasta reintentar.
         }
-        catch { /* Un fallo temporal de red no borra la KEY. */ }
     }
     private func logout() {
         AccessKeyStore.remove()
