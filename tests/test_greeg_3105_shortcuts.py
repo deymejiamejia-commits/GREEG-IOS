@@ -9,6 +9,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
+UI = (ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
 
 
 class LatestSavedSelectionTests(unittest.TestCase):
@@ -27,7 +28,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
             "// Los App Intents", 1
         )[0]
         activate = actor.split("func activate() throws {", 1)[1].split(
-            "func deactivate() throws -> Int"
+            "func deactivate() throws -> Int", 1
         )[0]
         self.assertIn("DRTShortcutLicenseGuard.canActivate()", activate)
         self.assertIn("DRTSavedPatchProfile.load()", activate)
@@ -44,7 +45,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
-        deactivate = actor.split("func deactivate() throws -> Int", 1)[1].split(
+        deactivate = actor.split("func deactivate() throws -> Int {", 1)[1].split(
             "func deactivateTexture()", 1
         )[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", deactivate)
@@ -72,19 +73,18 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("$0.group != .textures", texture_action)
 
     def test_ui_saves_any_selected_subset_without_requiring_all_categories(self):
-        save = SOURCE.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
-        self.assertIn("guard ready else { return }", save)
+        save = UI.split("private func saveShortcutSelection(_ payload: String?) {", 1)[1].split(
+            "\n    }", 1
+        )[0]
+        self.assertIn("guard !patchBusy else { return }", save)
         self.assertIn("DRTSavedPatchProfile.save(", save)
-        self.assertIn("hologram: hologram,", save)
-        self.assertIn("aim: chosenAim,", save)
-        self.assertIn("texture: chosenTexture", save)
-        self.assertNotIn("sky: chosenSky", save)
-        self.assertIn("[hologram, chosenAim, chosenTexture].compactMap { $0 }", save)
-        self.assertNotIn("chosenAim.map", save)
-        self.assertNotIn("chosenTexture.map", save)
-        self.assertIn("try DRTBundledPatchService.prepareShortcutPackages(selected)", save)
-        self.assertIn("guard !selected.isEmpty else", save)
-        self.assertNotIn("guard hologram != nil && chosenAim != nil", save)
+        self.assertIn("hologram: selectedHologram,", save)
+        self.assertIn("aim: selectedAim,", save)
+        self.assertIn("sky: nil,", save)
+        self.assertIn("texture: selectedTexture", save)
+        self.assertIn("guard !selections.isEmpty else", save)
+        self.assertIn("try DRTBundledPatchService.prepareShortcutPackages(slots)", save)
+        self.assertLess(save.index("prepareShortcutPackages("), save.index("DRTSavedPatchProfile.save("))
 
 
 if __name__ == "__main__":
