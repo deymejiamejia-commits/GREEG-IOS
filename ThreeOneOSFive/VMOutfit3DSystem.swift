@@ -141,7 +141,7 @@ enum VMFixedCharacterRenderer {
         GLTFAsset.load(with: url, options: [:]) { _, status, asset, error, _ in
             guard !finished else { return }
             if let asset {
-                result = SCNScene.sceneWithGLTFAsset(asset)
+                result = SCNScene(gltfAsset: asset)
                 finished = true
                 semaphore.signal()
             } else if let error {
