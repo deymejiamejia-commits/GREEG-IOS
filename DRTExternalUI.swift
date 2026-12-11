@@ -495,8 +495,8 @@ private struct DRTExternalLogin: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // El arte de Lucio Cheats ya contiene el logotipo y el marco VIP.
-                Image("XterminioPurpleLogin")
+                // Fondo local X TERMINIO; evita cargar arte remoto con marca anterior.
+                Image("GreggWarriorLogin")
                     .resizable().interpolation(.high).scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped().ignoresSafeArea()
