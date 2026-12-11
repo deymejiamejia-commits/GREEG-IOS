@@ -76,7 +76,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
         save = SOURCE.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
         self.assertIn("guard ready else { return }", save)
         self.assertIn(
-            "DRTSavedPatchProfile.save(\\n            hologram: hologram,\\n            aim: chosenAim,\\n            texture: chosenTexture",
+            "DRTSavedPatchProfile.save(\n            hologram: hologram,\n            aim: chosenAim,\n            texture: chosenTexture",
             save,
         )
         self.assertIn("aim: chosenAim,", save)
