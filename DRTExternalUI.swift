@@ -608,7 +608,14 @@ private struct DRTExternalLogin: View {
                 default: message = result.error ?? "La KEY no es válida."
                 }
             }
-        } catch { message = "No se pudo contactar al servidor. Comprueba tu conexión." }
+        } catch {
+            let failure = error as NSError
+            if failure.domain == "XTerminioLicense" {
+                message = failure.localizedDescription
+            } else {
+                message = "No se pudo verificar la key. Comprueba tu conexión e inténtalo de nuevo."
+            }
+        }
     }
 }
 
