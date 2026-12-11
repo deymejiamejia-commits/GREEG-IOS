@@ -78,7 +78,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("envelope.v == 2", attestation)
         self.assertIn("decryptResponse(", delivery)
 
-    def test_private_gateway_source_compiles_and_matches_the_28_client_slots(self):
+    def test_private_gateway_source_compiles_and_matches_the_25_active_client_slots(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         gateway_path = root / "services/greeg_3105_private/main.py"
         gateway = gateway_path.read_text(encoding="utf-8")
@@ -99,6 +99,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         server_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', server_match.group(1)))
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
         self.assertEqual(len(server_slots), 25)
+        self.assertEqual(len(client_slots), 25)
         self.assertEqual(server_slots, client_slots)
 
     def test_keychain_catalog_is_private_to_this_device(self):
