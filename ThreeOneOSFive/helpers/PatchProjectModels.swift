@@ -173,7 +173,7 @@ enum PatchPackageError: Error, Equatable {
     case unsupportedVersion
     case invalidPasswordOrCorruptedPackage
     case invalidBundleIdentifier
-    case unsafeTargetPath
+    case unsafeDestination
     case sizeLimitExceeded
     case duplicateTarget
     case invalidProject
@@ -200,7 +200,7 @@ extension PatchPackageError: LocalizedError {
         case .unsupportedVersion: return "patch.error.unsupported_version"
         case .invalidPasswordOrCorruptedPackage: return "patch.error.password_or_corrupt"
         case .invalidBundleIdentifier: return "patch.error.invalid_bundle"
-        case .unsafeTargetPath: return "patch.error.unsafe_path"
+        case .unsafeDestination: return "patch.error.unsafe_path"
         case .sizeLimitExceeded: return "patch.error.size_limit"
         case .duplicateTarget: return "patch.error.duplicate_target"
         case .invalidProject: return "patch.error.invalid_project"
@@ -297,12 +297,12 @@ enum PatchPathValidator {
               !value.contains("//"),
               !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
         else {
-            throw PatchPackageError.unsafeTargetPath
+            throw PatchPackageError.unsafeDestination
         }
 
         let components = value.split(separator: "/", omittingEmptySubsequences: false)
         guard components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
-            throw PatchPackageError.unsafeTargetPath
+            throw PatchPackageError.unsafeDestination
         }
         return components.joined(separator: "/")
     }
@@ -319,7 +319,7 @@ enum PatchPathValidator {
         guard root.deletingLastPathComponent().path == applicationRoot,
               UUID(uuidString: root.lastPathComponent) != nil
         else {
-            throw PatchPackageError.unsafeTargetPath
+            throw PatchPackageError.unsafeDestination
         }
 
         return try resolveContainedTargetURL(relativePath: path, containerRoot: root)
@@ -330,7 +330,7 @@ enum PatchPathValidator {
         let root = canonicalFileURL(containerRoot)
         let target = root.appendingPathComponent(path, isDirectory: false).standardizedFileURL
         guard target.path.hasPrefix(root.path + "/") else {
-            throw PatchPackageError.unsafeTargetPath
+            throw PatchPackageError.unsafeDestination
         }
         return target
     }
