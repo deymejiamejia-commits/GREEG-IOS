@@ -4152,7 +4152,7 @@ private struct DRTExternalPanel: View {
                     return "iOS 27: no se pudo abrir el contenedor de Free Fire. NEXUS HACK no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
-            case .unsafeTargetPath, .invalidProject:
+            case .unsafeDestination, .invalidProject:
                 return "La ruta o el contenido del paquete no es válido."
             case .targetOccupied:
                 return "Ya existe otro parche aplicado a este archivo."
