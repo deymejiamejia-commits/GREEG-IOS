@@ -365,35 +365,75 @@ private struct VMExternalExactLoginView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let width = min(geometry.size.width, 760)
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 14) {
-                    officialLinks
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: 510)
+            let width = geometry.size.width
+            let height = geometry.size.height
+            ZStack {
+                Image("GreggChristmasLogin")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
 
-                    loginArtwork(width: width)
+                Color.clear
+                    .frame(width: width * 0.68, height: height * 0.087)
+                    .contentShape(Rectangle())
+                    .onTapGesture { keyFocused = true }
+                    .position(x: width * 0.495, y: height * 0.807)
+                    .accessibilityHidden(true)
 
+                TextField("", text: $key)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: max(14, width * 0.035), weight: .semibold))
+                    .foregroundStyle(.white)
+                    .tint(.white)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.asciiCapable)
+                    .submitLabel(.go)
+                    .focused($keyFocused)
+                    .onSubmit { submitKey() }
+                    .frame(width: width * 0.51, height: height * 0.054, alignment: .leading)
+                    .background((keyFocused || !key.isEmpty) ? Color.black.opacity(0.92) : Color.clear)
+                    .position(x: width * 0.542, y: height * 0.807)
+                    .accessibilityLabel("Ingresa tu KEY")
+
+                Button(action: submitKey) {
+                    Color.clear
+                        .frame(width: width * 0.31, height: max(44, height * 0.085))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!canEnter)
+                .position(x: width * 0.5, y: height * 0.9)
+                .accessibilityLabel("Activar")
+
+                VStack(spacing: 8) {
                     if busy {
-                        HStack(spacing: 8) {
-                            ProgressView().tint(.white)
-                            Text("VERIFICANDO KEY")
-                        }
+                        ProgressView("Verificando KEY…")
+                            .tint(.white)
+                            .foregroundStyle(.white)
+                            .padding(10)
+                            .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
                     }
                     if let errorMessage, !errorMessage.isEmpty {
                         Text(errorMessage)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal)
+                            .padding(12)
+                            .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
-                .foregroundColor(.white)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: geometry.size.height)
+                .frame(maxWidth: min(width * 0.88, 500))
+                .position(x: width * 0.5, y: height * 0.70)
+                .allowsHitTesting(false)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .frame(width: width, height: height)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Color.black)
+        .ignoresSafeArea(.container)
         .preferredColorScheme(.dark)
     }
 
