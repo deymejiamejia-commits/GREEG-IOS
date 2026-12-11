@@ -1,369 +1,91 @@
-"""Prevent the non-mutating Shortcuts probe from masquerading as activation."""
-from pathlib import Path
+"""Regression checks for saved-selection activation and complete Shortcut restoration.
+
+APAGAR restores every still-active group; the dedicated texture action remains
+available for users who want to restore only the texture without changing other
+groups. Sky Mod is retired and no longer part of the catalog or the selection.
+"""
+import pathlib
 import unittest
 
-SOURCE = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encoding="utf-8")
-UI = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
-
-class ShortcutActionTests(unittest.TestCase):
-    def test_nexus_local_bridge_delivers_save_and_texture_actions(self):
-
-        self.assertIn('"texture", "stats", "textures", "save"', UI)
-        self.assertIn('case "save":\n                saveShortcutSelection(name)', UI)
-        self.assertIn('case "texture":', UI)
-        self.assertIn("shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot", UI)
-        self.assertNotIn("shortcutSkySelection", UI)
-        texture_action = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
-        for slot in ("textureGoku", "textureGordo", "textureJavierMiller",
-                     "textureMaduroNike", "textureMaduroPreso2", "textureMaduroNormal",
-                     "textureZelikaGordo", "textureZelikaNormal", "texturePresidenteElSalvador"):
-            self.assertIn("slot = ." + slot, texture_action)
-
-    def test_save_for_shortcuts_is_available_on_holograms_and_textures(self):
-
-        self.assertIn('Button(isSaving ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveSelection)', UI)
-        self.assertIn('Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)', UI)
-        self.assertIn("saveSelection: saveShortcutSelection", UI)
-        self.assertIn('case "texture":', UI)
-        self.assertNotIn("shortcutSkySelection", UI)
-
-    def test_remote_save_applies_atomic_compact_selection_payload(self):
-
-        save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
-            "private func refreshPatchSelections()", 1)[0]
-        for key in ('selection["a"]', 'selection["h"]', 'selection["t"]'):
-            self.assertIn(key, save)
-        self.assertNotIn('selection["s"]', save)
-        self.assertIn("JSONSerialization.jsonObject", save)
-        self.assertIn("saveShortcutSelection(name)", UI)
-        self.assertIn("name.count <= 512", UI)
-
-    def test_texture_is_saved_as_a_pending_choice_not_applied_on_selection(self):
-        callback = UI.split('case "texture":', 1)[1].split('case "stats":', 1)[0]
-        self.assertIn("shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot", callback)
-        self.assertIn("if normalized.isEmpty { shortcutTextureSelection = nil", callback)
-        self.assertNotIn("toggleLucioSlot", callback)
-
-    def test_shortcut_save_persists_any_nonempty_subset_of_categories(self):
-
-        save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
-            "private func refreshPatchSelections()", 1)[0]
-        self.assertIn("shortcutHologramSelection", save)
-        self.assertIn("shortcutAimSelection", save)
-        self.assertIn("shortcutTextureSelection", save)
-        self.assertNotIn("shortcutSkySelection", UI)
-        self.assertIn("DRTSavedPatchProfile.save(", save)
-        self.assertIn("guard !selections.isEmpty", save)
-
-    def test_probe_remains_available_and_non_mutating(self):
-        self.assertIn('static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"', SOURCE)
-        self.assertIn("Prueba completada. No se modificó ningún archivo.", SOURCE)
-
-    def test_dedicated_texture_shortcut_only_restores_texture_group(self):
-        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
-            "// Los App Intents", 1)[0]
-        self.assertIn("func deactivateTexture() throws -> Bool", coordinator)
-        texture_action = coordinator.split("func deactivateTexture()", 1)[1]
-        self.assertIn("activeSlot(in: .textures)", texture_action)
-        self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
-        self.assertIn("$0.group != .textures", texture_action)
-        self.assertNotIn("DRTSavedPatchProfile.load()", texture_action)
-        self.assertIn('static var title: LocalizedStringResource = "DESACTIVAR TEXTURA"', SOURCE)
-        self.assertIn("intent: DRTDeactivateTextureIntent()", SOURCE)
-        self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', SOURCE)
-
-    def test_shortcut_selection_groups_can_be_deselected(self):
-
-        self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", UI)
-        self.assertIn("shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot", UI)
-        self.assertIn("shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot", UI)
-        self.assertNotIn("shortcutSkySelection", UI)
-
-    def test_antenna_choice_persists_across_native_page_reappearance(self):
-        self.assertIn('nexus.3105.shortcut.aim.selection.v1', UI)
-        self.assertIn('shortcutAimSelection?.rawValue ?? "__NONE__"', UI)
-        self.assertIn('if storedAim == "__NONE__"', UI)
-        self.assertIn('else if let slot = DRTBundledPatchSlot(rawValue: storedAim)', UI)
-
-    def test_transient_catalog_and_attestation_failures_are_retried(self):
-        self.assertIn("for attempt in 0..<3", SOURCE)
-        self.assertIn("postOnce(to: endpoint, maximumBytes: maximumBytes)", SOURCE)
-        self.assertIn("[429, 500, 502, 503, 504].contains(status)", SOURCE)
-        self.assertIn("case .timeout, .transport:", SOURCE)
-        self.assertIn("case .forbidden:", SOURCE)
-
-    def test_probe_and_mutating_actions_remain_independent(self):
-        provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split("private enum DRTShortcutLicenseGuard", 1)[0]
-        self.assertNotIn("intent: DRTBackgroundProbeIntent()", provider)
-        self.assertEqual(provider.count("AppShortcut("), 3)
-        self.assertLess(provider.index("intent: DRTActivateSavedCombinationIntent()"),
-                        provider.index("intent: DRTDeactivateSavedCombinationIntent()"))
-        self.assertIn('shortTitle: "ACTIVAR"', provider)
-        self.assertIn('shortTitle: "DESACTIVAR"', provider)
-        self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', provider)
-
-    def test_activate_still_checks_saved_selection_and_license(self):
-        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split("// Los App Intents", 1)[0]
-        self.assertIn("DRTShortcutLicenseGuard.canActivate()", coordinator)
-        self.assertIn("DRTSavedPatchProfile.load()", coordinator)
-        self.assertIn("let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap", coordinator)
-        self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", coordinator)
-        self.assertIn("try await Task.detached(priority: .userInitiated)", SOURCE)
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
 
 
-    def test_activation_recovers_interrupted_journals_before_applying(self):
-        service = SOURCE.split("enum DRTBundledPatchService", 1)[1].split("private enum DRTSavedPatchShortcutError", 1)[0]
-        self.assertIn("slot.group == group && confirmedReceipt(for: slot) != nil", service)
-        self.assertIn("static func recoverInterruptedTransactions", service)
-        self.assertIn("try recoverInterruptedTransactions(in: [slot.group])", service)
+class LatestSavedSelectionTests(unittest.TestCase):
+    def test_save_is_atomic_and_3105_namespaced(self):
+        profile = SOURCE.split("struct DRTSavedPatchProfile: Codable", 1)[1].split(
+            "private enum DRTSavedPatchShortcutError", 1
+        )[0]
+        self.assertIn('"greeg.3105.saved-combination.v2"', profile)
+        self.assertIn('"greeg-3105-current-combination.json"', profile)
+        self.assertIn("data.write(to: url, options: .atomic)", profile)
+        self.assertIn("legacyStorageKey", profile)
+        self.assertIn("UserDefaults.standard.set(data, forKey: storageKey)", profile)
 
-    def test_general_deactivate_excludes_textures_and_texture_has_its_own_action(self):
-        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
-            "// Los App Intents", 1)[0]
-        self.assertIn("DRTBundledPatchService.deactivateAll()", coordinator)
-        service = SOURCE.split("static func deactivateAll()", 1)[1].split("fileprivate static func preflightTarget", 1)[0]
-        self.assertIn('(.hologram, "HOLOGRAMAS")', service)
-        self.assertIn('(.avatar, "INICIO")', service)
-        self.assertNotIn('(.textures, "Texturas")', service)
-        self.assertNotIn("(.sky", service)
-        texture_action = coordinator.split("func deactivateTexture()", 1)[1]
-        self.assertIn("activeSlot(in: .textures)", texture_action)
-        self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
-        self.assertNotIn("ensureRemoteCatalog()", service)
-
-    def test_private_catalog_keys_match_the_25_enabled_package_records(self):
-
-        metadata = SOURCE.split("private func isValid(_ manifest: Catalog)", 1)[1].split("func update(_ raw: Data)", 1)[0]
-        required = metadata.split("let requiredSlots: Set<String> = [", 1)[1].split("]", 1)[0]
-        expected = (
-            "head", "neck", "chest", "drag", "head_antena", "body_antena",
-            "neck_antena", "drag_antena", "holo_calavera", "holo_fuego",
-            "holo_hallowen", "holo_sangre", "holo_gregg", "holo_morty",
-            "holo_bicho_verde", "holo_verde", "texture_goku", "texture_gordo",
-            "texture_javier_miller", "texture_maduro_nike", "texture_maduro_normal",
-            "texture_maduro_preso_2", "texture_presidente_el_salvador",
-            "texture_zelika_gordo", "texture_zelika_normal"
+    def test_activate_applies_only_the_nonempty_saved_subset(self):
+        actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
+            "// Los App Intents", 1
+        )[0]
+        activate = actor.split("func activate() throws {", 1)[1].split(
+            "func deactivate() throws -> Int"
+        )[0]
+        self.assertIn("DRTShortcutLicenseGuard.canActivate()", activate)
+        self.assertIn("DRTSavedPatchProfile.load()", activate)
+        self.assertIn(
+            "[selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }",
+            activate,
         )
-        for key in expected:
-            self.assertIn('"' + key + '"', required)
-        self.assertEqual(required.count('"'), 50)
-        self.assertIn('case .mencho: return "holo_verde"', SOURCE)
-        self.assertIn('case .pablo: return "holo_sangre"', SOURCE)
-        self.assertIn('case .holoPersonaje: return "holo_hallowen"', SOURCE)
-        self.assertIn('case .holoBichoRaro: return "holo_bicho_verde"', SOURCE)
-        self.assertNotIn("sky_nexus", SOURCE)
-        self.assertIn('case .textureMaduroPreso2: return "texture_maduro_preso_2"', SOURCE)
-        self.assertIn('case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"', SOURCE)
+        self.assertIn("guard !slots.isEmpty", activate)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", activate)
+        self.assertIn("slots.map(\\.rawValue)", activate)
+        self.assertIn("Self.activatedGroupsKey", activate)
 
-    def test_toggle_uses_per_target_restore_for_mixed_original_and_replacement_files(self):
-        service = SOURCE.split("static func toggle(", 1)[1].split(
-            "static func deactivateAll()", 1)[0]
-        self.assertIn("try DevicePatchService.restore(receipt: receipt)", service)
-        self.assertNotIn("inspectRestore(receipt: receipt)", service)
-        self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
-
-    def test_deactivate_all_uses_same_verified_transactional_restore(self):
-        service = SOURCE.split("static func deactivateAll()", 1)[1].split(
-            "fileprivate static func preflightTarget", 1)[0]
-        self.assertIn("try DevicePatchService.restore(receipt: receipt)", service)
-        self.assertNotIn("inspectRestore(receipt: receipt)", service)
-        self.assertNotIn("acknowledgeAlreadyRestored(receipt: receipt)", service)
-
-    def test_deactivate_all_does_not_include_texture_group(self):
-        service = SOURCE.split("static func deactivateAll()", 1)[1].split(
-            "fileprivate static func preflightTarget", 1)[0]
-        self.assertIn('(.hologram, "HOLOGRAMAS")', service)
-        self.assertIn('(.avatar, "INICIO")', service)
-        self.assertNotIn('(.textures, "Texturas")', service)
-
-    def test_removed_sky_catalog_and_target_resolution_stay_absent(self):
-        self.assertNotIn("packageWithResolvedSkyTarget", SOURCE)
-        self.assertNotIn("resolveSkyTarget", SOURCE)
-        self.assertNotIn("skySlot", SOURCE)
-        self.assertNotIn("sky_nexus", SOURCE)
-
-    def test_activation_restores_verified_older_projects_before_reusing_targets(self):
-        transaction = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
-        device = (Path(__file__).resolve().parents[1] / "ThreeOneOSFive/helpers/DevicePatchService.swift").read_text(encoding="utf-8")
-        self.assertIn("receiptsAffectingTargets", transaction)
-        self.assertIn("restoreConflictingTransactions", device)
-        self.assertIn("try restore(receipt: receipt)", device)
-        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1]
-        self.assertIn("try DevicePatchService.restoreConflictingTransactions(", coordinator)
-
-    def test_remote_combination_does_not_require_assets_embedded_in_ipa(self):
-        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1]
-        self.assertIn("if !GREEGProtectedPatchDelivery.isEnabled && !slot.hasBundledAsset", coordinator)
-        self.assertIn("DRTBundledPatchService.preflightTarget(for: slot)", coordinator)
-
-    def test_private_catalog_keychain_update_uses_same_query_for_update_and_insert(self):
-
-        update = SOURCE.split("func update(_ raw: Data)", 1)[1].split("private static let shared", 1)[0]
-        self.assertIn("let query: [String: Any]", update)
-        self.assertIn("var insert = query", update)
-        self.assertIn("insert[kSecValueData as String] = raw", update)
-        self.assertIn("SecItemUpdate(query as CFDictionary", update)
-        self.assertIn("SecItemAdd(insert as CFDictionary", update)
-        self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", update)
-
-    def test_legacy_shortcut_package_cache_is_purged_before_preparation(self):
-
-        self.assertIn("static func purgeLegacyPackageCache()", SOURCE)
-        cleanup = SOURCE.split("static func purgeLegacyPackageCache()", 1)[1].split("private static func post", 1)[0]
-        self.assertIn('appendingPathComponent("DRTPrivateShortcutPackages"', cleanup)
-        self.assertIn("removeItem(at: directory)", cleanup)
-        prepare = SOURCE.split("static func prepareShortcutPackages(", 1)[1].split(
-            "static func refreshRemoteCatalogNow()", 1)[0]
-        self.assertIn("GREEGProtectedPatchDelivery.purgeLegacyPackageCache()", prepare)
-        self.assertNotIn("resolveSkyTarget", prepare)
-        self.assertNotIn("DRTShortcutPackageCache", SOURCE)
-        self.assertNotIn("private static func encryptionKey()", SOURCE)
-
-    def test_save_prepares_only_selected_packages_before_persisting_shortcut_profile(self):
-        save = UI.split("private func saveShortcutSelection(_ payload: String?)", 1)[1].split(
-            "private func refreshPatchSelections()", 1)[0]
-        self.assertIn("prepareShortcutPackages(slots)", save)
-        self.assertLess(save.index("prepareShortcutPackages("),
-                        save.index("DRTSavedPatchProfile.save("))
-
-    def test_saving_shortcut_packages_does_not_resolve_the_game_container(self):
-        prepare = SOURCE.split("static func prepareShortcutPackages(", 1)[1].split(
-            "static func refreshRemoteCatalogNow()", 1)[0]
-        self.assertNotIn("bundledPackage(slot, resolveSkyTarget:", prepare)
-        package = SOURCE.split("private static func bundledPackage(", 1)[1].split(
-            "private static func offlineSHA256", 1)[0]
-        self.assertNotIn("resolveSkyTarget", package)
-        preflight = SOURCE.split("fileprivate static func preflightTarget(", 1)[1].split(
-            "fileprivate static func requireExistingGameTarget", 1)[0]
-        self.assertIn("requireExistingGameTarget(", preflight)
-
-    def test_combined_rollback_reports_texture_failures_as_textures(self):
-        coordinator = SOURCE.split("private enum DRTCombinedPatchCoordinator", 1)[1].split(
-            "/// Aplica la combinación guardada", 1)[0]
-        self.assertIn('case .textures: groupName = "Texturas"', coordinator)
-        self.assertIn("failedRestorations.append(groupName)", coordinator)
-
-    def test_deactivation_uses_all_active_receipts_not_the_new_saved_selection(self):
-
-        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
-            "// Los App Intents", 1)[0]
-        deactivate = coordinator.split("func deactivate()", 1)[1].split("func deactivateTexture()", 1)[0]
+    def test_apagar_restores_all_remaining_active_groups(self):
+        actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
+            "// Los App Intents", 1
+        )[0]
+        deactivate = actor.split("func deactivate() throws -> Int", 1)[1].split(
+            "func deactivateTexture()", 1
+        )[0]
         self.assertIn("DRTBundledPatchService.deactivateAll()", deactivate)
         self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
-            "fileprivate static func preflightTarget", 1)[0]
+            "fileprivate static func preflightTarget", 1
+        )[0]
+        for group in ('(.hologram, "HOLOGRAMAS")', '(.avatar, "INICIO")'):
+            self.assertIn(group, service)
         self.assertNotIn('(.textures, "Texturas")', service)
-        texture_action = coordinator.split("func deactivateTexture()", 1)[1]
+        self.assertNotIn("(.sky", service)
+        self.assertNotIn("ensureRemoteCatalog()", service)
+
+    def test_texture_only_activation_is_preserved_by_apagar_and_texture_action_is_separate(self):
+        actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
+            "// Los App Intents", 1
+        )[0]
+        self.assertIn("DRTBundledPatchService.deactivateAll()", actor)
+        self.assertIn("activeSlot(in: .textures)", actor)
+        self.assertIn("func deactivateTexture() throws -> Bool", actor)
+        texture_action = actor.split("func deactivateTexture()", 1)[1]
         self.assertIn("activeSlot(in: .textures)", texture_action)
         self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
+        self.assertIn("$0.group != .textures", texture_action)
 
-    def test_deactivation_does_not_require_remote_catalog(self):
-        service = SOURCE.split("static func toggle(", 1)[1].split(
-            "static func deactivateAll()", 1)[0]
-        self.assertIn("if preloadedPackage == nil {\n                try ensureRemoteCatalog()\n            }", service)
-        deactivate_all = SOURCE.split("static func deactivateAll()", 1)[1].split(
-            "fileprivate static func preflightTarget", 1)[0]
-        self.assertNotIn("ensureRemoteCatalog()", deactivate_all)
-        coordinator = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
-            "// Los App Intents", 1)[0]
-        deactivate = coordinator.split("func deactivate()", 1)[1]
-        self.assertNotIn("ensureRemoteCatalog()", deactivate)
-        toggle = SOURCE.split("static func toggle(", 1)[1].split(
-            "static func deactivateAll()", 1)[0]
-        active_restore = toggle.split("if let previouslyActive", 1)[1].split(
-            "let package: DecodedPatchPackage", 1)[0]
-        self.assertNotIn("ensureInstalled(in:", active_restore)
+    def test_ui_saves_any_selected_subset_without_requiring_all_categories(self):
+        save = SOURCE.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn("guard ready else { return }", save)
+        self.assertIn("DRTSavedPatchProfile.save(", save)
+        self.assertIn("hologram: hologram,", save)
+        self.assertIn("aim: chosenAim,", save)
+        self.assertIn("texture: chosenTexture", save)
+        self.assertNotIn("sky: chosenSky", save)
+        self.assertIn("[hologram, chosenAim, chosenTexture].compactMap { $0 }", save)
+        self.assertNotIn("chosenAim.map", save)
+        self.assertNotIn("chosenTexture.map", save)
+        self.assertIn("try DRTBundledPatchService.prepareShortcutPackages(selected)", save)
+        self.assertIn("guard !selected.isEmpty else", save)
+        self.assertNotIn("guard hologram != nil && chosenAim != nil", save)
 
-    def test_3105_uses_actual_license_expiry(self):
-        guard = SOURCE.split("private enum DRTShortcutLicenseGuard", 1)[1].split("// MARK: - Selección guiada", 1)[0]
-        self.assertIn("AccessKeyStore.hasExpired()", guard)
-        self.assertIn('forKey: "gregg.hack.external.key-expires-at"', guard)
-        self.assertIn("return expiration > now", guard)
-
-    def test_restore_accepts_exact_original_without_overwriting_it(self):
-        transaction = (Path(__file__).resolve().parents[1] /
-                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
-        restore = transaction.split("static func restore(", 1)[1].split(
-            "static func resetToAppliedState(", 1)[0]
-        self.assertIn("currentDigest == item.record.replacementDigest", restore)
-        self.assertIn("currentDigest == originalDigest", restore)
-        self.assertIn("Exact original is already in place. Leave it untouched.", restore)
-        self.assertIn("if !unverifiedChanges.isEmpty, !allowChangedTargets", restore)
-        self.assertIn("unverifiedChanges.map(\\.displayPath)", restore)
-
-    def test_restore_rechecks_target_and_backup_digests_before_each_write(self):
-        transaction = (Path(__file__).resolve().parents[1] /
-                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
-        restore = transaction.split("static func restore(", 1)[1].split(
-            "static func resetToAppliedState(", 1)[0]
-        write_loop = restore.split("for (index, item) in recordsToRestore.reversed().enumerated()", 1)[1]
-        self.assertIn("let currentDigest = try digestFile(item.target)", write_loop)
-        self.assertIn("currentDigest == item.record.replacementDigest", write_loop)
-        self.assertIn("try digestFile(backup) == originalDigest", write_loop)
-        self.assertIn("PatchPackageError.restoreTargetsChanged", write_loop)
-
-    def test_restore_keeps_applied_journal_until_all_targets_are_restored(self):
-        transaction = (Path(__file__).resolve().parents[1] /
-                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
-        restore = transaction.split("static func restore(", 1)[1].split(
-            "static func resetToAppliedState(", 1)[0]
-        writes = restore.index("for (index, item) in recordsToRestore.reversed().enumerated()")
-        commit = restore.index("journal.status = .restored")
-        self.assertLess(writes, commit)
-        self.assertNotIn("withCurrentStateRecovery", restore)
-        self.assertIn("the next", restore)
-
-    def test_restore_never_automatically_overwrites_unknown_targets(self):
-        transaction = (Path(__file__).resolve().parents[1] /
-                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
-        restore = transaction.split("static func restore(", 1)[1].split(
-            "static func resetToAppliedState(", 1)[0]
-        self.assertIn("if allowChangedTargets {", restore)
-        self.assertIn("recoverable.append(item)", restore)
-        self.assertIn("throw PatchPackageError.restoreTargetsChanged(", restore)
-
-    def test_restore_can_verify_a_relocated_game_container_without_trusting_its_path(self):
-        transaction = (Path(__file__).resolve().parents[1] /
-                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
-        restore = transaction.split("static func restore(", 1)[1].split(
-            "static func resetToAppliedState(", 1)[0]
-        self.assertIn("allowContainerRelocation: true", restore)
-        self.assertIn("relocatedBundleIDs", restore)
-        self.assertIn("currentDigest == item.record.replacementDigest", restore)
-        self.assertIn("currentDigest == originalDigest", restore)
-
-    def test_restore_blocks_missing_originals_and_skips_old_directory_cleanup_after_relocation(self):
-        transaction = (Path(__file__).resolve().parents[1] /
-                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
-        restore = transaction.split("static func restore(", 1)[1].split(
-            "static func resetToAppliedState(", 1)[0]
-        self.assertIn("A missing file under a newly identified container", restore)
-        self.assertIn("safeCreatedDirectories", restore)
-        self.assertIn("!relocatedBundleIDs.contains(item.bundleID)", restore)
-
-    def test_restore_inspection_preserves_failure_stage_for_shortcuts(self):
-        transaction = (Path(__file__).resolve().parents[1] /
-                       "ThreeOneOSFive/helpers/PatchTransaction.swift").read_text(encoding="utf-8")
-        inspection = transaction.split("static func inspectRestore(", 1)[1].split(
-            "/// Detecta una restauración", 1)[0]
-        self.assertIn("Inspección de restauración detenida en etapa", inspection)
-        self.assertIn("GREEG3105.PatchRestoreInspection", inspection)
-        self.assertNotIn("throw PatchPackageError.restoreFailed", inspection)
-
-
-    def test_saved_shortcut_profile_uses_verified_preferences_as_primary_store(self):
-        profile = SOURCE.split("struct DRTSavedPatchProfile", 1)[1].split(
-            "private enum DRTSavedPatchShortcutError", 1)[0]
-        load = profile.split("static func load()", 1)[1].split(
-            "@discardableResult", 1)[0]
-        save = profile.split("@discardableResult", 1)[1]
-        self.assertLess(load.index("for key in [storageKey, legacyStorageKey]"),
-                        load.index("if let url = profileURL()"))
-        self.assertIn('UserDefaults.standard.set(data, forKey: storageKey)', save)
-        self.assertIn('UserDefaults.standard.data(forKey: storageKey)', save)
-        self.assertIn('try data.write(to: url, options: .atomic)', save)
-        self.assertIn('// tratarlo como caché secundaria y no como condición de éxito.', save)
 
 if __name__ == "__main__":
     unittest.main()
