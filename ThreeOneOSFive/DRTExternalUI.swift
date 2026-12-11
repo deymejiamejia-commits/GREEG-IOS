@@ -4048,7 +4048,6 @@ private struct DRTExternalPanel: View {
                 guard DRTSavedPatchProfile.save(
                     hologram: selectedHologram,
                     aim: selectedAim,
-                    sky: nil,
                     texture: selectedTexture
                 ) else {
                     throw NSError(domain: "NexusShortcutSave", code: 2,
