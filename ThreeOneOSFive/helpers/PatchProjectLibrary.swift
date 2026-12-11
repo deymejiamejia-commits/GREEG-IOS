@@ -177,7 +177,7 @@ enum PatchProjectLibrary {
         )
     }
 
-    static func overlappingTargetPath(
+    static func overlappingDestination(
         in project: PatchProject,
         excludingPackageID: UUID,
         fileManager: FileManager = .default
@@ -210,7 +210,7 @@ enum PatchProjectLibrary {
             packageID: summary.packageID,
             fileManager: fileManager
         )
-        if let occupiedPath = overlappingTargetPath(
+        if let occupiedPath = overlappingDestination(
             in: decoded.project,
             excludingPackageID: summary.packageID,
             fileManager: fileManager
