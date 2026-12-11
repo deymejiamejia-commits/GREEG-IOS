@@ -1936,6 +1936,9 @@ struct DRTSelectionWorkflow: View {
     private func saveSelection() {
         guard ready else { return }
         guard DRTSavedPatchProfile.save(
+            hologram: hologram,
+            aim: chosenAim,
+            texture: chosenTexture
         ) else {
             feedback = "No se pudo guardar la selección en este iPhone."
             return
