@@ -388,7 +388,7 @@ enum PatchWorkspaceService {
         let bundleRoot = workspaceRoot.appendingPathComponent(bundle, isDirectory: true)
         let target = bundleRoot.appendingPathComponent(path, isDirectory: isDirectory).standardizedFileURL
         guard target.path.hasPrefix(bundleRoot.path + "/") else {
-            throw PatchPackageError.unsafeTargetPath
+            throw PatchPackageError.unsafeDestination
         }
         return target
     }
@@ -397,7 +397,7 @@ enum PatchWorkspaceService {
         let rootPath = bundleRoot.standardizedFileURL.path
         let itemPath = item.standardizedFileURL.path
         guard itemPath.hasPrefix(rootPath + "/") else {
-            throw PatchPackageError.unsafeTargetPath
+            throw PatchPackageError.unsafeDestination
         }
         return try PatchPathValidator.canonicalRelativePath(
             String(itemPath.dropFirst(rootPath.count + 1))
