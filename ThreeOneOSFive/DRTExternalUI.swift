@@ -1308,100 +1308,12 @@ private struct DRTExternalLogin: View {
     @FocusState private var keyboardFocused: Bool
 
     var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let height = geometry.size.height
-
-            NexusRemoteArtwork(url: appearance.artwork("login")) { image in
-                let hasArtwork = image != nil
-
-                ZStack {
-                    if let image {
-                        image.resizable()
-                            .frame(width: width, height: height)
-                            .accessibilityHidden(true)
-                            .allowsHitTesting(false)
-                    } else {
-                        Text(appearance.label("NEXUS HACK"))
-                            .font(.largeTitle.weight(.black))
-                            .foregroundStyle(.white)
-                            .position(x: width * 0.5, y: height * 0.35)
-                    }
-
-                    Color.clear
-                        .frame(width: width * 0.68, height: height * 0.087)
-                        .contentShape(Rectangle())
-                        .onTapGesture { keyboardFocused = true }
-                        .position(x: width * 0.495, y: height * 0.807)
-                        .accessibilityHidden(true)
-
-                    TextField(hasArtwork ? "" : "Ingresa tu KEY", text: $key)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: max(14, width * 0.035), weight: .semibold))
-                        .foregroundStyle(.white)
-                        .tint(.white)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .keyboardType(.asciiCapable)
-                        .submitLabel(.go)
-                        .focused($keyboardFocused)
-                        .onSubmit { Task { await checkKey() } }
-                        .frame(width: width * 0.51, height: height * 0.054, alignment: .leading)
-                        .background((keyboardFocused || !key.isEmpty) || !hasArtwork ? Color.black : Color.clear)
-                        .position(x: width * 0.542, y: height * 0.807)
-                        .accessibilityLabel("Ingresa tu KEY")
-
-                    Button {
-                        Task { await checkKey() }
-                    } label: {
-                        Group {
-                            if hasArtwork {
-                                Color.clear
-                            } else {
-                                Text("Activar")
-                                    .font(.headline)
-                                    .foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(.blue, in: RoundedRectangle(cornerRadius: 8))
-                            }
-                        }
-                        .frame(width: width * 0.31, height: max(44, height * 0.085))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .position(x: width * 0.5, y: height * 0.9)
-                    .accessibilityLabel("Activar")
-                }
-                .frame(width: width, height: height)
-            }
-            .overlay {
-                VStack(spacing: 8) {
-                    if loading {
-                        ProgressView("Verificando KEY…")
-                            .tint(.white)
-                            .foregroundStyle(.white)
-                            .padding(10)
-                            .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
-                    }
-
-                    if !message.isEmpty {
-                        Text(message)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.center)
-                            .padding(12)
-                            .frame(maxWidth: .infinity)
-                            .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
-                    }
-                }
-                .frame(maxWidth: min(width * 0.88, 500))
-                .position(x: width * 0.5, y: height * 0.70)
-                .allowsHitTesting(false)
-            }
-        }
-        .background(Color.black)
-        .ignoresSafeArea(.container)
+        VMExternalExactLoginView(
+            key: $key,
+            busy: loading,
+            errorMessage: message.isEmpty ? nil : message,
+            onEnter: { Task { await checkKey() } }
+        )
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await appearance.refresh()
@@ -1423,7 +1335,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("NEXUS HACK, acceso autorizado")
+                announcer.announce("X TERMINIO, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned, result.expires_at) {
                     granted = false
@@ -1919,7 +1831,7 @@ private struct NexusNativeHome: View {
 
     private var header: some View {
         HStack {
-            Text("NEXUS HACK").foregroundColor(.white)
+            Text("X TERMINIO").foregroundColor(.white)
                 .font(.system(size: 21, weight: .black))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -2858,7 +2770,7 @@ private struct DRTExternalPanel: View {
     private var compactStatusPage: some View {
         VStack(spacing: 6) {
             HStack {
-                Text(appearance.label("NEXUS HACK") + " · " + appearance.label("ESTADO")).font(.headline.weight(.heavy))
+                Text(appearance.label("X TERMINIO") + " · " + appearance.label("ESTADO")).font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
@@ -2912,7 +2824,7 @@ private struct DRTExternalPanel: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    (Text("NEXUS HACK").foregroundColor(.white))
+                    (Text("X TERMINIO").foregroundColor(.white))
                         .font(.system(size: 22, weight: .black))
                         .tracking(0.8)
                     Spacer()
@@ -3256,7 +3168,7 @@ private struct DRTExternalPanel: View {
             }
             NexusChristmasOverlay3105()
         }
-        .alert("Atajos de NEXUS HACK", isPresented: Binding(
+        .alert("Atajos de X TERMINIO", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -3326,10 +3238,10 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Cerrar herramientas 3105")
             }.preferredColorScheme(.dark)
         }
-        .alert("NEXUS HACK", isPresented: $showingLucioInfo) {
+        .alert("X TERMINIO", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("NEXUS HACK 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -3402,7 +3314,7 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
                     .shadow(color: lucioViolet, radius: 12)
-                Text("NEXUS HACK")
+                Text("X TERMINIO")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
@@ -4149,7 +4061,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. NEXUS HACK no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. X TERMINIO no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeDestination, .invalidProject:
@@ -4504,7 +4416,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("NEXUS HACK")
+                                Text("X TERMINIO")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
@@ -4740,7 +4652,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en NEXUS HACK y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 
