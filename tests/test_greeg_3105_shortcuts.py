@@ -80,7 +80,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("DRTSavedPatchProfile.save(", save)
         self.assertIn("hologram: selectedHologram,", save)
         self.assertIn("aim: selectedAim,", save)
-        self.assertIn("sky: nil,", save)
+        self.assertNotIn("sky:", save)
         self.assertIn("texture: selectedTexture", save)
         self.assertIn("guard !selections.isEmpty else", save)
         self.assertIn("try DRTBundledPatchService.prepareShortcutPackages(slots)", save)
