@@ -494,97 +494,76 @@ private struct DRTExternalLogin: View {
 
     var body: some View {
         GeometryReader { geo in
+            let width = geo.size.width
+            let height = geo.size.height
             ZStack {
-                // Fondo local X TERMINIO; evita cargar arte remoto con marca anterior.
                 Image("GreggWarriorLogin")
-                    .resizable().interpolation(.high).scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped().ignoresSafeArea()
-                    .overlay(alignment: .topTrailing) {
-                        Image("LucioCompassLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 69, height: 69)
-                            .padding(.top, max(68, geo.safeAreaInsets.top + 14))
-                            .padding(.trailing, 17)
-                            .accessibilityLabel("Logo Brújula")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+
+                HStack(spacing: 8) {
+                    Image(systemName: "key.fill")
+                        .foregroundStyle(.white)
+                    Group {
+                        if showKey {
+                            TextField("", text: $key)
+                        } else {
+                            SecureField("", text: $key)
+                        }
                     }
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 14) {
-                        Spacer(minLength: 0).frame(height: geo.size.height * 0.595)
-
-                        HStack(spacing: 9) {
-                            Image(systemName: "key.fill")
-                                .foregroundStyle(Neon.red)
-                            Group {
-                                if showKey {
-                                    TextField("KEY DE ACCESO", text: $key)
-                                } else {
-                                    SecureField("KEY DE ACCESO", text: $key)
-                                }
-                            }
-                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .keyboardType(.asciiCapable)
-                            .focused($keyboardFocused)
-                            .submitLabel(.go)
-                            .onSubmit { Task { await checkKey() } }
+                    .font(.system(size: max(14, width * 0.035), weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .tint(.white)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .keyboardType(.asciiCapable)
+                    .submitLabel(.go)
+                    .focused($keyboardFocused)
+                    .onSubmit { Task { await checkKey() } }
+                    Button { showKey.toggle() } label: {
+                        Image(systemName: showKey ? "eye.slash" : "eye")
                             .foregroundStyle(.white)
-                            .tint(Neon.pink)
-                            Button { showKey.toggle() } label: {
-                                Image(systemName: showKey ? "eye.slash" : "eye")
-                                    .foregroundStyle(Neon.pink)
-                                    .frame(width: 32, height: 42)
-                            }
-                            .accessibilityLabel(showKey ? "Ocultar key" : "Mostrar key")
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(height: 52)
-                        .background(Color.black.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().stroke(Neon.red, lineWidth: 1.6))
-                        .shadow(color: Neon.red.opacity(0.85), radius: 12)
-
-                        Button { Task { await checkKey() } } label: {
-                            HStack(spacing: 12) {
-                                if loading && !granted { ProgressView().tint(.white) }
-                                else { Image(systemName: "rectangle.portrait.and.arrow.right") }
-                                Text(loading && !granted ? "VERIFICANDO..." : "ENTRAR")
-                                    .tracking(3)
-                            }
-                            .font(.system(size: 17, weight: .black, design: .rounded))
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .background(LinearGradient(colors: [.black, Neon.blue.opacity(0.70), .black],
-                                                       startPoint: .leading, endPoint: .trailing),
-                                        in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14)
-                                .stroke(Neon.red, lineWidth: 2))
-                            .shadow(color: Neon.red, radius: 15)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                        if !message.isEmpty && !granted {
-                            Text(message)
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.red)
-                                .multilineTextAlignment(.center)
-                                .padding(8)
-                                .frame(maxWidth: .infinity)
-                                .background(.black.opacity(0.94),
-                                            in: RoundedRectangle(cornerRadius: 9))
-                        }
-                        Spacer(minLength: 20)
                     }
-                    .padding(.horizontal, max(25, geo.size.width * 0.14))
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: geo.size.height, alignment: .top)
+                    .accessibilityLabel(showKey ? "Ocultar key" : "Mostrar key")
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .padding(.horizontal, 12)
+                .frame(width: width * 0.67, height: max(44, height * 0.064))
+                .background((keyboardFocused || !key.isEmpty) ? Color.black.opacity(0.94) : Color.clear,
+                            in: Capsule())
+                .position(x: width * 0.55, y: height * 0.807)
+
+                Button { Task { await checkKey() } } label: {
+                    Text(loading && !granted ? "VERIFICANDO..." : "ACTIVAR")
+                        .font(.system(size: max(16, width * 0.047), weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(width: width * 0.34, height: max(48, height * 0.085))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .position(x: width * 0.5, y: height * 0.90)
+
+                if !message.isEmpty && !granted {
+                    Text(message)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .padding(9)
+                        .frame(maxWidth: width * 0.86)
+                        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 9))
+                        .position(x: width * 0.5, y: height * 0.70)
+                }
+                if loading && !granted {
+                    ProgressView()
+                        .tint(.white)
+                        .position(x: width * 0.88, y: height * 0.807)
+                }
             }
+            .frame(width: width, height: height)
             .background(.black)
         }
         .preferredColorScheme(.dark)
