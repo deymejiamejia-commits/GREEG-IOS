@@ -352,22 +352,43 @@ private struct KeyResponse: Decodable {
     let expires_at: String?
 }
 private enum AccessAPI {
+    static func activate(_ key: String) async throws -> KeyResponse {
+        try await send(key, activation: true)
+    }
+
     static func validate(_ key: String) async throws -> KeyResponse {
+        try await send(key, activation: false)
+    }
+
+    private static func send(_ key: String, activation: Bool) async throws -> KeyResponse {
         let configured = Bundle.main.object(forInfoDictionaryKey: "NEXUS_LICENSE_URL") as? String
-        guard let url = URL(string: configured ?? "https://nexus-hacks-keys.onrender.com/api/validate") else {
+        let activationURL = configured ?? "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate"
+        let endpoint = activation ? activationURL : activationURL.replacingOccurrences(
+            of: "/activate", with: "/validate"
+        )
+        guard let url = URL(string: endpoint), url.scheme == "https",
+              url.host == "x-terminio-gregg-bot-new.onrender.com" else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 25
+        request.timeoutInterval = 30
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "key": key,
+            "key": key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
             "device_id": DeviceIdentityStore.identifier(),
             "app_id": "3105"
         ])
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
+        guard let response = response as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+        guard response.statusCode == 200 else {
+            if let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let detail = body["detail"] as? String {
+                throw NSError(domain: "XTerminioLicense", code: response.statusCode,
+                              userInfo: [NSLocalizedDescriptionKey: detail])
+            }
             throw URLError(.badServerResponse)
         }
         return try JSONDecoder().decode(KeyResponse.self, from: data)
@@ -564,7 +585,7 @@ private struct DRTExternalLogin: View {
         loading = true; message = ""
         defer { loading = false }
         do {
-            let result = try await AccessAPI.validate(cleaned)
+            let result = try await AccessAPI.activate(cleaned)
             if result.valid {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                     granted = true
