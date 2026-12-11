@@ -1,7 +1,7 @@
-"""Regression checks for saved-selection activation and complete Shortcut restoration.
+"""Regression checks for saved-selection activation and Shortcut restoration.
 
-APAGAR restores all four groups; the dedicated texture action remains available
-for users who want to restore only the texture without changing other groups.
+DESACTIVAR restores INICIO and HOLOGRAMAS. Textures have a dedicated action.
+The removed sky feature must not reappear in saved-selection behavior.
 """
 import pathlib
 import unittest
@@ -31,15 +31,16 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("DRTShortcutLicenseGuard.canActivate()", activate)
         self.assertIn("DRTSavedPatchProfile.load()", activate)
         self.assertIn(
-            "[selection.hologramSlot, selection.aimSlot, selection.skySlot, selection.textureSlot].compactMap { $0 }",
+            "[selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }",
             activate,
         )
+        self.assertNotIn("skySlot", activate)
         self.assertIn("guard !slots.isEmpty", activate)
         self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", activate)
         self.assertIn("slots.map(\\.rawValue)", activate)
         self.assertIn("Self.activatedGroupsKey", activate)
 
-    def test_apagar_restores_textures_and_all_other_active_groups(self):
+    def test_deactivate_restores_home_and_holograms_but_not_textures(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
@@ -52,12 +53,14 @@ class LatestSavedSelectionTests(unittest.TestCase):
         service = SOURCE.split("static func deactivateAll()", 1)[1].split(
             "fileprivate static func preflightTarget", 1
         )[0]
-        for group in ('(.hologram, "Hologramas")', '(.avatar, "INICIO")',
-                      '(.sky, "Cielo MOD")', '(.textures, "Texturas")'):
+        for group in ('(.hologram, "HOLOGRAMAS")', '(.avatar, "INICIO")'):
             self.assertIn(group, service)
+        self.assertNotIn("Cielo MOD", service)
+        self.assertNotIn("(.sky,", service)
+        self.assertNotIn("(.textures,", service)
         self.assertNotIn("ensureRemoteCatalog()", service)
 
-    def test_texture_only_activation_is_preserved_by_apagar_and_texture_action_is_separate(self):
+    def test_texture_only_activation_is_preserved_and_texture_action_is_separate(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
@@ -73,13 +76,15 @@ class LatestSavedSelectionTests(unittest.TestCase):
         save = SOURCE.split("private func saveSelection() {", 1)[1].split("\n    }", 1)[0]
         self.assertIn("guard ready else { return }", save)
         self.assertIn(
-            "DRTSavedPatchProfile.save(\n            hologram: hologram, aim: chosenAim, sky: chosenSky, texture: chosenTexture",
+            "DRTSavedPatchProfile.save(\\n            hologram: hologram,\\n            aim: chosenAim,\\n            texture: chosenTexture",
             save,
         )
-        self.assertIn("aim: chosenAim, sky: chosenSky, texture: chosenTexture", save)
-        self.assertIn("[hologram, chosenAim, chosenSky, chosenTexture].compactMap { $0 }", save)
+        self.assertIn("aim: chosenAim,", save)
+        self.assertIn("texture: chosenTexture", save)
+        self.assertIn("[hologram, chosenAim, chosenTexture].compactMap { $0 }", save)
+        self.assertNotIn("sky:", save)
+        self.assertNotIn("chosenSky", save)
         self.assertNotIn("chosenAim.map", save)
-        self.assertNotIn("chosenSky.map", save)
         self.assertNotIn("chosenTexture.map", save)
         self.assertIn("try DRTBundledPatchService.prepareShortcutPackages(selected)", save)
         self.assertIn("guard !selected.isEmpty else", save)
