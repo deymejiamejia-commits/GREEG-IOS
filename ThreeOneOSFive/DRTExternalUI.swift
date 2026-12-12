@@ -1167,7 +1167,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
             }.value
             if let data = remotePayload.0, data.count <= 64_000,
                let updated = try? JSONDecoder().decode(Manifest.self, from: data),
-               updated.version == 1, !updated.revision.isEmpty,
+               updated.version == 2, !updated.revision.isEmpty,
                updated.labels.count <= 100, updated.artwork.count <= 100 {
                 guard !Task.isCancelled else { return }
                 manifest = updated
