@@ -619,8 +619,11 @@ async def freefire_model_status(
     return result
 
 
-@vmstore_app.get("/api/v1/freefire/model/file/{cache_key}")
-async def freefire_model_file(cache_key: str, expires: int, signature: str) -> Response:
+@vmstore_app.get("/api/v1/freefire/model/file/{filename}")
+async def freefire_model_file(filename: str, expires: int, signature: str) -> Response:
+    if not filename.endswith(".glb"):
+        raise HTTPException(404, "Generated model file not found.")
+    cache_key = filename[:-4]
     if not verify_model_signature(cache_key, expires, signature):
         raise HTTPException(403, "Signed model URL expired or invalid.")
     try:
