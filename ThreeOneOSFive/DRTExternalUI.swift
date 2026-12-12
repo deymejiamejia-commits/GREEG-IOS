@@ -1351,13 +1351,14 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 }
 
+private let nexusRemoteArtworkCache = NSCache<NSURL, UIImage>()
+
 private struct NexusRemoteArtwork<Content: View>: View {
     let url: URL?
     let content: (Image?) -> Content
     @State private var loadedURL: URL?
     @State private var artwork: UIImage?
 
-    private static let imageCache = NSCache<NSURL, UIImage>()
 
     init(url: URL?, @ViewBuilder content: @escaping (Image?) -> Content) {
         self.url = url
@@ -1372,7 +1373,7 @@ private struct NexusRemoteArtwork<Content: View>: View {
                     artwork = nil
                     return
                 }
-                if let cached = Self.imageCache.object(forKey: url as NSURL) {
+                if let cached = nexusRemoteArtworkCache.object(forKey: url as NSURL) {
                     loadedURL = url
                     artwork = cached
                     return
@@ -1392,7 +1393,7 @@ private struct NexusRemoteArtwork<Content: View>: View {
                         if status == 200, !data.isEmpty, data.count <= 12_000_000,
                            let image = UIImage(data: data) {
                             guard !Task.isCancelled else { return }
-                            Self.imageCache.setObject(image, forKey: url as NSURL)
+                            nexusRemoteArtworkCache.setObject(image, forKey: url as NSURL)
                             loadedURL = url
                             artwork = image
                             return
