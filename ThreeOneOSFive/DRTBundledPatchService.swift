@@ -405,7 +405,7 @@ enum GREEGProtectedPatchDelivery {
         let encoded = try JSONEncoder().encode(envelope)
         let url = try packageCacheURL(for: slot)
         try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: nil
         )
         try encoded.write(to: url, options: .atomic)
         try? FileManager.default.setAttributes(
@@ -424,8 +424,18 @@ enum GREEGProtectedPatchDelivery {
         guard envelope.version == 1, envelope.appID == "3105",
               envelope.slotKey == slot.privateCatalogKey,
               envelope.packageID == packageID, envelope.sha256 == slot.bundledSHA256,
-              envelope.generation == generation, envelope.expiresAt > Date(),
-              let key = try? packageCacheKey(createIfMissing: false), let key else {
+              envelope.generation == generation, envelope.expiresAt > Date() else {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        let maybeKey: SymmetricKey?
+        do {
+            maybeKey = try packageCacheKey(createIfMissing: false)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        guard let key = maybeKey else {
             try? FileManager.default.removeItem(at: url)
             return nil
         }
