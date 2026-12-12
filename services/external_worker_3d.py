@@ -136,3 +136,20 @@ async def download_glb(cache_key: str) -> bytes:
         if not response.content.startswith(b"glTF"):
             raise RuntimeError("Worker returned a malformed GLB file")
         return response.content
+
+
+
+async def verify_worker_bridge() -> bool:
+    """Check bearer auth without creating a job or exposing any credential."""
+    base, token = _settings()
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0)) as client:
+        response = await client.get(
+            base + "/v1/jobs/__bridge_probe__",
+            headers={"Authorization": "Bearer " + token, "Cache-Control": "no-store"},
+        )
+    if response.status_code == 404:
+        return True
+    if response.status_code == 401:
+        return False
+    response.raise_for_status()
+    return True
