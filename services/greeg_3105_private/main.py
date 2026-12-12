@@ -37,6 +37,9 @@ from typing import Literal
 
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 
+# Stable private identifier for the canonical Golden Sakura base GLB.
+BASE_GOLDEN_SAKURA_KEY = hashlib.sha256(b"nexus-golden-sakura-base-v1").hexdigest()
+
 def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_key: str | None = None) -> bytes:
     base = os.environ.get("PRIVATE_ASSET_API_URL", "").strip().rstrip("/")
     token = os.environ.get("PRIVATE_ASSET_API_TOKEN", "").strip()
@@ -772,8 +775,13 @@ async def freefire_profile(
     payload = await fetch_freefire_profile(request.uid, request.region)
     snapshot = payload.get("equipmentSnapshot")
     if isinstance(snapshot, dict) and isinstance(snapshot.get("profileInfo"), dict):
+        # Return the canonical rig immediately as the first renderable model.
+        # Outfit reconstruction is queued separately and may replace it later.
+        base_model_url = signed_model_url(str(http_request.base_url), BASE_GOLDEN_SAKURA_KEY)
+        payload["baseModelURL"] = base_model_url
+        payload["modelURL"] = base_model_url
         try:
-            # Fetch the canonical rigged base from private Storage; it is never bundled in the IPA.
+            # Queueing returns a job ID; it must never hold the UI waiting for Blender.
             base_model = await asyncio.to_thread(
                 private_asset_api_request, "/internal/download", "3105", "golden_sakura_model"
             )
@@ -785,9 +793,13 @@ async def freefire_profile(
             }
             if job.get("status") == "ready" and job.get("cache_key"):
                 payload["modelURL"] = signed_model_url(str(http_request.base_url), job["cache_key"])
+            else:
+                # Preserve the immediately available Sakura while the outfit job runs.
+                payload["modelURL"] = base_model_url
         except (httpx.HTTPError, ValueError, RuntimeError) as exc:
             logging.getLogger(__name__).warning("3105 rigged outfit generation unavailable error=%s", type(exc).__name__)
             payload["modelJob"] = {"status": "unavailable"}
+            payload["modelURL"] = base_model_url
     return payload
 
 
@@ -821,15 +833,24 @@ async def freefire_model_file(filename: str, expires: int, signature: str) -> Re
     if not verify_model_signature(cache_key, expires, signature):
         raise HTTPException(403, "Signed model URL expired or invalid.")
     try:
-        data = await download_glb(cache_key)
+        if hmac.compare_digest(cache_key, BASE_GOLDEN_SAKURA_KEY):
+            # Serve the canonical Sakura rig directly from private storage.
+            # This path does not wait for Blender or outfit reconstruction.
+            data = await asyncio.to_thread(
+                private_asset_api_request, "/internal/download", "3105", "golden_sakura_model"
+            )
+        else:
+            data = await download_glb(cache_key)
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
             raise HTTPException(404, "Generated model file not found.")
-        raise HTTPException(503, "Generated model delivery unavailable.")
+        raise HTTPException(503, "Model delivery unavailable.")
     except (httpx.HTTPError, ValueError, RuntimeError):
-        raise HTTPException(503, "Generated model delivery unavailable.")
+        raise HTTPException(503, "Model delivery unavailable.")
+    if not data.startswith(b"glTF"):
+        raise HTTPException(502, "Private model payload is not a valid GLB.")
     return Response(data, media_type="model/gltf-binary", headers={
-        "Cache-Control": "private, no-store, max-age=0",
+        "Cache-Control": "private, max-age=300",
         "X-Content-Type-Options": "nosniff",
     })
 
