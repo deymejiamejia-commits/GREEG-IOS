@@ -1083,7 +1083,7 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
     var title: String {
         switch self {
         case .home: return "INICIO"
-        case .status: return "ESTADO"
+        case .status: return "ESTADISTICAS"
         case .holograms: return "HOLOGRAMAS"
         }
     }
@@ -1193,7 +1193,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     var tabs: [NexusInterfaceTab] {
-        let defaults: [NexusInterfaceTab] = [.home, .status, .holograms]
+        let defaults: [NexusInterfaceTab] = [.home, .holograms]
         let order: [NexusInterfaceTab]
         if let configured = manifest?.tabs, configured.count == defaults.count,
            Set(configured) == Set(defaults) {
@@ -1900,6 +1900,7 @@ private struct NexusNativeHome: View {
             Spacer()
             Menu {
                 Button("ID") { editProfileID() }
+                Button("ESTADISTICAS") { openPage(.status) }
                 Button("TEXTURAS") { openPage(.textures) }
             } label: {
                 Image(systemName: "ellipsis")
@@ -2957,6 +2958,7 @@ private struct DRTExternalPanel: View {
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
+                        Button("ESTADISTICAS") { openNativePage(.status) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                     } label: {
                         Image(systemName: "ellipsis")
