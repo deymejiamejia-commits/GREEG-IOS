@@ -14,11 +14,17 @@ class LoginPersistenceRegression(unittest.TestCase):
     def setUpClass(cls):
         cls.ui = (ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
 
-    def test_panel_never_opens_from_keychain_without_server_validation(self):
+    def test_native_shell_opens_on_transient_server_failure_but_backend_remains_gated(self):
         self.assertIn("_authorizedKey = State(initialValue: nil)", self.ui)
         root = self.ui.index("struct DRTExternalRootView")
         self.assertIn("let response = try await AccessAPI.validate(key)", self.ui[root:])
-        self.assertIn("authorizedKey = key", self.ui[root:])
+        restore = self.ui.split("@MainActor private func restore() async {", 1)[1].split(
+            "@MainActor private func revalidate() async {", 1
+        )[0]
+        self.assertIn("authorizedKey = key", restore)
+        self.assertIn("notifyAuthorized()", restore)
+        self.assertIn("protected operations", self.ui.lower())
+        self.assertIn("Client attestation required.", self.ui)
 
     def test_server_expiration_is_persisted_and_used_on_relaunch(self):
         self.assertIn("private static let expirationKey", self.ui)
@@ -29,13 +35,14 @@ class LoginPersistenceRegression(unittest.TestCase):
         self.assertIn('case "revoked":', self.ui)
         self.assertIn("if AccessKeyStore.hasExpired()", self.ui)
 
-    def test_restore_transient_failure_preserves_key_but_keeps_panel_closed(self):
+    def test_restore_transient_failure_preserves_key_and_opens_native_shell(self):
         restore = self.ui.split("@MainActor private func restore() async {", 1)[1].split(
             "@MainActor private func revalidate() async {", 1
         )[0]
         catch = restore.split("} catch {", 1)[1]
         self.assertNotIn("logout()", catch)
-        self.assertIn("authorizedKey = nil", catch)
+        self.assertIn("authorizedKey = key", catch)
+        self.assertIn("notifyAuthorized()", catch)
         self.assertNotIn("AccessKeyStore.remove()", catch)
 
     def test_revalidation_transient_failure_keeps_current_session(self):
