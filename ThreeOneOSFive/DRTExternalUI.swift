@@ -1302,27 +1302,38 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     func artwork(_ id: String) -> URL? {
+        let configured = manifest?.artwork[id]
+        if let configured, let remote = URL(string: configured),
+           remote.scheme?.lowercased() == "https", remote.host != nil {
+            return remote
+        }
+        // Las miniaturas de texturas se sirven desde el mismo catálogo privado
+        // de imágenes; no depender de URLs firmadas que puedan caducar.
+        if let configured {
+            let staticFilename: String
+            if configured.hasPrefix("texture_image_") {
+                let suffix = String(configured.dropFirst("texture_image_".count))
+                staticFilename = "texture_\(suffix).jpg"
+            } else {
+                staticFilename = configured
+            }
+            if staticFilename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil,
+               let url = Self.baseURL?.appendingPathComponent(staticFilename) {
+                var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                components?.queryItems = [URLQueryItem(name: "rev", value: manifest?.revision ?? "")]
+                if let staticURL = components?.url { return staticURL }
+            }
+        }
         if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
            url.scheme?.lowercased() == "https", url.host != nil {
             return url
         }
-        let configured = manifest?.artwork[id]
         if let configured, let asset = remoteAssets[configured],
            ["image", "texture_image"].contains(asset.category),
            let remote = URL(string: asset.url), remote.scheme == "https" {
             return remote
         }
-        if let configured, let remote = URL(string: configured),
-           remote.scheme?.lowercased() == "https", remote.host != nil {
-            return remote
-        }
-        let filename = configured ?? "\(id).jpg"
-        guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
-        else { return nil }
-        guard let url = Self.baseURL?.appendingPathComponent(filename) else { return nil }
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "rev", value: manifest?.revision ?? "")]
-        return components?.url
+        return nil
     }
 }
 
