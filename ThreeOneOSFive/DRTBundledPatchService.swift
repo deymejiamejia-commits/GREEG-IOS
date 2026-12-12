@@ -1687,8 +1687,29 @@ private enum DRTCombinedPatchCoordinator {
         // ACTIVAR consume los paquetes cifrados preparados al pulsar Guardar.
         // No hace llamadas de red desde el App Intent.
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
+        let allowedHolograms: Set<DRTBundledPatchSlot> = [
+            .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
+            .holoMorty, .holoBichoRaro, .holoGreggLogo
+        ]
+        let allowedAims: Set<DRTBundledPatchSlot> = [
+            .head, .headAntenna, .neck, .neckAntenna,
+            .chest, .chestAntenna, .drag, .dragAntenna
+        ]
+        let allowedTextures: Set<DRTBundledPatchSlot> = [
+            .textureGoku, .textureGordo, .textureJavierMiller,
+            .textureMaduroNike, .textureMaduroNormal, .textureMaduroPreso2,
+            .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
+        ]
+        let allSlotsAllowed = slots.allSatisfy { slot in
+            switch slot.group {
+            case .hologram: return allowedHolograms.contains(slot)
+            case .avatar: return allowedAims.contains(slot)
+            case .textures: return allowedTextures.contains(slot)
+            }
+        }
         guard (1...4).contains(slots.count),
-              Set(slots.map { String(describing: $0.group) }).count == slots.count else {
+              Set(slots.map { String(describing: $0.group) }).count == slots.count,
+              allSlotsAllowed else {
             throw DRTCombinedSelectionError.incomplete
         }
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
