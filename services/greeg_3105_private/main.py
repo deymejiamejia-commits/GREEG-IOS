@@ -28,6 +28,7 @@ from services.greeg_3105_private.bridge import download_private, client_attestat
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
+from services.external_worker_3d import create_job as create_3d_job, get_job as get_3d_job, signed_model_url, verify_model_signature, download_glb
 from fastapi.responses import Response, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -190,6 +191,10 @@ class LicenseSyncRequest(BaseModel):
 
 
 
+class ModelStatusRequest(FreeFireLookupRequest):
+    job_id: str = Field(min_length=1, max_length=80)
+
+
 class AttestationChallengeRequest(LicenseRequest):
     purpose: Literal["enroll", "request"]
     request_scope: str = Field(min_length=1, max_length=120)
@@ -235,6 +240,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
     if (http_request is not None and (
             http_request.url.path == "/api/v1/catalog"
             or http_request.url.path == "/api/v1/freefire/profile"
+            or http_request.url.path == "/api/v1/freefire/model/status"
             or http_request.url.path.startswith("/api/v1/patches/")
             or http_request.url.path.startswith("/api/v1/ui-assets/")
     )):
@@ -516,6 +522,7 @@ async def create_client_attestation_challenge(
         if not request.key_id or not (
             request.request_scope == "/api/v1/catalog"
             or request.request_scope == "/api/v1/freefire/profile"
+            or request.request_scope == "/api/v1/freefire/model/status"
             or request.request_scope.startswith("/api/v1/patches/")
         ):
             raise HTTPException(400, "Invalid protected request scope.")
@@ -731,10 +738,25 @@ async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str
 
 
 @app.post("/api/v1/freefire/profile")
-async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
+async def freefire_profile(request: FreeFireLookupRequest, http_request: Request, claims: dict = Depends(authorize)) -> dict:
     """Return public profile/rank/career data; provider credentials remain server-side."""
     await require_resource_quota(request, "catalog")
-    return await fetch_freefire_profile(request.uid, request.region)
+    payload = await fetch_freefire_profile(request.uid, request.region)
+    snapshot = payload.get("equipmentSnapshot")
+    if isinstance(snapshot, dict):
+        try:
+            job = await create_3d_job(request.uid, request.region, snapshot)
+            payload["modelJob"] = {
+                "job_id": job.get("job_id"),
+                "status": job.get("status"),
+                "cache_key": job.get("cache_key"),
+            }
+            if job.get("status") == "ready" and job.get("cache_key"):
+                payload["modelURL"] = signed_model_url(str(http_request.base_url), job["cache_key"])
+        except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+            logging.getLogger(__name__).warning("3105 GLB queue unavailable error=%s", type(exc).__name__)
+            payload["modelJob"] = {"status": "unavailable"}
+    return payload
 
 
 async def fetch_freefire_profile(uid: str, region: str) -> dict:
@@ -807,10 +829,51 @@ async def fetch_freefire_profile(uid: str, region: str) -> dict:
         "avatarImageBase64": None,
         "bannerImageBase64": None,
         "equippedClothingIDs": equipped_clothing_ids,
+        "equipmentSnapshot": {"profileInfo": {"avatarId": profile_info.get("avatarId"), "clothes": equipped_clothing_ids}} if isinstance(profile_info, dict) and profile_info.get("avatarId") is not None else None,
         "outfitPreviewImageBase64": outfit_preview,
         "stats": stats,
         "statsAvailable": stats_available,
     }
+
+@app.post("/api/v1/freefire/model/status")
+async def freefire_model_status(
+    request: ModelStatusRequest, http_request: Request, claims: dict = Depends(authorize)
+) -> dict:
+    await require_resource_quota(request, "catalog")
+    try:
+        job = await get_3d_job(request.job_id)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 404:
+            raise HTTPException(404, "Model generation job not found.")
+        raise HTTPException(503, "3D model worker unavailable.")
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "3D model worker unavailable.")
+    result = {"job_id": job.get("job_id"), "status": job.get("status"), "error": job.get("error")}
+    if job.get("status") == "ready" and job.get("cache_key"):
+        try:
+            result["modelURL"] = signed_model_url(str(http_request.base_url), job["cache_key"])
+        except (ValueError, RuntimeError):
+            raise HTTPException(503, "Signed model delivery is not configured.")
+    return result
+
+
+@app.get("/api/v1/freefire/model/file/{cache_key}")
+async def freefire_model_file(cache_key: str, expires: int, signature: str) -> Response:
+    if not verify_model_signature(cache_key, expires, signature):
+        raise HTTPException(403, "Signed model URL expired or invalid.")
+    try:
+        data = await download_glb(cache_key)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 404:
+            raise HTTPException(404, "Generated model file not found.")
+        raise HTTPException(503, "Generated model delivery unavailable.")
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Generated model delivery unavailable.")
+    return Response(data, media_type="model/gltf-binary", headers={
+        "Cache-Control": "private, no-store, max-age=0",
+        "X-Content-Type-Options": "nosniff",
+    })
+
 
 @app.post("/api/v1/patches/{slot}")
 async def get_package(
