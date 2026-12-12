@@ -1357,6 +1357,8 @@ private struct NexusRemoteArtwork<Content: View>: View {
     @State private var loadedURL: URL?
     @State private var artwork: UIImage?
 
+    private static let imageCache = NSCache<NSURL, UIImage>()
+
     init(url: URL?, @ViewBuilder content: @escaping (Image?) -> Content) {
         self.url = url
         self.content = content
@@ -1365,24 +1367,47 @@ private struct NexusRemoteArtwork<Content: View>: View {
     var body: some View {
         content(loadedURL == url ? artwork.map { Image(uiImage: $0) } : nil)
             .task(id: url) {
-                guard let url, loadedURL != url || artwork == nil else { return }
-                var request = URLRequest(url: url, timeoutInterval: 25)
-                request.cachePolicy = .reloadIgnoringLocalCacheData
-                request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-                request.setValue("image/*", forHTTPHeaderField: "Accept")
-                for attempt in 0..<3 {
-                    if Task.isCancelled { return }
-                    if let (data, response) = try? await URLSession.shared.data(for: request),
-                       (response as? HTTPURLResponse)?.statusCode == 200,
-                       response.mimeType?.hasPrefix("image/") == true,
-                       data.count <= 2_000_000, let image = UIImage(data: data) {
-                        guard !Task.isCancelled else { return }
-                        loadedURL = url
-                        artwork = image
-                        return
-                    }
-                    if attempt < 2 { try? await Task.sleep(for: .seconds(2)) }
+                guard let url else {
+                    loadedURL = nil
+                    artwork = nil
+                    return
                 }
+                if let cached = Self.imageCache.object(forKey: url as NSURL) {
+                    loadedURL = url
+                    artwork = cached
+                    return
+                }
+                var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 18)
+                request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
+                // Do not force no-cache: these private signed previews are immutable
+                // for a catalog revision and should be reused from URLCache.
+                for attempt in 0..<2 {
+                    if Task.isCancelled { return }
+                    do {
+                        let (data, response) = try await URLSession.shared.data(for: request)
+                        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                        // Storage/CDN gateways may label valid PNG/JPEG bytes as
+                        // application/octet-stream. Decode the bytes instead of
+                        // rejecting the image solely because of its MIME header.
+                        if status == 200, !data.isEmpty, data.count <= 12_000_000,
+                           let image = UIImage(data: data) {
+                            guard !Task.isCancelled else { return }
+                            Self.imageCache.setObject(image, forKey: url as NSURL)
+                            loadedURL = url
+                            artwork = image
+                            return
+                        }
+                        NSLog("NEXUS artwork: HTTP %d mime=%@ bytes=%ld url=%@",
+                              status, response.mimeType ?? "nil", data.count, url.host ?? "unknown")
+                    } catch {
+                        NSLog("NEXUS artwork download failed: %@", error.localizedDescription)
+                    }
+                    if attempt == 0 { try? await Task.sleep(for: .milliseconds(350)) }
+                }
+                guard !Task.isCancelled else { return }
+                // Stop an endless loading state; the card can show its placeholder.
+                loadedURL = url
+                artwork = nil
             }
     }
 }
