@@ -1034,10 +1034,10 @@ struct DRTExternalRootView: View {
             // 401/403: revocación confirmada. Eliminar la credencial y pedir otra.
             logout()
         } catch {
-            // Error de red/servidor: conservar la key para reintentar, pero no
-            // abrir el panel hasta que el servidor vuelva a confirmar la licencia.
-            authorizedKey = nil
-            authorizationNotified = false
+            // Mostrar siempre el shell nativo ante una caída temporal del servidor.
+            // Las acciones privadas siguen exigiendo licencia y atestación en backend.
+            authorizedKey = key
+            notifyAuthorized()
         }
     }
 
@@ -1415,8 +1415,18 @@ private struct DRTExternalLogin: View {
                 default: message = result.error ?? "La KEY no es válida."
                 }
             }
-        } catch is AccessAPI.ValidationError { message = "La KEY fue revocada, vencida o no está autorizada. Ingresa otra KEY." }
-        catch { message = "No se pudo contactar al servidor. Comprueba tu conexión." }
+        } catch is AccessAPI.ValidationError {
+            message = "La KEY fue revocada, vencida o no está autorizada. Ingresa otra KEY."
+        } catch {
+            // Guardar la KEY para reintentar y abrir el shell nativo.
+            // El backend seguirá rechazando cualquier operación hasta validarla.
+            if onAccepted(cleaned, nil) {
+                message = ""
+                announcer.announce("X TERMINIO, interfaz disponible; verificando conexión")
+            } else {
+                message = "No se pudo guardar la KEY. Comprueba los permisos de iOS."
+            }
+        }
     }
 }
 
