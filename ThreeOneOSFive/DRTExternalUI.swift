@@ -1185,11 +1185,9 @@ private final class NexusInterfaceAppearance: ObservableObject {
             }
             if attempt == 0 { try? await Task.sleep(for: .seconds(2)) }
         }
-        // No local UI manifest fallback: when the protected server is
-        // unavailable, the remote interface is considered unavailable.
-        manifest = nil
-        remoteAssets = [:]
-        catalogEntries = [:]
+        // Remote catalog failure must not block the native app. Keep any previously
+        // loaded manifest in memory; on first launch the built-in SwiftUI defaults
+        // remain usable while the 30-second refresh loop retries the server.
     }
 
     var tabs: [NexusInterfaceTab] {
@@ -1841,24 +1839,6 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .overlay {
-            if !appearance.isAvailable {
-                VStack(spacing: 12) {
-                    ProgressView().tint(.white)
-                    Text("CONECTANDO CON NEXUS")
-                        .font(.system(size: 15, weight: .black))
-                        .tracking(1.2)
-                    Text("Se requiere conexión al servidor para cargar la aplicación.")
-                        .font(.system(size: 11, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.white.opacity(0.72))
-                }
-                .foregroundStyle(.white)
-                .padding(24)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.black.ignoresSafeArea())
-            }
-        }
         .background { NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea() }
         .task {
             while !Task.isCancelled {
@@ -1905,7 +1885,7 @@ private struct NexusNativeHome: View {
                 .frame(width: size.width * 0.82, height: size.height * 0.89)
                 .position(x: size.width / 2, y: size.height * 0.54)
                 .allowsHitTesting(false)
-                .accessibilityLabel("Personaje Nexus")
+                .accessibilityLabel("Personaje GREGG")
                 Rectangle()
                     .fill(.clear)
                     .contentShape(Rectangle())
