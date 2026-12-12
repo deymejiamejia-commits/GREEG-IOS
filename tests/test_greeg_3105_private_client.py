@@ -121,7 +121,9 @@ class ProtectedClientCatalogTests(unittest.TestCase):
 
     def test_shortcut_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
-        self.assertIn("try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()", SOURCE)
+        preflight = SOURCE.split("fileprivate static func preflightTarget", 1)[1].split("fileprivate static func requireExistingGameTarget", 1)[0]
+        self.assertIn("bundledPackage(slot, refreshCatalog: false, cacheOnly: true)", preflight)
+        self.assertNotIn("refreshCatalogIfNeeded", preflight)
         self.assertIn("static func refreshRemoteCatalogIfNeeded() throws", SOURCE)
         self.assertIn("static func refreshCatalog(force: Bool = false) throws", SOURCE)
         self.assertIn('appendingPathComponent("catalog")', SOURCE)
