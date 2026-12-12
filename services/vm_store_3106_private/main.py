@@ -613,7 +613,7 @@ async def freefire_profile(
         payload["modelURL"] = base_model_url
         try:
             base_model = await asyncio.to_thread(
-                download_private, "3106", "golden_sakura_model"
+                private_asset_api_request, "/internal/download", "3106", "golden_sakura_model"
             )
             job = await create_3d_job(request.uid, request.region, snapshot, base_model)
             payload["modelJob"] = {
@@ -662,7 +662,7 @@ async def freefire_model_file(filename: str, expires: int, signature: str) -> Re
         if hmac.compare_digest(cache_key, BASE_GOLDEN_SAKURA_KEY):
             # Serve the 3106-scoped canonical Golden Sakura rig from private storage.
             data = await asyncio.to_thread(
-                download_private, "3106", "golden_sakura_model"
+                private_asset_api_request, "/internal/download", "3106", "golden_sakura_model"
             )
         else:
             data = await download_glb(cache_key)
