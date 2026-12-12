@@ -5,6 +5,7 @@ variables. iOS receives a short-lived signed URL for a single generated GLB.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import os
@@ -33,16 +34,19 @@ def _settings() -> tuple[str, str]:
     return base, token
 
 
-async def create_job(uid: str, region: str, snapshot: dict) -> dict:
+async def create_job(uid: str, region: str, snapshot: dict, base_model_glb: bytes) -> dict:
     base, token = _settings()
     profile = snapshot.get("profileInfo") if isinstance(snapshot, dict) else None
     if not isinstance(profile, dict):
         raise ValueError("Missing equipment profile")
+    if not isinstance(base_model_glb, bytes) or not base_model_glb.startswith(b"glTF") or not 1024 <= len(base_model_glb) <= 24 * 1024 * 1024:
+        raise ValueError("Golden Sakura rigged base GLB is invalid")
     payload = {
         "uid": uid,
         "region": region,
         "avatar_id": profile.get("avatarId"),
         "equipment_snapshot": snapshot,
+        "base_model_glb_b64": base64.b64encode(base_model_glb).decode("ascii"),
     }
     async with httpx.AsyncClient(timeout=httpx.Timeout(35.0, connect=8.0)) as client:
         response = await client.post(
