@@ -313,6 +313,7 @@ enum GREEGProtectedPatchDelivery {
         let slotKey: String
         let packageID: String
         let sha256: String
+        let licenseHash: String
         let generation: Int
         let expiresAt: Date
         let ciphertext: Data
@@ -374,11 +375,13 @@ enum GREEGProtectedPatchDelivery {
     }
 
     private static func packageCacheAAD(
-        slotKey: String, packageID: String, sha256: String, generation: Int
+        slotKey: String, packageID: String, sha256: String,
+        licenseHash: String, generation: Int, expiresAt: Date
     ) -> Data {
         Data([
             "NEXUS-PRIVATE-SHORTCUT-PACKAGE-V1", "3105",
-            slotKey, packageID, sha256, String(generation)
+            slotKey, packageID, sha256, licenseHash, String(generation),
+            String(Int64(expiresAt.timeIntervalSince1970 * 1000))
         ].joined(separator: "\n").utf8)
     }
 
@@ -387,19 +390,25 @@ enum GREEGProtectedPatchDelivery {
               let key = try packageCacheKey(createIfMissing: true) else {
             throw DeliveryError.invalidPayload
         }
+        guard let license = AccessKeyStore.load(), !license.isEmpty else {
+            throw DeliveryError.missingLicense
+        }
+        let licenseHash = SHA256.hash(data: Data(license.utf8)).map { String(format: "%02x", $0) }.joined()
         let generation = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.generation ?? 1
         let packageID = slot.packageID.uuidString.lowercased()
         let digest = slot.bundledSHA256
+        let expiresAt = Date().addingTimeInterval(24 * 60 * 60)
         let aad = packageCacheAAD(
             slotKey: slot.privateCatalogKey, packageID: packageID,
-            sha256: digest, generation: generation
+            sha256: digest, licenseHash: licenseHash,
+            generation: generation, expiresAt: expiresAt
         )
         let sealed = try AES.GCM.seal(data, using: key, authenticating: aad)
         guard let combined = sealed.combined else { throw DeliveryError.invalidPayload }
         let envelope = CachedShortcutPackage(
             version: 1, appID: "3105", slotKey: slot.privateCatalogKey,
-            packageID: packageID, sha256: digest, generation: generation,
-            expiresAt: Date().addingTimeInterval(24 * 60 * 60),
+            packageID: packageID, sha256: digest, licenseHash: licenseHash,
+            generation: generation, expiresAt: expiresAt,
             ciphertext: combined
         )
         let encoded = try JSONEncoder().encode(envelope)
@@ -421,9 +430,15 @@ enum GREEGProtectedPatchDelivery {
         else { return nil }
         let generation = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.generation ?? 1
         let packageID = slot.packageID.uuidString.lowercased()
+        guard let license = AccessKeyStore.load(), !license.isEmpty else {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        let licenseHash = SHA256.hash(data: Data(license.utf8)).map { String(format: "%02x", $0) }.joined()
         guard envelope.version == 1, envelope.appID == "3105",
               envelope.slotKey == slot.privateCatalogKey,
               envelope.packageID == packageID, envelope.sha256 == slot.bundledSHA256,
+              envelope.licenseHash == licenseHash,
               envelope.generation == generation, envelope.expiresAt > Date() else {
             try? FileManager.default.removeItem(at: url)
             return nil
@@ -442,7 +457,8 @@ enum GREEGProtectedPatchDelivery {
         do {
             let aad = packageCacheAAD(
                 slotKey: slot.privateCatalogKey, packageID: packageID,
-                sha256: envelope.sha256, generation: generation
+                sha256: envelope.sha256, licenseHash: envelope.licenseHash,
+                generation: generation, expiresAt: envelope.expiresAt
             )
             let box = try AES.GCM.SealedBox(combined: envelope.ciphertext)
             let plaintext = try AES.GCM.open(box, using: key, authenticating: aad)
