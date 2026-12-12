@@ -17,6 +17,9 @@ const SLOT_ALIASES: Record<string, string> = {
   bubbles: "holo_calavera", nexus_logo: "holo_fuego",
   holo_personaje: "holo_hallowen", pablo: "holo_sangre",
   mencho: "holo_verde", sky_nexus: "sky_cartas",
+  // 3106 uses canonical slot names; Storage retains the shared legacy asset keys.
+  holo_gregg_logo: "holo_gregg",
+  holo_bicho_raro: "holo_bicho_verde",
   texture_maduro_preso_2: "texture_maduro_preso",
   texture_presidente_el_salvador: "texture_presidente_del_salvador",
 };
@@ -29,9 +32,11 @@ const ALLOWED_EVENTS = new Set([
 const ALLOWED_SLOTS = [
   "head","neck","chest","drag","head_antena","body_antena","neck_antena","drag_antena",
   "bubbles","nexus_logo","holo_personaje","pablo","mencho","holo_morty","holo_bicho_verde",
-  "holo_gregg","sky_mia","sky_scarface","sky_nexus","texture_goku","texture_gordo",
-  "texture_javier_miller","texture_maduro_nike","texture_maduro_normal","texture_maduro_preso_2",
-  "texture_presidente_el_salvador","texture_zelika_gordo","texture_zelika_normal"
+  "holo_gregg","holo_gregg_logo","holo_bicho_raro","holo_calavera","holo_fuego",
+  "holo_hallowen","holo_sangre","holo_verde","sky_mia","sky_scarface","sky_nexus",
+  "texture_goku","texture_gordo","texture_javier_miller","texture_maduro_nike",
+  "texture_maduro_normal","texture_maduro_preso_2","texture_presidente_el_salvador",
+  "texture_zelika_gordo","texture_zelika_normal"
 ];
 
 function b64(s: string): Uint8Array {
