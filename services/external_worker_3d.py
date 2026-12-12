@@ -18,6 +18,16 @@ import httpx
 def _settings() -> tuple[str, str]:
     base = os.environ.get("EXTERNAL_WORKER_3D_URL", "").strip().rstrip("/")
     token = os.environ.get("EXTERNAL_WORKER_3D_TOKEN", "").strip()
+    if not token:
+        # Derive a dedicated bridge credential from the provider key shared by
+        # the active gateway and worker; the raw provider key never leaves Render.
+        provider_key = (os.environ.get("FREEFIRE_API_KEY", "") or os.environ.get("FREE_FIRE_API_KEY", "")).strip()
+        if provider_key:
+            token = hmac.new(
+                provider_key.encode("utf-8"),
+                b"X-TERMINIO-EXTERNAL-WORKER-3D-V1",
+                hashlib.sha256,
+            ).hexdigest()
     if not base.startswith("https://") or not token:
         raise RuntimeError("EXTERNAL_WORKER_3D is not configured")
     return base, token
@@ -68,6 +78,14 @@ def signed_model_url(public_base: str, cache_key: str) -> str:
         raise ValueError("Invalid GLB cache key")
     secret = os.environ.get("EXTERNAL_WORKER_3D_PROXY_SECRET", "").strip()
     if len(secret) < 48:
+        provider_key = (os.environ.get("FREEFIRE_API_KEY", "") or os.environ.get("FREE_FIRE_API_KEY", "")).strip()
+        if provider_key:
+            secret = hmac.new(
+                provider_key.encode("utf-8"),
+                b"X-TERMINIO-GLB-PROXY-V1",
+                hashlib.sha256,
+            ).hexdigest()
+    if len(secret) < 48:
         raise RuntimeError("GLB proxy signing secret is not configured")
     expires = int(time.time()) + 600
     message = f"{cache_key}:{expires}".encode("ascii")
@@ -84,6 +102,14 @@ def verify_model_signature(cache_key: str, expires: int, signature: str) -> bool
     if expires < int(time.time()) or expires > int(time.time()) + 660:
         return False
     secret = os.environ.get("EXTERNAL_WORKER_3D_PROXY_SECRET", "").strip()
+    if len(secret) < 48:
+        provider_key = (os.environ.get("FREEFIRE_API_KEY", "") or os.environ.get("FREE_FIRE_API_KEY", "")).strip()
+        if provider_key:
+            secret = hmac.new(
+                provider_key.encode("utf-8"),
+                b"X-TERMINIO-GLB-PROXY-V1",
+                hashlib.sha256,
+            ).hexdigest()
     if len(secret) < 48:
         return False
     expected = hmac.new(
