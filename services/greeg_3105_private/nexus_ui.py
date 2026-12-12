@@ -53,7 +53,7 @@ button,.item{ -webkit-tap-highlight-color:transparent } button:active,.holo:acti
 <main>
 <section class="page active" id="home">
 <div class="hero"><div class="hero-art" aria-hidden="true"></div>
-<button class="target" id="head" data-action="toggle" data-name="HEAD">HEAD</button><button class="target" id="drag" data-action="toggle" data-name="DRAG">DRAG</button><button class="target" id="chest" data-action="toggle" data-name="CHEST">CHEST</button><button class="target" id="neck" data-action="toggle" data-name="NECK">NECK</button></div>
+<button class="target" id="head" data-action="toggle" data-name="HEAD">CABEZA</button><button class="target" id="drag" data-action="toggle" data-name="DRAG">DRAG</button><button class="target" id="chest" data-action="toggle" data-name="CHEST">PECHO</button><button class="target" id="neck" data-action="toggle" data-name="NECK">CUELLO</button></div>
 </section>
 <section class="page" id="holograms"><div class="holo-heading"><div class="section-title">HOLOGRAMAS</div><button id="saveConfig" type="button" aria-label="Guardar para Atajos">GUARDAR</button></div><div class="holo-grid">
 <button class="holo" data-action="hologram" data-name="BUBBLES"><div class="holo-art">HOLO CALAVERA</div>HOLO CALAVERA</button>
@@ -67,8 +67,8 @@ button,.item{ -webkit-tap-highlight-color:transparent } button:active,.holo:acti
 <div class="item" data-action="texture" data-name="GOKU" data-slot="TEXTURE_GOKU"><div class="thumb">IMG</div>Goku</div>
 <div class="item" data-action="texture" data-name="GORDO" data-slot="TEXTURE_GORDO"><div class="thumb">IMG</div>Gordo</div>
 <div class="item" data-action="texture" data-name="ZELIKA GORDO" data-slot="TEXTURE_ZELIKA_GORDO"><div class="thumb">IMG</div>Zelika Gordo</div>
-<div class="item" data-action="texture" data-name="JAVIER MILLER" data-slot="TEXTURE_JAVIER_MILLER"><div class="thumb">IMG</div>Javier Miller</div>Maduro Nike</div>Maduro Normal</div>
-<div class="item" data-action="texture" data-name="MADURO PRESO-2" data-slot="TEXTURE_MADURO_PRESO_2"><div class="thumb">IMG</div>Maduro Preso</div>Zelika Normal</div>Presidente del Salvador</div>
+<div class="item" data-action="texture" data-name="JAVIER MILLER" data-slot="TEXTURE_JAVIER_MILLER"><div class="thumb">IMG</div>Javier Miller</div>
+<div class="item" data-action="texture" data-name="MADURO PRESO-2" data-slot="TEXTURE_MADURO_PRESO_2"><div class="thumb">IMG</div>Maduro Preso</div>
 </div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div>
 <div class="card"><div class="card-label">PERFIL FREE FIRE</div>
