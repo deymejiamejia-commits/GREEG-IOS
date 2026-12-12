@@ -46,7 +46,7 @@ enum VMFixedCharacterRenderer {
         coordinator.loadToken = token
 
         modelQueue.async { [weak view, weak scene] in
-            let model = autoreleasepool {
+            let model: SCNNode? = autoreleasepool { () -> SCNNode? in
                 if let remoteModelURL,
                    let remote = remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets) {
                     return remote
