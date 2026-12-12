@@ -1141,6 +1141,8 @@ private final class NexusInterfaceAppearance: ObservableObject {
     @Published private var manifest: Manifest?
     @Published private var remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:]
     @Published private var catalogEntries: [String: DRTPrivatePatchMetadata.Entry] = [:]
+    @Published private var generatedModelURL: URL?
+    @Published private var generatedModelAsset: DRTPrivatePatchMetadata.RemoteAsset?
     private var refreshing = false
 
     private init() {}
@@ -1267,13 +1269,37 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     var remoteModel3DURL: URL? {
+        if let generatedModelURL { return generatedModelURL }
         guard let key = manifest?.model3DURL else { return nil }
         if let asset = remoteAssets[key], asset.category == "model3d",
            let url = URL(string: asset.url), url.scheme == "https" { return url }
         if let url = URL(string: key), url.scheme == "https", url.host != nil { return url }
         return nil
     }
-    var remoteAssetMap: [String: DRTPrivatePatchMetadata.RemoteAsset] { remoteAssets }
+    var remoteAssetMap: [String: DRTPrivatePatchMetadata.RemoteAsset] {
+        var assets = remoteAssets
+        if let generatedModelAsset { assets["generated_uid_model"] = generatedModelAsset }
+        return assets
+    }
+
+    @MainActor func setGeneratedModelURL(_ url: URL?) {
+        guard let url, url.scheme == "https", url.host != nil,
+              url.pathExtension.lowercased() == "glb" else {
+            generatedModelURL = nil
+            generatedModelAsset = nil
+            return
+        }
+        generatedModelURL = url
+        generatedModelAsset = DRTPrivatePatchMetadata.RemoteAsset(
+            displayName: "Modelo de Free Fire",
+            category: "model3d",
+            url: url.absoluteString,
+            contentType: "model/gltf-binary",
+            fileName: url.lastPathComponent,
+            materialAssetKey: nil,
+            textureAssetKeys: nil
+        )
+    }
 
     func artwork(_ id: String) -> URL? {
         if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
