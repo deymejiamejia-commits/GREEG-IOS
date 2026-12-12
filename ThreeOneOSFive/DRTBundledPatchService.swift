@@ -859,7 +859,7 @@ enum DRTBundledPatchService {
     }
 
     static func refreshRemoteCatalogNow() throws {
-        // ACTIVAR desde Atajos conserva su comprobación remota forzada.
+        // Actualización forzada del catálogo desde la app, antes de guardar opciones.
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
@@ -867,7 +867,7 @@ enum DRTBundledPatchService {
     }
 
     /// Guarda puede reutilizar el catálogo privado comprobado durante 120 s.
-    /// No cambia la comprobación forzada que se ejecuta al activar.
+    /// Se usa al guardar desde la app; ACTIVAR lee el paquete cifrado local.
     static func refreshRemoteCatalogIfNeeded() throws {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
@@ -1065,7 +1065,7 @@ enum DRTBundledPatchService {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        // apply(_:) ya actualizó el catálogo una vez para toda la combinación.
+        // El paquete cifrado se preparó al guardar; el preflight de Atajos no usa red.
         let (_, package) = try bundledPackage(slot, refreshCatalog: false, cacheOnly: true)
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
