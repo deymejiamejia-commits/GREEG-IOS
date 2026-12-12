@@ -3042,11 +3042,11 @@ private struct DRTExternalPanel: View {
                         hologramTile("SIN HOLO", slot: nil, artwork: nil)
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
-                        hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLOGRAMA PERSONAJE"), slot: .holoPersonaje, artwork: "holo_hallowen")
+                        hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
                         hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
                         hologramTile(appearance.catalogTitle("holo_gregg", fallback: "HOLO GREGG LOGO"), slot: .holoGreggLogo, artwork: "holo_gregg")
                         hologramTile(appearance.catalogTitle("holo_morty", fallback: "HOLO MORTY"), slot: .holoMorty, artwork: "holo_morty")
-                        hologramTile(appearance.catalogTitle("holo_bicho_verde", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_verde")
+                        hologramTile(appearance.catalogTitle("holo_bicho_verde", fallback: "HOLO BICHO VERDE"), slot: .holoBichoRaro, artwork: "holo_bicho_verde")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                     }
                 } else if page == .textures {
