@@ -320,13 +320,10 @@ workflows:
           # Crear el ZIP desde el directorio padre para que Payload/ quede
           # exactamente en la raíz del archivo. Evitar --keepParent aquí:
           # GBox busca Payload/<App>.app/Info.plist y rechaza bundles anidados.
-          (
-            cd "$OUTPUT_DIR"
-            # No usar -y: hace que ZIP almacene enlaces simbólicos como enlaces.
-            # Algunos importadores iOS no resuelven un Info.plist enlazado; se
-            # empaqueta su contenido como archivo normal dentro de Payload/.
-            /usr/bin/zip -qry -X "$STAGED_ZIP" Payload
-          )
+          # Empaquetar con la utilidad nativa de Apple para preservar la
+          # estructura de bundles iOS y evitar entradas ZIP con rutas anómalas.
+          # --norsrc evita resource forks de macOS; --keepParent conserva Payload/.
+          /usr/bin/ditto -c -k --norsrc --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
 
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
