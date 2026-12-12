@@ -521,9 +521,7 @@ enum GREEGProtectedPatchDelivery {
         if cacheOnly { throw DeliveryError.packageNotPrepared }
         try refreshCatalog()
         guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
-        let data = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
-        try storeShortcutPackage(data, for: slot)
-        return data
+        return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
 
     // Elimina paquetes en claro dejados por versiones antiguas. No se crea una caché nueva.
@@ -1143,6 +1141,9 @@ enum DRTBundledPatchService {
               (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID)) == project.rules[0].bundleID,
               project.rules[0].relativePath == rule.relativePath else {
             throw DRTBundledPatchError.unexpectedContents
+        }
+        if !cacheOnly {
+            try GREEGProtectedPatchDelivery.storeShortcutPackage(data, for: slot)
         }
         return (data, package)
     }
