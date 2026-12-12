@@ -1994,8 +1994,14 @@ private struct NexusNativeHome: View {
                     let y = max(70, marker.button.y * size.height)
                     let color = selected || antennaSelected ? Color.green : blue
                     Button {
-                        expandedMarker = expanded ? nil : marker.title
-                        selectTarget(marker.title)
+                        if expanded {
+                            // Cerrar las variantes no debe cambiar ni borrar la opción elegida.
+                            expandedMarker = nil
+                        } else {
+                            expandedMarker = marker.title
+                            // Al abrir el control se selecciona la variante SIN ANTENA.
+                            selectTarget(marker.title)
+                        }
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
