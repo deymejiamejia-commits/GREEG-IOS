@@ -2945,9 +2945,15 @@ private struct DRTExternalPanel: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    (Text("X TERMINIO").foregroundColor(.white))
-                        .font(.system(size: 22, weight: .black))
-                        .tracking(0.8)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("X TERMINIO").foregroundColor(.white)
+                            .font(.system(size: 22, weight: .black))
+                            .tracking(0.8)
+                        Text("GREGG")
+                            .font(.system(size: 9, weight: .black))
+                            .tracking(2.4)
+                            .foregroundStyle(.white.opacity(0.72))
+                    }
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
