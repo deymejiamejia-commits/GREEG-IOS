@@ -4,6 +4,7 @@ import asyncio
 import json
 from services.greeg_3105_private.main import app as app_3105, private_asset_api_request as catalog_3105
 from services.vm_store_3106_private.main import vmstore_app as app_3106, private_asset_api_request as catalog_3106
+from services.external_worker_3d import verify_worker_bridge
 
 class AppIdDispatcher:
     def __init__(self, app_3105, app_3106):
@@ -56,6 +57,15 @@ class AppIdDispatcher:
                 status = getattr(getattr(exc, "response", None), "status_code", "")
                 print(f"Private catalog warm-up failed: {app_id} {type(exc).__name__} {status}", flush=True)
 
+    async def check_worker_bridge(self):
+        try:
+            if await verify_worker_bridge():
+                print("External 3D worker bridge authentication: ok", flush=True)
+            else:
+                print("External 3D worker bridge authentication: rejected", flush=True)
+        except Exception as exc:
+            print(f"External 3D worker bridge check unavailable: {type(exc).__name__}", flush=True)
+
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app_3105(scope, receive, send); return
@@ -63,6 +73,7 @@ class AppIdDispatcher:
         if path in ("/", "/health") and not self.catalog_warmup_started:
             self.catalog_warmup_started = True
             asyncio.create_task(self.warm_catalogs())
+            asyncio.create_task(self.check_worker_bridge())
         if path in ("/", "/health", "/nexus-ui", "/internal/nexus-license-sync"):
             await self.app_3105(scope, receive, send); return
         if method != "POST" or not (path == "/api/validate" or path.startswith("/api/v1/")):
