@@ -4006,6 +4006,7 @@ private struct DRTExternalPanel: View {
     }
 
     private static func shortcutVisibleName(for slot: DRTBundledPatchSlot) -> String {
+        if slot == .nexusLogo { return "GREGG LOGO" }
         if let catalogName = DRTPrivatePatchMetadata.displayName(for: slot),
            !catalogName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return catalogName
