@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "20261206-5",
+  "revision": "20261211-holo-previews-1",
   "labels": {
     "X TERMINIO V2": "X TERMINIO V2",
     "INICIO": "INICIO",
@@ -43,14 +43,17 @@
     "texture_presidente_del_salvador": "texture_presidente_del_salvador.jpg",
     "texture_zelika_gordo": "texture_zelika_gordo.jpg",
     "texture_zelika_normal": "texture_zelika_normal.jpg",
-    "holo_verde": "holo_verde_v2.jpg",
-    "holo_fuego": "holo_fuego_v2.jpg",
-    "holo_calavera": "holo_calavera_v2.jpg",
-    "holo_sangre": "holo_sangre_v4.jpg",
-    "holo_halloween": "holo_halloween_v2.jpg",
-    "holo_morty": "holo_morty_v2.jpg",
-    "holo_bicho_raro": "holo_bicho_raro_v2.jpg",
-    "holo_gregg_logo": "holo_gregg_logo_v2.jpg"
+    "holo_verde": "holo_image_verde",
+    "holo_fuego": "holo_image_fuego",
+    "holo_calavera": "holo_image_calavera",
+    "holo_sangre": "holo_image_sangre",
+    "holo_halloween": "holo_image_hallowen",
+    "holo_morty": "holo_image_morty",
+    "holo_bicho_raro": "holo_image_bicho_verde",
+    "holo_gregg_logo": "holo_image_gregg_logo",
+    "holo_hallowen": "holo_image_hallowen",
+    "holo_bicho_verde": "holo_image_bicho_verde",
+    "holo_gregg": "holo_image_gregg_logo"
   },
   "tabs": [
     "home",
