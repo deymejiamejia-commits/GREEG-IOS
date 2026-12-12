@@ -2318,6 +2318,7 @@ private struct DRTExternalPanel: View {
         }
         freeFireLoadPhase = 0
         freeFireBusy = true; freeFireError = nil
+        appearance.setGeneratedModelURL(nil)
         defer { freeFireBusy = false }
         do {
             guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
