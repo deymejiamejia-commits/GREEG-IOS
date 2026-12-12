@@ -767,17 +767,27 @@ async def freefire_catalog_items(request: FreeFireCatalogItemsRequest, claims: d
 async def freefire_profile(
     request: FreeFireLookupRequest, http_request: Request, claims: dict = Depends(authorize)
 ) -> dict:
-    """Return verified profile/equipped-item data without substituting an approximate 3D avatar.
-
-    The profile provider supplies equipped item IDs and 2D preview data, not rigged
-    garment meshes. Until a verified, rig-compatible outfit GLB exists for this UID,
-    the app must keep its configured Golden Sakura model instead of promoting a
-    placeholder generated from a thumbnail.
-    """
+    """Return profile data and queue a rigged outfit on the private Golden Sakura base."""
     await require_resource_quota(request, "catalog")
     payload = await fetch_freefire_profile(request.uid, request.region)
-    payload.pop("modelURL", None)
-    payload.pop("modelJob", None)
+    snapshot = payload.get("equipmentSnapshot")
+    if isinstance(snapshot, dict) and isinstance(snapshot.get("profileInfo"), dict):
+        try:
+            # Fetch the canonical rigged base from private Storage; it is never bundled in the IPA.
+            base_model = await asyncio.to_thread(
+                private_asset_api_request, "/internal/download", "3105", "golden_sakura_model"
+            )
+            job = await create_3d_job(request.uid, request.region, snapshot, base_model)
+            payload["modelJob"] = {
+                "job_id": job.get("job_id"),
+                "status": job.get("status"),
+                "cache_key": job.get("cache_key"),
+            }
+            if job.get("status") == "ready" and job.get("cache_key"):
+                payload["modelURL"] = signed_model_url(str(http_request.base_url), job["cache_key"])
+        except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+            logging.getLogger(__name__).warning("3105 rigged outfit generation unavailable error=%s", type(exc).__name__)
+            payload["modelJob"] = {"status": "unavailable"}
     return payload
 
 
