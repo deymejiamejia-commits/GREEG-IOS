@@ -2191,6 +2191,56 @@ private struct DRTExternalPanel: View {
     }
 
 
+
+    @MainActor private func pollGeneratedFreeFireModel3105(jobID: String, uid: String, region: String) async {
+        guard let key = AccessKeyStore.load(), !key.isEmpty,
+              let base = URL(string: NexusRemoteUIEndpoint.url().absoluteString),
+              var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
+        components.path = "/api/v1/freefire/model/status"
+        guard let url = components.url, let host = url.host else { return }
+        let session = URLSession(configuration: .ephemeral,
+            delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let deviceID = DeviceIdentityStore.identifier()
+        for _ in 0..<120 {
+            if Task.isCancelled { return }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if Task.isCancelled || freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines) != uid { return }
+            do {
+                let bodyData: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        do {
+                            let payload = try DRTClientAttestation.attestedPayload(
+                                endpoint: url, appID: "3105", license: key,
+                                deviceID: deviceID, session: session
+                            )
+                            var complete = payload
+                            complete["uid"] = uid
+                            complete["region"] = region
+                            complete["job_id"] = jobID
+                            continuation.resume(returning: try JSONSerialization.data(withJSONObject: complete, options: [.sortedKeys]))
+                        } catch { continuation.resume(throwing: error) }
+                    }
+                }
+                var request = URLRequest(url: url)
+                request.httpMethod = "POST"
+                request.timeoutInterval = 35
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+                request.httpBody = bodyData
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                      let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+                if let raw = result["modelURL"] as? String, let modelURL = URL(string: raw) {
+                    appearance.setGeneratedModelURL(modelURL)
+                    return
+                }
+                let status = result["status"] as? String ?? ""
+                if status == "failed" || status == "unavailable" { return }
+            } catch { continue }
+        }
+    }
+
     private func fetchFreeFireClothingCatalog3105(uid: String, region: String) async throws -> [NexusFreeFireClothingItem3105] {
         guard let key = AccessKeyStore.load(), !key.isEmpty else {
             throw NSError(domain: "NexusFreeFireCatalog3105", code: 401,
@@ -2376,6 +2426,13 @@ private struct DRTExternalPanel: View {
             )
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
             UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
+            if let rawModelURL = root["modelURL"] as? String, let modelURL = URL(string: rawModelURL) {
+                appearance.setGeneratedModelURL(modelURL)
+            } else if let modelJob = root["modelJob"] as? [String: Any],
+                      let jobID = modelJob["job_id"] as? String,
+                      ["queued", "processing"].contains(modelJob["status"] as? String ?? "") {
+                Task { await pollGeneratedFreeFireModel3105(jobID: jobID, uid: uid, region: freeFireRegion) }
+            }
         } catch {
             freeFireError = error.localizedDescription
         }
