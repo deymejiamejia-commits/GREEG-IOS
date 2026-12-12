@@ -75,7 +75,7 @@ def signed_model_url(public_base: str, cache_key: str) -> str:
     base = public_base.rstrip("/")
     if not base.startswith("https://"):
         raise RuntimeError("Public model proxy must use HTTPS")
-    return f"{base}/api/v1/freefire/model/file/{cache_key}?{urlencode({'expires': expires, 'signature': signature})}"
+    return f"{base}/api/v1/freefire/model/file/{cache_key}.glb?{urlencode({'expires': expires, 'signature': signature})}"
 
 
 def verify_model_signature(cache_key: str, expires: int, signature: str) -> bool:
