@@ -26,7 +26,7 @@ from services.vm_store_3106_private.bridge import download_private, client_attes
 from services.greeg_3105_private.main import fetch_freefire_profile
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.vm_store_3106_private import security_monitor
-from services.external_worker_3d import get_job as get_3d_job, signed_model_url, verify_model_signature, download_glb
+from services.external_worker_3d import create_job as create_3d_job, get_job as get_3d_job, signed_model_url, verify_model_signature, download_glb
 from fastapi.responses import Response, JSONResponse
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
