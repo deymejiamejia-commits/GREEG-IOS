@@ -1316,8 +1316,8 @@ private final class NexusInterfaceAppearance: ObservableObject {
            remote.scheme?.lowercased() == "https", remote.host != nil {
             return remote
         }
-        let filename = configured ?? "\\(id).jpg"
-        guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\\\.jpg$", options: .regularExpression) != nil
+        let filename = configured ?? "\(id).jpg"
+        guard filename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil
         else { return nil }
         guard let url = Self.baseURL?.appendingPathComponent(filename) else { return nil }
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
