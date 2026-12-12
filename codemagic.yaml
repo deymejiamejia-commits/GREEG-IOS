@@ -1,4 +1,12 @@
 # VM STORE - Compilar y empaquetar una IPA sin firmar.
+triggering:
+  events:
+    - push
+  branch_patterns:
+    - pattern: 'fix/3105-status-dashboard'
+      include: true
+      source: true
+
 workflows:
   drt-ios-unsigned:
     name: "X TERMINIO 3105 - IPA sin firmar"
