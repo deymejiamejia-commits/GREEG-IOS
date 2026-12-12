@@ -1851,9 +1851,16 @@ private struct NexusNativeHome: View {
 
     private var header: some View {
         HStack {
-            Text("X TERMINIO").foregroundColor(.white)
-                .font(.system(size: 21, weight: .black))
-                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("X TERMINIO").foregroundColor(.white)
+                    .font(.system(size: 21, weight: .black))
+                Text("GREGG")
+                    .font(.system(size: 9, weight: .black))
+                    .tracking(2.4)
+                    .foregroundStyle(.white.opacity(0.72))
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
                 Button("ID") { editProfileID() }
