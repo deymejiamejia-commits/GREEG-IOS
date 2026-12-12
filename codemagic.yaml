@@ -103,6 +103,7 @@ workflows:
           # Mantener exactamente las pruebas que ya ejecutaba el flujo.
           python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_generated_glb.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_hologram_switch.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_sky_target_resolution.py'
