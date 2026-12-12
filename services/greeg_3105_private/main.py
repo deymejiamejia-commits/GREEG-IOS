@@ -783,7 +783,7 @@ async def freefire_profile(
         try:
             # Queueing returns a job ID; it must never hold the UI waiting for Blender.
             base_model = await asyncio.to_thread(
-                private_asset_api_request, "/internal/download", "3105", "golden_sakura_model"
+                download_private, "3105", "golden_sakura_model"
             )
             job = await create_3d_job(request.uid, request.region, snapshot, base_model)
             payload["modelJob"] = {
@@ -837,7 +837,7 @@ async def freefire_model_file(filename: str, expires: int, signature: str) -> Re
             # Serve the canonical Sakura rig directly from private storage.
             # This path does not wait for Blender or outfit reconstruction.
             data = await asyncio.to_thread(
-                private_asset_api_request, "/internal/download", "3105", "golden_sakura_model"
+                download_private, "3105", "golden_sakura_model"
             )
         else:
             data = await download_glb(cache_key)
