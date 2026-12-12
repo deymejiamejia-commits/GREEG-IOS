@@ -47,11 +47,12 @@ enum VMFixedCharacterRenderer {
 
         modelQueue.async { [weak view, weak scene] in
             let model: SCNNode? = autoreleasepool { () -> SCNNode? in
-                guard let remoteModelURL,
-                      let remote = remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets) else {
-                    return nil
+                if let remoteModelURL,
+                   let remote = remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets) {
+                    return remote
                 }
-                return remote
+                NSLog("NEXUS: modelo privado no disponible; usando respaldo local mientras se recupera el GLB")
+                return packagedCharacter()
             }
             DispatchQueue.main.async { [weak view, weak scene] in
                 guard let scene, let view, view.scene === scene,
@@ -171,8 +172,8 @@ enum VMFixedCharacterRenderer {
               let url = URL(string: asset.url),
               url.scheme?.lowercased() == "https", url.host != nil else { return nil }
 
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
-        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 25)
+        request.setValue("model/gltf-binary, application/octet-stream, */*;q=0.8", forHTTPHeaderField: "Accept")
         let session = URLSession(configuration: .ephemeral)
         let semaphore = DispatchSemaphore(value: 0)
         var resultData: Data?
@@ -190,7 +191,14 @@ enum VMFixedCharacterRenderer {
         }
         session.finishTasksAndInvalidate()
         guard statusCode == 200, let data = resultData,
-              !data.isEmpty, data.count <= 32 * 1024 * 1024 else { return nil }
+              !data.isEmpty, data.count <= 32 * 1024 * 1024 else {
+            NSLog("NEXUS GLB: descarga HTTP %d sin datos válidos", statusCode)
+            return nil
+        }
+        if asset.category == "model3d", !data.starts(with: Data("glTF".utf8)) {
+            NSLog("NEXUS GLB: el servidor no entregó un archivo GLB válido (%ld bytes)", data.count)
+            return nil
+        }
         let destination = directory.appendingPathComponent(rawName)
         do {
             try data.write(to: destination, options: .atomic)
