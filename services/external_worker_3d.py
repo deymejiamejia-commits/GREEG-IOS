@@ -69,7 +69,7 @@ def signed_model_url(public_base: str, cache_key: str) -> str:
     secret = os.environ.get("EXTERNAL_WORKER_3D_PROXY_SECRET", "").strip()
     if len(secret) < 48:
         raise RuntimeError("GLB proxy signing secret is not configured")
-    expires = int(time.time()) + 600
+    expires = int(time.time()) + 1800
     message = f"{cache_key}:{expires}".encode("ascii")
     signature = hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
     base = public_base.rstrip("/")
@@ -81,7 +81,7 @@ def signed_model_url(public_base: str, cache_key: str) -> str:
 def verify_model_signature(cache_key: str, expires: int, signature: str) -> bool:
     if not re.fullmatch(r"[a-f0-9]{64}", cache_key):
         return False
-    if expires < int(time.time()) or expires > int(time.time()) + 660:
+    if expires < int(time.time()) or expires > int(time.time()) + 1860:
         return False
     secret = os.environ.get("EXTERNAL_WORKER_3D_PROXY_SECRET", "").strip()
     if len(secret) < 48:
