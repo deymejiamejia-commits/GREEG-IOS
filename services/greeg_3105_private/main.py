@@ -767,23 +767,17 @@ async def freefire_catalog_items(request: FreeFireCatalogItemsRequest, claims: d
 async def freefire_profile(
     request: FreeFireLookupRequest, http_request: Request, claims: dict = Depends(authorize)
 ) -> dict:
-    """Return profile and queue the UID-specific 3D outfit model server-side."""
+    """Return verified profile/equipped-item data without substituting an approximate 3D avatar.
+
+    The profile provider supplies equipped item IDs and 2D preview data, not rigged
+    garment meshes. Until a verified, rig-compatible outfit GLB exists for this UID,
+    the app must keep its configured Golden Sakura model instead of promoting a
+    placeholder generated from a thumbnail.
+    """
     await require_resource_quota(request, "catalog")
     payload = await fetch_freefire_profile(request.uid, request.region)
-    snapshot = payload.get("equipmentSnapshot")
-    if isinstance(snapshot, dict):
-        try:
-            job = await create_3d_job(request.uid, request.region, snapshot)
-            payload["modelJob"] = {
-                "job_id": job.get("job_id"),
-                "status": job.get("status"),
-                "cache_key": job.get("cache_key"),
-            }
-            if job.get("status") == "ready" and job.get("cache_key"):
-                payload["modelURL"] = signed_model_url(str(http_request.base_url), job["cache_key"])
-        except (httpx.HTTPError, ValueError, RuntimeError) as exc:
-            logging.getLogger(__name__).warning("3105 GLB queue unavailable error=%s", type(exc).__name__)
-            payload["modelJob"] = {"status": "unavailable"}
+    payload.pop("modelURL", None)
+    payload.pop("modelJob", None)
     return payload
 
 
