@@ -23,8 +23,8 @@ class LoginPersistenceRegression(unittest.TestCase):
         )[0]
         self.assertIn("authorizedKey = key", restore)
         self.assertIn("notifyAuthorized()", restore)
-        self.assertIn("protected operations", self.ui.lower())
-        self.assertIn("Client attestation required.", self.ui)
+        self.assertIn("La pantalla nativa no depende", restore)
+        self.assertIn("DRTBundledPatchService.refreshRemoteCatalogNow()", self.ui)
 
     def test_server_expiration_is_persisted_and_used_on_relaunch(self):
         self.assertIn("private static let expirationKey", self.ui)
