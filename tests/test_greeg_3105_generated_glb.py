@@ -19,9 +19,10 @@ class GeneratedGLBRegression(unittest.TestCase):
         self.assertIn('contentType: "model/gltf-binary"', UI)
         self.assertIn('url.pathExtension.lowercased() == "glb"', UI)
 
-    def test_packaged_character_remains_as_offline_fallback(self):
-        self.assertIn("return packagedCharacter()", RENDERER)
+    def test_obsolete_packaged_character_is_not_used_as_fallback(self):
+        self.assertIn("guard let remoteModelURL", RENDERER)
         self.assertIn("remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets)", RENDERER)
+        self.assertNotIn("return packagedCharacter()", RENDERER)
 
 
 if __name__ == "__main__":
