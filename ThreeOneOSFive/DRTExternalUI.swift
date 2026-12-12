@@ -2228,7 +2228,7 @@ private struct DRTExternalPanel: View {
             freeFireError = "El UID debe contener entre 5 y 15 números."; return
         }
         guard let key = AccessKeyStore.load() else {
-            freeFireError = "La sesión de NEXUS expiró. Vuelve a iniciar sesión."; return
+            freeFireError = "La sesión de GREGG expiró. Vuelve a iniciar sesión."; return
         }
         freeFireLoadPhase = 0
         freeFireBusy = true; freeFireError = nil
