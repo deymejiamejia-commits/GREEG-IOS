@@ -268,7 +268,7 @@ enum GREEGProtectedPatchDelivery {
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
         case mainThreadRequest, requestTimedOut, transportFailure
-        case forbidden, invalidPayload
+        case forbidden, invalidPayload, packageNotPrepared
         case decryptionFailed(String)
         case httpStatus(Int)
 
@@ -282,6 +282,7 @@ enum GREEGProtectedPatchDelivery {
             case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
             case .forbidden: return "La key no está autorizada para descargar este paquete."
             case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
+            case .packageNotPrepared: return "Abre la app y vuelve a guardar la combinación para preparar los paquetes privados antes de usar Atajos."
             case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \\(reason)"
             case .httpStatus(let status): return "El servidor privado devolvió HTTP \(status)."
             }
@@ -300,6 +301,150 @@ enum GREEGProtectedPatchDelivery {
             lock.lock()
             defer { lock.unlock() }
             return value
+        }
+    }
+
+
+    // Paquetes para Atajos: solo ciphertext AES-GCM en Application Support.
+    // La clave AES vive en Keychain ThisDeviceOnly; los bytes .3105 nunca se guardan en claro.
+    private struct CachedShortcutPackage: Codable {
+        let version: Int
+        let appID: String
+        let slotKey: String
+        let packageID: String
+        let sha256: String
+        let generation: Int
+        let expiresAt: Date
+        let ciphertext: Data
+    }
+
+    private static let packageCacheKeychainService = "com.vmstore.private-shortcut-cache.3105"
+    private static let packageCacheKeychainAccount = "aes-gcm-key"
+    private static let packageCacheLock = NSLock()
+
+    private static func packageCacheKey(createIfMissing: Bool) throws -> SymmetricKey? {
+        packageCacheLock.lock()
+        defer { packageCacheLock.unlock() }
+        let identity: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: packageCacheKeychainService,
+            kSecAttrAccount as String: packageCacheKeychainAccount
+        ]
+        var readQuery = identity
+        readQuery[kSecReturnData as String] = true
+        readQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(readQuery as CFDictionary, &item)
+        if status == errSecSuccess, let raw = item as? Data, raw.count == 32 {
+            return SymmetricKey(data: raw)
+        }
+        guard status == errSecItemNotFound, createIfMissing else {
+            if status == errSecItemNotFound { return nil }
+            throw DeliveryError.invalidPayload
+        }
+        let generated = SymmetricKey(size: .bits256)
+        let raw = generated.withUnsafeBytes { Data($0) }
+        var addQuery = identity
+        addQuery[kSecValueData as String] = raw
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+        if addStatus == errSecSuccess { return generated }
+        if addStatus == errSecDuplicateItem {
+            var retryItem: CFTypeRef?
+            let retryStatus = SecItemCopyMatching(readQuery as CFDictionary, &retryItem)
+            guard retryStatus == errSecSuccess,
+                  let retryData = retryItem as? Data, retryData.count == 32 else {
+                throw DeliveryError.invalidPayload
+            }
+            return SymmetricKey(data: retryData)
+        }
+        throw DeliveryError.invalidPayload
+    }
+
+    private static func packageCacheURL(for slot: DRTBundledPatchSlot) throws -> URL {
+        guard slot.privateCatalogKey.range(
+            of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression
+        ) != nil,
+        let root = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        ).first else { throw DeliveryError.invalidPayload }
+        return root
+            .appendingPathComponent("DRTEncryptedShortcutPackages", isDirectory: true)
+            .appendingPathComponent(slot.privateCatalogKey + ".cache", isDirectory: false)
+    }
+
+    private static func packageCacheAAD(
+        slotKey: String, packageID: String, sha256: String, generation: Int
+    ) -> Data {
+        Data([
+            "NEXUS-PRIVATE-SHORTCUT-PACKAGE-V1", "3105",
+            slotKey, packageID, sha256, String(generation)
+        ].joined(separator: "\n").utf8)
+    }
+
+    static func storeShortcutPackage(_ data: Data, for slot: DRTBundledPatchSlot) throws {
+        guard !data.isEmpty, data.count <= 32 * 1024 * 1024,
+              let key = try packageCacheKey(createIfMissing: true) else {
+            throw DeliveryError.invalidPayload
+        }
+        let generation = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.generation ?? 1
+        let packageID = slot.packageID.uuidString.lowercased()
+        let digest = slot.bundledSHA256
+        let aad = packageCacheAAD(
+            slotKey: slot.privateCatalogKey, packageID: packageID,
+            sha256: digest, generation: generation
+        )
+        let sealed = try AES.GCM.seal(data, using: key, authenticating: aad)
+        guard let combined = sealed.combined else { throw DeliveryError.invalidPayload }
+        let envelope = CachedShortcutPackage(
+            version: 1, appID: "3105", slotKey: slot.privateCatalogKey,
+            packageID: packageID, sha256: digest, generation: generation,
+            expiresAt: Date().addingTimeInterval(24 * 60 * 60),
+            ciphertext: combined
+        )
+        let encoded = try JSONEncoder().encode(envelope)
+        let url = try packageCacheURL(for: slot)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try encoded.write(to: url, options: .atomic)
+        try? FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: url.path
+        )
+    }
+
+    static func cachedShortcutPackage(for slot: DRTBundledPatchSlot) -> Data? {
+        guard let url = try? packageCacheURL(for: slot),
+              let encoded = try? Data(contentsOf: url),
+              let envelope = try? JSONDecoder().decode(CachedShortcutPackage.self, from: encoded)
+        else { return nil }
+        let generation = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.generation ?? 1
+        let packageID = slot.packageID.uuidString.lowercased()
+        guard envelope.version == 1, envelope.appID == "3105",
+              envelope.slotKey == slot.privateCatalogKey,
+              envelope.packageID == packageID, envelope.sha256 == slot.bundledSHA256,
+              envelope.generation == generation, envelope.expiresAt > Date(),
+              let key = try? packageCacheKey(createIfMissing: false), let key else {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        do {
+            let aad = packageCacheAAD(
+                slotKey: slot.privateCatalogKey, packageID: packageID,
+                sha256: envelope.sha256, generation: generation
+            )
+            let box = try AES.GCM.SealedBox(combined: envelope.ciphertext)
+            let plaintext = try AES.GCM.open(box, using: key, authenticating: aad)
+            let digest = SHA256.hash(data: plaintext).map { String(format: "%02x", $0) }.joined()
+            guard digest == envelope.sha256 else {
+                try? FileManager.default.removeItem(at: url)
+                return nil
+            }
+            return plaintext
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            return nil
         }
     }
 
@@ -344,11 +489,15 @@ enum GREEGProtectedPatchDelivery {
         try DRTPrivatePatchMetadata.update(raw)
     }
 
-    static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
+    static func download(_ slot: DRTBundledPatchSlot, cacheOnly: Bool = false) throws -> Data {
         guard isEnabled else { throw DeliveryError.invalidConfiguration }
+        if let cached = cachedShortcutPackage(for: slot) { return cached }
+        if cacheOnly { throw DeliveryError.packageNotPrepared }
         try refreshCatalog()
         guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
-        return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
+        let data = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
+        try storeShortcutPackage(data, for: slot)
+        return data
     }
 
     // Elimina paquetes en claro dejados por versiones antiguas. No se crea una caché nueva.
@@ -677,9 +826,9 @@ enum DRTBundledPatchService {
             guard DRTPrivatePatchMetadata.isEnabled(slot) else {
                 throw DRTBundledPatchError.optionUnavailable
             }
-            // Guardar para Atajos solo descarga y verifica el paquete privado.
-            // No debe exigir acceso al contenedor de Free Fire; esa comprobación
-            // se realiza al activar, dentro del preflight protegido.
+            // Preparar y cifrar cada paquete ahora, mientras la app está abierta.
+            // ACTIVAR solo leerá ciphertext local y validará el paquete en memoria.
+            _ = try bundledPackage(slot, refreshCatalog: false)
         }
     }
 
@@ -891,7 +1040,7 @@ enum DRTBundledPatchService {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
         // apply(_:) ya actualizó el catálogo una vez para toda la combinación.
-        let (_, package) = try bundledPackage(slot, refreshCatalog: false)
+        let (_, package) = try bundledPackage(slot, refreshCatalog: false, cacheOnly: true)
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
@@ -934,7 +1083,8 @@ enum DRTBundledPatchService {
 
     private static func bundledPackage(
         _ slot: DRTBundledPatchSlot,
-        refreshCatalog: Bool = true
+        refreshCatalog: Bool = true,
+        cacheOnly: Bool = false
     ) throws -> (Data, DecodedPatchPackage) {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
@@ -946,7 +1096,7 @@ enum DRTBundledPatchService {
         guard DRTPrivatePatchMetadata.isEnabled(slot) else {
             throw DRTBundledPatchError.optionUnavailable
         }
-        let data = try GREEGProtectedPatchDelivery.download(slot)
+        let data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else { throw DRTBundledPatchError.unexpectedContents }
         let summary = try PatchPackageCodec.inspect(data)
@@ -1507,8 +1657,8 @@ private enum DRTCombinedSelectionError: LocalizedError {
 /// Aplica únicamente las categorías incluidas en la selección guardada.
 private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
-        // El catálogo autorizado recientemente durante GUARDAR basta por su ventana corta; evita forzar otra ronda de red desde el App Intent.
-        try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
+        // ACTIVAR consume los paquetes cifrados preparados al pulsar Guardar.
+        // No hace llamadas de red desde el App Intent.
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         guard (1...4).contains(slots.count),
               Set(slots.map { String(describing: $0.group) }).count == slots.count else {
