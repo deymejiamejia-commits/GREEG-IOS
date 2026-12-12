@@ -1352,7 +1352,10 @@ private struct NexusRemoteArtwork<Content: View>: View {
         content(loadedURL == url ? artwork.map { Image(uiImage: $0) } : nil)
             .task(id: url) {
                 guard let url, loadedURL != url || artwork == nil else { return }
-                let request = URLRequest(url: url, timeoutInterval: 25)
+                var request = URLRequest(url: url, timeoutInterval: 25)
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+                request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+                request.setValue("image/*", forHTTPHeaderField: "Accept")
                 for attempt in 0..<3 {
                     if Task.isCancelled { return }
                     if let (data, response) = try? await URLSession.shared.data(for: request),
