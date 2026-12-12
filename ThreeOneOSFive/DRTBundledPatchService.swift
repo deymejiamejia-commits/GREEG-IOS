@@ -524,9 +524,9 @@ enum GREEGProtectedPatchDelivery {
         return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
 
-    // Elimina paquetes en claro dejados por versiones antiguas. No se crea una caché nueva.
-    // actual guarda únicamente ciphertext AES-GCM autenticado; nunca escribe
-    // los bytes originales del paquete directamente en disco.
+    // Elimina paquetes en claro dejados por versiones antiguas.
+    // Esta versión guarda los paquetes preparados solo como ciphertext AES-GCM autenticado
+    // en DRTEncryptedShortcutPackages; nunca escribe el paquete original directamente.
     static func purgeLegacyPackageCache() {
         guard let root = FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
