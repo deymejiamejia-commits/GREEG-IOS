@@ -5,7 +5,7 @@ import UIKit
 import Compression
 
 // Modelo Golden Sakura remoto (GLB con rig y animaciones) desde el catálogo privado.
-// El modelo ROUK empaquetado se conserva únicamente como fallback si no hay asset remoto.
+// El personaje solo se carga desde el servidor privado; no hay fallback empaquetado.
 final class VMFixedCharacterCoordinator {
     var sceneIdentity: ObjectIdentifier?
     var retryCount = 0
@@ -47,12 +47,11 @@ enum VMFixedCharacterRenderer {
 
         modelQueue.async { [weak view, weak scene] in
             let model: SCNNode? = autoreleasepool { () -> SCNNode? in
-                if let remoteModelURL,
-                   let remote = remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets) {
-                    return remote
+                guard let remoteModelURL else {
+                    NSLog("NEXUS: falta la URL del personaje privado; no se carga ningún modelo local")
+                    return nil
                 }
-                NSLog("NEXUS: modelo privado no disponible; usando respaldo local mientras se recupera el GLB")
-                return packagedCharacter()
+                return remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets)
             }
             DispatchQueue.main.async { [weak view, weak scene] in
                 guard let scene, let view, view.scene === scene,
