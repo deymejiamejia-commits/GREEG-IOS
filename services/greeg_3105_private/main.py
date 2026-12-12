@@ -29,7 +29,7 @@ from services.greeg_3105_private.freefire_catalog import discover_freefire_catal
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
-from services.external_worker_3d import create_job as create_3d_job, get_job as get_3d_job, signed_model_url, verify_model_signature, download_glb
+from services.external_worker_3d import create_job as create_3d_job, get_job as get_3d_job, signed_model_url, verify_model_signature, download_glb, verify_worker_bridge
 from fastapi.responses import Response, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -111,7 +111,22 @@ CATALOG_REQUIRED_SLOTS = frozenset({
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
 })
 CATALOG_OPTIONAL_SLOTS = frozenset()
-app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="X TERMINIO 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.on_event("startup")
+async def check_external_worker_bridge() -> None:
+    try:
+        if await verify_worker_bridge():
+            logging.getLogger(__name__).info("External 3D worker bridge authentication: ok")
+        else:
+            logging.getLogger(__name__).error("External 3D worker bridge authentication: rejected")
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "External 3D worker bridge check unavailable error=%s", type(exc).__name__
+        )
+
+
 INTERFACE_DIRECTORY = Path(__file__).with_name("interface_v1")
 
 
