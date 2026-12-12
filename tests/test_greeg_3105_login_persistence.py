@@ -23,7 +23,7 @@ class LoginPersistenceRegression(unittest.TestCase):
         )[0]
         self.assertIn("authorizedKey = key", restore)
         self.assertIn("notifyAuthorized()", restore)
-        self.assertIn("La pantalla nativa no depende", restore)
+        self.assertIn("Mostrar siempre el shell nativo", restore)
         self.assertIn("DRTBundledPatchService.refreshRemoteCatalogNow()", self.ui)
 
     def test_server_expiration_is_persisted_and_used_on_relaunch(self):
