@@ -2,7 +2,7 @@
 from __future__ import annotations
 import asyncio
 import json
-from services.greeg_3105_private.main import app as app_3105, private_asset_api_request as catalog_3105
+from services.greeg_3105_private.main import app as app_3105, private_asset_api_request as catalog_3105, download_private
 from services.vm_store_3106_private.main import vmstore_app as app_3106, private_asset_api_request as catalog_3106
 from services.external_worker_3d import verify_worker_bridge
 
@@ -23,6 +23,10 @@ class AppIdDispatcher:
                 if count < 25 or previews < 9:
                     raise RuntimeError("catalog_slot_or_preview_count_mismatch")
                 print(f"Private catalog ready: {app_id} ({count} slots, {previews} signed previews)", flush=True)
+                model = await asyncio.to_thread(download_private, app_id, "golden_sakura_model")
+                if len(model) < 1024 or not model.startswith(b"glTF"):
+                    raise RuntimeError("private_golden_sakura_glb_invalid")
+                print(f"Private 3D base model ready: {app_id} ({len(model)} bytes)", flush=True)
                 control_slots = (
                     "head", "neck", "chest", "drag",
                     "head_antena", "neck_antena", "body_antena", "drag_antena",
