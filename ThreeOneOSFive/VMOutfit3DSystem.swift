@@ -47,9 +47,12 @@ enum VMFixedCharacterRenderer {
 
         modelQueue.async { [weak view, weak scene] in
             let model = autoreleasepool {
-                if let remoteModelURL {
-                    return remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets)
+                if let remoteModelURL,
+                   let remote = remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets) {
+                    return remote
                 }
+                // El GLB generado es preferido; si la red, el enlace temporal o
+                // el archivo falla, conservar el personaje nativo empaquetado.
                 return packagedCharacter()
             }
             DispatchQueue.main.async { [weak view, weak scene] in
