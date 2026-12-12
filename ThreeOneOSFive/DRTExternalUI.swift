@@ -2940,7 +2940,7 @@ private struct DRTExternalPanel: View {
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
         case .textures: pageTitle = "TEXTURAS"
-        case .status: pageTitle = "ESTADO"
+        case .status: pageTitle = "ESTADISTICAS"
         }
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
