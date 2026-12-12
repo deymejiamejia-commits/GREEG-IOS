@@ -88,7 +88,7 @@ async function downloadAsset(appId: string, slot: string): Promise<Response> {
     .select("asset_key,object_path,content_type,category,app_ids")
     .eq("asset_key", assetKey).eq("enabled", true).maybeSingle();
   if (error || !row || !Array.isArray(row.app_ids) || !row.app_ids.includes(appId) ||
-      !["control", "hologram", "sky", "texture"].includes(row.category)) {
+      !["control", "hologram", "sky", "texture", "image"].includes(row.category)) {
     return json({ error: "package_not_found" }, 404);
   }
   const { data: file, error: storageError } = await admin.storage.from(BUCKET).download(row.object_path);
