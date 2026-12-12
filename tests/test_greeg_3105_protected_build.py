@@ -24,7 +24,7 @@ class Protected3105BuildTests(unittest.TestCase):
         (base / "DRTBundledPatchService.swift").write_text(
             "guard GREEGProtectedPatchDelivery.isEnabled else { throw error }\\n"
             "try ensureRemoteCatalog()\\n"
-            "let data = try GREEGProtectedPatchDelivery.download(slot)\\n",
+            "let data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)\\n",
             encoding="utf-8",
         )
         with (base / "Info.plist").open("wb") as out:
