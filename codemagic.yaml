@@ -1,4 +1,4 @@
-# VM STORE - Compilar y empaquetar una IPA sin firmar.
+# X TERMINIO 3105 - Build automático de IPA sin firmar.
 triggering:
   events:
     - push
