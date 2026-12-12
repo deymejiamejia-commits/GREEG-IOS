@@ -1307,6 +1307,20 @@ private final class NexusInterfaceAppearance: ObservableObject {
            remote.scheme?.lowercased() == "https", remote.host != nil {
             return remote
         }
+        // Prefer the canonical private PNG preview asset over legacy JPG paths.
+        if id.hasPrefix("texture_") {
+            let suffix = String(id.dropFirst("texture_".count))
+            if let asset = remoteAssets["texture_image_" + suffix],
+               ["image", "texture_image"].contains(asset.category),
+               let url = URL(string: asset.url), url.scheme == "https", url.host != nil {
+                return url
+            }
+        }
+        if let configured, let asset = remoteAssets[configured],
+           ["image", "texture_image"].contains(asset.category),
+           let url = URL(string: asset.url), url.scheme == "https", url.host != nil {
+            return url
+        }
         // Las miniaturas de texturas se sirven desde el mismo catálogo privado
         // de imágenes; no depender de URLs firmadas que puedan caducar.
         if let configured {
@@ -3028,11 +3042,11 @@ private struct DRTExternalPanel: View {
                         hologramTile("SIN HOLO", slot: nil, artwork: nil)
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
-                        hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLOGRAMA PERSONAJE"), slot: .holoPersonaje, artwork: "holo_halloween")
+                        hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLOGRAMA PERSONAJE"), slot: .holoPersonaje, artwork: "holo_hallowen")
                         hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
-                        hologramTile(appearance.catalogTitle("holo_gregg", fallback: "HOLO GREGG LOGO"), slot: .holoGreggLogo, artwork: "holo_gregg_logo")
+                        hologramTile(appearance.catalogTitle("holo_gregg", fallback: "HOLO GREGG LOGO"), slot: .holoGreggLogo, artwork: "holo_gregg")
                         hologramTile(appearance.catalogTitle("holo_morty", fallback: "HOLO MORTY"), slot: .holoMorty, artwork: "holo_morty")
-                        hologramTile(appearance.catalogTitle("holo_bicho_verde", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_raro")
+                        hologramTile(appearance.catalogTitle("holo_bicho_verde", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_verde")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                     }
                 } else if page == .textures {
@@ -3041,10 +3055,16 @@ private struct DRTExternalPanel: View {
                     textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
                     textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")
                     textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
+                    textureRow("Maduro Normal", slot: .textureMaduroNormal, name: "MADURO NORMAL")
+                    textureRow("Maduro Nike", slot: .textureMaduroNike, name: "MADURO NIKE")
+                    textureRow("Presidente del Salvador", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
+                    textureRow("Zelika Normal", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
                     ForEach(appearance.remoteOptions.filter {
                         $0.category == "texture" &&
-                        !["texture_goku", "texture_gordo", "texture_javier_miller",
-                          "texture_maduro_preso_2", "texture_zelika_gordo"].contains($0.id)
+                        !["texture_goku", "texture_gordo", "texture_zelika_gordo",
+                          "texture_javier_miller", "texture_maduro_preso",
+                          "texture_maduro_normal", "texture_maduro_nike",
+                          "texture_presidente_del_salvador", "texture_zelika_normal"].contains($0.id)
                     }) { option in
                         let selected = shortcutTextureSelection == .remoteTextureOption &&
                             DRTRemoteOptionSelectionStore.selectedKey(for: .textures) == option.id
