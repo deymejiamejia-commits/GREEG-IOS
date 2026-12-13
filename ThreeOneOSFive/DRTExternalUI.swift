@@ -2435,8 +2435,7 @@ private struct DRTExternalPanel: View {
         guard let key = AccessKeyStore.load() else {
             freeFireError = "La sesión de GREGG expiró. Vuelve a iniciar sesión."; return
         }
-        freeFireLoadPhase = 0
-        if !silent { freeFireBusy = true; appearance.setGeneratedModelURL(nil) }
+        if !silent { appearance.setGeneratedModelURL(nil) }
         freeFireError = nil
         defer { if !silent { freeFireBusy = false } }
         do {
@@ -2565,8 +2564,15 @@ private struct DRTExternalPanel: View {
                 appearance.setGeneratedModelURL(modelURL)
             }
             if let jobID = modelJob?["job_id"] as? String,
-               ["queued", "processing"].contains(modelStatus) {
-                Task { await pollGeneratedFreeFireModel3105(jobID: jobID, uid: uid, region: freeFireRegion) }
+               ["queued", "processing"].contains(modelStatus),
+               UserDefaults.standard.string(forKey: "nexus.freefire.activeModelJob.3105") != jobID {
+                UserDefaults.standard.set(jobID, forKey: "nexus.freefire.activeModelJob.3105")
+                Task { @MainActor in
+                    await pollGeneratedFreeFireModel3105(jobID: jobID, uid: uid, region: freeFireRegion)
+                    if UserDefaults.standard.string(forKey: "nexus.freefire.activeModelJob.3105") == jobID {
+                        UserDefaults.standard.removeObject(forKey: "nexus.freefire.activeModelJob.3105")
+                    }
+                }
             }
         } catch {
             if !silent { freeFireError = error.localizedDescription }
@@ -3009,7 +3015,7 @@ private struct DRTExternalPanel: View {
                     while !Task.isCancelled {
                         do { try await Task.sleep(for: .seconds(15)) } catch { break }
                         guard !Task.isCancelled else { break }
-                        await loadFreeFireProfile(silent: true)
+                        if scenePhase == .active { await loadFreeFireProfile(silent: true) }
                     }
                 }
         } else {
