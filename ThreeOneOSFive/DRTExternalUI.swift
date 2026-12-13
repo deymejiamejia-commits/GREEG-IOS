@@ -1157,7 +1157,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
             if Task.isCancelled { return }
             let remotePayload = await Task.detached(priority: .utility) { () -> (Data?, Data?, Data?) in
                 do {
-                    try DRTBundledPatchService.refreshRemoteCatalogNow()
+                    try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
                     return (DRTPrivatePatchMetadata.remoteUIConfigData(),
                             DRTPrivatePatchMetadata.remoteAssetsData(),
                             DRTPrivatePatchMetadata.entriesData())
