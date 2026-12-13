@@ -34,6 +34,29 @@ def _settings() -> tuple[str, str]:
     return base, token
 
 
+async def _worker_json(path: str, payload: dict) -> dict:
+    base, token = _settings()
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=8.0)) as client:
+        response = await client.post(
+            base + path,
+            json=payload,
+            headers={"Authorization": "Bearer " + token, "Cache-Control": "no-store"},
+        )
+        response.raise_for_status()
+        result = response.json()
+    if not isinstance(result, dict):
+        raise RuntimeError("Worker returned an invalid provider response")
+    return result
+
+
+async def get_player_profile(uid: str, region: str) -> dict:
+    return await _worker_json("/v1/profile", {"uid": uid, "region": region})
+
+
+async def get_player_stats(uid: str, region: str) -> dict:
+    return await _worker_json("/v1/stats", {"uid": uid, "region": region})
+
+
 async def create_job(uid: str, region: str, snapshot: dict, base_model_glb: bytes) -> dict:
     base, token = _settings()
     profile = snapshot.get("profileInfo") if isinstance(snapshot, dict) else None
