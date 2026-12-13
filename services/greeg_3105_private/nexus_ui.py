@@ -23,6 +23,7 @@ main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 18% 18%,#168dff55,transparent 35%),radial-gradient(ellipse at 85% 80%,#0c5dbb66,transparent 40%),repeating-linear-gradient(135deg,transparent 0 23px,#2e9cff0c 24px 26px)}
 .hero-art{position:absolute;inset:4% 2% 3%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#2469a644,transparent 65%)}.hero-art:before{content:"GREGG";position:absolute;top:4%;left:0;right:0;text-align:center;font-size:clamp(24px,8vw,42px);font-weight:1000;letter-spacing:5px;color:#d7eaff;text-shadow:0 0 8px #168cff,0 0 24px #8b35ff;opacity:.82;pointer-events:none}
 .hero-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 15px #138bff99)}
+.hero-art model-viewer{width:100%;height:100%;min-height:260px;background:transparent;--poster-color:transparent;filter:drop-shadow(0 0 16px #138bff99)}
 .hero-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:#a9d9ff;font-weight:900;letter-spacing:3px;text-shadow:0 0 16px #168cff}
 .target{position:absolute;min-width:86px;padding:8px 10px;border-radius:22px;background:#06101def;border:1.5px solid #51c9ff;box-shadow:0 0 10px #138dff88;color:#fff;font-size:10px;font-weight:900;letter-spacing:.8px}
 .target.on,.item.selected,.holo.selected{border-color:var(--green);box-shadow:0 0 15px #00f58a99;color:#b9ffdf;background:#05251b}
@@ -52,7 +53,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <div id="menu"><button data-page="stats">ESTADISTICAS</button><button data-page="textures">TEXTURAS</button></div>
 <main>
 <section class="page active" id="home">
-<div class="hero"><div class="hero-art" aria-hidden="true"></div>
+<div class="hero"><div class="hero-art"><model-viewer id="outfitModel" camera-controls auto-rotate rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="1" exposure="1.05" environment-image="neutral" style="display:none"></model-viewer></div>
 <button class="target" id="head" data-action="toggle" data-name="HEAD">CABEZA</button><button class="target" id="drag" data-action="toggle" data-name="DRAG">DRAG</button><button class="target" id="chest" data-action="toggle" data-name="CHEST">PECHO</button><button class="target" id="neck" data-action="toggle" data-name="NECK">CUELLO</button></div>
 </section>
 <section class="page" id="holograms"><div class="holo-heading"><div class="section-title">HOLOGRAMAS</div><button id="saveConfig" type="button" aria-label="Guardar para Atajos">GUARDAR</button></div><div class="holo-grid">
@@ -82,7 +83,9 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 </main>
 <nav><button class="active" data-page="home">◎<br>INICIO</button><button data-page="holograms">⬡<br>HOLOGRAMAS</button></nav>
 </div>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 <script>
+window.setOutfitModel=function(url){const viewer=document.getElementById("outfitModel");if(!viewer||typeof url!=="string"||!url.startsWith("https://"))return;viewer.src=url;viewer.style.display="block";viewer.removeAttribute("poster");viewer.addEventListener("error",()=>{viewer.style.display="none";},{once:true});};
 (()=>{const appId="3105";const pages=["home","holograms","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
 function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:appId,action,name})}catch(e){}}
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
