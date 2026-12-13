@@ -276,6 +276,13 @@ workflows:
           BUNDLE_NAME=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleName"])' "$APP_PATH/Info.plist")
           test "$DISPLAY_NAME" = "X TERMINIO" || { echo "Nombre visible incorrecto: $DISPLAY_NAME (se esperaba X TERMINIO)"; exit 1; }
           test "$BUNDLE_NAME" = "3105" || { echo "Nombre interno incorrecto: $BUNDLE_NAME (se esperaba 3105)"; exit 1; }
+          # GBox/ESign necesitan el Info.plist real en la raíz del bundle.
+          # Entregarlo como XML evita incompatibilidades de lectores plist de terceros.
+          /usr/bin/plutil -convert xml1 "$APP_PATH/Info.plist"
+          /usr/bin/plutil -lint "$APP_PATH/Info.plist"
+          test -s "$APP_PATH/Info.plist" && test ! -L "$APP_PATH/Info.plist"
+          /usr/bin/grep -q '<key>CFBundleExecutable</key>' "$APP_PATH/Info.plist"
+          /usr/bin/grep -q '<key>CFBundleIdentifier</key>' "$APP_PATH/Info.plist"
 
           echo "=== Datos reales de la aplicación compilada ==="
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
