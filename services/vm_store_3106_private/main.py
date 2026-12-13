@@ -605,6 +605,11 @@ async def freefire_profile(
     await require_resource_quota(request, "catalog")
     payload = await fetch_freefire_profile(request.uid, request.region)
     snapshot = payload.get("equipmentSnapshot")
+    profile_snapshot = snapshot.get("profileInfo") if isinstance(snapshot, dict) else None
+    equipped_ids = profile_snapshot.get("clothes") if isinstance(profile_snapshot, dict) else None
+    if not isinstance(equipped_ids, list) or not equipped_ids:
+        payload["modelJob"] = {"status": "no_equipment_ids"}
+        return payload
     if isinstance(snapshot, dict) and isinstance(snapshot.get("profileInfo"), dict):
         # Return the canonical rig immediately; Blender replaces it with the
         # approximate equipped outfit when the background job is ready.
