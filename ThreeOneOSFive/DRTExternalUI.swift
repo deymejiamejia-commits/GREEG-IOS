@@ -2530,7 +2530,8 @@ private struct DRTExternalPanel: View {
             let bannedNumber = (root["isBanned"] as? NSNumber)?.intValue
             let banStatus = bannedNumber == 1 ? "CUENTA SUSPENDIDA" :
                 (bannedNumber == 0 ? "SIN SUSPENSIÓN REPORTADA" : "NO DISPONIBLE")
-            freeFireClothingItems = try await fetchFreeFireClothingCatalog3105(uid: uid, region: freeFireRegion)
+            // No consultar el descubrimiento/catálogo de prendas. El generador 3D usa el snapshot equipado del perfil.
+            freeFireClothingItems = []
             freeFireProfile = NexusFreeFireProfile(
                 uid: uid,
                 nickname: root["nickname"] as? String ?? "Jugador",
