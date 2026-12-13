@@ -330,7 +330,9 @@ workflows:
           # Empaquetar con la utilidad nativa de Apple para preservar la
           # estructura de bundles iOS y evitar entradas ZIP con rutas anómalas.
           # --norsrc evita resource forks de macOS; --keepParent conserva Payload/.
-          /usr/bin/ditto -c -k --norsrc --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
+          (cd "$OUTPUT_DIR" && /usr/bin/zip -qry -y -X "$(basename "$STAGED_ZIP")" Payload)
+          test -s "$STAGED_ZIP"
+          /usr/bin/unzip -tq "$STAGED_ZIP"
 
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
