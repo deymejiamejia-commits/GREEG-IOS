@@ -5,8 +5,8 @@ import GLTFKit2
 import UIKit
 import Compression
 
-// Modelo Golden Sakura remoto (GLB con rig y animaciones) desde el catálogo privado.
-// El personaje solo se carga desde el servidor privado; no hay fallback empaquetado.
+// El modelo base ROUK se muestra desde los recursos locales; el GLB equipado
+// del catálogo privado lo sustituye en segundo plano cuando está disponible.
 final class VMFixedCharacterCoordinator {
     var sceneIdentity: ObjectIdentifier?
     var retryCount = 0
