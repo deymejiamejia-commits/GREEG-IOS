@@ -2498,11 +2498,14 @@ private struct DRTExternalPanel: View {
             )
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
             UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
+            // Render devuelve primero el Golden Sakura base mientras Blender genera
+            // el atuendo. Cargar ese modelo no debe impedir el sondeo del trabajo.
             if let rawModelURL = root["modelURL"] as? String, let modelURL = URL(string: rawModelURL) {
                 appearance.setGeneratedModelURL(modelURL)
-            } else if let modelJob = root["modelJob"] as? [String: Any],
-                      let jobID = modelJob["job_id"] as? String,
-                      ["queued", "processing"].contains(modelJob["status"] as? String ?? "") {
+            }
+            if let modelJob = root["modelJob"] as? [String: Any],
+               let jobID = modelJob["job_id"] as? String,
+               ["queued", "processing"].contains(modelJob["status"] as? String ?? "") {
                 Task { await pollGeneratedFreeFireModel3105(jobID: jobID, uid: uid, region: freeFireRegion) }
             }
         } catch {
