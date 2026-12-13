@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SceneKit
 import GLTFKit2
 import UIKit
@@ -83,12 +84,13 @@ enum VMFixedCharacterRenderer {
               }) else { return nil }
 
         let manager = FileManager.default
-        let directory = manager.temporaryDirectory
-            .appendingPathComponent("NexusRemote3D-" + UUID().uuidString, isDirectory: true)
+        guard let caches = manager.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        let directory = caches.appendingPathComponent("NexusRemote3D-v1", isDirectory: true)
         do { try manager.createDirectory(at: directory, withIntermediateDirectories: true) }
         catch { return nil }
-        defer { try? manager.removeItem(at: directory) }
 
+        // El GLB es inmutable por nombre de catálogo. Conservarlo en Caches evita
+        // volver a descargarlo y volver a parsearlo en cada apertura de la pantalla.
         guard let modelFile = downloadRemoteAsset(modelAsset, into: directory) else { return nil }
         let ext = modelFile.pathExtension.lowercased()
         guard ["obj", "usdz", "dae", "scn", "glb"].contains(ext) else {
@@ -199,6 +201,12 @@ enum VMFixedCharacterRenderer {
             return nil
         }
         let destination = directory.appendingPathComponent(rawName)
+        if FileManager.default.fileExists(atPath: destination.path),
+           let cached = try? Data(contentsOf: destination),
+           !cached.isEmpty, cached.count <= 32 * 1024 * 1024,
+           (asset.category != "model3d" || cached.starts(with: Data("glTF".utf8))) {
+            return destination
+        }
         do {
             try data.write(to: destination, options: .atomic)
             return destination
