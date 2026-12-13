@@ -863,9 +863,12 @@ async def freefire_model_file(filename: str, expires: int, signature: str) -> Re
 async def fetch_freefire_profile(uid: str, region: str) -> dict:
     """Return the verified live profile and equipped IDs from Free Fire Community API."""
     try:
+        provider_region = {"sac": "br", "latam": "br", "na": "br", "us": "br"}.get(
+            str(region or "").strip().lower(), str(region or "").strip().lower()
+        )
         info, stats = await asyncio.gather(
-            get_player_profile(uid, region),
-            get_player_stats(uid, region),
+            get_player_profile(uid, provider_region),
+            get_player_stats(uid, provider_region),
             return_exceptions=True,
         )
         if isinstance(info, Exception):
