@@ -73,6 +73,7 @@ enum VMFixedCharacterRenderer {
     }
 
     private static let modelQueue = DispatchQueue(label: "Nexus.Remote3DModel", qos: .userInitiated)
+    private static let parsedSceneCache = NSCache<NSString, SCNScene>()
 
     private static func remoteCharacter(
         from modelURL: URL,
@@ -109,15 +110,20 @@ enum VMFixedCharacterRenderer {
             }
         }
 
+        let cacheKey = modelURL.absoluteString as NSString
         let loadedScene: SCNScene
-        if ext == "glb" {
+        if let cachedScene = parsedSceneCache.object(forKey: cacheKey) {
+            loadedScene = cachedScene
+        } else if ext == "glb" {
             guard let gltfScene = loadGLTFScene(from: modelFile) else { return nil }
+            parsedSceneCache.setObject(gltfScene, forKey: cacheKey)
             loadedScene = gltfScene
         } else {
             guard let source = SCNSceneSource(url: modelFile, options: nil),
                   let scene = try? source.scene(options: nil) else {
                 return nil
             }
+            parsedSceneCache.setObject(scene, forKey: cacheKey)
             loadedScene = scene
         }
         let model = loadedScene.rootNode.clone()
