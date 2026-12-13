@@ -2424,8 +2424,10 @@ private struct DRTExternalPanel: View {
         }
     }
 
-    @MainActor private func loadFreeFireProfile() async {
+    @MainActor private func loadFreeFireProfile(silent: Bool = false) async {
         guard !freeFireBusy else { return }
+        if !silent { freeFireLoadPhase = 0; freeFireBusy = true }
+        freeFireError = nil
         let uid = freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (5...15).contains(uid.count), uid.allSatisfy({ $0.isNumber }) else {
             freeFireError = "El UID debe contener entre 5 y 15 números."; return
@@ -2434,9 +2436,9 @@ private struct DRTExternalPanel: View {
             freeFireError = "La sesión de GREGG expiró. Vuelve a iniciar sesión."; return
         }
         freeFireLoadPhase = 0
-        freeFireBusy = true; freeFireError = nil
-        appearance.setGeneratedModelURL(nil)
-        defer { freeFireBusy = false }
+        if !silent { freeFireBusy = true; appearance.setGeneratedModelURL(nil) }
+        freeFireError = nil
+        defer { if !silent { freeFireBusy = false } }
         do {
             guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
                   components.scheme == "https" else { throw URLError(.badURL) }
@@ -2556,16 +2558,18 @@ private struct DRTExternalPanel: View {
             UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
             // Render devuelve primero el Golden Sakura base mientras Blender genera
             // el atuendo. Cargar ese modelo no debe impedir el sondeo del trabajo.
-            if let rawModelURL = root["modelURL"] as? String, let modelURL = URL(string: rawModelURL) {
+            let modelJob = root["modelJob"] as? [String: Any]
+            let modelStatus = modelJob?["status"] as? String ?? ""
+            if let rawModelURL = root["modelURL"] as? String, let modelURL = URL(string: rawModelURL),
+               !silent || !["queued", "processing"].contains(modelStatus) {
                 appearance.setGeneratedModelURL(modelURL)
             }
-            if let modelJob = root["modelJob"] as? [String: Any],
-               let jobID = modelJob["job_id"] as? String,
-               ["queued", "processing"].contains(modelJob["status"] as? String ?? "") {
+            if let jobID = modelJob?["job_id"] as? String,
+               ["queued", "processing"].contains(modelStatus) {
                 Task { await pollGeneratedFreeFireModel3105(jobID: jobID, uid: uid, region: freeFireRegion) }
             }
         } catch {
-            freeFireError = error.localizedDescription
+            if !silent { freeFireError = error.localizedDescription }
         }
     }
 
@@ -3001,6 +3005,13 @@ private struct DRTExternalPanel: View {
                 .buttonStyle(.bordered)
         } else if let profile = freeFireProfile {
             freeFireStatusDashboard(profile)
+                .task(id: profile.uid) {
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(15)) } catch { break }
+                        guard !Task.isCancelled else { break }
+                        await loadFreeFireProfile(silent: true)
+                    }
+                }
         } else {
             Text("Abre ⋯ → ID para consultar tu cuenta.")
                 .font(.footnote)
