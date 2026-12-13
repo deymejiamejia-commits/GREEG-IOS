@@ -29,7 +29,7 @@ from services.greeg_3105_private.freefire_catalog import discover_freefire_catal
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
-from services.external_worker_3d import create_job as create_3d_job, get_job as get_3d_job, signed_model_url, verify_model_signature, download_glb, verify_worker_bridge
+from services.external_worker_3d import create_job as create_3d_job, get_job as get_3d_job, get_player_profile, get_player_stats, signed_model_url, verify_model_signature, download_glb, verify_worker_bridge
 from fastapi.responses import Response, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -856,52 +856,47 @@ async def freefire_model_file(filename: str, expires: int, signature: str) -> Re
 
 
 async def fetch_freefire_profile(uid: str, region: str) -> dict:
-    """Return profile and career data exclusively from SiamBhau."""
-    if not os.environ.get("SIAMBHAU_API_KEY", "").strip():
-        raise HTTPException(503, "SiamBhau profile service is not configured.")
-
-    timeout = httpx.Timeout(18.0, connect=6.0)
+    """Return the verified live profile and equipped IDs from Free Fire Community API."""
     try:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-            info = await _load_siambhau_profile(client, uid, region)
-            if info is None:
-                raise HTTPException(502, "SiamBhau profile provider is unavailable.")
-
-            basic = info.get("basicInfo") if isinstance(info, dict) else None
-            profile_info = info.get("profileInfo") if isinstance(info, dict) else None
-            if not isinstance(basic, dict) or str(basic.get("accountId")) != uid or not basic.get("nickname"):
-                raise HTTPException(404, "SiamBhau player was not found.")
-
-            profile_region = basic.get("region") or region
-            stats = await _load_siambhau_career(client, uid, str(profile_region))
-            stats_available = bool(stats)
-            outfit_preview = await _load_siambhau_outfit(client, uid, str(profile_region))
-
-            avatar_id = (
-                basic.get("headPic")
-                or (profile_info.get("avatarId") if isinstance(profile_info, dict) else None)
-            )
-            banner_id = basic.get("bannerId")
-            clothes_source = profile_info.get("clothes") if isinstance(profile_info, dict) else []
-            equipped_clothing_ids: list[str] = []
-            if isinstance(clothes_source, list):
-                for item in clothes_source[:32]:
-                    candidate = item.get("id", item.get("itemId")) if isinstance(item, dict) else item
-                    text_id = str(candidate) if candidate is not None else ""
-                    if text_id.isdigit() and len(text_id) <= 16 and text_id not in equipped_clothing_ids:
-                        equipped_clothing_ids.append(text_id)
+        info, stats = await asyncio.gather(
+            get_player_profile(uid, region),
+            get_player_stats(uid, region),
+            return_exceptions=True,
+        )
+        if isinstance(info, Exception):
+            raise HTTPException(502, "Free Fire Community profile provider is unavailable.")
+        basic = info.get("basicInfo") if isinstance(info, dict) else None
+        profile_info = info.get("profileInfo") if isinstance(info, dict) else None
+        if not isinstance(basic, dict) or str(basic.get("accountId", "")) != uid:
+            raise HTTPException(404, "Free Fire player was not found or UID did not match.")
+        if not isinstance(profile_info, dict):
+            raise HTTPException(502, "Free Fire provider returned no profileInfo.")
+        clothes_source = profile_info.get("clothes", [])
+        equipped_clothing_ids: list[str] = []
+        if isinstance(clothes_source, list):
+            for item in clothes_source[:32]:
+                candidate = item.get("id", item.get("itemId")) if isinstance(item, dict) else item
+                text_id = str(candidate) if candidate is not None else ""
+                if text_id.isdigit() and len(text_id) <= 16 and text_id not in equipped_clothing_ids:
+                    equipped_clothing_ids.append(text_id)
+        profile_region = str(basic.get("region") or region).lower()
+        clan = info.get("clanBasicInfo") if isinstance(info, dict) else None
+        credit = info.get("creditScoreInfo") if isinstance(info, dict) else None
+        stats_data = stats if isinstance(stats, dict) else {}
     except HTTPException:
         raise
-    except (httpx.HTTPError, ValueError):
-        raise HTTPException(502, "SiamBhau profile provider is unavailable.")
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "Free Fire Community profile request failed error=%s", type(exc).__name__
+        )
+        raise HTTPException(502, "Free Fire Community profile provider is unavailable.")
 
-    clan = info.get("clanBasicInfo") if isinstance(info, dict) else None
-    credit = info.get("creditScoreInfo") if isinstance(info, dict) else None
+    avatar_id = profile_info.get("avatarId") or basic.get("headPic")
     return {
-        "accountId": str(basic.get("accountId") or uid),
+        "accountId": uid,
         "nickname": str(basic.get("nickname") or ""),
         "level": basic.get("level"),
-        "region": str(basic.get("region") or region).lower(),
+        "region": profile_region,
         "rank": basic.get("rank"),
         "maxRank": basic.get("maxRank"),
         "rankingPoints": basic.get("rankingPoints"),
@@ -911,24 +906,22 @@ async def fetch_freefire_profile(uid: str, region: str) -> dict:
         "likes": basic.get("liked"),
         "seasonId": basic.get("seasonId"),
         "badgeId": basic.get("badgeId"),
-        "bannerId": banner_id,
+        "bannerId": basic.get("bannerId"),
         "headPic": avatar_id,
         "title": basic.get("title"),
         "clanName": str(clan.get("clanName") or "Sin clan") if isinstance(clan, dict) else "Sin clan",
         "clanLevel": clan.get("clanLevel") if isinstance(clan, dict) else None,
         "clanMembers": clan.get("memberNum") if isinstance(clan, dict) else None,
         "creditScore": credit.get("creditScore") if isinstance(credit, dict) else None,
-        # SiamBhau does not currently supply a verified ban-check field here.
         "isBanned": None,
         "gameVersion": basic.get("releaseVersion"),
-        # Do not fetch profile images from a second provider.
         "avatarImageBase64": None,
         "bannerImageBase64": None,
         "equippedClothingIDs": equipped_clothing_ids,
-        "equipmentSnapshot": {"profileInfo": {"avatarId": (profile_info.get("avatarId") if isinstance(profile_info, dict) else None) or avatar_id, "clothes": equipped_clothing_ids}},
-        "outfitPreviewImageBase64": outfit_preview,
-        "stats": stats,
-        "statsAvailable": stats_available,
+        "equipmentSnapshot": {"profileInfo": {"avatarId": avatar_id, "clothes": equipped_clothing_ids}},
+        "outfitPreviewImageBase64": None,
+        "stats": stats_data,
+        "statsAvailable": bool(stats_data),
     }
 
 @app.post("/api/v1/patches/{slot}")
