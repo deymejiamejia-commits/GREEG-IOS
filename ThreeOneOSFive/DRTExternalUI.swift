@@ -1769,6 +1769,7 @@ private struct NexusFreeFireProfile {
     let gameVersion: String
     let avatarImage: UIImage?
     let bannerImage: UIImage?
+    let equippedClothingIDs: [String]
     let statistics: [(String, String)]
 }
 
@@ -2527,7 +2528,8 @@ private struct DRTExternalPanel: View {
             let bannedNumber = (root["isBanned"] as? NSNumber)?.intValue
             let banStatus = bannedNumber == 1 ? "CUENTA SUSPENDIDA" :
                 (bannedNumber == 0 ? "SIN SUSPENSIÓN REPORTADA" : "NO DISPONIBLE")
-            // No consultar el descubrimiento/catálogo de prendas. El generador 3D usa el snapshot equipado del perfil.
+            // Leer directamente los IDs entregados por /info; no consultar el catálogo.
+            let clothingIDs = (root["equippedClothingIDs"] as? [String] ?? []).prefix(32).map { $0 }
             freeFireClothingItems = []
             freeFireProfile = NexusFreeFireProfile(
                 uid: uid,
@@ -2549,6 +2551,7 @@ private struct DRTExternalPanel: View {
                 gameVersion: root["gameVersion"] as? String ?? "—",
                 avatarImage: avatarImage,
                 bannerImage: bannerImage,
+                equippedClothingIDs: clothingIDs,
                 statistics: items
             )
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
@@ -2699,35 +2702,12 @@ private struct DRTExternalPanel: View {
                     .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
                 Text("PRENDAS EQUIPADAS DETECTADAS POR LA API")
                     .font(.system(size: 10, weight: .black)).foregroundStyle(cyan)
-                if freeFireClothingItems.isEmpty {
-                    Text("Catálogo desactivado. El equipamiento se envía directamente al generador 3D.")
-                        .font(.system(size: 9, weight: .medium)).foregroundStyle(.orange)
-                } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], spacing: 8) {
-                        ForEach(freeFireClothingItems) { item in
-                            VStack(spacing: 4) {
-                                Group {
-                                    if let url = item.thumbnailURL {
-                                        AsyncImage(url: url) { phase in
-                                            if let image = phase.image { image.resizable().scaledToFit() }
-                                            else if phase.error != nil { Image(systemName: "tshirt").foregroundStyle(.secondary) }
-                                            else { ProgressView() }
-                                        }
-                                    } else {
-                                        Image(systemName: "tshirt").resizable().scaledToFit().padding(12)
-                                    }
-                                }
-                                .frame(height: 62)
-                                Text(item.name).font(.system(size: 8, weight: .bold)).lineLimit(2)
-                                Text(item.modelStatus == "verified" ? "3D VALIDADO" : "3D PENDIENTE")
-                                    .font(.system(size: 6, weight: .heavy)).foregroundStyle(item.modelStatus == "verified" ? .mint : .orange)
-                                Text("#\(item.id)").font(.system(size: 7, design: .monospaced)).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(6)
-                            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
-                        }
-                    }
+                Text(profile.equippedClothingIDs.isEmpty
+                     ? "La API no devolvió IDs de prendas en esta respuesta."
+                     : "IDs recibidos: " + profile.equippedClothingIDs.joined(separator: " · "))
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(profile.equippedClothingIDs.isEmpty ? .orange : .mint)
+                    .textSelection(.enabled)
                 }
             }
             .padding(8)
