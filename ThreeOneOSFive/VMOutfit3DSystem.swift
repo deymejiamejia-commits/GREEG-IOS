@@ -47,27 +47,53 @@ enum VMFixedCharacterRenderer {
         coordinator.loadToken = token
 
         modelQueue.async { [weak view, weak scene] in
-            let model: SCNNode? = autoreleasepool { () -> SCNNode? in
-                guard let remoteModelURL else {
-                    NSLog("NEXUS: falta la URL del personaje privado; no se carga ningún modelo local")
-                    return nil
-                }
-                return remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets)
-            }
+            // Mostrar primero el personaje base incluido en la app. No espera a
+            // que el catálogo privado ni el GLB remoto respondan.
+            let baseModel = autoreleasepool { packagedCharacter() }
             DispatchQueue.main.async { [weak view, weak scene] in
                 guard let scene, let view, view.scene === scene,
                       coordinator.loadToken == token else { return }
-                coordinator.isLoading = false
-                guard let model else {
-                    NSLog("NEXUS: no se pudo cargar el modelo 3D remoto")
-                    coordinator.sceneIdentity = nil
-                    coordinator.modelURLString = nil
+                if let baseModel {
+                    baseModel.name = characterName
+                    scene.rootNode.childNode(withName: characterName, recursively: false)?.removeFromParentNode()
+                    scene.rootNode.addChildNode(baseModel)
+                    view.setNeedsDisplay()
+                    onLoaded()
+                }
+                guard let remoteModelURL else {
+                    coordinator.isLoading = false
+                    if baseModel == nil {
+                        NSLog("NEXUS: no se pudo preparar el personaje base local")
+                        coordinator.sceneIdentity = nil
+                        coordinator.modelURLString = nil
+                    }
                     return
                 }
-                model.name = characterName
-                scene.rootNode.addChildNode(model)
-                view.setNeedsDisplay()
-                onLoaded()
+                // El personaje equipado se descarga y prepara sin bloquear el
+                // primer render del modelo base.
+                modelQueue.async { [weak view, weak scene] in
+                    let remoteModel = autoreleasepool {
+                        remoteCharacter(from: remoteModelURL, remoteAssets: remoteAssets)
+                    }
+                    DispatchQueue.main.async { [weak view, weak scene] in
+                        guard let scene, let view, view.scene === scene,
+                              coordinator.loadToken == token else { return }
+                        coordinator.isLoading = false
+                        guard let remoteModel else {
+                            if baseModel == nil {
+                                NSLog("NEXUS: no se pudo cargar el modelo 3D remoto ni el modelo base")
+                                coordinator.sceneIdentity = nil
+                                coordinator.modelURLString = nil
+                            }
+                            return
+                        }
+                        scene.rootNode.childNode(withName: characterName, recursively: false)?.removeFromParentNode()
+                        remoteModel.name = characterName
+                        scene.rootNode.addChildNode(remoteModel)
+                        view.setNeedsDisplay()
+                        onLoaded()
+                    }
+                }
             }
         }
     }
