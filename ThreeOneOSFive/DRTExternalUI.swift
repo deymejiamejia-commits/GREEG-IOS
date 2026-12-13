@@ -2322,10 +2322,14 @@ private struct DRTExternalPanel: View {
             delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let deviceID = DeviceIdentityStore.identifier()
-        for _ in 0..<120 {
-            if Task.isCancelled { return }
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+        for attempt in 0..<180 {
             if Task.isCancelled || freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines) != uid { return }
+            // Consultar de inmediato; después sondear cada segundo para que el
+            // modelo equipado aparezca apenas termine la generación.
+            if attempt > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled || freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines) != uid { return }
+            }
             do {
                 let bodyData: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
                     DispatchQueue.global(qos: .userInitiated).async {
@@ -2344,7 +2348,7 @@ private struct DRTExternalPanel: View {
                 }
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
-                request.timeoutInterval = 35
+                request.timeoutInterval = 12
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
                 request.httpBody = bodyData
@@ -2357,7 +2361,10 @@ private struct DRTExternalPanel: View {
                 }
                 let status = result["status"] as? String ?? ""
                 if status == "failed" || status == "unavailable" { return }
-            } catch { continue }
+            } catch {
+                // Reintento rápido: el proceso de generación puede seguir activo.
+                continue
+            }
         }
     }
 
