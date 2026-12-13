@@ -1353,6 +1353,33 @@ private final class NexusInterfaceAppearance: ObservableObject {
 
 private let nexusRemoteArtworkCache = NSCache<NSURL, UIImage>()
 
+private enum NexusArtworkDiskCache {
+    static func fileURL(for url: URL) -> URL? {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+              let host = url.host else { return nil }
+        let identity = host + url.path
+        let digest = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+        let directory = caches.appendingPathComponent("NexusArtwork-v1", isDirectory: true)
+        do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+        catch { return nil }
+        return directory.appendingPathComponent(digest + ".img")
+    }
+
+    static func image(for url: URL) -> UIImage? {
+        guard let file = fileURL(for: url),
+              let values = try? file.resourceValues(forKeys: [.fileSizeKey]),
+              let size = values.fileSize, size > 0, size <= 12_000_000,
+              let image = UIImage(contentsOfFile: file.path) else { return nil }
+        return image
+    }
+
+    static func store(_ data: Data, for url: URL) {
+        guard !data.isEmpty, data.count <= 12_000_000,
+              let file = fileURL(for: url) else { return }
+        try? data.write(to: file, options: .atomic)
+    }
+}
+
 private struct NexusRemoteArtwork<Content: View>: View {
     let url: URL?
     let content: (Image?) -> Content
@@ -1378,6 +1405,12 @@ private struct NexusRemoteArtwork<Content: View>: View {
                     artwork = cached
                     return
                 }
+                if let cached = NexusArtworkDiskCache.image(for: url) {
+                    nexusRemoteArtworkCache.setObject(cached, forKey: url as NSURL)
+                    loadedURL = url
+                    artwork = cached
+                    return
+                }
                 var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 18)
                 request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
                 // Do not force no-cache: these private signed previews are immutable
@@ -1394,6 +1427,7 @@ private struct NexusRemoteArtwork<Content: View>: View {
                            let image = UIImage(data: data) {
                             guard !Task.isCancelled else { return }
                             nexusRemoteArtworkCache.setObject(image, forKey: url as NSURL)
+                            NexusArtworkDiskCache.store(data, for: url)
                             loadedURL = url
                             artwork = image
                             return
