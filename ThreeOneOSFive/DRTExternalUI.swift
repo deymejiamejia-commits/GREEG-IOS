@@ -2700,7 +2700,7 @@ private struct DRTExternalPanel: View {
                 Text("PRENDAS EQUIPADAS DETECTADAS POR LA API")
                     .font(.system(size: 10, weight: .black)).foregroundStyle(cyan)
                 if freeFireClothingItems.isEmpty {
-                    Text("La API no devolvió IDs de prendas para este UID.")
+                    Text("Catálogo desactivado. El equipamiento se envía directamente al generador 3D.")
                         .font(.system(size: 9, weight: .medium)).foregroundStyle(.orange)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], spacing: 8) {
