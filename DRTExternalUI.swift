@@ -1134,10 +1134,71 @@ private struct DRTExternalPanel: View {
                 equippedClothingIDs: clothingIDs,
                 outfitPreview: image
             )
+            if let initialModelURL = root["modelURL"] as? String {
+                NotificationCenter.default.post(name: .nexusGeneratedModelReady, object: initialModelURL)
+            }
+            if let modelJob = root["modelJob"] as? [String: Any],
+               let jobID = modelJob["job_id"] as? String, !jobID.isEmpty {
+                Task { await pollFreeFireModel(jobID: jobID, uid: cleanUID, region: cleanRegion, key: key) }
+            }
             showingFreeFireProfile = true
         } catch {
             freeFireProfileError = error.localizedDescription
         }
+    }
+
+
+    @MainActor private func pollFreeFireModel(jobID: String, uid: String, region: String, key: String) async {
+        guard let base = URL(string: GREEGProtectedPatchDelivery.configuredBaseURL),
+              var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
+        components.path = "/api/v1/freefire/model/status"
+        guard let endpoint = components.url else { return }
+        let deviceID = DeviceIdentityStore.identifier()
+        for _ in 0..<20 {
+            do {
+                try await Task.sleep(nanoseconds: 3_000_000_000)
+                let body: Data = try await withCheckedThrowingContinuation { continuation in
+                    DispatchQueue.global(qos: .utility).async {
+                        do {
+                            let config = URLSessionConfiguration.ephemeral
+                            config.urlCache = nil
+                            let session = URLSession(configuration: config)
+                            defer { session.finishTasksAndInvalidate() }
+                            var payload = try DRTClientAttestation.attestedPayload(
+                                endpoint: endpoint, appID: "3105", license: key,
+                                deviceID: deviceID, session: session
+                            )
+                            payload["uid"] = uid
+                            payload["region"] = region
+                            payload["job_id"] = jobID
+                            continuation.resume(returning: try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]))
+                        } catch { continuation.resume(throwing: error) }
+                    }
+                }
+                var request = URLRequest(url: endpoint)
+                request.httpMethod = "POST"
+                request.timeoutInterval = 25
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+                request.httpBody = body
+                let config = URLSessionConfiguration.ephemeral
+                config.urlCache = nil
+                let session = URLSession(configuration: config)
+                defer { session.finishTasksAndInvalidate() }
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                      let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+                if let modelURL = result["modelURL"] as? String, !modelURL.isEmpty {
+                    NotificationCenter.default.post(name: .nexusGeneratedModelReady, object: modelURL)
+                    return
+                }
+                if let status = result["status"] as? String, status == "failed" || status == "error" {
+                    freeFireProfileError = "No se pudo generar la ropa 3D: " + (result["error"] as? String ?? "error del generador")
+                    return
+                }
+            } catch { continue }
+        }
+        freeFireProfileError = "La ropa 3D sigue en cola. Vuelve a consultar el UID en un momento."
     }
 
     // Abre la brújula nativa; la lectura del rumbo es del iPhone.
@@ -2855,6 +2916,8 @@ private struct DRTOfflineWorkshopView: View {
 }
 
 
+private extension Notification.Name { static let nexusGeneratedModelReady = Notification.Name("NexusGeneratedModelReady") }
+
 /// Remote NEXUS UI. The HTML/CSS/JS stays on the private Render service;
 /// this native bridge exposes only the small set of approved device actions.
 private struct NexusRemoteWebView: UIViewRepresentable {
@@ -2873,6 +2936,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
         configuration.userContentController = content
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
+        context.coordinator.webView = view
         view.isOpaque = false
         view.backgroundColor = .black
         view.scrollView.backgroundColor = .black
@@ -2888,6 +2952,8 @@ private struct NexusRemoteWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
         view.configuration.userContentController.removeScriptMessageHandler(forName: "nexus")
+        if let observer = coordinator.modelObserver { NotificationCenter.default.removeObserver(observer) }
+        coordinator.webView = nil
         view.navigationDelegate = nil
         view.stopLoading()
     }
@@ -2896,11 +2962,22 @@ private struct NexusRemoteWebView: UIViewRepresentable {
         let appID: String
         let host: String
         var onAction: (String, String) -> Void
+        weak var webView: WKWebView?
+        var modelObserver: NSObjectProtocol?
 
         init(appID: String, host: String, onAction: @escaping (String, String) -> Void) {
             self.appID = appID
             self.host = host
             self.onAction = onAction
+            self.modelObserver = NotificationCenter.default.addObserver(
+                forName: .nexusGeneratedModelReady, object: nil, queue: .main
+            ) { [weak self] note in
+                guard let self, let modelURL = note.object as? String,
+                      let data = try? JSONSerialization.data(withJSONObject: modelURL),
+                      let json = String(data: data, encoding: .utf8),
+                      let view = self.webView else { return }
+                view.evaluateJavaScript("window.setOutfitModel && window.setOutfitModel(\\(json));")
+            }
         }
 
         func userContentController(_ userContentController: WKUserContentController,
