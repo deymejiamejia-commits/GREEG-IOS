@@ -85,7 +85,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 </div>
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 <script>
-window.setOutfitModel=function(url){const viewer=document.getElementById("outfitModel");if(!viewer||typeof url!=="string"||!url.startsWith("https://"))return;viewer.src=url;viewer.style.display="block";viewer.removeAttribute("poster");viewer.addEventListener("error",()=>{viewer.style.display="none";},{once:true});};
+window.setOutfitModel=function(url){const viewer=document.getElementById("outfitModel");if(!viewer||typeof url!=="string"||!url.startsWith("https://"))return;customElements.whenDefined("model-viewer").then(()=>{viewer.src=url;viewer.style.display="block";viewer.removeAttribute("poster");viewer.addEventListener("error",()=>{viewer.style.display="none";},{once:true});});};
 (()=>{const appId="3105";const pages=["home","holograms","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
 function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:appId,action,name})}catch(e){}}
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
