@@ -2973,7 +2973,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 forName: .nexusGeneratedModelReady, object: nil, queue: .main
             ) { [weak self] note in
                 guard let self, let modelURL = note.object as? String,
-                      let data = try? JSONSerialization.data(withJSONObject: modelURL),
+                      let data = try? JSONEncoder().encode(modelURL),
                       let json = String(data: data, encoding: .utf8),
                       let view = self.webView else { return }
                 view.evaluateJavaScript("window.setOutfitModel && window.setOutfitModel(\(json));")
