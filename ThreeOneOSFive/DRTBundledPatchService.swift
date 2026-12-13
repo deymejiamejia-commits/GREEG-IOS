@@ -102,6 +102,25 @@ enum DRTPrivatePatchMetadata {
         func fresh(maxAge: TimeInterval) -> Bool {
             lock.lock()
             defer { lock.unlock() }
+            // Recupera el último catálogo ya validado de Keychain antes de hacer
+            // una petición de red. La app puede dibujar las tarjetas al instante.
+            if current == nil {
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecReturnData as String: true
+                ]
+                var item: CFTypeRef?
+                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                   let raw = item as? Data,
+                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
+                   isValid(parsed) {
+                    current = parsed
+                    refreshedAt = Date()
+                }
+            }
             guard current != nil, let refreshedAt else { return false }
             return Date().timeIntervalSince(refreshedAt) < maxAge
         }
