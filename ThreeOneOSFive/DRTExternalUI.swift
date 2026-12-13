@@ -1183,6 +1183,21 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 } else {
                     catalogEntries = [:]
                 }
+                // Precalentar las miniaturas privadas en segundo plano para que
+                // las tarjetas de texturas y hologramas ya estén listas al abrirse.
+                let imageURLs = Array(updated.artwork.keys.prefix(48)).compactMap { self.artwork($0) }
+                Task.detached(priority: .utility) {
+                    for url in imageURLs {
+                        if NexusArtworkDiskCache.image(for: url) != nil { continue }
+                        var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 12)
+                        request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
+                        if let (data, response) = try? await URLSession.shared.data(for: request),
+                           (response as? HTTPURLResponse)?.statusCode == 200,
+                           UIImage(data: data) != nil {
+                            NexusArtworkDiskCache.store(data, for: url)
+                        }
+                    }
+                }
                 return
             }
             if attempt == 0 { try? await Task.sleep(for: .seconds(2)) }
