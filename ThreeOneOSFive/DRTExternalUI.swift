@@ -2708,7 +2708,6 @@ private struct DRTExternalPanel: View {
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
                     .foregroundStyle(profile.equippedClothingIDs.isEmpty ? .orange : .mint)
                     .textSelection(.enabled)
-                }
             }
             .padding(8)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
