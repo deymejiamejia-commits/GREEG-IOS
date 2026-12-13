@@ -173,6 +173,14 @@ enum VMFixedCharacterRenderer {
               let url = URL(string: asset.url),
               url.scheme?.lowercased() == "https", url.host != nil else { return nil }
 
+        let destination = directory.appendingPathComponent(rawName)
+        if FileManager.default.fileExists(atPath: destination.path),
+           let cached = try? Data(contentsOf: destination),
+           !cached.isEmpty, cached.count <= 32 * 1024 * 1024,
+           (asset.category != "model3d" || cached.starts(with: Data("glTF".utf8))) {
+            return destination
+        }
+
         var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 25)
         request.setValue("model/gltf-binary, application/octet-stream, */*;q=0.8", forHTTPHeaderField: "Accept")
         let session = URLSession(configuration: .ephemeral)
@@ -199,13 +207,6 @@ enum VMFixedCharacterRenderer {
         if asset.category == "model3d", !data.starts(with: Data("glTF".utf8)) {
             NSLog("NEXUS GLB: el servidor no entregó un archivo GLB válido (%ld bytes)", data.count)
             return nil
-        }
-        let destination = directory.appendingPathComponent(rawName)
-        if FileManager.default.fileExists(atPath: destination.path),
-           let cached = try? Data(contentsOf: destination),
-           !cached.isEmpty, cached.count <= 32 * 1024 * 1024,
-           (asset.category != "model3d" || cached.starts(with: Data("glTF".utf8))) {
-            return destination
         }
         do {
             try data.write(to: destination, options: .atomic)
