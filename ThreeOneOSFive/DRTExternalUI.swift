@@ -1283,13 +1283,10 @@ private final class NexusInterfaceAppearance: ObservableObject {
         return remoteAssets[key]?.category == "video"
     }
 
+    // El personaje 3D nunca se toma del catálogo/manifest. Solo se muestra
+    // el Golden Sakura base o el GLB vestido que devuelve el generador Free Fire.
     var remoteModel3DURL: URL? {
-        if let generatedModelURL { return generatedModelURL }
-        guard let key = manifest?.model3DURL else { return nil }
-        if let asset = remoteAssets[key], asset.category == "model3d",
-           let url = URL(string: asset.url), url.scheme == "https" { return url }
-        if let url = URL(string: key), url.scheme == "https", url.host != nil { return url }
-        return nil
+        generatedModelURL
     }
     var remoteAssetMap: [String: DRTPrivatePatchMetadata.RemoteAsset] {
         var assets = remoteAssets
