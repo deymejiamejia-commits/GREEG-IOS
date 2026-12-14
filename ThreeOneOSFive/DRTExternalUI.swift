@@ -1769,18 +1769,8 @@ private struct NexusFreeFireProfile {
     let gameVersion: String
     let avatarImage: UIImage?
     let bannerImage: UIImage?
-    let equippedClothingIDs: [String]
     let statistics: [(String, String)]
 }
-
-private struct NexusFreeFireClothingItem3105: Identifiable {
-    let id: String
-    let name: String
-    let itemType: String
-    let thumbnailURL: URL?
-    let modelStatus: String
-}
-
 
 private final class NexusRemoteVideoLayerView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
@@ -2207,7 +2197,6 @@ private struct DRTExternalPanel: View {
     @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.3105") ?? ""
     @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
-    @State private var freeFireClothingItems: [NexusFreeFireClothingItem3105] = []
     @State private var showingProfileID = false
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
@@ -2310,118 +2299,6 @@ private struct DRTExternalPanel: View {
 
 
 
-    @MainActor private func pollGeneratedFreeFireModel3105(jobID: String, uid: String, region: String) async {
-        guard let key = AccessKeyStore.load(), !key.isEmpty,
-              let base = URL(string: NexusRemoteUIEndpoint.url().absoluteString),
-              var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
-        components.path = "/api/v1/freefire/model/status"
-        guard let url = components.url, let host = url.host else { return }
-        let session = URLSession(configuration: .ephemeral,
-            delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        let deviceID = DeviceIdentityStore.identifier()
-        for attempt in 0..<180 {
-            if Task.isCancelled || freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines) != uid { return }
-            // Consultar de inmediato; después sondear cada segundo para que el
-            // modelo equipado aparezca apenas termine la generación.
-            if attempt > 0 {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if Task.isCancelled || freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines) != uid { return }
-            }
-            do {
-                let bodyData: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        do {
-                            let payload = try DRTClientAttestation.attestedPayload(
-                                endpoint: url, appID: "3105", license: key,
-                                deviceID: deviceID, session: session
-                            )
-                            var complete = payload
-                            complete["uid"] = uid
-                            complete["region"] = region
-                            complete["job_id"] = jobID
-                            continuation.resume(returning: try JSONSerialization.data(withJSONObject: complete, options: [.sortedKeys]))
-                        } catch { continuation.resume(throwing: error) }
-                    }
-                }
-                var request = URLRequest(url: url)
-                request.httpMethod = "POST"
-                request.timeoutInterval = 12
-                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-                request.httpBody = bodyData
-                let (data, response) = try await session.data(for: request)
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                      let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
-                if let raw = result["modelURL"] as? String, let modelURL = URL(string: raw) {
-                    appearance.setGeneratedModelURL(modelURL)
-                    return
-                }
-                let status = result["status"] as? String ?? ""
-                if status == "failed" || status == "unavailable" { return }
-            } catch {
-                // Reintento rápido: el proceso de generación puede seguir activo.
-                continue
-            }
-        }
-    }
-
-    private func fetchFreeFireClothingCatalog3105(uid: String, region: String) async throws -> [NexusFreeFireClothingItem3105] {
-        guard let key = AccessKeyStore.load(), !key.isEmpty else {
-            throw NSError(domain: "NexusFreeFireCatalog3105", code: 401,
-                          userInfo: [NSLocalizedDescriptionKey: "La sesión de NEXUS expiró."])
-        }
-        guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
-              components.scheme == "https" else { throw URLError(.badURL) }
-        components.path = "/api/v1/freefire/catalog"
-        guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
-        let session = URLSession(configuration: .ephemeral,
-            delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        let deviceID = DeviceIdentityStore.identifier()
-        let bodyData: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let payload = try DRTClientAttestation.attestedPayload(
-                        endpoint: url, appID: "3105", license: key,
-                        deviceID: deviceID, session: session
-                    )
-                    var complete = payload
-                    complete["uid"] = uid
-                    complete["region"] = region
-                    let encoded = try JSONSerialization.data(withJSONObject: complete, options: [.sortedKeys])
-                    continuation.resume(returning: encoded)
-                } catch { continuation.resume(throwing: error) }
-            }
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 40
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        request.httpBody = bodyData
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
-            throw NSError(domain: "NexusFreeFireCatalog3105", code: code,
-                          userInfo: [NSLocalizedDescriptionKey: detail ?? "La API no entregó el catálogo de ropa (HTTP \(code))."])
-        }
-        let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-        let rows = root["catalog"] as? [[String: Any]] ?? []
-        return rows.compactMap { row in
-            guard let itemID = row["item_id"] as? String, !itemID.isEmpty else { return nil }
-            return NexusFreeFireClothingItem3105(
-                id: itemID,
-                name: row["item_name"] as? String ?? "Prenda \(itemID)",
-                itemType: row["item_type"] as? String ?? "Prenda",
-                thumbnailURL: (row["thumbnail_url"] as? String).flatMap { URL(string: $0) },
-                modelStatus: row["model_status"] as? String ?? "pending"
-            )
-        }
-    }
-
     @MainActor private func loadFreeFireProfile(silent: Bool = false) async {
         guard !freeFireBusy else { return }
         if !silent { freeFireLoadPhase = 0; freeFireBusy = true }
@@ -2433,7 +2310,6 @@ private struct DRTExternalPanel: View {
         guard let key = AccessKeyStore.load() else {
             freeFireError = "La sesión de GREGG expiró. Vuelve a iniciar sesión."; return
         }
-        if !silent { appearance.setGeneratedModelURL(nil) }
         freeFireError = nil
         defer { if !silent { freeFireBusy = false } }
         do {
@@ -2529,8 +2405,6 @@ private struct DRTExternalPanel: View {
             let banStatus = bannedNumber == 1 ? "CUENTA SUSPENDIDA" :
                 (bannedNumber == 0 ? "SIN SUSPENSIÓN REPORTADA" : "NO DISPONIBLE")
             // Leer directamente los IDs entregados por /info; no consultar el catálogo.
-            let clothingIDs = (root["equippedClothingIDs"] as? [String] ?? []).prefix(32).map { $0 }
-            freeFireClothingItems = []
             freeFireProfile = NexusFreeFireProfile(
                 uid: uid,
                 nickname: root["nickname"] as? String ?? "Jugador",
@@ -2551,30 +2425,10 @@ private struct DRTExternalPanel: View {
                 gameVersion: root["gameVersion"] as? String ?? "—",
                 avatarImage: avatarImage,
                 bannerImage: bannerImage,
-                equippedClothingIDs: clothingIDs,
                 statistics: items
             )
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
             UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
-            // Render devuelve primero el Golden Sakura base mientras Blender genera
-            // el atuendo. Cargar ese modelo no debe impedir el sondeo del trabajo.
-            let modelJob = root["modelJob"] as? [String: Any]
-            let modelStatus = modelJob?["status"] as? String ?? ""
-            if let rawModelURL = root["modelURL"] as? String, let modelURL = URL(string: rawModelURL),
-               !silent || !["queued", "processing"].contains(modelStatus) {
-                appearance.setGeneratedModelURL(modelURL)
-            }
-            if let jobID = modelJob?["job_id"] as? String,
-               ["queued", "processing"].contains(modelStatus),
-               UserDefaults.standard.string(forKey: "nexus.freefire.activeModelJob.3105") != jobID {
-                UserDefaults.standard.set(jobID, forKey: "nexus.freefire.activeModelJob.3105")
-                Task { @MainActor in
-                    await pollGeneratedFreeFireModel3105(jobID: jobID, uid: uid, region: freeFireRegion)
-                    if UserDefaults.standard.string(forKey: "nexus.freefire.activeModelJob.3105") == jobID {
-                        UserDefaults.standard.removeObject(forKey: "nexus.freefire.activeModelJob.3105")
-                    }
-                }
-            }
         } catch {
             if !silent { freeFireError = error.localizedDescription }
         }
@@ -2693,26 +2547,6 @@ private struct DRTExternalPanel: View {
             }
 
             freeFireCareerReport(profile, tint: cyan)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("VISTA DEL PERSONAJE 3D")
-                    .font(.system(size: 10, weight: .black)).foregroundStyle(cyan)
-                VMCharacterModelView()
-                    .frame(height: 250)
-                    .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                Text("PRENDAS EQUIPADAS DETECTADAS POR LA API")
-                    .font(.system(size: 10, weight: .black)).foregroundStyle(cyan)
-                Text(profile.equippedClothingIDs.isEmpty
-                     ? "La API no devolvió IDs de prendas en esta respuesta."
-                     : "IDs recibidos: " + profile.equippedClothingIDs.joined(separator: " · "))
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(profile.equippedClothingIDs.isEmpty ? .orange : .mint)
-                    .textSelection(.enabled)
-            }
-            .padding(8)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(cyan.opacity(0.45)))
-
 
             HStack(spacing: 8) {
                 Image(systemName: profile.banStatus == "CUENTA SUSPENDIDA" ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
