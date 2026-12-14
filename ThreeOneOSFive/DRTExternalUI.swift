@@ -1183,24 +1183,19 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 } else {
                     catalogEntries = [:]
                 }
-                // Precalentar las miniaturas privadas en segundo plano para que
-                // las tarjetas de texturas y hologramas ya estén listas al abrirse.
-                let imageURLs = Array(updated.artwork.keys).compactMap { self.artwork($0) }
-                // No dejar la precarga suelta en segundo plano: al terminar refresh(),
-                // todas las miniaturas ya están en caché y las tarjetas las muestran
-                // desde el primer render al entrar en HOLOGRAMAS/TEXTURAS.
-                for batchStart in stride(from: 0, to: imageURLs.count, by: 6) {
-                    let batchEnd = min(batchStart + 6, imageURLs.count)
-                    let batch = Array(imageURLs[batchStart..<batchEnd])
+                // La interfaz no espera a que terminen las descargas de miniaturas.
+                // El precalentamiento arranca en paralelo al mostrar el catálogo; las
+                // tarjetas pueden renderizar y cargar su imagen bajo demanda mientras tanto.
+                let imageURLs = Array(Set(updated.artwork.keys.compactMap { self.artwork($0) }))
+                Task.detached(priority: .utility) {
                     await withTaskGroup(of: Void.self) { group in
-                        for url in batch {
+                        for url in imageURLs {
                             group.addTask {
-                                guard !Task.isCancelled,
-                                      NexusArtworkDiskCache.image(for: url) == nil else { return }
+                                guard NexusArtworkDiskCache.image(for: url) == nil else { return }
                                 var request = URLRequest(
                                     url: url,
                                     cachePolicy: .returnCacheDataElseLoad,
-                                    timeoutInterval: 18
+                                    timeoutInterval: 12
                                 )
                                 request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
                                 if let (data, response) = try? await URLSession.shared.data(for: request),
