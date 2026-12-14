@@ -37,7 +37,7 @@ SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-    "holo_gregg", "holo_morty", "holo_bicho_verde", "holo_verde",
+    "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
