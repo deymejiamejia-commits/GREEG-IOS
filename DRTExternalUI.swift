@@ -764,7 +764,7 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
             let scene = SCNScene()
             var modelData = Data()
             for number in 1...18 {
-                guard let part = NSDataAsset(name: "XTerminioCharacterModelPart\\(number)")?.data else {
+                guard let part = NSDataAsset(name: "XTerminioCharacterModelPart\(number)")?.data else {
                     modelData.removeAll()
                     break
                 }
@@ -793,7 +793,7 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
                         "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png"
                     ]
                     for (index, filename) in textureFiles.enumerated() {
-                        if let texture = NSDataAsset(name: "XTerminioCharacterTexture\\(index + 1)") {
+                        if let texture = NSDataAsset(name: "XTerminioCharacterTexture\(index + 1)") {
                             try texture.data.write(
                                 to: folder.appendingPathComponent(filename), options: .atomic
                             )
