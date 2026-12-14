@@ -171,7 +171,7 @@ enum DRTPrivatePatchMetadata {
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
                 // HOLOGRAMAS: claves públicas de slot del gateway privado (no asset_key de Storage).
                 "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-                "holo_gregg", "holo_morty", "holo_bicho_verde", "holo_verde",
+                "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
                 // TEXTURAS: claves de slot del gateway privado.
                 "texture_goku", "texture_gordo", "texture_javier_miller",
                 "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
@@ -754,8 +754,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         // El gateway traduce estas claves a los asset_key privados de Storage.
         case .tocino, .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
-        case .holoBichoRaro: return "holo_bicho_verde"
-        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
+        case .holoBichoRaro: return "holo_bicho_raro"
+        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
         case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
