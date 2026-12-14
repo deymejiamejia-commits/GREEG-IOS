@@ -36,7 +36,6 @@ struct ThreeOneOSFiveApp: App {
         }
     }
 
-    @State private var showNexusIntro = false
     @State private var foregroundAudioPlayer: AVAudioPlayer?
 
     private func updateForegroundAudio(for phase: ScenePhase) {
@@ -64,10 +63,7 @@ struct ThreeOneOSFiveApp: App {
             // No cargar servicios, visores 3D ni recursos de usuario
             // debajo del splash: reduce el trabajo de inicio en iPhone.
             Group {
-                if showNexusIntro {
-                    NexusLaunchIntro { showNexusIntro = false }
-                } else {
-                    ZStack {
+                ZStack {
                         if showVMStoreStartup {
                             VMStoreStartupView()
                                 .transition(.opacity)
@@ -86,7 +82,6 @@ struct ThreeOneOSFiveApp: App {
                                 .environment(\.locale, language.locale)
                         }
                     }
-                }
             }
             .task {
                 guard showVMStoreStartup else { return }
@@ -532,60 +527,5 @@ private struct VMStoreStartupView: View {
         }
         .onAppear { animating = true }
         .accessibilityLabel("X TERMINIO iniciando")
-    }
-}
-
-private struct NexusLaunchIntro: View {
-    let onFinish: () -> Void
-    @State private var player: AVPlayer?
-
-    var body: some View {
-        ZStack {
-            Color.black
-            if let player {
-                VideoPlayer(player: player)
-                    .allowsHitTesting(false)
-                    .onReceive(NotificationCenter.default.publisher(
-                        for: .AVPlayerItemDidPlayToEndTime,
-                        object: player.currentItem
-                    )) { _ in onFinish() }
-                    .onReceive(NotificationCenter.default.publisher(
-                        for: .AVPlayerItemFailedToPlayToEndTime,
-                        object: player.currentItem
-                    )) { _ in onFinish() }
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityLabel("Intro de NEXUS V2")
-        .task {
-            guard let url = Bundle.main.url(forResource: "NexusLaunchIntro", withExtension: "mp4") else {
-                onFinish()
-                return
-            }
-            let audioSession = AVAudioSession.sharedInstance()
-            let previousCategory = audioSession.category
-            let previousMode = audioSession.mode
-            let previousOptions = audioSession.categoryOptions
-            try? audioSession.setCategory(.playback, mode: .moviePlayback)
-            try? audioSession.setActive(true)
-
-            let introPlayer = AVPlayer(url: url)
-            player = introPlayer
-            introPlayer.play()
-            defer {
-                introPlayer.pause()
-                try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
-                try? audioSession.setCategory(previousCategory, mode: previousMode, options: previousOptions)
-            }
-
-            do {
-                try await Task.sleep(nanoseconds: 15_000_000_000)
-                onFinish()
-            } catch is CancellationError {
-                // La vista sale normalmente cuando termina el video.
-            } catch {
-                onFinish()
-            }
-        }
     }
 }
