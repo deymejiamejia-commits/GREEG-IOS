@@ -7,11 +7,14 @@ RENDERER = (ROOT / "ThreeOneOSFive" / "VMOutfit3DSystem.swift").read_text(encodi
 
 
 class GeneratedGLBRegression(unittest.TestCase):
-    def test_profile_enqueues_and_polls_model_for_current_uid(self):
-        self.assertIn("pollGeneratedFreeFireModel3105", UI)
-        self.assertIn("/api/v1/freefire/model/status", UI)
-        self.assertIn('root["modelJob"]', UI)
-        self.assertIn("appearance.setGeneratedModelURL(modelURL)", UI)
+    def test_profile_keeps_local_base_character_without_equipped_model_polling(self):
+        # The profile must show the bundled base character immediately.
+        # Free Fire clothing/equipped-model polling was intentionally removed.
+        self.assertNotIn("pollGeneratedFreeFireModel3105", UI)
+        self.assertNotIn("/api/v1/freefire/model/status", UI)
+        self.assertIn("VMCharacterModelView()", UI)
+        self.assertIn("let baseModel = autoreleasepool { packagedCharacter() }", RENDERER)
+        self.assertIn("guard let remoteModelURL else", RENDERER)
 
     def test_generated_glb_is_a_remote_model_asset(self):
         self.assertIn("generatedModelAsset", UI)
