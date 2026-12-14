@@ -1185,7 +1185,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 }
                 // Precalentar las miniaturas privadas en segundo plano para que
                 // las tarjetas de texturas y hologramas ya estén listas al abrirse.
-                let imageURLs = Array(updated.artwork.keys.prefix(48)).compactMap { self.artwork($0) }
+                let imageURLs = Array(updated.artwork.keys).compactMap { self.artwork($0) }
                 Task.detached(priority: .utility) {
                     for url in imageURLs {
                         if NexusArtworkDiskCache.image(for: url) != nil { continue }
