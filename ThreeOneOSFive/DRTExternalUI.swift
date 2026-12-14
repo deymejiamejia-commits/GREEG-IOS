@@ -1186,16 +1186,31 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 // Precalentar las miniaturas privadas en segundo plano para que
                 // las tarjetas de texturas y hologramas ya estén listas al abrirse.
                 let imageURLs = Array(updated.artwork.keys).compactMap { self.artwork($0) }
-                Task.detached(priority: .utility) {
-                    for url in imageURLs {
-                        if NexusArtworkDiskCache.image(for: url) != nil { continue }
-                        var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 12)
-                        request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
-                        if let (data, response) = try? await URLSession.shared.data(for: request),
-                           (response as? HTTPURLResponse)?.statusCode == 200,
-                           UIImage(data: data) != nil {
-                            NexusArtworkDiskCache.store(data, for: url)
+                // No dejar la precarga suelta en segundo plano: al terminar refresh(),
+                // todas las miniaturas ya están en caché y las tarjetas las muestran
+                // desde el primer render al entrar en HOLOGRAMAS/TEXTURAS.
+                for batchStart in stride(from: 0, to: imageURLs.count, by: 6) {
+                    let batchEnd = min(batchStart + 6, imageURLs.count)
+                    let batch = Array(imageURLs[batchStart..<batchEnd])
+                    await withTaskGroup(of: Void.self) { group in
+                        for url in batch {
+                            group.addTask {
+                                guard !Task.isCancelled,
+                                      NexusArtworkDiskCache.image(for: url) == nil else { return }
+                                var request = URLRequest(
+                                    url: url,
+                                    cachePolicy: .returnCacheDataElseLoad,
+                                    timeoutInterval: 18
+                                )
+                                request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
+                                if let (data, response) = try? await URLSession.shared.data(for: request),
+                                   (response as? HTTPURLResponse)?.statusCode == 200,
+                                   UIImage(data: data) != nil {
+                                    NexusArtworkDiskCache.store(data, for: url)
+                                }
+                            }
                         }
+                        await group.waitForAll()
                     }
                 }
                 return
