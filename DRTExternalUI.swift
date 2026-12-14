@@ -745,99 +745,119 @@ private struct LucioRotatableCharacter: UIViewRepresentable {
         view.autoenablesDefaultLighting = true
         view.allowsCameraControl = true
 
-        let scene = SCNScene()
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("LucioCharacter3D", isDirectory: true)
-        let modelURL = folder.appendingPathComponent("model.obj")
-        var modelData = Data()
-        for number in 1...18 {
-            guard let part = NSDataAsset(name: "XTerminioCharacterModelPart\(number)")?.data else {
-                modelData.removeAll()
-                break
-            }
-            modelData.append(part)
-        }
+        // Mostrar un recurso local inmediatamente; la importación del OBJ
+        // empaquetado se realiza fuera del hilo principal.
+        let initialScene = SCNScene()
+        let placeholder = SCNPlane(width: 1.9, height: 3.0)
+        placeholder.firstMaterial?.diffuse.contents = UIImage(named: "DRTTurn0")
+        placeholder.firstMaterial?.isDoubleSided = true
+        initialScene.rootNode.addChildNode(SCNNode(geometry: placeholder))
+        let initialCamera = SCNNode()
+        initialCamera.camera = SCNCamera()
+        initialCamera.camera?.fieldOfView = 38
+        initialCamera.position = SCNVector3(0, 0, 5.5)
+        initialScene.rootNode.addChildNode(initialCamera)
+        view.scene = initialScene
+        view.pointOfView = initialCamera
 
-        var modelLoaded = false
-        if modelData.count == 4_543_397 {
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try modelData.write(to: modelURL, options: .atomic)
-
-                if let material = NSDataAsset(name: "XTerminioCharacterMaterial") {
-                    try material.data.write(
-                        to: folder.appendingPathComponent("model.mtl"), options: .atomic
-                    )
+        DispatchQueue.global(qos: .userInitiated).async { [weak view] in
+            let scene = SCNScene()
+            var modelData = Data()
+            for number in 1...18 {
+                guard let part = NSDataAsset(name: "XTerminioCharacterModelPart\\(number)")?.data else {
+                    modelData.removeAll()
+                    break
                 }
-                let textureFiles = [
-                    "1ad89bc7-5135-4a6b-a76f-ebb61da71c14.png",
-                    "bca60fc9-309e-4ff5-812b-9dcdf4598933.png",
-                    "2538eda4-0d95-41d5-8d5c-7d43bf3670e5.png",
-                    "9eebecb0-e3c0-42cb-92ba-ef697483a410.png",
-                    "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png"
-                ]
-                for (index, filename) in textureFiles.enumerated() {
-                    if let texture = NSDataAsset(name: "XTerminioCharacterTexture\(index + 1)") {
-                        try texture.data.write(
-                            to: folder.appendingPathComponent(filename), options: .atomic
+                modelData.append(part)
+            }
+
+            var modelLoaded = false
+            if modelData.count == 4_543_397 {
+                do {
+                    let folder = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("LucioCharacter3D", isDirectory: true)
+                    let modelURL = folder.appendingPathComponent("model.obj")
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try modelData.write(to: modelURL, options: .atomic)
+
+                    if let material = NSDataAsset(name: "XTerminioCharacterMaterial") {
+                        try material.data.write(
+                            to: folder.appendingPathComponent("model.mtl"), options: .atomic
                         )
                     }
-                }
-                if let imported = try? SCNScene(url: modelURL, options: nil),
-                   !imported.rootNode.childNodes.isEmpty {
-                    let character = SCNNode()
-                    for child in imported.rootNode.childNodes {
-                        character.addChildNode(child.clone())
-                    }
-                    let (minimum, maximum) = character.boundingBox
-                    let center = SCNVector3(
-                        (minimum.x + maximum.x) / 2,
-                        (minimum.y + maximum.y) / 2,
-                        (minimum.z + maximum.z) / 2
-                    )
-                    let dimensions = SCNVector3(
-                        maximum.x - minimum.x,
-                        maximum.y - minimum.y,
-                        maximum.z - minimum.z
-                    )
-                    let longest = max(dimensions.x, max(dimensions.y, dimensions.z))
-                    if longest > 0 {
-                        let scale = Float(3.0) / longest
-                        character.scale = SCNVector3(scale, scale, scale)
-                        character.pivot = SCNMatrix4MakeTranslation(center.x, center.y, center.z)
-                    }
-                    character.enumerateChildNodes { node, _ in
-                        node.geometry?.materials.forEach { material in
-                            if material.diffuse.contents == nil {
-                                material.diffuse.contents = UIColor(white: 0.8, alpha: 1)
-                            }
-                            material.isDoubleSided = true
+                    let textureFiles = [
+                        "1ad89bc7-5135-4a6b-a76f-ebb61da71c14.png",
+                        "bca60fc9-309e-4ff5-812b-9dcdf4598933.png",
+                        "2538eda4-0d95-41d5-8d5c-7d43bf3670e5.png",
+                        "9eebecb0-e3c0-42cb-92ba-ef697483a410.png",
+                        "938f0bd8-1573-4bf6-afa8-af6868ed94f8.png"
+                    ]
+                    for (index, filename) in textureFiles.enumerated() {
+                        if let texture = NSDataAsset(name: "XTerminioCharacterTexture\\(index + 1)") {
+                            try texture.data.write(
+                                to: folder.appendingPathComponent(filename), options: .atomic
+                            )
                         }
                     }
-                    scene.rootNode.addChildNode(character)
-                    modelLoaded = true
+                    if let imported = try? SCNScene(url: modelURL, options: nil),
+                       !imported.rootNode.childNodes.isEmpty {
+                        let character = SCNNode()
+                        for child in imported.rootNode.childNodes {
+                            character.addChildNode(child.clone())
+                        }
+                        let (minimum, maximum) = character.boundingBox
+                        let center = SCNVector3(
+                            (minimum.x + maximum.x) / 2,
+                            (minimum.y + maximum.y) / 2,
+                            (minimum.z + maximum.z) / 2
+                        )
+                        let dimensions = SCNVector3(
+                            maximum.x - minimum.x,
+                            maximum.y - minimum.y,
+                            maximum.z - minimum.z
+                        )
+                        let longest = max(dimensions.x, max(dimensions.y, dimensions.z))
+                        if longest > 0 {
+                            let scale = Float(3.0) / longest
+                            character.scale = SCNVector3(scale, scale, scale)
+                            character.pivot = SCNMatrix4MakeTranslation(center.x, center.y, center.z)
+                        }
+                        character.enumerateChildNodes { node, _ in
+                            node.geometry?.materials.forEach { material in
+                                if material.diffuse.contents == nil {
+                                    material.diffuse.contents = UIColor(white: 0.8, alpha: 1)
+                                }
+                                material.isDoubleSided = true
+                            }
+                        }
+                        scene.rootNode.addChildNode(character)
+                        modelLoaded = true
+                    }
+                } catch {
+                    modelLoaded = false
                 }
-            } catch {
-                modelLoaded = false
+            }
+
+            if !modelLoaded {
+                let plane = SCNPlane(width: 1.9, height: 3.0)
+                plane.firstMaterial?.diffuse.contents = UIImage(named: "DRTTurn0")
+                plane.firstMaterial?.isDoubleSided = true
+                scene.rootNode.addChildNode(SCNNode(geometry: plane))
+            }
+
+            let cameraNode = SCNNode()
+            cameraNode.camera = SCNCamera()
+            cameraNode.camera?.fieldOfView = 38
+            cameraNode.position = SCNVector3(0, 0, 5.5)
+            scene.rootNode.addChildNode(cameraNode)
+
+            DispatchQueue.main.async { [weak view] in
+                guard let view else { return }
+                view.scene = scene
+                view.pointOfView = cameraNode
+                view.setNeedsDisplay(view.bounds)
             }
         }
-
-        if !modelLoaded {
-            // Respaldo visible: la interfaz nunca debe quedar sin personaje.
-            let plane = SCNPlane(width: 1.9, height: 3.0)
-            plane.firstMaterial?.diffuse.contents = UIImage(named: "DRTTurn0")
-            plane.firstMaterial?.isDoubleSided = true
-            let fallback = SCNNode(geometry: plane)
-            scene.rootNode.addChildNode(fallback)
-        }
-
-        let cameraNode = SCNNode()
-        cameraNode.camera = SCNCamera()
-        cameraNode.camera?.fieldOfView = 38
-        cameraNode.position = SCNVector3(0, 0, 5.5)
-        scene.rootNode.addChildNode(cameraNode)
-        view.scene = scene
-        view.pointOfView = cameraNode
         return view
     }
 
