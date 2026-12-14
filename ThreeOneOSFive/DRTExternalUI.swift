@@ -1721,8 +1721,8 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.isPlaying = true
         VMFixedCharacterRenderer.install(
             in: view, coordinator: context.coordinator,
-            remoteModelURL: appearance.remoteModel3DURL,
-            remoteAssets: appearance.remoteAssetMap,
+            remoteModelURL: nil,
+            remoteAssets: [:],
             onLoaded: onCharacterLoaded
         )
         view.setNeedsDisplay()
@@ -1735,8 +1735,8 @@ private struct VMCharacterModelView: UIViewRepresentable {
         }
         VMFixedCharacterRenderer.install(
             in: view, coordinator: context.coordinator,
-            remoteModelURL: appearance.remoteModel3DURL,
-            remoteAssets: appearance.remoteAssetMap,
+            remoteModelURL: nil,
+            remoteAssets: [:],
             onLoaded: onCharacterLoaded
         )
         view.isPlaying = true
