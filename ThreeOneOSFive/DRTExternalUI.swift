@@ -1369,7 +1369,7 @@ private enum NexusArtworkDiskCache {
     static func fileURL(for url: URL) -> URL? {
         guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
               let host = url.host else { return nil }
-        let identity = host + url.path
+        let identity = url.absoluteString
         let digest = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
         let directory = caches.appendingPathComponent("NexusArtwork-v1", isDirectory: true)
         do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
