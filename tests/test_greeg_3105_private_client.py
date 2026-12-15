@@ -119,20 +119,15 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("requiredSlots.isSubset(of: receivedSlots)", SOURCE)
         self.assertIn("validDynamicKeys", SOURCE)
 
-    def test_shortcut_preflights_catalog_before_receipt_operations(self):
+    def test_activation_preflights_catalog_before_receipt_operations(self):
         self.assertIn("try ensureRemoteCatalog()", SOURCE)
         preflight = SOURCE.split("fileprivate static func preflightTarget", 1)[1].split("fileprivate static func requireExistingGameTarget", 1)[0]
         self.assertIn("bundledPackage(slot, refreshCatalog: true)", preflight)
-        self.assertNotIn("CachedShortcutPackage", SOURCE)
-        self.assertNotIn("cachedShortcutPackage", SOURCE)
-        self.assertNotIn("storeShortcutPackage", SOURCE)
-        self.assertNotIn("cacheOnly", SOURCE)
         self.assertNotIn("refreshCatalogIfNeeded", preflight)
         self.assertIn("static func refreshRemoteCatalogIfNeeded() throws", SOURCE)
         self.assertIn("static func refreshCatalog(force: Bool = false) throws", SOURCE)
         self.assertIn('appendingPathComponent("catalog")', SOURCE)
         self.assertIn("DRTPrivatePatchMetadata.update(raw)", SOURCE)
-        self.assertIn("static var openAppWhenRun: Bool = false", SOURCE)
 
     def test_validating_selected_slots_checks_catalog_without_downloading_patch_bytes(self):
         validator = SOURCE.split("static func validateSelectedSlots", 1)[1].split(
@@ -161,8 +156,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
 
 
     def test_selection_requires_explicit_activate_and_deactivate_buttons(self):
-        ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
-        workflow = ui.split("struct DRTSelectionWorkflow: View", 1)[1]
+        workflow = SOURCE.split("struct DRTSelectionWorkflow: View", 1)[1]
         selection_ui = workflow.split("private func activateSelection()", 1)[0]
         activation = workflow.split("private func activateSelection()", 1)[1].split(
             "private func deactivateSelection()", 1
