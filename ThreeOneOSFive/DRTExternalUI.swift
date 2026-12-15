@@ -71,16 +71,16 @@ private struct VMActivationLightning: View {
 }
 
 
-private struct NexusChristmasLights<S: Shape>: View {
+private struct NexusFireBorder<S: Shape>: View {
     let shape: S
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     private let colors: [Color] = [
-        Color(red: 1, green: 0.31, blue: 0.37),
-        Color(red: 1, green: 0.79, blue: 0.28),
-        Color(red: 0.39, green: 0.81, blue: 1),
-        Color(red: 0.45, green: 0.93, blue: 0.58)
+        Color(red: 1.0, green: 0.12, blue: 0.015),
+        Color(red: 1.0, green: 0.34, blue: 0.015),
+        Color(red: 1.0, green: 0.72, blue: 0.08),
+        Color(red: 0.72, green: 0.08, blue: 0.015)
     ]
 
     var body: some View {
@@ -131,30 +131,25 @@ private struct NexusChristmasLights<S: Shape>: View {
     }
 }
 
-private struct NexusChristmasOverlay3105: View {
+private struct NexusFireEmbersOverlay3105: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0,
+                                paused: reduceMotion || scenePhase != .active)) { timeline in
             Canvas { context, size in
                 let time = timeline.date.timeIntervalSinceReferenceDate
                 guard size.width > 0, size.height > 0 else { return }
-
-                // Copos grandes y pequeños que caen continuamente por toda la pantalla.
-                for index in 0..<42 where index % 5 != 0 {
+                for index in 0..<52 {
                     let seed = Double(index)
-                    let speed = 0.075 + Double(index % 7) * 0.012
-                    let progress = (time * speed + seed * 0.173).truncatingRemainder(dividingBy: 1)
-                    let baseX = CGFloat((index * 47 + 11) % 100) / 100 * size.width
-                    let sway = CGFloat(sin(time * (0.8 + seed * 0.025) + seed)) * (8 + CGFloat(index % 5) * 3)
-                    let point = CGPoint(x: min(max(baseX + sway, 5), size.width - 5),
-                                        y: CGFloat(progress) * (size.height + 28) - 14)
-                    let glyph = Text("❄")
-                        .font(.system(size: CGFloat(9 + index % 5 * 3), weight: .medium))
-                        .foregroundColor(.white.opacity(0.72 + Double(index % 3) * 0.09))
-                    context.draw(glyph, at: point)
+                    let progress = (time * (0.035 + Double(index % 9) * 0.009) + seed * 0.137).truncatingRemainder(dividingBy: 1)
+                    let x = CGFloat((index * 67 + 13) % 100) / 100 * size.width + CGFloat(sin(time * 1.2 + seed)) * 10
+                    let y = size.height - CGFloat(progress) * (size.height + 24)
+                    let radius = CGFloat(1 + index % 3)
+                    let rect = CGRect(x: x, y: y, width: radius * 2, height: radius * 2)
+                    context.fill(Path(ellipseIn: rect), with: .color(index.isMultiple(of: 3) ? .yellow.opacity(0.85) : .orange.opacity(0.75)))
                 }
-
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -1514,7 +1509,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("X TERMINIO, acceso autorizado")
+                announcer.announce("ITUNES STORE, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned, result.expires_at) {
                     granted = false
@@ -1537,7 +1532,7 @@ private struct DRTExternalLogin: View {
             // El backend seguirá rechazando cualquier operación hasta validarla.
             if onAccepted(cleaned, nil) {
                 message = ""
-                announcer.announce("X TERMINIO, interfaz disponible; verificando conexión")
+                announcer.announce("ITUNES STORE, interfaz disponible; verificando conexión")
             } else {
                 message = "No se pudo guardar la KEY. Comprueba los permisos de iOS."
             }
@@ -2004,7 +1999,7 @@ private struct NexusNativeHome: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text("X TERMINIO").foregroundColor(.white)
+                Text("ITUNES STORE").foregroundColor(.white)
                     .font(.system(size: 21, weight: .black))
                 Text("GREGG")
                     .font(.system(size: 9, weight: .black))
@@ -2106,7 +2101,7 @@ private struct NexusNativeHome: View {
                         .background(selected ? Color.green.opacity(0.24) : panel, in: Capsule())
                         .background(.black, in: Capsule())
                         .overlay(Capsule().strokeBorder(color, lineWidth: 1))
-                        .overlay { NexusChristmasLights(shape: Capsule()) }
+                        .overlay { NexusFireBorder(shape: Capsule()) }
                         .shadow(color: color.opacity(0.65), radius: 6)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -2128,7 +2123,7 @@ private struct NexusNativeHome: View {
                                 .frame(width: 116, height: 32)
                                 .background(panel, in: Capsule())
                                 .overlay(Capsule().strokeBorder(antennaSelected ? Color.green : blue))
-                                .overlay { NexusChristmasLights(shape: Capsule()) }
+                                .overlay { NexusFireBorder(shape: Capsule()) }
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                         }
@@ -2144,7 +2139,7 @@ private struct NexusNativeHome: View {
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(blue.opacity(0.8), lineWidth: 1.4)
             .shadow(color: blue.opacity(0.45), radius: 14).allowsHitTesting(false))
-        .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 22)) }
+        .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 22)) }
     }
 
     private var profileCard: some View {
@@ -2171,7 +2166,7 @@ private struct NexusNativeHome: View {
         }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
          .background(Color.black, in: RoundedRectangle(cornerRadius: 16))
          .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(blue.opacity(0.75), lineWidth: 1.2))
-         .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 16)) }
+         .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 16)) }
          .shadow(color: blue.opacity(0.18), radius: 10)
     }
 
@@ -2185,7 +2180,7 @@ private struct NexusNativeHome: View {
         .background(panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12)
             .strokeBorder(blue.opacity(active ? 0.65 : 0.22), lineWidth: 1))
-        .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 12)) }
+        .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 12)) }
     }
 }
 
@@ -2862,7 +2857,7 @@ private struct DRTExternalPanel: View {
     private var compactStatusPage: some View {
         VStack(spacing: 6) {
             HStack {
-                Text(appearance.label("X TERMINIO") + " · " + appearance.label("ESTADO")).font(.headline.weight(.heavy))
+                Text(appearance.label("ITUNES STORE") + " · " + appearance.label("ESTADO")).font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
@@ -2918,7 +2913,7 @@ private struct DRTExternalPanel: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("X TERMINIO").foregroundColor(.white)
+                        Text("ITUNES STORE").foregroundColor(.white)
                             .font(.system(size: 22, weight: .black))
                             .tracking(0.8)
                         Text("GREGG")
@@ -3082,7 +3077,7 @@ private struct DRTExternalPanel: View {
         .frame(maxWidth: .infinity, minHeight: compact ? 49 : 74)
         .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(selected ? 1 : 0.35)))
-        .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 16)) }
+        .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 16)) }
     }
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
@@ -3147,7 +3142,7 @@ private struct DRTExternalPanel: View {
         }
         .padding(7)
         .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : Color(red: 0.055, green: 0.025, blue: 0.035), in: card)
-        .overlay { NexusChristmasLights(shape: card) }
+        .overlay { NexusFireBorder(shape: card) }
         .contentShape(card)
     }
 
@@ -3195,7 +3190,7 @@ private struct DRTExternalPanel: View {
             .overlay(shape.fill(.red.opacity(selected ? 0.15 : 0.035)).allowsHitTesting(false))
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.11), .red.opacity(0.075), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.10), .red.opacity(0.07), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
-            .overlay { NexusChristmasLights(shape: shape) }
+            .overlay { NexusFireBorder(shape: shape) }
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -3231,7 +3226,7 @@ private struct DRTExternalPanel: View {
             .frame(minHeight: 85)
             .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : .black.opacity(0.94),
                         in: shape)
-            .overlay { NexusChristmasLights(shape: shape) }
+            .overlay { NexusFireBorder(shape: shape) }
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -3264,9 +3259,9 @@ private struct DRTExternalPanel: View {
                                 editProfileID: editFreeFireID)
                     .transition(.opacity)
             }
-            NexusChristmasOverlay3105()
+            NexusFireEmbersOverlay3105()
         }
-        .alert("X TERMINIO", isPresented: Binding(
+        .alert("ITUNES STORE", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -3329,10 +3324,10 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Cerrar herramientas 3105")
             }.preferredColorScheme(.dark)
         }
-        .alert("X TERMINIO", isPresented: $showingLucioInfo) {
+        .alert("ITUNES STORE", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("X TERMINIO 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("ITUNES STORE 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -3405,7 +3400,7 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
                     .shadow(color: lucioViolet, radius: 12)
-                Text("X TERMINIO")
+                Text("ITUNES STORE")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
@@ -4120,7 +4115,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. X TERMINIO no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. ITUNES STORE no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeDestination, .invalidProject:
@@ -4475,7 +4470,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("X TERMINIO")
+                                Text("ITUNES STORE")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
@@ -4605,7 +4600,7 @@ private struct DRTHologramWeaponsSheet: View {
             }
             .overlay(RoundedRectangle(cornerRadius: 21)
                 .stroke(violet, lineWidth: selected ? 2.4 : 1.8))
-            .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 21)) }
+            .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 21)) }
             .shadow(color: violet.opacity(selected ? 0.82 : 0.42), radius: selected ? 22 : 14)
         }
         .buttonStyle(.plain)
@@ -4711,7 +4706,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en X TERMINIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en ITUNES STORE y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 
@@ -5104,7 +5099,7 @@ private struct DRTTextureOptionsSheet: View {
                 RoundedRectangle(cornerRadius: 14)
                     .stroke(VMStoreTheme.gold.opacity(0.85), lineWidth: 1.2)
             )
-            .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 14)) }
+            .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 14)) }
         }
         .buttonStyle(.plain)
         .disabled(isBusy)
