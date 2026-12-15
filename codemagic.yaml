@@ -240,13 +240,25 @@ workflows:
           fi
           # No basta con que exista la carpeta: debe incluir las tres acciones
           # publicadas por DRTPatchAppShortcuts para que Atajos pueda indexarlas.
+          # Exigir las tres clases de acciones y el proveedor AppShortcuts dentro
+          # de los metadatos que iOS usa para indexar Atajos.
+          for required_intent in \
+            DRTActivateSavedCombinationIntent \
+            DRTDeactivateSavedCombinationIntent \
+            DRTDeactivateTextureIntent \
+            DRTPatchAppShortcuts; do
+            if ! grep -R -a -q "$required_intent" "$INTENTS_METADATA"; then
+              echo "ERROR: Metadata.appintents no publicó $required_intent."
+              echo "=== Contenido generado ==="
+              find "$INTENTS_METADATA" -maxdepth 4 -type f -print
+              exit 1
+            fi
+          done
           if ! grep -R -a -E 'ACTIVAR|DESACTIVAR|DESACTIVAR TEXTURA' "$INTENTS_METADATA" >/dev/null; then
-            echo "ERROR: Metadata.appintents no contiene los títulos de los App Shortcuts de X TERMINIO."
-            echo "=== Contenido generado ==="
-            find "$INTENTS_METADATA" -type f -maxdepth 4 -print
+            echo "ERROR: Metadata.appintents no contiene los títulos de las acciones."
             exit 1
           fi
-          echo "App Intents metadata y acciones ACTIVAR/DESACTIVAR verificadas: $INTENTS_METADATA"
+          echo "Metadata.appintents verificada: proveedor y 3 acciones de X TERMINIO presentes."
 
           # Algunos productos pueden dejar Info.plist como enlace simbólico o
           # no copiar el plist de entrada al bundle. IPA/ESign necesitan un
