@@ -37,7 +37,7 @@ SUPPORTED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-    "holo_morty", "holo_bicho_raro", "holo_verde", "holo_gregg",
+    "holo_morty", "holo_bicho_raro", "holo_verde", "holo_gregg_logo",
 })
 # Must match the 16-slot ITUNES STORE catalog emitted by nexus-private-storage-bridge.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
@@ -487,7 +487,7 @@ async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str
 async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
     """Return public profile/rank/career data; provider credentials remain server-side."""
     await require_resource_quota(request, "catalog")
-    api_key = os.environ.get("FREEFIRE_API_KEY", "").strip()
+    api_key = (os.environ.get("FREEFIRE_API_KEY", "") or os.environ.get("FREE_FIRE_API_KEY", "")).strip()
     if not api_key:
         raise HTTPException(503, "Free Fire profile service is not configured.")
     params = {"uid": request.uid, "region": request.region}
