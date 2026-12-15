@@ -45,6 +45,8 @@ class DirectActivationTests(unittest.TestCase):
         )
         self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", activate)
         self.assertIn("uiActivatedSlotsKey", activate)
+        self.assertIn("retainedSlots + slots", activate)
+        self.assertIn("trackedSlots.map(\\.rawValue)", activate)
         self.assertIn("guard !slots.isEmpty", activate)
 
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
@@ -60,6 +62,7 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("static func apply(_ slots: [DRTBundledPatchSlot]) throws", SOURCE)
         self.assertIn("static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int", SOURCE)
         self.assertIn("refreshCatalog(force: true)", SOURCE)
+        self.assertIn("trackedSlots.map(\\.rawValue)", SOURCE)
 
     def test_shortcuts_are_no_longer_published_or_shown_in_the_ui(self):
         self.assertNotIn("DRTPatchAppShortcuts", SOURCE)
