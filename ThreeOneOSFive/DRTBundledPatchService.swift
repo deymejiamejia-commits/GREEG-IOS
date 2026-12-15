@@ -702,7 +702,7 @@ enum DRTBundledPatchService {
             throw DRTCombinedSelectionError.incomplete
         }
         for slot in slots {
-            guard slot.isProtectedCatalogSlot, DRTPrivatePatchMetadata.isEnabled(slot) else {
+            guard DRTPrivatePatchMetadata.isEnabled(slot) else {
                 throw DRTBundledPatchError.optionUnavailable
             }
         }
