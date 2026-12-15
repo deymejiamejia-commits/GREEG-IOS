@@ -141,6 +141,11 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         self.assertNotIn("AlokModel in Resources", project)
         self.assertIn("path = AlokModel;", project)
 
+
+    def test_rejects_private_nd_package(self):
+        (self.app / "private.nd").write_bytes(b"example data")
+        self.assertTrue(scan(self.app))
+
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
