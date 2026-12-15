@@ -1887,66 +1887,6 @@ private struct NexusSpaceBackdrop: View {
 }
 
 
-private struct NexusShortcutHubSheet: View {
-    let saveSelection: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 14) {
-                Text("ATAJOS DE X TERMINIO")
-                    .font(.system(size: 19, weight: .black))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("La configuración se guarda desde X TERMINIO con GUARDAR PARA ATAJOS. No se guarda ni se activa desde esta pantalla.")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.72))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                shortcutInfo("ACTIVAR", detail: "Aplica la configuración guardada", icon: "bolt.fill")
-                shortcutInfo("DESACTIVAR", detail: "Restaura INICIO y HOLOGRAMAS", icon: "power")
-                shortcutInfo("DESACTIVAR TEXTURA", detail: "Restaura únicamente la textura", icon: "eraser.fill")
-
-                Spacer(minLength: 0)
-                ShortcutsLink()
-                    .shortcutsLinkStyle(.dark)
-                    .frame(maxWidth: .infinity)
-                Text("Abre la página de X TERMINIO en Atajos. Allí encontrarás las acciones anteriores para añadirlas a tus propios atajos.")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.58))
-                    .multilineTextAlignment(.center)
-            }
-            .padding(20)
-            .background(Color.black.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("CERRAR") { dismiss() }.foregroundStyle(.white)
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-
-    private func shortcutInfo(_ title: String, detail: String, icon: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .bold))
-                .frame(width: 38, height: 38)
-                .background(Color(red: 0.32, green: 0.025, blue: 0.06), in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .black))
-                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.65))
-            }
-            Spacer()
-        }
-        .foregroundStyle(.white)
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(red: 0.92, green: 0.12, blue: 0.20).opacity(0.7)))
-    }
-}
-
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -2053,9 +1993,6 @@ private struct NexusNativeHome: View {
             }
         }
         .background { NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea() }
-        .sheet(isPresented: $showingShortcutHub) {
-            NexusShortcutHubSheet(saveSelection: saveSelection)
-        }
         .task {
             while !Task.isCancelled {
                 if scenePhase == .active { await appearance.refresh() }
@@ -2368,8 +2305,7 @@ private struct DRTExternalPanel: View {
                 }
                 if normalized.isEmpty { shortcutTextureSelection = nil; patchDiagnostic = nil }
                 else if let slot {
-                    // La textura queda seleccionada para el perfil de Atajos.
-                    // No se aplica hasta ejecutar ACTIVAR desde el atajo.
+                    // La textura solo queda seleccionada; se aplica al tocar ACTIVAR.
                     shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot
                     patchDiagnostic = nil
                 }
@@ -3070,7 +3006,7 @@ private struct DRTExternalPanel: View {
                             DRTRemoteOptionSelectionStore.selectedKey(for: .textures) == option.id
                         Button {
                             if let active = DRTBundledPatchService.activeSlot(in: .textures), active.isRemoteCatalogOption {
-                                patchDiagnostic = "Desactiva primero la opción remota activa desde Atajos antes de cambiarla."
+                                patchDiagnostic = "Desactiva primero la opción remota activa antes de cambiarla."
                                 return
                             }
                             let next = selected ? nil : option.id
@@ -3347,13 +3283,6 @@ private struct DRTExternalPanel: View {
             if !freeFireUID.isEmpty {
                 Task { await loadFreeFireProfile() }
             }
-            if let saved = DRTSavedPatchProfile.load() {
-                shortcutHologramSelection = saved.hologramSlot
-                shortcutAimSelection = saved.aimSlot
-                shortcutTextureSelection = saved.textureSlot
-            }
-            // La selección de la pantalla INICIO es independiente del perfil
-            // guardado para Atajos y no debe restablecerse al cambiar de sección.
             if let storedAim = UserDefaults.standard.string(
                 forKey: "nexus.3105.shortcut.aim.selection.v1"
             ) {
@@ -3388,7 +3317,7 @@ private struct DRTExternalPanel: View {
                 activeSlots: Set(shortcutTextureSelection.map { [$0.rawValue] } ?? []),
                 isBusy: patchBusy
             ) { slot, _ in
-                // Elegir textura no aplica el parche: solo prepara el perfil del atajo.
+                // Elegir textura no aplica el parche; solo cambia la selección pendiente.
                 shortcutTextureSelection = shortcutTextureSelection == slot ? nil : slot
                 patchDiagnostic = nil
             }
@@ -3756,7 +3685,7 @@ private struct DRTExternalPanel: View {
                 Button {
                     selectShortcutHologram(choice.rawValue)
                 } label: {
-                    Label(active ? "SELECCIONADO" : "SELECCIONAR PARA ATAJO",
+                    Label(active ? "SELECCIONADO" : "SELECCIONAR",
                           systemImage: active ? "checkmark.circle.fill" : "sparkles")
                         .font(.system(size: 12, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
@@ -3875,7 +3804,7 @@ private struct DRTExternalPanel: View {
                     .multilineTextAlignment(.center)
                 HStack(spacing: 4) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "power")
-                    Text(selected ? "SELECCIONADO" : "ELEGIR PARA ATAJO")
+                    Text(selected ? "SELECCIONADO" : "SELECCIONAR")
                 }
                 .font(.system(size: 10, weight: .heavy))
                 .foregroundStyle(selected ? .green : tint)
@@ -3983,8 +3912,7 @@ private struct DRTExternalPanel: View {
         .shadow(color: active ? lucioViolet : .clear, radius: active ? 13 : 0)
     }
 
-    // INICIO solo modifica la selección que se guardará para Atajos.
-    // La aplicación real del paquete ocurre exclusivamente desde ACTIVAR.
+    // INICIO modifica únicamente la selección pendiente; ACTIVAR aplica los cambios.
     private func selectHomeTarget(_ name: String) {
         guard !patchBusy else { return }
         selectShortcutAim(name)
@@ -4287,7 +4215,7 @@ private struct DRTExternalPanel: View {
             case .unexpectedContents: return "El archivo .3105 no coincide con el esperado."
             case .changedTarget: return "El archivo del juego cambió desde la última aplicación."
             case .targetMissing: return "No se encontró el archivo real del juego en la ruta esperada. No se aplicó ningún cambio; revisa la versión y los permisos de acceso."
-            case .optionUnavailable: return "Esta opción fue eliminada del catálogo. Actualiza el catálogo y selecciona otra opción antes de activar desde Atajos."
+            case .optionUnavailable: return "Esta opción fue eliminada del catálogo. Actualiza el catálogo y selecciona otra opción antes de activar."
             }
         }
         if let packageError = error as? PatchPackageError {
