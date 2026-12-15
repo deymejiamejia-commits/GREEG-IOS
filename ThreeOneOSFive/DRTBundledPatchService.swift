@@ -1511,7 +1511,7 @@ enum DRTCombinedPatchCoordinator {
                 let enabled = try DRTBundledPatchService.toggle(slot)
                 guard !enabled,
                       DRTBundledPatchService.activeSlot(in: slot.group) != slot else {
-                    throw DRTSavedPatchShortcutError.unchanged
+                    throw DRTCombinedSelectionError.unexpectedState
                 }
                 UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
                 restored += 1
