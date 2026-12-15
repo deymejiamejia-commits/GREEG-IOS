@@ -462,11 +462,12 @@ private struct VMExternalExactLoginView: View {
                     )
             }
             VStack(spacing: 10) {
-                Image(systemName: "music.note.list")
-                    .font(.system(size: 52, weight: .black))
-                    .foregroundStyle(.white)
+                Image("ITunesStoreLogo")
+                    .resizable()
+                    .scaledToFit()
                     .frame(width: 98, height: 98)
                     .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 25))
+                    .clipShape(RoundedRectangle(cornerRadius: 25))
                     .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(.white.opacity(0.32)))
                 Text("ITUNES STORE")
                     .font(.system(size: min(34, max(24, width * 0.085)), weight: .black, design: .rounded))

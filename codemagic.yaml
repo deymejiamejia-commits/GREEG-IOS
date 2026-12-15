@@ -143,12 +143,13 @@ workflows:
           cd "$CM_BUILD_DIR"
           python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
 
-      - name: "2.9 - Reparar iconos del catálogo iOS"
+      - name: "2.9 - Integrar icono y logo ITUNES STORE desde el catálogo privado"
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
+          python3 scripts/prepare_itunes_store_assets.py --root "$CM_BUILD_DIR" --app 3105
 
-          # El archivo recibido era JPEG 640x640 aunque se llamaba .png.
+          # Confirmar PNG cuadrado y 1024x1024 antes de compilar.
           # Convertirlo de verdad a PNG y al tamaño obligatorio del App Store.
           ICON="ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
           test -s "$ICON"
