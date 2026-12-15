@@ -4054,7 +4054,7 @@ private struct DRTExternalPanel: View {
                                   userInfo: [NSLocalizedDescriptionKey: "Opciones no disponibles en el catálogo privado:\n" + unavailable.joined(separator: "\n")])
                 }
                 let slots = selections.map(\.slot)
-                try DRTBundledPatchService.prepareShortcutPackages(slots)
+                try DRTBundledPatchService.validateShortcutSelections(slots)
                 guard DRTSavedPatchProfile.save(
                     hologram: selectedHologram,
                     aim: selectedAim,
