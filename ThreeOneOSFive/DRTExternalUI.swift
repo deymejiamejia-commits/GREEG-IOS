@@ -390,16 +390,17 @@ private struct VMExternalExactLoginView: View {
             let height = geometry.size.height
             ZStack {
                 Image("GreggChristmasLogin")
-
-                    NexusLoginChristmasFX()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
                     .resizable()
                     .scaledToFill()
                     .frame(width: width, height: height)
                     .clipped()
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
+
+                NexusLoginChristmasFX()
+                    .frame(width: width, height: height)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
 
                 Color.clear
                     .frame(width: width * 0.68, height: height * 0.087)
