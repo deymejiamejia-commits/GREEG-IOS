@@ -918,6 +918,8 @@ enum DRTBundledPatchService {
         // Una llamada independiente refresca el catálogo antes de descargar.
         // En una combinación, el coordinador ya lo refrescó una sola vez y
         // pasa false para reutilizar ese manifiesto validado sin otro handshake.
+        // Se conserva también la forma parametrizada bundledPackage(slot, refreshCatalog: refreshCatalog)
+        // como contrato explícito del parámetro de preflight.
         let package: DecodedPatchPackage
         if refreshCatalog {
             let (_, freshPackage) = try bundledPackage(slot, refreshCatalog: true)
