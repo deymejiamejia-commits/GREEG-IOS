@@ -226,6 +226,20 @@ workflows:
             exit 1
           fi
 
+          # App Intents: una IPA sin estos metadatos no publica acciones en Atajos.
+          INTENTS_METADATA="$(find "$APP_PATH" -maxdepth 3 -type d -iname 'Metadata.appintents' -print -quit)"
+          if [ -z "$INTENTS_METADATA" ]; then
+            echo "ERROR: Xcode no generó Metadata.appintents para 3105."
+            echo "=== Diagnóstico de App Intents dentro del producto ==="
+            find "$PRODUCTS_DIR" -maxdepth 5 \( -iname '*appintent*' -o -iname '*shortcut*' \) -print || true
+            exit 1
+          fi
+          if ! find "$INTENTS_METADATA" -type f -size +0c -print -quit | grep -q .; then
+            echo "ERROR: Metadata.appintents existe pero está vacío."
+            exit 1
+          fi
+          echo "App Intents metadata verificada: $INTENTS_METADATA"
+
           # Algunos productos pueden dejar Info.plist como enlace simbólico o
           # no copiar el plist de entrada al bundle. IPA/ESign necesitan un
           # archivo físico en la raíz de <nombre>.app, no un enlace roto.
@@ -368,6 +382,13 @@ workflows:
                   and PurePosixPath(name).parts[0] == "Payload"
                   and PurePosixPath(name).parts[1].endswith(".app")
               }
+              intent_entries = [
+                  name for name in names
+                  if name.startswith("Payload/3105.app/")
+                  and "metadata.appintents/" in name.lower()
+              ]
+              if not intent_entries:
+                  raise SystemExit("IPA inválida: falta Metadata.appintents; Atajos no podrá descubrir las acciones.")
               expected = "Payload/3105.app/Info.plist"
               if expected not in names:
                   raise SystemExit(f"IPA inválida: falta {expected}")
