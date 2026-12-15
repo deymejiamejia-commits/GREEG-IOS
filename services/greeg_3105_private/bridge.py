@@ -126,7 +126,7 @@ def client_attestation_request(
 
 def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
     """Validate a license and bind the device through the isolated Supabase bridge."""
-    hash_secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
+    hash_secret = os.environ.get("ITUNES_STORE_LICENSE_HASH_SECRET", "")
     if not hash_secret:
         raise RuntimeError("License hash secret is not configured.")
     metadata = {
@@ -145,7 +145,7 @@ def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) 
 
 
 def license_sync(app_id: Literal["3105", "3106"], license_hash: str, expires_at: str) -> None:
-    """Mirror a newly issued universal NEXUS key into the private license registry."""
+    """Mirror a newly issued ITUNES STORE license key into the private license registry."""
     if len(license_hash) != 64 or any(c not in "0123456789abcdef" for c in license_hash):
         raise ValueError("Invalid license fingerprint.")
     response = signed_request(
