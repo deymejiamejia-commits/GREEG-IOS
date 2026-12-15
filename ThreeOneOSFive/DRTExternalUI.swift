@@ -2844,7 +2844,7 @@ private struct DRTExternalPanel: View {
                 Spacer()
                 Menu {
                     Button("ID") { editFreeFireID() }
-                    Button("TEXTURAS") { openNativePage(.textures) }
+                    EmptyView()
                     Divider()
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
@@ -2888,7 +2888,7 @@ private struct DRTExternalPanel: View {
         let pageTitle: String
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
-        case .textures: pageTitle = "TEXTURAS"
+        case .textures: pageTitle = ""
         case .status: pageTitle = "ESTADISTICAS"
         }
         return ScrollView {
@@ -2907,7 +2907,7 @@ private struct DRTExternalPanel: View {
                     Menu {
                         Button("ID") { editFreeFireID() }
                         Button("ESTADISTICAS") { openNativePage(.status) }
-                        Button("TEXTURAS") { openNativePage(.textures) }
+                        EmptyView()
                         Divider()
                         } label: {
                         Image(systemName: "ellipsis")
@@ -5098,7 +5098,7 @@ private struct DRTTextureOptionsSheet: View {
                 .padding(18)
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("TEXTURAS")
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
