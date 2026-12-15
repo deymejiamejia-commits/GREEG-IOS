@@ -1324,18 +1324,21 @@ private actor DRTSavedPatchShortcutCoordinator {
 
     func deactivate() throws -> Int {
         let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
-        // INICIO y HOLOGRAMAS se restauran aquí; las texturas nunca se tocan.
+        // Primero restaurar exactamente los slots guardados de INICIO/HOLOGRAMAS.
+        // Las texturas se excluyen y tienen su propio atajo.
         let slots = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
             .filter { $0.group != .textures }
-        let restored: Int
+        let restoredSelection: Int
         if slots.isEmpty {
-            // También cubre activaciones que solo contenían una textura.
-            restored = 0
+            restoredSelection = 0
         } else {
-            restored = try DRTCombinedPatchCoordinator.deactivate(slots)
+            restoredSelection = try DRTCombinedPatchCoordinator.deactivate(slots)
         }
+        // Completar la restauración de cualquier otro pad activo de INICIO
+        // u HOLOGRAMAS. deactivateAll no incluye texturas ni catálogo remoto.
+        let restoredRemaining = try DRTBundledPatchService.deactivateAll()
         UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
-        return restored
+        return restoredSelection + restoredRemaining
     }
     func deactivateTexture() throws -> Bool {
         // Restaurar solo el recibo de la textura actualmente aplicada.
