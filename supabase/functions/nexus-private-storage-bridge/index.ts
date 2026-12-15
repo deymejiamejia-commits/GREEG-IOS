@@ -8,18 +8,12 @@ if (secretKeysRaw) {
 }
 if (!SUPABASE_URL || !serviceKey) throw new Error("Supabase server credentials are not configured.");
 const admin = createClient(SUPABASE_URL, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-const BUCKET = "gregg-catalogo-privado";
+const BUCKET = "nexus-hack-private";
 const PUBLIC_KEYS: Record<string, string> = {
-  "3105": "MEXfDeTix7t3p4+A2SpJltaT93xO4t9JIJvw3srvfHc=",
-  "3106": "YekIZCiYMdXVqEwKwOQhbxifuymGhwIim+860nRzHi0=",
+  "3105": "A+SECP/I1ghVZoMlvMiBgEPfV/DLIEJyluSl+maRtQo=",
+  "3106": "A+SECP/I1ghVZoMlvMiBgEPfV/DLIEJyluSl+maRtQo=",
 };
-const SLOT_ALIASES: Record<string, string> = {
-  bubbles: "holo_calavera", nexus_logo: "holo_fuego",
-  holo_personaje: "holo_hallowen", pablo: "holo_sangre",
-  mencho: "holo_verde", sky_nexus: "sky_cartas",
-  texture_maduro_preso_2: "texture_maduro_preso",
-  texture_presidente_el_salvador: "texture_presidente_del_salvador",
-};
+const SLOT_ALIASES: Record<string, string> = {};
 const ALLOWED_QUOTA_KINDS = new Set(["ip", "key", "download", "catalog"]);
 const ALLOWED_EVENTS = new Set([
   "license_denied", "device_mismatch", "suspicious_traffic",
@@ -28,10 +22,7 @@ const ALLOWED_EVENTS = new Set([
 ]);
 const ALLOWED_SLOTS = [
   "head","neck","chest","drag","head_antena","body_antena","neck_antena","drag_antena",
-  "bubbles","nexus_logo","holo_personaje","pablo","mencho","holo_morty","holo_bicho_verde",
-  "holo_gregg","sky_mia","sky_scarface","sky_nexus","texture_goku","texture_gordo",
-  "texture_javier_miller","texture_maduro_nike","texture_maduro_normal","texture_maduro_preso_2",
-  "texture_presidente_el_salvador","texture_zelika_gordo","texture_zelika_normal"
+  "holo_calavera","holo_fuego","holo_hallowen","holo_sangre","holo_gregg","holo_morty","holo_bicho_verde","holo_verde"
 ];
 
 function b64(s: string): Uint8Array {
@@ -62,13 +53,12 @@ async function verifyP256(publicKeyB64: string, signatureB64: string, message: s
   const key = await crypto.subtle.importKey("raw", pub, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
   return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, sig, new TextEncoder().encode(message));
 }
-async function activeDevice(appId: string, deviceHash: string): Promise<boolean> {
-  const { data: devices, error } = await admin.from("nexus_devices").select("license_id")
-    .eq("app_id", appId).eq("device_hash", deviceHash).is("deactivated_at", null).limit(1);
-  if (error || !devices?.length) return false;
-  const { data: lic, error: le } = await admin.from("nexus_licenses")
-    .select("id,status,expires_at").eq("id", devices[0].license_id).maybeSingle();
-  return !le && !!lic && lic.status === "active" && new Date(lic.expires_at).getTime() > Date.now();
+async function activeDevice(appId: string, licenseHash: string, deviceHash: string): Promise<boolean> {
+  const { data: key, error } = await admin.from("itunes_store_license_keys")
+    .select("status,bound_app_id,bound_device_id,expires_at")
+    .eq("key_hash", licenseHash).maybeSingle();
+  return !error && !!key && key.status === "active" && key.bound_app_id === appId &&
+    key.bound_device_id === deviceHash && new Date(key.expires_at).getTime() > Date.now();
 }
 async function consumeChallenge(id: string): Promise<boolean> {
   const { data, error } = await admin.from("nexus_attestation_challenges")
@@ -83,7 +73,7 @@ async function downloadAsset(appId: string, slot: string): Promise<Response> {
     .select("asset_key,object_path,content_type,category,app_ids")
     .eq("asset_key", assetKey).eq("enabled", true).maybeSingle();
   if (error || !row || !Array.isArray(row.app_ids) || !row.app_ids.includes(appId) ||
-      !["control", "hologram", "sky", "texture"].includes(row.category)) {
+      !["control", "hologram"].includes(row.category)) {
     return json({ error: "package_not_found" }, 404);
   }
   const { data: file, error: storageError } = await admin.storage.from(BUCKET).download(row.object_path);
@@ -172,7 +162,7 @@ Deno.serve(async (req: Request) => {
       if ((p.purpose === "enroll" && (p.request_scope !== "register" || p.key_id !== null)) ||
           (p.purpose === "request" && (!p.key_id || (p.request_scope !== "/api/v1/catalog" &&
             p.request_scope !== "/api/v1/freefire/profile" && !p.request_scope.startsWith("/api/v1/patches/") && !p.request_scope.startsWith("/api/v1/ui-assets/"))))) return json({ error: "invalid_challenge_scope" }, 400);
-      if (!await activeDevice(appId, p.device_hash)) return json({ error: "license_denied" }, 403);
+      if (!await activeDevice(appId, p.license_hash, p.device_hash)) return json({ error: "license_denied" }, 403);
       if (p.purpose === "request") {
         const { data: registered, error } = await admin.from("nexus_client_attestation_keys").select("id")
           .eq("app_id", appId).eq("license_hash", p.license_hash).eq("device_hash", p.device_hash)
@@ -207,7 +197,7 @@ Deno.serve(async (req: Request) => {
         .eq("purpose", "enroll").eq("request_scope", "register").is("consumed_at", null)
         .gt("expires_at", new Date().toISOString()).maybeSingle();
       if (error || !ch || ch.challenge_hash !== await sha256(new TextEncoder().encode(p.challenge))) return json({ error: "challenge_invalid" }, 403);
-      if (!await activeDevice(appId, p.device_hash)) return json({ error: "license_denied" }, 403);
+      if (!await activeDevice(appId, p.license_hash, p.device_hash)) return json({ error: "license_denied" }, 403);
       // The DB license_hash is the bot's private HMAC fingerprint. The iOS
       // client signs SHA-256(raw key), carried separately as license_signing_hash.
       const message = ["VMSTORE-CLIENT-KEY-ENROLL-V1", appId, p.license_signing_hash, p.device_hash,
@@ -238,7 +228,7 @@ Deno.serve(async (req: Request) => {
         .eq("purpose", "request").eq("request_scope", p.request_scope).eq("key_id", p.key_id)
         .is("consumed_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
       if (error || !ch || ch.challenge_hash !== await sha256(new TextEncoder().encode(p.challenge)) ||
-          !await activeDevice(appId, p.device_hash)) return json({ attested: false }, 403);
+          !await activeDevice(appId, p.license_hash, p.device_hash)) return json({ attested: false }, 403);
       const { data: clientKey, error: keyError } = await admin.from("nexus_client_attestation_keys")
         .select("id,public_key_b64,encryption_public_key_b64").eq("app_id", appId).eq("license_hash", p.license_hash)
         .eq("device_hash", p.device_hash).eq("key_id", p.key_id).is("revoked_at", null)
@@ -256,69 +246,24 @@ Deno.serve(async (req: Request) => {
 
     if (op === "license_sync") {
       if (slot !== "security" || typeof p.license_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.license_hash) ||
-          typeof p.device_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.device_hash) ||
           typeof p.expires_at !== "string") return json({ ok: false, error: "invalid_license_mirror" }, 400);
-      const expiry = Date.parse(p.expires_at);
-      if (!Number.isFinite(expiry) || expiry <= Date.now()) return json({ ok: false, error: "invalid_license_expiry" }, 400);
-      const { data: lic, error } = await admin.from("nexus_licenses").upsert({
-        app_id: appId, license_hash: p.license_hash, status: "active",
-        expires_at: new Date(expiry).toISOString(), max_devices: 1,
-      }, { onConflict: "app_id,license_hash" }).select("id").single();
-      if (error || !lic) return json({ ok: false, error: "license_mirror_unavailable" }, 503);
-      const { data: activeDevices, error: lookupError } = await admin.from("nexus_devices").select("id,device_hash")
-        .eq("license_id", lic.id).eq("app_id", appId).is("deactivated_at", null);
-      if (lookupError) return json({ ok: false, error: "device_mirror_unavailable" }, 503);
-      // Gregg is the authoritative license/device validator. Reaching this
-      // operation means it has already accepted this exact app_id + device_id.
-      // Reconcile the private attestation mirror to that confirmed binding:
-      // retire stale device rows before inserting the currently authorized one.
-      const staleIds = (activeDevices || [])
-        .filter((device: { id: string; device_hash: string }) => device.device_hash !== p.device_hash)
-        .map((device: { id: string }) => device.id);
-      if (staleIds.length) {
-        const { error: retireError } = await admin.from("nexus_devices")
-          .update({ deactivated_at: new Date().toISOString() }).in("id", staleIds);
-        if (retireError) return json({ ok: false, error: "device_mirror_retire_failed" }, 503);
-      }
-      const existing = (activeDevices || []).find(
-        (device: { id: string; device_hash: string }) => device.device_hash === p.device_hash
-      );
-      if (existing) {
-        const { error: updateError } = await admin.from("nexus_devices")
-          .update({ last_seen_at: new Date().toISOString() }).eq("id", existing.id);
-        if (updateError) return json({ ok: false, error: "device_mirror_update_failed" }, 503);
-      } else {
-        const { error: insertError } = await admin.from("nexus_devices").insert({
-          license_id: lic.id, app_id: appId, device_hash: p.device_hash,
-        });
-        if (insertError) return json({ ok: false, error: "device_mirror_insert_failed" }, 409);
-      }
+      const { data: key, error } = await admin.from("itunes_store_license_keys")
+        .select("status,bound_app_id,expires_at").eq("key_hash", p.license_hash).maybeSingle();
+      if (error || !key || key.status !== "active" || key.bound_app_id !== appId ||
+          Date.parse(key.expires_at) <= Date.now()) return json({ ok: false, error: "license_mirror_unavailable" }, 403);
       return json({ ok: true });
     }
 
     if (op === "license") {
       if (slot !== "security" || typeof p.license_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.license_hash) ||
           typeof p.device_hash !== "string" || !/^[a-f0-9]{64}$/.test(p.device_hash)) return json({ valid: false }, 400);
-      const { data: lic, error } = await admin.from("nexus_licenses")
-        .select("id,status,expires_at,max_devices").eq("app_id", appId)
-        .eq("license_hash", p.license_hash).maybeSingle();
-      if (error || !lic || lic.status !== "active" || new Date(lic.expires_at).getTime() <= Date.now()) return json({ valid: false });
-      const { data: device, error: deviceError } = await admin.from("nexus_devices").select("id")
-        .eq("license_id", lic.id).eq("app_id", appId).eq("device_hash", p.device_hash)
-        .is("deactivated_at", null).maybeSingle();
-      if (deviceError) return json({ valid: false }, 503);
-      if (device) {
-        await admin.from("nexus_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
-      } else {
-        const { count, error: countError } = await admin.from("nexus_devices").select("id", { count: "exact", head: true })
-          .eq("license_id", lic.id).is("deactivated_at", null);
-        if (countError || (count ?? 0) >= lic.max_devices) return json({ valid: false, state: "device_mismatch" });
-        const { error: insertError } = await admin.from("nexus_devices").insert({
-          license_id: lic.id, app_id: appId, device_hash: p.device_hash,
-        });
-        if (insertError) return json({ valid: false, state: "device_mismatch" });
+      const { data: key, error } = await admin.from("itunes_store_license_keys")
+        .select("status,bound_app_id,bound_device_id,expires_at").eq("key_hash", p.license_hash).maybeSingle();
+      if (error || !key || key.status !== "active" || key.bound_app_id !== appId ||
+          key.bound_device_id !== p.device_hash || new Date(key.expires_at).getTime() <= Date.now()) {
+        return json({ valid: false });
       }
-      return json({ valid: true, expires_at: lic.expires_at, allowed_slots: ALLOWED_SLOTS });
+      return json({ valid: true, expires_at: key.expires_at, allowed_slots: ALLOWED_SLOTS });
     }
 
     return json({ error: "unsupported_operation" }, 400);
