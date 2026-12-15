@@ -52,10 +52,17 @@ _private_request_limiter = SlidingWindowLimiter()
 
 def _license_fingerprint(key: str) -> str:
     """Match bridge.license_validate: same private HMAC fingerprint for every license path."""
-    secret = os.environ.get("NEXUS_LICENSE_HASH_SECRET", "") or os.environ.get("KEY_HASH_SECRET", "")
+    normalized_text = " ".join(key.strip().upper().split())
+    if not re.fullmatch(r"ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
+        raise HTTPException(403, "La key no fue generada por el bot ITUNES STORE actual.")
+    secret = (
+        os.environ.get("ITUNES_STORE_LICENSE_HASH_SECRET", "")
+        or os.environ.get("NEXUS_LICENSE_HASH_SECRET", "")
+        or os.environ.get("KEY_HASH_SECRET", "")
+    )
     if not secret:
         raise HTTPException(503, "License fingerprint service unavailable.")
-    normalized = " ".join(key.split()).upper().encode("utf-8")
+    normalized = normalized_text.encode("utf-8")
     return hmac.new(secret.encode("utf-8"), normalized, hashlib.sha256).hexdigest()
 
 
