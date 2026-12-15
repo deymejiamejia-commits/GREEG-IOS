@@ -167,7 +167,7 @@ enum DRTPrivatePatchMetadata {
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
                 "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-                "holo_gregg", "holo_morty", "holo_bicho_verde", "holo_verde"
+                "holo_morty", "holo_bicho_verde", "holo_verde"
             ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
@@ -585,8 +585,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .tocino, .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_verde"
-        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
-        case .neckAntenna: return "neck_antena"
+                case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
         case .nexusLogo: return "holo_fuego"
@@ -616,7 +615,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .bubbles, .nexusLogo: return .hologram
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
