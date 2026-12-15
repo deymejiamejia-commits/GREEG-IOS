@@ -4169,7 +4169,7 @@ private struct DRTExternalPanel: View {
                 patchBusy = false
                 switch outcome {
                 case .success:
-                    UserDefaults.standard.set(slots.map(\\.rawValue), forKey: Self.uiActivatedSlotsKey)
+                    UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.uiActivatedSlotsKey)
                     refreshPatchSelections()
                     patchDiagnostic = "Combinación activada correctamente."
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
