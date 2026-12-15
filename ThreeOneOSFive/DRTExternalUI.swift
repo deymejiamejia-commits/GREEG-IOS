@@ -1035,7 +1035,7 @@ struct DRTExternalRootView: View {
             // La revalidación periódica volverá a comprobar la licencia; 401/403 sí revocan.
             authorizedKey = key
             notifyAuthorized()
-            DRTBundledPatchService.refreshRemoteCatalogNow()
+            try? DRTBundledPatchService.refreshRemoteCatalogNow()
         }
     }
 
@@ -3149,11 +3149,11 @@ private struct DRTExternalPanel: View {
             )).allowsHitTesting(false))
             .overlay(shape.strokeBorder(
                 LinearGradient(
-                    colors: selected ? [XTStyle.gold, .white.opacity(0.85)] : [.white.opacity(0.28), XTStyle.red.opacity(0.62)],
+                    colors: selected ? [Color(red: 0.96, green: 0.72, blue: 0.28), .white.opacity(0.85)] : [.white.opacity(0.28), Color(red: 0.92, green: 0.16, blue: 0.23).opacity(0.62)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 ), lineWidth: selected ? 2 : 1.1
             ))
-            .shadow(color: selected ? XTStyle.gold.opacity(0.24) : XTStyle.red.opacity(0.12),
+            .shadow(color: selected ? Color(red: 0.96, green: 0.72, blue: 0.28).opacity(0.24) : Color(red: 0.92, green: 0.16, blue: 0.23).opacity(0.12),
                     radius: selected ? 12 : 5, y: 4)
             
             .contentShape(shape)
