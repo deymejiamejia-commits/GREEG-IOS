@@ -5,6 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SERVICE = (ROOT / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encoding="utf-8")
 UI = (ROOT / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
+SERVER_UI = (ROOT / "services/greeg_3105_private/nexus_ui.py").read_text(encoding="utf-8")
 ASSETS = ROOT / "ThreeOneOSFive/Assets.xcassets"
 
 
@@ -31,6 +32,11 @@ class RemovedSkyTargetResolutionTests(unittest.TestCase):
         ):
             self.assertNotIn(obsolete, UI)
         self.assertIn("private enum NexusHomePage: String { case holograms, textures, status }", UI)
+
+    def test_server_ui_has_no_retired_sky_page_or_actions(self):
+        for obsolete in ("CIELOS MOD", 'id="skies"', "SKY_MIA", "SKY_SCARFACE", "SKY_NEXUS", 'a==="sky"', "#skies"):
+            self.assertNotIn(obsolete, SERVER_UI)
+        self.assertIn('const pages=["home","holograms","textures","stats"]', SERVER_UI)
 
     def test_retired_sky_only_assets_and_generator_are_absent(self):
         for name in (
