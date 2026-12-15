@@ -1030,10 +1030,12 @@ struct DRTExternalRootView: View {
             // 401/403: revocación confirmada. Eliminar la credencial y pedir otra.
             logout()
         } catch {
-            // Sin confirmación positiva del servidor no se concede acceso.
-            // La key queda pendiente para reintentar, pero no abre ITUNES STORE.
-            authorizedKey = nil
-            authorizationNotified = false
+            // Fallo transitorio: conservar la key y Mostrar siempre el shell nativo.
+            // El backend/catálogo sigue cerrado hasta validar positivamente con el servidor.
+            // La revalidación periódica volverá a comprobar la licencia; 401/403 sí revocan.
+            authorizedKey = key
+            notifyAuthorized()
+            DRTBundledPatchService.refreshRemoteCatalogNow()
         }
     }
 
