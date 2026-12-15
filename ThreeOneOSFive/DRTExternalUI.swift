@@ -2540,9 +2540,9 @@ private struct DRTExternalPanel: View {
     }
 
     private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
-        let cyan = Color(red: 0.28, green: 0.78, blue: 1.0)
-        let violet = Color(red: 0.73, green: 0.30, blue: 1.0)
-        let green = Color(red: 0.24, green: 0.92, blue: 0.56)
+        let cyan = Color(red: 0.22, green: 0.68, blue: 0.66)
+        let violet = Color(red: 0.40, green: 0.48, blue: 0.58)
+        let green = Color(red: 0.20, green: 0.68, blue: 0.47)
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
             profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
         return VStack(alignment: .leading, spacing: 7) {
@@ -2589,7 +2589,7 @@ private struct DRTExternalPanel: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(cyan.opacity(0.65)))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.12)))
 
             HStack(spacing: 9) {
                 freeFireRankCard(title: "BR · CLASIFICATORIA", rank: profile.rank,
@@ -2621,7 +2621,7 @@ private struct DRTExternalPanel: View {
             }
             .padding(7)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(green.opacity(0.45)))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.10)))
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("INFORMACIÓN DEL PERFIL").font(.system(size: 10, weight: .black)).foregroundStyle(violet)
@@ -2632,11 +2632,11 @@ private struct DRTExternalPanel: View {
             .font(.system(size: 9, weight: .semibold))
             .padding(7)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(violet.opacity(0.45)))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.10)))
         }
         .padding(10)
         .background(Color.black.opacity(0.96), in: RoundedRectangle(cornerRadius: 17))
-        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(cyan.opacity(0.78), lineWidth: 1.2))
+        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.12), lineWidth: 1))
     }
 
     private func freeFireCareerReport(_ profile: NexusFreeFireProfile, tint: Color) -> some View {
