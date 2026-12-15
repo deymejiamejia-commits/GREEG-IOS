@@ -36,7 +36,10 @@ class RemovedSkyTargetResolutionTests(unittest.TestCase):
     def test_server_ui_has_no_retired_sky_page_or_actions(self):
         for obsolete in ("CIELOS MOD", 'id="skies"', "SKY_MIA", "SKY_SCARFACE", "SKY_NEXUS", 'a==="sky"', "#skies"):
             self.assertNotIn(obsolete, SERVER_UI)
-        self.assertIn('const pages=["home","holograms","textures","stats"]', SERVER_UI)
+        self.assertNotIn('const pages=["home","holograms","textures","stats"]', SERVER_UI)
+        self.assertNotIn('id="textures"', SERVER_UI)
+        self.assertNotIn('data-page="textures"', SERVER_UI)
+        self.assertIn('const pages=["home","holograms","stats"]', SERVER_UI)
 
     def test_retired_sky_only_assets_and_generator_are_absent(self):
         for name in (
