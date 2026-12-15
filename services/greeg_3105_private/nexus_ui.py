@@ -44,7 +44,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 </style></head>
 <body><div id="app">
 <header><div class="brand">NEXUS <span>EXTERNAL</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
-<div id="menu"><button data-page="stats">ESTADÍSTICAS</button><button data-page="skies">CIELOS MOD</button><button data-page="textures">TEXTURAS</button></div>
+<div id="menu"><button data-page="stats">ESTADÍSTICAS</button><button data-page="textures">TEXTURAS</button></div>
 <main>
 <section class="page active" id="home">
 <div class="hero"><div class="hero-art" aria-hidden="true"></div>
@@ -55,11 +55,6 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="holo" data-action="hologram" data-name="NEXUS_LOGO"><div class="holo-art">LOGO NEXUS</div>LOGO NEXUS</button>
 <button class="holo" data-action="hologram" data-name="HOLO_PERSONAJE"><div class="holo-art">PERSONAJE</div>PERSONAJE</button>
 </div></section>
-<section class="page" id="skies"><div class="section-title">CIELOS MOD</div>
-<div class="card" data-action="sky" data-name="SKY_NEXUS"><div class="card-art">IMAGEN 1</div><div class="card-label">CIELO CON LOGO NEXUS</div></div>
-<div class="card" data-action="sky" data-name="SKY_MIA"><div class="card-art">IMAGEN 2</div><div class="card-label">CIELO MIA KHALIFA</div></div>
-<div class="card" data-action="sky" data-name="SKY_SCARFACE"><div class="card-art">IMAGEN 3</div><div class="card-label">CIELO SCARFACE</div></div>
-</section>
 <section class="page" id="textures"><div class="section-title">TEXTURAS</div><div class="texture-list">
 <div class="item" data-action="texture" data-name="GOKU"><div class="thumb">IMG</div>Goku</div>
 <div class="item" data-action="texture" data-name="GORDO"><div class="thumb">IMG</div>Gordo</div>
@@ -73,22 +68,21 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <nav><button class="active" data-page="home">◎<br>Inicio</button><button data-page="holograms">⬡<br>Hologramas</button></nav>
 </div>
 <script>
-(()=>{const appId="3105";const pages=["home","holograms","skies","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
+(()=>{const appId="3105";const pages=["home","holograms","textures","stats"];function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
 function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:appId,action,name})}catch(e){}}
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 document.getElementById("dots").addEventListener("click",()=>document.getElementById("menu").classList.toggle("open"));
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.page);if(b.dataset.page==="stats")send("stats","OPEN")}));
 function selectOnly(selector,element){const wasSelected=element.classList.contains("selected");document.querySelectorAll(selector).forEach(item=>{item.classList.remove("selected");if(item.classList.contains("target"))item.classList.remove("on");});if(!wasSelected){element.classList.add("selected");if(element.classList.contains("target"))element.classList.add("on");}return !wasSelected;}
-document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;let selector=null;if(a==="toggle")selector=".target";else if(a==="hologram")selector=".holo";else if(a==="sky")selector="#skies .card";else if(a==="texture")selector="#textures .item";if(selector){const selected=selectOnly(selector,el);send(a,selected?n:"");return;}send(a,n)}));
+document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const a=el.dataset.action,n=el.dataset.name;let selector=null;if(a==="toggle")selector=".target";else if(a==="hologram")selector=".holo";else if(a==="texture")selector="#textures .item";if(selector){const selected=selectOnly(selector,el);send(a,selected?n:"");return;}send(a,n)}));
 function hydratePatchImages(){
 const images=window.NEXUS_PATCH_IMAGES||{};
 const put=(container,key)=>{const url=images[key];if(!container||!url)return;const img=document.createElement("img");img.src=url;img.alt=key;img.loading="lazy";container.replaceChildren(img);};
-document.querySelectorAll("#skies .card").forEach(el=>put(el.querySelector(".card-art"),el.dataset.name));
 document.querySelectorAll("#textures .item").forEach(el=>{const key="TEXTURE_"+el.dataset.name.toUpperCase().replace(/ /g,"_").replace(/-/g,"_");put(el.querySelector(".thumb"),key);});
 document.querySelectorAll("#holograms .holo").forEach(el=>{const key=el.dataset.name==="BUBBLES"?"BUBBLES":el.dataset.name;put(el.querySelector(".holo-art"),key);});const hero=document.querySelector(".hero-art");if(hero&&window.NEXUS_BACKGROUND_IMAGE)hero.style.backgroundImage=`linear-gradient(#06101a55,#06101a55),url("${window.NEXUS_BACKGROUND_IMAGE}")`;
 }
 window.addEventListener("nexus-patch-images-ready",hydratePatchImages);hydratePatchImages();
-function resendSelectionsAndSave(){const chosen=[[".target.on","toggle"],[".holo.selected","hologram"],["#skies .card.selected","sky"],["#textures .item.selected","texture"]];for(const [selector,action] of chosen){const item=document.querySelector(selector);if(item?.dataset.name)send(action,item.dataset.name);}send("save","SELECTION");}
+function resendSelectionsAndSave(){const chosen=[[".target.on","toggle"],[".holo.selected","hologram"],["#textures .item.selected","texture"]];for(const [selector,action] of chosen){const item=document.querySelector(selector);if(item?.dataset.name)send(action,item.dataset.name);}send("save","SELECTION");}
 document.getElementById("saveConfig")?.addEventListener("click",resendSelectionsAndSave);
 })();
 </script></body></html>'''
