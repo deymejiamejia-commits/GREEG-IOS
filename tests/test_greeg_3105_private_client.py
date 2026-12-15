@@ -134,10 +134,11 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("DRTPrivatePatchMetadata.update(raw)", SOURCE)
         self.assertIn("static var openAppWhenRun: Bool = false", SOURCE)
 
-    def test_saving_shortcut_selection_does_not_download_patch_bytes(self):
-        validator = SOURCE.split("static func validateShortcutSelections", 1)[1].split(
+    def test_validating_selected_slots_checks_catalog_without_downloading_patch_bytes(self):
+        validator = SOURCE.split("static func validateSelectedSlots", 1)[1].split(
             "static func refreshRemoteCatalogNow", 1
         )[0]
+        self.assertIn("refreshCatalog(force: false)", validator)
         self.assertNotIn("bundledPackage(", validator)
         self.assertNotIn("download(", validator)
         self.assertIn("DRTPrivatePatchMetadata.isEnabled(slot)", validator)
@@ -159,23 +160,31 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("removeItem(at: legacyKeyURL)", runtime)
 
 
-    def test_home_selection_can_be_saved_and_holograms_include_none(self):
-        ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
-        self.assertIn("saveSelection: saveShortcutSelection", ui)
-        self.assertIn('Button(isSaving ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveSelection)', ui)
-        self.assertIn('hologramTile("SIN HOLO", slot: nil, artwork: nil)', ui)
-        self.assertIn('Marker(title: "HEAD", label: "CABEZA"', ui)
-        self.assertIn('Marker(title: "NECK", label: "CUELLO"', ui)
-        self.assertIn('Marker(title: "CHEST", label: "PECHO"', ui)
-        self.assertIn('Marker(title: "DRAG", label: "DRAG"', ui)
-        self.assertIn("selectTarget: selectHomeTarget", ui)
-        self.assertIn("private func selectHomeTarget(_ name: String)", ui)
-        home_selector = ui.split("private func selectHomeTarget(_ name: String)", 1)[1].split("private func selectShortcutAim", 1)[0]
-        self.assertIn("selectShortcutAim(name)", home_selector)
-        self.assertNotIn("toggleLucioSlot", home_selector)
-        self.assertIn("shortcutAimSelection = shortcutAimSelection == slot ? nil : slot", ui)
-        self.assertIn("shortcutHologramSelection = selected ? nil : slot", ui)
-        self.assertIn("shortcutTextureSelection = shortcutTextureSelection == slot ? nil : slot", ui)
+    def test_selection_requires_explicit_activate_and_deactivate_buttons(self):
+        ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOS/DRTExternalUI.swift").read_text(encoding="utf-8")
+        workflow = ui.split("struct DRTSelectionWorkflow: View", 1)[1]
+        selection_ui = workflow.split("private func activateSelection()", 1)[0]
+        activation = workflow.split("private func activateSelection()", 1)[1].split(
+            "private func deactivateSelection()", 1
+        )[0]
+        deactivation = workflow.split("private func deactivateSelection()", 1)[1]
+
+        # Selecting a card only changes pending UI state; it never applies a patch.
+        self.assertIn("hologram = hologram == slot ? nil : slot", selection_ui)
+        self.assertIn("aim = aim == slot ? nil : slot", selection_ui)
+        self.assertIn("texture = texture == slot ? nil : slot", selection_ui)
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", selection_ui)
+        self.assertNotIn("DRTCombinedPatchCoordinator.deactivate", selection_ui)
+
+        # Applying and restoring are explicit, separate user actions.
+        self.assertIn(':"ACTIVAR"', selection_ui.replace(" ", ""))
+        self.assertIn(':"DESACTIVAR"', selection_ui.replace(" ", ""))
+        self.assertIn("Button(action: activateSelection)", selection_ui)
+        self.assertIn("Button(action: deactivateSelection)", selection_ui)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(selected)", activation)
+        self.assertIn("DRTCombinedPatchCoordinator.deactivate(selected)", deactivation)
+        self.assertIn("activatedSlotsKey", activation)
+        self.assertIn("activatedSlotsKey", deactivation)
 
 if __name__ == "__main__":
     unittest.main()
