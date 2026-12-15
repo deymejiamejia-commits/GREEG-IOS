@@ -40,9 +40,11 @@ class DirectActivationTests(unittest.TestCase):
             "private func deactivateAppliedCombination()", 1
         )[0]
         self.assertIn(
-            "[shortcutAimSelection, shortcutHologramSelection, shortcutTextureSelection].compactMap { $0 }",
+            "[shortcutAimSelection, shortcutHologramSelection].compactMap { $0 }",
             activate,
         )
+        self.assertNotIn("shortcutTextureSelection", activate)
+        self.assertNotIn("shortcutTextureSelection", UI)
         self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", activate)
         self.assertIn("uiActivatedSlotsKey", activate)
         self.assertIn("retainedSlots + slots", activate)
