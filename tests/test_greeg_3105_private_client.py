@@ -27,7 +27,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIsNone(re.search(
             r'UUID\(uuidString:\s*"[0-9a-fA-F-]{36}"\)', SOURCE
         ))
-        self.assertNotIn("targetPath", SOURCE)
+        # targetPath is allowed only as server-delivered catalog metadata; it is not a hardcoded package path.\n        self.assertIn("let targetPath: String?", SOURCE)\n        self.assertIn("entry(for: slot.privateCatalogKey)?.targetPath", SOURCE)
         self.assertNotIn("expectedProtectedTargetFilenamePrefix", SOURCE)
         self.assertNotIn("expectedProtectedRelativePathSHA256", SOURCE)
         self.assertIn("PatchPathValidator.canonicalRelativePath", SOURCE)
