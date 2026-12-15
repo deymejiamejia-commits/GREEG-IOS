@@ -1456,7 +1456,7 @@ private struct NexusRemoteArtwork<Content: View>: View {
                     artwork = cached
                     return
                 }
-                var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 18)
+                var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 8)
                 request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
                 // Do not force no-cache: these private signed previews are immutable
                 // for a catalog revision and should be reused from URLCache.
@@ -3007,7 +3007,7 @@ private struct DRTExternalPanel: View {
                 }
                 group.addTask {
                     var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad,
-                                             timeoutInterval: 10)
+                                             timeoutInterval: 8)
                     request.setValue("image/*", forHTTPHeaderField: "Accept")
                     do {
                         let (data, response) = try await URLSession.shared.data(for: request)
