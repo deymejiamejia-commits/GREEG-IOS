@@ -105,15 +105,17 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertLess(save.index("validateShortcutSelections("), save.index("DRTSavedPatchProfile.save("))
 
 
-    def test_app_shortcuts_are_a_valid_explicit_array(self):
+    def test_app_shortcuts_use_the_official_result_builder(self):
         provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split(
             "private enum DRTShortcutLicenseGuard", 1
         )[0]
+        self.assertIn("@AppShortcutsBuilder", provider)
         self.assertIn("static var appShortcuts: [AppShortcut] {", provider)
-        self.assertIn("[\n            AppShortcut(", provider)
-        self.assertIn('systemImageName: "bolt.shield.fill"\n            ),\n            AppShortcut(', provider)
-        self.assertIn('systemImageName: "power"\n            ),\n            AppShortcut(', provider)
-        self.assertIn('systemImageName: "eraser"\n            )\n        ]', provider)
+        self.assertEqual(provider.count("        AppShortcut("), 3)
+        self.assertNotIn("[\n            AppShortcut(", provider)
+        self.assertIn('systemImageName: "bolt.shield.fill"\n        )\n        AppShortcut(', provider)
+        self.assertIn('systemImageName: "power"\n        )\n        AppShortcut(', provider)
+        self.assertIn('systemImageName: "eraser"\n        )\n    }', provider)
 
     def test_codemagic_checks_intent_metadata_inside_final_ipa(self):
         workflow = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
