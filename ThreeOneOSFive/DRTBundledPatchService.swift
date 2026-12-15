@@ -1318,8 +1318,14 @@ private actor DRTSavedPatchShortcutCoordinator {
     }
 
     func deactivate() throws -> Int {
-        // DESACTIVAR restaura INICIO y HOLOGRAMAS; las texturas tienen acción propia.
-        let restored = try DRTBundledPatchService.deactivateAll()
+        // Restaurar exclusivamente los pads registrados por la última activación.
+        let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
+        guard !savedIDs.isEmpty else { return 0 }
+        let slots = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        guard slots.count == savedIDs.count else {
+            throw DRTSavedPatchShortcutError.unchanged
+        }
+        let restored = try DRTCombinedPatchCoordinator.deactivate(slots)
         UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
     }
@@ -1381,7 +1387,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
 struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "DESACTIVAR combinación guardada"
     static var description = IntentDescription(
-        "Restaura INICIO y HOLOGRAMAS. Las texturas se desactivan con su acción independiente.")
+        "Restaura exactamente los pads de la última combinación activada, incluidas las texturas.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
@@ -1395,7 +1401,7 @@ struct DRTDeactivateSavedCombinationIntent: AppIntent {
         if count == 0 {
             return .result(dialog: "No había opciones activas que restaurar.")
         }
-        return .result(dialog: "Se restauraron INICIO y HOLOGRAMAS. Las texturas no se modificaron.")
+        return .result(dialog: "Se restauraron los pads de la combinación guardada.")
     }
 }
 
@@ -1669,6 +1675,40 @@ private enum DRTCombinedPatchCoordinator {
         }
     }
 
+    /// DESACTIVAR restaura exactamente los pads de la combinación activada.
+    /// No descarga recursos: cada restauración usa el recibo verificado localmente.
+    static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int {
+        guard !slots.isEmpty,
+              Set(slots.map(\.group)).count == slots.count else {
+            throw DRTCombinedSelectionError.incomplete
+        }
+        var restored = 0
+        var failures: [String] = []
+        for slot in slots {
+            guard let current = DRTBundledPatchService.activeSlot(in: slot.group) else {
+                continue
+            }
+            guard current == slot else {
+                failures.append("\(slot.group): hay otro pad activo; no se modificó.")
+                continue
+            }
+            do {
+                let enabled = try DRTBundledPatchService.toggle(slot)
+                guard !enabled,
+                      DRTBundledPatchService.activeSlot(in: slot.group) != slot else {
+                    throw DRTSavedPatchShortcutError.unchanged
+                }
+                UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
+                restored += 1
+            } catch {
+                failures.append("\(slot.rawValue): " + error.localizedDescription)
+            }
+        }
+        if !failures.isEmpty {
+            throw DRTCombinedSelectionError.deactivationFailed(failures.joined(separator: "\n"))
+        }
+        return restored
+    }
     private static func activeHashKey(for slot: DRTBundledPatchSlot) -> String {
         "vmstore.active-package-sha256.\(slot.storageKey.lowercased())"
     }
