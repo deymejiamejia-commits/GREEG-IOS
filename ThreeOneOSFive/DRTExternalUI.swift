@@ -2286,8 +2286,6 @@ private struct DRTExternalPanel: View {
             case "hologram":
                 if name.isEmpty { shortcutHologramSelection = nil; patchDiagnostic = nil }
                 else { selectShortcutHologram(name) }
-            case "save":
-                saveShortcutSelection(name)
             case "texture":
                 let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 let slot: DRTBundledPatchSlot?
@@ -3749,7 +3747,7 @@ private struct DRTExternalPanel: View {
     private var hologramsSection: some View {
         lucioCard {
             VStack(alignment: .leading, spacing: 8) {
-                lucioSectionTitle("HOLOGRAMAS", subtitle: "Selecciona y guarda para Atajos",
+                lucioSectionTitle("HOLOGRAMAS", subtitle: "Selecciona una opción",
                                   symbol: "person.3.fill")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -3969,111 +3967,6 @@ private struct DRTExternalPanel: View {
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
-    }
-
-    private static func shortcutVisibleName(for slot: DRTBundledPatchSlot) -> String {
-        if slot == .nexusLogo { return "GREGG LOGO" }
-        if let catalogName = DRTPrivatePatchMetadata.displayName(for: slot),
-           !catalogName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return catalogName
-        }
-        switch slot {
-        case .nexusLogo: return "HOLO FUEGO"
-        case .holoPersonaje: return "Holograma Personaje"
-        case .bubbles: return "HOLO CALAVERA"
-        case .pablo: return "HOLO SANGRE"
-        case .mencho: return "HOLO VERDE"
-        case .holoMorty: return "HOLO MORTY"
-        case .holoBichoRaro: return "HOLO BICHO RARO"
-        case .holoGreggLogo: return "HOLO GREGG LOGO"
-        case .head, .headAntenna: return "CABEZA"
-        case .neck, .neckAntenna: return "CUELLO"
-        case .chest, .chestAntenna: return "PECHO"
-        case .drag, .dragAntenna: return "DRAG"
-        case .textureGoku: return "GOKU"
-        case .textureGordo: return "GORDO"
-        case .textureZelikaGordo: return "ZELIKA GORDO"
-        case .textureZelikaNormal: return "ZELIKA NORMAL"
-        case .textureJavierMiller: return "JAVIER MILLER"
-        case .textureMaduroNike: return "MADURO NIKE"
-        case .textureMaduroNormal: return "MADURO NORMAL"
-        case .textureMaduroPreso2: return "MADURO PRESO"
-        case .texturePresidenteElSalvador: return "PRESIDENTE DEL SALVADOR"
-        default: return slot.rawValue.replacingOccurrences(of: "_", with: " ").uppercased()
-        }
-    }
-
-    private func saveShortcutSelection() {
-        saveShortcutSelection(nil)
-    }
-
-    // La UI remota envía primero eventos compatibles con IPA antiguas y,
-    // además, una selección JSON compacta para que el guardado no dependa
-    // del orden/timing de varios mensajes WKWebView.
-    private func saveShortcutSelection(_ payload: String?) {
-        // Cuando la interfaz envía el JSON, esa selección representa exactamente
-        // las categorías marcadas; no arrastrar categorías de un guardado anterior.
-        if let payload, let data = payload.data(using: .utf8),
-           let selection = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] {
-            shortcutAimSelection = nil
-            shortcutHologramSelection = nil
-            shortcutTextureSelection = nil
-            if let aim = selection["a"], !aim.isEmpty { selectShortcutAim(aim) }
-            if let hologram = selection["h"], !hologram.isEmpty { selectShortcutHologram(hologram) }
-            if let texture = selection["t"], !texture.isEmpty { remoteAction("texture", texture) }
-        }
-        guard !patchBusy else { return }
-        let selections: [(label: String, slot: DRTBundledPatchSlot)] = [
-            shortcutHologramSelection.map { ("Holograma", $0) },
-            shortcutAimSelection.map { ("AIM", $0) },
-            shortcutTextureSelection.map { ("Textura", $0) }
-        ].compactMap { $0 }
-        guard !selections.isEmpty else {
-            patchDiagnostic = "Selecciona al menos una opción (AIM, holograma o textura) antes de guardar."
-            return
-        }
-        let selectedHologram = shortcutHologramSelection
-        let selectedAim = shortcutAimSelection
-        let selectedTexture = shortcutTextureSelection
-        patchBusy = true
-        Task.detached(priority: .userInitiated) {
-            let outcome = Result<String, Error> {
-                try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
-                let selectionSummary = selections.map {
-                    "\($0.label): \(Self.shortcutVisibleName(for: $0.slot))"
-                }.joined(separator: " · ")
-                let unavailable = selections
-                    .filter { !DRTPrivatePatchMetadata.isEnabled($0.slot) }
-                    .map { "\($0.label) (\($0.slot.rawValue))" }
-                guard unavailable.isEmpty else {
-                    throw NSError(domain: "NexusShortcutSave", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "Opciones no disponibles en el catálogo privado:\n" + unavailable.joined(separator: "\n")])
-                }
-                let slots = selections.map(\.slot)
-                try DRTBundledPatchService.validateShortcutSelections(slots)
-                guard DRTSavedPatchProfile.save(
-                    hologram: selectedHologram,
-                    aim: selectedAim,
-                    texture: selectedTexture
-                ) else {
-                    throw NSError(domain: "NexusShortcutSave", code: 2,
-                                  userInfo: [NSLocalizedDescriptionKey: "No se pudo guardar la selección para Atajos."])
-                }
-                return "Guardado para Atajos: " + selectionSummary + "."
-            }
-            await MainActor.run {
-                patchBusy = false
-                switch outcome {
-                case .success(let message):
-                    patchDiagnostic = message
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    announcer.announce("Selección guardada para Atajos")
-                case .failure(let error):
-                    patchDiagnostic = error.localizedDescription
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                }
-            }
-        }
     }
 
     private static let uiActivatedSlotsKey = "greeg.3105.ui-activated-slots.v1"
@@ -4613,7 +4506,7 @@ private struct DRTHologramWeaponsSheet: View {
                                     .font(.system(size: 13, weight: .black, design: .rounded))
                                     .tracking(0.7)
                                     .foregroundStyle(.white)
-                                Text("Selecciona una opción y guárdala para Atajos")
+                                Text("Selecciona una opción y pulsa ACTIVAR")
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.72))
                             }
@@ -4690,7 +4583,7 @@ private struct DRTHologramWeaponsSheet: View {
                         .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(selected ? "SELECCIONADO" : "SELECCIONAR PARA ATAJO")
+                    Text(selected ? "SELECCIONADO" : "SELECCIONAR")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(selected ? violet : .white.opacity(0.70))
                 }
