@@ -161,7 +161,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
 
 
     def test_selection_requires_explicit_activate_and_deactivate_buttons(self):
-        ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOS/DRTExternalUI.swift").read_text(encoding="utf-8")
+        ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
         workflow = ui.split("struct DRTSelectionWorkflow: View", 1)[1]
         selection_ui = workflow.split("private func activateSelection()", 1)[0]
         activation = workflow.split("private func activateSelection()", 1)[1].split(
