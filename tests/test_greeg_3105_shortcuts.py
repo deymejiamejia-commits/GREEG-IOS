@@ -83,8 +83,10 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertNotIn("sky:", save)
         self.assertIn("texture: selectedTexture", save)
         self.assertIn("guard !selections.isEmpty else", save)
-        self.assertIn("try DRTBundledPatchService.prepareShortcutPackages(slots)", save)
-        self.assertLess(save.index("prepareShortcutPackages("), save.index("DRTSavedPatchProfile.save("))
+        # Saving validates selected metadata only; it must never download packages.
+        self.assertIn("try DRTBundledPatchService.validateShortcutSelections(slots)", save)
+        self.assertNotIn("prepareShortcutPackages(", save)
+        self.assertLess(save.index("validateShortcutSelections("), save.index("DRTSavedPatchProfile.save("))
 
 
 if __name__ == "__main__":
