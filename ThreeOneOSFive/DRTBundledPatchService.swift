@@ -20,6 +20,7 @@ enum DRTPrivatePatchMetadata {
         let deleted: Bool?
         let generation: Int?
         let category: String?
+        let targetPath: String?
     }
 
     struct RemoteAsset: Codable {
@@ -991,6 +992,10 @@ enum DRTBundledPatchService {
               !rule.relativePath.contains(".."),
               !rule.relativePath.contains("\\"),
               !rule.relativePath.hasPrefix("/") else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        if let serverTarget = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath,
+           serverTarget != rule.relativePath {
             throw DRTBundledPatchError.unexpectedContents
         }
         guard !project.isPrivate, project.rules.count == 1,
