@@ -1662,6 +1662,12 @@ section("AIM", subtitle: "ELIGE UNA OPCIÓN",
             feedback = "Selecciona solo una opción por categoría."
             return
         }
+        let previousIDs = UserDefaults.standard.stringArray(forKey: Self.activatedSlotsKey) ?? []
+        let selectedGroups = Set(selected.map { String(describing: $0.group) })
+        let retainedSlots = previousIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+            .filter { !selectedGroups.contains(String(describing: $0.group)) }
+        let trackedSlots = retainedSlots + selected
+
         busy = true
         Task.detached(priority: .userInitiated) {
             let result = Result<Void, Error> { try DRTCombinedPatchCoordinator.apply(selected) }
@@ -1669,7 +1675,7 @@ section("AIM", subtitle: "ELIGE UNA OPCIÓN",
                 busy = false
                 switch result {
                 case .success:
-                    UserDefaults.standard.set(selected.map(\.rawValue), forKey: Self.activatedSlotsKey)
+                    UserDefaults.standard.set(trackedSlots.map(\.rawValue), forKey: Self.activatedSlotsKey)
                     success = true
                     feedback = "Combinación activada correctamente."
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
