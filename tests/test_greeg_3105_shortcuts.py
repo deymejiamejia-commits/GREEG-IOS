@@ -67,6 +67,20 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn("DRTBundledPatchService.toggle(active)", texture_action)
         self.assertIn("$0.group != .textures", texture_action)
 
+    def test_activation_refreshes_private_catalog_once_for_all_saved_pads(self):
+        coordinator = SOURCE.split("enum DRTCombinedPatchCoordinator", 1)[1].split(
+            "/// Componente compartido entre 3105 y 3106", 1
+        )[0]
+        apply = coordinator.split("static func apply(_ slots:", 1)[1].split(
+            "static func deactivate(_ slots:", 1
+        )[0]
+        self.assertEqual(apply.count("refreshCatalog(force: true)"), 1)
+        self.assertIn("preflightTarget(for: slot, refreshCatalog: false)", apply)
+        service = SOURCE.split("fileprivate static func preflightTarget(", 1)[1].split(
+            "fileprivate static func requireExistingGameTarget(", 1
+        )[0]
+        self.assertIn("bundledPackage(slot, refreshCatalog: refreshCatalog)", service)
+
     def test_ui_saves_any_selected_subset_without_requiring_all_categories(self):
         save = UI.split("private func saveShortcutSelection(_ payload: String?) {", 1)[1].split(
             "\n    }", 1
