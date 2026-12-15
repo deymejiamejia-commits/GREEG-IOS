@@ -1398,7 +1398,7 @@ struct DRTActivateSavedCombinationIntent: AppIntent {
 struct DRTDeactivateSavedCombinationIntent: AppIntent {
     static var title: LocalizedStringResource = "DESACTIVAR combinación guardada"
     static var description = IntentDescription(
-        "Restaura exactamente los pads de la última combinación activada, incluidas las texturas.")
+        "Restaura INICIO y HOLOGRAMAS; las texturas se controlan con DESACTIVAR TEXTURA.")
     // Mantener el juego en primer plano. El acceso a otros contenedores
     // sigue sujeto al sandbox y permisos normales de iOS.
     static var openAppWhenRun: Bool = false
