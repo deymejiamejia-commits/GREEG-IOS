@@ -150,9 +150,9 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn('shortTitle: "DESACTIVAR"', provider)
         self.assertIn("intent: DRTDeactivateTextureIntent()", provider)
         self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', provider)
-        self.assertIn(r'phrases: ["Activar mi selección con \\(.applicationName)"]', provider)
-        self.assertIn(r'phrases: ["Apagar mi selección con \\(.applicationName)"]', provider)
-        self.assertIn(r'phrases: ["Desactivar textura con \\(.applicationName)"]', provider)
+        self.assertIn(r'phrases: ["Activar mi selección con \(.applicationName)"]', provider)
+        self.assertIn(r'phrases: ["Apagar mi selección con \(.applicationName)"]', provider)
+        self.assertIn(r'phrases: ["Desactivar textura con \(.applicationName)"]', provider)
         self.assertIn("X TERMINIO para usar ACTIVAR", SOURCE)
         self.assertNotIn("Nexus Hub para usar ACTIVAR", SOURCE)
 
