@@ -1259,7 +1259,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
                   ["control", "hologram", "texture"].contains(category),
                   entry.enabled != false, entry.deleted != true,
                   let title = entry.displayName, !title.isEmpty else { return nil }
-            // Los hologramas conservan su destino dentro del paquete .3105.
+            // Los destinos de los hologramas viajan dentro del paquete privado cifrado.
             // Controles y texturas remotos sí requieren target_path del catálogo.
             
             return NexusRemoteOption(id: key, title: title, category: category)
@@ -2215,8 +2215,8 @@ private struct DRTExternalPanel: View {
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
-    @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.3105") ?? ""
-    @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
+    @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid") ?? ""
+    @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
     @State private var showingProfileID = false
     @State private var draftProfileID = ""
@@ -2284,15 +2284,15 @@ private struct DRTExternalPanel: View {
                 let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 let slot: DRTBundledPatchSlot?
                 switch normalized {
-                case "GOKU", "GOKU.3105": slot = .textureGoku
-                case "GORDO", "GORDO.3105": slot = .textureGordo
-                case "ZELIKA GORDO", "ZELIKA_GORDO", "ZELIKA GORDO.3105": slot = .textureZelikaGordo
-                case "ZELIKA NORMAL", "ZELIKA_NORMAL", "ZELIKA NORMAL.3105": slot = .textureZelikaNormal
-                case "JAVIER", "JAVIER MILLER", "JAVIER MILLER.3105": slot = .textureJavierMiller
-                case "MADURO NIKE", "MADURO_NIKE", "MADURO NIKE.3105": slot = .textureMaduroNike
-                case "MADURO NORMAL", "MADURO_NORMAL", "MADURO NORMAL.3105": slot = .textureMaduroNormal
-                case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2.3105": slot = .textureMaduroPreso2
-                case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR.3105", "PRESIDENTE": slot = .texturePresidenteElSalvador
+                case "GOKU", "GOKU": slot = .textureGoku
+                case "GORDO", "GORDO": slot = .textureGordo
+                case "ZELIKA GORDO", "ZELIKA_GORDO", "ZELIKA GORDO": slot = .textureZelikaGordo
+                case "ZELIKA NORMAL", "ZELIKA_NORMAL", "ZELIKA NORMAL": slot = .textureZelikaNormal
+                case "JAVIER", "JAVIER MILLER", "JAVIER MILLER": slot = .textureJavierMiller
+                case "MADURO NIKE", "MADURO_NIKE", "MADURO NIKE": slot = .textureMaduroNike
+                case "MADURO NORMAL", "MADURO_NORMAL", "MADURO NORMAL": slot = .textureMaduroNormal
+                case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2": slot = .textureMaduroPreso2
+                case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR", "PRESIDENTE": slot = .texturePresidenteElSalvador
                 default: slot = nil
                 }
                 if normalized.isEmpty { shortcutTextureSelection = nil; patchDiagnostic = nil }
@@ -2445,8 +2445,8 @@ private struct DRTExternalPanel: View {
                 bannerImage: bannerImage,
                 statistics: items
             )
-            UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
-            UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
+            UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid")
+            UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region")
         } catch {
             if !silent { freeFireError = error.localizedDescription }
         }
@@ -4234,7 +4234,7 @@ private struct DRTExternalPanel: View {
         if let patchError = error as? DRTBundledPatchError {
             switch patchError {
             case .missingFile: return "Falta un recurso protegido del parche en esta IPA."
-            case .unexpectedContents: return "El archivo .3105 no coincide con el esperado."
+            case .unexpectedContents: return "El paquete remoto no coincide con el esperado."
             case .changedTarget: return "El archivo del juego cambió desde la última aplicación."
             case .targetMissing: return "No se encontró el archivo real del juego en la ruta esperada. No se aplicó ningún cambio; revisa la versión y los permisos de acceso."
             case .optionUnavailable: return "Esta opción fue eliminada del catálogo. Actualiza el catálogo y selecciona otra opción antes de activar."
@@ -4983,7 +4983,7 @@ private struct DRTOfflineWorkshopView: View {
         switch selectedSlot.group {
         case .avatar: return "assetindexer.*"
         case .hologram: return "shaders.*"
-        case .textures: return "archivo de textura .3105"
+        case .textures: return "archivo privado de textura"
         }
     }
 
@@ -5196,11 +5196,11 @@ private struct DRTTextureOptionsSheet: View {
     let isBusy: Bool
     let onSelect: (DRTBundledPatchSlot, String) -> Void
     private let options: [DRTTextureOption] = [
-        DRTTextureOption(slot: .textureGoku, title: "Goku.3105"),
-        DRTTextureOption(slot: .textureGordo, title: "Gordo.3105"),
-        DRTTextureOption(slot: .textureZelikaGordo, title: "Zelika Gordo.3105"),
-        DRTTextureOption(slot: .textureJavierMiller, title: "Javier Miller.3105"),
-        DRTTextureOption(slot: .textureMaduroPreso2, title: "Maduro Preso-2.3105")
+        DRTTextureOption(slot: .textureGoku, title: "Goku"),
+        DRTTextureOption(slot: .textureGordo, title: "Gordo"),
+        DRTTextureOption(slot: .textureZelikaGordo, title: "Zelika Gordo"),
+        DRTTextureOption(slot: .textureJavierMiller, title: "Javier Miller"),
+        DRTTextureOption(slot: .textureMaduroPreso2, title: "Maduro Preso-2")
     ]
 
     private func textureOptionRow(_ option: DRTTextureOption, active: Bool) -> some View {
