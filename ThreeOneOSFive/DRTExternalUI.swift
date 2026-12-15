@@ -71,6 +71,31 @@ private struct VMActivationLightning: View {
 }
 
 
+private struct NexusLoginChristmasFX: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0,
+                                paused: reduceMotion || scenePhase != .active)) { timeline in
+            Canvas { context, size in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                guard size.width > 0, size.height > 0 else { return }
+                for index in 0..<64 {
+                    let seed = Double(index)
+                    let progress = (time * (0.045 + Double(index % 7) * 0.012) + seed * 0.173).truncatingRemainder(dividingBy: 1)
+                    let x = CGFloat((index * 43 + 17) % 100) / 100 * size.width + CGFloat(sin(time * 0.9 + seed)) * 9
+                    let y = CGFloat(progress) * (size.height + 20) - 10
+                    let radius = CGFloat(index.isMultiple(of: 5) ? 2.2 : 1.2)
+                    let rect = CGRect(x: x, y: y, width: radius * 2, height: radius * 2)
+                    let color = index.isMultiple(of: 4) ? Color(red: 1, green: 0.82, blue: 0.45) : .white
+                    context.fill(Path(ellipseIn: rect), with: .color(color.opacity(0.68)))
+                }
+            }
+        }
+        .blendMode(.screen)
+    }
+}
+
 private struct NexusFireBorder<S: Shape>: View {
     let shape: S
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -364,6 +389,10 @@ private struct VMExternalExactLoginView: View {
             let height = geometry.size.height
             ZStack {
                 Image("GreggChristmasLogin")
+
+                    NexusLoginChristmasFX()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     .resizable()
                     .scaledToFill()
                     .frame(width: width, height: height)
