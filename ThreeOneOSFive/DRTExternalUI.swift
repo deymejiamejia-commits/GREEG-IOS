@@ -2942,7 +2942,6 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
                         hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
                         hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
-                        hologramTile(appearance.catalogTitle("holo_gregg_logo", fallback: "HOLO GREGG LOGO"), slot: .holoGreggLogo, artwork: "holo_gregg_logo")
                         hologramTile(appearance.catalogTitle("holo_morty", fallback: "HOLO MORTY"), slot: .holoMorty, artwork: "holo_morty")
                         hologramTile(appearance.catalogTitle("holo_bicho_raro", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_raro")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
@@ -3924,8 +3923,7 @@ private struct DRTExternalPanel: View {
         case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
         case "MORTY", "HOLO MORTY", "HOLOGRAMA MORTY", "HOLO_MORTY": slot = .holoMorty
         case "BICHO VERDE", "HOLO BICHO VERDE", "HOLO BICHO RARO", "HOLOGRAMA BICHO RARO", "BICHO RARO", "HOLO_BICHO_RARO", "HOLO_BICHO_VERDE": slot = .holoBichoRaro
-        case "GREGG", "LOGO GREGG", "HOLO GREGG", "HOLO GREGG LOGO", "HOLOGRAMA GREGG LOGO", "GREGG LOGO", "HOLO_GREGG_LOGO", "HOLO_GREGG": slot = .holoGreggLogo
-        default: slot = nil
+                default: slot = nil
         }
         guard let slot else { return }
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
