@@ -32,7 +32,7 @@ from typing import Literal
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
-    # 16 recursos activos: 8 controles y 8 hologramas. TEXTURAS no existen en ITUNES STORE.
+    # 15 recursos activos: 8 controles y 7 hologramas. TEXTURAS no existen en ITUNES STORE.
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
