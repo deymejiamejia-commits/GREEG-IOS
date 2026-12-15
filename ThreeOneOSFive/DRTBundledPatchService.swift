@@ -387,7 +387,7 @@ enum GREEGProtectedPatchDelivery {
 
     static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
         guard isEnabled else { throw DeliveryError.invalidConfiguration }
-        try refreshCatalog(force: true)
+        try refreshCatalog(force: false)
         guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
         return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
