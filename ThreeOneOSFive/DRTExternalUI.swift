@@ -1203,12 +1203,11 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 } else {
                     catalogEntries = [:]
                 }
-                // Precalentar las miniaturas privadas en segundo plano para que
-                // las tarjetas de texturas y hologramas ya estén listas al abrirse.
+                // Precalentar las miniaturas privadas de hologramas en segundo plano.
                 let imageURLs = Array(updated.artwork.keys).compactMap { self.artwork($0) }
                 // No dejar la precarga suelta en segundo plano: al terminar refresh(),
                 // todas las miniaturas ya están en caché y las tarjetas las muestran
-                // desde el primer render al entrar en HOLOGRAMAS/TEXTURAS.
+                // desde el primer render al entrar en HOLOGRAMAS.
                 for batchStart in stride(from: 0, to: imageURLs.count, by: 6) {
                     let batchEnd = min(batchStart + 6, imageURLs.count)
                     let batch = Array(imageURLs[batchStart..<batchEnd])
@@ -1258,11 +1257,11 @@ private final class NexusInterfaceAppearance: ObservableObject {
     var remoteOptions: [NexusRemoteOption] {
         catalogEntries.compactMap { key, entry in
             guard let category = entry.category,
-                  ["control", "hologram", "texture"].contains(category),
+                  ["control", "hologram"].contains(category),
                   entry.enabled != false, entry.deleted != true,
                   let title = entry.displayName, !title.isEmpty else { return nil }
             // Los destinos de los hologramas viajan dentro del paquete privado cifrado.
-            // Controles y texturas remotos sí requieren target_path del catálogo.
+            // Los controles remotos requieren target_path del catálogo.
             
             return NexusRemoteOption(id: key, title: title, category: category)
         }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
@@ -1354,43 +1353,17 @@ private final class NexusInterfaceAppearance: ObservableObject {
            remote.scheme?.lowercased() == "https", remote.host != nil {
             return remote
         }
-        // Prefer the canonical private PNG preview asset over legacy JPG paths.
-        if id.hasPrefix("texture_") {
-            let suffix = String(id.dropFirst("texture_".count))
-            if let asset = remoteAssets["texture_image_" + suffix],
-               ["image", "texture_image"].contains(asset.category),
-               let url = URL(string: asset.url), url.scheme == "https", url.host != nil {
-                return url
-            }
-        }
         if let configured, let asset = remoteAssets[configured],
-           ["image", "texture_image"].contains(asset.category),
+           asset.category == "image",
            let url = URL(string: asset.url), url.scheme == "https", url.host != nil {
             return url
-        }
-        // Las miniaturas de texturas se sirven desde el mismo catálogo privado
-        // de imágenes; no depender de URLs firmadas que puedan caducar.
-        if let configured {
-            let staticFilename: String
-            if configured.hasPrefix("texture_image_") {
-                let suffix = String(configured.dropFirst("texture_image_".count))
-                staticFilename = "texture_\(suffix).jpg"
-            } else {
-                staticFilename = configured
-            }
-            if staticFilename.range(of: "^[A-Za-z0-9_-]{1,64}\\.jpg$", options: .regularExpression) != nil,
-               let url = Self.baseURL?.appendingPathComponent(staticFilename) {
-                var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-                components?.queryItems = [URLQueryItem(name: "rev", value: manifest?.revision ?? "")]
-                if let staticURL = components?.url { return staticURL }
-            }
         }
         if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
            url.scheme?.lowercased() == "https", url.host != nil {
             return url
         }
         if let configured, let asset = remoteAssets[configured],
-           ["image", "texture_image"].contains(asset.category),
+           asset.category == "image",
            let remote = URL(string: asset.url), remote.scheme == "https" {
             return remote
         }
@@ -4842,7 +4815,7 @@ private struct DRTOfflineWorkshopView: View {
         switch selectedSlot.group {
         case .avatar: return "assetindexer.*"
         case .hologram: return "shaders.*"
-        case .textures: return "archivo privado de textura"
+        case .textures: return "archivo privado compatible"
         }
     }
 
