@@ -3139,9 +3139,20 @@ private struct DRTExternalPanel: View {
             .tracking(0.8)
             .background(asset == nil ? Color.black : Color(red: 0.035, green: 0.065, blue: 0.12).opacity(0.82),
                         in: shape)
-            .overlay(shape.fill(.red.opacity(selected ? 0.15 : 0.035)).allowsHitTesting(false))
-            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.11), .red.opacity(0.075), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
-            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.10), .red.opacity(0.07), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
+            .overlay(shape.fill(LinearGradient(
+                colors: selected
+                    ? [Color(red: 0.22, green: 0.08, blue: 0.03), Color(red: 0.055, green: 0.025, blue: 0.035)]
+                    : [Color.white.opacity(0.075), Color(red: 0.055, green: 0.025, blue: 0.035)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(
+                LinearGradient(
+                    colors: selected ? [XTStyle.gold, .white.opacity(0.85)] : [.white.opacity(0.28), XTStyle.red.opacity(0.62)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ), lineWidth: selected ? 2 : 1.1
+            ))
+            .shadow(color: selected ? XTStyle.gold.opacity(0.24) : XTStyle.red.opacity(0.12),
+                    radius: selected ? 12 : 5, y: 4)
             
             .contentShape(shape)
         }
