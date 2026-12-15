@@ -355,7 +355,24 @@ enum GREEGProtectedPatchDelivery {
             .appendingPathComponent(slot.privateCatalogKey)
     }
 
+    // Borra restos de versiones anteriores que almacenaban paquetes cifrados localmente.
+    // La versión actual descarga desde Storage privado y no conserva el contenido.
+    static func purgeLegacyPackageCache() {
+        if let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            for name in ["DRTEncryptedShortcutPackages", "DRTPrivateShortcutPackages"] {
+                try? FileManager.default.removeItem(at: root.appendingPathComponent(name, isDirectory: true))
+            }
+        }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.vmstore.private-shortcut-cache.3105",
+            kSecAttrAccount as String: "aes-gcm-key"
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+
     static func refreshCatalog(force: Bool = false) throws {
+        purgeLegacyPackageCache()
         guard isEnabled else { throw DeliveryError.invalidConfiguration }
         if !force && DRTPrivatePatchMetadata.recentlyUpdated() { return }
         // Two levels are checked: the key server authorises the request, and
