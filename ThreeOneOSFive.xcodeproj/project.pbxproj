@@ -527,11 +527,6 @@
 			name = Localizable.strings;
 			sourceTree = "<group>";
 		};
-			isa = PBXVariantGroup;
-			children = (
-			);
-			sourceTree = "<group>";
-		};
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
