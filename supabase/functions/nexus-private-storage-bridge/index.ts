@@ -22,7 +22,7 @@ const ALLOWED_EVENTS = new Set([
 ]);
 const ALLOWED_SLOTS = [
   "head","neck","chest","drag","head_antena","body_antena","neck_antena","drag_antena",
-  "holo_calavera","holo_fuego","holo_hallowen","holo_sangre","holo_gregg","holo_morty","holo_bicho_verde","holo_verde"
+  "holo_calavera","holo_fuego","holo_hallowen","holo_sangre","holo_morty","holo_bicho_verde","holo_verde"
 ];
 
 function b64(s: string): Uint8Array {
