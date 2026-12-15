@@ -58,7 +58,8 @@ class ProtectedPatchWorkflowTests(unittest.TestCase):
     def test_selecting_options_does_not_apply_patches(self):
         self.assertIn("hologram = hologram == slot ? nil : slot", PATCH)
         self.assertIn("aim = aim == slot ? nil : slot", PATCH)
-        self.assertIn("texture = texture == slot ? nil : slot", PATCH)
+        self.assertNotIn("texture = texture == slot ? nil : slot", PATCH)
+        self.assertIn("let allowedTextures: Set<DRTBundledPatchSlot> = []", PATCH)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", PATCH.split("private func activateSelection()")[0])
 
     def test_ios_shortcuts_provider_is_not_required(self):
