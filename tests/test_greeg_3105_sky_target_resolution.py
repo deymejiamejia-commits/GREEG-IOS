@@ -31,7 +31,9 @@ class RemovedSkyTargetResolutionTests(unittest.TestCase):
             "VISTA PREVIA · CIELO MOD",
         ):
             self.assertNotIn(obsolete, UI)
-        self.assertIn("private enum NexusHomePage: String { case holograms, textures, status }", UI)
+        self.assertIn("private enum NexusHomePage: String { case holograms, status }", UI)
+        self.assertNotIn("showingTextureOptions", UI)
+        self.assertNotIn("shortcutTextureSelection", UI)
 
     def test_server_ui_has_no_retired_sky_page_or_actions(self):
         for obsolete in ("CIELOS MOD", 'id="skies"', "SKY_MIA", "SKY_SCARFACE", "SKY_NEXUS", 'a==="sky"', "#skies"):
