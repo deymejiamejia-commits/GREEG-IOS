@@ -105,6 +105,24 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertLess(save.index("validateShortcutSelections("), save.index("DRTSavedPatchProfile.save("))
 
 
+    def test_app_shortcuts_are_a_valid_explicit_array(self):
+        provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split(
+            "private enum DRTShortcutLicenseGuard", 1
+        )[0]
+        self.assertIn("static var appShortcuts: [AppShortcut] {", provider)
+        self.assertIn("[\n            AppShortcut(", provider)
+        self.assertIn('systemImageName: "bolt.shield.fill"\n            ),\n            AppShortcut(', provider)
+        self.assertIn('systemImageName: "power"\n            ),\n            AppShortcut(', provider)
+        self.assertIn('systemImageName: "eraser"\n            )\n        ]', provider)
+
+    def test_codemagic_checks_intent_metadata_inside_final_ipa(self):
+        workflow = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
+        self.assertIn("intent_entries", workflow)
+        self.assertIn("DRTActivateSavedCombinationIntent", workflow)
+        self.assertIn("DRTDeactivateSavedCombinationIntent", workflow)
+        self.assertIn("DRTDeactivateTextureIntent", workflow)
+        self.assertIn("DESACTIVAR TEXTURA", workflow)
+
     def test_app_shortcuts_expose_activate_deactivate_and_deactivate_texture(self):
         provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split(
             "private enum DRTShortcutLicenseGuard", 1
