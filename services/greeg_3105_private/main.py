@@ -32,21 +32,17 @@ from typing import Literal
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
-    # 25 claves activas: 8 controles, 8 hologramas y 9 texturas.
-    # Debe coincidir exactamente con requiredSlots del cliente iOS.
+    # 16 recursos activos: 8 controles y 8 hologramas. TEXTURAS no existen en ITUNES STORE.
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-    "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
-    "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
+    "holo_gregg", "holo_morty", "holo_bicho_verde", "holo_verde",
 })
 # Must match the 25-slot catalog emitted by nexus-private-storage-bridge.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 CATALOG_OPTIONAL_SLOTS = frozenset()
 
-app = FastAPI(title="GREEG 3105 Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="ITUNES STORE Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.
@@ -99,11 +95,12 @@ class ClientAttestationProof(BaseModel):
 class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
-    app_id: Literal["3105"]
+    app_id: Literal["3105", "3106"]
     attestation: ClientAttestationProof | None = None
 
 
 class LicenseSyncRequest(BaseModel):
+    app_id: Literal["3105", "3106"]
     license_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     expires_at: str = Field(min_length=20, max_length=64)
 
@@ -183,7 +180,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         }
         try:
             result = await asyncio.to_thread(
-                client_attestation_request, "3105", "attest_verify", metadata
+                client_attestation_request, request.app_id, "attest_verify", metadata
             )
         except (httpx.HTTPError, ValueError, RuntimeError):
             raise HTTPException(503, "Client attestation service unavailable.")
@@ -262,9 +259,9 @@ def private_catalog() -> tuple[Path, dict]:
 
 
 @app.get("/nexus-ui")
-async def nexus_ui() -> Response:
+async def nexus_ui(app_id: Literal["3105", "3106"] = "3105") -> Response:
     """Serve the visual shell; protected data/actions remain behind the signed API."""
-    return render_nexus_ui("3105")
+    return render_nexus_ui(app_id)
 
 
 @app.head("/")
@@ -285,7 +282,7 @@ async def sync_nexus_license(payload: LicenseSyncRequest, http_request: Request)
         # This Render service owns the 3105 Ed25519 signing seed/public key.
         # Do not sign a 3106 request with the 3105 seed: the private bridge
         # correctly rejects it because each app has a distinct signing identity.
-        await asyncio.to_thread(license_sync, "3105", payload.license_hash, payload.expires_at)
+        await asyncio.to_thread(license_sync, payload.app_id, payload.license_hash, payload.expires_at)
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Private license registry unavailable.")
     return {"ok": True}
@@ -301,11 +298,11 @@ async def validate_license(request: LicenseRequest) -> dict:
     }
 
 
-def _validate_private_metadata(raw: bytes) -> bytes:
+def _validate_private_metadata(raw: bytes, expected_app_id: str) -> bytes:
     """Validate private Storage catalog; never accept client-supplied metadata."""
     try:
         payload = json.loads(raw)
-        if (not isinstance(payload, dict) or payload.get("app_id") != "3105"
+        if (not isinstance(payload, dict) or payload.get("app_id") != expected_app_id
                 or payload.get("version") != 2):
             raise ValueError("Unexpected metadata format.")
         slots = payload.get("slots")
@@ -366,7 +363,7 @@ async def create_client_attestation_challenge(
     }
     try:
         return await asyncio.to_thread(
-            client_attestation_request, "3105", "attest_challenge", metadata
+            client_attestation_request, request.app_id, "attest_challenge", metadata
         )
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Attestation challenge service unavailable.")
@@ -390,7 +387,7 @@ async def register_client_attestation_key(
     }
     try:
         return await asyncio.to_thread(
-            client_attestation_request, "3105", "attest_register", metadata
+            client_attestation_request, request.app_id, "attest_register", metadata
         )
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Attestation registration unavailable.")
@@ -405,10 +402,10 @@ async def get_protected_catalog(
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
         raise HTTPException(503, "Private catalog backend unavailable.")
     try:
-        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
+        raw = await asyncio.to_thread(download_private, request.app_id, "catalog_metadata_v2")
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Private metadata unavailable.")
-    raw = _validate_private_metadata(raw)
+    raw = _validate_private_metadata(raw, request.app_id)
     encrypted = encrypt_private_response(raw, request, claims, "catalog")
     return Response(encrypted, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
@@ -434,7 +431,7 @@ async def get_package(
     # to the iOS application. The bridge is the canonical storage source.
     if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") == "bridge":
         try:
-            data = await asyncio.to_thread(download_private, "3105", slot)
+            data = await asyncio.to_thread(download_private, request.app_id, slot)
         except (httpx.HTTPError, ValueError, RuntimeError):
             raise HTTPException(503, "Private package storage unavailable.")
         encrypted = encrypt_private_response(data, request, claims, slot)
@@ -452,7 +449,7 @@ async def get_package(
     if not isinstance(entry, dict):
         raise HTTPException(404, "Unknown package.")
     filename, expected = entry.get("file"), entry.get("sha256")
-    if not isinstance(filename, str) or not filename.endswith(".3105"):
+    if not isinstance(filename, str) or not filename.endswith("." + request.app_id):
         raise HTTPException(503, "Private catalog entry invalid.")
     if not isinstance(expected, str) or re.fullmatch(r"[a-f0-9]{64}", expected) is None:
         raise HTTPException(503, "Private digest invalid.")
