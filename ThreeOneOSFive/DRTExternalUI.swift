@@ -364,13 +364,7 @@ private struct VMExternalExactLoginView: View {
             let width = geometry.size.width
             let height = geometry.size.height
             ZStack {
-                Image("GreggWarriorLogin")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: width, height: height)
-                    .clipped()
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
+                christmasBackdrop(width: width, height: height)
 
                 Color.clear
                     .frame(width: width * 0.68, height: height * 0.087)
@@ -379,7 +373,7 @@ private struct VMExternalExactLoginView: View {
                     .position(x: width * 0.495, y: height * 0.807)
                     .accessibilityHidden(true)
 
-                TextField("", text: $key)
+                TextField("INGRESA TU KEY", text: $key)
                     .textFieldStyle(.plain)
                     .font(.system(size: max(14, width * 0.035), weight: .semibold))
                     .foregroundStyle(.white)
@@ -390,15 +384,23 @@ private struct VMExternalExactLoginView: View {
                     .submitLabel(.go)
                     .focused($keyFocused)
                     .onSubmit { submitKey() }
-                    .frame(width: width * 0.51, height: height * 0.054, alignment: .leading)
-                    .background((keyFocused || !key.isEmpty) ? Color.black.opacity(0.92) : Color.clear)
-                    .position(x: width * 0.542, y: height * 0.807)
+                    .padding(.horizontal, 14)
+                    .frame(width: width * 0.82, height: max(48, height * 0.062), alignment: .leading)
+                    .background(Color.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 15))
+                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.34)))
+                    .position(x: width * 0.5, y: height * 0.807)
                     .accessibilityLabel("Ingresa tu KEY")
 
                 Button(action: submitKey) {
-                    Color.clear
-                        .frame(width: width * 0.31, height: max(44, height * 0.085))
-                        .contentShape(Rectangle())
+                    Text("ACTIVAR")
+                        .font(.system(size: max(17, width * 0.045), weight: .black, design: .rounded))
+                        .tracking(2)
+                        .foregroundStyle(.white)
+                        .frame(width: width * 0.55, height: max(48, height * 0.075))
+                        .background(LinearGradient(colors: [Color(red: 0.78, green: 0.035, blue: 0.12), Color(red: 0.40, green: 0.015, blue: 0.07)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 17))
+                        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.32)))
+                        .shadow(color: .red.opacity(0.28), radius: 14, y: 5)
+                        .opacity(canEnter ? 1 : 0.62)
                 }
                 .buttonStyle(.plain)
                 .disabled(!canEnter)
@@ -433,6 +435,58 @@ private struct VMExternalExactLoginView: View {
         .preferredColorScheme(.dark)
     }
 
+    private func christmasBackdrop(width: CGFloat, height: CGFloat) -> some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.018, green: 0.035, blue: 0.12),
+                    Color(red: 0.16, green: 0.018, blue: 0.065),
+                    Color(red: 0.012, green: 0.022, blue: 0.075)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            RadialGradient(
+                colors: [Color(red: 0.78, green: 0.035, blue: 0.12).opacity(0.55), .clear],
+                center: .topTrailing,
+                startRadius: 4,
+                endRadius: max(width, height) * 0.82
+            )
+            ForEach(0..<22, id: \\.self) { index in
+                Image(systemName: "snowflake")
+                    .font(.system(size: CGFloat(10 + (index % 5) * 4), weight: .medium))
+                    .foregroundStyle(.white.opacity(0.24))
+                    .position(
+                        x: width * CGFloat((index * 37) % 100) / 100,
+                        y: height * CGFloat((index * 53) % 100) / 100
+                    )
+            }
+            VStack(spacing: 10) {
+                Image(systemName: "music.note.list")
+                    .font(.system(size: 52, weight: .black))
+                    .foregroundStyle(.white)
+                    .frame(width: 98, height: 98)
+                    .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 25))
+                    .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(.white.opacity(0.32)))
+                Text("ITUNES STORE")
+                    .font(.system(size: min(34, max(24, width * 0.085)), weight: .black, design: .rounded))
+                    .tracking(1.8)
+                    .foregroundStyle(.white)
+                Text("ACCESO PRIVADO")
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .tracking(3)
+                    .foregroundStyle(.white.opacity(0.80))
+                Text("FELICES FIESTAS")
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(3.2)
+                    .foregroundStyle(Color(red: 0.98, green: 0.82, blue: 0.46))
+            }
+            .position(x: width * 0.5, y: height * 0.32)
+        }
+        .frame(width: width, height: height)
+        .clipped()
+    }
+
     private func loginArtwork(width: CGFloat) -> some View {
         // Coordenadas de la imagen original (1672 × 941). En iPhone solo
         // recortamos los rayos laterales para ampliar los dos controles.
@@ -443,10 +497,7 @@ private struct VMExternalExactLoginView: View {
         let artHeight = 941 * sy
 
         return ZStack {
-            Image("GreggWarriorLogin")
-                .resizable()
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
+            christmasBackdrop(width: artWidth, height: artHeight)
 
             // Toda la placa abre el teclado, incluido el icono de la llave.
             Color.clear
@@ -456,7 +507,7 @@ private struct VMExternalExactLoginView: View {
                 .position(x: 836 * sx, y: 646 * sy)
                 .accessibilityHidden(true)
 
-            TextField("", text: $key)
+            TextField("INGRESA TU KEY", text: $key)
                 .textFieldStyle(.plain)
                 .font(.system(size: min(24, max(16, 48 * sy)), weight: .semibold, design: .rounded))
                 .foregroundColor(.white)
@@ -3915,7 +3966,10 @@ private struct DRTExternalPanel: View {
         patchBusy = true
         patchDiagnostic = nil
         Task.detached(priority: .userInitiated) {
-            let outcome = Result<Void, Error> { try DRTCombinedPatchCoordinator.apply(slots) }
+            let outcome = Result<Void, Error> {
+                try DRTBundledPatchService.ensureRemoteCatalog()
+                try DRTCombinedPatchCoordinator.apply(slots)
+            }
             await MainActor.run {
                 patchBusy = false
                 switch outcome {
