@@ -10,8 +10,9 @@ WORKFLOW = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
 
 
 class DirectActivationTests(unittest.TestCase):
-    def test_release_bundle_keeps_x_terminio_identity(self):
-        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "X TERMINIO";', PROJECT)
+    def test_release_bundle_keeps_itunes_store_identity(self):
+        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "ITUNES STORE";', PROJECT)
+        self.assertIn('INFOPLIST_KEY_CFBundleName = "ITUNES STORE";', PROJECT)
         self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "com.apple.mobile.MobileHouseArrest";', PROJECT)
 
     def test_home_places_activate_and_deactivate_below_3d_character(self):
