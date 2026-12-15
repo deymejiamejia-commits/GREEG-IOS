@@ -2678,7 +2678,7 @@ private struct DRTExternalPanel: View {
                     Text("RENDIMIENTO DE CARRERA")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .tracking(0.9)
-                    Text("BR · MÉTRICAS ACUMULADAS")
+                    Text("BR · SIAMBHAU + FREE FIRE COMMUNITY")
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.46))
                 }
