@@ -1,4 +1,4 @@
-"""Private package delivery for GREEG-IOS / X TERMINIO 3105.
+"""Private package delivery for ITUNES STORE apps 3105 and 3106.
 
 Server-side key verification is mandatory. No unlicensed raw .3105 access,
 package enumeration endpoint or public filesystem mapping is provided.
