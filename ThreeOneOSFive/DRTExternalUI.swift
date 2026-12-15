@@ -2000,7 +2000,7 @@ private struct NexusNativeHome: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("ITUNES STORE").foregroundColor(.white)
                     .font(.system(size: 21, weight: .black))
-                Text("GREGG")
+                Text("CATÁLOGO PRIVADO")
                     .font(.system(size: 9, weight: .black))
                     .tracking(2.4)
                     .foregroundStyle(.white.opacity(0.72))
