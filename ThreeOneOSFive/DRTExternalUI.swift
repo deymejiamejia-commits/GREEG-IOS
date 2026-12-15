@@ -909,7 +909,9 @@ private enum AccessAPI {
             of: #"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
             options: .regularExpression
         ) != nil else { throw ValidationError.licenseDenied }
-        let configured = Bundle.main.object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL") as? String ?? ""
+        // El Release build inyecta la URL validada y ofuscada en este símbolo.
+        // No leer Info.plist: minimize_release_surface.py elimina esa clave del IPA.
+        let configured = DRTObfuscatedEndpoints.licenseValidationURL
         let endpoint = activating ? configured : configured.replacingOccurrences(
             of: "/activate", with: "/validate"
         )
