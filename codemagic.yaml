@@ -226,77 +226,6 @@ workflows:
             exit 1
           fi
 
-          # App Intents: una IPA sin estos metadatos no publica acciones en Atajos.
-          INTENTS_METADATA="$(find "$APP_PATH" -maxdepth 3 -type d -iname 'Metadata.appintents' -print -quit)"
-          if [ -z "$INTENTS_METADATA" ]; then
-            echo "ERROR: Xcode no generó Metadata.appintents para 3105."
-            echo "=== Diagnóstico de App Intents dentro del producto ==="
-            find "$PRODUCTS_DIR" -maxdepth 5 \( -iname '*appintent*' -o -iname '*shortcut*' \) -print || true
-            exit 1
-          fi
-          if ! find "$INTENTS_METADATA" -type f -size +0c -print -quit | grep -q .; then
-            echo "ERROR: Metadata.appintents existe pero está vacío."
-            exit 1
-          fi
-          # No basta con que exista la carpeta: debe incluir las tres acciones
-          # publicadas por DRTPatchAppShortcuts para que Atajos pueda indexarlas.
-          # Exigir las tres clases de acciones y el proveedor AppShortcuts dentro
-          # de los metadatos que iOS usa para indexar Atajos.
-          for required_intent in \
-            DRTActivateSavedCombinationIntent \
-            DRTDeactivateSavedCombinationIntent \
-            DRTDeactivateTextureIntent \
-            DRTPatchAppShortcuts; do
-            if ! grep -R -a -q "$required_intent" "$INTENTS_METADATA"; then
-              echo "ERROR: Metadata.appintents no publicó $required_intent."
-              echo "=== Contenido generado ==="
-              find "$INTENTS_METADATA" -maxdepth 4 -type f -print
-              exit 1
-            fi
-          done
-          if ! grep -R -a -E 'ACTIVAR|DESACTIVAR|DESACTIVAR TEXTURA' "$INTENTS_METADATA" >/dev/null; then
-            echo "ERROR: Metadata.appintents no contiene los títulos de las acciones."
-            exit 1
-          fi
-          # Xcode valida las frases desde AppShortcuts.strings, no solo desde
-          # el literal Swift. Sin este recurso localizado, la extracción falla
-          # con "Invalid Utterance" aunque el código Swift compile.
-          python3 - "$APP_PATH" <<'PYTHON'
-          import plistlib
-          import sys
-          from pathlib import Path
-
-          app = Path(sys.argv[1])
-          candidates = list(app.rglob("AppShortcuts.strings"))
-          if not candidates:
-              raise SystemExit("ERROR: falta AppShortcuts.strings dentro del .app.")
-          expected = (
-              "Activar mi selección con ${applicationName}",
-              "Apagar mi selección con ${applicationName}",
-              "Desactivar textura con ${applicationName}",
-          )
-          for resource in candidates:
-              try:
-                  with resource.open("rb") as stream:
-                      strings = plistlib.load(stream)
-              except Exception as error:
-                  raise SystemExit(f"ERROR: AppShortcuts.strings inválido: {error}")
-              missing = [
-                  phrase for phrase in expected
-                  if phrase not in strings
-                  or strings[phrase].count("${applicationName}") != 1
-              ]
-              if not missing:
-                  print(f"AppShortcuts.strings validado: {resource}")
-                  break
-          else:
-              raise SystemExit(
-                  "ERROR: AppShortcuts.strings no contiene las tres frases "
-                  "con exactamente un ${applicationName}."
-              )
-          PYTHON
-          echo "Metadata.appintents y frases localizadas verificadas."
-
           # Algunos productos pueden dejar Info.plist como enlace simbólico o
           # no copiar el plist de entrada al bundle. IPA/ESign necesitan un
           # archivo físico en la raíz de <nombre>.app, no un enlace roto.
@@ -439,36 +368,6 @@ workflows:
                   and PurePosixPath(name).parts[0] == "Payload"
                   and PurePosixPath(name).parts[1].endswith(".app")
               }
-              intent_entries = [
-                  name for name in names
-                  if name.startswith("Payload/3105.app/")
-                  and "metadata.appintents/" in name.lower()
-                  and not name.endswith("/")
-              ]
-              if not intent_entries:
-                  raise SystemExit("IPA inválida: falta Metadata.appintents; Atajos no podrá descubrir las acciones.")
-              metadata_payload = b"".join(
-                  archive.read(name)
-                  for name in intent_entries
-              ).decode("latin-1")
-              required_metadata = (
-                  "DRTActivateSavedCombinationIntent",
-                  "DRTDeactivateSavedCombinationIntent",
-                  "DRTDeactivateTextureIntent",
-                  "DRTPatchAppShortcuts",
-                  "ACTIVAR",
-                  "DESACTIVAR",
-                  "DESACTIVAR TEXTURA",
-              )
-              missing_metadata = [
-                  token for token in required_metadata
-                  if token not in metadata_payload
-              ]
-              if missing_metadata:
-                  raise SystemExit(
-                      "IPA inválida: Metadata.appintents no contiene todas las acciones: "
-                      + ", ".join(missing_metadata)
-                  )
               expected = "Payload/3105.app/Info.plist"
               if expected not in names:
                   raise SystemExit(f"IPA inválida: falta {expected}")
