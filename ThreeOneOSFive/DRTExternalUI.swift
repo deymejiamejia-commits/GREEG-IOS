@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import WebKit
 import SceneKit
 import CryptoKit
@@ -2454,52 +2455,88 @@ private struct DRTExternalPanel: View {
     
     private var freeFireLoadingCard: some View {
         let stages = [
-            ("Preparando la consulta", "checkmark.shield"),
-            ("Obteniendo datos de la cuenta", "arrow.down.circle"),
-            ("Organizando estadísticas", "chart.bar.xaxis"),
-            ("Preparando el reporte", "rectangle.grid.2x2"),
+            ("Validando sesión", "checkmark.shield"),
+            ("Consultando perfil y rango", "person.crop.rectangle"),
+            ("Recopilando métricas de carrera", "chart.bar.xaxis"),
+            ("Preparando el panel", "rectangle.grid.2x2")
         ]
-        let cyan = Color(red: 0.28, green: 0.78, blue: 1)
+        let accent = Color(red: 0.94, green: 0.30, blue: 0.12)
+        let progress = min(1.0, max(0.0, Double(freeFireLoadPhase + 1) / Double(stages.count)))
         return VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16).fill(cyan.opacity(0.13))
-                        .frame(width: 56, height: 56)
-                    Image(systemName: "waveform.path")
-                        .font(.title2.weight(.semibold)).foregroundStyle(cyan)
-                }
-                .accessibilityHidden(true)
+            HStack(spacing: 12) {
+                Image(systemName: "waveform.path.ecg")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(accent)
+                    .frame(width: 48, height: 48)
+                    .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Cargando estadísticas").font(.headline)
-                    Text("UID \(freeFireUID)").font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    Text("CENTRO DE ANÁLISIS")
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .tracking(1.1)
+                    Text("Consulta segura · UID \(freeFireUID)")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.55))
                 }
+                Spacer(minLength: 0)
+                Text("\(Int(progress * 100))%")
+                    .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(accent)
             }
-            ForEach(stages.indices, id: \.self) { index in
-                let current = index == freeFireLoadPhase
-                let completed = index < freeFireLoadPhase
-                HStack(spacing: 11) {
-                    Image(systemName: stages[index].1)
-                        .foregroundStyle(current || completed ? cyan : Color.secondary)
-                        .frame(width: 22)
-                    Text(stages[index].0).font(.subheadline.weight(current ? .semibold : .regular))
-                    Spacer(minLength: 0)
-                    if completed {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.mint)
-                    } else if current {
-                        ProgressView().tint(cyan)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text("PROGRESO DE CONSULTA")
+                    Spacer()
+                    Text("SiamBhau + Free Fire Community")
+                        .foregroundStyle(.white.opacity(0.48))
+                }
+                .font(.system(size: 9, weight: .bold))
+                .tracking(0.65)
+                .foregroundStyle(.white.opacity(0.72))
+                ProgressView(value: progress)
+                    .tint(accent)
+                    .scaleEffect(x: 1, y: 1.35, anchor: .center)
+            }
+            VStack(spacing: 8) {
+                ForEach(stages.indices, id: \.self) { index in
+                    let current = index == freeFireLoadPhase
+                    let completed = index < freeFireLoadPhase
+                    HStack(spacing: 11) {
+                        Image(systemName: completed ? "checkmark.circle.fill" :
+                                (current ? "arrow.triangle.2.circlepath" : "circle"))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(completed ? Color.green : (current ? accent : .white.opacity(0.28)))
+                            .frame(width: 20)
+                        Text(stages[index].0)
+                            .font(.system(size: 12, weight: current ? .semibold : .medium))
+                            .foregroundStyle(current || completed ? .white : .white.opacity(0.48))
+                        Spacer()
+                        if current {
+                            ProgressView().controlSize(.mini).tint(accent)
+                        } else if completed {
+                            Text("LISTO").font(.system(size: 8, weight: .bold)).tracking(0.8)
+                                .foregroundStyle(.green)
+                        } else {
+                            Text("EN ESPERA").font(.system(size: 8, weight: .semibold)).tracking(0.6)
+                                .foregroundStyle(.white.opacity(0.28))
+                        }
                     }
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 10)
+                    .background(current ? accent.opacity(0.10) : Color.white.opacity(0.025),
+                                in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(current ? accent.opacity(0.38) : .white.opacity(0.06)))
                 }
-                .padding(11)
-                .background(current ? cyan.opacity(0.15) : Color.white.opacity(0.045),
-                            in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityElement(children: .combine)
-                .accessibilityValue(completed ? "Completado" : current ? "En curso" : "Pendiente")
             }
+            Text("Los datos se consultan desde los proveedores y se muestran cuando la respuesta queda validada.")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.42))
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
-        .background(Color(red: 0.04, green: 0.07, blue: 0.12), in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(cyan.opacity(0.45)))
+        .padding(15)
+        .background(Color(red: 0.035, green: 0.045, blue: 0.065),
+                    in: RoundedRectangle(cornerRadius: 17))
+        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.10)))
     }
 
     private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
@@ -2614,36 +2651,100 @@ private struct DRTExternalPanel: View {
             return (String(item.0.dropFirst(prefix.count)), item.1)
         }
         let highlights: [(key: String, label: String, color: Color)] = [
-            ("ELIMINACIONES DE CABEZA %", "BAJAS DE CABEZA", tint),
-            ("VICTORIAS %", "VICTORIAS", .mint),
-            ("DAÑO POR PARTIDA", "DAÑO PROMEDIO", .purple),
-            ("K/D", "K/D", .orange),
+            ("ELIMINACIONES DE CABEZA %", "PRECISIÓN A LA CABEZA", tint),
+            ("VICTORIAS %", "TASA DE VICTORIA", .green),
+            ("DAÑO POR PARTIDA", "DAÑO MEDIO", .orange),
+            ("K/D", "RATIO K/D", .cyan)
         ]
-        let hasHighlights = highlights.contains { metric in metrics.contains { $0.0 == metric.key } }
-
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("BR · CARRERA")
-                .font(.caption.weight(.heavy)).tracking(1).foregroundStyle(tint)
+        var chartValues: [(label: String, value: Double)] = []
+        for key in ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"] {
+            if let raw = metrics.first(where: { $0.0 == key })?.1 {
+                let normalized = raw.replacingOccurrences(of: ",", with: "")
+                    .replacingOccurrences(of: " ", with: "")
+                if let value = Double(normalized), value.isFinite, value >= 0 {
+                    chartValues.append((key, value))
+                }
+            }
+        }
+        let summary = ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"]
+            .compactMap { key in metrics.first { $0.0 == key } }
+        let additional = metrics.filter { item in
+            !summary.contains(where: { $0.0 == item.0 }) &&
+            !highlights.contains(where: { $0.key == item.0 })
+        }
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("RENDIMIENTO DE CARRERA")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .tracking(0.9)
+                    Text("BR · MÉTRICAS ACUMULADAS")
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.46))
+                }
+                Spacer()
+                Image(systemName: "chart.xyaxis.line")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(tint)
+            }
+            if available.count > 1 {
+                Picker("Modo de carrera", selection: Binding(
+                    get: { selected },
+                    set: {
+                        freeFireCareerMode = $0
+                        expandedCareerStats = false
+                    }
+                )) {
+                    ForEach(available, id: \.self) { mode in Text(mode).tag(mode) }
+                }
+                .pickerStyle(.segmented)
+            }
             if metrics.isEmpty {
-                Text("Estadísticas detalladas no disponibles.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Image(systemName: "chart.bar.xaxis").foregroundStyle(.secondary)
+                    Text("El proveedor no entregó estadísticas detalladas para este modo.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .padding(13)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
             } else {
-                if available.count > 1 {
-                    Picker("Modo de carrera", selection: Binding(
-                        get: { selected },
-                        set: {
-                            freeFireCareerMode = $0
-                            expandedCareerStats = false
-                        }
-                    )) {
-                        ForEach(available, id: \.self) { mode in
-                            Text(mode).tag(mode)
+                if !summary.isEmpty {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        ForEach(Array(summary.enumerated()), id: \.offset) { _, item in
+                            freeFireMetricCard(item.0, value: item.1, tint: tint)
                         }
                     }
-                    .pickerStyle(.segmented)
                 }
-                if hasHighlights {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 65))], spacing: 8) {
+                if chartValues.count > 1 {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("VOLUMEN DE PARTIDAS")
+                                .font(.system(size: 9, weight: .bold)).tracking(0.8)
+                                .foregroundStyle(.white.opacity(0.65))
+                            Spacer()
+                            Text("TOTAL")
+                                .font(.system(size: 8, weight: .semibold)).tracking(0.8)
+                                .foregroundStyle(.white.opacity(0.38))
+                        }
+                        Chart(chartValues, id: \.label) { item in
+                            BarMark(
+                                x: .value("Métrica", item.label),
+                                y: .value("Total", item.value)
+                            )
+                            .foregroundStyle(tint.gradient)
+                            .cornerRadius(5)
+                        }
+                        .chartLegend(.hidden)
+                        .frame(height: 154)
+                        .padding(.top, 2)
+                    }
+                    .padding(12)
+                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 13))
+                    .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.07)))
+                }
+                if highlights.contains(where: { metric in metrics.contains { $0.0 == metric.key } }) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                         ForEach(Array(highlights.enumerated()), id: \.offset) { _, metric in
                             if let value = metrics.first(where: { $0.0 == metric.key })?.1 {
                                 freeFireMetricCard(metric.label, value: value, tint: metric.color)
@@ -2651,34 +2752,25 @@ private struct DRTExternalPanel: View {
                         }
                     }
                 }
-                Text("REPORTE GENERAL").font(.caption.weight(.heavy)).foregroundStyle(tint)
-                let core = ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"]
-                let summary = core.compactMap { key in metrics.first { $0.0 == key } }
-                let additional = metrics.filter { item in
-                    !core.contains(item.0) && !highlights.contains { $0.key == item.0 }
-                }
-                if !summary.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 80))], spacing: 5) {
-                        ForEach(Array(summary.enumerated()), id: \.offset) { _, item in
-                            freeFireMetricCard(item.0, value: item.1, tint: tint)
-                        }
-                    }
-                }
                 if !additional.isEmpty {
-                    DisclosureGroup("Más estadísticas", isExpanded: $expandedCareerStats) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 5) {
+                    DisclosureGroup("MÉTRICAS ADICIONALES · \(additional.count)",
+                                    isExpanded: $expandedCareerStats) {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
                             ForEach(Array(additional.enumerated()), id: \.offset) { _, item in
                                 freeFireMetricCard(item.0, value: item.1, tint: tint)
                             }
                         }
+                        .padding(.top, 8)
                     }
-                    .font(.caption)
+                    .font(.system(size: 10, weight: .bold))
+                    .tint(tint)
                 }
             }
         }
-        .padding(7)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.55)))
+        .padding(13)
+        .background(Color(red: 0.035, green: 0.045, blue: 0.065),
+                    in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.10)))
     }
 
     private func freeFireMetricCard(_ label: String, value: String, tint: Color) -> some View {
@@ -2900,6 +2992,42 @@ private struct DRTExternalPanel: View {
         .buttonStyle(.plain)
     }
 
+    @MainActor private func prefetchHologramArtwork() async {
+        let ids = [
+            "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
+            "holo_gregg", "holo_morty", "holo_bicho_raro", "holo_verde"
+        ]
+        let urls = Array(Set(ids.compactMap { appearance.artwork($0) }))
+        await withTaskGroup(of: (URL, Data?).self) { group in
+            for url in urls {
+                if nexusRemoteArtworkCache.object(forKey: url as NSURL) != nil { continue }
+                if let cached = NexusArtworkDiskCache.image(for: url) {
+                    nexusRemoteArtworkCache.setObject(cached, forKey: url as NSURL)
+                    continue
+                }
+                group.addTask {
+                    var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad,
+                                             timeoutInterval: 10)
+                    request.setValue("image/*", forHTTPHeaderField: "Accept")
+                    do {
+                        let (data, response) = try await URLSession.shared.data(for: request)
+                        guard (response as? HTTPURLResponse)?.statusCode == 200,
+                              !data.isEmpty, data.count <= 12_000_000,
+                              UIImage(data: data) != nil else { return (url, nil) }
+                        return (url, data)
+                    } catch {
+                        return (url, nil)
+                    }
+                }
+            }
+            for await (url, data) in group {
+                guard let data, let image = UIImage(data: data) else { continue }
+                nexusRemoteArtworkCache.setObject(image, forKey: url as NSURL)
+                NexusArtworkDiskCache.store(data, for: url)
+            }
+        }
+    }
+
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
         let blue = appearance.tint(Color(red: 0.92, green: 0.16, blue: 0.23))
         let pageTitle: String
@@ -2967,6 +3095,9 @@ private struct DRTExternalPanel: View {
                 if page == .holograms {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: Int(appearance.number("holograms.columns", fallback: 2, minimum: 1, maximum: 4))), spacing: 10) {
                         hologramTile("SIN HOLO", slot: nil, artwork: nil)
+                            .task(id: appearance.previewHolograms.map(\.id).joined(separator: "|")) {
+                                await prefetchHologramArtwork()
+                            }
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
                         hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
