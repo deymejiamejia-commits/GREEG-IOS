@@ -1391,11 +1391,7 @@ struct DRTSelectionWorkflow: View {
         [.head, .neck, .chest, .drag]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
-    private var textures: [DRTBundledPatchSlot] {
-        [.textureGoku, .textureGordo, .textureZelikaGordo, .textureZelikaNormal,
-         .textureJavierMiller, .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador]
-            .filter { DRTPrivatePatchMetadata.isEnabled($0) }
-    }
+    private var textures: [DRTBundledPatchSlot] { [] }
 
     private var chosenAim: DRTBundledPatchSlot? {
         guard let aim else { return nil }
@@ -1449,11 +1445,7 @@ struct DRTSelectionWorkflow: View {
 
 
 
-            section("TEXTURAS", subtitle: "ELIGE UNA TEXTURA", icon: "square.3.layers.3d",
-                    slots: textures, selected: texture) { slot in
-                texture = texture == slot ? nil : slot
-                success = false
-            }
+            EmptyView()
 
             Text("Selecciona las opciones y usa ACTIVAR o DESACTIVAR.")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
