@@ -11,14 +11,17 @@ SOURCE = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTBundl
 )
 
 class ProtectedClientCatalogTests(unittest.TestCase):
-    def test_release_uses_shared_gateway_for_license_and_private_catalog(self):
+    def test_release_uses_itunes_store_license_bot_and_private_catalog_gateway(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         info = (root / "ThreeOneOSFive/Info.plist").read_text(encoding="utf-8")
         codemagic = (root / "codemagic.yaml").read_text(encoding="utf-8")
-        gateway = "https://nexus-catalogo-privado.onrender.com"
-        self.assertIn(gateway + "/api/validate", info)
+        gateway = "https://itunes-store-private-api.onrender.com"
+        license_bot = "https://itunes-store-keys-bot.onrender.com/v1/keys/activate"
         self.assertIn(gateway, info)
+        self.assertIn("GREEG_3105_PATCH_API_URL", info)
+        self.assertIn(license_bot, info)
         self.assertIn(gateway, codemagic)
+        self.assertNotIn("nexus-catalogo-privado.onrender.com", info + codemagic)
         self.assertNotIn("nexus-seguridad-3105.onrender.com", info + codemagic)
     def test_no_hardcoded_package_uuid_or_hash(self):
         self.assertIsNone(re.search(
