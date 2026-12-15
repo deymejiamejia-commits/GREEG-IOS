@@ -5,6 +5,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
 UI = (ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
+PROJECT = (ROOT / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
+APP_SHORTCUTS = (ROOT / "ThreeOneOSFive" / "en.lproj" / "AppShortcuts.strings").read_text(encoding="utf-8")
 
 
 class LatestSavedSelectionTests(unittest.TestCase):
@@ -116,6 +118,19 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn('systemImageName: "bolt.shield.fill"\n        )\n        AppShortcut(', provider)
         self.assertIn('systemImageName: "power"\n        )\n        AppShortcut(', provider)
         self.assertIn('systemImageName: "eraser"\n        )\n    }', provider)
+
+    def test_app_shortcut_phrases_are_localized_with_application_name(self):
+        expected = (
+            "Activar mi selección con ${applicationName}",
+            "Apagar mi selección con ${applicationName}",
+            "Desactivar textura con ${applicationName}",
+        )
+        for phrase in expected:
+            self.assertIn(f'"{phrase}" = "{phrase}";', APP_SHORTCUTS)
+            self.assertEqual(phrase.count("${applicationName}"), 1)
+        self.assertIn("AppShortcuts.strings", PROJECT)
+        self.assertIn("AppShortcuts.strings in Resources", PROJECT)
+        self.assertIn("en.lproj/AppShortcuts.strings", PROJECT)
 
     def test_codemagic_checks_intent_metadata_inside_final_ipa(self):
         workflow = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
