@@ -131,9 +131,9 @@ class Private3105APITests(unittest.TestCase):
             CATALOG_REQUIRED_SLOTS, CATALOG_OPTIONAL_SLOTS
         )
         os.environ["VM_PRIVATE_STORAGE_BACKEND"] = "bridge"
-        # Mirror the canonical private-bridge catalog: all 28 required entries.
+        # Mirror the 25 active private-bridge entries; old unknown keys are filtered.
         names = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
-        assert len(names) == 28
+        assert len(names) == 25
         document = {
             "version": 2, "app_id": "3105", "slots": {
                 slot: {
@@ -142,6 +142,10 @@ class Private3105APITests(unittest.TestCase):
                 } for slot in names
             }
         }
+        document["slots"]["retired_option"] = {
+            "packageID": "00000000-0000-4000-8000-000000000001",
+            "sha256": "b" * 64
+        }
         with patch("services.greeg_3105_private.main.download_private",
                    return_value=json.dumps(document).encode("utf-8")):
             result = self.client.post("/api/v1/catalog", json={
@@ -149,7 +153,8 @@ class Private3105APITests(unittest.TestCase):
             })
         self.assertEqual(result.status_code, 200)
         decrypted = json.loads(self.decrypt_response(result, "test-device", "catalog"))
-        self.assertEqual(len(decrypted["slots"]), 28)
+        self.assertEqual(len(decrypted["slots"]), 25)
+        self.assertNotIn("retired_option", decrypted["slots"])
         self.assertIn("no-store", result.headers.get("cache-control", ""))
 
     def test_catalog_allowlist_matches_all_published_slots(self) -> None:
@@ -160,14 +165,13 @@ class Private3105APITests(unittest.TestCase):
             "head_antena", "body_antena", "neck_antena", "drag_antena",
             "bubbles", "nexus_logo", "holo_personaje", "pablo",
             "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
-            "sky_mia", "sky_scarface", "sky_nexus",
             "texture_goku", "texture_gordo", "texture_javier_miller",
             "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
             "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
         }
         self.assertEqual(SUPPORTED_SLOTS, expected)
         self.assertEqual(CATALOG_REQUIRED_SLOTS, expected)
-        self.assertEqual(len(SLOTS), 28)
+        self.assertEqual(len(SLOTS), 25)
         self.assertEqual(set(SLOTS), expected)
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
