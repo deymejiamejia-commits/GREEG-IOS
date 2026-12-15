@@ -2215,8 +2215,8 @@ private struct DRTExternalPanel: View {
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
-    @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid") ?? ""
-    @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region") ?? "br"
+    @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.3105") ?? ""
+    @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
     @State private var showingProfileID = false
     @State private var draftProfileID = ""
@@ -2445,8 +2445,8 @@ private struct DRTExternalPanel: View {
                 bannerImage: bannerImage,
                 statistics: items
             )
-            UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid")
-            UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region")
+            UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
+            UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
         } catch {
             if !silent { freeFireError = error.localizedDescription }
         }
