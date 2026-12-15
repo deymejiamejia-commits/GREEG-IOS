@@ -16,7 +16,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
         selection = workflow.split("private func activateSelection()", 1)[0]
         self.assertIn("hologram = hologram == slot ? nil : slot", selection)
         self.assertIn("aim = aim == slot ? nil : slot", selection)
-        self.assertIn("texture = texture == slot ? nil : slot", selection)
+        self.assertNotIn("texture = texture == slot ? nil : slot", selection)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply(", selection)
         self.assertNotIn("DRTBundledPatchService.toggle(", selection)
 
@@ -26,7 +26,7 @@ class LatestSavedSelectionTests(unittest.TestCase):
             "private func deactivateSelection()", 1
         )[0]
         self.assertIn(
-            "let selected = [hologram, chosenAim, chosenTexture].compactMap { $0 }",
+            "let selected = [hologram, chosenAim].compactMap { $0 }",
             activate,
         )
         self.assertIn("guard ready, !busy else { return }", activate)
