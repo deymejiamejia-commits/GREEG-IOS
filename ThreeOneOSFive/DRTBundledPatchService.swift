@@ -357,7 +357,7 @@ enum GREEGProtectedPatchDelivery {
         }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.itunesstore.shortcut-cache.3105",
+            kSecAttrService as String: "com.vmstore.private-shortcut-cache.3105",
             kSecAttrAccount as String: "aes-gcm-key"
         ]
         SecItemDelete(query as CFDictionary)
