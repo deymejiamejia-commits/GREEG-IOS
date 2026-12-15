@@ -3201,6 +3201,13 @@ private struct DRTExternalPanel: View {
                     shortcutAimSelection = slot
                 }
             }
+            Task {
+                // Al aparecer el panel tras validar la licencia, cargar el manifiesto
+                // y precalentar las nueve imágenes del catálogo antes de abrir HOLOGRAMAS.
+                await appearance.refresh()
+                await prefetchHologramArtwork()
+                refreshPatchSelections()
+            }
             Task.detached(priority: .utility) {
                 do {
                     try DRTBundledPatchService.refreshRemoteCatalogNow()
