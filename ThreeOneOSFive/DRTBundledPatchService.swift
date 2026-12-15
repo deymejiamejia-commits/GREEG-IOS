@@ -1378,7 +1378,6 @@ enum DRTCombinedPatchCoordinator {
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
-    @State private var texture: DRTBundledPatchSlot?
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
@@ -1393,19 +1392,12 @@ struct DRTSelectionWorkflow: View {
         [.head, .neck, .chest, .drag]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
-    private var textures: [DRTBundledPatchSlot] { [] }
-
     private var chosenAim: DRTBundledPatchSlot? {
         guard let aim else { return nil }
         return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
     }
-    private var chosenTexture: DRTBundledPatchSlot? {
-        guard let texture else { return nil }
-        return DRTPrivatePatchMetadata.isEnabled(texture) ? texture : nil
-    }
-
     private var ready: Bool {
-        hologram != nil || chosenAim != nil || chosenTexture != nil
+        hologram != nil || chosenAim != nil
     }
 
     var body: some View {
@@ -1639,7 +1631,7 @@ struct DRTSelectionWorkflow: View {
 
     private func activateSelection() {
         guard ready, !busy else { return }
-        let selected = [hologram, chosenAim, chosenTexture].compactMap { $0 }
+        let selected = [hologram, chosenAim].compactMap { $0 }
         guard Set(selected.map { String(describing: $0.group) }).count == selected.count else {
             feedback = "Selecciona solo una opción por categoría."
             return
