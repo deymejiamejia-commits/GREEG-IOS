@@ -1893,22 +1893,25 @@ private struct NexusShortcutHubSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
+            VStack(spacing: 14) {
                 Text("ATAJOS DE X TERMINIO")
                     .font(.system(size: 19, weight: .black))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("La configuración se guarda aquí, en X TERMINIO, con GUARDAR PARA ATAJOS. Después añade la acción que necesites desde esta página de la app en Atajos.")
+                Text("La configuración se guarda desde X TERMINIO con GUARDAR PARA ATAJOS. No se guarda ni se activa desde esta pantalla.")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(0.72))
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                shortcutEntry("ACTIVAR", detail: "Añade la acción que aplica la configuración guardada", icon: "bolt.fill")
-                shortcutEntry("DESACTIVAR", detail: "Añade la acción que restaura INICIO y HOLOGRAMAS", icon: "power")
-                shortcutEntry("DESACTIVAR TEXTURA", detail: "Añade la acción que restaura solo la textura", icon: "eraser.fill")
+                shortcutInfo("ACTIVAR", detail: "Aplica la configuración guardada", icon: "bolt.fill")
+                shortcutInfo("DESACTIVAR", detail: "Restaura INICIO y HOLOGRAMAS", icon: "power")
+                shortcutInfo("DESACTIVAR TEXTURA", detail: "Restaura únicamente la textura", icon: "eraser.fill")
 
                 Spacer(minLength: 0)
-                Text("En Atajos aparecerán las acciones de X TERMINIO cuando iOS termine de indexarlas. No necesitas guardar la configuración desde Atajos.")
+                ShortcutsLink()
+                    .shortcutsLinkStyle(.dark)
+                    .frame(maxWidth: .infinity)
+                Text("Abre la página de X TERMINIO en Atajos. Allí encontrarás las acciones anteriores para añadirlas a tus propios atajos.")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.58))
                     .multilineTextAlignment(.center)
@@ -1924,28 +1927,23 @@ private struct NexusShortcutHubSheet: View {
         .preferredColorScheme(.dark)
     }
 
-    private func shortcutEntry(_ title: String, detail: String, icon: String) -> some View {
-        ShortcutsLink {
-            // Abre la página de X TERMINIO en Atajos para añadir sus App Intents.
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 18, weight: .bold))
-                    .frame(width: 38, height: 38)
-                    .background(Color(red: 0.32, green: 0.025, blue: 0.06), in: RoundedRectangle(cornerRadius: 10))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .black))
-                    Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.65))
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+    private func shortcutInfo(_ title: String, detail: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .bold))
+                .frame(width: 38, height: 38)
+                .background(Color(red: 0.32, green: 0.025, blue: 0.06), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 13, weight: .black))
+                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.65))
             }
-            .foregroundStyle(.white)
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(red: 0.92, green: 0.12, blue: 0.20).opacity(0.7)))
+            Spacer()
         }
+        .foregroundStyle(.white)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(red: 0.92, green: 0.12, blue: 0.20).opacity(0.7)))
     }
 }
 
