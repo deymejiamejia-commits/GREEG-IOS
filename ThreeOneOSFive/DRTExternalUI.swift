@@ -1835,42 +1835,25 @@ private struct NexusRemoteVideoBackdrop: UIViewRepresentable {
 }
 
 private struct NexusSpaceBackdrop: View {
-    @Environment(\.scenePhase) private var scenePhase
-    @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     let dimming: Double
     var videoOnly: Bool = false
     var videoName: String = "NexusDimensionalStars"
-
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                if videoOnly {
-                    if appearance.remoteBackgroundIsVideo, let remoteURL = appearance.remoteBackgroundURL {
-                        NexusRemoteVideoBackdrop(url: remoteURL, isPlaying: scenePhase == .active)
-                    } else {
-                        DRTLoopingBackdropView(videoName: videoName,
-                                               isPlaying: scenePhase == .active)
-                    }
-                } else if let remoteURL = appearance.remoteBackgroundURL {
-                    if appearance.remoteBackgroundIsVideo {
-                        NexusRemoteVideoBackdrop(url: remoteURL, isPlaying: scenePhase == .active)
-                    } else {
-                        AsyncImage(url: remoteURL) { phase in
-                            if let image = phase.image {
-                                image.resizable().scaledToFill()
-                            } else {
-                                Color.black
-                            }
-                        }
-                    }
-                } else {
-                    Image("NexusSpacePoster")
-                        .resizable()
-                        .scaledToFill()
-                    DRTLoopingBackdropView(videoName: videoName,
-                                           isPlaying: scenePhase == .active)
-                }
-                Color.black.opacity(dimming)
+                LinearGradient(
+                    colors: [Color(red: 0.035, green: 0.008, blue: 0.006),
+                             Color(red: 0.16, green: 0.025, blue: 0.006), .black],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                RadialGradient(
+                    colors: [Color(red: 0.95, green: 0.18, blue: 0.015).opacity(0.34),
+                             Color.orange.opacity(0.10), .clear],
+                    center: .init(x: 0.5, y: 0.88), startRadius: 4,
+                    endRadius: max(geometry.size.width, geometry.size.height) * 0.82
+                )
+                Color.black.opacity(dimming * 0.35)
+                NexusFireEmbersOverlay3105()
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
@@ -1879,7 +1862,6 @@ private struct NexusSpaceBackdrop: View {
         .allowsHitTesting(false)
     }
 }
-
 
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
@@ -2012,7 +1994,7 @@ private struct NexusNativeHome: View {
             Menu {
                 Button("ID") { editProfileID() }
                 Button("ESTADISTICAS") { openPage(.status) }
-                Button("TEXTURAS") { openPage(.textures) }
+                EmptyView()
                 Divider()
             } label: {
                 Image(systemName: "ellipsis")
