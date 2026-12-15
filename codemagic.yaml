@@ -410,10 +410,10 @@ workflows:
               ]
               if not intent_entries:
                   raise SystemExit("IPA inválida: falta Metadata.appintents; Atajos no podrá descubrir las acciones.")
-              metadata_payload = "\\n".join(
-                  archive.read(name).decode("latin-1")
+              metadata_payload = b"".join(
+                  archive.read(name)
                   for name in intent_entries
-              )
+              ).decode("latin-1")
               required_metadata = (
                   "DRTActivateSavedCombinationIntent",
                   "DRTDeactivateSavedCombinationIntent",
