@@ -36,27 +36,6 @@ struct ThreeOneOSFiveApp: App {
         }
     }
 
-    @State private var foregroundAudioPlayer: AVAudioPlayer?
-
-    private func updateForegroundAudio(for phase: ScenePhase) {
-        guard phase == .active else {
-            foregroundAudioPlayer?.pause()
-            return
-        }
-
-        if foregroundAudioPlayer == nil {
-            guard let audio = NSDataAsset(name: "ForegroundAudio") else { return }
-            do {
-                let player = try AVAudioPlayer(data: audio.data)
-                player.numberOfLoops = -1
-                foregroundAudioPlayer = player
-            } catch {
-                log("app: foreground audio could not be loaded — \(error)")
-            }
-        }
-
-        foregroundAudioPlayer?.play()
-    }
 
     var body: some Scene {
         WindowGroup {
@@ -107,14 +86,12 @@ struct ThreeOneOSFiveApp: App {
                 )
             }
             .onAppear {
-                updateForegroundAudio(for: scenePhase)
                 if gateOpened {
                     appState.detectSupport()
                     checkForUpdate()
                 }
             }
             .onChange(of: scenePhase) { phase in
-                updateForegroundAudio(for: phase)
                 guard phase == .active, gateOpened else { return }
                 appState.detectSupport()
             }
@@ -227,7 +204,7 @@ class AppState: ObservableObject {
 }
 
 
-// MARK: - X TERMINIO IOS compass experience
+// MARK: - ITUNES STORE IOS compass experience
 // Visual navigation control. Coordinates are shown only with location permission.
 // Brújula Lucio Cheats: rumbo físico del iPhone; servicios 3105 intactos.
 final class CompassHeadingObserver: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -379,7 +356,7 @@ struct CompassEntryGate: View {
                 .frame(width: 55, height: 55)
                 .padding(.top, 5)
                 .padding(.trailing, 9)
-                .accessibilityLabel("Logo X TERMINIO")
+                .accessibilityLabel("Logo ITUNES STORE")
         }
         .preferredColorScheme(.dark)
         .onAppear { location.start() }
@@ -484,7 +461,7 @@ private struct VMStoreStartupView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .white.opacity(0.4), radius: 13)
 
-                Text("X TERMINIO")
+                Text("ITUNES STORE")
                     .font(.system(size: 36, weight: .black, design: .rounded))
                     .tracking(2.6)
                     .foregroundStyle(
@@ -518,7 +495,7 @@ private struct VMStoreStartupView: View {
                 }
                 .animation(.easeInOut(duration: 2.15), value: animating)
                 Spacer()
-                Text("X TERMINIO  •  iOS")
+                Text("ITUNES STORE  •  iOS")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.40))
@@ -526,6 +503,6 @@ private struct VMStoreStartupView: View {
             }
         }
         .onAppear { animating = true }
-        .accessibilityLabel("X TERMINIO iniciando")
+        .accessibilityLabel("ITUNES STORE iniciando")
     }
 }
