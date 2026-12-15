@@ -16,7 +16,7 @@ class DirectActivationTests(unittest.TestCase):
 
     def test_home_places_activate_and_deactivate_below_3d_character(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
-            "\\nprivate struct DRTExternalPanel: View {", 1
+            "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         self.assertLess(home.index("characterStage"), home.index("Button(action: activateSelection)"))
         self.assertLess(home.index("characterStage"), home.index("Button(action: deactivateSelection)"))
