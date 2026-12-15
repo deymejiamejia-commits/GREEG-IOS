@@ -134,6 +134,14 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("DRTPrivatePatchMetadata.update(raw)", SOURCE)
         self.assertIn("static var openAppWhenRun: Bool = false", SOURCE)
 
+    def test_saving_shortcut_selection_does_not_download_patch_bytes(self):
+        validator = SOURCE.split("static func validateShortcutSelections", 1)[1].split(
+            "static func refreshRemoteCatalogNow", 1
+        )[0]
+        self.assertNotIn("bundledPackage(", validator)
+        self.assertNotIn("download(", validator)
+        self.assertIn("DRTPrivatePatchMetadata.isEnabled(slot)", validator)
+
     def test_attestation_private_key_is_non_exportable_secure_enclave_key(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         attestation = (root / "ThreeOneOSFive/DRTClientAttestation.swift").read_text(encoding="utf-8")
