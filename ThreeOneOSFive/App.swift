@@ -1,4 +1,5 @@
 import AVKit
+import AppIntents
 import SwiftUI
 import UIKit
 import CoreLocation
@@ -22,6 +23,12 @@ struct ThreeOneOSFiveApp: App {
 
     init() {
         setupLogCapture()
+        // Registrar/actualizar las App Shortcuts en el primer arranque de la app.
+        // Apple recomienda esta llamada desde init para que Atajos indexe
+        // inmediatamente las acciones publicadas por el proveedor.
+        if #available(iOS 16.0, *) {
+            DRTPatchAppShortcuts.updateAppShortcutParameters()
+        }
         log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
