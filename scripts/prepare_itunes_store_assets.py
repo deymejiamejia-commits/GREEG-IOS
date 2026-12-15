@@ -12,7 +12,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse, urlunparse
 
 ENDPOINT = "https://klyjjjebzsahehqrlenz.supabase.co/functions/v1/private-catalog?action=login_icon"
 ALLOWED_HOST = "klyjjjebzsahehqrlenz.supabase.co"
@@ -47,7 +47,12 @@ def signed_icon_url() -> str:
             parsed = urlparse(url or "")
             if parsed.scheme != "https" or parsed.hostname != ALLOWED_HOST or not parsed.path.startswith("/storage/v1/object/sign/"):
                 raise SystemExit("El servidor devolvió una URL de icono no autorizada.")
-            return url
+            # Supabase may return an object path containing spaces or other
+            # reserved characters (for example, "itunes icono.png"). Encode
+            # only the URL path; leave the signed query/token byte-for-byte intact.
+            encoded_path = quote(parsed.path, safe="/%:@!            return url
+'()*+,;=-._~")
+            return urlunparse(parsed._replace(path=encoded_path))
         except urllib.error.HTTPError as error:
             detail = error.read(2048).decode("utf-8", errors="replace")
             last_error = f"HTTP {error.code}: {detail}"
