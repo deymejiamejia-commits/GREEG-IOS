@@ -162,7 +162,7 @@ enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
-            // Catálogo ITUNES STORE: 8 controles y 8 hologramas. Sin TEXTURAS.
+            // Catálogo ITUNES STORE: 8 controles y 7 hologramas. Sin TEXTURAS.
             let requiredSlots: Set<String> = [
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
