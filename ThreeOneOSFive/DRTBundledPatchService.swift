@@ -675,7 +675,7 @@ enum DRTBundledPatchError: LocalizedError {
         case .targetMissing:
             return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
         case .optionUnavailable:
-            return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde Atajos."
+            return "Esta opción fue eliminada del catálogo. Selecciona otra opción antes de activar."
         }
     }
 }
@@ -689,8 +689,8 @@ enum DRTBundledPatchService {
     }
 
     /// Verifica la disponibilidad remota al guardar. Los paquetes se
-    /// descargan nuevamente desde el servidor cuando Atajos los activa.
-    static func validateShortcutSelections(_ slots: [DRTBundledPatchSlot]) throws {
+    /// descargan nuevamente desde el servidor cuando la app los activa.
+    static func validateSelectedSlots(_ slots: [DRTBundledPatchSlot]) throws {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
@@ -813,7 +813,7 @@ enum DRTBundledPatchService {
         if !alreadyActive || forceReapply {
             // Una combinación ya validó el catálogo y preparó todos sus paquetes
             // antes de escribir. Reutilizar ese paquete evita repetir llamadas
-            // de red dentro del tiempo limitado de ejecución de Atajos.
+            // de red dentro del tiempo limitado de ejecución de la app.
             if preloadedPackage == nil {
                 try ensureRemoteCatalog()
             }
@@ -1149,155 +1149,9 @@ extension DRTBundledPatchService {
 
 
 
-// MARK: - Configuración local de Holograma + AIM para Atajos de iOS
-// GUARDAR solo persiste preferencias. No aplica parches.
-struct DRTSavedPatchProfile: Codable {
-    private static let legacyStorageKey = "vm.saved-combination.v1"
-    private static let storageKey = "greeg.3105.saved-combination.v2"
-    private static let filename = "greeg-3105-current-combination.json"
-
-    let hologramID: String?
-    let aimID: String?
-    let textureID: String?
-    let textureGeneration: Int?
-    let hologramGeneration: Int?
-    let aimGeneration: Int?
-    let savedAt: Date
-
-    var hologramSlot: DRTBundledPatchSlot? { hologramID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
-    var aimSlot: DRTBundledPatchSlot? { aimID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
-    var textureSlot: DRTBundledPatchSlot? { textureID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
-
-    private static let validHolograms: Set<DRTBundledPatchSlot> = [
-        .bubbles, .nexusLogo, .holoPersonaje, .pablo,
-        .holoGreggLogo, .holoMorty, .holoBichoRaro, .mencho
-    ]
-    private static let validAims: Set<DRTBundledPatchSlot> = [.head, .headAntenna, .neck, .neckAntenna, .chest, .chestAntenna, .drag, .dragAntenna]
-    private static let validTextures: Set<DRTBundledPatchSlot> = [
-        .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
-        .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
-    ]
-
-    private var valid: Bool {
-        let selected = [hologramSlot, aimSlot, textureSlot].compactMap { $0 }
-        guard Set(selected.map { String(describing: $0.group) }).count == selected.count else { return false }
-        if let h = hologramSlot {
-            guard h.group == .hologram,
-                  hologramGeneration == DRTPrivatePatchMetadata.entry(for: h.privateCatalogKey)?.generation else { return false }
-        }
-        if let a = aimSlot {
-            guard a.group == .avatar,
-                  aimGeneration == DRTPrivatePatchMetadata.entry(for: a.privateCatalogKey)?.generation else { return false }
-        }
-        if let texture = textureSlot {
-            guard texture.group == .textures,
-                  textureGeneration == DRTPrivatePatchMetadata.entry(for: texture.privateCatalogKey)?.generation else { return false }
-        }
-        return true
-    }
-
-    private static func profileURL() -> URL? {
-        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        return root.appendingPathComponent(filename, isDirectory: false)
-    }
-
-    static func load() -> DRTSavedPatchProfile? {
-        // UserDefaults es la fuente primaria porque se actualiza antes que la
-        // copia de archivo. Así una copia antigua no puede ocultar una selección
-        // recién guardada si Application Support está temporalmente bloqueado.
-        for key in [storageKey, legacyStorageKey] {
-            if let data = UserDefaults.standard.data(forKey: key),
-               let item = try? JSONDecoder().decode(Self.self, from: data),
-               item.valid { return item }
-        }
-        // Compatibilidad/recuperación para instalaciones con el perfil antiguo
-        // guardado únicamente en Application Support.
-        if let url = profileURL(),
-           let data = try? Data(contentsOf: url),
-           let item = try? JSONDecoder().decode(Self.self, from: data),
-           item.valid {
-            return item
-        }
-        return nil
-    }
-
-    @discardableResult
-    static func save(hologram: DRTBundledPatchSlot?,
-                     aim: DRTBundledPatchSlot?,
-                     texture: DRTBundledPatchSlot?) -> Bool {
-        let selected = [hologram, aim, texture].compactMap { $0 }
-        guard Set(selected.map { String(describing: $0.group) }).count == selected.count,
-              hologram.map({ $0.group == .hologram }) ?? true,
-              aim.map({ $0.group == .avatar }) ?? true,
-              texture.map({ $0.group == .textures }) ?? true else { return false }
-        let item = Self(
-            hologramID: hologram?.rawValue, aimID: aim?.rawValue,
-            textureID: texture?.rawValue,
-            textureGeneration: texture.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
-            hologramGeneration: hologram.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
-            aimGeneration: aim.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
-            savedAt: Date()
-        )
-        guard let data = try? JSONEncoder().encode(item) else { return false }
-        // Persistir primero en el almacén de preferencias del contenedor de la
-        // app: no hacer depender GUARDAR de que Application Support permita
-        // crear/escribir un archivo en ese instante.
-        guard let verified = try? JSONDecoder().decode(Self.self, from: data),
-              verified.valid,
-              verified.hologramID == item.hologramID,
-              verified.aimID == item.aimID,
-              verified.textureID == item.textureID else { return false }
-        UserDefaults.standard.set(data, forKey: storageKey)
-        _ = UserDefaults.standard.synchronize()
-        if let stored = UserDefaults.standard.data(forKey: storageKey),
-           let reloaded = try? JSONDecoder().decode(Self.self, from: stored),
-           reloaded.valid,
-           reloaded.hologramID == item.hologramID,
-           reloaded.aimID == item.aimID,
-           reloaded.textureID == item.textureID,
-           reloaded.savedAt == item.savedAt {
-            // tratarlo como caché secundaria y no como condición de éxito.
-            if let url = profileURL() {
-                try? FileManager.default.createDirectory(
-                    at: url.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
-                try? data.write(to: url, options: .atomic)
-            }
-            return true
-        }
-
-        // Algunos contenedores iOS pueden no confirmar UserDefaults durante
-        // la misma operación. En ese caso guardar y verificar el perfil en
-        // Application Support, que también es leído por el App Intent.
-        UserDefaults.standard.removeObject(forKey: storageKey)
-        UserDefaults.standard.removeObject(forKey: legacyStorageKey)
-        _ = UserDefaults.standard.synchronize()
-        guard let url = profileURL() else { return false }
-        do {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try data.write(to: url, options: .atomic)
-            guard let storedFile = try? Data(contentsOf: url),
-                  let reloaded = try? JSONDecoder().decode(Self.self, from: storedFile),
-                  reloaded.valid,
-                  reloaded.hologramID == item.hologramID,
-                  reloaded.aimID == item.aimID,
-                  reloaded.textureID == item.textureID,
-                  reloaded.savedAt == item.savedAt else { return false }
-            return true
-        } catch {
-            return false
-        }
-    }
-}
-
-
 // MARK: - Selección guiada (Visor 3D → Hologramas → AIM → Texturas)
 // Las tarjetas cambian una selección pendiente; ningún parche se aplica
-// hasta pulsar GUARDAR. La activación se hace desde Atajos. Cada grupo tiene un destino independiente.
+// hasta pulsar ACTIVAR. La activación se hace con el botón ACTIVAR. Cada grupo tiene un destino independiente.
 private enum DRTPatchUX {
     static let background = Color(red: 0.032, green: 0.014, blue: 0.066)
     static let card = Color(red: 0.090, green: 0.050, blue: 0.130)
@@ -1566,12 +1420,6 @@ struct DRTSelectionWorkflow: View {
 
     private var ready: Bool {
         hologram != nil || chosenAim != nil || chosenTexture != nil
-            || DRTSavedPatchProfile.load() != nil
-    }
-
-    private var savedSummary: String? {
-        guard let saved = DRTSavedPatchProfile.load() else { return nil }
-        return "\(saved.hologramID) + \(saved.aimID) + \(saved.textureID ?? "")"
     }
 
     var body: some View {
@@ -1582,35 +1430,30 @@ struct DRTSelectionWorkflow: View {
                 success = false
             }
 
-          Button(action: saveSelection) {
-                HStack(spacing: 12) {
-                    Image(systemName: success ? "checkmark.shield.fill" : "square.and.arrow.down.fill")
-                        .font(.title3)
-                    Text(success ? "SELECCIÓN GUARDADA" : "GUARDAR SELECCIÓN")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                        .tracking(0.7)
-                    Spacer()
-                    Image(systemName: "checkmark")
+            HStack(spacing: 10) {
+                Button(action: activateSelection) {
+                    Label(busy ? "PROCESANDO…" : "ACTIVAR", systemImage: "bolt.fill")
+                        .font(.system(size: 14, weight: .black))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(DRTPatchUX.goldGradient, in: RoundedRectangle(cornerRadius: 14))
                 }
-                .foregroundStyle(.black)
-                .padding(.horizontal, 17)
-                .frame(height: 56)
-                .background(
-                    LinearGradient(
-                        colors: [Color(red: 1, green: 0.92, blue: 0.55),
-                                 Color(red: 0.94, green: 0.64, blue: 0.12)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 16)
-                )
-                .overlay(RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.white.opacity(0.35), lineWidth: 1))
-                .shadow(color: DRTPatchUX.gold.opacity(ready ? 0.60 : 0), radius: 12)
-                .opacity(ready ? 1 : 0.45)
-            }
-            .disabled(!ready)
-            .accessibilityIdentifier("drt.save.selection")
+                .disabled(busy || !ready)
+                .accessibilityIdentifier("drt.activate.selection")
 
-            section("AIM", subtitle: "ELIGE UNA OPCIÓN",
+                Button(action: deactivateSelection) {
+                    Label(busy ? "PROCESANDO…" : "DESACTIVAR", systemImage: "power")
+                        .font(.system(size: 14, weight: .black))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Color.red.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.red, lineWidth: 1.4))
+                }
+                .disabled(busy)
+                .accessibilityIdentifier("drt.deactivate.selection")
+            }
+
+section("AIM", subtitle: "ELIGE UNA OPCIÓN",
                     icon: "scope", slots: aims, selected: aim) { slot in
                 aim = aim == slot ? nil : slot
                 success = false
@@ -1624,18 +1467,11 @@ struct DRTSelectionWorkflow: View {
                 success = false
             }
 
-            Text("ACTIVA O APAGA AIM, HOLOGRAMAS Y TEXTURAS DESDE ATAJOS")
+            Text("Selecciona las opciones y usa ACTIVAR o DESACTIVAR.")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .tracking(0.5)
                 .foregroundStyle(Color.white.opacity(0.70))
                 .fixedSize(horizontal: false, vertical: true)
-
-            if let savedSummary {
-                Label("Guardado: \(savedSummary)",
-                      systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.green)
-            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 15)
@@ -1649,20 +1485,6 @@ struct DRTSelectionWorkflow: View {
             Button("ACEPTAR", role: .cancel) { feedback = nil }
         } message: {
             Text(feedback ?? "")
-        }
-        .onAppear {
-            guard let saved = DRTSavedPatchProfile.load() else { return }
-            hologram = saved.hologramSlot
-            texture = saved.textureSlot
-            if let a = saved.aimSlot {
-                switch a {
-                case .neckAntenna: aim = .neck
-                case .chestAntenna: aim = .chest
-                case .dragAntenna: aim = .drag
-                default: aim = a
-                }
-            }
-            success = true
         }
         .task {
             while !Task.isCancelled {
@@ -1831,35 +1653,59 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    private func saveSelection() {
-        guard ready else { return }
-        guard DRTSavedPatchProfile.save(
-            hologram: hologram,
-            aim: chosenAim,
-            texture: chosenTexture
-        ) else {
-            feedback = "No se pudo guardar la selección en este iPhone."
-            return
-        }
+    private static let activatedSlotsKey = "greeg.3105.workflow-activated-slots.v1"
+
+    private func activateSelection() {
+        guard ready, !busy else { return }
         let selected = [hologram, chosenAim, chosenTexture].compactMap { $0 }
-        success = true
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        guard !selected.isEmpty else {
-            feedback = "Preferencia guardada."
+        guard Set(selected.map { String(describing: $0.group) }).count == selected.count else {
+            feedback = "Selecciona solo una opción por categoría."
             return
         }
         busy = true
-        feedback = "Selección guardada. Verificando paquetes remotos para Atajos…"
-        Task {
-            do {
-                try await Task.detached(priority: .utility) {
-                    try DRTBundledPatchService.validateShortcutSelections(selected)
-                }.value
-                feedback = "Selección guardada y verificada. Ya puedes usar ACTIVAR desde Atajos."
-            } catch {
-                feedback = "La selección quedó guardada, pero no se pudo preparar para Atajos: " + error.localizedDescription
+        Task.detached(priority: .userInitiated) {
+            let result = Result<Void, Error> { try DRTCombinedPatchCoordinator.apply(selected) }
+            await MainActor.run {
+                busy = false
+                switch result {
+                case .success:
+                    UserDefaults.standard.set(selected.map(\.rawValue), forKey: Self.activatedSlotsKey)
+                    success = true
+                    feedback = "Combinación activada correctamente."
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                case .failure(let error):
+                    success = false
+                    feedback = error.localizedDescription
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                }
             }
-            busy = false
+        }
+    }
+
+    private func deactivateSelection() {
+        guard !busy else { return }
+        let ids = UserDefaults.standard.stringArray(forKey: Self.activatedSlotsKey) ?? []
+        let selected = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        guard !selected.isEmpty else {
+            feedback = "No hay una combinación activada para desactivar."
+            return
+        }
+        busy = true
+        Task.detached(priority: .userInitiated) {
+            let result = Result<Int, Error> { try DRTCombinedPatchCoordinator.deactivate(selected) }
+            await MainActor.run {
+                busy = false
+                switch result {
+                case .success(let restored):
+                    UserDefaults.standard.removeObject(forKey: Self.activatedSlotsKey)
+                    success = false
+                    feedback = restored > 0 ? "Combinación desactivada." : "La combinación ya estaba desactivada."
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                case .failure(let error):
+                    feedback = error.localizedDescription
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                }
+            }
         }
     }
 }
