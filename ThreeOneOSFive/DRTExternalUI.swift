@@ -1778,7 +1778,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
     }
 }
 
-private enum NexusHomePage: String { case holograms, textures, status }
+private enum NexusHomePage: String { case holograms, status }
 private struct NexusFreeFireProfile {
     let uid: String
     let nickname: String
@@ -2205,15 +2205,12 @@ private struct DRTExternalPanel: View {
     @State private var showingOfflineWorkshop = false
     @State private var showingLogs = false
     @State private var showingLegacyTools = false
-    @State private var showingTextureOptions = false
-    @State private var activeTextureSlots: Set<String> = []
     @State private var characterFacingFrame = 0
     @State private var characterDragStartFrame = 0
     @State private var activeHologram: DRTHologramChoice?
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
     @State private var selectedHologramPreviewID: String?
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
-    @State private var shortcutTextureSelection: DRTBundledPatchSlot?
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
@@ -2282,31 +2279,8 @@ private struct DRTExternalPanel: View {
             case "hologram":
                 if name.isEmpty { shortcutHologramSelection = nil; patchDiagnostic = nil }
                 else { selectShortcutHologram(name) }
-            case "texture":
-                let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                let slot: DRTBundledPatchSlot?
-                switch normalized {
-                case "GOKU", "GOKU": slot = .textureGoku
-                case "GORDO", "GORDO": slot = .textureGordo
-                case "ZELIKA GORDO", "ZELIKA_GORDO", "ZELIKA GORDO": slot = .textureZelikaGordo
-                case "ZELIKA NORMAL", "ZELIKA_NORMAL", "ZELIKA NORMAL": slot = .textureZelikaNormal
-                case "JAVIER", "JAVIER MILLER", "JAVIER MILLER": slot = .textureJavierMiller
-                case "MADURO NIKE", "MADURO_NIKE", "MADURO NIKE": slot = .textureMaduroNike
-                case "MADURO NORMAL", "MADURO_NORMAL", "MADURO NORMAL": slot = .textureMaduroNormal
-                case "MADURO PRESO", "MADURO_PRESO", "MADURO PRESO-2", "MADURO PRESO-2": slot = .textureMaduroPreso2
-                case "PRESIDENTE DEL SALVADOR", "PRESIDENTE DEL SALVADOR", "PRESIDENTE": slot = .texturePresidenteElSalvador
-                default: slot = nil
-                }
-                if normalized.isEmpty { shortcutTextureSelection = nil; patchDiagnostic = nil }
-                else if let slot {
-                    // La textura solo queda seleccionada; se aplica al tocar ACTIVAR.
-                    shortcutTextureSelection = (shortcutTextureSelection == slot) ? nil : slot
-                    patchDiagnostic = nil
-                }
             case "stats":
                 break
-            case "textures":
-                showingTextureOptions = true
             default:
                 break
             }
@@ -3035,7 +3009,6 @@ private struct DRTExternalPanel: View {
         let pageTitle: String
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
-        case .textures: pageTitle = ""
         case .status: pageTitle = "ESTADISTICAS"
         }
         return ScrollView {
@@ -3072,22 +3045,6 @@ private struct DRTExternalPanel: View {
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
 
-                if page == .textures {
-                    VStack(spacing: 6) {
-                        Text("VISTA PREVIA DEL PERSONAJE")
-                            .font(.system(size: 11, weight: .black))
-                            .tracking(1)
-                            .foregroundStyle(blue)
-                        VMCharacterModelView()
-                            .frame(height: 220)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(10)
-                    .background(Color.black)
-                    .clipShape(RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(blue.opacity(0.7)))
-                }
-
                 if page == .holograms, selectedHologramPreviewID != nil {
                     Text("Solo vista previa")
                         .font(.caption)
@@ -3110,60 +3067,6 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_bicho_raro", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_raro")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                     }
-                } else if page == .textures {
-                    textureRow("Goku", slot: .textureGoku, name: "GOKU")
-                    textureRow("Gordo", slot: .textureGordo, name: "GORDO")
-                    textureRow("Zelika Gordo", slot: .textureZelikaGordo, name: "ZELIKA GORDO")
-                    textureRow("Javier Miller", slot: .textureJavierMiller, name: "JAVIER MILLER")
-                    textureRow("Maduro Preso", slot: .textureMaduroPreso2, name: "MADURO PRESO-2")
-                    textureRow("Maduro Normal", slot: .textureMaduroNormal, name: "MADURO NORMAL")
-                    textureRow("Maduro Nike", slot: .textureMaduroNike, name: "MADURO NIKE")
-                    textureRow("Presidente del Salvador", slot: .texturePresidenteElSalvador, name: "PRESIDENTE DEL SALVADOR")
-                    textureRow("Zelika Normal", slot: .textureZelikaNormal, name: "ZELIKA NORMAL")
-                    ForEach(appearance.remoteOptions.filter {
-                        $0.category == "texture" &&
-                        !["texture_goku", "texture_gordo", "texture_zelika_gordo",
-                          "texture_javier_miller", "texture_maduro_preso",
-                          "texture_maduro_normal", "texture_maduro_nike",
-                          "texture_presidente_del_salvador", "texture_zelika_normal"].contains($0.id)
-                    }) { option in
-                        let selected = shortcutTextureSelection == .remoteTextureOption &&
-                            DRTRemoteOptionSelectionStore.selectedKey(for: .textures) == option.id
-                        Button {
-                            if let active = DRTBundledPatchService.activeSlot(in: .textures), active.isRemoteCatalogOption {
-                                patchDiagnostic = "Desactiva primero la opción remota activa antes de cambiarla."
-                                return
-                            }
-                            let next = selected ? nil : option.id
-                            DRTRemoteOptionSelectionStore.select(next, for: .textures)
-                            shortcutTextureSelection = next == nil ? nil : .remoteTextureOption
-                            UISelectionFeedbackGenerator().selectionChanged()
-                        } label: {
-                            HStack(spacing: 12) {
-                                if let url = appearance.artwork(option.id) {
-                                    AsyncImage(url: url) { phase in
-                                        if let image = phase.image {
-                                            image.resizable().scaledToFill()
-                                        } else {
-                                            Color.black.opacity(0.6)
-                                        }
-                                    }
-                                    .frame(width: 66, height: 66)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                }
-                                Text(option.title).font(.system(size: 13, weight: .black))
-                                Spacer()
-                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(selected ? Color.green : blue)
-                            }
-                            .padding(10)
-                            .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color.green : blue.opacity(0.55)))
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-
                 }
 
                 interfaceTabs(selected: page == .holograms ? .holograms : nil)
@@ -3329,41 +3232,6 @@ private struct DRTExternalPanel: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func textureRow(_ title: String, slot: DRTBundledPatchSlot,
-                            name: String) -> some View {
-        let selected = shortcutTextureSelection == slot
-        let shape = RoundedRectangle(cornerRadius: 20)
-        return Button {
-            remoteAction("texture", name)
-            UISelectionFeedbackGenerator().selectionChanged()
-        } label: {
-            HStack(spacing: 10) {
-                Color.black
-                    .overlay {
-                        let previewID = "texture_" + title.lowercased().replacingOccurrences(of: " ", with: "_")
-                        NexusRemoteArtwork(url: appearance.artwork(previewID)) { image in
-                            if let image {
-                                image.resizable().scaledToFit()
-                            } else {
-                                Image(systemName: "photo").foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .frame(width: 50, height: 50)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .accessibilityHidden(true)
-                Text(appearance.label(title)).font(.system(size: 17, weight: .bold))
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 13)
-            .frame(minHeight: 85)
-            .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : .black.opacity(0.94),
-                        in: shape)
-            .overlay { NexusFireBorder(shape: shape) }
-            .contentShape(shape)
-        }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -3436,16 +3304,6 @@ private struct DRTExternalPanel: View {
         }
         .sheet(isPresented: $showingLogs) {
             LogView().presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showingTextureOptions) {
-            DRTTextureOptionsSheet(
-                activeSlots: Set(shortcutTextureSelection.map { [$0.rawValue] } ?? []),
-                isBusy: patchBusy
-            ) { slot, _ in
-                // Elegir textura no aplica el parche; solo cambia la selección pendiente.
-                shortcutTextureSelection = shortcutTextureSelection == slot ? nil : slot
-                patchDiagnostic = nil
-            }
         }
         .fullScreenCover(isPresented: $showingLegacyTools) {
             ZStack(alignment: .topTrailing) {
@@ -4099,9 +3957,9 @@ private struct DRTExternalPanel: View {
 
     private func activateSelectedCombination() {
         guard !patchBusy else { return }
-        let slots = [shortcutAimSelection, shortcutHologramSelection, shortcutTextureSelection].compactMap { $0 }
+        let slots = [shortcutAimSelection, shortcutHologramSelection].compactMap { $0 }
         guard !slots.isEmpty else {
-            patchDiagnostic = "Primero selecciona al menos una opción: CABEZA, CUELLO, PECHO, DRAG, holograma o textura."
+            patchDiagnostic = "Primero selecciona al menos una opción: CABEZA, CUELLO, PECHO, DRAG o holograma."
             return
         }
         guard Set(slots.map { String(describing: $0.group) }).count == slots.count else {
@@ -4178,9 +4036,7 @@ private struct DRTExternalPanel: View {
             activeTargets = []
         }
         activeHologram = DRTHologramChoice.allCases.first { $0.slot == hologram }
-        activeTextureSlots = Set(
-            DRTBundledPatchService.confirmedActiveSlot(in: .textures).map { [$0.rawValue] } ?? []
-        )
+
         if let activeHologram,
            let index = DRTHologramChoice.allCases.firstIndex(of: activeHologram) {
             weaponIndex = index
@@ -5114,7 +4970,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "texture", "stats", "textures", "save"].contains(action),
+                  ["login", "section", "toggle", "hologram", "stats", "save"].contains(action),
                   name.count <= 512 else { return }
             onAction(action, name)
         }
@@ -5187,81 +5043,6 @@ private enum NexusRemoteUIEndpoint {
 }
 
 
-private struct DRTTextureOption: Identifiable {
-    let slot: DRTBundledPatchSlot
-    let title: String
-    var id: String { slot.rawValue }
-}
-
-private struct DRTTextureOptionsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let activeSlots: Set<String>
-    let isBusy: Bool
-    let onSelect: (DRTBundledPatchSlot, String) -> Void
-    private let options: [DRTTextureOption] = [
-        DRTTextureOption(slot: .textureGoku, title: "Goku"),
-        DRTTextureOption(slot: .textureGordo, title: "Gordo"),
-        DRTTextureOption(slot: .textureZelikaGordo, title: "Zelika Gordo"),
-        DRTTextureOption(slot: .textureJavierMiller, title: "Javier Miller"),
-        DRTTextureOption(slot: .textureMaduroPreso2, title: "Maduro Preso-2")
-    ]
-
-    private func textureOptionRow(_ option: DRTTextureOption, active: Bool) -> some View {
-        Button {
-            onSelect(option.slot, option.title)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(active ? Color.black : VMStoreTheme.gold)
-                Text(option.title)
-                    .font(.system(size: 15, weight: .black, design: .rounded))
-                    .foregroundStyle(Color.white)
-                Spacer()
-                Text(active ? "SELECCIONADA" : "SELECCIONAR")
-                    .font(.system(size: 10, weight: .black))
-                    .foregroundStyle(active ? Color.black : VMStoreTheme.gold)
-            }
-            .padding(16)
-            .background(
-                active ? VMStoreTheme.gold : Color.black.opacity(0.8),
-                in: RoundedRectangle(cornerRadius: 14)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(VMStoreTheme.gold.opacity(0.85), lineWidth: 1.2)
-            )
-            .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 14)) }
-        }
-        .buttonStyle(.plain)
-        .disabled(isBusy)
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    ForEach(options.filter { DRTPrivatePatchMetadata.isEnabled($0.slot) }) { option in
-                        textureOptionRow(option, active: activeSlots.contains(option.slot.rawValue))
-                    }
-                }
-                .padding(18)
-            }
-            .background(Color.black.ignoresSafeArea())
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Cerrar") { dismiss() }
-                        .foregroundStyle(VMStoreTheme.gold)
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-}
-
-
 // Interfaz NEXUS local con puente limitado a acciones nativas autorizadas.
 private struct NexusLocalInterface: UIViewRepresentable {
     let appID: String
@@ -5319,7 +5100,7 @@ private struct NexusLocalInterface: UIViewRepresentable {
                   body["app_id"] as? String == appID,
                   let action = body["action"] as? String,
                   let name = body["name"] as? String,
-                  ["login", "section", "toggle", "hologram", "texture", "stats", "textures", "save"].contains(action),
+                  ["login", "section", "toggle", "hologram", "stats", "save"].contains(action),
                   name.count <= 512 else { return }
             onAction(action, name)
         }
