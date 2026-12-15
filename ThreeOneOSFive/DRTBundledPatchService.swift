@@ -1303,7 +1303,7 @@ private enum DRTSavedPatchShortcutError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noSelection:
-            return "Primero guarda al menos una opción en Nexus Hub para usar ACTIVAR."
+            return "Primero guarda al menos una opción en X TERMINIO para usar ACTIVAR."
         case .notAuthorized:
             return "Abre la app e inicia sesión con una key vigente antes de usar ACTIVAR."
         case .unchanged:
