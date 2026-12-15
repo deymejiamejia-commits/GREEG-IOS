@@ -45,8 +45,9 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
         raise ValueError("Client still contains a local package loader.")
     if "Documents/contentcache/" in source:
         raise ValueError("Client service still contains a readable game target path.")
-    if "GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)" not in source:
-        raise ValueError("Remote package download path is missing or does not support the encrypted shortcut cache.")
+    if ("static func download(_ slot: DRTBundledPatchSlot) throws -> Data" not in source
+            or "return try post(to: url(for: slot), maximumBytes:" not in source):
+        raise ValueError("Direct remote package download path is missing; local encrypted shortcut caching is not supported.")
     if "ensureRemoteCatalog()" not in source:
         raise ValueError("Remote catalog preflight is missing.")
     with info_path.open("rb") as f:
