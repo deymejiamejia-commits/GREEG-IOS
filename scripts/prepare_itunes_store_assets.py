@@ -50,8 +50,7 @@ def signed_icon_url() -> str:
             # Supabase may return an object path containing spaces or other
             # reserved characters (for example, "itunes icono.png"). Encode
             # only the URL path; leave the signed query/token byte-for-byte intact.
-            encoded_path = quote(parsed.path, safe="/%:@!            return url
-'()*+,;=-._~")
+            encoded_path = quote(parsed.path, safe="/")
             return urlunparse(parsed._replace(path=encoded_path))
         except urllib.error.HTTPError as error:
             detail = error.read(2048).decode("utf-8", errors="replace")
