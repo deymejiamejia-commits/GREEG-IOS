@@ -8,6 +8,8 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
@@ -36,15 +38,27 @@ def signed_icon_url() -> str:
         ENDPOINT,
         headers={"Accept": "application/json", "Cache-Control": "no-cache"},
     )
-    with urllib.request.urlopen(request, timeout=25) as response:
-        if response.status != 200:
-            raise SystemExit(f"No se pudo obtener el icono ITUNES STORE (HTTP {response.status}).")
-        payload = json.loads(response.read().decode("utf-8"))
-    url = payload.get("url")
-    parsed = urlparse(url or "")
-    if parsed.scheme != "https" or parsed.hostname != ALLOWED_HOST or not parsed.path.startswith("/storage/v1/object/sign/"):
-        raise SystemExit("El servidor devolvió una URL de icono no autorizada.")
-    return url
+    last_error = None
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(request, timeout=35) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            url = payload.get("url")
+            parsed = urlparse(url or "")
+            if parsed.scheme != "https" or parsed.hostname != ALLOWED_HOST or not parsed.path.startswith("/storage/v1/object/sign/"):
+                raise SystemExit("El servidor devolvió una URL de icono no autorizada.")
+            return url
+        except urllib.error.HTTPError as error:
+            detail = error.read(2048).decode("utf-8", errors="replace")
+            last_error = f"HTTP {error.code}: {detail}"
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
+                break
+        except (urllib.error.URLError, TimeoutError) as error:
+            last_error = str(error)
+            if attempt == 4:
+                break
+        time.sleep(2 ** attempt)
+    raise SystemExit(f"No se pudo obtener el icono ITUNES STORE tras 5 intentos: {last_error}")
 
 
 def fetch_icon() -> bytes:
