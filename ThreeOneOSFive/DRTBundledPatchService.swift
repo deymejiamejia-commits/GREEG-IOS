@@ -1679,7 +1679,7 @@ private enum DRTCombinedPatchCoordinator {
     /// No descarga recursos: cada restauración usa el recibo verificado localmente.
     static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int {
         guard !slots.isEmpty,
-              Set(slots.map(\.group)).count == slots.count else {
+              Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
         var restored = 0
