@@ -98,5 +98,17 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertLess(save.index("validateShortcutSelections("), save.index("DRTSavedPatchProfile.save("))
 
 
+    def test_app_shortcuts_expose_activate_deactivate_and_deactivate_texture(self):
+        provider = SOURCE.split("struct DRTPatchAppShortcuts: AppShortcutsProvider", 1)[1].split(
+            "private enum DRTShortcutLicenseGuard", 1
+        )[0]
+        self.assertIn("intent: DRTActivateSavedCombinationIntent()", provider)
+        self.assertIn('shortTitle: "ACTIVAR"', provider)
+        self.assertIn("intent: DRTDeactivateSavedCombinationIntent()", provider)
+        self.assertIn('shortTitle: "DESACTIVAR"', provider)
+        self.assertIn("intent: DRTDeactivateTextureIntent()", provider)
+        self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', provider)
+
+
 if __name__ == "__main__":
     unittest.main()
