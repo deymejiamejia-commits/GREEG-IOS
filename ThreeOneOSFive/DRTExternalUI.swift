@@ -72,31 +72,6 @@ private struct VMActivationLightning: View {
 }
 
 
-private struct NexusLoginChristmasFX: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0,
-                                paused: reduceMotion || scenePhase != .active)) { timeline in
-            Canvas { context, size in
-                let time = timeline.date.timeIntervalSinceReferenceDate
-                guard size.width > 0, size.height > 0 else { return }
-                for index in 0..<64 {
-                    let seed = Double(index)
-                    let progress = (time * (0.045 + Double(index % 7) * 0.012) + seed * 0.173).truncatingRemainder(dividingBy: 1)
-                    let x = CGFloat((index * 43 + 17) % 100) / 100 * size.width + CGFloat(sin(time * 0.9 + seed)) * 9
-                    let y = CGFloat(progress) * (size.height + 20) - 10
-                    let radius = CGFloat(index.isMultiple(of: 5) ? 2.2 : 1.2)
-                    let rect = CGRect(x: x, y: y, width: radius * 2, height: radius * 2)
-                    let color = index.isMultiple(of: 4) ? Color(red: 1, green: 0.82, blue: 0.45) : .white
-                    context.fill(Path(ellipseIn: rect), with: .color(color.opacity(0.68)))
-                }
-            }
-        }
-        .blendMode(.screen)
-    }
-}
-
 private struct NexusFireBorder<S: Shape>: View {
     let shape: S
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -389,18 +364,13 @@ private struct VMExternalExactLoginView: View {
             let width = geometry.size.width
             let height = geometry.size.height
             ZStack {
-                Image("GreggChristmasLogin")
+                Image("GreggWarriorLogin")
                     .resizable()
                     .scaledToFill()
                     .frame(width: width, height: height)
                     .clipped()
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
-
-                NexusLoginChristmasFX()
-                    .frame(width: width, height: height)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
 
                 Color.clear
                     .frame(width: width * 0.68, height: height * 0.087)
@@ -473,7 +443,7 @@ private struct VMExternalExactLoginView: View {
         let artHeight = 941 * sy
 
         return ZStack {
-            Image("GreggChristmasLogin")
+            Image("GreggWarriorLogin")
                 .resizable()
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
@@ -1566,17 +1536,9 @@ private enum Target: String, Hashable {
 
 // Fondo animado elegido por el usuario; no modifica los motores de parches.
 private enum DRTAvatarBackdrop: String, CaseIterable, Identifiable {
-    case original, starfield
+    case original
     var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .original: return "ORIGINAL"
-        case .starfield: return "ESTRELLAS"
-        }
-    }
-    var videoName: String? {
-        self == .starfield ? "DRTBackdropEstrellas" : nil
-    }
+    var title: String { "ORIGINAL" }
 }
 
 final class DRTLoopingBackdropUIView: UIView {
@@ -1831,8 +1793,7 @@ private struct NexusRemoteVideoBackdrop: UIViewRepresentable {
 private struct NexusSpaceBackdrop: View {
     let dimming: Double
     var videoOnly: Bool = false
-    var videoName: String = "NexusDimensionalStars"
-    var body: some View {
+        var body: some View {
         GeometryReader { geometry in
             ZStack {
                 LinearGradient(
@@ -2206,34 +2167,10 @@ private struct DRTExternalPanel: View {
     private let lucioDeepViolet = Color(red: 0.48, green: 0.015, blue: 0.055)
 
     private func setRemoteBackdrop(_ name: String) {
-        guard name == "ESTRELLAS" else {
-            backdropPlayer?.pause()
-            backdropLooper = nil
-            backdropPlayer = nil
-            selectedBackdrop = DRTAvatarBackdrop.original.rawValue
-            return
-        }
-        selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
-        guard let data = NSDataAsset(name: "DRTBackdropEstrellas")?.data else {
-            backdropPlayer = nil
-            backdropLooper = nil
-            return
-        }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("DRTBackdropEstrellas-3105.mp4")
-        do {
-            if !FileManager.default.fileExists(atPath: url.path) {
-                try data.write(to: url, options: .atomic)
-            }
-        } catch {
-            backdropPlayer = nil
-            backdropLooper = nil
-            return
-        }
-        let player = AVQueuePlayer()
-        backdropLooper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
-        backdropPlayer = player
-        player.play()
+        backdropPlayer?.pause()
+        backdropLooper = nil
+        backdropPlayer = nil
+        selectedBackdrop = DRTAvatarBackdrop.original.rawValue
     }
 
     private var remoteAction: (String, String) -> Void {
@@ -4402,23 +4339,10 @@ private struct DRTHologramWeaponsSheet: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Group {
-                    if selectedBackdrop == "starfield" {
-                        DRTLoopingBackdropView(videoName: "DRTBackdropEstrellas",
-                                               isPlaying: scenePhase == .active)
-                            
-                    } else {
-                        Image("XterminioPurpleOriginal")
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFill()
-                    }
-                }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .clipped()
-                .saturation(1.65)
-                .contrast(1.20)
-                .ignoresSafeArea()
+                NexusSpaceBackdrop(dimming: 0.22)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+                    .ignoresSafeArea()
 
                 LinearGradient(
                     colors: [.black.opacity(0.35), .black.opacity(0.62),
@@ -4877,12 +4801,6 @@ private struct NexusRemoteWebView: UIViewRepresentable {
             if (meta.content !== value) meta.content = value;
         })();
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        if Bundle.main.url(forResource: "NexusSectionsBackground", withExtension: "mp4") != nil {
-            controller.addUserScript(WKUserScript(source: """
-            document.documentElement.style.background = 'transparent';
-            document.body.style.background = 'rgba(3, 8, 17, 0.55)';
-            """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        }
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = controller
         let webView = WKWebView(frame: .zero, configuration: configuration)
