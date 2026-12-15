@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 import uuid
 from typing import Literal
@@ -126,14 +127,17 @@ def client_attestation_request(
 
 
 def license_validate(app_id: Literal["3105", "3106"], key: str, device_id: str) -> dict:
-    """Validate a license and bind the device through the isolated Supabase bridge."""
+    """Validate only keys issued by the current ITUNES STORE bot."""
+    normalized_key = " ".join(key.strip().upper().split())
+    if not re.fullmatch(r"ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_key):
+        raise RuntimeError("The license key was not issued by the current ITUNES STORE bot.")
     hash_secret = os.environ.get("ITUNES_STORE_LICENSE_HASH_SECRET", "")
     if not hash_secret:
         raise RuntimeError("License hash secret is not configured.")
     metadata = {
         "license_hash": hmac.new(
             hash_secret.encode("utf-8"),
-            " ".join(key.split()).upper().encode("utf-8"),
+            normalized_key.encode("utf-8"),
             hashlib.sha256,
         ).hexdigest(),
         "device_hash": hashlib.sha256(device_id.encode("utf-8")).hexdigest(),
