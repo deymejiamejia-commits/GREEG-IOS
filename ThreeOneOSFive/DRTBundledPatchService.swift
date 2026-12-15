@@ -47,7 +47,7 @@ enum DRTPrivatePatchMetadata {
         private var current: Catalog?
         private var refreshedAt: Date?
 
-        private let service = "com.vmstore.private-patch-metadata"
+        private let service = "com.vmstore.private-patch-metadata.3105"
         private let account = "authorized-catalog"
 
         func get(_ name: String) -> Entry? {
@@ -357,7 +357,7 @@ enum GREEGProtectedPatchDelivery {
         }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.vmstore.private-shortcut-cache",
+            kSecAttrService as String: "com.vmstore.private-shortcut-cache.3105",
             kSecAttrAccount as String: "aes-gcm-key"
         ]
         SecItemDelete(query as CFDictionary)
