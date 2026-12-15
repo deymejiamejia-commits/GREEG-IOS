@@ -1495,7 +1495,7 @@ private struct DRTExternalLogin: View {
         loading = true; message = ""
         defer { loading = false }
         do {
-            let result = try await AccessAPI.validate(cleaned)
+            let result = try await AccessAPI.activate(cleaned)
             if result.valid {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                     granted = true
@@ -1521,14 +1521,9 @@ private struct DRTExternalLogin: View {
         } catch is AccessAPI.ValidationError {
             message = "La KEY fue revocada, vencida o no está autorizada. Ingresa otra KEY."
         } catch {
-            // Guardar la KEY para reintentar y abrir el shell nativo.
-            // El backend seguirá rechazando cualquier operación hasta validarla.
-            if onAccepted(cleaned, nil) {
-                message = ""
-                announcer.announce("ITUNES STORE, interfaz disponible; verificando conexión")
-            } else {
-                message = "No se pudo guardar la KEY. Comprueba los permisos de iOS."
-            }
+            // No conceder acceso sin confirmación del bot ITUNES STORE.
+            granted = false
+            message = "No se pudo verificar la KEY con el bot ITUNES STORE. Inténtalo cuando haya conexión."
         }
     }
 }
