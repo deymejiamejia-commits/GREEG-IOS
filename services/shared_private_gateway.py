@@ -2,8 +2,17 @@
 from __future__ import annotations
 import asyncio
 import json
-from services.greeg_3105_private.main import app as app_3105, private_asset_api_request as catalog_3105, download_private
-from services.vm_store_3106_private.main import vmstore_app as app_3106, private_asset_api_request as catalog_3106
+from services.greeg_3105_private.main import (
+    app as app_3105,
+    private_asset_api_request as catalog_3105,
+    download_private,
+    CATALOG_REQUIRED_SLOTS as CATALOG_SLOTS_3105,
+)
+from services.vm_store_3106_private.main import (
+    vmstore_app as app_3106,
+    private_asset_api_request as catalog_3106,
+    CATALOG_REQUIRED_SLOTS as CATALOG_SLOTS_3106,
+)
 from services.external_worker_3d import verify_worker_bridge
 
 class AppIdDispatcher:
@@ -17,10 +26,15 @@ class AppIdDispatcher:
                 raw = await asyncio.to_thread(loader, "/internal/catalog", app_id)
                 manifest = json.loads(raw)
                 slots = manifest.get("slots", {})
+                required_slots = CATALOG_SLOTS_3105 if app_id == "3105" else CATALOG_SLOTS_3106
+                if not isinstance(slots, dict) or not required_slots.issubset(slots):
+                    raise RuntimeError("catalog_required_slots_missing")
+                # Warm-up diagnostics must reflect only the current client catalog.
+                slots = {key: slots[key] for key in required_slots}
                 count = len(slots)
                 previews = sum(1 for item in slots.values()
                                if isinstance(item, dict) and isinstance(item.get("imageURL"), str))
-                if count < 25 or previews < 9:
+                if count != 25 or previews < 9:
                     raise RuntimeError("catalog_slot_or_preview_count_mismatch")
                 print(f"Private catalog ready: {app_id} ({count} slots, {previews} signed previews)", flush=True)
                 model = await asyncio.to_thread(download_private, app_id, "golden_sakura_model")
