@@ -1,4 +1,4 @@
-"""Static regression tests for protected Shortcuts path/restore integration.
+"""Static regression tests for protected patch delivery and in-app activation.
 These checks do not replace compilation or actual iPhone sandbox tests.
 """
 import pathlib
@@ -9,7 +9,7 @@ PATCH = (ROOT / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encodin
 DEVICE = (ROOT / "ThreeOneOSFive/helpers/DevicePatchService.swift").read_text(encoding="utf-8")
 
 
-class ProtectedShortcutPathTests(unittest.TestCase):
+class ProtectedPatchWorkflowTests(unittest.TestCase):
     def test_remote_preflight_uses_package_path_and_reuses_download(self):
         self.assertIn("preloadedPackage: DecodedPatchPackage? = nil", PATCH)
         self.assertIn("prepared[slot] = verified", PATCH)
@@ -47,15 +47,24 @@ class ProtectedShortcutPathTests(unittest.TestCase):
         self.assertIn("let grant = ContainerStore.grantContainerAccess(containerPath)", PATCH)
         self.assertIn("if grant >= 0 { bad_query_release(grant) }", PATCH)
 
-    def test_shortcuts_remain_background_and_diagnostic_is_available(self):
-        self.assertIn("static var openAppWhenRun: Bool = false", PATCH)
-        self.assertIn("static var supportedModes: IntentModes { .background }", PATCH)
-        self.assertIn("struct DRTBackgroundProbeIntent: AppIntent", PATCH)
-        self.assertIn("struct DRTPatchAppShortcuts: AppShortcutsProvider", PATCH)
-        self.assertIn("intent: DRTActivateSavedCombinationIntent()", PATCH)
-        self.assertIn("intent: DRTDeactivateSavedCombinationIntent()", PATCH)
-        self.assertIn("intent: DRTDeactivateTextureIntent()", PATCH)
-        self.assertIn("try await Task.detached(priority: .userInitiated)", PATCH)
+    def test_in_app_activate_and_deactivate_controls_are_present(self):
+        self.assertIn("Button(action: activateSelection)", PATCH)
+        self.assertIn("Button(action: deactivateSelection)", PATCH)
+        self.assertIn('"drt.activate.selection"', PATCH)
+        self.assertIn('"drt.deactivate.selection"', PATCH)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(selected)", PATCH)
+        self.assertIn("DRTCombinedPatchCoordinator.deactivate(selected)", PATCH)
+
+    def test_selecting_options_does_not_apply_patches(self):
+        self.assertIn("hologram = hologram == slot ? nil : slot", PATCH)
+        self.assertIn("aim = aim == slot ? nil : slot", PATCH)
+        self.assertIn("texture = texture == slot ? nil : slot", PATCH)
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", PATCH.split("private func activateSelection()")[0])
+
+    def test_ios_shortcuts_provider_is_not_required(self):
+        # Activation is controlled by the two native app buttons, not App Shortcuts.
+        self.assertNotIn("struct DRTPatchAppShortcuts: AppShortcutsProvider", PATCH)
+        self.assertNotIn("AppShortcut(", PATCH)
 
 
 if __name__ == "__main__":
