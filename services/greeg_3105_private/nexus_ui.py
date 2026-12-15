@@ -40,7 +40,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 </style></head>
 <body><div id="app">
 <header><div class="brand">X <span>TERMINIO</span></div><button class="dots" id="dots" aria-label="Menú">···</button></header>
-<div id="menu"><button data-page="stats">ESTADÍSTICAS</button></div>
+<div id="menu"><button data-page="textures">TEXTURAS</button><button data-page="stats">ESTADÍSTICAS</button></div>
 <main>
 <section class="page active" id="home"><div class="hero"><div class="hero-art"><div class="hero-placeholder">SELECCIONA UNA OPCIÓN</div></div>
 <button class="target" id="head" data-action="toggle" data-name="HEAD">CABEZA</button>
@@ -57,12 +57,13 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="holo" data-action="hologram" data-name="holo_bicho_verde"><div class="holo-art">BICHO VERDE</div>HOLO BICHO VERDE</button>
 <button class="holo" data-action="hologram" data-name="holo_verde"><div class="holo-art">VERDE</div>HOLO VERDE</button>
 </div></section>
+<section class="page" id="textures"><div class="section-title">TEXTURAS</div><div>Las opciones se cargan desde el catálogo privado.</div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div><div>Estado de la aplicación</div></section>
 </main>
 <nav><button class="active" data-page="home">◎<br>INICIO</button><button data-page="holograms">⬡<br>HOLOGRAMAS</button></nav>
 </div>
 <script>
-(()=>{const appId="3105";const pages=["home","holograms","stats"];
+(()=>{const appId="3105";const pages=["home","holograms","textures","stats"];
 function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
 function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:appId,action,name})}catch(e){}}
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
