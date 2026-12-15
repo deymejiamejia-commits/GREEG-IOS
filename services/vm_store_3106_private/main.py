@@ -96,17 +96,16 @@ def private_asset_api_request(path: str, app_id: Literal["3105", "3106"], asset_
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
+    # 25 active slots shared with the current 3106 iOS client.
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
-    "bubbles", "nexus_logo", "holo_personaje", "pablo", "mencho",
-    "holo_morty", "holo_bicho_verde", "holo_gregg",
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
     "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
 })
-# The 3106 iOS client and the private Supabase manifest share the same 28 slots.
+# The 3106 iOS client and private Supabase manifest share these 25 slots.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
@@ -410,9 +409,11 @@ def _validate_private_metadata(raw: bytes) -> bytes:
         slots = payload.get("slots")
         if (not isinstance(slots, dict)
                 or not CATALOG_REQUIRED_SLOTS.issubset(slots)
-                or len(slots) > 128
                 or not all(isinstance(key, str) and SLOT_NAME.fullmatch(key) for key in slots)):
             raise ValueError("Incomplete private catalog.")
+        # Drop retired/unknown metadata before encrypting the catalog response.
+        slots = {key: slots[key] for key in CATALOG_REQUIRED_SLOTS}
+        payload["slots"] = slots
         for key, entry in slots.items():
             if not isinstance(entry, dict):
                 raise ValueError("Malformed catalog entry.")
@@ -436,7 +437,7 @@ def _validate_private_metadata(raw: bytes) -> bytes:
                     raise ValueError("Invalid tombstone hash.")
             elif re.fullmatch(r"[a-f0-9]{64}", sha256) is None:
                 raise ValueError("Invalid expected hash.")
-        return raw
+        return json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     except (UnicodeDecodeError, ValueError, TypeError) as exc:
         logger.error("3106 catalog metadata validation failed error=%s", type(exc).__name__)
         raise HTTPException(503, "Private metadata unavailable.")
