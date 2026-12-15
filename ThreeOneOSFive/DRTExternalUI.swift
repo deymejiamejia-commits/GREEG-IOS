@@ -3981,6 +3981,12 @@ private struct DRTExternalPanel: View {
             patchDiagnostic = "Selecciona solo una opción por categoría."
             return
         }
+        let previousIDs = UserDefaults.standard.stringArray(forKey: Self.uiActivatedSlotsKey) ?? []
+        let selectedGroups = Set(slots.map { String(describing: $0.group) })
+        let retainedSlots = previousIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+            .filter { !selectedGroups.contains(String(describing: $0.group)) }
+        let trackedSlots = retainedSlots + slots
+
         patchBusy = true
         patchDiagnostic = nil
         Task.detached(priority: .userInitiated) {
@@ -3989,7 +3995,7 @@ private struct DRTExternalPanel: View {
                 patchBusy = false
                 switch outcome {
                 case .success:
-                    UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.uiActivatedSlotsKey)
+                    UserDefaults.standard.set(trackedSlots.map(\.rawValue), forKey: Self.uiActivatedSlotsKey)
                     refreshPatchSelections()
                     patchDiagnostic = "Combinación activada correctamente."
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
