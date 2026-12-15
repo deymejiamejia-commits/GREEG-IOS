@@ -238,7 +238,15 @@ workflows:
             echo "ERROR: Metadata.appintents existe pero está vacío."
             exit 1
           fi
-          echo "App Intents metadata verificada: $INTENTS_METADATA"
+          # No basta con que exista la carpeta: debe incluir las tres acciones
+          # publicadas por DRTPatchAppShortcuts para que Atajos pueda indexarlas.
+          if ! grep -R -a -E 'ACTIVAR|DESACTIVAR|DESACTIVAR TEXTURA' "$INTENTS_METADATA" >/dev/null; then
+            echo "ERROR: Metadata.appintents no contiene los títulos de los App Shortcuts de X TERMINIO."
+            echo "=== Contenido generado ==="
+            find "$INTENTS_METADATA" -type f -maxdepth 4 -print
+            exit 1
+          fi
+          echo "App Intents metadata y acciones ACTIVAR/DESACTIVAR verificadas: $INTENTS_METADATA"
 
           # Algunos productos pueden dejar Info.plist como enlace simbólico o
           # no copiar el plist de entrada al bundle. IPA/ESign necesitan un
