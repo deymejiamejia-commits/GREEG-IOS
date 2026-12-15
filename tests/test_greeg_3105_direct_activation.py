@@ -68,9 +68,11 @@ class DirectActivationTests(unittest.TestCase):
         self.assertNotIn("OBTENER ATAJOS", UI)
         self.assertNotIn("GUARDAR PARA ATAJOS", UI)
         self.assertNotIn("AppShortcuts.strings", PROJECT)
+        self.assertNotIn("Atajos", SOURCE)
+        self.assertNotIn("ATAJO", SOURCE)
 
     def test_codemagic_still_runs_the_direct_activation_regression_suite(self):
-        self.assertIn("test_greeg_3105_shortcuts.py", WORKFLOW)
+        self.assertIn("test_greeg_3105_direct_activation.py", WORKFLOW)
         self.assertIn("DRTExternalUI.swift", PROJECT)
 
 
