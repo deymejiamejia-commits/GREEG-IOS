@@ -1317,15 +1317,23 @@ private actor DRTSavedPatchShortcutCoordinator {
         let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }
         guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
         try DRTCombinedPatchCoordinator.apply(slots)
-        // DESACTIVAR controla INICIO y HOLOGRAMAS. Las texturas conservan
-        // su estado y se restauran únicamente con DESACTIVAR TEXTURA.
-        let reversibleGroups = slots.filter { $0.group != .textures }
-        UserDefaults.standard.set(reversibleGroups.map(\.rawValue), forKey: Self.activatedGroupsKey)
+        // Guardar toda la combinación aplicada. DESACTIVAR filtrará las
+        // texturas para mantenerlas reservadas a DESACTIVAR TEXTURA.
+        UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.activatedGroupsKey)
     }
 
     func deactivate() throws -> Int {
-        // DESACTIVAR restaura INICIO y HOLOGRAMAS mediante sus recibos verificados.
-        let restored = try DRTBundledPatchService.deactivateAll()
+        let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
+        // INICIO y HOLOGRAMAS se restauran aquí; las texturas nunca se tocan.
+        let slots = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+            .filter { $0.group != .textures }
+        let restored: Int
+        if slots.isEmpty {
+            // También cubre activaciones que solo contenían una textura.
+            restored = 0
+        } else {
+            restored = try DRTCombinedPatchCoordinator.deactivate(slots)
+        }
         UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
         return restored
     }
