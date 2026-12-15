@@ -915,8 +915,17 @@ enum DRTBundledPatchService {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        // El Atajo descarga el paquete actual desde Storage privado.
-        let (_, package) = try bundledPackage(slot, refreshCatalog: refreshCatalog)
+        // Una llamada independiente refresca el catálogo antes de descargar.
+        // En una combinación, el coordinador ya lo refrescó una sola vez y
+        // pasa false para reutilizar ese manifiesto validado sin otro handshake.
+        let package: DecodedPatchPackage
+        if refreshCatalog {
+            let (_, freshPackage) = try bundledPackage(slot, refreshCatalog: true)
+            package = freshPackage
+        } else {
+            let (_, validatedPackage) = try bundledPackage(slot, refreshCatalog: false)
+            package = validatedPackage
+        }
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
