@@ -1889,7 +1889,7 @@ private struct NexusSpaceBackdrop: View {
 
 private struct NexusShortcutHubSheet: View {
     let saveSelection: () -> Void
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
