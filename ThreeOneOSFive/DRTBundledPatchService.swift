@@ -162,19 +162,12 @@ enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
-            // Debe coincidir exactamente con los 25 paquetes .3105 habilitados
-            // en catalog_assets. Las imágenes de vista previa no son paquetes.
+            // Catálogo ITUNES STORE: 8 controles y 8 hologramas. Sin TEXTURAS.
             let requiredSlots: Set<String> = [
-                // INICIO: 8 paquetes .3105
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
-                // HOLOGRAMAS: claves públicas de slot del gateway privado (no asset_key de Storage).
                 "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-                "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
-                // TEXTURAS: claves de slot del gateway privado.
-                "texture_goku", "texture_gordo", "texture_javier_miller",
-                "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-                "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal"
+                "holo_gregg", "holo_morty", "holo_bicho_verde", "holo_verde"
             ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
@@ -591,8 +584,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         // El gateway traduce estas claves a los asset_key privados de Storage.
         case .tocino, .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
-        case .holoBichoRaro: return "holo_bicho_raro"
-        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
+        case .holoBichoRaro: return "holo_bicho_verde"
+        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg"
         case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
@@ -604,7 +597,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"
         case .remoteControlOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .avatar) ?? ""
         case .remoteHologramOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .hologram) ?? ""
-        case .remoteTextureOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .textures) ?? ""
+        case .remoteTextureOption: return ""
         default: return rawValue.lowercased()
         }
     }
@@ -1206,12 +1199,7 @@ enum DRTCombinedPatchCoordinator {
             .head, .headAntenna, .neck, .neckAntenna,
             .chest, .chestAntenna, .drag, .dragAntenna
         ]
-        let allowedTextures: Set<DRTBundledPatchSlot> = [
-            .textureGoku, .textureGordo, .textureJavierMiller,
-            .textureMaduroNike, .textureMaduroNormal, .textureMaduroPreso2,
-            .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal,
-            .remoteTextureOption
-        ]
+        let allowedTextures: Set<DRTBundledPatchSlot> = []
         let allSlotsAllowed = slots.allSatisfy { slot in
             switch slot.group {
             case .hologram: return allowedHolograms.contains(slot)
