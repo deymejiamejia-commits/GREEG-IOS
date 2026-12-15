@@ -1686,6 +1686,7 @@ private enum DRTCombinedPatchCoordinator {
     /// DESACTIVAR restaura exactamente los pads de la combinación activada.
     /// No descarga recursos: cada restauración usa el recibo verificado localmente.
     static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int {
+        // Restaura exactamente los pads de la última combinación activada, sin tocar otros grupos.
         guard !slots.isEmpty,
               Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
