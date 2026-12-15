@@ -167,7 +167,7 @@ enum DRTPrivatePatchMetadata {
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
                 "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-                "holo_morty", "holo_bicho_verde", "holo_verde"
+                "holo_morty", "holo_bicho_raro", "holo_verde", "holo_gregg"
             ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
@@ -584,7 +584,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         // El gateway traduce estas claves a los asset_key privados de Storage.
         case .tocino, .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
-        case .holoBichoRaro: return "holo_bicho_verde"
+        case .holoBichoRaro: return "holo_bicho_raro"
+        case .holoGreggLogo: return "holo_gregg"
                 case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
@@ -615,7 +616,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .bubbles, .nexusLogo: return .hologram
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
@@ -726,7 +727,7 @@ enum DRTBundledPatchService {
 
     // Prefer the current catalog identities over legacy aliases that share the same package ID.
     private static var statusOrderedSlots: [DRTBundledPatchSlot] {
-        let canonical: [DRTBundledPatchSlot] = [.holoMorty, .holoBichoRaro]
+        let canonical: [DRTBundledPatchSlot] = [.holoMorty, .holoBichoRaro, .holoGreggLogo]
         return canonical + DRTBundledPatchSlot.allCases.filter {
             !canonical.contains($0) && (!$0.isRemoteCatalogOption || !$0.privateCatalogKey.isEmpty)
         }
@@ -1192,7 +1193,7 @@ enum DRTCombinedPatchCoordinator {
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
-            .holoMorty, .holoBichoRaro
+            .holoMorty, .holoBichoRaro, .holoGreggLogo
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
             .head, .headAntenna, .neck, .neckAntenna,
@@ -1383,7 +1384,7 @@ struct DRTSelectionWorkflow: View {
 
     private var holograms: [DRTBundledPatchSlot] {
         [.bubbles, .nexusLogo, .holoPersonaje, .pablo,
-          .holoMorty, .holoBichoRaro, .mencho]
+          .holoMorty, .holoBichoRaro, .holoGreggLogo, .mencho]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
