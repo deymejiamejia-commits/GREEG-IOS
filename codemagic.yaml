@@ -258,7 +258,44 @@ workflows:
             echo "ERROR: Metadata.appintents no contiene los títulos de las acciones."
             exit 1
           fi
-          echo "Metadata.appintents verificada: proveedor y 3 acciones de X TERMINIO presentes."
+          # Xcode valida las frases desde AppShortcuts.strings, no solo desde
+          # el literal Swift. Sin este recurso localizado, la extracción falla
+          # con "Invalid Utterance" aunque el código Swift compile.
+          python3 - "$APP_PATH" <<'PYTHON'
+          import plistlib
+          import sys
+          from pathlib import Path
+
+          app = Path(sys.argv[1])
+          candidates = list(app.rglob("AppShortcuts.strings"))
+          if not candidates:
+              raise SystemExit("ERROR: falta AppShortcuts.strings dentro del .app.")
+          expected = (
+              "Activar mi selección con ${applicationName}",
+              "Apagar mi selección con ${applicationName}",
+              "Desactivar textura con ${applicationName}",
+          )
+          for resource in candidates:
+              try:
+                  with resource.open("rb") as stream:
+                      strings = plistlib.load(stream)
+              except Exception as error:
+                  raise SystemExit(f"ERROR: AppShortcuts.strings inválido: {error}")
+              missing = [
+                  phrase for phrase in expected
+                  if phrase not in strings
+                  or strings[phrase].count("${applicationName}") != 1
+              ]
+              if not missing:
+                  print(f"AppShortcuts.strings validado: {resource}")
+                  break
+          else:
+              raise SystemExit(
+                  "ERROR: AppShortcuts.strings no contiene las tres frases "
+                  "con exactamente un ${applicationName}."
+              )
+          PYTHON
+          echo "Metadata.appintents y frases localizadas verificadas."
 
           # Algunos productos pueden dejar Info.plist como enlace simbólico o
           # no copiar el plist de entrada al bundle. IPA/ESign necesitan un
