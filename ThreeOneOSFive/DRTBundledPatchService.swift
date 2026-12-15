@@ -167,7 +167,7 @@ enum DRTPrivatePatchMetadata {
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
                 "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-                "holo_morty", "holo_bicho_raro", "holo_verde", "holo_gregg"
+                "holo_morty", "holo_bicho_raro", "holo_verde", "holo_gregg_logo"
             ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
@@ -585,7 +585,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .tocino, .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_raro"
-        case .holoGreggLogo: return "holo_gregg"
+        case .holoGreggLogo: return "holo_gregg_logo"
                 case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
