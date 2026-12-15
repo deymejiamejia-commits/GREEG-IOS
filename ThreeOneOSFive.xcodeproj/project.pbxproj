@@ -219,7 +219,6 @@
 				D7A7B1000000000000000004 /* DRTClientAttestation.swift */,
 				DRTSEC000000000000000002 /* DRTServerTrustPinning.swift */,
 				DRT93999 /* DRTPatches */,
-				DRT94000 /* DRTBackgroundVideos */,
 				3105A403 /* exploit */,
 				3105A404 /* views */,
 				3105A405 /* helpers */,
@@ -228,13 +227,6 @@
 				3105A031 /* Assets.xcassets */,
 			);
 			path = ThreeOneOSFive;
-			sourceTree = "<group>";
-		};
-		DRT94000 /* DRTBackgroundVideos */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = DRTBackgroundVideos;
 			sourceTree = "<group>";
 		};
 		DRT93999 /* DRTPatches */ = {
