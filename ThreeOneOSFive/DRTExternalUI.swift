@@ -1054,7 +1054,7 @@ struct DRTExternalRootView: View {
             // 401/403: revocación confirmada. Eliminar la credencial y pedir otra.
             logout()
         } catch {
-            // Fallo transitorio: conservar la KEY y mostrar siempre el shell nativo.
+            // Mostrar siempre el shell nativo ante fallos transitorios; conservar la KEY.
             // El backend privado permanece bloqueado hasta una validación positiva.
             authorizedKey = key
             notifyAuthorized()
