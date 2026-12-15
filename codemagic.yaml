@@ -3,7 +3,7 @@ triggering:
   events:
     - push
   branch_patterns:
-    - pattern: 'fix/3105-status-dashboard'
+    - pattern: 'itunes-store'
       include: true
       source: true
 
@@ -24,7 +24,7 @@ workflows:
         XCODE_SCHEME: "3105"
         IPA_NAME: "X TERMINIO"
         GREEG_3105_PROTECTED_PATCHES: "1"
-        GREEG_3105_PATCH_API_URL: "https://nexus-catalogo-privado.onrender.com"
+        GREEG_3105_PATCH_API_URL: "https://itunes-store-private-api.onrender.com"
     scripts:
       - name: "1 - Verificar proyecto y esquema"
         script: |
