@@ -452,7 +452,7 @@ private struct VMExternalExactLoginView: View {
                 startRadius: 4,
                 endRadius: max(width, height) * 0.82
             )
-            ForEach(0..<22, id: \\.self) { index in
+            ForEach(0..<22, id: \.self) { index in
                 Image(systemName: "snowflake")
                     .font(.system(size: CGFloat(10 + (index % 5) * 4), weight: .medium))
                     .foregroundStyle(.white.opacity(0.24))
