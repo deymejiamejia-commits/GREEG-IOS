@@ -133,6 +133,8 @@ class LatestSavedSelectionTests(unittest.TestCase):
         self.assertIn('shortTitle: "DESACTIVAR"', provider)
         self.assertIn("intent: DRTDeactivateTextureIntent()", provider)
         self.assertIn('shortTitle: "DESACTIVAR TEXTURA"', provider)
+        self.assertIn("X TERMINIO para usar ACTIVAR", SOURCE)
+        self.assertNotIn("Nexus Hub para usar ACTIVAR", SOURCE)
 
 
 if __name__ == "__main__":
