@@ -1030,10 +1030,10 @@ struct DRTExternalRootView: View {
             // 401/403: revocación confirmada. Eliminar la credencial y pedir otra.
             logout()
         } catch {
-            // Mostrar siempre el shell nativo ante fallos transitorios; conservar la KEY.
-            // El backend privado permanece bloqueado hasta una validación positiva.
-            authorizedKey = key
-            notifyAuthorized()
+            // Sin confirmación positiva del servidor no se concede acceso.
+            // La key queda pendiente para reintentar, pero no abre ITUNES STORE.
+            authorizedKey = nil
+            authorizationNotified = false
         }
     }
 
@@ -1813,7 +1813,7 @@ private struct NexusSpaceBackdrop: View {
                     endRadius: max(geometry.size.width, geometry.size.height) * 0.82
                 )
                 Color.black.opacity(dimming * 0.35)
-                NexusFireEmbersOverlay3105()
+
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
@@ -2043,7 +2043,7 @@ private struct NexusNativeHome: View {
                         .background(selected ? Color.green.opacity(0.24) : panel, in: Capsule())
                         .background(.black, in: Capsule())
                         .overlay(Capsule().strokeBorder(color, lineWidth: 1))
-                        .overlay { NexusFireBorder(shape: Capsule()) }
+                        
                         .shadow(color: color.opacity(0.65), radius: 6)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -2065,7 +2065,7 @@ private struct NexusNativeHome: View {
                                 .frame(width: 116, height: 32)
                                 .background(panel, in: Capsule())
                                 .overlay(Capsule().strokeBorder(antennaSelected ? Color.green : blue))
-                                .overlay { NexusFireBorder(shape: Capsule()) }
+                                
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                         }
@@ -2081,7 +2081,7 @@ private struct NexusNativeHome: View {
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(blue.opacity(0.8), lineWidth: 1.4)
             .shadow(color: blue.opacity(0.45), radius: 14).allowsHitTesting(false))
-        .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 22)) }
+        
     }
 
     private var profileCard: some View {
@@ -2108,7 +2108,7 @@ private struct NexusNativeHome: View {
         }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
          .background(Color.black, in: RoundedRectangle(cornerRadius: 16))
          .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(blue.opacity(0.75), lineWidth: 1.2))
-         .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 16)) }
+         
          .shadow(color: blue.opacity(0.18), radius: 10)
     }
 
@@ -2122,7 +2122,7 @@ private struct NexusNativeHome: View {
         .background(panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12)
             .strokeBorder(blue.opacity(active ? 0.65 : 0.22), lineWidth: 1))
-        .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 12)) }
+        
     }
 }
 
@@ -3029,7 +3029,7 @@ private struct DRTExternalPanel: View {
         .frame(maxWidth: .infinity, minHeight: compact ? 49 : 74)
         .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(selected ? 1 : 0.35)))
-        .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 16)) }
+        
     }
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
@@ -3094,7 +3094,7 @@ private struct DRTExternalPanel: View {
         }
         .padding(7)
         .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : Color(red: 0.055, green: 0.025, blue: 0.035), in: card)
-        .overlay { NexusFireBorder(shape: card) }
+        
         .contentShape(card)
     }
 
@@ -3142,7 +3142,7 @@ private struct DRTExternalPanel: View {
             .overlay(shape.fill(.red.opacity(selected ? 0.15 : 0.035)).allowsHitTesting(false))
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.11), .red.opacity(0.075), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.10), .red.opacity(0.07), .white.opacity(0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
-            .overlay { NexusFireBorder(shape: shape) }
+            
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -3176,7 +3176,7 @@ private struct DRTExternalPanel: View {
                                 editProfileID: editFreeFireID)
                     .transition(.opacity)
             }
-            NexusFireEmbersOverlay3105()
+
         }
         .alert("ITUNES STORE", isPresented: Binding(
             get: { patchDiagnostic != nil },
@@ -4492,7 +4492,7 @@ private struct DRTHologramWeaponsSheet: View {
             }
             .overlay(RoundedRectangle(cornerRadius: 21)
                 .stroke(violet, lineWidth: selected ? 2.4 : 1.8))
-            .overlay { NexusFireBorder(shape: RoundedRectangle(cornerRadius: 21)) }
+            
             .shadow(color: violet.opacity(selected ? 0.82 : 0.42), radius: selected ? 22 : 14)
         }
         .buttonStyle(.plain)
