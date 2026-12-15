@@ -27,8 +27,7 @@ SLOTS = (
     # HOLOGRAMAS: each card resolves to its own private package.
     "bubbles", "nexus_logo", "holo_personaje", "pablo",
     "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
-    # CIELO MOD and TEXTURAS.
-    "sky_mia", "sky_scarface", "sky_nexus",
+    # TEXTURAS.
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
