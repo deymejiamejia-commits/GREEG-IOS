@@ -902,15 +902,15 @@ private struct KeyResponse: Decodable {
 private enum AccessAPI {
     enum ValidationError: Error { case licenseDenied }
 
-    static func validate(_ key: String) async throws -> KeyResponse {
-        #if DEBUG
-        let configured = Bundle.main.object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL") as? String
-        guard let url = URL(string: configured ?? "") else { throw URLError(.badURL) }
-        #else
-        guard let url = URL(string: DRTObfuscatedEndpoints.$licenseValidationURL) else {
+    private static func request(_ key: String, activating: Bool) async throws -> KeyResponse {
+        let configured = Bundle.main.object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL") as? String ?? ""
+        let endpoint = activating ? configured : configured.replacingOccurrences(
+            of: "/activate", with: "/validate"
+        )
+        guard let url = URL(string: endpoint), url.scheme == "https",
+              url.host == "itunes-store-keys-bot.onrender.com" else {
             throw URLError(.badURL)
         }
-        #endif
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 25
@@ -920,27 +920,22 @@ private enum AccessAPI {
             "device_id": DeviceIdentityStore.identifier(),
             "app_id": "3105"
         ])
-        guard let host = url.host, !host.isEmpty else { throw URLError(.badURL) }
-        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: host)
-        let session = URLSession(
-            configuration: .ephemeral,
-            delegate: pinningDelegate,
-            delegateQueue: nil
-        )
+        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: url.host!)
+        let session = URLSession(configuration: .ephemeral, delegate: pinningDelegate, delegateQueue: nil)
         let (data, response) = try await session.data(for: request)
         session.finishTasksAndInvalidate()
-        guard let http = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-        // 401/403 son una denegación explícita: una key revocada o bloqueada
-        // nunca debe confundirse con un fallo temporal de red.
-        if http.statusCode == 401 || http.statusCode == 403 {
-            throw ValidationError.licenseDenied
-        }
-        guard http.statusCode == 200 else {
-            throw URLError(.badServerResponse)
-        }
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 401 || http.statusCode == 403 { throw ValidationError.licenseDenied }
+        guard http.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(KeyResponse.self, from: data)
+    }
+
+    static func activate(_ key: String) async throws -> KeyResponse {
+        try await request(key, activating: true)
+    }
+
+    static func validate(_ key: String) async throws -> KeyResponse {
+        try await request(key, activating: false)
     }
 }
 
@@ -1029,10 +1024,8 @@ struct DRTExternalRootView: View {
             // 401/403: revocación confirmada. Eliminar la credencial y pedir otra.
             logout()
         } catch {
-            // Mostrar siempre el shell nativo ante una caída temporal del servidor.
-            // Las acciones privadas siguen exigiendo licencia y atestación en backend.
-            authorizedKey = key
-            notifyAuthorized()
+            // Sin validación positiva del bot no se restaura una sesión.
+            authorizedKey = nil
         }
     }
 
