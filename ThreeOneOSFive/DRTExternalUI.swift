@@ -2460,7 +2460,7 @@ private struct DRTExternalPanel: View {
             ("Recopilando métricas de carrera", "chart.bar.xaxis"),
             ("Preparando el panel", "rectangle.grid.2x2")
         ]
-        let accent = Color(red: 0.94, green: 0.30, blue: 0.12)
+        let accent = Color(red: 0.22, green: 0.68, blue: 0.66)
         let progress = min(1.0, max(0.0, Double(freeFireLoadPhase + 1) / Double(stages.count)))
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
