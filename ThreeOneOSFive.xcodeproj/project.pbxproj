@@ -84,6 +84,7 @@
 		3105A211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3105A031; };
 		DRTSEC000000000000000001 /* DRTServerTrustPinning.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRTSEC000000000000000002; };
 		5A6F7E8D9C0B1A2D3E4F5061 /* GLTFKit2 in Frameworks */ = {isa = PBXBuildFile; productRef = 5A6F7E8D9C0B1A2D3E4F5062 /* GLTFKit2 */; };
+		A1B2C3D4E5F60718293A4B5F /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5E /* AppShortcuts.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -182,6 +183,7 @@
 		3105A122 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		3105B123 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		DRTSEC000000000000000002 /* DRTServerTrustPinning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTServerTrustPinning.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5D /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -224,6 +226,7 @@
 				3105A404 /* views */,
 				3105A405 /* helpers */,
 				3105A406 /* kexploit */,
+				A1B2C3D4E5F60718293A4B5E /* AppShortcuts.strings */,
 				3105A120 /* Localizable.strings */,
 				3105A031 /* Assets.xcassets */,
 			);
@@ -442,6 +445,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3105A211,
+				A1B2C3D4E5F60718293A4B5F /* AppShortcuts.strings in Resources */,
 				3105A228,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -525,6 +529,14 @@
 				3105B123 /* zh-Hans */,
 			);
 			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F60718293A4B5E /* AppShortcuts.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A1B2C3D4E5F60718293A4B5D /* en */,
+			);
+			name = AppShortcuts.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
