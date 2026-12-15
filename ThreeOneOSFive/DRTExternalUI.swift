@@ -2915,7 +2915,7 @@ private struct DRTExternalPanel: View {
                         Text("ITUNES STORE").foregroundColor(.white)
                             .font(.system(size: 22, weight: .black))
                             .tracking(0.8)
-                        Text("GREGG")
+                        Text("CATÁLOGO PRIVADO")
                             .font(.system(size: 9, weight: .black))
                             .tracking(2.4)
                             .foregroundStyle(.white.opacity(0.72))
