@@ -8,6 +8,13 @@ UI = (ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8
 
 
 class LatestSavedSelectionTests(unittest.TestCase):
+    def test_release_bundle_uses_x_terminio_for_both_app_names(self):
+        workflow = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
+        self.assertIn('info["CFBundleDisplayName"] = "X TERMINIO"', workflow)
+        self.assertIn('info["CFBundleName"] = "X TERMINIO"', workflow)
+        self.assertIn('checked.get("CFBundleName") == "X TERMINIO"', workflow)
+        self.assertNotIn('info["CFBundleName"] = "3105"', workflow)
+
     def test_save_is_atomic_and_3105_namespaced(self):
         profile = SOURCE.split("struct DRTSavedPatchProfile: Codable", 1)[1].split(
             "private enum DRTSavedPatchShortcutError", 1
