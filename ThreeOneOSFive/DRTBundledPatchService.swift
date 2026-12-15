@@ -16,6 +16,8 @@ enum DRTPrivatePatchMetadata {
         let legacyID: UUID?
         let displayName: String?
         let imageURL: String?
+        let targetPath: String? = nil
+        let targetPaths: [String]? = nil
         let enabled: Bool?
         let deleted: Bool?
         let generation: Int?
