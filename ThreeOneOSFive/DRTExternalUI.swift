@@ -2127,7 +2127,7 @@ private struct DRTExternalPanel: View {
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = DRTAvatarBackdrop.starfield.rawValue
+    @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = DRTAvatarBackdrop.original.rawValue
     @EnvironmentObject private var appState: AppState
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeTargets: Set<Target> = []
@@ -4327,7 +4327,6 @@ private enum DRTHologramChoice: String, CaseIterable {
 private struct DRTHologramWeaponsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("lucio.backdrop.choice.v2") private var selectedBackdrop = "starfield"
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var activeHologram: DRTHologramChoice?
     @State private var isWorking = false
