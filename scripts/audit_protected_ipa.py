@@ -15,6 +15,7 @@ from pathlib import Path
 RAW_PATTERNS = (
     re.compile(rb"Documents/contentcache/", re.IGNORECASE),
     re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}", re.IGNORECASE),
+    re.compile(rb"(?:/|\\\\)[^/\\\\\x00\r\n]{1,160}\.(?:3105|nd)(?=$|[\x00\r\n/\\\\])", re.IGNORECASE),
 )
 # Server credentials and private signing material must NEVER be compiled into
 # the distributed iOS application. URLs remain public connection metadata.
@@ -148,7 +149,7 @@ def audit(app: Path) -> None:
         for problem in violations:
             print(f"SECURITY AUDIT FAILED: {problem}")
         raise ValueError("Protected IPA contains forbidden local metadata; refusing to package.")
-    print("Protected IPA audit passed: no game paths, outfit catalog or loose .3105 files found.")
+    print("Protected IPA audit passed: no game paths, outfit catalog or loose .3105/.nd files found.")
 
 
 def main() -> None:
