@@ -1453,7 +1453,7 @@ struct DRTSelectionWorkflow: View {
                 .accessibilityIdentifier("drt.deactivate.selection")
             }
 
-section("AIM", subtitle: "ELIGE UNA OPCIÓN",
+            section("AIM", subtitle: "ELIGE UNA OPCIÓN",
                     icon: "scope", slots: aims, selected: aim) { slot in
                 aim = aim == slot ? nil : slot
                 success = false
