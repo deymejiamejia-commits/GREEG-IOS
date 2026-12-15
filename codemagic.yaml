@@ -406,9 +406,32 @@ workflows:
                   name for name in names
                   if name.startswith("Payload/3105.app/")
                   and "metadata.appintents/" in name.lower()
+                  and not name.endswith("/")
               ]
               if not intent_entries:
                   raise SystemExit("IPA inválida: falta Metadata.appintents; Atajos no podrá descubrir las acciones.")
+              metadata_payload = "\\n".join(
+                  archive.read(name).decode("latin-1")
+                  for name in intent_entries
+              )
+              required_metadata = (
+                  "DRTActivateSavedCombinationIntent",
+                  "DRTDeactivateSavedCombinationIntent",
+                  "DRTDeactivateTextureIntent",
+                  "DRTPatchAppShortcuts",
+                  "ACTIVAR",
+                  "DESACTIVAR",
+                  "DESACTIVAR TEXTURA",
+              )
+              missing_metadata = [
+                  token for token in required_metadata
+                  if token not in metadata_payload
+              ]
+              if missing_metadata:
+                  raise SystemExit(
+                      "IPA inválida: Metadata.appintents no contiene todas las acciones: "
+                      + ", ".join(missing_metadata)
+                  )
               expected = "Payload/3105.app/Info.plist"
               if expected not in names:
                   raise SystemExit(f"IPA inválida: falta {expected}")
