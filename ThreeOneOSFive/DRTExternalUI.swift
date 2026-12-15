@@ -1885,8 +1885,80 @@ private struct NexusSpaceBackdrop: View {
     }
 }
 
+
+private struct NexusShortcutHubSheet: View {
+    let saveSelection: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private func openShortcuts() {
+        guard let url = URL(string: "shortcuts://") else { return }
+        UIApplication.shared.open(url)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                Text("ATAJOS DE X TERMINIO")
+                    .font(.system(size: 19, weight: .black))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Guarda primero tu combinación. Después abre Atajos y busca las acciones de X TERMINIO.")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.72))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: saveSelection) {
+                    shortcutRow("GUARDAR CONFIGURACIÓN", detail: "Guarda la selección actual", icon: "square.and.arrow.down.fill")
+                }
+                Button(action: openShortcuts) {
+                    shortcutRow("ACTIVAR", detail: "Abrir Atajos para añadir la acción ACTIVAR", icon: "bolt.fill")
+                }
+                Button(action: openShortcuts) {
+                    shortcutRow("DESACTIVAR", detail: "Abrir Atajos para añadir la acción DESACTIVAR", icon: "power")
+                }
+                Button(action: openShortcuts) {
+                    shortcutRow("DESACTIVAR TEXTURA", detail: "Abrir Atajos para añadir la acción de textura", icon: "eraser.fill")
+                }
+                Spacer(minLength: 0)
+                Text("En Atajos, busca X TERMINIO y selecciona la acción correspondiente.")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.58))
+                    .multilineTextAlignment(.center)
+            }
+            .padding(20)
+            .background(Color.black.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("CERRAR") { dismiss() }.foregroundStyle(.white)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func shortcutRow(_ title: String, detail: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .bold))
+                .frame(width: 38, height: 38)
+                .background(Color(red: 0.32, green: 0.025, blue: 0.06), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 13, weight: .black))
+                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.65))
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+        }
+        .foregroundStyle(.white)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(red: 0.92, green: 0.12, blue: 0.20).opacity(0.7)))
+    }
+}
+
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
+    @State private var showingShortcutHub = false
     @Environment(\.scenePhase) private var scenePhase
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
@@ -1982,6 +2054,9 @@ private struct NexusNativeHome: View {
             }
         }
         .background { NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea() }
+        .sheet(isPresented: $showingShortcutHub) {
+            NexusShortcutHubSheet(saveSelection: saveSelection)
+        }
         .task {
             while !Task.isCancelled {
                 if scenePhase == .active { await appearance.refresh() }
@@ -2008,6 +2083,8 @@ private struct NexusNativeHome: View {
                 Button("ID") { editProfileID() }
                 Button("ESTADISTICAS") { openPage(.status) }
                 Button("TEXTURAS") { openPage(.textures) }
+                Divider()
+                Button("OBTENER ATAJOS") { showingShortcutHub = true }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .semibold))
@@ -2213,6 +2290,7 @@ private struct DRTExternalPanel: View {
     @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
     @State private var showingProfileID = false
+    @State private var showingShortcutHub = false
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
     @State private var freeFireCareerMode = "ESCUADRA"
@@ -2860,6 +2938,8 @@ private struct DRTExternalPanel: View {
                 Menu {
                     Button("ID") { editFreeFireID() }
                     Button("TEXTURAS") { openNativePage(.textures) }
+                    Divider()
+                    Button("OBTENER ATAJOS") { showingShortcutHub = true }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
                 }
@@ -2922,6 +3002,8 @@ private struct DRTExternalPanel: View {
                         Button("ID") { editFreeFireID() }
                         Button("ESTADISTICAS") { openNativePage(.status) }
                         Button("TEXTURAS") { openNativePage(.textures) }
+                        Divider()
+                        Button("OBTENER ATAJOS") { showingShortcutHub = true }
                     } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 48, height: 48)
@@ -3306,6 +3388,9 @@ private struct DRTExternalPanel: View {
             if phase == .active && !patchBusy { refreshPatchSelections() }
         }
         .sheet(isPresented: $showingProfileID) { freeFireIDSheet }
+        .sheet(isPresented: $showingShortcutHub) {
+            NexusShortcutHubSheet(saveSelection: saveShortcutSelection)
+        }
         .sheet(isPresented: $showingDiagnostics) {
             SettingsView().environmentObject(appState).presentationDragIndicator(.visible)
         }
