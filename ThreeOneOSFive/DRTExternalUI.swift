@@ -1,4 +1,5 @@
 import SwiftUI
+import AppIntents
 import WebKit
 import SceneKit
 import CryptoKit
@@ -1888,12 +1889,7 @@ private struct NexusSpaceBackdrop: View {
 
 private struct NexusShortcutHubSheet: View {
     let saveSelection: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    private func openShortcuts() {
-        guard let url = URL(string: "shortcuts://") else { return }
-        UIApplication.shared.open(url)
-    }
+    @Environment(\\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -1902,24 +1898,17 @@ private struct NexusShortcutHubSheet: View {
                     .font(.system(size: 19, weight: .black))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("Guarda primero tu combinación. Después abre Atajos y busca las acciones de X TERMINIO.")
+                Text("La configuración se guarda aquí, en X TERMINIO, con GUARDAR PARA ATAJOS. Después añade la acción que necesites desde esta página de la app en Atajos.")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(0.72))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button(action: saveSelection) {
-                    shortcutRow("GUARDAR CONFIGURACIÓN", detail: "Guarda la selección actual", icon: "square.and.arrow.down.fill")
-                }
-                Button(action: openShortcuts) {
-                    shortcutRow("ACTIVAR", detail: "Abrir Atajos para añadir la acción ACTIVAR", icon: "bolt.fill")
-                }
-                Button(action: openShortcuts) {
-                    shortcutRow("DESACTIVAR", detail: "Abrir Atajos para añadir la acción DESACTIVAR", icon: "power")
-                }
-                Button(action: openShortcuts) {
-                    shortcutRow("DESACTIVAR TEXTURA", detail: "Abrir Atajos para añadir la acción de textura", icon: "eraser.fill")
-                }
+
+                shortcutEntry("ACTIVAR", detail: "Añade la acción que aplica la configuración guardada", icon: "bolt.fill")
+                shortcutEntry("DESACTIVAR", detail: "Añade la acción que restaura INICIO y HOLOGRAMAS", icon: "power")
+                shortcutEntry("DESACTIVAR TEXTURA", detail: "Añade la acción que restaura solo la textura", icon: "eraser.fill")
+
                 Spacer(minLength: 0)
-                Text("En Atajos, busca X TERMINIO y selecciona la acción correspondiente.")
+                Text("En Atajos aparecerán las acciones de X TERMINIO cuando iOS termine de indexarlas. No necesitas guardar la configuración desde Atajos.")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.58))
                     .multilineTextAlignment(.center)
@@ -1935,24 +1924,28 @@ private struct NexusShortcutHubSheet: View {
         .preferredColorScheme(.dark)
     }
 
-    private func shortcutRow(_ title: String, detail: String, icon: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .bold))
-                .frame(width: 38, height: 38)
-                .background(Color(red: 0.32, green: 0.025, blue: 0.06), in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .black))
-                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.65))
+    private func shortcutEntry(_ title: String, detail: String, icon: String) -> some View {
+        ShortcutsLink {
+            // Abre la página de X TERMINIO en Atajos para añadir sus App Intents.
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 18, weight: .bold))
+                    .frame(width: 38, height: 38)
+                    .background(Color(red: 0.32, green: 0.025, blue: 0.06), in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(size: 13, weight: .black))
+                    Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.65))
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
             }
-            Spacer()
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+            .foregroundStyle(.white)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(red: 0.92, green: 0.12, blue: 0.20).opacity(0.7)))
         }
-        .foregroundStyle(.white)
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(red: 0.92, green: 0.12, blue: 0.20).opacity(0.7)))
     }
 }
 
