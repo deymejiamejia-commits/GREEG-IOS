@@ -691,7 +691,7 @@ enum DRTBundledPatchService {
 
     /// Verifica la disponibilidad remota al guardar. Los paquetes se
     /// descargan nuevamente desde el servidor cuando Atajos los activa.
-    static func prepareShortcutPackages(_ slots: [DRTBundledPatchSlot]) throws {
+    static func validateShortcutSelections(_ slots: [DRTBundledPatchSlot]) throws {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
@@ -702,11 +702,9 @@ enum DRTBundledPatchService {
             throw DRTCombinedSelectionError.incomplete
         }
         for slot in slots {
-            guard DRTPrivatePatchMetadata.isEnabled(slot) else {
+            guard slot.isProtectedCatalogSlot, DRTPrivatePatchMetadata.isEnabled(slot) else {
                 throw DRTBundledPatchError.optionUnavailable
             }
-            // Validar el paquete remoto y descartarlo al terminar la comprobación.
-            _ = try bundledPackage(slot, refreshCatalog: false)
         }
     }
 
@@ -727,12 +725,9 @@ enum DRTBundledPatchService {
         try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
     }
 
-    // Capa de protección para que un ZIP de la IPA no contenga archivos .3105
-    // visibles. La clave está en el ejecutable: no sustituye un servidor de
-    // licencias ni evita la extracción por ingeniería inversa.
+    // Los recursos del catálogo se obtienen exclusivamente desde el servidor privado.
 
-    /// Instala copias en la biblioteca de Parches que trae 3105, sin aplicar
-    /// ningún reemplazo a Free Fire al iniciar la app.
+    /// Verifica el catálogo remoto sin instalar ni activar paquetes al iniciar.
     static func ensureInstalled(in group: DRTBundledPatchGroup? = nil) throws {
         // No se importan paquetes desde recursos locales de la aplicación.
         try ensureRemoteCatalog()
@@ -2003,7 +1998,7 @@ struct DRTSelectionWorkflow: View {
         Task {
             do {
                 try await Task.detached(priority: .utility) {
-                    try DRTBundledPatchService.prepareShortcutPackages(selected)
+                    try DRTBundledPatchService.validateShortcutSelections(selected)
                 }.value
                 feedback = "Selección guardada y verificada. Ya puedes usar ACTIVAR desde Atajos."
             } catch {
