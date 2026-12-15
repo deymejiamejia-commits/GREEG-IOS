@@ -1949,15 +1949,15 @@ private struct NexusShortcutHubSheet: View {
 
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
-    @State private var showingShortcutHub = false
     @Environment(\.scenePhase) private var scenePhase
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
     let openPage: (NexusHomePage) -> Void
     let selectTarget: (String) -> Void
     let activeSlot: DRTBundledPatchSlot?
-    let saveSelection: () -> Void
-    let isSaving: Bool
+    let activateSelection: () -> Void
+    let deactivateSelection: () -> Void
+    let isWorking: Bool
     let editProfileID: () -> Void
     @State private var characterLoaded = false
     @State private var expandedMarker: String?
@@ -2014,16 +2014,24 @@ private struct NexusNativeHome: View {
                     characterStage
                         .frame(height: min(720, max(430, min(viewport.size.height - 105,
                                                                (viewport.size.width - 24) * appearance.number("home.character.heightMultiplier", fallback: 1.48, minimum: 0.8, maximum: 2.4)))))
-                    Button(isSaving ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveSelection)
-                        .font(.system(size: 14, weight: .black))
-                        .tracking(1.4)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(LinearGradient(colors: [blue.opacity(0.27), .black.opacity(0.66)],
-                                                   startPoint: .leading, endPoint: .trailing),
-                                    in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
-                        .disabled(isSaving)
+                    HStack(spacing: 10) {
+                        Button(action: activateSelection) {
+                            Label(isWorking ? "PROCESANDO…" : "ACTIVAR", systemImage: "bolt.fill")
+                                .font(.system(size: 14, weight: .black)).tracking(1)
+                                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50)
+                                .background(Color.green.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.green, lineWidth: 1.6))
+                        }
+                        .disabled(isWorking)
+                        Button(action: deactivateSelection) {
+                            Label(isWorking ? "PROCESANDO…" : "DESACTIVAR", systemImage: "power")
+                                .font(.system(size: 14, weight: .black)).tracking(1)
+                                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50)
+                                .background(Color.red.opacity(0.20), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.red, lineWidth: 1.6))
+                        }
+                        .disabled(isWorking)
+                    }
                     HStack(spacing: 8) {
                         ForEach(appearance.tabs, id: \.self) { tab in
                             if tab == .home {
@@ -2075,7 +2083,6 @@ private struct NexusNativeHome: View {
                 Button("ESTADISTICAS") { openPage(.status) }
                 Button("TEXTURAS") { openPage(.textures) }
                 Divider()
-                Button("OBTENER ATAJOS") { showingShortcutHub = true }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .semibold))
@@ -2281,7 +2288,6 @@ private struct DRTExternalPanel: View {
     @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
     @State private var showingProfileID = false
-    @State private var showingShortcutHub = false
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
     @State private var freeFireCareerMode = "ESCUADRA"
@@ -2930,7 +2936,6 @@ private struct DRTExternalPanel: View {
                     Button("ID") { editFreeFireID() }
                     Button("TEXTURAS") { openNativePage(.textures) }
                     Divider()
-                    Button("OBTENER ATAJOS") { showingShortcutHub = true }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
                 }
@@ -2994,8 +2999,7 @@ private struct DRTExternalPanel: View {
                         Button("ESTADISTICAS") { openNativePage(.status) }
                         Button("TEXTURAS") { openNativePage(.textures) }
                         Divider()
-                        Button("OBTENER ATAJOS") { showingShortcutHub = true }
-                    } label: {
+                        } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 48, height: 48)
                             .background(Color(red: 0.055, green: 0.07, blue: 0.13),
@@ -3010,17 +3014,6 @@ private struct DRTExternalPanel: View {
                     .font(.system(size: 24, weight: .black))
                     .tracking(1.2)
                     .accessibilityAddTraits(.isHeader)
-
-                Button(patchBusy ? "GUARDANDO…" : "GUARDAR PARA ATAJOS", action: saveShortcutSelection)
-                    .font(.system(size: 14, weight: .black))
-                    .tracking(1.4)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(LinearGradient(colors: [blue.opacity(0.27), .black.opacity(0.66)],
-                                               startPoint: .leading, endPoint: .trailing),
-                                in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(blue))
-                    .disabled(patchBusy || (page == .holograms && selectedHologramPreviewID != nil))
-
 
                 if page == .textures {
                     VStack(spacing: 6) {
@@ -3332,13 +3325,15 @@ private struct DRTExternalPanel: View {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
                                 openPage: openNativePage, selectTarget: selectHomeTarget,
                                 activeSlot: activeAvatarSlot,
-                                saveSelection: saveShortcutSelection, isSaving: patchBusy,
+                                activateSelection: activateSelectedCombination,
+                                deactivateSelection: deactivateAppliedCombination,
+                                isWorking: patchBusy,
                                 editProfileID: editFreeFireID)
                     .transition(.opacity)
             }
             NexusChristmasOverlay3105()
         }
-        .alert("Atajos de X TERMINIO", isPresented: Binding(
+        .alert("X TERMINIO", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -3379,9 +3374,6 @@ private struct DRTExternalPanel: View {
             if phase == .active && !patchBusy { refreshPatchSelections() }
         }
         .sheet(isPresented: $showingProfileID) { freeFireIDSheet }
-        .sheet(isPresented: $showingShortcutHub) {
-            NexusShortcutHubSheet(saveSelection: saveShortcutSelection)
-        }
         .sheet(isPresented: $showingDiagnostics) {
             SettingsView().environmentObject(appState).presentationDragIndicator(.visible)
         }
@@ -4151,6 +4143,73 @@ private struct DRTExternalPanel: View {
                 case .failure(let error):
                     patchDiagnostic = error.localizedDescription
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
+                }
+            }
+        }
+    }
+
+    private static let uiActivatedSlotsKey = "greeg.3105.ui-activated-slots.v1"
+
+    private func activateSelectedCombination() {
+        guard !patchBusy else { return }
+        let slots = [shortcutAimSelection, shortcutHologramSelection, shortcutTextureSelection].compactMap { $0 }
+        guard !slots.isEmpty else {
+            patchDiagnostic = "Primero selecciona al menos una opción: CABEZA, CUELLO, PECHO, DRAG, holograma o textura."
+            return
+        }
+        guard Set(slots.map { String(describing: $0.group) }).count == slots.count else {
+            patchDiagnostic = "Selecciona solo una opción por categoría."
+            return
+        }
+        patchBusy = true
+        patchDiagnostic = nil
+        Task.detached(priority: .userInitiated) {
+            let outcome = Result<Void, Error> { try DRTCombinedPatchCoordinator.apply(slots) }
+            await MainActor.run {
+                patchBusy = false
+                switch outcome {
+                case .success:
+                    UserDefaults.standard.set(slots.map(\\.rawValue), forKey: Self.uiActivatedSlotsKey)
+                    refreshPatchSelections()
+                    patchDiagnostic = "Combinación activada correctamente."
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    announcer.announce("Combinación activada")
+                case .failure(let error):
+                    refreshPatchSelections()
+                    patchDiagnostic = Self.patchFailureDescription(error)
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                    announcer.announce("No se pudo activar la combinación")
+                }
+            }
+        }
+    }
+
+    private func deactivateAppliedCombination() {
+        guard !patchBusy else { return }
+        let ids = UserDefaults.standard.stringArray(forKey: Self.uiActivatedSlotsKey) ?? []
+        let slots = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        guard !slots.isEmpty else {
+            patchDiagnostic = "No hay una combinación activada desde esta app para desactivar."
+            return
+        }
+        patchBusy = true
+        patchDiagnostic = nil
+        Task.detached(priority: .userInitiated) {
+            let outcome = Result<Int, Error> { try DRTCombinedPatchCoordinator.deactivate(slots) }
+            await MainActor.run {
+                patchBusy = false
+                switch outcome {
+                case .success(let restored):
+                    UserDefaults.standard.removeObject(forKey: Self.uiActivatedSlotsKey)
+                    refreshPatchSelections()
+                    patchDiagnostic = restored > 0 ? "Combinación desactivada. Se restauró el estado original." : "La combinación ya estaba desactivada."
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    announcer.announce("Combinación desactivada")
+                case .failure(let error):
+                    refreshPatchSelections()
+                    patchDiagnostic = Self.patchFailureDescription(error)
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                    announcer.announce("No se pudo desactivar la combinación")
                 }
             }
         }
