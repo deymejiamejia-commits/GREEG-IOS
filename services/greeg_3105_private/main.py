@@ -38,7 +38,7 @@ SUPPORTED_SLOTS = frozenset({
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
     "holo_gregg", "holo_morty", "holo_bicho_verde", "holo_verde",
 })
-# Must match the 25-slot catalog emitted by nexus-private-storage-bridge.
+# Must match the 16-slot ITUNES STORE catalog emitted by nexus-private-storage-bridge.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 CATALOG_OPTIONAL_SLOTS = frozenset()
 
