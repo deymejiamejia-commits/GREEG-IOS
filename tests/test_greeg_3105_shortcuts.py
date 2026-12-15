@@ -1,9 +1,4 @@
-"""Regression checks for saved-selection activation and complete Shortcut restoration.
-
-APAGAR restores every still-active group; the dedicated texture action remains
-available for users who want to restore only the texture without changing other
-groups. Sky Mod is retired and no longer part of the catalog or the selection.
-"""
+"""Regression checks for saved-selection activation and exact combination restoration."""
 import pathlib
 import unittest
 
@@ -48,23 +43,23 @@ class LatestSavedSelectionTests(unittest.TestCase):
         deactivate = actor.split("func deactivate() throws -> Int {", 1)[1].split(
             "func deactivateTexture()", 1
         )[0]
-        self.assertIn("DRTBundledPatchService.deactivateAll()", deactivate)
+        self.assertIn("UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey)", deactivate)
+        self.assertIn("DRTCombinedPatchCoordinator.deactivate(slots)", deactivate)
         self.assertIn("UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)", deactivate)
         self.assertNotIn("DRTSavedPatchProfile.load()", deactivate)
-        service = SOURCE.split("static func deactivateAll()", 1)[1].split(
-            "fileprivate static func preflightTarget", 1
+        service = SOURCE.split("static func deactivate(_ slots:", 1)[1].split(
+            "private static func activeHashKey", 1
         )[0]
-        for group in ('(.hologram, "HOLOGRAMAS")', '(.avatar, "INICIO")'):
-            self.assertIn(group, service)
-        self.assertNotIn('(.textures, "Texturas")', service)
-        self.assertNotIn("(.sky", service)
+        self.assertIn("DRTBundledPatchService.toggle(slot)", service)
+        self.assertIn("activeHashKey(for: slot)", service)
+        self.assertIn("exactamente los pads", service)
         self.assertNotIn("ensureRemoteCatalog()", service)
 
     def test_texture_only_activation_is_preserved_by_apagar_and_texture_action_is_separate(self):
         actor = SOURCE.split("private actor DRTSavedPatchShortcutCoordinator", 1)[1].split(
             "// Los App Intents", 1
         )[0]
-        self.assertIn("DRTBundledPatchService.deactivateAll()", actor)
+        self.assertIn("DRTCombinedPatchCoordinator.deactivate(slots)", actor)
         self.assertIn("activeSlot(in: .textures)", actor)
         self.assertIn("func deactivateTexture() throws -> Bool", actor)
         texture_action = actor.split("func deactivateTexture()", 1)[1]
