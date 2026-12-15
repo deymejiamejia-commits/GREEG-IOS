@@ -42,7 +42,6 @@ SUPPORTED_SLOTS = frozenset({
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
 })
-LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Must match the 25-slot catalog emitted by nexus-private-storage-bridge.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 CATALOG_OPTIONAL_SLOTS = frozenset()
@@ -310,9 +309,14 @@ def _validate_private_metadata(raw: bytes) -> bytes:
                 or payload.get("version") != 2):
             raise ValueError("Unexpected metadata format.")
         slots = payload.get("slots")
-        if (not isinstance(slots, dict)
-                or not CATALOG_REQUIRED_SLOTS.issubset(slots)
-                or not set(slots).issubset(CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS)):
+        if not isinstance(slots, dict):
+            raise ValueError("Incomplete private catalog.")
+        # Only current server-approved slots are returned. Old catalog keys
+        # are discarded before the manifest is encrypted for the iOS client.
+        allowed_slots = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
+        slots = {key: entry for key, entry in slots.items() if key in allowed_slots}
+        payload["slots"] = slots
+        if not CATALOG_REQUIRED_SLOTS.issubset(slots):
             raise ValueError("Incomplete private catalog.")
         for key, entry in slots.items():
             if not isinstance(entry, dict):
@@ -321,7 +325,7 @@ def _validate_private_metadata(raw: bytes) -> bytes:
                 raise ValueError("Invalid package identity.")
             if re.fullmatch(r"[a-f0-9]{64}", str(entry.get("sha256", ""))) is None:
                 raise ValueError("Invalid expected hash.")
-        return raw
+        return json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     except (UnicodeDecodeError, ValueError, TypeError):
         raise HTTPException(503, "Private metadata unavailable.")
 
