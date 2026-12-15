@@ -1054,8 +1054,10 @@ struct DRTExternalRootView: View {
             // 401/403: revocación confirmada. Eliminar la credencial y pedir otra.
             logout()
         } catch {
-            // Sin validación positiva del bot no se restaura una sesión.
-            authorizedKey = nil
+            // Fallo transitorio: conservar la KEY y mostrar siempre el shell nativo.
+            // El backend privado permanece bloqueado hasta una validación positiva.
+            authorizedKey = key
+            notifyAuthorized()
         }
     }
 
