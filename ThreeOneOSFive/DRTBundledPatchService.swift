@@ -1355,7 +1355,8 @@ enum DRTCombinedPatchCoordinator {
         let allowedTextures: Set<DRTBundledPatchSlot> = [
             .textureGoku, .textureGordo, .textureJavierMiller,
             .textureMaduroNike, .textureMaduroNormal, .textureMaduroPreso2,
-            .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
+            .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal,
+            .remoteTextureOption
         ]
         let allSlotsAllowed = slots.allSatisfy { slot in
             switch slot.group {
