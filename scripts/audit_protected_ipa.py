@@ -93,10 +93,9 @@ def scan(app: Path) -> list[str]:
         if any(marker in relative_lower for marker in INSTRUMENTATION_MARKERS):
             violations.append(f"Unexpected instrumentation library: {relative}")
             continue
-        if path.suffix.lower() == ".3105":
-            violations.append(f"Unprotected .3105 file: {relative}")
+        if path.suffix.lower() in {".3105", ".nd"}:
+            violations.append(f"Private package file inside IPA: {relative}")
             continue
-
         # Chunked binary search handles executables, frameworks and Assets.car
         # without loading a potentially large model/video into RAM.
         with path.open("rb") as handle:
