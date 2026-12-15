@@ -904,6 +904,11 @@ private enum AccessAPI {
     enum ValidationError: Error { case licenseDenied }
 
     private static func request(_ key: String, activating: Bool) async throws -> KeyResponse {
+        let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard normalizedKey.range(
+            of: #"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
+            options: .regularExpression
+        ) != nil else { throw ValidationError.licenseDenied }
         let configured = Bundle.main.object(forInfoDictionaryKey: "VM_STORE_LICENSE_URL") as? String ?? ""
         let endpoint = activating ? configured : configured.replacingOccurrences(
             of: "/activate", with: "/validate"
@@ -917,7 +922,7 @@ private enum AccessAPI {
         request.timeoutInterval = 25
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "key": key,
+            "key": normalizedKey,
             "device_id": DeviceIdentityStore.identifier(),
             "app_id": "3105"
         ])
@@ -3856,7 +3861,9 @@ private struct DRTExternalPanel: View {
         case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
         case "MORTY", "HOLO MORTY", "HOLOGRAMA MORTY", "HOLO_MORTY": slot = .holoMorty
         case "BICHO VERDE", "HOLO BICHO VERDE", "HOLO BICHO RARO", "HOLOGRAMA BICHO RARO", "BICHO RARO", "HOLO_BICHO_RARO", "HOLO_BICHO_VERDE": slot = .holoBichoRaro
-                default: slot = nil
+        case "HOLO RELIEVE", "HOLO_RELIEVE": slot = .holoRelieve
+        case "HOLO PLASMATIC", "HOLO_PLASMATIC": slot = .holoPlasmatic
+        default: slot = nil
         }
         guard let slot else { return }
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
@@ -4876,7 +4883,10 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 var images: [String: String] = [:]
                 for slot in DRTBundledPatchSlot.allCases {
                     if let url = DRTPrivatePatchMetadata.imageURL(for: slot) {
-                        images[slot.rawValue.lowercased()] = url.absoluteString
+                        let imageURL = url.absoluteString
+                        images[slot.rawValue.lowercased()] = imageURL
+                        let catalogKey = slot.privateCatalogKey
+                        if !catalogKey.isEmpty { images[catalogKey] = imageURL }
                     }
                 }
                 // Bundled visual fallbacks keep the UI illustrated when a slot has no private preview.
