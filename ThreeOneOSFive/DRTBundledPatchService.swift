@@ -300,7 +300,7 @@ enum GREEGProtectedPatchDelivery {
             case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
             case .forbidden: return "La key no está autorizada para descargar este paquete."
             case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
-            case .packageNotPrepared: return "Abre la app y vuelve a guardar la combinación para preparar los paquetes privados antes de usar Atajos."
+            case .packageNotPrepared: return "Abre la app y pulsa ACTIVAR para preparar los paquetes privados."
             case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \\(reason)"
             case .httpStatus(let status): return "El servidor privado devolvió HTTP \(status)."
             }
