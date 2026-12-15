@@ -1467,27 +1467,26 @@ struct DRTBackgroundProbeIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct DRTPatchAppShortcuts: AppShortcutsProvider {
+    @AppShortcutsBuilder
     static var appShortcuts: [AppShortcut] {
-        [
-            AppShortcut(
-                intent: DRTActivateSavedCombinationIntent(),
-                phrases: ["Activar mi selección con \(.applicationName)"],
-                shortTitle: "ACTIVAR",
-                systemImageName: "bolt.shield.fill"
-            ),
-            AppShortcut(
-                intent: DRTDeactivateSavedCombinationIntent(),
-                phrases: ["Apagar mi selección con \(.applicationName)"],
-                shortTitle: "DESACTIVAR",
-                systemImageName: "power"
-            ),
-            AppShortcut(
-                intent: DRTDeactivateTextureIntent(),
-                phrases: ["Desactivar textura con \(.applicationName)"],
-                shortTitle: "DESACTIVAR TEXTURA",
-                systemImageName: "eraser"
-            )
-        ]
+        AppShortcut(
+            intent: DRTActivateSavedCombinationIntent(),
+            phrases: ["Activar mi selección con \\(.applicationName)"],
+            shortTitle: "ACTIVAR",
+            systemImageName: "bolt.shield.fill"
+        )
+        AppShortcut(
+            intent: DRTDeactivateSavedCombinationIntent(),
+            phrases: ["Apagar mi selección con \\(.applicationName)"],
+            shortTitle: "DESACTIVAR",
+            systemImageName: "power"
+        )
+        AppShortcut(
+            intent: DRTDeactivateTextureIntent(),
+            phrases: ["Desactivar textura con \\(.applicationName)"],
+            shortTitle: "DESACTIVAR TEXTURA",
+            systemImageName: "eraser"
+        )
     }
 }
 
