@@ -47,7 +47,6 @@ class ProtectedClientCatalogTests(unittest.TestCase):
             'case .tocino, .holoMorty: return "holo_morty"',
             'case .mencho: return "holo_verde"',
             'case .holoBichoRaro: return "holo_bicho_raro"',
-            'case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"',
             'case .nexusLogo: return "holo_fuego"',
             'case .bubbles: return "holo_calavera"',
             'case .pablo: return "holo_sangre"',
@@ -61,8 +60,6 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('slot = .holoMorty', ui)
         self.assertIn('"HOLO BICHO RARO"', ui)
         self.assertIn('slot = .holoBichoRaro', ui)
-        self.assertIn('"HOLO GREGG LOGO"', ui)
-        self.assertIn('slot = .holoGreggLogo', ui)
 
     def test_device_bound_encryption_is_registered_and_used(self):
         root = pathlib.Path(__file__).resolve().parents[1]
@@ -78,7 +75,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("envelope.v == 2", attestation)
         self.assertIn("decryptResponse(", delivery)
 
-    def test_private_gateway_source_compiles_and_matches_the_25_active_client_slots(self):
+    def test_private_gateway_source_compiles_and_matches_the_17_active_client_slots(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         gateway_path = root / "services/greeg_3105_private/main.py"
         gateway = gateway_path.read_text(encoding="utf-8")
@@ -98,22 +95,19 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIsNotNone(client_match, "iOS slot contract not found")
         server_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', server_match.group(1)))
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
-        self.assertEqual(len(server_slots), 25)
-        self.assertEqual(len(client_slots), 25)
+        self.assertEqual(len(server_slots), 17)
+        self.assertEqual(len(client_slots), 17)
         self.assertEqual(server_slots, client_slots)
 
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        # 25 claves activas: 8 controles, 8 hologramas y 9 texturas.
+        # 17 claves activas: 8 controles y 9 hologramas. Sin TEXTURAS ni Gregg Logo.
         for slot in (
             "head", "neck", "chest", "drag",
             "head_antena", "body_antena", "neck_antena", "drag_antena",
             "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
-            "texture_goku", "texture_gordo", "texture_javier_miller",
-            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-            "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
+            "holo_morty", "holo_bicho_raro", "holo_verde", "holo_relieve", "holo_plasmatic",
         ):
             self.assertIn('"' + slot + '"', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: receivedSlots)", SOURCE)
@@ -166,7 +160,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         # Selecting a card only changes pending UI state; it never applies a patch.
         self.assertIn("hologram = hologram == slot ? nil : slot", selection_ui)
         self.assertIn("aim = aim == slot ? nil : slot", selection_ui)
-        self.assertIn("texture = texture == slot ? nil : slot", selection_ui)
+        self.assertNotIn("texture = texture == slot ? nil : slot", selection_ui)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", selection_ui)
         self.assertNotIn("DRTCombinedPatchCoordinator.deactivate", selection_ui)
 
