@@ -908,12 +908,15 @@ enum DRTBundledPatchService {
     /// El preflight de combinaciones utiliza la misma ruta validada del
     /// paquete privado que el botón individual. No depende de rutas locales
     /// eliminadas durante la compilación protegida.
-    fileprivate static func preflightTarget(for slot: DRTBundledPatchSlot) throws -> DecodedPatchPackage? {
+    fileprivate static func preflightTarget(
+        for slot: DRTBundledPatchSlot,
+        refreshCatalog: Bool = true
+    ) throws -> DecodedPatchPackage? {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
         // El Atajo descarga el paquete actual desde Storage privado.
-        let (_, package) = try bundledPackage(slot, refreshCatalog: true)
+        let (_, package) = try bundledPackage(slot, refreshCatalog: refreshCatalog)
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
@@ -1566,6 +1569,11 @@ private enum DRTCombinedPatchCoordinator {
             throw DRTBundledPatchError.optionUnavailable
         }
 
+        // Una sola consulta fresca del catálogo por ejecución de ACTIVAR.
+        // Los paquetes siguientes reutilizan ese manifiesto validado, evitando
+        // repetir el handshake de atestación por cada categoría.
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+
         // Comprobar recursos y destinos de todos los grupos seleccionados ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
         var issues: [String] = []
@@ -1584,7 +1592,7 @@ private enum DRTCombinedPatchCoordinator {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete local")
             }
             do {
-                if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
+                if let verified = try DRTBundledPatchService.preflightTarget(for: slot, refreshCatalog: false) {
                     prepared[slot] = verified
                 }
             } catch let error as DRTBundledPatchError {
