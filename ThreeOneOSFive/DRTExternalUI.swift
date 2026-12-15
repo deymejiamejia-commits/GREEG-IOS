@@ -1927,7 +1927,7 @@ private struct NexusShortcutHubSheet: View {
             .padding(20)
             .background(Color.black.ignoresSafeArea())
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("CERRAR") { dismiss() }.foregroundStyle(.white)
                 }
             }
