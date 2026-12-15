@@ -102,7 +102,6 @@ SUPPORTED_SLOTS = frozenset({
     "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
 })
-LEGACY_RECEIPT_SLOTS = frozenset({"morado", "celeste", "mia", "scarface", "cartas"})
 # Must match the 25 canonical slots emitted by the private Supabase catalog.
 CATALOG_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
@@ -487,9 +486,12 @@ def _validate_private_metadata(raw: bytes) -> bytes:
         slots = payload.get("slots")
         if (not isinstance(slots, dict)
                 or not CATALOG_REQUIRED_SLOTS.issubset(slots)
-                or len(slots) > 128
                 or not all(isinstance(key, str) and SLOT_NAME.fullmatch(key) for key in slots)):
             raise ValueError("Incomplete private catalog.")
+        # Strip retired/unknown metadata before encryption; clients receive only
+        # the 25 slots supported by the current 3105 app.
+        slots = {key: slots[key] for key in CATALOG_REQUIRED_SLOTS}
+        payload["slots"] = slots
         for key, entry in slots.items():
             if not isinstance(entry, dict):
                 raise ValueError("Malformed catalog entry.")
@@ -508,7 +510,7 @@ def _validate_private_metadata(raw: bytes) -> bytes:
                 raise ValueError("Invalid package identity.")
             if re.fullmatch(r"[a-f0-9]{64}", str(entry.get("sha256", ""))) is None:
                 raise ValueError("Invalid expected hash.")
-        return raw
+        return json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     except (UnicodeDecodeError, ValueError, TypeError):
         raise HTTPException(503, "Private metadata unavailable.")
 
