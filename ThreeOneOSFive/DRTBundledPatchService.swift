@@ -1465,30 +1465,6 @@ struct DRTBackgroundProbeIntent: AppIntent {
     }
 }
 
-@available(iOS 16.0, *)
-struct DRTPatchAppShortcuts: AppShortcutsProvider {
-    @AppShortcutsBuilder
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: DRTActivateSavedCombinationIntent(),
-            phrases: ["Activar mi selección con \(.applicationName)"],
-            shortTitle: "ACTIVAR",
-            systemImageName: "bolt.shield.fill"
-        )
-        AppShortcut(
-            intent: DRTDeactivateSavedCombinationIntent(),
-            phrases: ["Apagar mi selección con \(.applicationName)"],
-            shortTitle: "DESACTIVAR",
-            systemImageName: "power"
-        )
-        AppShortcut(
-            intent: DRTDeactivateTextureIntent(),
-            phrases: ["Desactivar textura con \(.applicationName)"],
-            shortTitle: "DESACTIVAR TEXTURA",
-            systemImageName: "eraser"
-        )
-    }
-}
 
 private enum DRTShortcutLicenseGuard {
     static func canActivate() -> Bool {
@@ -1555,7 +1531,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
 }
 
 /// Aplica únicamente las categorías incluidas en la selección guardada.
-private enum DRTCombinedPatchCoordinator {
+enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         // ACTIVAR descarga los paquetes del catálogo privado; no hay paquetes
         // cifrados ni copias de recursos en la IPA o en el almacenamiento local.
