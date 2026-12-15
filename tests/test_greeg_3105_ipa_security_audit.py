@@ -141,9 +141,9 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
 
 
     def test_rejects_embedded_private_package_path(self):
-        (self.app / "appbin").write_bytes(b"prefix private/HOLO_MORTY.3105\\x00 suffix")
+        (self.app / "appbin").write_bytes(b"prefix private/HOLO_MORTY.3105\x00 suffix")
         self.assertTrue(scan(self.app))
-        (self.app / "appbin").write_bytes(b"prefix cache/patch.nd\\x00 suffix")
+        (self.app / "appbin").write_bytes(b"prefix cache/patch.nd\x00 suffix")
         self.assertTrue(scan(self.app))
 
     def test_rejects_private_nd_package(self):
