@@ -3122,14 +3122,14 @@ private struct DRTExternalPanel: View {
                     .font(.largeTitle.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
 
-                if page == .holograms, selectedHologramPreviewID != nil {
-                    Text("Solo vista previa")
+                if page == .holograms, shortcutHologramSelection != nil {
+                    Text("Opción seleccionada. Pulsa ACTIVAR en INICIO para aplicar el paquete privado.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 if page == .holograms {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 12)], spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         hologramTile("Sin holograma", slot: nil, artwork: nil)
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
@@ -3218,13 +3218,9 @@ private struct DRTExternalPanel: View {
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
         let card = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let accent = Color(red: 0.51, green: 0.84, blue: 0.80)
-        let violet = Color(red: 0.64, green: 0.51, blue: 0.98)
         return VStack(alignment: .leading, spacing: 0) {
-            RadialGradient(
-                colors: [violet.opacity(0.23), Color(red: 0.052, green: 0.071, blue: 0.112)],
-                center: .topLeading, startRadius: 4, endRadius: 180
-            )
-                .aspectRatio(1.24, contentMode: .fit)
+            Color.black
+                .frame(height: 120)
                 .overlay {
                     if let artwork {
                         let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
@@ -3237,7 +3233,7 @@ private struct DRTExternalPanel: View {
                         }
                         NexusRemoteArtwork(urls: urls) { image, loading in
                             if let image {
-                                image.resizable().scaledToFit().padding(7)
+                                image.resizable().scaledToFit().padding(5)
                             } else if loading {
                                 ProgressView().tint(accent)
                                     .accessibilityLabel("Cargando imagen")
@@ -3277,18 +3273,15 @@ private struct DRTExternalPanel: View {
                 }
             }
             .foregroundStyle(.white)
-            .frame(minHeight: 38)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .frame(minHeight: 36)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
         }
-        .background(Color(red: 0.091, green: 0.098, blue: 0.112), in: card)
+        .background(Color.black, in: card)
         .clipShape(card)
         .overlay {
             card.strokeBorder(
-                LinearGradient(
-                    colors: selected ? [accent, violet] : [violet.opacity(0.45), Color.white.opacity(0.10)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                ),
+                selected ? accent : Color.white.opacity(0.17),
                 lineWidth: selected ? 1.6 : 1
             )
         }
