@@ -179,7 +179,7 @@ class DirectActivationTests(unittest.TestCase):
         for asset in (
             "holo_calavera", "holo_fuego", "holo_hallowen",
             "holo_sangre", "holo_relieve", "holo_plasmatic",
-            "holo_verde"
+            "holo_verde", "holo_neblusa", "holo_tocino"
         ):
             self.assertIn('"' + asset + '"', UI)
         self.assertIn("NexusArtwork-v2", UI)
@@ -195,6 +195,20 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("if slots.allSatisfy({ slot in", SOURCE)
         self.assertIn("if previous == slot,", SOURCE)
         self.assertIn("DevicePatchService.apply(project: package.project)", SOURCE)
+
+    def test_new_hologram_cards_use_private_ids_and_correct_images(self):
+        for key, slot in (("holo_neblusa", "neblusa"), ("holo_tocino", "tocino")):
+            self.assertIn(
+                'hologramTile(appearance.catalogTitle("' + key + '", fallback:',
+                UI,
+            )
+            self.assertIn('slot: .' + slot + ', artwork: "' + key + '"', UI)
+            self.assertIn('case .' + slot + ': return "' + key + '"', SOURCE)
+        self.assertIn('Text("09 EFECTOS")', UI)
+        self.assertIn('case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA"', UI)
+        self.assertIn('case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO"', UI)
+        self.assertIn(".neblusa, .tocino,", SOURCE)
+        self.assertIn("GREEGProtectedPatchDelivery.download(slot)", SOURCE)
 
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
