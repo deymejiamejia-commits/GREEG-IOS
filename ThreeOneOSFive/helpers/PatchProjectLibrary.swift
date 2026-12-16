@@ -66,7 +66,7 @@ enum PatchProjectLibrary {
               ) else { return [] }
 
         var byID: [UUID: PatchLibraryItem] = [:]
-        for url in urls where url.pathExtension.lowercased() == "3105" {
+        for url in urls where ["3106", "3105"].contains(url.pathExtension.lowercased()) {
             do {
                 let data = try readPackage(at: url)
                 let summary = try PatchPackageCodec.inspect(data)
@@ -142,10 +142,10 @@ enum PatchProjectLibrary {
         } else {
             let root = try packageRootURL(fileManager: fileManager)
             let baseName = sanitizedFilename(projectName)
-            var candidate = root.appendingPathComponent(baseName).appendingPathExtension("3105")
+            var candidate = root.appendingPathComponent(baseName).appendingPathExtension("3106")
             var suffix = 2
             while fileManager.fileExists(atPath: candidate.path) {
-                candidate = root.appendingPathComponent("\(baseName)-\(suffix)").appendingPathExtension("3105")
+                candidate = root.appendingPathComponent("\(baseName)-\(suffix)").appendingPathExtension("3106")
                 suffix += 1
             }
             destination = candidate
@@ -177,7 +177,7 @@ enum PatchProjectLibrary {
         )
     }
 
-    static func overlappingDestination(
+    static func overlappingTargetPath(
         in project: PatchProject,
         excludingPackageID: UUID,
         fileManager: FileManager = .default
@@ -210,7 +210,7 @@ enum PatchProjectLibrary {
             packageID: summary.packageID,
             fileManager: fileManager
         )
-        if let occupiedPath = overlappingDestination(
+        if let occupiedPath = overlappingTargetPath(
             in: decoded.project,
             excludingPackageID: summary.packageID,
             fileManager: fileManager

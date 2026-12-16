@@ -47,14 +47,20 @@ enum WallpaperInstaller {
         try prepareBackupRoot(backupRoot, fileManager: fileManager)
 
         var originalNames: [String: [String]] = [:]
+        var grants: [Int64] = []
+        defer {
+            for grant in grants { SandboxAccess.release(grant) }
+        }
         for (identifier, descriptorDirectory) in layout.extensionDescriptorDirectories {
+            let grant = ContainerStore.grantContainerAccess(descriptorDirectory.path)
+            if grant >= 0 { grants.append(grant) }
             try WallpaperLayoutScanner.validateDirectory(
                 descriptorDirectory,
                 fileManager: fileManager
             )
             originalNames[identifier] = try fileManager.contentsOfDirectory(
                 atPath: descriptorDirectory.path
-            ).filter { !$0.hasPrefix(".3105-wallpaper-") }.sorted()
+            ).filter { !$0.hasPrefix(".3106-wallpaper-") }.sorted()
         }
 
         let transactionID = UUID()
@@ -101,8 +107,18 @@ enum WallpaperInstaller {
                     fileManager: fileManager
                 )
 
-                let directoryName = UUID().uuidString.uppercased()
-                guard !(originalNames[source.extensionIdentifier] ?? []).contains(directoryName) else {
+                // Mercury keeps the descriptor folder name, matching Erosion's
+                // working path; other providers use a fresh UUID directory.
+                let directoryName: String
+                if source.extensionIdentifier == WallpaperPosterLayout.mercuryExtension,
+                   source.directoryURL.lastPathComponent != "descriptors" {
+                    directoryName = source.directoryURL.lastPathComponent
+                } else {
+                    directoryName = UUID().uuidString.uppercased()
+                }
+                guard !directoryName.isEmpty,
+                      !directoryName.hasPrefix("."),
+                      !(originalNames[source.extensionIdentifier] ?? []).contains(directoryName) else {
                     throw WallpaperLabError.installFailed
                 }
                 let installedDescriptor = WallpaperInstalledDescriptor(
@@ -114,13 +130,14 @@ enum WallpaperInstaller {
                 try writeReceipt(receipt)
 
                 let stagingURL = destinationDirectory.appendingPathComponent(
-                    ".3105-wallpaper-\(UUID().uuidString)",
+                    ".3106-wallpaper-\(UUID().uuidString)",
                     isDirectory: true
                 )
                 let finalURL = destinationDirectory.appendingPathComponent(
                     directoryName,
                     isDirectory: true
                 )
+                log("wallpaper: install \(source.extensionIdentifier) \(directoryName) -> \(destinationDirectory.path)")
                 defer { try? fileManager.removeItem(at: stagingURL) }
                 try fileManager.copyItem(at: source.directoryURL, to: stagingURL)
                 try validateDescriptorTree(
@@ -172,6 +189,8 @@ enum WallpaperInstaller {
               Int(layout.generation) != nil else {
             throw WallpaperLabError.unsafeContainerRoot
         }
+        let containerGrant = ContainerStore.grantContainerAccess(containerURL.path)
+        defer { SandboxAccess.release(containerGrant) }
         try WallpaperLayoutScanner.validateDirectory(containerURL, fileManager: fileManager)
         try WallpaperLayoutScanner.validatePathComponents(
             relativePath: WallpaperLayoutScanner.storeRelativePath,
@@ -239,6 +258,8 @@ enum WallpaperInstaller {
               Int(rawReceipt.generation) != nil else {
             throw WallpaperLabError.unsafeContainerRoot
         }
+        let containerGrant = ContainerStore.grantContainerAccess(containerURL.path)
+        defer { SandboxAccess.release(containerGrant) }
         try WallpaperLayoutScanner.validateDirectory(containerURL, fileManager: fileManager)
         try WallpaperLayoutScanner.validatePathComponents(
             relativePath: WallpaperLayoutScanner.storeRelativePath,
@@ -475,7 +496,7 @@ enum WallpaperDescriptorIdentity {
         at directory: URL,
         fileManager: FileManager = .default
     ) -> Bool {
-        if directory.lastPathComponent.hasPrefix(".3105-wallpaper-") { return true }
+        if directory.lastPathComponent.hasPrefix(".3106-wallpaper-") { return true }
         return integerIdentifier(in: directory, fileManager: fileManager) != nil
     }
 

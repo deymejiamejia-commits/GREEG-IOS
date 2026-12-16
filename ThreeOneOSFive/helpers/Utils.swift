@@ -11,7 +11,23 @@ class AppLog: ObservableObject {
         DispatchQueue.main.async { self.entries.append(msg) }
     }
 }
-func log(_ msg: String) { AppLog.shared.append("[3105] \(msg)") }
+/// Original stderr, kept open before `setupLogCapture` redirects fd 2. Writing
+/// here lets `devicectl device process launch --console` see the same lines the
+/// in-app Log view shows; without it the redirect swallows everything.
+private var consoleStderrFD: Int32 = -1
+
+func log(_ msg: String) {
+    let line = "[3106] \(msg)"
+    AppLog.shared.append(line)
+    let fd = consoleStderrFD
+    if fd >= 0 {
+        var bytes = Array(line.utf8)
+        bytes.append(0x0A)
+        bytes.withUnsafeBytes { buffer in
+            _ = write(fd, buffer.baseAddress, buffer.count)
+        }
+    }
+}
 
 // Retain the pipe for the app's lifetime so stdout/stderr stay redirected.
 private var logCapturePipe: Pipe?
@@ -20,6 +36,9 @@ private var logCapturePipe: Pipe?
 // exploit progress and failures are visible without a debugger.
 func setupLogCapture() {
     guard logCapturePipe == nil else { return }  // already set up
+    if consoleStderrFD < 0 {
+        consoleStderrFD = dup(STDERR_FILENO)
+    }
     let pipe = Pipe()
     logCapturePipe = pipe  // retain!
 
@@ -58,6 +77,13 @@ enum AppInfo {
     }
     static var doubleVersion: Double {
         let v = versionTuple; return Double(v.major) + Double(v.minor) / 10.0
+    }
+
+    /// The APP's own version (CFBundleShortVersionString) — NOT the OS
+    /// version. versionTuple above is the OS; do not confuse the two when
+    /// comparing against GitHub release tags.
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
     static var osBuild: String {
         var size: size_t = 0
@@ -130,8 +156,10 @@ enum AppPaths {
 
 enum AppUpdateChecker {
     static let dismissedVersionKey = "update.dismissedVersion"
-    static let apiURL = URL(string: "https://api.github.com/repos/YangJiiii/3105/releases/latest")!
-    static let fallbackURL = URL(string: "https://github.com/YangJiiii/3105/releases/latest")!
+    // Points at the 3106 fork; a missing repository simply disables update
+    // prompts until the final distribution address is provided.
+    static let apiURL = URL(string: "https://api.github.com/repos/QuinnTang74/3106/releases/latest")!
+    static let fallbackURL = URL(string: "https://github.com/QuinnTang74/3106/releases/latest")!
 
     struct Offer: Identifiable {
         let id = UUID()
@@ -149,10 +177,33 @@ enum AppUpdateChecker {
         UserDefaults.standard.set(version, forKey: dismissedVersionKey)
     }
 
+    /// Manual-check variant: same probe, but a version the user previously
+    /// dismissed still surfaces (they asked, so tell them).
+    static func checkIgnoringDismissal() async -> Offer? {
+        guard let offer = await check() else {
+            // check() suppresses dismissed versions; re-probe raw and
+            // compare versions directly.
+            var request = URLRequest(url: apiURL)
+            request.timeoutInterval = 15
+            request.setValue("3106", forHTTPHeaderField: "User-Agent")
+            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            guard
+                let (data, _) = try? await URLSession.shared.data(for: request),
+                let decoded = try? JSONDecoder().decode(GitHubRelease.self, from: data),
+                isNewer(normalize(decoded.tagName), than: currentVersion)
+            else { return nil }
+            return Offer(
+                version: normalize(decoded.tagName),
+                url: URL(string: decoded.htmlURL) ?? fallbackURL
+            )
+        }
+        return offer
+    }
+
     static func check() async -> Offer? {
         var request = URLRequest(url: apiURL)
         request.timeoutInterval = 15
-        request.setValue("3105", forHTTPHeaderField: "User-Agent")
+        request.setValue("3106", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)

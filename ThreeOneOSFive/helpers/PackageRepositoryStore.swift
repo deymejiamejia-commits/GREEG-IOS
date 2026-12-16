@@ -40,13 +40,29 @@ final class PackageRepositoryStore: ObservableObject {
         } else {
             sources = []
         }
+        // Single-source policy (operator-set): AltGallery's all-apps.json is
+        // the only source. Seed it on first run and REMOVE anything else
+        // persisted from earlier builds, so both fresh installs and updates
+        // converge to the same one source.
+        sources.removeAll {
+            $0.manifestURL.absoluteString.caseInsensitiveCompare(
+                AltStoreSourceAdapter.altGalleryURL.absoluteString
+            ) != .orderedSame
+        }
+        if !sources.contains(where: {
+            $0.manifestURL.absoluteString.caseInsensitiveCompare(
+                AltStoreSourceAdapter.altGalleryURL.absoluteString
+            ) == .orderedSame
+        }) {
+            let seed = RepositorySource(manifestURL: AltStoreSourceAdapter.altGalleryURL)
+            sources.append(seed)
+            persist()
+        }
         for source in sources {
             sourceStates[source.id] = .idle
         }
 #if targetEnvironment(simulator)
-        if ProcessInfo.processInfo.arguments.contains("--simulate-wallpaper-repository") {
-            installSimulatorWallpaperRepository()
-        } else if ProcessInfo.processInfo.arguments.contains("--simulate-repository") {
+        if ProcessInfo.processInfo.arguments.contains("--simulate-repository") {
             installSimulatorPreviewRepository()
         }
 #endif
@@ -163,38 +179,8 @@ final class PackageRepositoryStore: ObservableObject {
     }
 
     private func synchronizeDefaultSources() async {
-        catalogSyncOperations += 1
-        defer { catalogSyncOperations -= 1 }
-        do {
-            let catalogURLs = try await PackageRepositoryNetworkClient
-                .loadSourceCatalog(from: PackageRepositoryDefaults.catalogURL)
-            let existingCount = sources.count
-            let merged = RepositorySourceMergePolicy.merge(
-                existing: sources,
-                catalogURLs: catalogURLs
-            )
-            guard merged.count > existingCount else {
-                log(
-                    "repository: default catalog synced " +
-                    "sources=\(catalogURLs.count) added=0"
-                )
-                return
-            }
-
-            sources = merged
-            for source in sources.dropFirst(existingCount) {
-                sourceStates[source.id] = .idle
-            }
-            persist()
-            log(
-                "repository: default catalog synced " +
-                "sources=\(catalogURLs.count) added=\(merged.count - existingCount)"
-            )
-        } catch let error as PackageRepositoryError {
-            log("repository: default catalog unavailable \(error)")
-        } catch {
-            log("repository: default catalog unavailable")
-        }
+        // 3106 ships no upstream source catalog; users add their own sources.
+        log("repository: default catalog disabled")
     }
 
     func refresh(_ source: RepositorySource) {
@@ -253,6 +239,20 @@ final class PackageRepositoryStore: ObservableObject {
             }
             do {
                 switch record.package.kind {
+                case .ipa:
+                    // AltStore-format sources ship upstream release IPAs.
+                    // There is no in-app sideload: download into the IPAs
+                    // folder and present the share sheet so the user's own
+                    // signing tool (AirDrop/Configurator/Sideloadly) takes it.
+                    let url = try await PackageRepositoryNetworkClient.downloadIPA(
+                        record.package
+                    )
+                    await MainActor.run {
+                        NotificationCenter.default.post(
+                            name: .repositoryShareIPA,
+                            object: url
+                        )
+                    }
                 case .patch:
                     let data = try await PackageRepositoryNetworkClient.download(
                         record.package
@@ -328,6 +328,10 @@ final class PackageRepositoryStore: ObservableObject {
             return WallpaperPackageStore.contains(
                 repositoryIdentity: record.repositoryIdentity
             )
+        case .ipa:
+            // IPAs are installed by the user's own signing tool, not by the
+            // app — there is no in-app "installed" state to report.
+            return false
         }
     }
 
@@ -357,7 +361,7 @@ final class PackageRepositoryStore: ObservableObject {
 
 #if targetEnvironment(simulator)
     private func installSimulatorPreviewRepository() {
-        let sourceURL = URL(string: "https://example.com/3105/repo.json")!
+        let sourceURL = URL(string: "https://example.com/3106/repo.json")!
         let source = RepositorySource(manifestURL: sourceURL)
         let ranges = [
             PackageOSRange(minimum: "17.0", maximum: "18.7.1", builds: nil),
@@ -369,7 +373,7 @@ final class PackageRepositoryStore: ObservableObject {
                 identifier: "clean-layout",
                 kind: .patch,
                 name: "Clean Layout",
-                author: "YangJiii",
+                author: "3106",
                 version: "1.2.0",
                 summary: "A compact layout patch for a cleaner app interface.",
                 details: "Simulator preview package used to verify marketplace layout.",
@@ -385,7 +389,7 @@ final class PackageRepositoryStore: ObservableObject {
                     URL(string: "https://example.com/previews/clean-layout-2.png")!,
                     URL(string: "https://example.com/previews/clean-layout-3.png")!
                 ],
-                downloadURL: URL(string: "https://example.com/clean-layout.3105")!,
+                downloadURL: URL(string: "https://example.com/clean-layout.3106")!,
                 sha256: String(repeating: "a", count: 64),
                 expectedSize: nil,
                 supportedOS: ranges,
@@ -398,7 +402,7 @@ final class PackageRepositoryStore: ObservableObject {
                 identifier: "profile-switcher",
                 kind: .patch,
                 name: "Profile Switcher",
-                author: "3105 Community",
+                author: "3106 Community",
                 version: "1.0.0",
                 summary: "A portable workspace example with multiple bundle targets.",
                 details: nil,
@@ -410,7 +414,7 @@ final class PackageRepositoryStore: ObservableObject {
                 iconURL: nil,
                 bannerURL: nil,
                 screenshotURLs: [],
-                downloadURL: URL(string: "https://example.com/profile-switcher.3105")!,
+                downloadURL: URL(string: "https://example.com/profile-switcher.3106")!,
                 sha256: String(repeating: "b", count: 64),
                 expectedSize: nil,
                 supportedOS: ranges,
@@ -422,8 +426,8 @@ final class PackageRepositoryStore: ObservableObject {
         ]
         sources = [source]
         repositories[source.id] = PackageRepository(
-            identifier: "com.yangjiii.preview",
-            name: "3105 Preview",
+            identifier: "com.qingtang.3106.preview",
+            name: "3106 Preview",
             summary: "Simulator-only marketplace preview",
             iconURL: nil,
             sourceURL: sourceURL,
@@ -433,65 +437,6 @@ final class PackageRepositoryStore: ObservableObject {
         refreshedThisLaunch = true
     }
 
-    private func installSimulatorWallpaperRepository() {
-        let revision = "f04c0a8e81c328201ad7769fac16b907ce905035"
-        let sourceURL = URL(
-            string: "https://raw.githubusercontent.com/YangJiiii/3105-repo/main/" +
-                "repositories/demo/repo.json"
-        )!
-        let previewURL = URL(
-            string: "https://raw.githubusercontent.com/SerStars/" +
-                "Nugget-Wallpapers/\(revision)/previews/custom/gifs/Cipher.gif"
-        )!
-        let downloadURL = URL(
-            string: "https://raw.githubusercontent.com/SerStars/" +
-                "Nugget-Wallpapers/\(revision)/wallpapers/custom/Cipher.tendies"
-        )!
-        let source = RepositorySource(manifestURL: sourceURL)
-        let ranges = [
-            PackageOSRange(minimum: "17.0", maximum: "18.7.1", builds: nil),
-            PackageOSRange(minimum: "26.0", maximum: "26.6.1", builds: nil),
-            PackageOSRange(
-                minimum: "27.0",
-                maximum: "27.0",
-                builds: ["24A5355q", "24A5370h", "24A5380h", "24A5390f"]
-            )
-        ]
-        let package = RepositoryPackage(
-            identifier: "nugget-custom-113",
-            kind: .wallpaper,
-            name: "Cipher",
-            author: "@mightycooldude12",
-            version: "1.0.0",
-            summary: "Decoding...",
-            details: "Decoding...\n\nNguồn: SerStars/Nugget-Wallpapers (GPL-3.0).",
-            category: "Wallpaper",
-            tags: ["Wallpaper", "Custom"],
-            publishedAt: nil,
-            iconURL: previewURL,
-            bannerURL: nil,
-            screenshotURLs: [previewURL],
-            downloadURL: downloadURL,
-            sha256: nil,
-            expectedSize: nil,
-            supportedOS: ranges,
-            changelog: nil,
-            isFeatured: false,
-            isPrivate: false,
-            sharedPassword: nil
-        )
-        sources = [source]
-        repositories[source.id] = PackageRepository(
-            identifier: "com.yangjiii.3105",
-            name: "3105 Repository",
-            summary: "Nguồn chính thức cho tweak và wallpaper của 3105.",
-            iconURL: nil,
-            sourceURL: sourceURL,
-            packages: [package]
-        )
-        sourceStates[source.id] = .loaded(Date())
-        refreshedThisLaunch = true
-    }
 #endif
 }
 
@@ -535,6 +480,12 @@ enum PackageRepositoryNetworkClient {
         )
         defer { try? FileManager.default.removeItem(at: download.fileURL) }
         let data = try Data(contentsOf: download.fileURL, options: .mappedIfSafe)
+        // AltStore-format manifests (the AltGallery default source) have no
+        // schemaVersion field and would fail the native decode; dispatch on
+        // the known URL so they go through the adapter instead.
+        if download.finalURL.absoluteString == AltStoreSourceAdapter.altGalleryURL.absoluteString {
+            return try AltStoreSourceAdapter.decode(data, sourceURL: download.finalURL)
+        }
         return try PackageRepositoryValidator.decode(
             data,
             sourceURL: download.finalURL
@@ -548,6 +499,29 @@ enum PackageRepositoryNetworkClient {
         let fileURL = try await verifiedDownload(package, maximumBytes: nil)
         defer { try? FileManager.default.removeItem(at: fileURL) }
         return try Data(contentsOf: fileURL, options: .mappedIfSafe)
+    }
+
+    /// Download an upstream IPA into Documents/3106/IPAs, overwriting a
+    /// previous release of the same app (bundle identifier is the name key).
+    /// 512 MB cap: upstream releases are single-digit MB to a few hundred;
+    /// anything larger is almost certainly a wrong link.
+    static func downloadIPA(_ package: RepositoryPackage) async throws -> URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dir = docs.appendingPathComponent("3106/IPAs", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let safeName = package.identifier
+            .replacingOccurrences(of: "/", with: "_")
+        let destination = dir
+            .appendingPathComponent("\(safeName)-\(package.version).ipa")
+        if FileManager.default.fileExists(atPath: destination.path) {
+            try FileManager.default.removeItem(at: destination)
+        }
+        let (fileURL, _) = try await downloadFile(
+            from: package.downloadURL,
+            maximumBytes: 512 * 1024 * 1024
+        )
+        try FileManager.default.moveItem(at: fileURL, to: destination)
+        return destination
     }
 
     static func downloadWallpaper(_ package: RepositoryPackage) async throws -> URL {
@@ -613,7 +587,7 @@ enum PackageRepositoryNetworkClient {
         defer { session.invalidateAndCancel() }
 
         var request = URLRequest(url: url)
-        request.setValue("3105", forHTTPHeaderField: "User-Agent")
+        request.setValue("3106", forHTTPHeaderField: "User-Agent")
         let (temporaryURL, response) = try await session.download(for: request)
         guard let response = response as? HTTPURLResponse,
               (200..<300).contains(response.statusCode),
@@ -638,4 +612,8 @@ enum PackageRepositoryNetworkClient {
             throw PackageRepositoryError.sourceUnavailable
         }
     }
+}
+
+extension Notification.Name {
+    static let repositoryShareIPA = Notification.Name("repositoryShareIPA")
 }

@@ -101,7 +101,8 @@ enum PatchTransaction {
         backupRoot: URL,
         containerResolver: (String) throws -> URL,
         beforeWrite: ((Int) throws -> Void)? = nil,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        backupCenter: BackupCenter? = nil
     ) throws -> PatchTransactionReceipt {
         guard !project.rules.isEmpty || !project.directories.isEmpty else {
             throw PatchPackageError.invalidProject
@@ -247,7 +248,8 @@ enum PatchTransaction {
                     ruleID: resolved.rule.id,
                     bundleID: resolved.rule.bundleID,
                     relativePath: resolved.rule.relativePath,
-                    containerFingerprint: containerFingerprint(resolved.containerRoot),                    originalExisted: existed,
+                    containerFingerprint: containerFingerprint(resolved.containerRoot),
+                    originalExisted: existed,
                     backupFilename: backupFilename,
                     originalDigest: originalDigest,
                     replacementDigest: replacementDigest,
@@ -276,8 +278,19 @@ enum PatchTransaction {
             throw PatchPackageError.applyFailed
         }
 
+        var targetGrants: [Int64] = []
+        defer {
+            for grant in targetGrants { SandboxAccess.release(grant) }
+        }
+
         do {
             for resolved in resolvedDirectories where !fileManager.fileExists(atPath: resolved.target.path) {
+                // The container-root grant is not always enough to create or
+                // write nested paths; ask for each target's own folder too.
+                let parentGrant = ContainerStore.grantContainerAccess(
+                    resolved.target.deletingLastPathComponent().path
+                )
+                if parentGrant >= 0 { targetGrants.append(parentGrant) }
                 try fileManager.createDirectory(
                     at: resolved.target,
                     withIntermediateDirectories: false
@@ -285,12 +298,28 @@ enum PatchTransaction {
             }
             for (index, resolved) in resolvedRules.enumerated() {
                 try beforeWrite?(index)
-                try atomicWrite(
-                    resolved.rule.replacementData,
-                    to: resolved.target,
-                    preservingExistingAttributes: true,
-                    fileManager: fileManager
+                let parentGrant = ContainerStore.grantContainerAccess(
+                    resolved.target.deletingLastPathComponent().path
                 )
+                if parentGrant >= 0 { targetGrants.append(parentGrant) }
+                if let backupCenter {
+                    try VerifiedFileWriter.write(
+                        resolved.rule.replacementData,
+                        to: resolved.target,
+                        feature: .patch,
+                        reason: "patch \(project.name)/\(resolved.rule.relativePath)",
+                        containerPath: roots[resolved.rule.bundleID]?.path,
+                        bundleID: resolved.rule.bundleID,
+                        center: backupCenter
+                    )
+                } else {
+                    try atomicWrite(
+                        resolved.rule.replacementData,
+                        to: resolved.target,
+                        preservingExistingAttributes: true,
+                        fileManager: fileManager
+                    )
+                }
                 guard try digestFile(resolved.target) == records[index].replacementDigest else {
                     throw PatchPackageError.applyFailed
                 }
@@ -326,113 +355,25 @@ enum PatchTransaction {
         containerResolver: (String) throws -> URL,
         fileManager: FileManager = .default
     ) throws -> PatchRestoreInspection {
-        var stage = "read-journal"
         do {
             let journal = try activeJournal(for: receipt)
             guard journal.status == .applied else {
                 return PatchRestoreInspection(changedTargets: [])
             }
-            stage = "resolve-container-identities"
             let roots = try resolvedRoots(
                 journal: journal,
                 containerResolver: containerResolver
             )
-            stage = "verify-targets-and-original-backups"
             let resolved = try resolvedRecords(
                 journal.records,
                 transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
                 roots: roots,
-                allowMissingParents: true,
                 fileManager: fileManager
             )
-            stage = "compare-current-targets"
             return PatchRestoreInspection(
                 changedTargets: try changedTargets(in: resolved, fileManager: fileManager)
             )
         } catch {
-            // Do not collapse an inspection failure into the generic restore
-            // error: Shortcuts calls inspectRestore before it attempts a write.
-            // The stage plus NSError domain/code identifies the failing check
-            // without exposing private container paths in the user-facing dialog.
-            let underlying = error as NSError
-            let detail = "Inspección de restauración detenida en etapa \(stage) (\(underlying.domain), código \(underlying.code))."
-            log("patch: restore inspection failed at \(stage) (\(underlying.domain), \(underlying.code): \(underlying.localizedDescription))")
-            throw NSError(
-                domain: "GREEG3105.PatchRestoreInspection",
-                code: underlying.code == 0 ? 1 : underlying.code,
-                userInfo: [NSLocalizedDescriptionKey: detail]
-            )
-        }
-    }
-
-    /// Detecta una restauración que ya hizo la aplicación original.
-    /// Solo actualiza el diario si TODOS los archivos siguen siendo idénticos
-    /// (SHA-256) a sus copias originales, y las copias están intactas.
-    /// Nunca escribe ni modifica archivos del juego.
-    static func acknowledgeAlreadyRestored(
-        receipt: PatchTransactionReceipt,
-        containerResolver: (String) throws -> URL,
-        fileManager: FileManager = .default
-    ) throws -> Bool {
-        var stage = "read-journal"
-        do {
-            var journal = try activeJournal(for: receipt)
-            guard journal.status == .applied,
-                  !journal.records.isEmpty else { return false }
-
-            stage = "resolve-container-identities"
-            let roots = try resolvedRoots(
-                journal: journal, containerResolver: containerResolver
-            )
-            stage = "verify-targets-and-original-backups"
-            let resolved = try resolvedRecords(
-                journal.records,
-                transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
-                roots: roots,
-                allowMissingParents: true,
-                fileManager: fileManager
-            )
-            // Aceptar solo el estado original exacto: los archivos que existían
-            // deben coincidir por SHA-256; los que no existían deben seguir ausentes.
-            // Un target ausente o cambiado nunca se sobrescribe durante esta conciliación.
-            stage = "verify-already-restored-targets"
-            for item in resolved {
-                if item.record.originalExisted {
-                    guard let digest = item.record.originalDigest,
-                          fileManager.fileExists(atPath: item.target.path),
-                          try digestFile(item.target) == digest else {
-                        return false
-                    }
-                } else if fileManager.fileExists(atPath: item.target.path) {
-                    return false
-                }
-            }
-
-            // Las versiones anteriores rechazaban cualquier transacción que
-            // hubiese creado directorios, incluso si el juego ya restauró
-            // TODOS los originales y esos directorios quedaron vacíos.
-            // Solo conciliamos el diario si cada directorio creado está
-            // ausente o vacío; nunca eliminamos ni sobrescribimos contenido.
-            stage = "validate-created-directories"
-            let createdDirectories = try resolvedCreatedDirectories(
-                journal.createdDirectories ?? [],
-                roots: roots,
-                fileManager: fileManager
-            )
-            for directory in createdDirectories where fileManager.fileExists(atPath: directory.path) {
-                let contents = try fileManager.contentsOfDirectory(atPath: directory.path)
-                guard contents.isEmpty else { return false }
-            }
-
-            stage = "commit-restored-journal"
-            journal.status = .restored
-            try writeJournal(journal, to: receipt.journalURL)
-            return true
-        } catch let error as PatchPackageError {
-            log("patch: already-restored reconciliation failed at \(stage) (\(String(describing: error)))")
-            throw error
-        } catch {
-            log("patch: already-restored reconciliation failed at \(stage) (\(String(describing: error)))")
             throw PatchPackageError.restoreFailed
         }
     }
@@ -444,213 +385,58 @@ enum PatchTransaction {
         beforeWrite: ((Int) throws -> Void)? = nil,
         fileManager: FileManager = .default
     ) throws {
-        var stage = "read-journal"
         do {
             var journal = try activeJournal(for: receipt)
             let transactionDirectory = receipt.journalURL.deletingLastPathComponent()
-            stage = "resolve-container-identities"
-            // A game container UUID can change after reinstall/update. A restore may
-            // follow that relocation only when every existing target is independently
-            // proven to contain this transaction's exact original or replacement bytes.
-            // Missing targets in a relocated container remain blocked.
             let roots = try resolvedRoots(
                 journal: journal,
-                containerResolver: containerResolver,
-                allowContainerRelocation: true
+                containerResolver: containerResolver
             )
-            let relocatedBundleIDs: Set<String> = Set(
-                journal.records.compactMap { record -> String? in
-                    guard let root = roots[record.bundleID],
-                          containerFingerprint(root) != record.containerFingerprint else {
-                        return nil
-                    }
-                    return record.bundleID
-                }
-            )
-            stage = "verify-targets-and-original-backups"
             let resolved = try resolvedRecords(
                 journal.records,
                 transactionDirectory: transactionDirectory,
                 roots: roots,
-                allowMissingParents: true,
-                allowContainerRelocation: true,
+                allowMissingParents: journal.status == .prepared,
                 fileManager: fileManager
             )
-            stage = "compare-current-targets"
-            let recordsToRestore: [ResolvedRecord]
-            if journal.status == .applied {
-                // A target may already contain the exact original bytes (for
-                // example, the game restored it itself after an interrupted
-                // shortcut run). Treat that as completed restoration, not as
-                // an unknown modification. Never rewrite such a target.
-                //
-                // Only our exact replacement, or a missing target with a
-                // verified original backup, is automatically recoverable.
-                // Unknown contents still require explicit confirmation.
-                var recoverable: [ResolvedRecord] = []
-                var unverifiedChanges: [PatchTargetChange] = []
-                for item in resolved {
-                    guard fileManager.fileExists(atPath: item.target.path) else {
-                        // A missing file under a newly identified container is
-                        // not proof that this is the same game installation.
-                        // Never transplant an old backup into that unknown target.
-                        if relocatedBundleIDs.contains(item.record.bundleID),
-                           item.record.originalExisted {
-                            throw PatchPackageError.restoreFailed
-                        }
-                        if item.record.originalExisted {
-                            recoverable.append(item)
-                        }
-                        continue
-                    }
-
-                    let currentDigest = try digestFile(item.target)
-                    if currentDigest == item.record.replacementDigest {
-                        recoverable.append(item)
-                        continue
-                    }
-                    if item.record.originalExisted,
-                       let originalDigest = item.record.originalDigest,
-                       currentDigest == originalDigest {
-                        // Exact original is already in place. Leave it untouched.
-                        continue
-                    }
-
-                    unverifiedChanges.append(PatchTargetChange(
-                        bundleID: item.record.bundleID,
-                        relativePath: item.record.relativePath,
-                        kind: .modified
-                    ))
-                    if allowChangedTargets {
-                        recoverable.append(item)
-                    }
-                }
-                if !unverifiedChanges.isEmpty, !allowChangedTargets {
-                    throw PatchPackageError.restoreTargetsChanged(
-                        unverifiedChanges.map(\.displayPath)
-                    )
-                }
-                recordsToRestore = recoverable
-            } else {
-                // A prepared journal may represent a partially completed apply.
-                // Never treat an arbitrary current file as disposable: each target
-                // must be exactly the original, exactly our replacement, or absent.
-                // Leave already-original targets untouched and restore only targets
-                // that still contain our replacement (or are missing).
-                var recoverable: [ResolvedRecord] = []
-                for item in resolved {
-                    let exists = fileManager.fileExists(atPath: item.target.path)
-                    if relocatedBundleIDs.contains(item.record.bundleID),
-                       item.record.originalExisted, !exists {
-                        throw PatchPackageError.restoreFailed
-                    }
-                    if item.record.originalExisted {
-                        if exists {
-                            let currentDigest = try digestFile(item.target)
-                            if let originalDigest = item.record.originalDigest,
-                               currentDigest == originalDigest {
-                                continue
-                            }
-                            guard currentDigest == item.record.replacementDigest else {
-                                throw PatchPackageError.restoreFailed
-                            }
-                        }
-                        recoverable.append(item)
-                    } else {
-                        guard exists else { continue }
-                        guard try digestFile(item.target) == item.record.replacementDigest else {
-                            throw PatchPackageError.restoreFailed
-                        }
-                        recoverable.append(item)
-                    }
-                }
-                recordsToRestore = recoverable
-            }
-            stage = "validate-created-directories"
-            // Do not remove directories recorded under an old container identity.
-            // File restoration is verified above; directory cleanup is optional.
-            let safeCreatedDirectories = (journal.createdDirectories ?? []).filter { item in
-                guard let root = roots[item.bundleID] else { return false }
-                return !relocatedBundleIDs.contains(item.bundleID)
-                    && containerFingerprint(root) == item.containerFingerprint
+            let changes = journal.status == .applied
+                ? try changedTargets(in: resolved, fileManager: fileManager)
+                : []
+            if !changes.isEmpty, !allowChangedTargets {
+                throw PatchPackageError.restoreTargetsChanged(changes.map(\.displayPath))
             }
             let createdDirectoryURLs = try resolvedCreatedDirectories(
-                safeCreatedDirectories,
+                journal.createdDirectories ?? [],
                 roots: roots,
                 fileManager: fileManager
             )
 
-            stage = "restore-original-files"
-            // Each write is atomic and the journal remains .applied until every
-            // target has been processed. If execution is interrupted, the next
-            // restore call safely resumes from the mixed original/replacement/
-            // missing state; it must not roll back files the game may have changed.
-            for (index, item) in recordsToRestore.reversed().enumerated() {
-                try beforeWrite?(index)
-
-                // Re-check immediately before mutation. A game process may
-                // change a file after the initial planning phase.
-                let targetExists = fileManager.fileExists(atPath: item.target.path)
-                if targetExists {
-                    let currentDigest = try digestFile(item.target)
-                    if item.record.originalExisted,
-                       let originalDigest = item.record.originalDigest,
-                       currentDigest == originalDigest {
-                        // The game restored it between planning and writing.
-                        continue
+            try withCurrentStateRecovery(
+                resolved,
+                transactionDirectory: transactionDirectory,
+                fileManager: fileManager
+            ) {
+                for (index, item) in resolved.reversed().enumerated() {
+                    try beforeWrite?(index)
+                    if item.record.originalExisted {
+                        let backup = transactionDirectory.appendingPathComponent(
+                            item.record.backupFilename!
+                        )
+                        try atomicCopy(backup, to: item.target, fileManager: fileManager)
+                    } else if fileManager.fileExists(atPath: item.target.path) {
+                        try fileManager.removeItem(at: item.target)
                     }
-                    guard currentDigest == item.record.replacementDigest else {
-                        throw PatchPackageError.restoreTargetsChanged([
-                            item.record.bundleID + "/" + item.record.relativePath
-                        ])
-                    }
-                } else if !item.record.originalExisted {
-                    // This target had no original and is already absent.
-                    continue
                 }
-
-                if item.record.originalExisted {
-                    let backup = transactionDirectory.appendingPathComponent(
-                        item.record.backupFilename!
-                    )
-                    guard let originalDigest = item.record.originalDigest,
-                          try digestFile(backup) == originalDigest else {
-                        throw PatchPackageError.restoreFailed
-                    }
-                    try ensureSafeParentDirectories(
-                        for: item.target,
-                        relativePath: item.record.relativePath,
-                        containerRoot: roots[item.record.bundleID]!,
-                        fileManager: fileManager
-                    )
-                    try atomicCopy(backup, to: item.target, fileManager: fileManager)
-                } else if targetExists {
-                    try fileManager.removeItem(at: item.target)
-                }
+                journal.status = .restored
+                try writeJournal(journal, to: receipt.journalURL)
             }
-            stage = "commit-restored-journal"
-            journal.status = .restored
-            try writeJournal(journal, to: receipt.journalURL)
 
-            stage = "remove-empty-created-directories"
             removeEmptyCreatedDirectories(createdDirectoryURLs, fileManager: fileManager)
         } catch let error as PatchPackageError {
-            let detail = "Restauración bloqueada en etapa \(stage): \(String(describing: error))"
-            log("patch: restore failed at \(stage) (\(String(describing: error)))")
             if case .restoreTargetsChanged = error { throw error }
-            throw NSError(
-                domain: "GREEG3105.PatchRestore",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: detail]
-            )
+            throw PatchPackageError.restoreFailed
         } catch {
-            let detail = "Restauración bloqueada en etapa \(stage): \(String(describing: error))"
-            log("patch: restore failed at \(stage) (\(String(describing: error)))")
-            throw NSError(
-                domain: "GREEG3105.PatchRestore",
-                code: 2,
-                userInfo: [NSLocalizedDescriptionKey: detail]
-            )
+            throw PatchPackageError.restoreFailed
         }
     }
 
@@ -750,7 +536,8 @@ enum PatchTransaction {
                   journal.status == .applied || journal.status == .prepared else { return nil }
             return (journal, url)
         }
-        .sorted { $0.0.createdAt > $1.0.createdAt }        .first
+        .sorted { $0.0.createdAt > $1.0.createdAt }
+        .first
         .map {
             PatchTransactionReceipt(
                 id: $0.0.transactionID,
@@ -758,61 +545,6 @@ enum PatchTransaction {
                 journalURL: $0.1
             )
         }
-    }
-
-    /// A receipt can remain "prepared" after an interrupted operation.
-    /// Keep prepared receipts available for recovery, but never report them
-    /// as a confirmed activation to the user interface.
-    static func isConfirmedAppliedReceipt(_ receipt: PatchTransactionReceipt) -> Bool {
-        guard let journal = try? readJournal(receipt.journalURL) else { return false }
-        return (minimumSchemaVersion...schemaVersion).contains(journal.schemaVersion)
-            && journal.transactionID == receipt.id
-            && journal.projectID == receipt.projectID
-            && journal.status == .applied
-    }
-
-    /// Returns every active transaction that owns at least one requested target.
-    /// Callers restore newest-first so stacked legacy patches unwind safely.
-    static func receiptsAffectingTargets(
-        _ targetKeys: Set<String>,
-        excludingProjectIDs: Set<UUID> = [],
-        backupRoot: URL,
-        fileManager: FileManager = .default
-    ) -> [PatchTransactionReceipt] {
-        guard !targetKeys.isEmpty,
-              let projectDirectories = try? fileManager.contentsOfDirectory(
-                at: backupRoot,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: [.skipsHiddenFiles]
-              ) else { return [] }
-
-        var matches: [(Date, PatchTransactionReceipt)] = []
-        for projectDirectory in projectDirectories {
-            guard let projectID = UUID(uuidString: projectDirectory.lastPathComponent),
-                  !excludingProjectIDs.contains(projectID),
-                  let transactionDirectories = try? fileManager.contentsOfDirectory(
-                    at: projectDirectory,
-                    includingPropertiesForKeys: [.isDirectoryKey],
-                    options: [.skipsHiddenFiles]
-                  ) else { continue }
-
-            for transactionDirectory in transactionDirectories {
-                let journalURL = transactionDirectory.appendingPathComponent(journalFilename)
-                guard let journal = try? readJournal(journalURL),
-                      (minimumSchemaVersion...schemaVersion).contains(journal.schemaVersion),
-                      journal.projectID == projectID,
-                      journal.status == .applied || journal.status == .prepared,
-                      journal.records.contains(where: {
-                        targetKeys.contains($0.bundleID + "\0" + $0.relativePath)
-                      }) else { continue }
-                matches.append((journal.createdAt, PatchTransactionReceipt(
-                    id: journal.transactionID,
-                    projectID: projectID,
-                    journalURL: journalURL
-                )))
-            }
-        }
-        return matches.sorted { $0.0 > $1.0 }.map(\.1)
     }
 
     static func appliedTargetKeys(
@@ -872,23 +604,20 @@ enum PatchTransaction {
 
     private static func resolvedRoots(
         journal: Journal,
-        containerResolver: (String) throws -> URL,
-        allowContainerRelocation: Bool = false
+        containerResolver: (String) throws -> URL
     ) throws -> [String: URL] {
         var roots: [String: URL] = [:]
         let identities = journal.records.map { ($0.bundleID, $0.containerFingerprint) }
             + (journal.createdDirectories ?? []).map { ($0.bundleID, $0.containerFingerprint) }
         for (bundleID, expectedFingerprint) in identities {
             if let root = roots[bundleID] {
-                guard allowContainerRelocation
-                    || containerFingerprint(root) == expectedFingerprint else {
+                guard containerFingerprint(root) == expectedFingerprint else {
                     throw PatchPackageError.restoreFailed
                 }
                 continue
             }
             let root = PatchPathValidator.canonicalFileURL(try containerResolver(bundleID))
-            guard allowContainerRelocation
-                || containerFingerprint(root) == expectedFingerprint else {
+            guard containerFingerprint(root) == expectedFingerprint else {
                 throw PatchPackageError.restoreFailed
             }
             roots[bundleID] = root
@@ -901,13 +630,11 @@ enum PatchTransaction {
         transactionDirectory: URL,
         roots: [String: URL],
         allowMissingParents: Bool = false,
-        allowContainerRelocation: Bool = false,
         fileManager: FileManager
     ) throws -> [ResolvedRecord] {
         try records.map { record in
             guard let root = roots[record.bundleID],
-                  (allowContainerRelocation
-                    || containerFingerprint(root) == record.containerFingerprint) else {
+                  containerFingerprint(root) == record.containerFingerprint else {
                 throw PatchPackageError.restoreFailed
             }
             let target = try PatchPathValidator.resolveContainedTargetURL(
@@ -985,26 +712,6 @@ enum PatchTransaction {
         }
     }
 
-    private static func removeEmptyCreatedDirectories(
-        _ directories: [URL],
-        fileManager: FileManager
-    ) {
-        for directory in directories.reversed() {
-            guard fileManager.fileExists(atPath: directory.path),
-                  let values = try? directory.resourceValues(
-                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
-                  ),
-                  values.isSymbolicLink != true,
-                  values.isDirectory == true,
-                  let contents = try? fileManager.contentsOfDirectory(atPath: directory.path),
-                  contents.isEmpty else { continue }
-            try? fileManager.removeItem(at: directory)
-        }
-    }
-
-    // Used by resetToAppliedState, whose purpose is to reapply a known patch.
-    // The ordinary restore path is intentionally resumable and does not roll
-    // targets back after a partial restore.
     private static func withCurrentStateRecovery(
         _ resolved: [ResolvedRecord],
         transactionDirectory: URL,
@@ -1043,7 +750,8 @@ enum PatchTransaction {
             throw error
         }
 
-        do {            try operation()
+        do {
+            try operation()
         } catch {
             do {
                 for snapshot in snapshots.reversed() {
@@ -1061,6 +769,23 @@ enum PatchTransaction {
             throw error
         }
         try? fileManager.removeItem(at: recoveryDirectory)
+    }
+
+    private static func removeEmptyCreatedDirectories(
+        _ directories: [URL],
+        fileManager: FileManager
+    ) {
+        for directory in directories.reversed() {
+            guard fileManager.fileExists(atPath: directory.path),
+                  let values = try? directory.resourceValues(
+                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+                  ),
+                  values.isSymbolicLink != true,
+                  values.isDirectory == true,
+                  let contents = try? fileManager.contentsOfDirectory(atPath: directory.path),
+                  contents.isEmpty else { continue }
+            try? fileManager.removeItem(at: directory)
+        }
     }
 
     private static func restoreRecords(
@@ -1089,9 +814,8 @@ enum PatchTransaction {
                 fileManager: fileManager
             )
 
-            let targetExists = fileManager.fileExists(atPath: target.path)
             if requirePatchedDigest {
-                guard targetExists,
+                guard fileManager.fileExists(atPath: target.path),
                       try digestFile(target) == record.replacementDigest else {
                     throw PatchPackageError.restoreFailed
                 }
@@ -1105,31 +829,6 @@ enum PatchTransaction {
                 guard fileManager.fileExists(atPath: backup.path),
                       try digestFile(backup) == expectedDigest else {
                     throw PatchPackageError.restoreFailed
-                }
-            }
-
-            if !requirePatchedDigest {
-                // Rollback after a partially completed apply: accept only a
-                // verified original, our exact replacement, or a missing file.
-                // Preserve originals already in place and reject third-party data.
-                if record.originalExisted {
-                    if targetExists {
-                        let currentDigest = try digestFile(target)
-                        if let originalDigest = record.originalDigest,
-                           currentDigest == originalDigest {
-                            continue
-                        }
-                        guard currentDigest == record.replacementDigest else {
-                            throw PatchPackageError.restoreFailed
-                        }
-                    }
-                } else if targetExists {
-                    let currentDigest = try digestFile(target)
-                    guard currentDigest == record.replacementDigest else {
-                        throw PatchPackageError.restoreFailed
-                    }
-                } else {
-                    continue
                 }
             }
             resolvedTargets.append((record, target))
@@ -1162,48 +861,6 @@ enum PatchTransaction {
             if contents.isEmpty {
                 try fileManager.removeItem(at: target)
             }
-        }
-    }
-
-    /// Recreate only the already-validated parent path of a target whose
-    /// original file is present in the verified transaction backup. Existing
-    /// components must be real directories, never symbolic links.
-    private static func ensureSafeParentDirectories(
-        for target: URL,
-        relativePath: String,
-        containerRoot: URL,
-        fileManager: FileManager
-    ) throws {
-        let components = try PatchPathValidator.canonicalRelativePath(relativePath)
-            .split(separator: "/")
-            .map(String.init)
-        guard !components.isEmpty else { throw PatchPackageError.restoreFailed }
-        var cursor = PatchPathValidator.canonicalFileURL(containerRoot)
-        for component in components.dropLast() {
-            cursor.appendPathComponent(component, isDirectory: true)
-            if fileManager.fileExists(atPath: cursor.path) {
-                let values = try cursor.resourceValues(
-                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
-                )
-                guard values.isSymbolicLink != true, values.isDirectory == true else {
-                    throw PatchPackageError.restoreFailed
-                }
-            } else {
-                try fileManager.createDirectory(
-                    at: cursor,
-                    withIntermediateDirectories: false
-                )
-                let values = try cursor.resourceValues(
-                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
-                )
-                guard values.isSymbolicLink != true, values.isDirectory == true else {
-                    throw PatchPackageError.restoreFailed
-                }
-            }
-        }
-        guard target.deletingLastPathComponent().standardizedFileURL
-            == cursor.standardizedFileURL else {
-            throw PatchPackageError.restoreFailed
         }
     }
 
@@ -1284,7 +941,7 @@ enum PatchTransaction {
         fileManager: FileManager
     ) throws {
         let staging = target.deletingLastPathComponent()
-            .appendingPathComponent(".3105-patch-\(UUID().uuidString)")
+            .appendingPathComponent(".3106-patch-\(UUID().uuidString)")
         var attributes: [FileAttributeKey: Any] = [:]
         if preservingExistingAttributes,
            let current = try? fileManager.attributesOfItem(atPath: target.path) {
@@ -1292,7 +949,8 @@ enum PatchTransaction {
             if let protection = current[.protectionKey] { attributes[.protectionKey] = protection }
         }
         guard fileManager.createFile(atPath: staging.path, contents: data, attributes: attributes) else {
-            throw PatchPackageError.applyFailed        }
+            throw PatchPackageError.applyFailed
+        }
         defer { try? fileManager.removeItem(at: staging) }
         let handle = try FileHandle(forWritingTo: staging)
         try handle.synchronize()
@@ -1309,7 +967,7 @@ enum PatchTransaction {
         fileManager: FileManager
     ) throws {
         let staging = target.deletingLastPathComponent()
-            .appendingPathComponent(".3105-restore-\(UUID().uuidString)")
+            .appendingPathComponent(".3106-restore-\(UUID().uuidString)")
         defer { try? fileManager.removeItem(at: staging) }
         try fileManager.copyItem(at: source, to: staging)
         if preservingExistingAttributes,

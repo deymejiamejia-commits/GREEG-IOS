@@ -39,25 +39,137 @@ enum LimitedCleanerService {
     /// paths here: this cleaner is intentionally limited to per-app disposable data.
     static let allowedRelativeDirectories = ["Library/Caches", "tmp"]
 
+    /// Budgeted-walk limits (WQManager parity): a single relative directory
+    /// walk stops after this many entries or this many seconds, whichever
+    /// comes first, and reports what it measured so far. Oversized apps get a
+    /// partial (understated) size on first pass; the mtime-keyed incremental
+    /// cache finishes catching up on later passes without blocking the list.
+    static let measureBudgetEntries = 12_000
+    static let measureBudgetSeconds: TimeInterval = 0.25
+
+    /// Result of a budgeted walk: totals plus whether the budget ran out.
+    struct BudgetedMeasure {
+        let bytes: Int64
+        let files: Int
+        let budgetExhausted: Bool
+    }
+
     static func scan(
         containerURL: URL,
         rootValidator: ContainerRootValidator
     ) throws -> LimitedCleanerUsage {
-        try withValidatedRootDescriptor(containerURL, rootValidator: rootValidator) { rootDescriptor in
-            let cache = scanAllowedDirectory(
-                components: ["Library", "Caches"],
-                rootDescriptor: rootDescriptor
-            )
-            let temporary = scanAllowedDirectory(
-                components: ["tmp"],
-                rootDescriptor: rootDescriptor
-            )
-            return LimitedCleanerUsage(
-                cacheBytes: cache.bytes,
-                temporaryBytes: temporary.bytes,
-                removableItemCount: cache.itemCount + temporary.itemCount
-            )
+        let root = containerURL.standardizedFileURL
+        guard root.path.hasPrefix("/"),
+              root.path != "/",
+              rootValidator(root) else {
+            throw LimitedCleanerError.unsafeContainerRoot
         }
+
+        let containerGrant = ContainerStore.grantContainerAccess(root.path)
+        defer { SandboxAccess.release(containerGrant) }
+        var targetGrants: [Int64] = []
+        defer {
+            for targetGrant in targetGrants { SandboxAccess.release(targetGrant) }
+        }
+
+        let keys: [URLResourceKey] = [
+            .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .isDirectoryKey
+        ]
+
+        // Budgeted walk (WQManager parity): stop after the entry or time
+        // budget so one huge app cannot stall the whole list. The result is
+        // cached keyed by directory mtime; a changed directory re-walks.
+        func measure(_ relative: String) -> BudgetedMeasure {
+            if let cached = CleanerMeasureCache.cachedUsage(
+                containerPath: root.path,
+                relativePath: relative
+            ) {
+                let bytes = relative == "Library/Caches"
+                    ? cached.cacheBytes : cached.temporaryBytes
+                return BudgetedMeasure(
+                    bytes: bytes, files: cached.removableItemCount,
+                    budgetExhausted: false
+                )
+            }
+
+            let url = relative.split(separator: "/").reduce(root) { current, part in
+                current.appendingPathComponent(String(part), isDirectory: true)
+            }
+            let grant = ContainerStore.grantContainerAccess(url.path)
+            if grant >= 0 { targetGrants.append(grant) }
+
+            // Sample the directory mtime BEFORE walking (ContainerSizeMeter
+            // parity): a store() that stats after the walk binds any file
+            // written mid-walk to an mtime its measured bytes never had,
+            // and the stale total then never re-measures.
+            let preWalkMTime = CleanerMeasureCache.directoryMTime(atPath: url.path)
+
+            var bytes: Int64 = 0
+            var files = 0
+            var visited = 0
+            var exhausted = false
+            let startedAt = Date()
+            guard FileManager.default.fileExists(atPath: url.path),
+                  let enumerator = FileManager.default.enumerator(
+                    at: url,
+                    includingPropertiesForKeys: keys,
+                    options: [],
+                    errorHandler: { failedURL, error in
+                        log(
+                            "cleaner: enumerate failed \(failedURL.path) " +
+                                "error=\(error.localizedDescription)"
+                        )
+                        return true
+                    }
+                  ) else {
+                return BudgetedMeasure(bytes: 0, files: 0, budgetExhausted: false)
+            }
+
+            for case let item as URL in enumerator {
+                visited += 1
+                if visited % 256 == 0 {
+                    if visited >= measureBudgetEntries
+                        || Date().timeIntervalSince(startedAt) >= measureBudgetSeconds {
+                        exhausted = true
+                        log(
+                            "cleaner: measure budget hit \(url.path) " +
+                                "entries=\(visited) bytes=\(bytes)"
+                        )
+                        break
+                    }
+                }
+                let values = try? item.resourceValues(forKeys: Set(keys))
+                if values?.isSymbolicLink == true {
+                    enumerator.skipDescendants()
+                    continue
+                }
+                guard values?.isRegularFile == true else { continue }
+                bytes += max(0, Int64(values?.fileSize ?? 0))
+                files += 1
+            }
+            log("cleaner: measured \(url.path) bytes=\(bytes) files=\(files) exhausted=\(exhausted)")
+            if !exhausted, let preWalkMTime {
+                CleanerMeasureCache.store(
+                    containerPath: root.path,
+                    relativePath: relative,
+                    bytes: bytes,
+                    files: files,
+                    directoryMTime: preWalkMTime
+                )
+            }
+            return BudgetedMeasure(bytes: bytes, files: files, budgetExhausted: exhausted)
+        }
+
+        // Use FileManager enumeration instead of openat(O_NOFOLLOW): apps
+        // commonly make Library/Caches a symlink, which the old walker
+        // rejected as ELOOP and reported as an empty target.
+        let cache = measure("Library/Caches")
+        let temporary = measure("tmp")
+        return LimitedCleanerUsage(
+            cacheBytes: cache.bytes,
+            temporaryBytes: temporary.bytes,
+            removableItemCount: cache.files + temporary.files
+        )
     }
 
     static func clean(
@@ -65,27 +177,110 @@ enum LimitedCleanerService {
         rootValidator: ContainerRootValidator
     ) throws -> LimitedCleanerResult {
         let before = try scan(containerURL: containerURL, rootValidator: rootValidator)
-        var removal = RemovalSummary()
+        let root = containerURL.standardizedFileURL
+        guard root.path.hasPrefix("/"),
+              root.path != "/",
+              rootValidator(root) else {
+            throw LimitedCleanerError.unsafeContainerRoot
+        }
 
-        try withValidatedRootDescriptor(containerURL, rootValidator: rootValidator) { rootDescriptor in
-            for components in [["Library", "Caches"], ["tmp"]] {
-                guard let directoryDescriptor = openDirectory(
-                    components: components,
-                    relativeTo: rootDescriptor
-                ) else {
+        let containerGrant = ContainerStore.grantContainerAccess(root.path)
+        defer { SandboxAccess.release(containerGrant) }
+        var targetGrants: [Int64] = []
+        defer {
+            for targetGrant in targetGrants { SandboxAccess.release(targetGrant) }
+        }
+
+        let resolvedRoot = root.resolvingSymlinksInPath().standardizedFileURL
+        var removed = 0
+        var failed = 0
+
+        // Safety policy pre-flight (CleanerSafetyPolicy): the container root
+        // and both planned targets must pass the protected-path blacklist and
+        // component-level symlink checks before anything is deleted.
+        for relative in allowedRelativeDirectories {
+            guard let planned = CleanerSafetyPolicy.PlannedTarget.build(
+                containerRoot: root.path,
+                relativePath: relative
+            ) else {
+                failed += 1
+                log("cleaner: policy rejected malformed target \(relative) in \(root.path)")
+                continue
+            }
+            switch CleanerSafetyPolicy.checkTarget(planned, snapshot: nil) {
+            case .allowed:
+                continue
+            case .rejected(let reason):
+                failed += 1
+                log("cleaner: policy rejected \(planned.absolutePath) reason=\(reason)")
+            }
+        }
+        guard failed == 0 else {
+            throw LimitedCleanerError.unsafeContainerRoot
+        }
+
+        for relative in allowedRelativeDirectories {
+            let target = relative.split(separator: "/").reduce(root) { current, part in
+                current.appendingPathComponent(String(part), isDirectory: true)
+            }
+            let grant = ContainerStore.grantContainerAccess(target.path)
+            if grant >= 0 { targetGrants.append(grant) }
+            guard FileManager.default.fileExists(atPath: target.path) else { continue }
+
+            // `Library/Caches` is often a symlink. Only follow it when the
+            // resolved target stays inside the app container.
+            let resolvedTarget = target.resolvingSymlinksInPath().standardizedFileURL
+            let inside = resolvedTarget.path == resolvedRoot.path ||
+                resolvedTarget.path.hasPrefix(resolvedRoot.path + "/")
+            guard inside else {
+                failed += 1
+                log(
+                    "cleaner: refusing symlink outside container " +
+                        "\(target.path) -> \(resolvedTarget.path)"
+                )
+                continue
+            }
+
+            let children = (try? FileManager.default.contentsOfDirectory(
+                at: target,
+                includingPropertiesForKeys: [.isSymbolicLinkKey],
+                options: []
+            )) ?? []
+            for child in children {
+                // TOCTOU guard: re-verify the child still resolves inside the
+                // container immediately before deletion (a symlink swapped in
+                // between listing and removal is refused here).
+                let resolvedChild = child.resolvingSymlinksInPath().standardizedFileURL
+                let childInside = resolvedChild.path == resolvedRoot.path ||
+                    resolvedChild.path.hasPrefix(resolvedRoot.path + "/")
+                guard childInside else {
+                    failed += 1
+                    log(
+                        "cleaner: refusing child outside container " +
+                            "\(child.path) -> \(resolvedChild.path)"
+                    )
                     continue
                 }
-                removeDirectoryContents(directoryDescriptor, summary: &removal)
-                close(directoryDescriptor)
+                do {
+                    try FileManager.default.removeItem(at: child)
+                    removed += 1
+                } catch {
+                    failed += 1
+                    log(
+                        "cleaner: remove failed \(child.path) " +
+                            "error=\(error.localizedDescription)"
+                    )
+                }
             }
+            log("cleaner: removed=\(removed) failed=\(failed) under \(target.path)")
         }
 
         let after = try scan(containerURL: containerURL, rootValidator: rootValidator)
         return LimitedCleanerResult(
             before: before,
             after: after,
-            removedItemCount: removal.removedItemCount,
-            failedItemCount: removal.failedItemCount
+            removedItemCount: removed,
+            failedItemCount: failed
         )
     }
 
@@ -100,6 +295,25 @@ enum LimitedCleanerService {
               root.path != "/",
               rootValidator(root) else {
             throw LimitedCleanerError.unsafeContainerRoot
+        }
+
+        // iOS 26/27: the cleaner opens the container root directly, so the
+        // sandbox grant must be active for the whole scan/removal pass.
+        let grant = ContainerStore.grantContainerAccess(root.path)
+        defer { SandboxAccess.release(grant) }
+
+        // worse_query grants are path-scoped. Grant the two measured targets
+        // explicitly, mirroring WQ Files' wq_grant(dir) before measuring.
+        var targetGrants: [Int64] = []
+        defer {
+            for targetGrant in targetGrants { SandboxAccess.release(targetGrant) }
+        }
+        for relative in allowedRelativeDirectories {
+            let targetURL = relative.split(separator: "/").reduce(root) { url, part in
+                url.appendingPathComponent(String(part), isDirectory: true)
+            }
+            let targetGrant = ContainerStore.grantContainerAccess(targetURL.path)
+            if targetGrant >= 0 { targetGrants.append(targetGrant) }
         }
 
         let descriptor = open(
@@ -119,6 +333,7 @@ enum LimitedCleanerService {
             components: components,
             relativeTo: rootDescriptor
         ) else {
+            log("cleaner: open failed \(components.joined(separator: "/")) errno=\(errno)")
             return .empty
         }
         defer { close(directoryDescriptor) }

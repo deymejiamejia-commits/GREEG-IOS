@@ -13,11 +13,13 @@ enum PatchImportSource: Equatable {
 }
 
 enum PatchImportRoute {
-    static let urlScheme = "threeoneosfive"
+    static let urlScheme = "threeoneossix"
+    static let legacyURLScheme = "threeoneosfive"
+    static let packageExtensions: Set<String> = ["3106", "3105"]
 
     static func resolve(_ incomingURL: URL) -> PatchImportSource {
         if incomingURL.isFileURL {
-            return incomingURL.pathExtension.lowercased() == "3105"
+            return packageExtensions.contains(incomingURL.pathExtension.lowercased())
                 ? .file(incomingURL)
                 : .invalid
         }
@@ -26,7 +28,8 @@ enum PatchImportRoute {
             return .remote(incomingURL)
         }
 
-        guard incomingURL.scheme?.lowercased() == urlScheme,
+        let scheme = incomingURL.scheme?.lowercased() ?? ""
+        guard scheme == urlScheme || scheme == legacyURLScheme,
               incomingURL.host?.lowercased() == "import",
               let components = URLComponents(url: incomingURL, resolvingAgainstBaseURL: false),
               let rawRemoteURL = components.queryItems?.first(where: { $0.name == "url" })?.value,

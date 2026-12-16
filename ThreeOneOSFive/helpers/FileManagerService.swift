@@ -252,6 +252,13 @@ enum FileManagerService {
         guard itemValues.isSymbolicLink != true else {
             throw FileManagerOperationError.symbolicLinkUnsupported
         }
+        if itemValues.isRegularFile == true {
+            try BackupCenter.shared.createVersionSnapshot(
+                target: itemURL,
+                feature: .file,
+                reason: "delete \(itemURL.lastPathComponent)"
+            )
+        }
         do {
             try fileManager.removeItem(at: itemURL)
         } catch {
@@ -465,7 +472,7 @@ enum FileManagerService {
         }
 
         let stagingURL = directoryURL.appendingPathComponent(
-            ".3105-import-\(UUID().uuidString)",
+            ".3106-import-\(UUID().uuidString)",
             isDirectory: false
         )
         try createExclusiveFile(
@@ -609,7 +616,7 @@ enum FileManagerService {
         fileManager: FileManager
     ) throws {
         let staging = destinationURL.deletingLastPathComponent()
-            .appendingPathComponent(".3105-copy-\(UUID().uuidString)")
+            .appendingPathComponent(".3106-copy-\(UUID().uuidString)")
         defer { try? fileManager.removeItem(at: staging) }
         do {
             try fileManager.copyItem(at: sourceURL, to: staging)
@@ -654,7 +661,7 @@ enum FileManagerService {
         }
 
         let backup = destinationURL.deletingLastPathComponent()
-            .appendingPathComponent(".3105-displaced-\(UUID().uuidString)")
+            .appendingPathComponent(".3106-displaced-\(UUID().uuidString)")
         do {
             try fileManager.moveItem(at: destinationURL, to: backup)
             do {
@@ -687,7 +694,7 @@ enum FileManagerService {
             return
         }
         let backup = destinationURL.deletingLastPathComponent()
-            .appendingPathComponent(".3105-displaced-\(UUID().uuidString)")
+            .appendingPathComponent(".3106-displaced-\(UUID().uuidString)")
         try fileManager.moveItem(at: destinationURL, to: backup)
         do {
             try fileManager.moveItem(at: stagingURL, to: destinationURL)
