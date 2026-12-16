@@ -3295,93 +3295,93 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
-        let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        let accent = Color(red: 0.22, green: 0.84, blue: 0.44)
-        return VStack(alignment: .leading, spacing: 0) {
+        let card = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
+        return ZStack(alignment: .bottomLeading) {
+            // Each effect fills a single compact, black image card. There is
+            // no separate title block stealing space from the actual artwork.
             Color.black
-                .frame(height: 116)
-                .overlay {
-                    if let artwork {
-                        let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
-                        let assetURL = DRTPrivatePatchMetadata.remoteAssets()[assetKey]?.url
-                        let slotURL = DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL
-                        let urls = [assetURL, slotURL == assetURL ? nil : slotURL].compactMap { source -> URL? in
-                            guard let source, let url = URL(string: source),
-                                  url.scheme == "https", url.host != nil else { return nil }
-                            return url
-                        }
-                        NexusRemoteArtwork(urls: urls) { image, loading in
-                            if let image {
-                                image.resizable().scaledToFit().padding(8)
-                            } else if loading {
-                                ProgressView().tint(accent)
-                                    .accessibilityLabel("Cargando imagen")
-                            } else {
-                                Label("Imagen no disponible", systemImage: "photo")
-                                    .font(.caption)
-                                    .labelStyle(.iconOnly)
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityLabel("Imagen no disponible")
-                            }
-                        }
+            if let artwork {
+                let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
+                let assetURL = DRTPrivatePatchMetadata.remoteAssets()[assetKey]?.url
+                let slotURL = DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL
+                let urls = [assetURL, slotURL == assetURL ? nil : slotURL].compactMap { source -> URL? in
+                    guard let source, let url = URL(string: source),
+                          url.scheme == "https", url.host != nil else { return nil }
+                    return url
+                }
+                NexusRemoteArtwork(urls: urls) { image, loading in
+                    if let image {
+                        image
+                            .resizable()
+                            .scaledToFit()
+                            .saturation(1.50)
+                            .contrast(1.10)
+                            .padding(.horizontal, 3)
+                            .padding(.bottom, 17)
+                    } else if loading {
+                        ProgressView().tint(emerald)
+                            .accessibilityLabel("Cargando imagen")
                     } else {
-                        Image(systemName: "circle.slash")
-                            .font(.title2.weight(.light))
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
+                        Image(systemName: "photo")
+                            .font(.system(size: 21, weight: .light))
+                            .foregroundStyle(.white.opacity(0.40))
+                            .accessibilityLabel("Imagen no disponible")
                     }
                 }
-                .clipped()
-                .overlay(alignment: .topLeading) {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(available ? accent : Color.gray)
-                            .frame(width: 5, height: 5)
-                        Text(artwork == nil ? "ORIGINAL" : "EFECTO")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .tracking(1.2)
-                    }
-                    .foregroundStyle(.white.opacity(0.79))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
-                    .background(selected ? accent.opacity(0.18) : Color.black.opacity(0.82), in: Capsule())
-                    .overlay(Capsule().strokeBorder(selected ? accent.opacity(0.75) : Color.white.opacity(0.12)))
-                    .padding(9)
-                }
-
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(appearance.label(title).capitalized)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.84)
-                    Text(!available ? "NO DISPONIBLE" : (selected ? "SELECCIONADO" : "TOCA PARA ELEGIR"))
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .tracking(0.6)
-                        .foregroundStyle(selected ? accent : Color.white.opacity(0.42))
-                }
-                Spacer(minLength: 0)
-                if selected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(accent)
-                        .accessibilityHidden(true)
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Image(systemName: "circle.slash")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(.white.opacity(0.35))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.bottom, 12)
             }
-            .foregroundStyle(.white)
-            .frame(minHeight: 48)
+
+            LinearGradient(
+                colors: [.clear, Color.black.opacity(0.20), Color.black.opacity(0.96)],
+                startPoint: .center, endPoint: .bottom
+            )
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(artwork == nil ? "ORIGINAL" : "HOLOGRAMA")
+                        .font(.system(size: 8, weight: .heavy, design: .monospaced))
+                        .tracking(1.4)
+                        .foregroundStyle(selected ? emerald : .white.opacity(0.78))
+                    Spacer(minLength: 0)
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(emerald)
+                            .symbolEffect(.bounce, value: selected)
+                    }
+                }
+                Text(appearance.label(title).uppercased())
+                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .tracking(0.25)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                Text(!available ? "NO DISPONIBLE" : (selected ? "SELECCIONADO" : "TOCA PARA ELEGIR"))
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .tracking(0.65)
+                    .foregroundStyle(selected ? emerald : .white.opacity(0.60))
+            }
             .padding(.horizontal, 11)
-            .padding(.vertical, 7)
-            .background(selected ? accent.opacity(0.10) : Color.black)
+            .padding(.bottom, 10)
         }
+        .frame(height: 140)
         .background(Color.black, in: card)
         .clipShape(card)
-        .overlay {
-            card.strokeBorder(
-                selected ? accent : Color.white.opacity(0.17),
-                lineWidth: selected ? 2.2 : 1
-            )
-        }
-        .shadow(color: selected ? accent.opacity(0.25) : .clear, radius: 12, y: 3)
+        .overlay(card.strokeBorder(
+            selected ? emerald : Color.white.opacity(0.14),
+            lineWidth: selected ? 2.2 : 1
+        ))
+        .shadow(color: selected ? emerald.opacity(0.38) : .clear,
+                radius: selected ? 16 : 0, y: 4)
+        .scaleEffect(selected ? 0.975 : 1)
+        .animation(.spring(response: 0.30, dampingFraction: 0.63), value: selected)
         .contentShape(card)
     }
 
