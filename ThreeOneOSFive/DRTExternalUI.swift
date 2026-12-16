@@ -2997,7 +2997,7 @@ private struct DRTExternalPanel: View {
     @MainActor private func prefetchHologramArtwork() async {
         let ids = [
             "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde"
+            "holo_gregg_logo", "holo_relieve", "holo_plasmatic", "holo_verde"
         ]
         let urls = Array(Set(ids.compactMap { appearance.artwork($0) }))
         await withTaskGroup(of: (URL, Data?).self) { group in
@@ -3088,8 +3088,6 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
                         hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
                         hologramTile(appearance.catalogTitle("holo_gregg_logo", fallback: "HOLO GREGG LOGO"), slot: .greggPersonalizado, artwork: "holo_gregg_logo")
-                        hologramTile(appearance.catalogTitle("holo_morty", fallback: "HOLO MORTY"), slot: .holoMorty, artwork: "holo_morty")
-                        hologramTile(appearance.catalogTitle("holo_bicho_raro", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_raro")
                         hologramTile(appearance.catalogTitle("holo_relieve", fallback: "HOLO RELIEVE"), slot: .holoRelieve, artwork: "holo_relieve")
                         hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLASMATIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")

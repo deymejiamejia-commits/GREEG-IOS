@@ -460,6 +460,11 @@ def hologram_storage_url(raw: str) -> httpx.URL:
     return url
 
 
+RETIRED_HOLOGRAMS = frozenset({
+    "holo_morty", "holo_bicho_raro", "holo_image_morty", "holo_image_bicho_raro",
+})
+
+
 def render_hologram_links(raw: bytes) -> bytes:
     catalog = json.loads(raw)
     for collection, field, prefix in (
@@ -469,6 +474,8 @@ def render_hologram_links(raw: bytes) -> bytes:
         entries = catalog.get(collection)
         if not isinstance(entries, dict):
             continue
+        for retired in RETIRED_HOLOGRAMS:
+            entries.pop(retired, None)
         for key, entry in entries.items():
             if not key.startswith(prefix) or not isinstance(entry, dict):
                 continue
