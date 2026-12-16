@@ -2348,6 +2348,7 @@ private struct NexusNativeHome: View {
 private struct DRTExternalPanel: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @State private var nativePage: NexusHomePage?
+    @State private var catalogRevealed = false
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
     @Environment(\.scenePhase) private var scenePhase
@@ -3181,7 +3182,7 @@ private struct DRTExternalPanel: View {
                         Text("EXPLORA EL CATÁLOGO")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .tracking(2)
-                            .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                            .foregroundStyle(Color(red: 0.16, green: 0.98, blue: 0.43))
                         Text(appearance.label(pageTitle).capitalized)
                             .font(.system(size: 36, weight: .bold, design: .rounded))
                             .tracking(-1)
@@ -3231,7 +3232,7 @@ private struct DRTExternalPanel: View {
                 }
 
                 if page == .holograms {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
                         hologramTile("Sin holograma", slot: nil, artwork: nil)
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
@@ -3241,6 +3242,9 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLASMATIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                     }
+                    .opacity(catalogRevealed ? 1 : 0)
+                    .offset(y: catalogRevealed ? 0 : 22)
+                    .animation(.spring(response: 0.58, dampingFraction: 0.80), value: catalogRevealed)
                 }
 
             }
@@ -3259,6 +3263,20 @@ private struct DRTExternalPanel: View {
                 .background(Color.black.opacity(0.98))
         }
         .buttonStyle(.plain)
+        .background {
+            RadialGradient(
+                colors: [Color(red: 0.05, green: 0.28, blue: 0.15).opacity(0.55),
+                         Color(red: 0.015, green: 0.025, blue: 0.055), .black],
+                center: .topLeading, startRadius: 40, endRadius: 460
+            )
+            .ignoresSafeArea()
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.58, dampingFraction: 0.80)) {
+                catalogRevealed = true
+            }
+        }
+        .onDisappear { catalogRevealed = false }
         .task { await appearance.refresh() }
     }
 
@@ -3309,8 +3327,10 @@ private struct DRTExternalPanel: View {
         let selected = available && selectedHologramPreviewID == nil && shortcutHologramSelection == slot
         return Button {
             guard available else { return }
-            selectedHologramPreviewID = nil
-            shortcutHologramSelection = selected ? nil : slot
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.65)) {
+                selectedHologramPreviewID = nil
+                shortcutHologramSelection = selected ? nil : slot
+            }
             UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
             UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
             patchDiagnostic = nil
