@@ -221,8 +221,7 @@ enum DRTClientAttestation {
             )
         }
         let base: [String: Any] = [
-            "app_id": appID, "device_id": deviceID, "key": license,
-            "crypto_version": 2
+            "app_id": appID, "device_id": deviceID, "key": license
         ]
         let canonicalBody = try JSONSerialization.data(withJSONObject: base, options: [.sortedKeys])
         let bodyHash = sha256(canonicalBody)
