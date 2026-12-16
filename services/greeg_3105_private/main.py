@@ -502,7 +502,7 @@ async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str
             "https://siambhau69.eu.cc/freefireinfo/stats",
             params={"uid": uid, "region": region.upper(), "gamemode": "br",
                     "matchmode": "CAREER", "key": key},
-            timeout=6.0,
+            timeout=3.0,
         )
         if response.status_code == 200:
             return _siambhau_career_stats(response.json(), uid)
@@ -525,7 +525,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         "User-Agent": "ITunesStoreApp/1.0",
         "Accept": "application/json, image/*",
     }
-    timeout = httpx.Timeout(18.0, connect=6.0)
+    timeout = httpx.Timeout(12.0, connect=4.0)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             info_response = await client.get(
@@ -546,7 +546,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                 if not stats_available:
                     stats_response = await client.get(
                         "https://developers.freefirecommunity.com/api/v1/stats",
-                        params=params, headers=headers
+                        params=params, headers=headers, timeout=4.0
                     )
                     if stats_response.status_code == 200:
                         payload = stats_response.json()
@@ -567,7 +567,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
             try:
                 ban_response = await client.get(
                     "https://developers.freefirecommunity.com/api/v1/bancheck",
-                    params={"uid": request.uid}, headers=headers
+                    params={"uid": request.uid}, headers=headers, timeout=3.0
                 )
                 if ban_response.status_code == 200:
                     ban_data = ban_response.json()
@@ -585,7 +585,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                 try:
                     asset_response = await client.get(
                         "https://developers.freefirecommunity.com/api/v1/image",
-                        params={"itemID": str(item_id)}, headers=headers
+                        params={"itemID": str(item_id)}, headers=headers, timeout=3.0
                     )
                     content_type = asset_response.headers.get("content-type", "").lower()
                     if asset_response.status_code == 200 and content_type.startswith("image/"):
