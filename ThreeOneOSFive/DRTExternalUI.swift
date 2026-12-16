@@ -1427,67 +1427,76 @@ private enum NexusArtworkDiskCache {
 }
 
 private struct NexusRemoteArtwork<Content: View>: View {
-    let url: URL?
-    let content: (Image?) -> Content
-    @State private var loadedURL: URL?
+    let urls: [URL]
+    let content: (Image?, Bool) -> Content
+    @State private var completedURLs: [URL] = []
     @State private var artwork: UIImage?
 
 
     init(url: URL?, @ViewBuilder content: @escaping (Image?) -> Content) {
-        self.url = url
+        self.urls = url.map { [$0] } ?? []
+        self.content = { image, _ in content(image) }
+    }
+
+    init(urls: [URL], @ViewBuilder content: @escaping (Image?, Bool) -> Content) {
+        self.urls = urls
         self.content = content
     }
 
     var body: some View {
-        content(loadedURL == url ? artwork.map { Image(uiImage: $0) } : nil)
-            .task(id: url) {
-                guard let url else {
-                    loadedURL = nil
+        let settled = completedURLs == urls
+        content(settled ? artwork.map { Image(uiImage: $0) } : nil, !settled && !urls.isEmpty)
+            .task(id: urls) {
+                guard !urls.isEmpty else {
+                    completedURLs = []
                     artwork = nil
                     return
                 }
-                if let cached = nexusRemoteArtworkCache.object(forKey: url as NSURL) {
-                    loadedURL = url
-                    artwork = cached
-                    return
-                }
-                if let cached = NexusArtworkDiskCache.image(for: url) {
-                    nexusRemoteArtworkCache.setObject(cached, forKey: url as NSURL)
-                    loadedURL = url
-                    artwork = cached
-                    return
-                }
-                var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 8)
-                request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
-                // Do not force no-cache: these private signed previews are immutable
-                // for a catalog revision and should be reused from URLCache.
-                for attempt in 0..<2 {
-                    if Task.isCancelled { return }
-                    do {
-                        let (data, response) = try await URLSession.shared.data(for: request)
-                        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                        // Storage/CDN gateways may label valid PNG/JPEG bytes as
-                        // application/octet-stream. Decode the bytes instead of
-                        // rejecting the image solely because of its MIME header.
-                        if status == 200, !data.isEmpty, data.count <= 12_000_000,
-                           let image = UIImage(data: data) {
-                            guard !Task.isCancelled else { return }
-                            nexusRemoteArtworkCache.setObject(image, forKey: url as NSURL)
-                            NexusArtworkDiskCache.store(data, for: url)
-                            loadedURL = url
-                            artwork = image
-                            return
-                        }
-                        NSLog("NEXUS artwork: HTTP %d mime=%@ bytes=%ld url=%@",
-                              status, response.mimeType ?? "nil", data.count, url.host ?? "unknown")
-                    } catch {
-                        NSLog("NEXUS artwork download failed: %@", error.localizedDescription)
+                for url in urls {
+                    guard !Task.isCancelled else { return }
+                    if let cached = nexusRemoteArtworkCache.object(forKey: url as NSURL) {
+                        completedURLs = urls
+                        artwork = cached
+                        return
                     }
-                    if attempt == 0 { try? await Task.sleep(for: .milliseconds(350)) }
+                    if let cached = NexusArtworkDiskCache.image(for: url) {
+                        nexusRemoteArtworkCache.setObject(cached, forKey: url as NSURL)
+                        completedURLs = urls
+                        artwork = cached
+                        return
+                    }
+                    var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 8)
+                    request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
+                    // Do not force no-cache: these private signed previews are immutable
+                    // for a catalog revision and should be reused from URLCache.
+                    for attempt in 0..<(urls.count > 1 ? 1 : 2) {
+                        if Task.isCancelled { return }
+                        do {
+                            let (data, response) = try await URLSession.shared.data(for: request)
+                            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                            // Storage/CDN gateways may label valid PNG/JPEG bytes as
+                            // application/octet-stream. Decode the bytes instead of
+                            // rejecting the image solely because of its MIME header.
+                            if status == 200, !data.isEmpty, data.count <= 12_000_000,
+                               let image = UIImage(data: data) {
+                                guard !Task.isCancelled else { return }
+                                nexusRemoteArtworkCache.setObject(image, forKey: url as NSURL)
+                                NexusArtworkDiskCache.store(data, for: url)
+                                completedURLs = urls
+                                artwork = image
+                                return
+                            }
+                            NSLog("NEXUS artwork: HTTP %d mime=%@ bytes=%ld url=%@",
+                                  status, response.mimeType ?? "nil", data.count, url.host ?? "unknown")
+                        } catch {
+                            NSLog("NEXUS artwork download failed: %@", String((error as NSError).code))
+                        }
+                        request.cachePolicy = .reloadIgnoringLocalCacheData
+                        if attempt == 0 && urls.count == 1 { try? await Task.sleep(for: .milliseconds(350)) }
+                    }
                 }
                 guard !Task.isCancelled else { return }
-                // Stop an endless loading state; the card can show its placeholder.
-                loadedURL = url
+                completedURLs = urls
                 artwork = nil
             }
     }
@@ -2190,8 +2199,16 @@ private struct NexusNativeHome: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
-                                .foregroundStyle(color)
+                            NexusRemoteArtwork(url: appearance.artwork(marker.slot.privateCatalogKey)) { image in
+                                if let image {
+                                    image.resizable().scaledToFit()
+                                } else {
+                                    Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
+                                        .foregroundStyle(color)
+                                }
+                            }
+                            .frame(width: 17, height: 17)
+                            .accessibilityHidden(true)
                             Text(verbatim: marker.label)
                             Image(systemName: expanded ? "chevron.up" : "chevron.right")
                                 .foregroundStyle(color)
@@ -2240,7 +2257,11 @@ private struct NexusNativeHome: View {
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay {
             RoundedRectangle(cornerRadius: 22)
-                .stroke(Color.white.opacity(0.20), lineWidth: 1.1)
+                .strokeBorder(
+                    LinearGradient(colors: [Color.cyan.opacity(0.52), Color.indigo.opacity(0.42)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 1.3
+                )
                 .allowsHitTesting(false)
         }
         
@@ -3214,14 +3235,25 @@ private struct DRTExternalPanel: View {
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
         let card = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let accent = Color(red: 0.51, green: 0.84, blue: 0.80)
+        let violet = Color(red: 0.64, green: 0.51, blue: 0.98)
         return VStack(alignment: .leading, spacing: 0) {
-            Color(red: 0.050, green: 0.055, blue: 0.065)
+            RadialGradient(
+                colors: [violet.opacity(0.23), Color(red: 0.052, green: 0.071, blue: 0.112)],
+                center: .topLeading, startRadius: 4, endRadius: 180
+            )
                 .aspectRatio(1.24, contentMode: .fit)
                 .overlay {
                     if let artwork {
-                        NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
+                        let primary = appearance.artwork(artwork)
+                        let fallback = URL(string: DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL ?? "")
+                            .flatMap { $0.scheme == "https" && $0.host != nil ? $0 : nil }
+                        let urls = [primary, fallback == primary ? nil : fallback].compactMap { $0 }
+                        NexusRemoteArtwork(urls: urls) { image, loading in
                             if let image {
-                                image.resizable().scaledToFit().padding(8)
+                                image.resizable().scaledToFit().padding(7)
+                            } else if loading {
+                                ProgressView().tint(accent)
+                                    .accessibilityLabel("Cargando imagen")
                             } else {
                                 Label("Imagen no disponible", systemImage: "photo")
                                     .font(.caption)
@@ -3264,7 +3296,15 @@ private struct DRTExternalPanel: View {
         }
         .background(Color(red: 0.091, green: 0.098, blue: 0.112), in: card)
         .clipShape(card)
-        .overlay(card.strokeBorder(selected ? accent : Color.white.opacity(0.10)))
+        .overlay {
+            card.strokeBorder(
+                LinearGradient(
+                    colors: selected ? [accent, violet] : [violet.opacity(0.45), Color.white.opacity(0.10)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ),
+                lineWidth: selected ? 1.6 : 1
+            )
+        }
         .contentShape(card)
     }
 
