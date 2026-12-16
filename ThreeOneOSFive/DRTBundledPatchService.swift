@@ -1255,7 +1255,7 @@ enum DRTCombinedPatchCoordinator {
         // Una sola consulta fresca del catálogo por ejecución de ACTIVAR.
         // Los paquetes siguientes reutilizan ese manifiesto validado, evitando
         // repetir el handshake de atestación por cada categoría.
-        try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
 
         // Comprobar recursos y destinos de todos los grupos seleccionados ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
