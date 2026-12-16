@@ -136,6 +136,30 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn('homeTabLabel("INICIO"', home)
         self.assertIn('homeTabLabel("HOLOGRAMAS"', home)
 
+    def test_hologram_backdrop_uses_uploaded_image_without_affecting_private_patches(self):
+        import base64
+        import hashlib
+
+        self.assertIn("private enum NexusCustomHologramBackdrop", UI)
+        backdrop = UI.split("private enum NexusCustomHologramBackdrop", 1)[1].split(
+            "private struct NexusNativeHome: View", 1
+        )[0]
+        payload = backdrop.split('Data(base64Encoded: "', 1)[1].split('"', 1)[0]
+        image = base64.b64decode(payload, validate=True)
+        self.assertTrue(image.startswith(bytes([0xff, 0xd8])))
+        self.assertTrue(image.endswith(bytes([0xff, 0xd9])))
+        self.assertEqual(
+            hashlib.sha256(image).hexdigest(),
+            "3b3271dfd6d5b051cd4dc18e3f2c2a540d4d2d34bcc15293b923bd7b6fc71b39",
+        )
+        page = UI.split("private func nativeSectionsPage(", 1)[1].split(
+            "private func interfaceTabs(", 1
+        )[0]
+        self.assertIn("page == .holograms, let backdrop = NexusCustomHologramBackdrop.image", page)
+        self.assertIn(".overlay(Color.black.opacity(0.68))", page)
+        self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
+
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
             "private func refreshPatchSelections()", 1
