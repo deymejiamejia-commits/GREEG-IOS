@@ -165,12 +165,34 @@ enum DRTPrivatePatchMetadata {
         private func isValid(_ manifest: Catalog) -> Bool {
             // ITUNES STORE vigente: 8 controles y 7 hologramas habilitados.
             // Morty y Bicho Raro son tombstones: no deben bloquear el catálogo completo.
-            let requiredSlots: Set<String> = [
-                "head", "neck", "chest", "drag",
-                "head_antena", "body_antena", "neck_antena", "drag_antena",
-                "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-                "holo_verde", "holo_relieve", "holo_plasmatic"
-            ]
+            // El manifiesto privado actual contiene controles, hologramas y texturas canónicas.
+            let requiredSlots: Set<String> = Set([
+                "head",
+                "neck",
+                "chest",
+                "drag",
+                "head_antena",
+                "body_antena",
+                "neck_antena",
+                "drag_antena",
+                "holo_calavera",
+                "holo_fuego",
+                "holo_hallowen",
+                "holo_sangre",
+                "holo_gregg_logo",
+                "holo_morty",
+                "holo_bicho_raro",
+                "holo_verde",
+                "texture_goku",
+                "texture_gordo",
+                "texture_javier_miller",
+                "texture_maduro_nike",
+                "texture_maduro_normal",
+                "texture_maduro_preso_2",
+                "texture_presidente_el_salvador",
+                "texture_zelika_gordo",
+                "texture_zelika_normal"
+            ])
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
                 $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
@@ -178,6 +200,7 @@ enum DRTPrivatePatchMetadata {
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: receivedSlots),
+                  receivedSlots.isSubset(of: requiredSlots),
                   validDynamicKeys else {
                 return false
             }
