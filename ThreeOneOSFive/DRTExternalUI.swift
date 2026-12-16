@@ -2079,6 +2079,24 @@ private struct NexusNativeHome: View {
             let size = geometry.size
             ZStack {
                 Color.black
+                RadialGradient(
+                    colors: [blue.opacity(0.24), .purple.opacity(0.16), .clear],
+                    center: .init(x: 0.50, y: 0.34),
+                    startRadius: 8,
+                    endRadius: size.width * 0.82
+                )
+                RadialGradient(
+                    colors: [.cyan.opacity(0.12), .clear],
+                    center: .init(x: 0.08, y: 0.82),
+                    startRadius: 0,
+                    endRadius: size.width * 0.58
+                )
+                RadialGradient(
+                    colors: [.pink.opacity(0.10), .clear],
+                    center: .init(x: 0.94, y: 0.78),
+                    startRadius: 0,
+                    endRadius: size.width * 0.54
+                )
                 ZStack {
                     if !characterLoaded {
                         ProgressView().tint(.cyan)
