@@ -184,6 +184,18 @@ class DirectActivationTests(unittest.TestCase):
             self.assertIn('"' + asset + '"', UI)
         self.assertIn("NexusArtwork-v2", UI)
 
+    def test_repeat_activation_skips_identical_verified_package_only(self):
+        self.assertIn(
+            "DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot", SOURCE
+        )
+        self.assertIn(
+            "UserDefaults.standard.string(forKey: activeHashKey(for: slot)) == slot.bundledSHA256",
+            SOURCE,
+        )
+        self.assertIn("if slots.allSatisfy({ slot in", SOURCE)
+        self.assertIn("if previous == slot,", SOURCE)
+        self.assertIn("DevicePatchService.apply(project: package.project)", SOURCE)
+
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
             "private func refreshPatchSelections()", 1
