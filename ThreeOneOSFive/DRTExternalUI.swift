@@ -2191,18 +2191,16 @@ private struct NexusNativeHome: View {
             let size = geometry.size
             ZStack {
                 Color(red: 0.025, green: 0.055, blue: 0.15)
-                if true {
-                    Image("NexusCharacterStudioBG")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: size.width, height: size.height)
-                        .clipped()
-                        .saturation(0.28)
-                        .overlay(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.50).blendMode(.color))
-                        .overlay(Color.black.opacity(0.43))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                Image("NexusCharacterStudioBG")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size.width, height: size.height)
+                    .clipped()
+                    .saturation(0.28)
+                    .overlay(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.50).blendMode(.color))
+                    .overlay(Color.black.opacity(0.43))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 RadialGradient(
                     colors: [Color(red: 0.14, green: 0.56, blue: 1.0).opacity(ambientPulse ? 0.37 : 0.22),
                              Color(red: 0.025, green: 0.055, blue: 0.15).opacity(0.18), .clear],
