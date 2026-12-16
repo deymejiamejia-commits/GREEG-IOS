@@ -3033,7 +3033,7 @@ private struct DRTExternalPanel: View {
     @MainActor private func prefetchHologramArtwork() async {
         let ids = [
             "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_relieve", "holo_plasmatic", "holo_morty", "holo_bicho_raro", "holo_verde"
+            "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde"
         ]
         let urls = Array(Set(ids.compactMap { appearance.artwork($0) }))
         await withTaskGroup(of: (URL, Data?).self) { group in
