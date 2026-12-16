@@ -48,7 +48,7 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
         raise ValueError("Client service still contains a readable game target path.")
     # CI fixture represents line breaks as literal \\n sequences; production Swift
     # uses real newlines. Normalize only for this static download-path audit.
-    download_source = source.replace(r"\\n", "\n")
+    download_source = source.replace(r"\n", "\n")
     download_match = re.search(
         r"static func download\(_ slot: DRTBundledPatchSlot\) throws -> Data\s*\{(?P<body>.*?)\n\s*\}",
         download_source,
