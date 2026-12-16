@@ -538,23 +538,45 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
     timeout = httpx.Timeout(12.0, connect=4.0)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-            info_response = await client.get(
-                "https://developers.freefirecommunity.com/api/v1/info",
-                params=params, headers=headers
-            )
-            if info_response.status_code != 200:
-                raise HTTPException(
-                    info_response.status_code if info_response.status_code in (400, 401, 403, 404, 429) else 502,
-                    "Free Fire profile provider rejected the request."
+            async def lookup_profile(region):
+                return await client.get(
+                    "https://developers.freefirecommunity.com/api/v1/info",
+                    params={**params, "region": region}, headers=headers
                 )
+
+            lookup_region = request.region
+            info_response = await lookup_profile(lookup_region)
+            if info_response.status_code == 404:
+                alternatives = [region for region in ("br", "sg", "ind") if region != lookup_region]
+                responses = await asyncio.gather(
+                    *(lookup_profile(region) for region in alternatives), return_exceptions=True
+                )
+                for region, response in zip(alternatives, responses):
+                    if isinstance(response, httpx.Response) and response.status_code == 200:
+                        lookup_region, info_response = region, response
+                        break
+                else:
+                    if all(isinstance(response, httpx.Response) and response.status_code == 404
+                           for response in responses):
+                        raise HTTPException(404, "No se encontró ese ID en BR/LATAM, SG ni IND.")
+                    raise HTTPException(502, "No se pudo comprobar el ID en todas las regiones. Reintenta.")
+
+            if info_response.status_code != 200:
+                logging.getLogger(__name__).warning(
+                    "Free Fire profile provider returned HTTP %s", info_response.status_code
+                )
+                if info_response.status_code == 429:
+                    raise HTTPException(429, "El proveedor ha limitado las consultas. Reintenta en unos minutos.")
+                raise HTTPException(502, "El proveedor de perfiles de Free Fire no pudo completar la consulta.")
+
             info = info_response.json()
             basic = info.get("basicInfo") if isinstance(info, dict) else None
             profile_info = info.get("profileInfo") if isinstance(info, dict) else None
             if not isinstance(basic, dict) or not basic.get("nickname"):
                 raise HTTPException(404, "Free Fire player was not found.")
 
-            region = str(basic.get("region") or request.region)
-            stats_params = {**params, "region": region.lower()}
+            region = str(basic.get("region") or lookup_region)
+            stats_params = {**params, "region": lookup_region}
 
             async def load_stats():
                 stats = await _load_siambhau_career(client, request.uid, region)
@@ -630,7 +652,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         "accountId": str(basic.get("accountId") or request.uid),
         "nickname": str(basic.get("nickname") or ""),
         "level": basic.get("level"),
-        "region": str(basic.get("region") or request.region).lower(),
+        "region": region.lower(),
         "rank": basic.get("rank"),
         "maxRank": basic.get("maxRank"),
         "rankingPoints": basic.get("rankingPoints"),
