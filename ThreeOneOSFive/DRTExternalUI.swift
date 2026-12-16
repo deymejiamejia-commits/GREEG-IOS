@@ -4066,7 +4066,8 @@ private struct DRTExternalPanel: View {
         // Conserva los grupos ya activados y sustituye únicamente la categoría
         // que el usuario acaba de seleccionar. Así el diario siempre representa
         // la combinación completa que DESACTIVAR debe restaurar.
-        let persistedIDs = UserDefaults.standard.stringArray(forKey: Self.uiActivatedSlotsKey) ?? []
+        let persistedIDs = UserDefaults.standard.stringArray(forKey: Self.uiActivatedSlotsKey)
+            ?? localActiveSlots.map(\.rawValue)
         let retainedSlots = persistedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
             .filter { previous in !slots.contains(where: { $0.group == previous.group }) }
         let trackedSlots = retainedSlots + slots
