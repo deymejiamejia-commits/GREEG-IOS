@@ -516,15 +516,22 @@ struct ITunesStoreActivateVoiceIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let ids = UserDefaults.standard.stringArray(forKey: "nexus.3105.voice.selection.v1") ?? []
+        let ids = UserDefaults.standard.stringArray(forKey: "nexus.3105.voice.selection.v1") ?? [
+            UserDefaults.standard.string(forKey: "nexus.3105.shortcut.aim.selection.v1"),
+            UserDefaults.standard.string(forKey: "nexus.3105.shortcut.hologram.selection.v1")
+        ].compactMap { $0 }.filter { $0 != "__NONE__" }
         let slots = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
         guard !slots.isEmpty, slots.count == ids.count,
               Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             return .result(dialog: "Abre ITUNES STORE y selecciona primero tus opciones. Después di: activar ITUNES STORE.")
         }
         do {
+            let previousIDs = UserDefaults.standard.stringArray(forKey: "greeg.3105.ui-activated-slots.v1") ?? []
+            let selectedGroups = Set(slots.map { String(describing: $0.group) })
+            let retained = previousIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+                .filter { !selectedGroups.contains(String(describing: $0.group)) }
             try DRTCombinedPatchCoordinator.apply(slots)
-            UserDefaults.standard.set(ids, forKey: "greeg.3105.ui-activated-slots.v1")
+            UserDefaults.standard.set((retained + slots).map(\.rawValue), forKey: "greeg.3105.ui-activated-slots.v1")
             return .result(dialog: "ITUNES STORE activado correctamente.")
         } catch {
             return .result(dialog: "No se pudo activar ITUNES STORE: \(error.localizedDescription)")
