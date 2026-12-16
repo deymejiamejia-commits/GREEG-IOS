@@ -28,14 +28,20 @@ def signed_request(
     seed = (os.environ.get(f"VM_PRIVATE_STORAGE_SIGNING_SEED_{app_id}_B64", "").strip() or
             (os.environ.get("VM_PRIVATE_STORAGE_SIGNING_SEED_B64", "").strip() if app_id == "3105" else ""))
     if not url.startswith("https://") or not seed:
-        raise RuntimeError("Private storage transport is not configured.")
+        raise RuntimeError(
+            "Private storage transport is not configured "
+            f"(https_url={url.startswith('https://')}, seed_present={bool(seed)})."
+        )
+    try:
+        key_bytes = base64.b64decode(seed, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise RuntimeError(f"Private storage signing seed is not valid standard Base64 ({type(exc).__name__}).") from exc
+    if len(key_bytes) != 32:
+        raise RuntimeError(f"Private storage signing seed has invalid decoded length ({len(key_bytes)} bytes).")
     if not slot.isascii() or not slot.replace("_", "").isalnum() or len(slot) > 50:
         raise ValueError("Invalid private storage slot.")
     if action not in ("download", "quota", "event", "device", "upload", "attest_challenge", "attest_register", "attest_verify", "license", "license_sync"):
         raise ValueError("Unsupported signed storage operation.")
-    key_bytes = base64.b64decode(seed, validate=True)
-    if len(key_bytes) != 32:
-        raise RuntimeError("Invalid private storage signing seed.")
     payload: dict = {
         "op": action, "app_id": app_id, "slot": slot,
         "sent_at": int(time.time() * 1000),
