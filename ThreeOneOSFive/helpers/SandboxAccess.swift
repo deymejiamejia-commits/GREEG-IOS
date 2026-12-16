@@ -40,7 +40,8 @@ enum SandboxAccess {
     }
 
     static var appGroup: String? {
-        worse_query_app_group()
+        guard FFWorseQueryPrepare() else { return nil }
+        return FFWorseQueryAppGroupName() as String?
     }
 
     static var hasAppGroup: Bool { appGroup != nil }
@@ -91,8 +92,9 @@ enum SandboxAccess {
     /// Heals an interrupted Caches swap. Called once at launch.
     static func prepare() {
         guard backend == .worseQuery else { return }
-        if !worse_query_recover() {
-            log("sandbox: worse_query recovery skipped or needs attention")
+        guard FFWorseQueryPrepare() else {
+            log("sandbox: worse_query recovery/setup skipped or needs attention: \(FFWorseQueryFailureReason())")
+            return
         }
     }
 
@@ -143,8 +145,7 @@ enum SandboxAccess {
             var pathC = clean.utf8CString.map { Int8($0) }
             return bad_query(&pathC, true, nil, false)
         case .worseQuery:
-            var pathC = clean.utf8CString.map { Int8($0) }
-            return worse_query_grant(&pathC)
+            return FFWorseQueryGrantPath(clean, false)
         case .unsupported:
             return -1
         }
@@ -158,7 +159,8 @@ enum SandboxAccess {
         case .badQuery:
             bad_query_release(handle)
         case .worseQuery:
-            worse_query_release(handle)
+            // FFWorseQuery owns and retains its grants for the process lifetime.
+            break
         case .unsupported:
             break
         }
