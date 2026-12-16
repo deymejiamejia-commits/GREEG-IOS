@@ -1318,7 +1318,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
               Set(cards.map(\.id)).count == cards.count else { return [] }
         return cards.filter {
             $0.id.hasPrefix("holo_") && !$0.title.isEmpty && $0.title.count <= 80 &&
-                manifest?.artwork[$0.id] != nil && artwork($0.id) != nil
+                artwork($0.id) != nil
         }
     }
 
@@ -1380,6 +1380,23 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     func artwork(_ id: String) -> URL? {
+        // Las imágenes viven como assets separados en nexus-hack-private.
+        // Cada paquete .3105 declara preview_asset_key; resolver esa relación
+        // aunque el manifiesto visual no tenga una entrada artwork para el holo.
+        if id.hasPrefix("holo_") {
+            let suffix = String(id.dropFirst("holo_".count))
+            if let preview = remoteAssets["holo_image_" + suffix],
+               ["image", "texture_image"].contains(preview.category),
+               let url = URL(string: preview.url),
+               url.scheme?.lowercased() == "https", url.host != nil {
+                return url
+            }
+        }
+        if let entryURL = catalogEntries[id]?.imageURL,
+           let url = URL(string: entryURL),
+           url.scheme?.lowercased() == "https", url.host != nil {
+            return url
+        }
         let configured = manifest?.artwork[id]
         if let configured, let remote = URL(string: configured),
            remote.scheme?.lowercased() == "https", remote.host != nil {
@@ -1708,7 +1725,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
         view.contentScaleFactor = view.traitCollection.displayScale
-        view.preferredFramesPerSecond = 30
+        view.preferredFramesPerSecond = 60
         view.rendersContinuously = false
 
         let scene = SCNScene()
@@ -1716,6 +1733,10 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 37
+        camera.camera?.wantsHDR = true
+        camera.camera?.bloomIntensity = 1.25
+        camera.camera?.bloomThreshold = 0.58
+        camera.camera?.bloomBlurRadius = 9.0
         camera.camera?.zNear = 0.1
         camera.camera?.zFar = 60
         camera.position = SCNVector3(0, 0, 5.0)
@@ -1735,6 +1756,22 @@ private struct VMCharacterModelView: UIViewRepresentable {
         fill.light?.intensity = 180
         fill.position = SCNVector3(-2.0, 1.2, 2.5)
         scene.rootNode.addChildNode(fill)
+
+        let cyanRim = SCNNode()
+        cyanRim.light = SCNLight()
+        cyanRim.light?.type = .omni
+        cyanRim.light?.intensity = 420
+        cyanRim.light?.color = UIColor.cyan
+        cyanRim.position = SCNVector3(-2.8, 1.4, -2.2)
+        scene.rootNode.addChildNode(cyanRim)
+
+        let magentaRim = SCNNode()
+        magentaRim.light = SCNLight()
+        magentaRim.light?.type = .omni
+        magentaRim.light?.intensity = 320
+        magentaRim.light?.color = UIColor.magenta
+        magentaRim.position = SCNVector3(2.6, 0.9, -2.0)
+        scene.rootNode.addChildNode(magentaRim)
 
         let ambient = SCNNode()
         ambient.light = SCNLight()
@@ -2135,8 +2172,16 @@ private struct NexusNativeHome: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(blue.opacity(0.8), lineWidth: 1.4)
-            .shadow(color: blue.opacity(0.45), radius: 14).allowsHitTesting(false))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22)
+                .stroke(LinearGradient(
+                    colors: [.cyan, .purple, .pink, .yellow, .green, .cyan],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ), lineWidth: 2.8)
+                .shadow(color: .cyan.opacity(0.92), radius: 15)
+                .shadow(color: .purple.opacity(0.72), radius: 26)
+                .allowsHitTesting(false)
+        }
         
     }
 
@@ -3149,8 +3194,23 @@ private struct DRTExternalPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(7)
-        .background(selected ? Color(red: 0.22, green: 0.025, blue: 0.045) : Color(red: 0.055, green: 0.025, blue: 0.035), in: card)
-        
+        .background(
+            LinearGradient(
+                colors: selected
+                    ? [Color(red: 0.20, green: 0.035, blue: 0.22), Color(red: 0.035, green: 0.045, blue: 0.12)]
+                    : [Color(red: 0.055, green: 0.07, blue: 0.15), Color(red: 0.025, green: 0.025, blue: 0.07)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ), in: card
+        )
+        .overlay(card.strokeBorder(
+            LinearGradient(
+                colors: selected ? [.cyan, .white, .pink, .purple] : [.cyan.opacity(0.78), .purple.opacity(0.82), .pink.opacity(0.72)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ), lineWidth: selected ? 2.4 : 1.35
+        ))
+        .shadow(color: selected ? .cyan.opacity(0.62) : .purple.opacity(0.30),
+                radius: selected ? 14 : 7, y: 3)
+        .shadow(color: selected ? .pink.opacity(0.38) : .clear, radius: 18)
         .contentShape(card)
     }
 
