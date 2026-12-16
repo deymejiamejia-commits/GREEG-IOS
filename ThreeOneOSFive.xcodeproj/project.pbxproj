@@ -84,6 +84,11 @@
 		3105A211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3105A031; };
 		DRTSEC000000000000000001 /* DRTServerTrustPinning.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRTSEC000000000000000002; };
 		5A6F7E8D9C0B1A2D3E4F5061 /* GLTFKit2 in Frameworks */ = {isa = PBXBuildFile; productRef = 5A6F7E8D9C0B1A2D3E4F5062 /* GLTFKit2 */; };
+        BK100001 /* BackupCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BK200001; };
+        LS100001 /* LaunchServicesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = LS200001; };
+        SA100001 /* SandboxAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = SA200001; };
+        PL100001 /* Pathleak.swift in Sources */ = {isa = PBXBuildFile; fileRef = PL200001; };
+        SC100001 /* ScanCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC200001; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -182,6 +187,11 @@
 		3105A122 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		3105B123 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		DRTSEC000000000000000002 /* DRTServerTrustPinning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTServerTrustPinning.swift; sourceTree = "<group>"; };
+        BK200001 /* BackupCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCenter.swift; sourceTree = "<group>"; };
+        LS200001 /* LaunchServicesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchServicesStore.swift; sourceTree = "<group>"; };
+        SA200001 /* SandboxAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandboxAccess.swift; sourceTree = "<group>"; };
+        PL200001 /* Pathleak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pathleak.swift; sourceTree = "<group>"; };
+        SC200001 /* ScanCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanCoordinator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -285,6 +295,11 @@
 			children = (
 				3105A099 /* Localization.swift */,
 				3105A104 /* ContainerStore.swift */,
+				BK200001 /* BackupCenter.swift */,
+				LS200001 /* LaunchServicesStore.swift */,
+				SA200001 /* SandboxAccess.swift */,
+				PL200001 /* Pathleak.swift */,
+				SC200001 /* ScanCoordinator.swift */,
 				3105A108 /* ContainerIdentityResolver.swift */,
 				3105A109 /* ContainerBrowserLogic.swift */,
 				3105A110 /* FileReplacementService.swift */,
@@ -452,6 +467,11 @@
 				3105A226,
 				3105A227,
 				3105A233,
+				BK100001,
+				LS100001,
+				SA100001,
+				PL100001,
+				SC100001,
 				3105A234,
 				3105A235,
 				3105A236,
