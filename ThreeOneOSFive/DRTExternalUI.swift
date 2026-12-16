@@ -3168,6 +3168,8 @@ private struct DRTExternalPanel: View {
         return Button {
             selectedHologramPreviewID = nil
             shortcutHologramSelection = selected ? nil : slot
+            UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
+            UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
             patchDiagnostic = nil
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
@@ -4010,6 +4012,7 @@ private struct DRTExternalPanel: View {
             shortcutAimSelection?.rawValue ?? "__NONE__",
             forKey: "nexus.3105.shortcut.aim.selection.v1"
         )
+        UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
     }
@@ -4029,6 +4032,8 @@ private struct DRTExternalPanel: View {
         }
         guard let slot else { return }
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
+        UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
+        UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
     }
