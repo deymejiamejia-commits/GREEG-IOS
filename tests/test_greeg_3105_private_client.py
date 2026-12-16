@@ -177,5 +177,16 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("activatedSlotsKey", activation)
         self.assertIn("activatedSlotsKey", deactivation)
 
+
+    def test_ipa_packaging_keeps_info_plist_at_gbox_root_path(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        workflow = (root / "codemagic.yaml").read_text(encoding="utf-8")
+        self.assertIn("ditto", workflow)
+        self.assertIn("Payload/3105.app/Info.plist", workflow)
+        self.assertIn("test ! -L \"$PLIST_PATH\"", workflow)
+        self.assertIn("plistlib.load(stream)", workflow)
+        self.assertIn("IPA auditada: Info.plist legible y ubicado en Payload/3105.app/.", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
