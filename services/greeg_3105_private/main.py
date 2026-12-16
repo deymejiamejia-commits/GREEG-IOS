@@ -45,21 +45,11 @@ SUPPORTED_SLOTS = frozenset({
     "holo_fuego",
     "holo_hallowen",
     "holo_sangre",
-    "holo_gregg_logo",
-    "holo_morty",
-    "holo_bicho_raro",
     "holo_verde",
-    "texture_goku",
-    "texture_gordo",
-    "texture_javier_miller",
-    "texture_maduro_nike",
-    "texture_maduro_normal",
-    "texture_maduro_preso_2",
-    "texture_presidente_el_salvador",
-    "texture_zelika_gordo",
-    "texture_zelika_normal"
+    "holo_relieve",
+    "holo_plasmatic"
 })
-# Must match the canonical 25-slot ITUNES STORE manifest from private-catalog.
+# Must match the 15 active slots returned by nexus-private-storage-bridge.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 CATALOG_OPTIONAL_SLOTS = frozenset()
 
