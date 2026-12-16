@@ -158,27 +158,35 @@ private struct NexusFireEmbersOverlay3105: View {
 }
 
 private struct VMFixedCharacterPanel: View {
+    private let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
     var body: some View {
-        VStack(spacing: 8) {
-            Text("PERSONAJE 3D")
-                .font(.system(size: 14, weight: .black, design: .rounded))
-                .foregroundStyle(VMStoreTheme.goldGradient)
-                .shadow(color: VMStoreTheme.gold.opacity(0.65), radius: 7)
+        VStack(spacing: 10) {
+            Text("PERSONAJE 3D").font(.system(size: 14, weight: .black, design: .rounded))
+                .foregroundStyle(.white).shadow(color: glow, radius: 12)
             VMCharacterModelView()
-                .frame(maxWidth: .infinity)
-                .frame(height: 370)
+                .frame(maxWidth: .infinity).frame(height: 370)
+                .background {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 24).fill(Color.black)
+                        RadialGradient(colors: [.white.opacity(0.36), glow.opacity(0.34), .clear],
+                                       center: .center, startRadius: 8, endRadius: 245)
+                        RoundedRectangle(cornerRadius: 24)
+                            .strokeBorder(LinearGradient(colors: [.white, glow, .white],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.8)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .shadow(color: glow.opacity(0.98), radius: 26)
+                .shadow(color: .white.opacity(0.52), radius: 11)
                 .accessibilityLabel("Personaje 3D fijo sin plataforma")
-            Text("ROUK ORIGINAL · GLB 3D")
-                .font(.system(size: 10, weight: .heavy, design: .rounded))
-                .tracking(0.65)
-                .foregroundStyle(VMStoreTheme.goldGradient)
+            Text("ROUK ORIGINAL · GLB 3D").font(.system(size: 10, weight: .heavy, design: .rounded))
+                .tracking(0.65).foregroundStyle(.white).shadow(color: glow.opacity(0.85), radius: 8)
                 .multilineTextAlignment(.center)
-        }
-        .padding(.horizontal, 12)
+        }.padding(.horizontal, 12)
     }
 }
 
-private enum VMStoreTheme {
+    private enum VMStoreTheme {
     static let gold = Color(red: 1.0, green: 0.75, blue: 0.11)
     static let goldLight = Color(red: 1.0, green: 0.98, blue: 0.62)
     static let purple = Color(red: 0.88, green: 0.12, blue: 1.0)
@@ -3189,69 +3197,52 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool) -> some View {
-        let card = RoundedRectangle(cornerRadius: 15)
-        let preview = RoundedRectangle(cornerRadius: 9)
-
-        return VStack(alignment: .leading, spacing: 7) {
-            Color(red: 0.025, green: 0.035, blue: 0.055)
-                .aspectRatio(2.5, contentMode: .fit)
-                .overlay {
-                    if let artwork {
-                        NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
-                            if let image {
-                                image.resizable().scaledToFit()
-                            } else {
-                                Image(systemName: "photo").foregroundStyle(.secondary)
-                            }
+        let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let preview = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        return VStack(alignment: .leading, spacing: 8) {
+            ZStack {
+                Color.black
+                if let artwork {
+                    NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
+                        if let image {
+                            image.resizable().scaledToFit()
+                        } else {
+                            Image(systemName: "sparkles").font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(glow).shadow(color: glow, radius: 12)
                         }
-                        .padding(4)
-                    } else {
-                        VStack(spacing: 4) {
-                            Image(systemName: "circle.slash").font(.system(size: 20))
-                            Text("SIN HOLO")
-                                .font(.system(size: 9, weight: .heavy))
-                                .tracking(1)
-                        }
-                        .foregroundStyle(.white.opacity(0.8))
-                    }
+                    }.padding(5)
+                } else {
+                    Image(systemName: "sparkles").font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(glow).shadow(color: glow, radius: 12)
                 }
-                .clipShape(preview)
-                .overlay(preview.strokeBorder(.white.opacity(0.15)))
-                .overlay(alignment: .topTrailing) {
-                    if selected {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .black))
-                            .foregroundStyle(.white)
-                            .frame(width: 19, height: 19)
-                            .background(.red, in: Circle())
-                            .padding(4)
-                    }
+            }
+            .aspectRatio(2.5, contentMode: .fit)
+            .clipShape(preview)
+            .overlay(preview.strokeBorder(.white.opacity(0.94), lineWidth: 1.5))
+            .shadow(color: glow.opacity(0.98), radius: 14)
+            .shadow(color: .white.opacity(0.38), radius: 5)
+            .overlay(alignment: .topTrailing) {
+                if selected {
+                    Image(systemName: "checkmark").font(.system(size: 10, weight: .black))
+                        .foregroundStyle(.black).frame(width: 20, height: 20)
+                        .background(.white, in: Circle()).shadow(color: glow, radius: 10).padding(5)
                 }
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.system(size: 11, weight: .black))
-                .tracking(0.6)
-                .foregroundStyle(.white)
+            }
+            .accessibilityHidden(true)
+            Text(appearance.label(title)).font(.system(size: 11, weight: .black))
+                .tracking(0.7).foregroundStyle(.white)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .shadow(color: glow.opacity(0.8), radius: 5)
         }
-        .padding(7)
-        .background(
-            LinearGradient(
-                colors: selected
-                    ? [Color(red: 0.20, green: 0.035, blue: 0.22), Color(red: 0.035, green: 0.045, blue: 0.12)]
-                    : [Color(red: 0.055, green: 0.07, blue: 0.15), Color(red: 0.025, green: 0.025, blue: 0.07)],
-                startPoint: .topLeading, endPoint: .bottomTrailing
-            ), in: card
-        )
-        .overlay(card.strokeBorder(
-            LinearGradient(
-                colors: selected ? [.cyan, .white, .pink, .purple] : [.cyan.opacity(0.78), .purple.opacity(0.82), .pink.opacity(0.72)],
-                startPoint: .topLeading, endPoint: .bottomTrailing
-            ), lineWidth: selected ? 2.4 : 1.35
-        ))
-        .shadow(color: selected ? .cyan.opacity(0.62) : .purple.opacity(0.30),
-                radius: selected ? 14 : 7, y: 3)
-        .shadow(color: selected ? .pink.opacity(0.38) : .clear, radius: 18)
+        .padding(8)
+        .background(LinearGradient(colors: [Color(red: 0.025, green: 0.07, blue: 0.09), .black],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), in: card)
+        .overlay(card.strokeBorder(LinearGradient(colors: [.white, glow, .white],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                                   lineWidth: selected ? 2.8 : 2.0))
+        .shadow(color: glow.opacity(selected ? 1.0 : 0.84), radius: selected ? 23 : 17, y: 3)
+        .shadow(color: .white.opacity(selected ? 0.58 : 0.34), radius: selected ? 9 : 6)
         .contentShape(card)
     }
 
@@ -3674,39 +3665,30 @@ private struct DRTExternalPanel: View {
         case .chest: symbol = "shield.fill"
         case .drag: symbol = "hand.draw.fill"
         }
+        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .black))
-                    .foregroundStyle(active ? Color.green : Color.white)
-                    .frame(width: 24)
-                Text(target.spokenName)
-                    .font(.system(size: 12, weight: .black, design: .rounded))
-                    .foregroundStyle(VMStoreTheme.goldGradient)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
+                Image(systemName: symbol).font(.system(size: 17, weight: .black))
+                    .foregroundStyle(.white).frame(width: 24).shadow(color: glow, radius: 10)
+                Text(target.spokenName).font(.system(size: 12, weight: .black, design: .rounded))
+                    .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
-                Circle()
-                    .fill(active ? .green : .white.opacity(0.55))
-                    .frame(width: 7, height: 7)
+                Circle().fill(.white).frame(width: 7, height: 7).shadow(color: glow, radius: 8)
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .frame(width: width, height: 58)
-            .background {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(LinearGradient(colors: [
-                        .black, Color(red: 0.065, green: 0.012, blue: 0.105), .black
-                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
-            }
+            .foregroundStyle(.white).padding(.horizontal, 10).frame(width: width, height: 58)
+            .background(RoundedRectangle(cornerRadius: 16)
+                .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.07, blue: 0.09), .black],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: 16)
-                .stroke(VMStoreTheme.goldGradient, lineWidth: active ? 2.6 : 1.5))
-            .shadow(color: VMStoreTheme.gold.opacity(active ? 0.72 : 0.38), radius: 12)
+                .stroke(LinearGradient(colors: [.white, glow, .white],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: active ? 2.8 : 2.0))
+            .shadow(color: glow.opacity(0.98), radius: active ? 22 : 16)
+            .shadow(color: .white.opacity(0.45), radius: 8)
         }
         .buttonStyle(.plain)
         .overlay { VMActivationLightning(trigger: activationBoltName == target.rawValue ? activationBoltCount : 0) }
-        .disabled(patchBusy)
-        .accessibilityValue(active ? "Activado" : "Desactivado")
+        .disabled(patchBusy).accessibilityValue(active ? "Activado" : "Desactivado")
     }
 
     private var weaponsSection: some View {
@@ -4297,95 +4279,69 @@ private struct DRTExternalPanel: View {
 
     private func targetButton(_ target: Target, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
+        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
         return Button {
             pressTarget(target)
         } label: {
             HStack(spacing: 7) {
-                Image(target.iconName)
-                    .resizable().interpolation(.high).scaledToFit()
-                    .frame(width: 32, height: 32)
-                    .padding(2)
-                    .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10)
-                        .stroke(Neon.red.opacity(0.88), lineWidth: 1.4))
-                    .shadow(color: Neon.red.opacity(active ? 0.9 : 0.43), radius: active ? 7 : 4)
-                Text(target.rawValue)
-                    .font(.system(size: 13, weight: .black, design: .monospaced))
+                Image(target.iconName).resizable().interpolation(.high).scaledToFit()
+                    .frame(width: 32, height: 32).padding(2)
+                    .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white, lineWidth: 1.5))
+                    .shadow(color: glow, radius: 12)
+                Text(target.rawValue).font(.system(size: 13, weight: .black, design: .monospaced))
                     .tracking(0.6).lineLimit(1).minimumScaleFactor(0.74)
                 Spacer(minLength: 0)
-                Circle().fill(active ? Neon.green : .white.opacity(0.76))
-                    .frame(width: 7, height: 7)
-                    .shadow(color: active ? Neon.green : Neon.red.opacity(0.34), radius: 7)
+                Circle().fill(.white).frame(width: 7, height: 7).shadow(color: glow, radius: 8)
             }
-            .foregroundStyle(.white)
-            .padding(.leading, 7).padding(.trailing, 10)
+            .foregroundStyle(.white).padding(.leading, 7).padding(.trailing, 10)
             .frame(width: width, height: 58)
-            .background(
-                RoundedRectangle(cornerRadius: 17, style: .continuous).fill(LinearGradient(
-                    colors: [.black.opacity(0.98),
-                             Color(red: active ? 0.025 : 0.01, green: active ? 0.36 : 0.13, blue: active ? 0.045 : 0.019),
-                             .black.opacity(0.97)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(
-                LinearGradient(colors: [Neon.red, .white.opacity(active ? 0.98 : 0.77),
-                                        Neon.red, Neon.red.opacity(0.81)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                lineWidth: active ? 2.6 : 1.95))
+            .background(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.07, blue: 0.09), .black],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .stroke(LinearGradient(colors: [.white, glow, .white],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: active ? 2.8 : 2.0))
             .overlay(alignment: .top) {
-                Capsule().fill(LinearGradient(colors: [.clear, Neon.red, .white.opacity(0.95), .clear],
-                                                startPoint: .leading, endPoint: .trailing))
-                    .frame(height: 2)
-                    .padding(.horizontal, 22)
+                Capsule().fill(.white).frame(height: 1.5).padding(.horizontal, 22).padding(.top, 3)
             }
-            .shadow(color: Neon.red.opacity(active ? 0.95 : 0.69), radius: active ? 19 : 12)
+            .shadow(color: glow.opacity(0.98), radius: active ? 23 : 17)
+            .shadow(color: .white.opacity(0.46), radius: 8)
         }
         .buttonStyle(.plain)
         .overlay { VMActivationLightning(trigger: activationBoltName == target.rawValue ? activationBoltCount : 0) }
-        .disabled(patchBusy)
-        .opacity(patchBusy ? 0.72 : 1)
-        .accessibilityLabel(target.rawValue)
-        .accessibilityValue(active ? "Activado" : "Desactivado")
+        .disabled(patchBusy).opacity(patchBusy ? 0.72 : 1)
+        .accessibilityLabel(target.rawValue).accessibilityValue(active ? "Activado" : "Desactivado")
     }
 
     private func extraModeButton(_ target: Target, symbol: String, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
+        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.system(size: 19, weight: .heavy))
-                    .foregroundStyle(active ? Neon.gold : .white)
-                    .frame(width: 23)
-                Text(target.spokenName)
-                    .font(.system(size: 11, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.82)
-                    .multilineTextAlignment(.leading)
+                Image(systemName: symbol).font(.system(size: 19, weight: .heavy))
+                    .foregroundStyle(.white).frame(width: 23).shadow(color: glow, radius: 10)
+                Text(target.spokenName).font(.system(size: 11, weight: .black, design: .rounded))
+                    .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.82).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Circle()
-                    .fill(active ? Neon.green : .white.opacity(0.65))
-                    .frame(width: 7, height: 7)
+                Circle().fill(.white).frame(width: 7, height: 7).shadow(color: glow, radius: 8)
             }
-            .padding(.horizontal, 11)
-            .frame(width: width, height: 52)
-            .background {
-                RoundedRectangle(cornerRadius: 15)
-                    .fill(LinearGradient(
-                        colors: [.black.opacity(0.95),
-                                 Color(red: 0.007, green: 0.08, blue: 0.014),
-                                 .black.opacity(0.96)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing))
-            }
+            .padding(.horizontal, 11).frame(width: width, height: 52)
+            .background(RoundedRectangle(cornerRadius: 15)
+                .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.07, blue: 0.09), .black],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: 15)
-                .stroke(active ? Neon.gold : Neon.red, lineWidth: active ? 2 : 1.5))
-            .shadow(color: (active ? Neon.gold : Neon.red).opacity(0.44), radius: 8)
+                .stroke(LinearGradient(colors: [.white, glow, .white],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: active ? 2.7 : 1.9))
+            .shadow(color: glow.opacity(0.96), radius: active ? 21 : 15)
+            .shadow(color: .white.opacity(0.4), radius: 7)
         }
         .buttonStyle(.plain)
         .overlay { VMActivationLightning(trigger: activationBoltName == target.rawValue ? activationBoltCount : 0) }
-        .disabled(patchBusy)
-        .opacity(patchBusy ? 0.72 : 1)
-        .accessibilityLabel(target.spokenName)
-        .accessibilityValue(active ? "Activado" : "Desactivado")
+        .disabled(patchBusy).opacity(patchBusy ? 0.72 : 1)
+        .accessibilityLabel(target.spokenName).accessibilityValue(active ? "Activado" : "Desactivado")
     }
 
     private func visibleTarget(for slot: DRTBundledPatchSlot) -> Target? {
