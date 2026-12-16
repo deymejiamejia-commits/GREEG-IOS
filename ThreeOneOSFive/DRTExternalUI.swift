@@ -2001,7 +2001,7 @@ private struct NexusNativeHome: View {
                     .tracking(0.8)
                     .foregroundStyle(.black)
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Color.white, in: Capsule())
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 13))
             }
             .opacity(canActivate ? 1 : 0.52)
             .disabled(isWorking || !canActivate)
@@ -2011,15 +2011,12 @@ private struct NexusNativeHome: View {
                     .tracking(0.6)
                     .foregroundStyle(.white.opacity(0.9))
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Color.white.opacity(0.08), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
+                    .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
             }
             .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
             .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
         }
-        .padding(6)
-        .background(Color.black.opacity(0.72), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
     }
 
     private var activeCombinationCard: some View {
@@ -3084,7 +3081,6 @@ private struct DRTExternalPanel: View {
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
-        let blue = appearance.tint(Color(red: 0.80, green: 0.82, blue: 0.86))
         let pageTitle: String
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
@@ -3094,13 +3090,9 @@ private struct DRTExternalPanel: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("ITUNES STORE").foregroundColor(.white)
-                            .font(.system(size: 22, weight: .black))
-                            .tracking(0.8)
-                        Text("CATÁLOGO PRIVADO")
-                            .font(.system(size: 9, weight: .black))
-                            .tracking(2.4)
-                            .foregroundStyle(.white.opacity(0.72))
+                        Text("ITUNES STORE")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Menu {
@@ -3117,11 +3109,10 @@ private struct DRTExternalPanel: View {
                     }
                     .accessibilityLabel("Más secciones")
                 }
-                .padding(.bottom, 12)
+                .padding(.bottom, 2)
 
-                Text(appearance.label(pageTitle))
-                    .font(.system(size: 24, weight: .black))
-                    .tracking(1.2)
+                Text(appearance.label(pageTitle).capitalized)
+                    .font(.largeTitle.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
 
                 if page == .holograms, selectedHologramPreviewID != nil {
@@ -3131,8 +3122,8 @@ private struct DRTExternalPanel: View {
                 }
 
                 if page == .holograms {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: Int(appearance.number("holograms.columns", fallback: 2, minimum: 1, maximum: 4))), spacing: 10) {
-                        hologramTile("SIN HOLO", slot: nil, artwork: nil)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 12)], spacing: 12) {
+                        hologramTile("Sin holograma", slot: nil, artwork: nil)
                             .task(id: appearance.previewHolograms.map(\.id).joined(separator: "|")) {
                                 await prefetchHologramArtwork()
                             }
@@ -3146,13 +3137,19 @@ private struct DRTExternalPanel: View {
                     }
                 }
 
-                interfaceTabs(selected: page == .holograms ? .holograms : nil)
-                .padding(.top, 2)
             }
-            .padding(10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            interfaceTabs(selected: page == .holograms ? .holograms : nil, compact: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
+                .background(.regularMaterial)
         }
         .buttonStyle(.plain)
         .task { await appearance.refresh() }
@@ -3216,65 +3213,58 @@ private struct DRTExternalPanel: View {
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
         let card = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        let preview = RoundedRectangle(cornerRadius: 13, style: .continuous)
-        return VStack(alignment: .leading, spacing: 9) {
-            ZStack(alignment: .topTrailing) {
-                Color(red: 0.035, green: 0.037, blue: 0.042)
-                if let artwork {
-                    NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
-                        if let image {
-                            image.resizable().scaledToFit().padding(7)
-                        } else {
-                            VStack(spacing: 6) {
-                                Image(systemName: "photo").font(.system(size: 25, weight: .light))
-                                Text(available ? "VISTA PREVIA NO DISPONIBLE" : "IMAGEN PENDIENTE")
-                                    .font(.system(size: 8, weight: .semibold)).tracking(0.7)
+        let accent = Color(red: 0.51, green: 0.84, blue: 0.80)
+        return VStack(alignment: .leading, spacing: 0) {
+            Color(red: 0.050, green: 0.055, blue: 0.065)
+                .aspectRatio(1.24, contentMode: .fit)
+                .overlay {
+                    if let artwork {
+                        NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
+                            if let image {
+                                image.resizable().scaledToFit().padding(8)
+                            } else {
+                                Label("Imagen no disponible", systemImage: "photo")
+                                    .font(.caption)
+                                    .labelStyle(.iconOnly)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityLabel("Imagen no disponible")
                             }
-                            .foregroundStyle(.white.opacity(0.36))
                         }
+                    } else {
+                        Image(systemName: "circle.slash")
+                            .font(.title2.weight(.light))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                     }
-                } else {
-                    VStack(spacing: 6) {
-                        Image(systemName: "photo").font(.system(size: 25, weight: .light))
-                        Text("IMAGEN PENDIENTE")
-                            .font(.system(size: 8, weight: .semibold)).tracking(0.7)
-                    }
-                    .foregroundStyle(.white.opacity(0.36))
                 }
+                .clipped()
+
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(appearance.label(title).capitalized)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    if !available {
+                        Text("No disponible")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
                 if selected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .black))
-                        .foregroundStyle(.black)
-                        .frame(width: 23, height: 23)
-                        .background(.white, in: Circle())
-                        .padding(8)
-                }
-                if !available {
-                    VStack {
-                        Spacer()
-                        HStack {
-                            Text("PAQUETE PENDIENTE")
-                                .font(.system(size: 8, weight: .bold)).tracking(0.8)
-                                .foregroundStyle(.white.opacity(0.9))
-                                .padding(.horizontal, 9).padding(.vertical, 6)
-                                .background(.black.opacity(0.78), in: Capsule())
-                            Spacer()
-                        }
-                    }
-                    .padding(8)
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(accent)
+                        .accessibilityHidden(true)
                 }
             }
-            .aspectRatio(1.48, contentMode: .fit)
-            .clipShape(preview)
-            .overlay(preview.strokeBorder(Color.white.opacity(selected ? 0.52 : 0.12), lineWidth: 1))
-            Text(appearance.label(title))
-                .font(.system(size: 11, weight: .bold)).tracking(0.55)
-                .foregroundStyle(.white.opacity(0.92)).lineLimit(2)
-                .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .foregroundStyle(.white)
+            .frame(minHeight: 38)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
         }
-        .padding(10)
-        .background(Color(red: 0.075, green: 0.078, blue: 0.084), in: card)
-        .overlay(card.strokeBorder(Color.white.opacity(selected ? 0.48 : 0.12), lineWidth: 1))
+        .background(Color(red: 0.091, green: 0.098, blue: 0.112), in: card)
+        .clipShape(card)
+        .overlay(card.strokeBorder(selected ? accent : Color.white.opacity(0.10)))
         .contentShape(card)
     }
 
