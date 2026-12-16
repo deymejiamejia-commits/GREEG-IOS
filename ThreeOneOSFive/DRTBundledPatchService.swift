@@ -1355,6 +1355,16 @@ enum DRTCombinedPatchCoordinator {
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
             throw DRTBundledPatchError.optionUnavailable
         }
+        // A second tap with the SAME already-applied package is idempotent:
+        // check the on-device transaction receipt and replacement checksum
+        // before deciding whether to download or rewrite anything. Never
+        // treat a mere saved selection as an applied file.
+        if slots.allSatisfy({ slot in
+            DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot &&
+            UserDefaults.standard.string(forKey: activeHashKey(for: slot)) == slot.bundledSHA256
+        }) {
+            return
+        }
 
         // Comprobar recursos y destinos de todos los grupos seleccionados ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
@@ -1404,6 +1414,14 @@ enum DRTCombinedPatchCoordinator {
         do {
             for slot in slots {
                 let previous = DRTBundledPatchService.activeSlot(in: slot.group)
+                // When applying a mixed AIM + holo selection, leave an already
+                // verified category untouched. Do not spend time restoring and
+                // reapplying its identical replacement file.
+                if previous == slot,
+                   UserDefaults.standard.string(forKey: activeHashKey(for: slot)) == slot.bundledSHA256,
+                   DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot {
+                    continue
+                }
                 // Un recibo confirma una transacción anterior, no que el juego
                 // conserve actualmente el reemplazo. En cada ejecución de ACTIVAR,
                 // revalidar el paquete privado y hacer restore+apply con verificación
