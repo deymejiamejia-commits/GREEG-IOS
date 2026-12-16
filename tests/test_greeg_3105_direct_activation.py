@@ -52,6 +52,30 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("trackedSlots.map(\\.rawValue)", activate)
         self.assertIn("guard !slots.isEmpty", activate)
 
+    def test_black_compact_hologram_cards_do_not_claim_activation(self):
+        self.assertIn(
+            "GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)", UI
+        )
+        tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
+            "private func nativeHologramCard(", 1
+        )[0]
+        self.assertIn(".background(Color.black, in: card)", tile)
+        self.assertIn(".frame(height: 120)", tile)
+        self.assertNotIn("RadialGradient(", tile)
+        self.assertIn("Pulsa ACTIVAR en INICIO", UI)
+
+    def test_activation_persists_only_after_real_apply_or_confirmed_receipt(self):
+        activate = UI.split("private func activateSelectedCombination()", 1)[1].split(
+            "private func deactivateAppliedCombination()", 1
+        )[0]
+        self.assertLess(
+            activate.index("DRTCombinedPatchCoordinator.apply(trackedSlots)"),
+            activate.index("UserDefaults.standard.set(trackedIDs"),
+        )
+        self.assertIn("confirmedActiveSlot(in: .avatar)", activate)
+        self.assertIn("confirmedActiveSlot(in: .hologram)", activate)
+        self.assertIn("UserDefaults.standard.set(confirmedIDs", activate)
+
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
             "private func refreshPatchSelections()", 1
