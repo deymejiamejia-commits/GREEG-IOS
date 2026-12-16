@@ -291,6 +291,34 @@ enum DRTPrivatePatchMetadata {
 /// en segundo plano. La clave AES-GCM vive en Keychain y los bytes nunca quedan
 /// en claro en disco. El catálogo remoto sigue validándose antes de cada activación.
 enum GREEGProtectedPatchDelivery {
+    private final class PackageMemoryCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [String: (sha256: String, data: Data)] = [:]
+        private var totalBytes = 0
+
+        func data(for key: String, sha256: String) -> Data? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let value = values[key], value.sha256 == sha256 else { return nil }
+            return value.data
+        }
+
+        func store(_ data: Data, for key: String, sha256: String) {
+            guard !key.isEmpty, !sha256.isEmpty, data.count <= 32 * 1024 * 1024 else { return }
+            lock.lock()
+            defer { lock.unlock() }
+            if let old = values.removeValue(forKey: key) { totalBytes -= old.data.count }
+            if totalBytes + data.count > 24 * 1024 * 1024 {
+                values.removeAll(keepingCapacity: true)
+                totalBytes = 0
+            }
+            values[key] = (sha256, data)
+            totalBytes += data.count
+        }
+    }
+
+    private static let packageMemoryCache = PackageMemoryCache()
+
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
         case mainThreadRequest, requestTimedOut, transportFailure
@@ -379,9 +407,9 @@ enum GREEGProtectedPatchDelivery {
     }
 
     static func refreshCatalog(force: Bool = false) throws {
-        purgeLegacyPackageCache()
         guard isEnabled else { throw DeliveryError.invalidConfiguration }
         if !force && DRTPrivatePatchMetadata.recentlyUpdated() { return }
+        purgeLegacyPackageCache()
         // Two levels are checked: the key server authorises the request, and
         // private Storage holds the metadata and original package content.
         let url = try url(for: .head)
@@ -396,7 +424,12 @@ enum GREEGProtectedPatchDelivery {
         guard isEnabled else { throw DeliveryError.invalidConfiguration }
         try refreshCatalog(force: false)
         guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
-        return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
+        let key = slot.privateCatalogKey
+        let sha = slot.bundledSHA256
+        if let cached = packageMemoryCache.data(for: key, sha256: sha) { return cached }
+        let data = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
+        packageMemoryCache.store(data, for: key, sha256: sha)
+        return data
     }
 
     private static func post(to endpoint: URL, maximumBytes: Int) throws -> Data {
@@ -710,7 +743,32 @@ enum DRTBundledPatchService {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
+    }
+
+    /// Descarga los paquetes habilitados en memoria después de validar la key.
+    /// Nunca escribe paquetes en Documents ni los incorpora a la IPA.
+    static func prewarmAvailablePackages() {
+        guard GREEGProtectedPatchDelivery.isEnabled else { return }
+        do { try GREEGProtectedPatchDelivery.refreshCatalog(force: false) }
+        catch { return }
+        var seen = Set<String>()
+        let slots = DRTBundledPatchSlot.allCases.filter { slot in
+            slot.group != .textures &&
+            DRTPrivatePatchMetadata.isEnabled(slot) &&
+            seen.insert(slot.privateCatalogKey).inserted
+        }
+        let semaphore = DispatchSemaphore(value: 4)
+        let group = DispatchGroup()
+        for slot in slots {
+            group.enter()
+            DispatchQueue.global(qos: .utility).async {
+                semaphore.wait()
+                defer { semaphore.signal(); group.leave() }
+                _ = try? GREEGProtectedPatchDelivery.download(slot)
+            }
+        }
+        group.wait()
     }
 
     /// Verifica la disponibilidad remota al guardar. Los paquetes se
@@ -1229,7 +1287,8 @@ enum DRTCombinedPatchCoordinator {
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
-            .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic
+            .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic,
+            .greggPersonalizado, .holoGreggLogo
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
             .head, .headAntenna, .neck, .neckAntenna,
@@ -1248,14 +1307,13 @@ enum DRTCombinedPatchCoordinator {
               allSlotsAllowed else {
             throw DRTCombinedSelectionError.incomplete
         }
+        // Refrescar/validar el manifiesto antes de comprobar los slots:
+        // al iniciar o al vencer la caché, la selección puede existir en el
+        // catálogo remoto aunque todavía no esté cargada en memoria.
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
             throw DRTBundledPatchError.optionUnavailable
         }
-
-        // Una sola consulta fresca del catálogo por ejecución de ACTIVAR.
-        // Los paquetes siguientes reutilizan ese manifiesto validado, evitando
-        // repetir el handshake de atestación por cada categoría.
-        try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
 
         // Comprobar recursos y destinos de todos los grupos seleccionados ANTES de escribir.
         // El error informa la categoría sin exponer rutas privadas del iPhone.
