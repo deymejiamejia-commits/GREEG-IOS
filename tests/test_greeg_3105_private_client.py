@@ -146,6 +146,17 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertNotIn("download(", validator)
         self.assertIn("DRTPrivatePatchMetadata.isEnabled(slot)", validator)
 
+    def test_private_3105_package_target_directory_is_not_mistaken_for_a_filename(self):
+        # Storage metadata describes the approved game directory. The actual
+        # destination FILE is contained inside the signed .3105 package.
+        self.assertIn("PatchPathValidator.canonicalRelativePath(serverTarget)", SOURCE)
+        self.assertIn('rule.relativePath.hasPrefix(serverTarget + "/")', SOURCE)
+        self.assertIn("GREEGProtectedPatchDelivery.download(slot)", SOURCE)
+        self.assertIn("digest == slot.bundledSHA256", SOURCE)
+        self.assertIn("PatchPackageCodec.decode(data, password: nil)", SOURCE)
+        self.assertIn("DevicePatchService.apply(project: package.project)", SOURCE)
+        self.assertNotIn("serverTarget != rule.relativePath", SOURCE)
+
     def test_attestation_private_key_is_non_exportable_secure_enclave_key(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         attestation = (root / "ThreeOneOSFive/DRTClientAttestation.swift").read_text(encoding="utf-8")
