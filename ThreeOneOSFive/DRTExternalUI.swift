@@ -1997,19 +1997,21 @@ private struct NexusNativeHome: View {
                                                                (viewport.size.width - 24) * appearance.number("home.character.heightMultiplier", fallback: 1.48, minimum: 0.8, maximum: 2.4)))))
                     HStack(spacing: 10) {
                         Button(action: activateSelection) {
-                            Label(isWorking ? "PROCESANDO…" : "ACTIVAR", systemImage: "bolt.fill")
-                                .font(.system(size: 14, weight: .black)).tracking(1)
-                                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50)
-                                .background(Color.green.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.green, lineWidth: 1.6))
+                            Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
+                                .font(.system(size: 14, weight: .black)).tracking(1.15)
+                                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 54)
+                                .background(LinearGradient(colors: [Color(red: 0.04, green: 0.55, blue: 0.30), Color(red: 0.02, green: 0.22, blue: 0.15)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 15))
+                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .green, .white.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
+                                .shadow(color: .green.opacity(0.62), radius: 13, y: 3)
                         }
                         .disabled(isWorking)
                         Button(action: deactivateSelection) {
-                            Label(isWorking ? "PROCESANDO…" : "DESACTIVAR", systemImage: "power")
-                                .font(.system(size: 14, weight: .black)).tracking(1)
-                                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50)
-                                .background(Color.red.opacity(0.20), in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.red, lineWidth: 1.6))
+                            Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "power")
+                                .font(.system(size: 14, weight: .black)).tracking(1.05)
+                                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 54)
+                                .background(LinearGradient(colors: [Color(red: 0.48, green: 0.035, blue: 0.12), Color(red: 0.20, green: 0.012, blue: 0.07)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 15))
+                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(LinearGradient(colors: [.white.opacity(0.8), .red, .white.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
+                                .shadow(color: .red.opacity(0.56), radius: 13, y: 3)
                         }
                         .disabled(isWorking)
                     }
@@ -3651,7 +3653,7 @@ private struct DRTExternalPanel: View {
                     .font(.system(size: 17, weight: .black))
                     .foregroundStyle(active ? Color.green : Color.white)
                     .frame(width: 24)
-                Text(target.rawValue.uppercased())
+                Text(target.spokenName)
                     .font(.system(size: 12, weight: .black, design: .rounded))
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .lineLimit(2)
