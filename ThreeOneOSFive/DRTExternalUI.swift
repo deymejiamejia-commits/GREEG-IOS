@@ -158,7 +158,7 @@ private struct NexusFireEmbersOverlay3105: View {
 }
 
 private struct VMFixedCharacterPanel: View {
-    private let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+    private let glow = Color(red: 0.78, green: 0.80, blue: 0.84)
     var body: some View {
         VStack(spacing: 10) {
             Text("PERSONAJE 3D").font(.system(size: 14, weight: .black, design: .rounded))
@@ -3123,8 +3123,9 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
                         hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
                         hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
-                        hologramTile(appearance.catalogTitle("holo_relieve", fallback: "HOLO RELIEVE"), slot: .holoRelieve, artwork: "holo_relieve")
-                        hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLAMASTIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
+                        hologramTile(appearance.catalogTitle("holo_gregg_logo", fallback: "HOLO GREGG LOGO"), slot: .greggPersonalizado, artwork: "holo_gregg_logo")
+                        hologramTile(appearance.catalogTitle("holo_morty", fallback: "HOLO MORTY"), slot: .holoMorty, artwork: "holo_morty")
+                        hologramTile(appearance.catalogTitle("holo_bicho_raro", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_raro")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                     }
                 }
@@ -3164,7 +3165,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
-        let tint = selected ? appearance.tint(.cyan) : Color.gray
+        let tint = selected ? Color(red: 0.78, green: 0.80, blue: 0.84) : Color.gray
         return VStack(spacing: compact ? 4 : 8) {
             Image(systemName: icon).font(.system(size: compact ? 18 : 23))
             Text(appearance.label(title)).font((compact ? Font.caption2 : .subheadline).weight(.bold))
@@ -3205,7 +3206,7 @@ private struct DRTExternalPanel: View {
                             image.resizable().scaledToFit()
                         } else {
                             Image(systemName: "sparkles").font(.system(size: 22, weight: .bold))
-                                .foregroundStyle(glow).shadow(color: glow, radius: 12)
+                                .foregroundStyle(glow)
                         }
                     }.padding(5)
                 } else {
