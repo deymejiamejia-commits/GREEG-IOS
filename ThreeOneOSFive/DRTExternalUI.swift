@@ -2156,8 +2156,16 @@ private struct NexusNativeHome: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(blue.opacity(0.8), lineWidth: 1.4)
-            .shadow(color: blue.opacity(0.45), radius: 14).allowsHitTesting(false))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22)
+                .stroke(LinearGradient(
+                    colors: [.cyan, .purple, .pink, .yellow, .green, .cyan],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ), lineWidth: 2.8)
+                .shadow(color: .cyan.opacity(0.94), radius: 14)
+                .shadow(color: .purple.opacity(0.76), radius: 25)
+                .allowsHitTesting(false)
+        }
         .overlay { NexusChristmasLights(shape: RoundedRectangle(cornerRadius: 22)) }
     }
 
