@@ -2018,7 +2018,7 @@ private struct NexusNativeHome: View {
             .opacity(canActivate ? 1 : 0.52)
             .disabled(isWorking || !canActivate)
             Button(action: deactivateSelection) {
-                Label(isWorking ? "ESPERA…" : "DESACTIVAR", systemImage: "power")
+                Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "power")
                     .font(.system(size: 13, weight: .semibold))
                     .tracking(0.6)
                     .foregroundStyle(.white.opacity(0.9))
@@ -4044,12 +4044,10 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
+    private static let uiActivatedSlotsKey = "greeg.3105.ui-activated-slots.v1"
+
     private func activateSelectedCombination() {
         guard !patchBusy else { return }
-        guard localActiveSlots.isEmpty else {
-            patchDiagnostic = "Primero pulsa DESACTIVAR para restaurar la combinación anterior."
-            return
-        }
         let slots = [shortcutAimSelection, shortcutHologramSelection].compactMap { $0 }
         guard !slots.isEmpty else {
             patchDiagnostic = "Selecciona al menos una opción antes de ACTIVAR."
@@ -4065,15 +4063,29 @@ private struct DRTExternalPanel: View {
             return
         }
 
-        // Persist the intended slots before touching game files. If iOS kills
-        // the process mid-transaction, DESACTIVAR can still recover the journal.
-        localCombination = slots.map(\.rawValue).joined(separator: ",")
+        // Conserva los grupos ya activados y sustituye únicamente la categoría
+        // que el usuario acaba de seleccionar. Así el diario siempre representa
+        // la combinación completa que DESACTIVAR debe restaurar.
+        let persistedIDs = UserDefaults.standard.stringArray(forKey: Self.uiActivatedSlotsKey) ?? []
+        let retainedSlots = persistedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+            .filter { previous in !slots.contains(where: { $0.group == previous.group }) }
+        let trackedSlots = retainedSlots + slots
+        guard Set(trackedSlots.map { String(describing: $0.group) }).count == trackedSlots.count else {
+            patchDiagnostic = "La combinación contiene más de una opción de la misma categoría."
+            return
+        }
+
+        // Escribir el diario antes de tocar archivos permite recuperar una
+        // activación parcial incluso si iOS cierra el proceso inesperadamente.
+        let trackedIDs = trackedSlots.map(\.rawValue)
+        UserDefaults.standard.set(trackedIDs, forKey: Self.uiActivatedSlotsKey)
+        localCombination = trackedIDs.joined(separator: ",")
         patchBusy = true
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
         Task.detached(priority: .userInitiated) {
             let outcome = Result<Void, Error> {
-                try DRTCombinedPatchCoordinator.apply(slots)
+                try DRTCombinedPatchCoordinator.apply(trackedSlots)
             }
             await MainActor.run {
                 patchBusy = false
@@ -4084,7 +4096,8 @@ private struct DRTExternalPanel: View {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     announcer.announce("Combinación activada")
                 case .failure(let error):
-                    // Keep the slot journal so DESACTIVAR can reconcile a partial write.
+                    // El diario permanece para que DESACTIVAR pueda recuperar
+                    // cualquier escritura parcial y volver a intentarlo.
                     patchDiagnostic = error.localizedDescription
                     refreshPatchSelections()
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
@@ -4096,9 +4109,12 @@ private struct DRTExternalPanel: View {
 
     private func deactivateAppliedCombination() {
         guard !patchBusy else { return }
-        let slots = localActiveSlots
-        guard !slots.isEmpty else {
-            patchDiagnostic = "No hay una combinación activada para restaurar."
+        let persistedIDs = UserDefaults.standard.stringArray(forKey: Self.uiActivatedSlotsKey) ?? []
+        let slots = persistedIDs.isEmpty
+            ? localActiveSlots
+            : persistedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        guard !slots.isEmpty, slots.count == (persistedIDs.isEmpty ? slots.count : persistedIDs.count) else {
+            patchDiagnostic = "No hay una combinación activada válida para restaurar."
             return
         }
 
@@ -4113,13 +4129,14 @@ private struct DRTExternalPanel: View {
                 patchBusy = false
                 switch outcome {
                 case .success(let restored):
+                    UserDefaults.standard.removeObject(forKey: Self.uiActivatedSlotsKey)
                     localCombination = ""
                     refreshPatchSelections()
                     patchDiagnostic = "DESACTIVAR completado. Archivos restaurados: \(restored)."
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     announcer.announce("Combinación desactivada")
                 case .failure(let error):
-                    // Keep the persisted active IDs so DESACTIVAR can be retried.
+                    // No borrar el diario: DESACTIVAR debe poder reintentarse.
                     patchDiagnostic = error.localizedDescription
                     refreshPatchSelections()
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
