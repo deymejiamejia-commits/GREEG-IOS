@@ -166,7 +166,7 @@ enum DRTPrivatePatchMetadata {
             // ITUNES STORE vigente: 8 controles y 7 hologramas habilitados.
             // Morty y Bicho Raro son tombstones: no deben bloquear el catálogo completo.
             // El manifiesto privado actual contiene controles, hologramas y texturas canónicas.
-            let requiredSlots: Set<String> = Set([
+            let requiredSlots: Set<String> = [
                 "head",
                 "neck",
                 "chest",
@@ -192,7 +192,7 @@ enum DRTPrivatePatchMetadata {
                 "texture_presidente_el_salvador",
                 "texture_zelika_gordo",
                 "texture_zelika_normal"
-            ])
+            ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
                 $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
@@ -577,6 +577,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case morado = "MORADO"
     case celeste = "CELESTE" // Solo recibos antiguos; no se ofrece en el menú.
     case greggPersonalizado = "GREGG_PERSONALIZADO"
+    case holoGreggLogo = "HOLO_GREGG_LOGO"
     case goku = "GOKU"
     case gordo = "GORDO"
     case zelikaGordo = "ZELIKA_GORDO"
@@ -611,7 +612,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .tocino, .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_raro"
-        case .greggPersonalizado: return "holo_gregg_logo"
+        case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
         case .holoRelieve: return "holo_relieve"
         case .holoPlasmatic: return "holo_plasmatic"
         case .headAntenna: return "head_antena"
@@ -657,7 +658,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoGreggLogo, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
