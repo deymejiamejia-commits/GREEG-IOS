@@ -114,6 +114,28 @@ class DirectActivationTests(unittest.TestCase):
         self.assertNotIn(".symbolEffect(", UI)
         self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
 
+    def test_user_character_studio_background_is_embedded_without_extra_tabs(self):
+        import base64
+        import hashlib
+
+        self.assertIn("private enum NexusCustomCharacterBackdrop", UI)
+        payload = UI.split('Data(base64Encoded: "', 1)[1].split('"', 1)[0]
+        image = base64.b64decode(payload, validate=True)
+        self.assertTrue(image.startswith(bytes([0xff, 0xd8])))
+        self.assertTrue(image.endswith(bytes([0xff, 0xd9])))
+        self.assertEqual(hashlib.sha256(image).hexdigest(),
+                         "a6bd2062ee10be3c419b70cfae22a503717deda167b60dbba8f777a7dd681d89")
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertIn("NexusCustomCharacterBackdrop.image", home)
+        self.assertIn('Label("3D LIVE"', home)
+        self.assertIn('Label("CHARACTER"', home)
+        self.assertIn("VMCharacterModelView(rotation:", home)
+        self.assertIn("ForEach(markers, id:", home)
+        self.assertIn('homeTabLabel("INICIO"', home)
+        self.assertIn('homeTabLabel("HOLOGRAMAS"', home)
+
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
             "private func refreshPatchSelections()", 1
