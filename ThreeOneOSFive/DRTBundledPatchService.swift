@@ -295,6 +295,23 @@ enum GREEGProtectedPatchDelivery {
         private let lock = NSLock()
         private var values: [String: (sha256: String, data: Data)] = [:]
         private var totalBytes = 0
+        private var perSlotDownloadLocks: [String: NSLock] = [:]
+
+        func serializedDownload(for key: String, _ operation: () throws -> Data) rethrows -> Data {
+            lock.lock()
+            let slotLock: NSLock
+            if let existing = perSlotDownloadLocks[key] {
+                slotLock = existing
+            } else {
+                let created = NSLock()
+                perSlotDownloadLocks[key] = created
+                slotLock = created
+            }
+            lock.unlock()
+            slotLock.lock()
+            defer { slotLock.unlock() }
+            return try operation()
+        }
 
         func data(for key: String, sha256: String) -> Data? {
             lock.lock()
@@ -420,16 +437,31 @@ enum GREEGProtectedPatchDelivery {
         try DRTPrivatePatchMetadata.update(raw)
     }
 
+    /// Warm only the chosen .3105 package after selection. Packages remain in
+    /// volatile RAM, keyed by server SHA, and still require a valid license and
+    /// secure attestation. Selection never touches game files.
+    static func prefetchSelected(_ slot: DRTBundledPatchSlot) {
+        guard isEnabled else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = try? download(slot)
+        }
+    }
+
     static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
         guard isEnabled else { throw DeliveryError.invalidConfiguration }
         try refreshCatalog(force: false)
         guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
         let key = slot.privateCatalogKey
         let sha = slot.bundledSHA256
-        if let cached = packageMemoryCache.data(for: key, sha256: sha) { return cached }
-        let data = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
-        packageMemoryCache.store(data, for: key, sha256: sha)
-        return data
+        return try packageMemoryCache.serializedDownload(for: key) {
+            // Prefetch and the ACTIVATE action can overlap. Recheck after
+            // acquiring this slot's lock so they share one authenticated
+            // download instead of issuing duplicate 100-second requests.
+            if let cached = packageMemoryCache.data(for: key, sha256: sha) { return cached }
+            let data = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
+            packageMemoryCache.store(data, for: key, sha256: sha)
+            return data
+        }
     }
 
     private static func post(to endpoint: URL, maximumBytes: Int) throws -> Data {
