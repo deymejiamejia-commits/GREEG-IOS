@@ -77,10 +77,12 @@ private struct NexusChristmasLights<S: Shape>: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private let colors: [Color] = [
-        Color(red: 1, green: 0.31, blue: 0.37),
-        Color(red: 1, green: 0.79, blue: 0.28),
-        Color(red: 0.39, green: 0.81, blue: 1),
-        Color(red: 0.45, green: 0.93, blue: 0.58)
+        Color(red: 0.12, green: 0.92, blue: 1.00),
+        Color(red: 0.98, green: 0.20, blue: 0.88),
+        Color(red: 0.56, green: 0.25, blue: 1.00),
+        Color(red: 1.00, green: 0.76, blue: 0.16),
+        Color(red: 0.20, green: 1.00, blue: 0.56),
+        Color(red: 0.18, green: 0.48, blue: 1.00)
     ]
 
     var body: some View {
@@ -90,7 +92,7 @@ private struct NexusChristmasLights<S: Shape>: View {
                 let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
                 let wire = shape.path(in: bounds)
                 let compact = size.height < 44
-                let spacing: CGFloat = compact ? 17 : 23
+                let spacing: CGFloat = compact ? 14 : 19
                 let count = max(colors.count, Int((bounds.width + bounds.height) * 2 / spacing))
                 let points = (0..<count).compactMap { index in
                     let progress = (CGFloat(index) + 0.5) / CGFloat(count)
@@ -98,29 +100,30 @@ private struct NexusChristmasLights<S: Shape>: View {
                 }
                 let paused = reduceMotion || scenePhase != .active
 
-                TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: paused)) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: paused)) { timeline in
                     let time = timeline.date.timeIntervalSinceReferenceDate
                     Canvas { context, _ in
-                        context.stroke(wire, with: .color(.white.opacity(0.27)), lineWidth: 0.8)
+                        context.stroke(wire, with: .color(Color.cyan.opacity(0.28)), lineWidth: 5)
+                        context.stroke(wire, with: .color(Color.purple.opacity(0.34)), lineWidth: 3)
+                        context.stroke(wire, with: .color(.white.opacity(0.82)), lineWidth: 1.2)
 
                         for (index, point) in points.enumerated() {
-                            // Cuatro grupos se encienden por turnos alrededor del marco.
                             let group = index % colors.count
-                            let phase = time * (2 * Double.pi / 2.4) - Double(group) * (.pi / 2)
+                            let phase = time * (2 * Double.pi / 2.1) - Double(group) * (.pi / 3)
                             let wave = (1 + cos(phase)) / 2
-                            let brightness = paused ? 0.85 : 0.24 + 0.76 * wave * wave
+                            let brightness = paused ? 1.0 : 0.38 + 0.62 * wave * wave
                             let color = colors[group]
-                            let radius: CGFloat = compact ? 1.7 : 2.4
+                            let radius: CGFloat = compact ? 2.1 : 3.0
                             let bulb = CGRect(x: point.x - radius, y: point.y - radius,
                                               width: radius * 2, height: radius * 2)
-                            let halo = bulb.insetBy(dx: -2.5, dy: -2.5)
+                            let halo = bulb.insetBy(dx: -4.5, dy: -4.5)
                             context.fill(Path(ellipseIn: halo), with: .radialGradient(
-                                Gradient(colors: [color.opacity(brightness * 0.8), color.opacity(0)]),
+                                Gradient(colors: [color.opacity(brightness), color.opacity(0)]),
                                 center: point, startRadius: radius / 2, endRadius: halo.width / 2
                             ))
                             context.fill(Path(ellipseIn: bulb), with: .color(color.opacity(brightness)))
-                            let core = bulb.insetBy(dx: radius * 0.6, dy: radius * 0.6)
-                            context.fill(Path(ellipseIn: core), with: .color(.white.opacity(brightness * 0.85)))
+                            let core = bulb.insetBy(dx: radius * 0.58, dy: radius * 0.58)
+                            context.fill(Path(ellipseIn: core), with: .color(.white.opacity(brightness)))
                         }
                     }
                 }
@@ -129,9 +132,7 @@ private struct NexusChristmasLights<S: Shape>: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-}
-
-private struct NexusChristmasOverlay3105: View {
+}private struct NexusChristmasOverlay3105: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
             Canvas { context, size in
@@ -1267,7 +1268,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
               Set(cards.map(\.id)).count == cards.count else { return [] }
         return cards.filter {
             $0.id.hasPrefix("holo_") && !$0.title.isEmpty && $0.title.count <= 80 &&
-                manifest?.artwork[$0.id] != nil && artwork($0.id) != nil
+                artwork($0.id) != nil
         }
     }
 
@@ -1329,27 +1330,39 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     func artwork(_ id: String) -> URL? {
+        // El catálogo privado por entrada es la fuente prioritaria de miniaturas.
+        if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
+           url.scheme?.lowercased() == "https", url.host != nil {
+            return url
+        }
+        if let asset = remoteAssets[id],
+           ["image", "texture_image"].contains(asset.category),
+           let url = URL(string: asset.url), url.scheme?.lowercased() == "https", url.host != nil {
+            return url
+        }
+
         let configured = manifest?.artwork[id]
+        if let configured, let asset = remoteAssets[configured],
+           ["image", "texture_image"].contains(asset.category),
+           let url = URL(string: asset.url), url.scheme?.lowercased() == "https", url.host != nil {
+            return url
+        }
         if let configured, let remote = URL(string: configured),
            remote.scheme?.lowercased() == "https", remote.host != nil {
             return remote
         }
-        // Prefer the canonical private PNG preview asset over legacy JPG paths.
+
+        // Preferir los PNG privados del catálogo antes que la ruta JPG heredada.
         if id.hasPrefix("texture_") {
             let suffix = String(id.dropFirst("texture_".count))
             if let asset = remoteAssets["texture_image_" + suffix],
                ["image", "texture_image"].contains(asset.category),
-               let url = URL(string: asset.url), url.scheme == "https", url.host != nil {
+               let url = URL(string: asset.url), url.scheme?.lowercased() == "https", url.host != nil {
                 return url
             }
         }
-        if let configured, let asset = remoteAssets[configured],
-           ["image", "texture_image"].contains(asset.category),
-           let url = URL(string: asset.url), url.scheme == "https", url.host != nil {
-            return url
-        }
-        // Las miniaturas de texturas se sirven desde el mismo catálogo privado
-        // de imágenes; no depender de URLs firmadas que puedan caducar.
+
+        // Compatibilidad con miniaturas JPG servidas por el mismo API privado.
         if let configured {
             let staticFilename: String
             if configured.hasPrefix("texture_image_") {
@@ -1364,15 +1377,6 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 components?.queryItems = [URLQueryItem(name: "rev", value: manifest?.revision ?? "")]
                 if let staticURL = components?.url { return staticURL }
             }
-        }
-        if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
-           url.scheme?.lowercased() == "https", url.host != nil {
-            return url
-        }
-        if let configured, let asset = remoteAssets[configured],
-           ["image", "texture_image"].contains(asset.category),
-           let remote = URL(string: asset.url), remote.scheme == "https" {
-            return remote
         }
         return nil
     }
@@ -1696,7 +1700,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
         view.contentScaleFactor = view.traitCollection.displayScale
-        view.preferredFramesPerSecond = 30
+        view.preferredFramesPerSecond = 60
         view.rendersContinuously = false
 
         let scene = SCNScene()
@@ -1704,6 +1708,11 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 37
+        camera.camera?.wantsHDR = true
+        camera.camera?.bloomIntensity = 1.15
+        camera.camera?.bloomThreshold = 0.62
+        camera.camera?.bloomBlurRadius = 8.0
+        camera.camera?.colorFringeStrength = 0.12
         camera.camera?.zNear = 0.1
         camera.camera?.zFar = 60
         camera.position = SCNVector3(0, 0, 5.0)
@@ -1723,6 +1732,22 @@ private struct VMCharacterModelView: UIViewRepresentable {
         fill.light?.intensity = 180
         fill.position = SCNVector3(-2.0, 1.2, 2.5)
         scene.rootNode.addChildNode(fill)
+
+        let cyanRim = SCNNode()
+        cyanRim.light = SCNLight()
+        cyanRim.light?.type = .omni
+        cyanRim.light?.intensity = 430
+        cyanRim.light?.color = UIColor.cyan
+        cyanRim.position = SCNVector3(-2.8, 1.5, -2.4)
+        scene.rootNode.addChildNode(cyanRim)
+
+        let magentaRim = SCNNode()
+        magentaRim.light = SCNLight()
+        magentaRim.light?.type = .omni
+        magentaRim.light?.intensity = 300
+        magentaRim.light?.color = UIColor.magenta
+        magentaRim.position = SCNVector3(2.5, 0.8, -2.0)
+        scene.rootNode.addChildNode(magentaRim)
 
         let ambient = SCNNode()
         ambient.light = SCNLight()
