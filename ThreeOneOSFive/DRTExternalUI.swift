@@ -1392,8 +1392,20 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 return url
             }
         }
-        if let entryURL = catalogEntries[id]?.imageURL,
+        let previewSlot: String
+        if id.hasPrefix("holo_image_") {
+            previewSlot = "holo_" + String(id.dropFirst("holo_image_".count))
+        } else {
+            previewSlot = id
+        }
+        if let entryURL = catalogEntries[previewSlot]?.imageURL,
            let url = URL(string: entryURL),
+           url.scheme?.lowercased() == "https", url.host != nil {
+            return url
+        }
+        if let imageAsset = remoteAssets[id],
+           ["image", "texture_image"].contains(imageAsset.category),
+           let url = URL(string: imageAsset.url),
            url.scheme?.lowercased() == "https", url.host != nil {
             return url
         }
