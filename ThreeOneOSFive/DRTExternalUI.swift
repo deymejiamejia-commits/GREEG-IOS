@@ -2006,29 +2006,48 @@ private struct NexusNativeHome: View {
     }
 
     private var homeActionDock: some View {
-        HStack(spacing: 8) {
-            Button(action: activateSelection) {
-                Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "checkmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .tracking(0.8)
-                    .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 13))
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                Image(systemName: "bolt.shield.fill")
+                    .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                Text("CONTROL DE ACTIVACIÓN")
+                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(.white.opacity(0.65))
+                Spacer()
             }
-            .opacity(canActivate ? 1 : 0.52)
-            .disabled(isWorking || !canActivate)
-            Button(action: deactivateSelection) {
-                Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "power")
-                    .font(.system(size: 13, weight: .semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(.white.opacity(0.9))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
-                    .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            HStack(spacing: 10) {
+                Button(action: activateSelection) {
+                    Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .tracking(0.6)
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Color(red: 0.56, green: 0.88, blue: 0.84),
+                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                }
+                .opacity(canActivate ? 1 : 0.52)
+                .disabled(isWorking || !canActivate)
+                Button(action: deactivateSelection) {
+                    Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "arrow.uturn.backward")
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .tracking(0.3)
+                        .foregroundStyle(.white.opacity(0.90))
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Color.white.opacity(0.06),
+                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(.white.opacity(0.17)))
+                }
+                .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
+                .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
             }
-            .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
-            .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
         }
+        .padding(14)
+        .background(Color.black.opacity(0.92),
+                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .strokeBorder(Color.white.opacity(0.12)))
     }
 
     private var activeCombinationCard: some View {
@@ -2063,7 +2082,7 @@ private struct NexusNativeHome: View {
             .buttonStyle(.plain)
         }
         .padding(5)
-        .background(panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
             .strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
     }
@@ -2073,9 +2092,9 @@ private struct NexusNativeHome: View {
             Image(systemName: icon).font(.system(size: 13, weight: .semibold))
             Text(title).font(.system(size: 12, weight: .semibold)).tracking(0.8)
         }
-        .foregroundStyle(selected ? Color.black : Color.white.opacity(0.68))
+        .foregroundStyle(selected ? Color.black : Color.white.opacity(0.66))
         .frame(maxWidth: .infinity, minHeight: 48)
-        .background(selected ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 11))
+        .background(selected ? Color(red: 0.56, green: 0.88, blue: 0.84) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
         .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 
