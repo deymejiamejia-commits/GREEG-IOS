@@ -54,13 +54,17 @@ class DirectActivationTests(unittest.TestCase):
 
     def test_black_compact_hologram_cards_do_not_claim_activation(self):
         self.assertIn(
-            "GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)", UI
+            "GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)", UI
         )
         tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
             "private func nativeHologramCard(", 1
         )[0]
         self.assertIn(".background(Color.black, in: card)", tile)
-        self.assertIn(".frame(height: 120)", tile)
+        self.assertIn(".frame(height: 140)", tile)
+        self.assertIn(".scaledToFit()", tile)
+        self.assertIn(".saturation(1.50)", tile)
+        self.assertIn("LinearGradient(", tile)
+        self.assertIn(".animation(.spring(response: 0.30", tile)
         self.assertNotIn("RadialGradient(", tile)
         self.assertIn("Pulsa ACTIVAR en INICIO", UI)
 
@@ -84,10 +88,10 @@ class DirectActivationTests(unittest.TestCase):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        assert green in tile
-        self.assertIn("selected ? accent.opacity(0.10) : Color.black", tile)
+        self.assertIn("Color(red: 0.16, green: 0.98, blue: 0.43)", tile)
+        self.assertIn("selected ? emerald : Color.white.opacity(0.14)", tile)
         self.assertIn("lineWidth: selected ? 2.2 : 1", tile)
-        self.assertIn("selected ? accent.opacity(0.25)", tile)
+        self.assertIn("selected ? emerald.opacity(0.38)", tile)
         self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
         self.assertIn("antennaSelected ? " + green + " : panel", home)
         # No package installation may occur during selection of a card.
@@ -96,6 +100,18 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", selection)
         self.assertNotIn("DRTBundledPatchService.toggle", selection)
+
+    def test_immersive_animations_respect_ios_16_and_keep_activation_explicit(self):
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertIn("ambientPulse = true", home)
+        self.assertIn("UIAccessibility.isReduceMotionEnabled", home)
+        self.assertIn(".repeatForever(autoreverses: true)", home)
+        self.assertIn("introVisible = true", home)
+        self.assertIn("catalogRevealed = true", UI)
+        self.assertNotIn(".symbolEffect(", UI)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
 
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
