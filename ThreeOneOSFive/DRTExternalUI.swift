@@ -3354,7 +3354,7 @@ private struct DRTExternalPanel: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(emerald)
-                            .symbolEffect(.bounce, value: selected)
+                            .scaleEffect(selected ? 1 : 0.85)
                     }
                 }
                 Text(appearance.label(title).uppercased())
