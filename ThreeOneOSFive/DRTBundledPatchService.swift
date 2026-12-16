@@ -611,6 +611,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .tocino, .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_raro"
+        case .greggPersonalizado: return "holo_gregg_logo"
         case .holoRelieve: return "holo_relieve"
         case .holoPlasmatic: return "holo_plasmatic"
         case .headAntenna: return "head_antena"
