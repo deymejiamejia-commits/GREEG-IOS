@@ -2033,8 +2033,8 @@ private struct NexusNativeHome: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 0.22, green: 0.84, blue: 0.44))
-                Text("CONTROL DE ACTIVACIÓN")
+                    .foregroundStyle(Color(red: 1.0, green: 0.36, blue: 0.40))
+                Text("PANEL DE CONTROL")
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .tracking(1.5)
                     .foregroundStyle(.white.opacity(0.65))
@@ -2045,10 +2045,18 @@ private struct NexusNativeHome: View {
                     Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
                         .tracking(0.6)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color(red: 0.22, green: 0.84, blue: 0.44),
-                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        .background(
+                            LinearGradient(
+                                colors: [Color(red: 0.96, green: 0.23, blue: 0.32),
+                                         Color(red: 0.54, green: 0.08, blue: 0.13)],
+                                startPoint: .topLeading, endPoint: .bottomTrailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        )
+                        .overlay(RoundedRectangle(cornerRadius: 15)
+                            .strokeBorder(Color.red.opacity(0.55)))
                 }
                 .opacity(canActivate ? 1 : 0.52)
                 .disabled(isWorking || !canActivate)
@@ -2066,12 +2074,34 @@ private struct NexusNativeHome: View {
                 .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
                 .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
             }
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: activeSlot == nil && activeHologramSlot == nil ?
+                      "circle" : "checkmark.circle.fill")
+                    .foregroundStyle(activeSlot == nil && activeHologramSlot == nil ?
+                        Color.white.opacity(0.55) :
+                        Color(red: 0.18, green: 0.94, blue: 0.43))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(activeSlot == nil && activeHologramSlot == nil ?
+                         "DESACTIVADO" : "COMBINACIÓN ACTIVA")
+                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text(activeSlot == nil && activeHologramSlot == nil ?
+                         "Selecciona un AIM o un holograma y pulsa ACTIVAR." :
+                         "Los paquetes aplicados se restauran con DESACTIVAR.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.62))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 3)
         }
         .padding(14)
-        .background(Color.black.opacity(0.92),
+        .background(Color(red: 0.075, green: 0.035, blue: 0.045).opacity(0.96),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color.white.opacity(0.12)))
+            .strokeBorder(Color.red.opacity(0.26)))
     }
 
     private var activeCombinationCard: some View {
