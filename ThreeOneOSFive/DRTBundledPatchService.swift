@@ -181,7 +181,9 @@ enum DRTPrivatePatchMetadata {
                 "holo_sangre",
                 "holo_verde",
                 "holo_relieve",
-                "holo_plasmatic"
+                "holo_plasmatic",
+                "holo_neblusa",
+                "holo_tocino"
             ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
@@ -664,7 +666,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         // que acepta /api/v1/patches/{slot}; el gateway las resuelve a
         // los asset_key reales del almacenamiento privado.
         // El gateway traduce estas claves a los asset_key privados de Storage.
-        case .tocino, .holoMorty: return "holo_morty"
+        case .tocino: return "holo_tocino"
+        case .neblusa: return "holo_neblusa"
+        case .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_raro"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
@@ -849,7 +853,7 @@ enum DRTBundledPatchService {
 
     // Prefer the current catalog identities over legacy aliases that share the same package ID.
     private static var statusOrderedSlots: [DRTBundledPatchSlot] {
-        let canonical: [DRTBundledPatchSlot] = [.holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic]
+        let canonical: [DRTBundledPatchSlot] = [.neblusa, .tocino, .holoRelieve, .holoPlasmatic]
         return canonical + DRTBundledPatchSlot.allCases.filter {
             !canonical.contains($0) && (!$0.isRemoteCatalogOption || !$0.privateCatalogKey.isEmpty)
         }
@@ -1328,6 +1332,7 @@ enum DRTCombinedPatchCoordinator {
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
+            .neblusa, .tocino,
             .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic,
             .greggPersonalizado, .holoGreggLogo
         ]
