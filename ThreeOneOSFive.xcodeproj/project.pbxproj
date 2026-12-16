@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3105M200 /* AltStoreSourceAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M100; };
 		WQ3105A4 /* worse_query.m in Sources */ = {isa = PBXBuildFile; fileRef = WQ3105A5; };
 		WQ3105A1 /* FFWorseQuery.m in Sources */ = {isa = PBXBuildFile; fileRef = WQ3105A2; };
 		VM3D0001 /* VMOutfit3DSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = VM3D0002; };
@@ -94,6 +95,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		3105M100 /* AltStoreSourceAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AltStoreSourceAdapter.swift; sourceTree = "<group>"; };
 		WQ3105A5 /* worse_query.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = vendor/worse_query/worse_query.m; sourceTree = "<group>"; };
 		WQ3105A2 /* FFWorseQuery.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FFWorseQuery.m; sourceTree = "<group>"; };
 		WQ3105A3 /* FFWorseQuery.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FFWorseQuery.h; sourceTree = "<group>"; };
@@ -318,6 +320,7 @@
 				3105K100 /* FileBrowserMetadata.swift */,
 				3105L100 /* PackageRepositoryModels.swift */,
 				3105L101 /* PackageRepositoryStore.swift */,
+				3105M100 /* AltStoreSourceAdapter.swift */,
 				3105L105 /* RepositoryPresentationSupport.swift */,
 				3105A113 /* SupportPolicy.swift */,
 				DRTFA002 /* FileAccessProvider.swift */,
@@ -526,6 +529,7 @@
 				3105K200,
 				3105L200,
 				3105L201,
+				3105M200,
 				3105L202,
 				3105L203,
 				3105L204,
