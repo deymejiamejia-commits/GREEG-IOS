@@ -253,7 +253,7 @@ enum DRTPrivatePatchMetadata {
     private static let shared = Cache()
 
     static func entry(for name: String) -> Entry? { shared.get(name) }
-    static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 120) }
+    static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 300) }
     static func backgroundImageURL() -> URL? { shared.backgroundImageURL() }
     static func update(_ raw: Data) throws { try shared.update(raw) }
     static func remoteUIConfigData() -> Data? { shared.uiConfigData() }
