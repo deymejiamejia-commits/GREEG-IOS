@@ -3370,94 +3370,114 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
-        let card = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let picture = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
-        return ZStack(alignment: .bottomLeading) {
-            // Each effect fills a single compact, black image card. There is
-            // no separate title block stealing space from the actual artwork.
-            Color.black
-            if let artwork {
-                let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
-                let assetURL = DRTPrivatePatchMetadata.remoteAssets()[assetKey]?.url
-                let slotURL = DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL
-                let urls = [assetURL, slotURL == assetURL ? nil : slotURL].compactMap { source -> URL? in
-                    guard let source, let url = URL(string: source),
-                          url.scheme == "https", url.host != nil else { return nil }
-                    return url
-                }
-                NexusRemoteArtwork(urls: urls) { image, loading in
-                    if let image {
-                        image
-                            .resizable()
-                            .scaledToFit()
-                            .saturation(1.50)
-                            .contrast(1.10)
-                            .padding(.horizontal, 3)
-                            .padding(.bottom, 17)
-                    } else if loading {
-                        ProgressView().tint(emerald)
-                            .accessibilityLabel("Cargando imagen")
-                    } else {
-                        Image(systemName: "photo")
-                            .font(.system(size: 21, weight: .light))
-                            .foregroundStyle(.white.opacity(0.40))
-                            .accessibilityLabel("Imagen no disponible")
+        let crimson = Color(red: 0.96, green: 0.23, blue: 0.36)
+
+        return VStack(alignment: .leading, spacing: 5) {
+            ZStack {
+                // Dark hologram-studio preview, like the supplied reference.
+                Color(red: 0.025, green: 0.032, blue: 0.055)
+                RadialGradient(
+                    colors: [emerald.opacity(selected ? 0.14 : 0.045), .clear],
+                    center: .center, startRadius: 8, endRadius: 140
+                )
+                Canvas { context, size in
+                    var grid = Path()
+                    for x in stride(from: CGFloat(0), through: size.width, by: 17) {
+                        grid.move(to: CGPoint(x: x, y: 0))
+                        grid.addLine(to: CGPoint(x: x, y: size.height))
                     }
+                    for y in stride(from: CGFloat(0), through: size.height, by: 17) {
+                        grid.move(to: CGPoint(x: 0, y: y))
+                        grid.addLine(to: CGPoint(x: size.width, y: y))
+                    }
+                    context.stroke(grid, with: .color(.white.opacity(0.055)), lineWidth: 0.5)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                Image(systemName: "circle.slash")
-                    .font(.system(size: 34, weight: .light))
-                    .foregroundStyle(.white.opacity(0.35))
+                .allowsHitTesting(false)
+
+                if let artwork {
+                    let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
+                    let assetURL = DRTPrivatePatchMetadata.remoteAssets()[assetKey]?.url
+                    let slotURL = DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL
+                    let urls = [assetURL, slotURL == assetURL ? nil : slotURL].compactMap { source -> URL? in
+                        guard let source, let url = URL(string: source),
+                              url.scheme == "https", url.host != nil else { return nil }
+                        return url
+                    }
+                    NexusRemoteArtwork(urls: urls) { image, loading in
+                        if let image {
+                            image.resizable()
+                                .scaledToFit()
+                                .saturation(1.50)
+                                .contrast(1.10)
+                                .padding(.horizontal, 3)
+                                .padding(.vertical, 5)
+                        } else if loading {
+                            ProgressView().tint(emerald)
+                                .accessibilityLabel("Cargando imagen")
+                        } else {
+                            Image(systemName: "photo")
+                                .font(.system(size: 19, weight: .light))
+                                .foregroundStyle(.white.opacity(0.36))
+                                .accessibilityLabel("Imagen no disponible")
+                        }
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.bottom, 12)
+                } else {
+                    Image(systemName: "circle.slash")
+                        .font(.system(size: 27, weight: .light))
+                        .foregroundStyle(.white.opacity(0.49))
+                }
+            }
+            .frame(height: 109)
+            .clipShape(picture)
+            .overlay(picture.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .overlay(alignment: .topTrailing) {
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 18, weight: .heavy))
+                        .foregroundStyle(emerald)
+                        .shadow(color: emerald.opacity(0.65), radius: 7)
+                        .padding(6)
+                        .transition(.scale.combined(with: .opacity))
+                }
             }
 
-            LinearGradient(
-                colors: [.clear, Color.black.opacity(0.20), Color.black.opacity(0.96)],
-                startPoint: .center, endPoint: .bottom
-            )
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(artwork == nil ? "ORIGINAL" : "HOLOGRAMA")
-                        .font(.system(size: 8, weight: .heavy, design: .monospaced))
-                        .tracking(1.4)
-                        .foregroundStyle(selected ? emerald : .white.opacity(0.78))
-                    Spacer(minLength: 0)
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(emerald)
-                            .scaleEffect(selected ? 1 : 0.85)
-                    }
-                }
+            HStack(spacing: 5) {
                 Text(appearance.label(title).uppercased())
-                    .font(.system(size: 12, weight: .black, design: .rounded))
-                    .tracking(0.25)
+                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .tracking(0.55)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
-                Text(!available ? "NO DISPONIBLE" : (selected ? "SELECCIONADO" : "TOCA PARA ELEGIR"))
-                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .tracking(0.65)
-                    .foregroundStyle(selected ? emerald : .white.opacity(0.60))
+                Spacer(minLength: 0)
+                if selected {
+                    Circle().fill(emerald).frame(width: 7, height: 7)
+                        .shadow(color: emerald.opacity(0.85), radius: 5)
+                }
             }
-            .padding(.horizontal, 11)
-            .padding(.bottom, 10)
+            .frame(height: 25)
+            .padding(.horizontal, 2)
         }
-        .frame(height: 140)
-        .background(Color.black, in: card)
-        .clipShape(card)
+        .padding(6)
+        .frame(height: 150)
+        .background(selected ? Color(red: 0.08, green: 0.14, blue: 0.10) :
+                    Color(red: 0.065, green: 0.068, blue: 0.077), in: card)
         .overlay(card.strokeBorder(
-            selected ? emerald : Color.white.opacity(0.14),
-            lineWidth: selected ? 2.2 : 1
+            selected ? emerald : Color.white.opacity(0.22),
+            lineWidth: selected ? 1.8 : 1
         ))
-        .shadow(color: selected ? emerald.opacity(0.38) : .clear,
-                radius: selected ? 16 : 0, y: 4)
-        .scaleEffect(selected ? 0.975 : 1)
-        .animation(.spring(response: 0.30, dampingFraction: 0.63), value: selected)
+        .overlay(card.strokeBorder(
+            selected ? crimson.opacity(0.30) : .clear, lineWidth: 0.5
+        ).padding(3))
+        .shadow(color: selected ? emerald.opacity(0.33) : .clear,
+                radius: selected ? 12 : 0, y: 3)
+        .scaleEffect(selected ? 0.98 : 1)
+        .animation(.spring(response: 0.30, dampingFraction: 0.70), value: selected)
         .contentShape(card)
+        .accessibilityValue(!available ? "No disponible" : (selected ? "Seleccionado" : "Sin seleccionar"))
     }
 
     private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
