@@ -4022,25 +4022,84 @@ private struct DRTExternalPanel: View {
 
     private func activateSelectedCombination() {
         guard !patchBusy else { return }
-        let slots = [shortcutAimSelection, shortcutHologramSelection].compactMap { $0 }
-        guard !slots.isEmpty else { return }
-        if DRTPrivatePatchMetadata.recentlyUpdated(),
-           slots.contains(where: { !DRTPrivatePatchMetadata.isEnabled($0) }) {
-            patchDiagnostic = "Una opción seleccionada ya no está disponible. Elige otra en el catálogo."
+        guard localActiveSlots.isEmpty else {
+            patchDiagnostic = "Primero pulsa DESACTIVAR para restaurar la combinación anterior."
             return
         }
-        localCombination = slots.map(\.rawValue).joined(separator: ",")
+        let slots = [shortcutAimSelection, shortcutHologramSelection].compactMap { $0 }
+        guard !slots.isEmpty else {
+            patchDiagnostic = "Selecciona al menos una opción antes de ACTIVAR."
+            return
+        }
+        guard Set(slots.map { String(describing: $0.group) }).count == slots.count else {
+            patchDiagnostic = "Solo puedes activar una opción por categoría."
+            return
+        }
+        if DRTPrivatePatchMetadata.recentlyUpdated(),
+           slots.contains(where: { !DRTPrivatePatchMetadata.isEnabled($0) }) {
+            patchDiagnostic = "Una opción seleccionada ya no está disponible. Actualiza el catálogo y vuelve a seleccionarla."
+            return
+        }
+
+        patchBusy = true
         patchDiagnostic = nil
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        announcer.announce("Combinación activada")
+        UISelectionFeedbackGenerator().selectionChanged()
+        Task.detached(priority: .userInitiated) {
+            let outcome = Result<Void, Error> {
+                try DRTCombinedPatchCoordinator.apply(slots)
+            }
+            await MainActor.run {
+                patchBusy = false
+                switch outcome {
+                case .success:
+                    localCombination = slots.map(\.rawValue).joined(separator: ",")
+                    refreshPatchSelections()
+                    patchDiagnostic = "Configuración ACTIVADA y verificada."
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    announcer.announce("Combinación activada")
+                case .failure(let error):
+                    patchDiagnostic = error.localizedDescription
+                    refreshPatchSelections()
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                    announcer.announce("No se pudo activar la combinación")
+                }
+            }
+        }
     }
 
     private func deactivateAppliedCombination() {
-        guard !patchBusy, !localCombination.isEmpty else { return }
-        localCombination = ""
+        guard !patchBusy else { return }
+        let slots = localActiveSlots
+        guard !slots.isEmpty else {
+            patchDiagnostic = "No hay una combinación activada para restaurar."
+            return
+        }
+
+        patchBusy = true
         patchDiagnostic = nil
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        announcer.announce("Combinación desactivada")
+        UISelectionFeedbackGenerator().selectionChanged()
+        Task.detached(priority: .userInitiated) {
+            let outcome = Result<Int, Error> {
+                try DRTCombinedPatchCoordinator.deactivate(slots)
+            }
+            await MainActor.run {
+                patchBusy = false
+                switch outcome {
+                case .success(let restored):
+                    localCombination = ""
+                    refreshPatchSelections()
+                    patchDiagnostic = "DESACTIVAR completado. Archivos restaurados: \(restored)."
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    announcer.announce("Combinación desactivada")
+                case .failure(let error):
+                    // Keep the persisted active IDs so DESACTIVAR can be retried.
+                    patchDiagnostic = error.localizedDescription
+                    refreshPatchSelections()
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                    announcer.announce("No se pudo restaurar la combinación")
+                }
+            }
+        }
     }
 
     private func refreshPatchSelections() {
