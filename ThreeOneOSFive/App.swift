@@ -563,13 +563,14 @@ struct ITunesStoreDeactivateVoiceIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct ITunesStoreVoiceShortcuts: AppShortcutsProvider {
+    @AppShortcutsBuilder
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: ITunesStoreActivateVoiceIntent(),
             phrases: ["Activar \(.applicationName)"],
             shortTitle: "Activar",
             systemImageName: "bolt.fill"
-        ),
+        )
         AppShortcut(
             intent: ITunesStoreDeactivateVoiceIntent(),
             phrases: ["Desactivar \(.applicationName)"],
