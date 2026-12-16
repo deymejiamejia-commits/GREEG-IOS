@@ -46,13 +46,16 @@ def fetch_icon() -> bytes:
                 data = response.read(MAX_BYTES + 1)
                 if response.status != 200:
                     raise SystemExit(f"No se pudo descargar el icono ITUNES STORE (HTTP {response.status}).")
-            if content_type != "image/png":
-                preview = data[:180].decode("utf-8", errors="replace")
-                last_error = f"Content-Type inesperado: {content_type or 'ausente'}; respuesta: {preview}"
-                raise ValueError(last_error)
             if not data or len(data) > MAX_BYTES:
                 raise ValueError("El icono ITUNES STORE supera el tamaño permitido.")
-            png_dimensions(data)
+            # La firma binaria es la fuente de verdad: el objeto del catálogo es JPEG
+            # aunque sus metadatos históricos indiquen image/png.
+            if not (data.startswith(PNG_SIGNATURE) or data.startswith(JPEG_SIGNATURE)):
+                preview = data[:180].decode("utf-8", errors="replace")
+                last_error = f"Formato de imagen no reconocido (Content-Type {content_type or 'ausente'}): {preview}"
+                raise ValueError(last_error)
+            if data.startswith(PNG_SIGNATURE):
+                png_dimensions(data)
             return data
         except urllib.error.HTTPError as error:
             detail = error.read(512).decode("utf-8", errors="replace")
@@ -105,12 +108,20 @@ def main() -> None:
     image = fetch_icon()
     with tempfile.TemporaryDirectory(prefix="itunes-store-icon-") as temporary:
         work = Path(temporary)
-        source = work / "itunes-store-icon-source.png"
+        is_png = image.startswith(PNG_SIGNATURE)
+        source = work / ("itunes-store-icon-source.png" if is_png else "itunes-store-icon-source.jpg")
         source.write_bytes(image)
+        normalized = source
+        if not is_png:
+            normalized = work / "itunes-store-icon-normalized.png"
+            subprocess.run(
+                ["sips", "-s", "format", "png", str(source), "--out", str(normalized)],
+                check=True, stdout=subprocess.DEVNULL,
+            )
         app_icon = app_icon_dir / "AppIcon-1024.png"
         logo = logo_dir / "itunes_store_icon.png"
         logo_dir.mkdir(parents=True, exist_ok=True)
-        make_square_1024(source, app_icon, work)
+        make_square_1024(normalized, app_icon, work)
         shutil.copyfile(app_icon, logo)
         (logo_dir / "Contents.json").write_text(
             json.dumps(CONTENTS, ensure_ascii=False, indent=2) + "\n",
