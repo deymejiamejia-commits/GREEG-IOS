@@ -1375,6 +1375,7 @@ enum DRTCombinedPatchCoordinator {
               Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
+        try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         var restored = 0
         var failures: [String] = []
         for slot in slots {
