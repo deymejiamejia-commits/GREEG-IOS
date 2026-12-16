@@ -379,7 +379,11 @@ async def create_client_attestation_challenge(
         return await asyncio.to_thread(
             client_attestation_request, request.app_id, "attest_challenge", metadata
         )
-    except (httpx.HTTPError, ValueError, RuntimeError):
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        logging.getLogger(__name__).error(
+            "Attestation challenge bridge failed (%s): %s",
+            type(exc).__name__, str(exc)[:240],
+        )
         raise HTTPException(503, "Attestation challenge service unavailable.")
 
 
