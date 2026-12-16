@@ -2157,10 +2157,10 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                Color.black
+                Color(red: 0.12, green: 0.006, blue: 0.022)
                 RadialGradient(
-                    colors: [Color(red: 0.10, green: 0.94, blue: 0.47).opacity(ambientPulse ? 0.19 : 0.08),
-                             Color(red: 0.10, green: 0.42, blue: 0.95).opacity(0.08), .clear],
+                    colors: [Color(red: 1.0, green: 0.08, blue: 0.16).opacity(ambientPulse ? 0.37 : 0.22),
+                             Color(red: 0.64, green: 0.01, blue: 0.08).opacity(0.18), .clear],
                     center: .init(x: 0.50, y: 0.34),
                     startRadius: 8,
                     endRadius: size.width * (ambientPulse ? 0.96 : 0.68)
@@ -2179,6 +2179,43 @@ private struct NexusNativeHome: View {
                     startRadius: 0,
                     endRadius: size.width * 0.54
                 )
+                // Character studio: cinematic crimson lighting remains behind all
+                // existing interactive AIM markers and the live 3D model.
+                Ellipse()
+                    .strokeBorder(Color(red: 1.0, green: 0.26, blue: 0.36).opacity(0.85),
+                                  lineWidth: 2)
+                    .frame(width: size.width * 0.74, height: 66)
+                    .shadow(color: Color.red.opacity(0.65), radius: 18)
+                    .position(x: size.width * 0.5, y: size.height * 0.89)
+                    .allowsHitTesting(false)
+                Canvas { context, bounds in
+                    for index in 0..<54 {
+                        let seed = CGFloat(index)
+                        let x = (seed * 79.7).truncatingRemainder(dividingBy: max(1, bounds.width))
+                        let y = (seed * 131.3).truncatingRemainder(dividingBy: max(1, bounds.height))
+                        let r: CGFloat = index.isMultiple(of: 7) ? 3.4 : 1.7
+                        let dot = Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2))
+                        context.fill(dot, with: .color(
+                            Color(red: 1.0, green: index.isMultiple(of: 3) ? 0.42 : 0.12,
+                                  blue: 0.32).opacity(0.45)
+                        ))
+                    }
+                }
+                .allowsHitTesting(false)
+                HStack {
+                    Label("3D LIVE", systemImage: "cube.transparent")
+                        .foregroundStyle(Color(red: 1.0, green: 0.54, blue: 0.58))
+                    Spacer()
+                    Label("CHARACTER", systemImage: "person.crop.rectangle")
+                        .foregroundStyle(.white.opacity(0.83))
+                }
+                .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                .tracking(1.1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(Color.black.opacity(0.15))
+                .frame(maxHeight: .infinity, alignment: .top)
+                .allowsHitTesting(false)
                 ZStack {
                     if !characterLoaded {
                         ProgressView().tint(blue)
@@ -2294,9 +2331,9 @@ private struct NexusNativeHome: View {
         .overlay {
             RoundedRectangle(cornerRadius: 22)
                 .strokeBorder(
-                    LinearGradient(colors: [Color.cyan.opacity(0.52), Color.indigo.opacity(0.42)],
+                    LinearGradient(colors: [Color.red.opacity(0.82), Color.pink.opacity(0.48)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 1.3
+                    lineWidth: 1.6
                 )
                 .allowsHitTesting(false)
         }
