@@ -138,8 +138,8 @@ async function buildCatalogMetadata(appId: string): Promise<Response> {
     entry.targetPath = targetPath;
     const previewKey = row.metadata?.preview_asset_key;
     const preview: any = typeof previewKey === "string" ? byKey.get(previewKey) : null;
-    if (preview && preview.enabled === true && ["image", "texture_image"].includes(preview.category)) {
-      const signed = await admin.storage.from(BUCKET).createSignedUrl(preview.object_path, 600);
+    if (preview && preview.enabled === true && Array.isArray(preview.app_ids) && preview.app_ids.includes(appId) && ["image", "texture_image"].includes(preview.category)) {
+      const signed = await admin.storage.from(BUCKET).createSignedUrl(preview.object_path, 86400);
       if (!signed.error && signed.data?.signedUrl) {
         const raw = signed.data.signedUrl;
         entry.imageURL = raw.startsWith("https://") ? raw :
