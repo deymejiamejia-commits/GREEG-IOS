@@ -4069,11 +4069,10 @@ private struct DRTExternalPanel: View {
             return
         }
 
-        // Escribir el diario antes de tocar archivos permite recuperar una
-        // activación parcial incluso si iOS cierra el proceso inesperadamente.
+        // El motor mantiene sus propios recibos transaccionales. No publicar
+        // una combinación como ACTIVADA hasta confirmar que se aplicaron sus
+        // archivos reales; una selección o descarga no es una activación.
         let trackedIDs = trackedSlots.map(\.rawValue)
-        UserDefaults.standard.set(trackedIDs, forKey: Self.uiActivatedSlotsKey)
-        localCombination = trackedIDs.joined(separator: ",")
         patchBusy = true
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
@@ -4085,13 +4084,23 @@ private struct DRTExternalPanel: View {
                 patchBusy = false
                 switch outcome {
                 case .success:
+                    UserDefaults.standard.set(trackedIDs, forKey: Self.uiActivatedSlotsKey)
+                    localCombination = trackedIDs.joined(separator: ",")
                     refreshPatchSelections()
                     patchDiagnostic = "Configuración ACTIVADA y verificada."
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     announcer.announce("Combinación activada")
                 case .failure(let error):
-                    // El diario permanece para que DESACTIVAR pueda recuperar
-                    // cualquier escritura parcial y volver a intentarlo.
+                    // Una operación interrumpida puede dejar recibos parciales.
+                    // Registrar SOLO los archivos con recibo confirmado,
+                    // nunca toda la selección pendiente.
+                    let confirmedSlots: [DRTBundledPatchSlot] = [
+                        DRTBundledPatchService.confirmedActiveSlot(in: .avatar),
+                        DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
+                    ].compactMap { $0 }
+                    let confirmedIDs = confirmedSlots.map(\.rawValue)
+                    UserDefaults.standard.set(confirmedIDs, forKey: Self.uiActivatedSlotsKey)
+                    localCombination = confirmedIDs.joined(separator: ",")
                     patchDiagnostic = error.localizedDescription
                     refreshPatchSelections()
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
