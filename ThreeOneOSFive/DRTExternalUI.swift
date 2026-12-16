@@ -3074,20 +3074,38 @@ private struct DRTExternalPanel: View {
     }
 
     private var compactStatusPage: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Text(appearance.label("ITUNES STORE") + " · " + appearance.label("ESTADO")).font(.headline.weight(.heavy))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "waveform.path.ecg.rectangle.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.16, green: 0.98, blue: 0.43))
+                    .frame(width: 46, height: 46)
+                    .background(Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.10),
+                                in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(appearance.label("ESTADO"))
+                        .font(.system(size: 26, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("ITUNES STORE · INFORMACIÓN DEL PERFIL")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .tracking(0.7)
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+                Spacer(minLength: 0)
                 Menu {
                     Button("ID") { editFreeFireID() }
-                    EmptyView()
-                    Divider()
                 } label: {
-                    Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 42, height: 42)
+                        .background(Color.white.opacity(0.07),
+                                    in: RoundedRectangle(cornerRadius: 13))
                 }
                 .accessibilityLabel("Opciones de Estado")
             }
+            .padding(.vertical, 7)
             ViewThatFits(in: .vertical) {
                 compactStatusContent.fixedSize(horizontal: false, vertical: true)
                 ScrollView { compactStatusContent }
@@ -3095,11 +3113,17 @@ private struct DRTExternalPanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             interfaceTabs(selected: .status, compact: true)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
         .buttonStyle(.plain)
+        .background {
+            RadialGradient(colors: [Color(red: 0.06, green: 0.22, blue: 0.13),
+                                    Color.black], center: .topLeading,
+                           startRadius: 10, endRadius: 500)
+                .ignoresSafeArea()
+        }
     }
 
     @MainActor private func prefetchHologramArtwork() async {
