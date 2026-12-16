@@ -548,46 +548,45 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                     "Free Fire profile provider rejected the request."
                 )
             info = info_response.json()
-            basic_info = info.get("basicInfo") if isinstance(info, dict) else None
-            profile_region = basic_info.get("region") if isinstance(basic_info, dict) else None
-            stats = await _load_siambhau_career(client, request.uid, str(profile_region or request.region))
-            stats_available = bool(stats)
-            try:
-                if not stats_available:
-                    stats_response = await client.get(
-                        "https://developers.freefirecommunity.com/api/v1/stats",
-                        params=params, headers=headers, timeout=4.0
-                    )
-                    if stats_response.status_code == 200:
-                        payload = stats_response.json()
-                        if isinstance(payload, dict):
-                            stats = payload
-                            stats_available = True
-                    if not stats_available:
-                        logging.getLogger(__name__).warning(
-                            "Free Fire detailed stats unavailable (HTTP %s)",
-                            stats_response.status_code,
-                        )
-            except (httpx.HTTPError, ValueError):
-                logging.getLogger(__name__).warning("Free Fire detailed stats unavailable")
-
-            # Ban status is separate from rank/profile data. Failure to obtain
-            # it is represented as unknown, never as a fabricated SAFE result.
-            ban_data = None
-            try:
-                ban_response = await client.get(
-                    "https://developers.freefirecommunity.com/api/v1/bancheck",
-                    params={"uid": request.uid}, headers=headers, timeout=3.0
-                )
-                if ban_response.status_code == 200:
-                    ban_data = ban_response.json()
-            except (httpx.HTTPError, ValueError):
-                ban_data = None
-
             basic = info.get("basicInfo") if isinstance(info, dict) else None
             profile_info = info.get("profileInfo") if isinstance(info, dict) else None
             if not isinstance(basic, dict) or not basic.get("nickname"):
                 raise HTTPException(404, "Free Fire player was not found.")
+
+            region = str(basic.get("region") or request.region)
+            stats_params = {**params, "region": region.lower()}
+
+            async def load_stats():
+                stats = await _load_siambhau_career(client, request.uid, region)
+                if stats:
+                    return stats
+                try:
+                    response = await client.get(
+                        "https://developers.freefirecommunity.com/api/v1/stats",
+                        params=stats_params, headers=headers, timeout=4.0
+                    )
+                    if response.status_code == 200:
+                        payload = response.json()
+                        if isinstance(payload, dict):
+                            return payload
+                    logging.getLogger(__name__).warning(
+                        "Free Fire detailed stats unavailable (HTTP %s)", response.status_code
+                    )
+                except (httpx.HTTPError, ValueError):
+                    logging.getLogger(__name__).warning("Free Fire detailed stats unavailable")
+                return {}
+
+            async def load_ban_status():
+                try:
+                    response = await client.get(
+                        "https://developers.freefirecommunity.com/api/v1/bancheck",
+                        params={"uid": request.uid}, headers=headers, timeout=3.0
+                    )
+                    if response.status_code == 200:
+                        return response.json()
+                except (httpx.HTTPError, ValueError):
+                    pass
+                return None
 
             async def load_asset(item_id):
                 if item_id in (None, "", 0, "0"):
@@ -609,9 +608,10 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                 or (profile_info.get("avatarId") if isinstance(profile_info, dict) else None)
             )
             banner_id = basic.get("bannerId")
-            avatar_image, banner_image = await asyncio.gather(
-                load_asset(avatar_id), load_asset(banner_id)
+            stats, ban_data, avatar_image, banner_image = await asyncio.gather(
+                load_stats(), load_ban_status(), load_asset(avatar_id), load_asset(banner_id)
             )
+            stats_available = bool(stats)
     except HTTPException:
         raise
     except (httpx.HTTPError, ValueError):
