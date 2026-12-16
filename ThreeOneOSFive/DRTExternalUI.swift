@@ -4068,6 +4068,9 @@ private struct DRTExternalPanel: View {
             return
         }
 
+        // Persist the intended slots before touching game files. If iOS kills
+        // the process mid-transaction, DESACTIVAR can still recover the journal.
+        localCombination = slots.map(\.rawValue).joined(separator: ",")
         patchBusy = true
         patchDiagnostic = nil
         UISelectionFeedbackGenerator().selectionChanged()
@@ -4079,12 +4082,12 @@ private struct DRTExternalPanel: View {
                 patchBusy = false
                 switch outcome {
                 case .success:
-                    localCombination = slots.map(\.rawValue).joined(separator: ",")
                     refreshPatchSelections()
                     patchDiagnostic = "Configuración ACTIVADA y verificada."
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     announcer.announce("Combinación activada")
                 case .failure(let error):
+                    // Keep the slot journal so DESACTIVAR can reconcile a partial write.
                     patchDiagnostic = error.localizedDescription
                     refreshPatchSelections()
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
