@@ -98,22 +98,30 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIsNotNone(client_match, "iOS slot contract not found")
         server_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', server_match.group(1)))
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
-        self.assertEqual(len(server_slots), 25)
-        self.assertEqual(len(client_slots), 25)
+        self.assertEqual(len(server_slots), 15)
+        self.assertEqual(len(client_slots), 15)
         self.assertEqual(server_slots, client_slots)
 
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        # 25 claves canónicas: 8 controles, 8 hologramas y 9 texturas.
+        # 15 paquetes activos: 8 controles y 7 hologramas.
         for slot in (
-            "head", "neck", "chest", "drag",
-            "head_antena", "body_antena", "neck_antena", "drag_antena",
-            "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_gregg_logo", "holo_morty", "holo_bicho_raro", "holo_verde",
-            "texture_goku", "texture_gordo", "texture_javier_miller",
-            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-            "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
+            "head",
+            "neck",
+            "chest",
+            "drag",
+            "head_antena",
+            "body_antena",
+            "neck_antena",
+            "drag_antena",
+            "holo_calavera",
+            "holo_fuego",
+            "holo_hallowen",
+            "holo_sangre",
+            "holo_verde",
+            "holo_relieve",
+            "holo_plasmatic",
         ):
             self.assertIn('"' + slot + '"', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: receivedSlots)", SOURCE)
