@@ -85,9 +85,9 @@ enum DevicePatchService {
         operation: ([String: URL]) throws -> T
     ) throws -> T {
         var roots: [String: URL] = [:]
-        var grants: [Int64] = []
+        var accessGrants: [Int64] = []
         defer {
-            for grant in grants { SandboxAccess.release(grant) }
+            for grant in accessGrants { SandboxAccess.release(grant) }
         }
 
         for bundleID in bundleIDs {
@@ -98,7 +98,7 @@ enum DevicePatchService {
             // Keep the token for the whole transaction; a release before the
             // copy/restore would revoke it on bad_query.
             let grant = ContainerStore.grantContainerAccess(path)
-            if grant >= 0 { grants.append(grant) }
+            if grant >= 0 { accessGrants.append(grant) }
             roots[bundleID] = PatchPathValidator.canonicalFileURL(URL(fileURLWithPath: path, isDirectory: true))
         }
         return try operation(roots)
