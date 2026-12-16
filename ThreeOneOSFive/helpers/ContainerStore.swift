@@ -110,17 +110,12 @@ enum ContainerStore {
         let detail = lookupError.map(String.init) ?? "unavailable"
         log("patch: MHA-C2 could not resolve \(bundleID), detail=\(detail)")
 
-        // iOS 27.2: the container identifier xattr and the root-owned metadata
-        // plist are no longer readable. Ask containermanager for the map first.
-        if let mapped = worse_query_identifier_paths()[bundleID],
-           isApplicationContainerPath(mapped) {
-            log("patch: container index resolved \(bundleID)")
-            return mapped
-        }
-        if let reverse = worse_query_path_identifiers().first(where: { $0.value == bundleID })?.key,
-           isApplicationContainerPath(reverse) {
-            log("patch: reverse container index resolved \(bundleID)")
-            return reverse
+        // iOS 27.2: ask the existing worse_query bridge for a candidate path.
+        // The candidate is still validated before it is accepted.
+        if let candidate = FFWorseQueryDataContainerCandidate(bundleID) as String?,
+           isApplicationContainerPath(candidate) {
+            log("patch: worse_query resolved candidate for \(bundleID)")
+            return candidate
         }
 
         // Fallback for iOS builds where MCM refuses to hand out sandbox
@@ -1140,24 +1135,6 @@ enum ContainerStore {
                 name: AppDisplayNamePolicy.resolve(
                     bundleID: mappedID,
                     candidates: [snapshot.displayName(forBundleID: mappedID), info["name"] as? String]
-                ),
-                containerPath: fallback.containerPath,
-                version: info["version"] as? String ?? "",
-                icon: info["icon"] as? UIImage
-            )
-        }
-
-        // iOS 27.2: path → identifier from containermanager is the most
-        // reliable source once the xattr and metadata plist are unavailable.
-        if let mappedID = worse_query_path_identifiers()[canonicalLookupPath(fallback.containerPath)],
-           ContainerBundleCandidateResolver.isValidBundleIdentifier(mappedID),
-           !mappedID.hasPrefix("systemgroup.") {
-            let info = appInfoForBundleID(mappedID) as? [String: Any] ?? [:]
-            return InstalledApp(
-                bundleID: mappedID,
-                name: AppDisplayNamePolicy.resolve(
-                    bundleID: mappedID,
-                    candidates: [info["name"] as? String ?? ""]
                 ),
                 containerPath: fallback.containerPath,
                 version: info["version"] as? String ?? "",
