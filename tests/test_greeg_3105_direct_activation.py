@@ -61,12 +61,13 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertIn(".frame(height: 150)", tile)
         self.assertIn(".frame(height: 109)", tile)
-        self.assertIn(".background(selected ? Color(red: 0.08", tile)
-        self.assertIn("Canvas { context, size in", tile)
+        self.assertIn(".background(selected ? Color(red: 0.025", tile)
+        self.assertIn("Color.black", tile)
+        self.assertIn(".interpolation(.high)", tile)
         self.assertIn(".scaledToFit()", tile)
         self.assertIn(".saturation(1.50)", tile)
         self.assertIn(".animation(.spring(response: 0.30", tile)
-        self.assertIn("RadialGradient(", tile)
+        self.assertNotIn("RadialGradient(", tile)
         self.assertIn("Pulsa ACTIVAR en INICIO", UI)
 
     def test_activation_persists_only_after_real_apply_or_confirmed_receipt(self):
@@ -159,6 +160,21 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn(".overlay(Color.black.opacity(0.68))", page)
         self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
+
+    def test_selected_private_packages_prefetch_and_blue_home_theme(self):
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        stage = home.split("private var characterStage: some View {", 1)[1].split(
+            "private var profileCard:", 1
+        )[0]
+        self.assertIn("Color(red: 0.14, green: 0.56, blue: 1.0)", stage)
+        self.assertIn(".blendMode(.color)", stage)
+        self.assertIn("Color.black", UI)
+        self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", UI.split(
+            "private func hologramTile(", 1
+        )[1].split("private func hologramCardArtwork(", 1)[0])
 
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
