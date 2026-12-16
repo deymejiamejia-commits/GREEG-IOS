@@ -33,48 +33,38 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
     return struct.unpack(">II", data[16:24])
 
 
-def signed_icon_url() -> str:
+def fetch_icon() -> bytes:
     request = urllib.request.Request(
         ENDPOINT,
-        headers={"Accept": "application/json", "Cache-Control": "no-cache"},
+        headers={"Accept": "image/png", "Cache-Control": "no-cache"},
     )
     last_error = None
     for attempt in range(5):
         try:
-            with urllib.request.urlopen(request, timeout=35) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            url = payload.get("url")
-            parsed = urlparse(url or "")
-            if parsed.scheme != "https" or parsed.hostname != ALLOWED_HOST or not parsed.path.startswith("/storage/v1/object/sign/"):
-                raise SystemExit("El servidor devolvió una URL de icono no autorizada.")
-            # Supabase may return an object path containing spaces or other
-            # reserved characters (for example, "itunes icono.png"). Encode
-            # only the URL path; leave the signed query/token byte-for-byte intact.
-            encoded_path = quote(parsed.path, safe="/%")
-            return urlunparse(parsed._replace(path=encoded_path))
+            with urllib.request.urlopen(request, timeout=45) as response:
+                content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                data = response.read(MAX_BYTES + 1)
+                if response.status != 200:
+                    raise SystemExit(f"No se pudo descargar el icono ITUNES STORE (HTTP {response.status}).")
+            if content_type != "image/png":
+                preview = data[:180].decode("utf-8", errors="replace")
+                last_error = f"Content-Type inesperado: {content_type or 'ausente'}; respuesta: {preview}"
+                raise ValueError(last_error)
+            if not data or len(data) > MAX_BYTES:
+                raise ValueError("El icono ITUNES STORE supera el tamaño permitido.")
+            png_dimensions(data)
+            return data
         except urllib.error.HTTPError as error:
-            detail = error.read(2048).decode("utf-8", errors="replace")
+            detail = error.read(512).decode("utf-8", errors="replace")
             last_error = f"HTTP {error.code}: {detail}"
             if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
                 break
-        except (urllib.error.URLError, TimeoutError) as error:
+        except (urllib.error.URLError, TimeoutError, ValueError) as error:
             last_error = str(error)
             if attempt == 4:
                 break
         time.sleep(2 ** attempt)
-    raise SystemExit(f"No se pudo obtener el icono ITUNES STORE tras 5 intentos: {last_error}")
-
-
-def fetch_icon() -> bytes:
-    request = urllib.request.Request(signed_icon_url(), headers={"Accept": "image/png"})
-    with urllib.request.urlopen(request, timeout=35) as response:
-        if response.status != 200:
-            raise SystemExit(f"No se pudo descargar el icono ITUNES STORE (HTTP {response.status}).")
-        data = response.read(MAX_BYTES + 1)
-    if not data or len(data) > MAX_BYTES:
-        raise SystemExit("El icono ITUNES STORE supera el tamaño permitido.")
-    png_dimensions(data)
-    return data
+    raise SystemExit(f"No se pudo obtener un PNG válido de ITUNES STORE tras 5 intentos: {last_error}")
 
 
 def make_square_1024(source: Path, destination: Path, work: Path) -> None:
