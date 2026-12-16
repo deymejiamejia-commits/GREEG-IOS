@@ -47,11 +47,19 @@ SUPPORTED_SLOTS = frozenset({
     "holo_sangre",
     "holo_verde",
     "holo_relieve",
-    "holo_plasmatic"
+    "holo_plasmatic",
+    "holo_morty",
+    "holo_bicho_raro",
+    "holo_gregg_logo"
 })
-# Must match the 15 active slots returned by nexus-private-storage-bridge.
-CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
-CATALOG_OPTIONAL_SLOTS = frozenset()
+# The original 15 packages remain mandatory; optional slots become available
+# only when the private catalog has an enabled package and source object.
+CATALOG_OPTIONAL_SLOTS = frozenset({
+    "holo_morty",
+    "holo_bicho_raro",
+    "holo_gregg_logo"
+})
+CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS - CATALOG_OPTIONAL_SLOTS
 
 app = FastAPI(title="ITUNES STORE Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -460,9 +468,11 @@ def hologram_storage_url(raw: str) -> httpx.URL:
     return url
 
 
+# These package slots stay unavailable until their original .3105 objects
+# are uploaded and enabled. Their existing private preview images are still
+# valid UI artwork and must not be stripped from the catalog response.
 RETIRED_HOLOGRAMS = frozenset({
     "holo_morty", "holo_bicho_raro", "holo_gregg_logo",
-    "holo_image_morty", "holo_image_bicho_raro", "holo_image_gregg_logo",
 })
 
 
