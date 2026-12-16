@@ -546,7 +546,43 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
 
             lookup_region = request.region
             info_response = await lookup_profile(lookup_region)
-            if info_response.status_code == 404:
+            fallback_info = None
+            fallback_region = None
+            if info_response.status_code == 404 and lookup_region == "br":
+                key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
+                if key:
+                    async def lookup_south_america(region):
+                        try:
+                            response = await client.get(
+                                "https://siambhau69.eu.cc/freefireinfo/bhau",
+                                params={"uid": request.uid, "region": region, "key": key},
+                                timeout=4.0,
+                            )
+                            if response.status_code != 200:
+                                logging.getLogger(__name__).warning(
+                                    "SiamBhau profile lookup for %s returned HTTP %s",
+                                    region, response.status_code,
+                                )
+                                return None
+                            payload = response.json()
+                            if isinstance(payload, dict) and isinstance(payload.get("data"), dict):
+                                payload = payload["data"]
+                            basic = payload.get("basicInfo") if isinstance(payload, dict) else None
+                            if (isinstance(basic, dict) and basic.get("nickname")
+                                    and str(basic.get("accountId")) == request.uid):
+                                return payload
+                        except (httpx.HTTPError, ValueError):
+                            logging.getLogger(__name__).warning("SiamBhau profile lookup failed for %s", region)
+                        return None
+
+                    regions = ("SAC", "BR")
+                    results = await asyncio.gather(*(lookup_south_america(region) for region in regions))
+                    for region, result in zip(regions, results):
+                        if result is not None:
+                            fallback_region, fallback_info = region, result
+                            break
+
+            if fallback_info is None and info_response.status_code == 404:
                 alternatives = [region for region in ("br", "sg", "ind") if region != lookup_region]
                 responses = await asyncio.gather(
                     *(lookup_profile(region) for region in alternatives), return_exceptions=True
@@ -558,10 +594,10 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                 else:
                     if all(isinstance(response, httpx.Response) and response.status_code == 404
                            for response in responses):
-                        raise HTTPException(404, "No se encontró ese ID en BR/LATAM, SG ni IND.")
+                        raise HTTPException(404, "Los proveedores no devolvieron un perfil para ese ID.")
                     raise HTTPException(502, "No se pudo comprobar el ID en todas las regiones. Reintenta.")
 
-            if info_response.status_code != 200:
+            if fallback_info is None and info_response.status_code != 200:
                 logging.getLogger(__name__).warning(
                     "Free Fire profile provider returned HTTP %s", info_response.status_code
                 )
@@ -569,13 +605,13 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                     raise HTTPException(429, "El proveedor ha limitado las consultas. Reintenta en unos minutos.")
                 raise HTTPException(502, "El proveedor de perfiles de Free Fire no pudo completar la consulta.")
 
-            info = info_response.json()
+            info = fallback_info if fallback_info is not None else info_response.json()
             basic = info.get("basicInfo") if isinstance(info, dict) else None
             profile_info = info.get("profileInfo") if isinstance(info, dict) else None
             if not isinstance(basic, dict) or not basic.get("nickname"):
                 raise HTTPException(404, "Free Fire player was not found.")
 
-            region = str(basic.get("region") or lookup_region)
+            region = str(basic.get("region") or fallback_region or lookup_region)
             stats_params = {**params, "region": lookup_region}
 
             async def load_stats():
