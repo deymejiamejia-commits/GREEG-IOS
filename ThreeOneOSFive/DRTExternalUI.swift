@@ -2473,7 +2473,16 @@ private struct DRTExternalPanel: View {
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
             UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
         } catch {
-            if !silent { freeFireError = error.localizedDescription }
+            if !silent {
+                if let urlError = error as? URLError, urlError.code == .timedOut {
+                    freeFireError = "El servidor de estadísticas tardó demasiado. Intenta de nuevo en unos segundos."
+                } else if (error as NSError).domain == NSURLErrorDomain,
+                          (error as NSError).code == NSURLErrorTimedOut {
+                    freeFireError = "El servidor de estadísticas tardó demasiado. Intenta de nuevo en unos segundos."
+                } else {
+                    freeFireError = error.localizedDescription
+                }
+            }
         }
     }
 
