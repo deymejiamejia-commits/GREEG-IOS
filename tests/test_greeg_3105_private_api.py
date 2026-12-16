@@ -161,17 +161,25 @@ class Private3105APITests(unittest.TestCase):
         from services.greeg_3105_private.main import SUPPORTED_SLOTS, CATALOG_REQUIRED_SLOTS
         from scripts.export_greeg_3105_private import SLOTS
         expected = {
-            "head", "neck", "chest", "drag",
-            "head_antena", "body_antena", "neck_antena", "drag_antena",
-            "bubbles", "nexus_logo", "holo_personaje", "pablo",
-            "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
-            "texture_goku", "texture_gordo", "texture_javier_miller",
-            "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-            "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
+            "head",
+            "neck",
+            "chest",
+            "drag",
+            "head_antena",
+            "body_antena",
+            "neck_antena",
+            "drag_antena",
+            "holo_calavera",
+            "holo_fuego",
+            "holo_hallowen",
+            "holo_sangre",
+            "holo_verde",
+            "holo_relieve",
+            "holo_plasmatic"
         }
         self.assertEqual(SUPPORTED_SLOTS, expected)
         self.assertEqual(CATALOG_REQUIRED_SLOTS, expected)
-        self.assertEqual(len(SLOTS), 25)
+        self.assertEqual(len(SLOTS), 15)
         self.assertEqual(set(SLOTS), expected)
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
