@@ -33,13 +33,33 @@ from typing import Literal
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 SUPPORTED_SLOTS = frozenset({
-    # Catálogo vigente: 8 controles y 7 hologramas habilitados.
-    "head", "neck", "chest", "drag",
-    "head_antena", "body_antena", "neck_antena", "drag_antena",
-    "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-    "holo_verde", "holo_relieve", "holo_plasmatic",
+    "head",
+    "neck",
+    "chest",
+    "drag",
+    "head_antena",
+    "body_antena",
+    "neck_antena",
+    "drag_antena",
+    "holo_calavera",
+    "holo_fuego",
+    "holo_hallowen",
+    "holo_sangre",
+    "holo_gregg_logo",
+    "holo_morty",
+    "holo_bicho_raro",
+    "holo_verde",
+    "texture_goku",
+    "texture_gordo",
+    "texture_javier_miller",
+    "texture_maduro_nike",
+    "texture_maduro_normal",
+    "texture_maduro_preso_2",
+    "texture_presidente_el_salvador",
+    "texture_zelika_gordo",
+    "texture_zelika_normal"
 })
-# Must match the 17-slot ITUNES STORE catalog emitted by nexus-private-storage-bridge.
+# Must match the canonical 25-slot ITUNES STORE manifest from private-catalog.
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 CATALOG_OPTIONAL_SLOTS = frozenset()
 
