@@ -1947,8 +1947,8 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
-    private var blue: Color { appearance.tint(Color(red: 0.92, green: 0.16, blue: 0.23)) }
-    private let panel = Color(red: 0.075, green: 0.012, blue: 0.025)
+    private var blue: Color { appearance.tint(Color(red: 0.84, green: 0.73, blue: 0.53)) }
+    private let panel = Color(red: 0.055, green: 0.065, blue: 0.085)
 
     private struct Marker {
         let title: String
