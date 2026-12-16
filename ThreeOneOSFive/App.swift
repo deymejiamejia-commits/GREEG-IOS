@@ -1,4 +1,5 @@
 import AVKit
+import AppIntents
 import SwiftUI
 import UIKit
 import CoreLocation
@@ -504,5 +505,69 @@ private struct VMStoreStartupView: View {
         }
         .onAppear { animating = true }
         .accessibilityLabel("ITUNES STORE iniciando")
+    }
+}
+
+
+@available(iOS 16.0, *)
+struct ITunesStoreActivateVoiceIntent: AppIntent {
+    static var title: LocalizedStringResource = "Activar ITUNES STORE"
+    static var description = IntentDescription("Aplica las opciones que dejaste seleccionadas en ITUNES STORE.")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let ids = UserDefaults.standard.stringArray(forKey: "nexus.3105.voice.selection.v1") ?? []
+        let slots = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        guard !slots.isEmpty, slots.count == ids.count,
+              Set(slots.map { String(describing: $0.group) }).count == slots.count else {
+            return .result(dialog: "Abre ITUNES STORE y selecciona primero tus opciones. Después di: activar ITUNES STORE.")
+        }
+        do {
+            try DRTCombinedPatchCoordinator.apply(slots)
+            UserDefaults.standard.set(ids, forKey: "greeg.3105.ui-activated-slots.v1")
+            return .result(dialog: "ITUNES STORE activado correctamente.")
+        } catch {
+            return .result(dialog: "No se pudo activar ITUNES STORE: \\(error.localizedDescription)")
+        }
+    }
+}
+
+@available(iOS 16.0, *)
+struct ITunesStoreDeactivateVoiceIntent: AppIntent {
+    static var title: LocalizedStringResource = "Desactivar ITUNES STORE"
+    static var description = IntentDescription("Restaura los archivos originales de la última combinación activada.")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let ids = UserDefaults.standard.stringArray(forKey: "greeg.3105.ui-activated-slots.v1") ?? []
+        let slots = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        guard !slots.isEmpty, slots.count == ids.count else {
+            return .result(dialog: "No hay una combinación de ITUNES STORE registrada como activada.")
+        }
+        do {
+            let restored = try DRTCombinedPatchCoordinator.deactivate(slots)
+            UserDefaults.standard.removeObject(forKey: "greeg.3105.ui-activated-slots.v1")
+            return .result(dialog: "ITUNES STORE desactivado. Elementos restaurados: \\(restored).")
+        } catch {
+            return .result(dialog: "No se pudo desactivar ITUNES STORE: \\(error.localizedDescription)")
+        }
+    }
+}
+
+@available(iOS 16.0, *)
+struct ITunesStoreVoiceShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: ITunesStoreActivateVoiceIntent(),
+            phrases: ["Activar \\(.applicationName)"],
+            shortTitle: "Activar",
+            systemImageName: "bolt.fill"
+        )
+        AppShortcut(
+            intent: ITunesStoreDeactivateVoiceIntent(),
+            phrases: ["Desactivar \\(.applicationName)"],
+            shortTitle: "Desactivar",
+            systemImageName: "power"
+        )
     }
 }
