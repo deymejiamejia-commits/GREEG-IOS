@@ -115,21 +115,21 @@ class DirectActivationTests(unittest.TestCase):
         self.assertNotIn(".symbolEffect(", UI)
         self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
 
-    def test_user_character_studio_background_is_embedded_without_extra_tabs(self):
-        import base64
+    def test_character_studio_uses_full_resolution_asset(self):
         import hashlib
+        import json
 
-        self.assertIn("private enum NexusCustomCharacterBackdrop", UI)
-        payload = UI.split('Data(base64Encoded: "', 1)[1].split('"', 1)[0]
-        image = base64.b64decode(payload, validate=True)
-        self.assertTrue(image.startswith(bytes([0xff, 0xd8])))
-        self.assertTrue(image.endswith(bytes([0xff, 0xd9])))
-        self.assertEqual(hashlib.sha256(image).hexdigest(),
-                         "a6bd2062ee10be3c419b70cfae22a503717deda167b60dbba8f777a7dd681d89")
+        path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusCharacterStudioBG.imageset"
+        data = (path / "background.jpg").read_bytes()
+        self.assertGreater(len(data), 300_000)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "150510b5caad3b62b85828a9ca6dc2fa33fc2fc6a081b3c4e11dc309e0441fec")
+        manifest = json.loads((path / "Contents.json").read_text())
+        self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn("NexusCustomCharacterBackdrop.image", home)
+        self.assertIn('Image("NexusCharacterStudioBG")', home)
         self.assertIn('Label("3D LIVE"', home)
         self.assertIn('Label("CHARACTER"', home)
         self.assertIn("VMCharacterModelView(rotation:", home)
@@ -137,26 +137,23 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn('homeTabLabel("INICIO"', home)
         self.assertIn('homeTabLabel("HOLOGRAMAS"', home)
 
-    def test_hologram_backdrop_uses_uploaded_image_without_affecting_private_patches(self):
-        import base64
+    def test_hologram_studio_uses_full_resolution_asset_without_altering_patches(self):
         import hashlib
+        import json
 
-        self.assertIn("private enum NexusCustomHologramBackdrop", UI)
-        backdrop = UI.split("private enum NexusCustomHologramBackdrop", 1)[1].split(
-            "private struct NexusNativeHome: View", 1
-        )[0]
-        payload = backdrop.split('Data(base64Encoded: "', 1)[1].split('"', 1)[0]
-        image = base64.b64decode(payload, validate=True)
-        self.assertTrue(image.startswith(bytes([0xff, 0xd8])))
-        self.assertTrue(image.endswith(bytes([0xff, 0xd9])))
+        path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusHologramStudioBG.imageset"
+        data = (path / "background.jpg").read_bytes()
+        self.assertGreater(len(data), 400_000)
         self.assertEqual(
-            hashlib.sha256(image).hexdigest(),
-            "3b3271dfd6d5b051cd4dc18e3f2c2a540d4d2d34bcc15293b923bd7b6fc71b39",
+            hashlib.sha256(data).hexdigest(),
+            "fc76582ef53867cff27326e340b14a7a57a4501a9016b57c0d44604c2cf1b45d",
         )
+        manifest = json.loads((path / "Contents.json").read_text())
+        self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
         page = UI.split("private func nativeSectionsPage(", 1)[1].split(
             "private func interfaceTabs(", 1
         )[0]
-        self.assertIn("page == .holograms, let backdrop = NexusCustomHologramBackdrop.image", page)
+        self.assertIn('Image("NexusHologramStudioBG")', page)
         self.assertIn(".overlay(Color.black.opacity(0.68))", page)
         self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
