@@ -2009,7 +2009,7 @@ private struct NexusNativeHome: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                    .foregroundStyle(Color(red: 0.22, green: 0.84, blue: 0.44))
                 Text("CONTROL DE ACTIVACIÓN")
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .tracking(1.5)
@@ -2023,7 +2023,7 @@ private struct NexusNativeHome: View {
                         .tracking(0.6)
                         .foregroundStyle(.black)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color(red: 0.56, green: 0.88, blue: 0.84),
+                        .background(Color(red: 0.22, green: 0.84, blue: 0.44),
                                     in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 }
                 .opacity(canActivate ? 1 : 0.52)
@@ -2094,7 +2094,7 @@ private struct NexusNativeHome: View {
         }
         .foregroundStyle(selected ? Color.black : Color.white.opacity(0.66))
         .frame(maxWidth: .infinity, minHeight: 48)
-        .background(selected ? Color(red: 0.56, green: 0.88, blue: 0.84) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
+        .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
         .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 
@@ -2185,7 +2185,7 @@ private struct NexusNativeHome: View {
                         line.addLine(to: target)
                         let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot ||
                             selection == marker.slot || selection == marker.antennaSlot
-                        context.stroke(line, with: .color(Color.white.opacity(selected ? 0.48 : 0.16)),
+                        context.stroke(line, with: .color((selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.78) : Color.white.opacity(0.16))),
                                        lineWidth: selected ? 1.15 : 0.8)
                     }
                 }
@@ -2198,7 +2198,7 @@ private struct NexusNativeHome: View {
                     let antennaSelected = activeSlot == marker.antennaSlot || selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(70, marker.button.y * size.height)
-                    let color = selected || antennaSelected ? Color.white : Color.white.opacity(0.48)
+                    let color = selected || antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.48)
                     Button {
                         if expanded {
                             // Cerrar las variantes no debe cambiar ni borrar la opción elegida.
@@ -2219,11 +2219,11 @@ private struct NexusNativeHome: View {
                                 .foregroundStyle(color)
                         }
                         .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(selected ? Color(red: 0.66, green: 0.91, blue: 0.87) : Color.white.opacity(0.9))
+                        .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
                         .frame(height: 34)
-                        .background(selected ? Color(red: 0.12, green: 0.21, blue: 0.22) : panel.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? Color(red: 0.51, green: 0.84, blue: 0.80).opacity(0.65) : Color.white.opacity(0.16), lineWidth: 1))
+                        .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.16) : panel.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16), lineWidth: 1))
                         
                         .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
                         .frame(minHeight: 44)
@@ -2244,8 +2244,8 @@ private struct NexusNativeHome: View {
                                 .minimumScaleFactor(0.8)
                                 .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
                                 .frame(width: 116, height: 32)
-                                .background(antennaSelected ? Color.white : panel, in: Capsule())
-                                .overlay(Capsule().strokeBorder(antennaSelected ? Color.white : Color.white.opacity(0.16)))
+                                .background(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
+                                .overlay(Capsule().strokeBorder(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
                                 
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
@@ -3254,7 +3254,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
-        let accent = Color(red: 0.56, green: 0.88, blue: 0.84)
+        let accent = Color(red: 0.22, green: 0.84, blue: 0.44)
         return VStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.system(size: compact ? 17 : 19, weight: .semibold))
@@ -3296,7 +3296,7 @@ private struct DRTExternalPanel: View {
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
         let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        let accent = Color(red: 0.51, green: 0.84, blue: 0.80)
+        let accent = Color(red: 0.22, green: 0.84, blue: 0.44)
         return VStack(alignment: .leading, spacing: 0) {
             Color.black
                 .frame(height: 116)
@@ -3344,8 +3344,8 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(.white.opacity(0.79))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
-                    .background(Color.black.opacity(0.82), in: Capsule())
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+                    .background(selected ? accent.opacity(0.18) : Color.black.opacity(0.82), in: Capsule())
+                    .overlay(Capsule().strokeBorder(selected ? accent.opacity(0.75) : Color.white.opacity(0.12)))
                     .padding(9)
                 }
 
@@ -3371,16 +3371,17 @@ private struct DRTExternalPanel: View {
             .frame(minHeight: 48)
             .padding(.horizontal, 11)
             .padding(.vertical, 7)
+            .background(selected ? accent.opacity(0.10) : Color.black)
         }
         .background(Color.black, in: card)
         .clipShape(card)
         .overlay {
             card.strokeBorder(
                 selected ? accent : Color.white.opacity(0.17),
-                lineWidth: selected ? 1.8 : 1
+                lineWidth: selected ? 2.2 : 1
             )
         }
-        .shadow(color: selected ? accent.opacity(0.13) : .clear, radius: 13, y: 4)
+        .shadow(color: selected ? accent.opacity(0.25) : .clear, radius: 12, y: 3)
         .contentShape(card)
     }
 
