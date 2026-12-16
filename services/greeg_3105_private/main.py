@@ -47,19 +47,12 @@ SUPPORTED_SLOTS = frozenset({
     "holo_sangre",
     "holo_verde",
     "holo_relieve",
-    "holo_plasmatic",
-    "holo_morty",
-    "holo_bicho_raro",
-    "holo_gregg_logo"
+    "holo_plasmatic"
 })
-# The original 15 packages remain mandatory; optional slots become available
-# only when the private catalog has an enabled package and source object.
-CATALOG_OPTIONAL_SLOTS = frozenset({
-    "holo_morty",
-    "holo_bicho_raro",
-    "holo_gregg_logo"
-})
-CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS - CATALOG_OPTIONAL_SLOTS
+# Only the 15 active client slots are accepted. Retired holograms are not
+# advertised or delivered by the private gateway.
+CATALOG_OPTIONAL_SLOTS = frozenset()
+CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 
 app = FastAPI(title="ITUNES STORE Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
