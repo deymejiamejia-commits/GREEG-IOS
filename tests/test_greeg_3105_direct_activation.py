@@ -21,8 +21,8 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertLess(home.index("characterStage"), home.index("Button(action: activateSelection)"))
         self.assertLess(home.index("characterStage"), home.index("Button(action: deactivateSelection)"))
-        self.assertIn('isWorking ? "PROCESANDO…" : "ACTIVAR"', home)
-        self.assertIn('isWorking ? "PROCESANDO…" : "DESACTIVAR"', home)
+        self.assertIn('isWorking ? "APLICANDO…" : "ACTIVAR"', home)
+        self.assertIn('isWorking ? "RESTAURANDO…" : "DESACTIVAR"', home)
 
     def test_selection_controls_do_not_apply_patches(self):
         aim = UI.split("private func selectShortcutAim(_ name: String)", 1)[1].split(
