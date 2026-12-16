@@ -57,12 +57,12 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         ):
             self.assertIn(mapping, SOURCE)
 
-    def test_legacy_holograms_resolve_to_shared_catalog_slots(self):
+    def test_retired_legacy_holograms_are_not_selectable(self):
         ui = (pathlib.Path(__file__).resolve().parents[1] / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
-        self.assertIn('"HOLO MORTY"', ui)
-        self.assertIn('slot = .holoMorty', ui)
-        self.assertIn('"HOLO BICHO RARO"', ui)
-        self.assertIn('slot = .holoBichoRaro', ui)
+        choice_enum = ui.split("private enum DRTHologramChoice", 1)[1].split("private struct DRTHologramWeaponsSheet", 1)[0]
+        self.assertNotIn('case holoMorty =', choice_enum)
+        self.assertNotIn('case holoBichoVerde =', choice_enum)
+        self.assertIn('ForEach(DRTHologramChoice.allCases', ui)
 
     def test_device_bound_encryption_is_registered_and_used(self):
         root = pathlib.Path(__file__).resolve().parents[1]
