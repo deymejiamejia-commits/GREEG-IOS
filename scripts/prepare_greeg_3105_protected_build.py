@@ -49,12 +49,18 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     # CI fixture represents line breaks as literal \\n sequences; production Swift
     # uses real newlines. Normalize only for this static download-path audit.
     download_source = source.replace(r"\n", "\n")
+    # The protected client may use a nested serializedDownload closure to
+    # deduplicate a concurrent prefetch and ACTIVAR. Do not mistake that nested
+    # closure's closing brace for the end of the Swift download function.
     download_match = re.search(
-        r"static func download\(_ slot: DRTBundledPatchSlot\) throws -> Data\s*\{(?P<body>.*?)\n\s*\}",
+        r"static func download\(_ slot: DRTBundledPatchSlot\) throws -> Data\s*\{",
         download_source,
-        re.DOTALL,
     )
-    download_body = download_match.group("body") if download_match else ""
+    download_body = (
+        download_source[download_match.end():].split(
+            "private static func post(", 1
+        )[0] if download_match else ""
+    )
     # Both direct returns and the current in-memory prefetch path must obtain
     # package bytes from the authenticated private endpoint, not a local asset.
     remote_fetch = re.search(
