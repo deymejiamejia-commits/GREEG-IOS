@@ -3250,64 +3250,43 @@ private struct DRTExternalPanel: View {
     private func nativeHologramCard(_ title: String, slot: DRTBundledPatchSlot,
                                     asset: String? = nil, imageAspect: CGFloat = 1) -> some View {
         let selected = shortcutHologramSelection == slot
-        let outline = selected ? Color.white : (asset == nil ? Color.red.opacity(0.55) : Color.red.opacity(0.88))
-        let shape = RoundedRectangle(cornerRadius: 20)
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
         return Button {
             selectShortcutHologram(slot.rawValue)
         } label: {
             Group {
                 if let asset {
                     HStack(spacing: 12) {
-                        Group {
-                            NexusRemoteArtwork(url: appearance.artwork(asset)) { image in
-                                if let image {
-                                    image.resizable().scaledToFit()
-                                } else {
-                                    Image(systemName: "photo").font(.title).foregroundStyle(.cyan)
-                                }
-                            }
+                        NexusRemoteArtwork(url: appearance.artwork(asset)) { image in
+                            if let image { image.resizable().scaledToFit() }
+                            else { Image(systemName: "sparkles").font(.title).foregroundStyle(glow) }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .aspectRatio(imageAspect, contentMode: .fit)
                         .background(.black, in: RoundedRectangle(cornerRadius: 10))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .accessibilityHidden(true)
-
-                        Text(appearance.label(title))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(12)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white, lineWidth: 1.4))
+                        .shadow(color: glow, radius: 12)
+                        Text(appearance.label(title)).frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(12)
                 } else {
-                    Text(appearance.label(title))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, minHeight: 74)
-                        .padding(.horizontal, 12)
+                    Text(appearance.label(title)).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 74).padding(.horizontal, 12)
                 }
             }
-            .font(.system(size: 13, weight: .black))
-            .tracking(0.8)
-            .background(asset == nil ? Color.black : Color(red: 0.035, green: 0.065, blue: 0.12).opacity(0.82),
-                        in: shape)
-            .overlay(shape.fill(LinearGradient(
-                colors: selected
-                    ? [Color(red: 0.22, green: 0.08, blue: 0.03), Color(red: 0.055, green: 0.025, blue: 0.035)]
-                    : [Color.white.opacity(0.075), Color(red: 0.055, green: 0.025, blue: 0.035)],
-                startPoint: .topLeading, endPoint: .bottomTrailing
-            )).allowsHitTesting(false))
-            .overlay(shape.strokeBorder(
-                LinearGradient(
-                    colors: selected ? [Color(red: 0.96, green: 0.72, blue: 0.28), .white.opacity(0.85)] : [.white.opacity(0.28), Color(red: 0.92, green: 0.16, blue: 0.23).opacity(0.62)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                ), lineWidth: selected ? 2 : 1.1
-            ))
-            .shadow(color: selected ? Color(red: 0.96, green: 0.72, blue: 0.28).opacity(0.24) : Color(red: 0.92, green: 0.16, blue: 0.23).opacity(0.12),
-                    radius: selected ? 12 : 5, y: 4)
-            
+            .font(.system(size: 13, weight: .black)).tracking(0.8).foregroundStyle(.white)
+            .background(Color(red: 0.025, green: 0.07, blue: 0.09), in: shape)
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white, glow, .white],
+                                                        startPoint: .topLeading, endPoint: .bottomTrailing),
+                                        lineWidth: selected ? 2.8 : 2.0))
+            .shadow(color: glow.opacity(0.98), radius: selected ? 24 : 17, y: 4)
+            .shadow(color: .white.opacity(0.45), radius: 8)
             .contentShape(shape)
         }
+        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
-
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -3600,13 +3579,25 @@ private struct DRTExternalPanel: View {
     }
 
     private var aimbotsSection: some View {
-        lucioCard {
+        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        return lucioCard {
             VStack(spacing: 12) {
-                lucioSectionTitle("AIMBOTS", subtitle: "Personaje fijo y opciones debajo",
-                                  symbol: "scope")
+                lucioSectionTitle("AIMBOTS", subtitle: "Personaje fijo y opciones debajo", symbol: "scope")
                 VMCharacterModelView()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 320)
+                    .frame(maxWidth: .infinity).frame(height: 320)
+                    .background {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 22).fill(Color.black)
+                            RadialGradient(colors: [.white.opacity(0.36), glow.opacity(0.34), .clear],
+                                           center: .center, startRadius: 8, endRadius: 235)
+                            RoundedRectangle(cornerRadius: 22)
+                                .strokeBorder(LinearGradient(colors: [.white, glow, .white],
+                                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.8)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 22))
+                    .shadow(color: glow.opacity(0.98), radius: 27)
+                    .shadow(color: .white.opacity(0.5), radius: 11)
                     .allowsHitTesting(false)
                     .accessibilityLabel("Personaje 3D estático sin plataforma")
                 GeometryReader { proxy in
@@ -3618,14 +3609,10 @@ private struct DRTExternalPanel: View {
                             lucioTargetButton(.neck, width: third)
                             lucioTargetButton(.chest, width: third)
                         }
-                        HStack(spacing: 10) {
-                            lucioTargetButton(.drag, width: max(85, width))
-                        }
+                        HStack(spacing: 10) { lucioTargetButton(.drag, width: max(85, width)) }
                     }
-                }
-                .frame(height: 128)
-            }
-            .padding(.bottom, 12)
+                }.frame(height: 128)
+            }.padding(.bottom, 12)
         }
     }
 
@@ -3822,59 +3809,52 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramButton(_ choice: DRTHologramChoice) -> some View {
         let selected = shortcutHologramSelection == choice.slot
-        let tint = lucioHologramTint(choice)
+        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
         return Button {
             selectShortcutHologram(choice.rawValue)
         } label: {
             VStack(spacing: 5) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.black)
+                    RoundedRectangle(cornerRadius: 12).fill(Color.black)
                     Group {
                         if let asset = choice.previewAssetName {
-                            Image(asset)
-                                .resizable()
-                                .interpolation(.high)
-                                .scaledToFit()
-                                .saturation(1.55)
-                                .contrast(1.18)
+                            Image(asset).resizable().interpolation(.high).scaledToFit()
+                                .saturation(1.35).contrast(1.12)
                         } else {
-                            Image(systemName: choice.symbol)
-                                .resizable()
-                                .scaledToFit()
-                                .foregroundStyle(tint)
-                                .padding(18)
+                            Image(systemName: choice.symbol).resizable().scaledToFit()
+                                .foregroundStyle(.white).padding(18)
                         }
                     }
-                    .shadow(color: tint.opacity(0.55), radius: 8)
-                    .padding(4)
+                    .shadow(color: glow.opacity(0.95), radius: 15).padding(4)
                 }
                 .frame(height: 88)
-                Text(choice.rawValue)
-                    .font(.system(size: 11, weight: .black, design: .rounded))
-                    .foregroundStyle(VMStoreTheme.goldGradient)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.72)
-                    .frame(width: 139, height: 30)
-                    .multilineTextAlignment(.center)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white, lineWidth: 1.4))
+                .shadow(color: glow, radius: 14)
+                Text(choice.rawValue).font(.system(size: 11, weight: .black, design: .rounded))
+                    .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.72)
+                    .frame(width: 139, height: 30).multilineTextAlignment(.center)
+                    .shadow(color: glow.opacity(0.8), radius: 6)
                 HStack(spacing: 4) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "power")
                     Text(selected ? "SELECCIONADO" : "SELECCIONAR")
                 }
-                .font(.system(size: 10, weight: .heavy))
-                .foregroundStyle(selected ? .green : tint)
+                .font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
+                .shadow(color: glow, radius: 7)
             }
-            .padding(7)
-            .frame(width: 166, height: 168)
-            .background(.black, in: RoundedRectangle(cornerRadius: 16))
+            .padding(7).frame(width: 166, height: 168)
+            .background(Color(red: 0.025, green: 0.07, blue: 0.09),
+                        in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16)
-                .stroke(VMStoreTheme.goldGradient, lineWidth: selected ? 2.6 : 1.5))
-            .shadow(color: VMStoreTheme.gold.opacity(selected ? 0.72 : 0.38), radius: 13)
+                .stroke(LinearGradient(colors: [.white, glow, .white],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: selected ? 2.8 : 2.0))
+            .shadow(color: glow.opacity(0.98), radius: selected ? 24 : 17)
+            .shadow(color: .white.opacity(0.45), radius: 8)
         }
         .buttonStyle(.plain)
         .overlay { VMActivationLightning(trigger: activationBoltName == choice.rawValue ? activationBoltCount : 0) }
         .disabled(patchBusy)
-        .accessibilityValue(selected ? "Activado. Toca para desactivar" : "Desactivado. Toca para activar")
+        .accessibilityValue(selected ? "Seleccionado" : "Sin seleccionar")
     }
 
     private var lucioNavigation: some View {
