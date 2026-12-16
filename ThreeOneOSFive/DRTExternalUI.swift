@@ -1206,7 +1206,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 let imageIDs: Set<String> = [
                     "holo_calavera", "holo_fuego", "holo_hallowen",
                     "holo_sangre", "holo_relieve", "holo_plasmatic",
-                    "holo_verde"
+                    "holo_verde", "holo_neblusa", "holo_tocino"
                 ]
                 let imageURLs = Array(imageIDs).compactMap { self.artwork($0) }
                 Task.detached(priority: .utility) {
@@ -3209,7 +3209,8 @@ private struct DRTExternalPanel: View {
     @MainActor private func prefetchHologramArtwork() async {
         let ids = [
             "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_relieve", "holo_plasmatic", "holo_verde"
+            "holo_relieve", "holo_plasmatic", "holo_verde",
+            "holo_neblusa", "holo_tocino"
         ]
         let urls = Array(Set(ids.compactMap { appearance.artwork($0) }))
         await withTaskGroup(of: (URL, Data?).self) { group in
@@ -3294,7 +3295,7 @@ private struct DRTExternalPanel: View {
                     }
                     Spacer(minLength: 0)
                     if page == .holograms {
-                        Text("07 EFECTOS")
+                        Text("09 EFECTOS")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.78))
                             .padding(.horizontal, 10)
@@ -3345,6 +3346,8 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_relieve", fallback: "HOLO RELIEVE"), slot: .holoRelieve, artwork: "holo_relieve")
                         hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLASMATIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
+                        hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
+                        hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
                     }
                     .opacity(catalogRevealed ? 1 : 0)
                     .offset(y: catalogRevealed ? 0 : 22)
@@ -4310,6 +4313,8 @@ private struct DRTExternalPanel: View {
         case "BURBUJAS", "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES", "HOLO_CALAVERA": slot = .bubbles
         case "PABLO", "HOLO SANGRE", "HOLO_SANGRE": slot = .pablo
         case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
+        case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA": slot = .neblusa
+        case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
         default: slot = nil
         }
         guard let slot else { return }
