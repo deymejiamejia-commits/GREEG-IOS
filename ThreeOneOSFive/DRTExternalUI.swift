@@ -4060,8 +4060,7 @@ private struct DRTExternalPanel: View {
         patchDiagnostic = nil
         Task.detached(priority: .userInitiated) {
             let outcome = Result<Void, Error> {
-                try DRTBundledPatchService.ensureRemoteCatalog()
-                try DRTCombinedPatchCoordinator.apply(slots)
+                                try DRTCombinedPatchCoordinator.apply(slots)
             }
             await MainActor.run {
                 patchBusy = false
