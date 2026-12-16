@@ -468,12 +468,9 @@ def hologram_storage_url(raw: str) -> httpx.URL:
     return url
 
 
-# These package slots stay unavailable until their original .3105 objects
-# are uploaded and enabled. Their existing private preview images are still
-# valid UI artwork and must not be stripped from the catalog response.
-RETIRED_HOLOGRAMS = frozenset({
-    "holo_morty", "holo_bicho_raro", "holo_gregg_logo",
-})
+# Supabase enabled state is the source of truth. Do not hardcode retired
+# holograms or strip preview images that still exist in private Storage.
+RETIRED_HOLOGRAMS = frozenset()
 
 
 def render_hologram_links(raw: bytes) -> bytes:
