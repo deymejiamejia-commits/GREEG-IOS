@@ -1199,12 +1199,15 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 } else {
                     catalogEntries = [:]
                 }
-                // La carga del catálogo no espera a que terminen las miniaturas.
-                // Las tarjetas muestran su imagen desde caché o la descargan al aparecer.
-                Task.detached(priority: .utility) {
-                    DRTBundledPatchService.prewarmAvailablePackages()
-                }
-                let imageIDs = Set(updated.artwork.keys).union(catalogEntries.keys)
+                // Do not download EVERY private .3105 package when the catalog
+                // refreshes. Each selected slot is prefetched individually.
+                // Batch artwork warming to the seven visible HOLOGRAMAS cards;
+                // other images remain available for normal on-demand loading.
+                let imageIDs: Set<String> = [
+                    "holo_calavera", "holo_fuego", "holo_hallowen",
+                    "holo_sangre", "holo_relieve", "holo_plasmatic",
+                    "holo_verde"
+                ]
                 let imageURLs = Array(imageIDs).compactMap { self.artwork($0) }
                 Task.detached(priority: .utility) {
                     for batchStart in stride(from: 0, to: imageURLs.count, by: 8) {
