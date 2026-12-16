@@ -2030,17 +2030,6 @@ private struct NexusNativeHome: View {
 
     private var activeCombinationCard: some View {
         HStack(spacing: 12) {
-            if let hologram = activeHologramSlot {
-                NexusRemoteArtwork(url: appearance.artwork(hologram.privateCatalogKey)) { image in
-                    if let image {
-                        image.resizable().scaledToFit()
-                    } else {
-                        Image(systemName: "cube").foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 52, height: 42)
-                .accessibilityHidden(true)
-            }
             VStack(alignment: .leading, spacing: 4) {
                 Label("Combinación activa", systemImage: "checkmark.circle.fill")
                     .font(.caption.weight(.semibold))
@@ -2199,14 +2188,8 @@ private struct NexusNativeHome: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            NexusRemoteArtwork(url: appearance.artwork(marker.slot.privateCatalogKey)) { image in
-                                if let image {
-                                    image.resizable().scaledToFit()
-                                } else {
-                                    Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
-                                        .foregroundStyle(color)
-                                }
-                            }
+                            Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
+                                .foregroundStyle(color)
                             .frame(width: 17, height: 17)
                             .accessibilityHidden(true)
                             Text(verbatim: marker.label)
@@ -3244,10 +3227,14 @@ private struct DRTExternalPanel: View {
                 .aspectRatio(1.24, contentMode: .fit)
                 .overlay {
                     if let artwork {
-                        let primary = appearance.artwork(artwork)
-                        let fallback = URL(string: DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL ?? "")
-                            .flatMap { $0.scheme == "https" && $0.host != nil ? $0 : nil }
-                        let urls = [primary, fallback == primary ? nil : fallback].compactMap { $0 }
+                        let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
+                        let assetURL = DRTPrivatePatchMetadata.remoteAssets()[assetKey]?.url
+                        let slotURL = DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL
+                        let urls = [assetURL, slotURL == assetURL ? nil : slotURL].compactMap { source -> URL? in
+                            guard let source, let url = URL(string: source),
+                                  url.scheme == "https", url.host != nil else { return nil }
+                            return url
+                        }
                         NexusRemoteArtwork(urls: urls) { image, loading in
                             if let image {
                                 image.resizable().scaledToFit().padding(7)
