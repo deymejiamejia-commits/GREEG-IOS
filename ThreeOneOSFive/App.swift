@@ -527,7 +527,7 @@ struct ITunesStoreActivateVoiceIntent: AppIntent {
             UserDefaults.standard.set(ids, forKey: "greeg.3105.ui-activated-slots.v1")
             return .result(dialog: "ITUNES STORE activado correctamente.")
         } catch {
-            return .result(dialog: "No se pudo activar ITUNES STORE: \\(error.localizedDescription)")
+            return .result(dialog: "No se pudo activar ITUNES STORE: \(error.localizedDescription)")
         }
     }
 }
@@ -547,9 +547,9 @@ struct ITunesStoreDeactivateVoiceIntent: AppIntent {
         do {
             let restored = try DRTCombinedPatchCoordinator.deactivate(slots)
             UserDefaults.standard.removeObject(forKey: "greeg.3105.ui-activated-slots.v1")
-            return .result(dialog: "ITUNES STORE desactivado. Elementos restaurados: \\(restored).")
+            return .result(dialog: "ITUNES STORE desactivado. Elementos restaurados: \(restored).")
         } catch {
-            return .result(dialog: "No se pudo desactivar ITUNES STORE: \\(error.localizedDescription)")
+            return .result(dialog: "No se pudo desactivar ITUNES STORE: \(error.localizedDescription)")
         }
     }
 }
@@ -559,13 +559,13 @@ struct ITunesStoreVoiceShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: ITunesStoreActivateVoiceIntent(),
-            phrases: ["Activar \\(.applicationName)"],
+            phrases: ["Activar \(.applicationName)"],
             shortTitle: "Activar",
             systemImageName: "bolt.fill"
-        )
+        ),
         AppShortcut(
             intent: ITunesStoreDeactivateVoiceIntent(),
-            phrases: ["Desactivar \\(.applicationName)"],
+            phrases: ["Desactivar \(.applicationName)"],
             shortTitle: "Desactivar",
             systemImageName: "power"
         )
