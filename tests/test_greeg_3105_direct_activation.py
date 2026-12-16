@@ -76,6 +76,27 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("confirmedActiveSlot(in: .hologram)", activate)
         self.assertIn("UserDefaults.standard.set(confirmedIDs", activate)
 
+    def test_selected_hologram_and_home_aim_are_green_not_activated_automatically(self):
+        green = "Color(red: 0.22, green: 0.84, blue: 0.44)"
+        tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
+            "private func nativeHologramCard(", 1
+        )[0]
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        assert green in tile
+        self.assertIn("selected ? accent.opacity(0.10) : Color.black", tile)
+        self.assertIn("lineWidth: selected ? 2.2 : 1", tile)
+        self.assertIn("selected ? accent.opacity(0.25)", tile)
+        self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
+        self.assertIn("antennaSelected ? " + green + " : panel", home)
+        # No package installation may occur during selection of a card.
+        selection = UI.split("private func hologramTile(", 1)[1].split(
+            "private func hologramCardArtwork(", 1
+        )[0]
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", selection)
+        self.assertNotIn("DRTBundledPatchService.toggle", selection)
+
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
             "private func refreshPatchSelections()", 1
