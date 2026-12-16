@@ -2980,24 +2980,6 @@ private struct DRTExternalPanel: View {
                 }
                 .accessibilityLabel("Opciones de Estado")
             }
-            ZStack {
-                NexusSpaceBackdrop(dimming: 0.18, videoOnly: true)
-                        .saturation(1.28)
-                        .contrast(1.10)
-                LinearGradient(colors: [.black.opacity(0.04), .black.opacity(0.52)],
-                               startPoint: .top, endPoint: .bottom)
-                VStack {
-                    Spacer()
-                    Text("VISTA PREVIA · ESTADISTICAS")
-                        .font(.system(size: 11, weight: .black))
-                        .tracking(1.2)
-                        .foregroundStyle(.white)
-                        .shadow(color: .cyan, radius: 8)
-                }
-                .padding(12)
-            }
-            .frame(height: 132)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
             ViewThatFits(in: .vertical) {
                 compactStatusContent.fixedSize(horizontal: false, vertical: true)
                 ScrollView { compactStatusContent }
