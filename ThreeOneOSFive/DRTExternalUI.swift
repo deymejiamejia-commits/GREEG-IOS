@@ -4033,9 +4033,6 @@ private struct DRTExternalPanel: View {
         case "BURBUJAS", "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES", "HOLO_CALAVERA": slot = .bubbles
         case "PABLO", "HOLO SANGRE", "HOLO_SANGRE": slot = .pablo
         case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
-        case "HOLO GREGG LOGO", "HOLO_GREGG_LOGO": slot = .greggPersonalizado
-        case "HOLO MORTY", "HOLO_MORTY": slot = .holoMorty
-        case "HOLO BICHO RARO", "HOLO_BICHO_RARO": slot = .holoBichoRaro
         default: slot = nil
         }
         guard let slot else { return }
