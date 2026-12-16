@@ -46,7 +46,7 @@ class DirectActivationTests(unittest.TestCase):
         )
         self.assertNotIn("shortcutTextureSelection", activate)
         self.assertNotIn("shortcutTextureSelection", UI)
-        self.assertIn("DRTCombinedPatchCoordinator.apply(slots)", activate)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", activate)
         self.assertIn("uiActivatedSlotsKey", activate)
         self.assertIn("retainedSlots + slots", activate)
         self.assertIn("trackedSlots.map(\\.rawValue)", activate)
