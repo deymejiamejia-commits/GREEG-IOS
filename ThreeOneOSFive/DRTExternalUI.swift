@@ -1912,22 +1912,25 @@ private struct NexusRemoteVideoBackdrop: UIViewRepresentable {
 private struct NexusSpaceBackdrop: View {
     let dimming: Double
     var videoOnly: Bool = false
-        var body: some View {
+
+    var body: some View {
         GeometryReader { geometry in
             ZStack {
                 LinearGradient(
-                    colors: [Color(red: 0.035, green: 0.008, blue: 0.006),
-                             Color(red: 0.16, green: 0.025, blue: 0.006), .black],
+                    colors: [
+                        Color(red: 0.055, green: 0.058, blue: 0.064),
+                        Color(red: 0.025, green: 0.027, blue: 0.031),
+                        Color.black
+                    ],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 )
                 RadialGradient(
-                    colors: [Color(red: 0.95, green: 0.18, blue: 0.015).opacity(0.34),
-                             Color.orange.opacity(0.10), .clear],
-                    center: .init(x: 0.5, y: 0.88), startRadius: 4,
-                    endRadius: max(geometry.size.width, geometry.size.height) * 0.82
+                    colors: [Color.white.opacity(0.075), .clear],
+                    center: .init(x: 0.50, y: 0.34),
+                    startRadius: 8,
+                    endRadius: max(geometry.size.width, geometry.size.height) * 0.72
                 )
-                Color.black.opacity(dimming * 0.35)
-
+                Color.black.opacity(min(0.72, max(0, dimming)))
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
@@ -1936,7 +1939,6 @@ private struct NexusSpaceBackdrop: View {
         .allowsHitTesting(false)
     }
 }
-
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -1956,8 +1958,8 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
-    private var blue: Color { appearance.tint(Color(red: 0.84, green: 0.73, blue: 0.53)) }
-    private let panel = Color(red: 0.055, green: 0.065, blue: 0.085)
+    private let blue = Color(red: 0.78, green: 0.80, blue: 0.84)
+    private let panel = Color(red: 0.075, green: 0.078, blue: 0.084)
 
     private struct Marker {
         let title: String
@@ -2008,19 +2010,17 @@ private struct NexusNativeHome: View {
                         Button(action: activateSelection) {
                             Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
                                 .font(.system(size: 14, weight: .black)).tracking(1.15)
-                                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 54)
-                                .background(LinearGradient(colors: [Color(red: 0.04, green: 0.55, blue: 0.30), Color(red: 0.02, green: 0.22, blue: 0.15)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 15))
-                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .green, .white.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
-                                .shadow(color: .green.opacity(0.62), radius: 13, y: 3)
+                                .foregroundStyle(Color.black).frame(maxWidth: .infinity, minHeight: 54)
+                                .background(Color.white, in: RoundedRectangle(cornerRadius: 15))
+                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.white.opacity(0.92), lineWidth: 1))
                         }
                         .disabled(isWorking)
                         Button(action: deactivateSelection) {
                             Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "power")
                                 .font(.system(size: 14, weight: .black)).tracking(1.05)
                                 .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 54)
-                                .background(LinearGradient(colors: [Color(red: 0.48, green: 0.035, blue: 0.12), Color(red: 0.20, green: 0.012, blue: 0.07)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 15))
-                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(LinearGradient(colors: [.white.opacity(0.8), .red, .white.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
-                                .shadow(color: .red.opacity(0.56), radius: 13, y: 3)
+                                .background(Color(red: 0.12, green: 0.125, blue: 0.135), in: RoundedRectangle(cornerRadius: 15))
+                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
                         }
                         .disabled(isWorking)
                     }
@@ -2089,26 +2089,26 @@ private struct NexusNativeHome: View {
             ZStack {
                 Color.black
                 RadialGradient(
-                    colors: [blue.opacity(0.24), .purple.opacity(0.16), .clear],
+                    colors: [Color.white.opacity(0.085), .clear],
                     center: .init(x: 0.50, y: 0.34),
                     startRadius: 8,
                     endRadius: size.width * 0.82
                 )
                 RadialGradient(
-                    colors: [.cyan.opacity(0.12), .clear],
+                    colors: [Color.white.opacity(0.035), .clear],
                     center: .init(x: 0.08, y: 0.82),
                     startRadius: 0,
                     endRadius: size.width * 0.58
                 )
                 RadialGradient(
-                    colors: [.pink.opacity(0.10), .clear],
+                    colors: [Color.white.opacity(0.025), .clear],
                     center: .init(x: 0.94, y: 0.78),
                     startRadius: 0,
                     endRadius: size.width * 0.54
                 )
                 ZStack {
                     if !characterLoaded {
-                        ProgressView().tint(.cyan)
+                        ProgressView().tint(blue)
                     }
                     VMCharacterModelView(rotation: rotation + dragOffset) {
                         characterLoaded = true
@@ -2139,7 +2139,7 @@ private struct NexusNativeHome: View {
                         line.move(to: CGPoint(x: marker.button.x * canvasSize.width,
                                               y: max(70, marker.button.y * canvasSize.height)))
                         line.addLine(to: target)
-                        let color = (activeSlot == marker.slot || activeSlot == marker.antennaSlot) ? Color.green : blue
+                        let color = (activeSlot == marker.slot || activeSlot == marker.antennaSlot) ? blue : blue
                         context.stroke(line, with: .color(color.opacity(0.8)), lineWidth: 1)
                     }
                 }
@@ -2152,7 +2152,7 @@ private struct NexusNativeHome: View {
                     let antennaSelected = activeSlot == marker.antennaSlot || selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(70, marker.button.y * size.height)
-                    let color = selected || antennaSelected ? Color.green : blue
+                    let color = selected || antennaSelected ? blue : blue
                     Button {
                         if expanded {
                             // Cerrar las variantes no debe cambiar ni borrar la opción elegida.
@@ -2174,7 +2174,7 @@ private struct NexusNativeHome: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 9)
                         .frame(height: 32)
-                        .background(selected ? Color.green.opacity(0.24) : panel, in: Capsule())
+                        .background(selected ? Color.white.opacity(0.13) : panel, in: Capsule())
                         .background(.black, in: Capsule())
                         .overlay(Capsule().strokeBorder(color, lineWidth: 1))
                         
@@ -2198,7 +2198,7 @@ private struct NexusNativeHome: View {
                                 .foregroundStyle(.white)
                                 .frame(width: 116, height: 32)
                                 .background(panel, in: Capsule())
-                                .overlay(Capsule().strokeBorder(antennaSelected ? Color.green : blue))
+                                .overlay(Capsule().strokeBorder(antennaSelected ? Color.white : blue))
                                 
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
@@ -2215,12 +2215,7 @@ private struct NexusNativeHome: View {
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay {
             RoundedRectangle(cornerRadius: 22)
-                .stroke(LinearGradient(
-                    colors: [.cyan, .purple, .pink, .yellow, .green, .cyan],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                ), lineWidth: 2.8)
-                .shadow(color: .cyan.opacity(0.92), radius: 15)
-                .shadow(color: .purple.opacity(0.72), radius: 26)
+                .stroke(Color.white.opacity(0.20), lineWidth: 1.1)
                 .allowsHitTesting(false)
         }
         
