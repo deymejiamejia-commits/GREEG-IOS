@@ -220,9 +220,10 @@ enum DRTClientAttestation {
                 purpose: "request", scope: scope, keyID: current.keyID, session: session
             )
         }
+        // Must match the server's canonical JSON body exactly:
+        // app_id, device_id and key only. Extra fields cause body_sha256 rejection.
         let base: [String: Any] = [
-            "app_id": appID, "device_id": deviceID, "key": license,
-            "crypto_version": 2
+            "app_id": appID, "device_id": deviceID, "key": license
         ]
         let canonicalBody = try JSONSerialization.data(withJSONObject: base, options: [.sortedKeys])
         let bodyHash = sha256(canonicalBody)
