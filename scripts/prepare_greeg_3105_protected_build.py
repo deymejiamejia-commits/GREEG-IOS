@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import plistlib
+import re
 import shutil
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -45,8 +46,22 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
         raise ValueError("Client still contains a local package loader.")
     if "Documents/contentcache/" in source:
         raise ValueError("Client service still contains a readable game target path.")
-    if ("static func download(_ slot: DRTBundledPatchSlot) throws -> Data" not in source
-            or "return try post(to: url(for: slot), maximumBytes:" not in source):
+    download_match = re.search(
+        r"static func download\(_ slot: DRTBundledPatchSlot\) throws -> Data\s*\{(?P<body>.*?)\n    \}",
+        source,
+        re.DOTALL,
+    )
+    download_body = download_match.group("body") if download_match else ""
+    # Both direct returns and the current in-memory prefetch path must obtain
+    # package bytes from the authenticated private endpoint, not a local asset.
+    remote_fetch = re.search(
+        r"(?:return|let\s+(\w+)\s*=)\s+try\s+post\(to:\s*url\(for:\s*slot\),"
+        r"\s*maximumBytes:\s*32\s*\*\s*1024\s*\*\s*1024\s*\)",
+        download_body,
+    )
+    fetched_variable = remote_fetch.group(1) if remote_fetch else None
+    if (not remote_fetch or (fetched_variable is not None and
+            not re.search(r"\breturn\s+" + re.escape(fetched_variable) + r"\b", download_body))):
         raise ValueError("Direct remote package download path is missing; local encrypted shortcut caching is not supported.")
     if "ensureRemoteCatalog()" not in source:
         raise ValueError("Remote catalog preflight is missing.")
