@@ -4452,8 +4452,6 @@ private enum DRTHologramChoice: String, CaseIterable {
     case holoPersonaje = "Holograma Personaje"
     case pablo = "Pablo"
     case mencho = "Mencho"
-    case holoMorty = "Morty"
-    case holoBichoVerde = "Bicho Verde"
     case gregg = "Gregg"
 
     var previewAssetName: String? {
@@ -4467,8 +4465,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .holoPersonaje: return "person.crop.rectangle.fill"
         case .pablo: return "drop.fill"
         case .mencho: return "leaf.fill"
-        case .holoMorty: return "person.fill"
-        case .holoBichoVerde: return "leaf.circle.fill"
         case .gregg: return "g.square.fill"
         }
     }
@@ -4480,9 +4476,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .holoPersonaje: return "03"
         case .pablo: return "04"
         case .mencho: return "05"
-        case .holoMorty: return "06"
-        case .holoBichoVerde: return "07"
-        case .gregg: return "08"
+        case .gregg: return "06"
         }
     }
 
@@ -4493,8 +4487,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .holoPersonaje: return .holoPersonaje
         case .pablo: return .pablo
         case .mencho: return .mencho
-        case .holoMorty: return .holoMorty
-        case .holoBichoVerde: return .holoBichoRaro
         case .gregg: return .holoRelieve
         }
     }
