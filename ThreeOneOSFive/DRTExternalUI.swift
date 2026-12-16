@@ -2997,7 +2997,7 @@ private struct DRTExternalPanel: View {
     @MainActor private func prefetchHologramArtwork() async {
         let ids = [
             "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_gregg_logo", "holo_relieve", "holo_plasmatic", "holo_verde"
+            "holo_relieve", "holo_plasmatic", "holo_verde"
         ]
         let urls = Array(Set(ids.compactMap { appearance.artwork($0) }))
         await withTaskGroup(of: (URL, Data?).self) { group in
@@ -3087,7 +3087,6 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
                         hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
                         hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
-                        hologramTile(appearance.catalogTitle("holo_gregg_logo", fallback: "HOLO GREGG LOGO"), slot: .greggPersonalizado, artwork: "holo_gregg_logo")
                         hologramTile(appearance.catalogTitle("holo_relieve", fallback: "HOLO RELIEVE"), slot: .holoRelieve, artwork: "holo_relieve")
                         hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLASMATIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
@@ -4178,7 +4177,10 @@ private struct DRTExternalPanel: View {
             // Conservar el código de error sin mostrar rutas privadas del dispositivo.
             return "No se pudo completar la operación de archivos (\(nsError.domain), código \(nsError.code)). Revisa permisos, espacio libre y el diagnóstico de acceso."
         }
-        return "No se pudo completar la operación. Comprueba la compatibilidad y vuelve a intentarlo."
+        if nsError.domain == NSURLErrorDomain {
+            return "Falló la conexión con el servidor (código \(nsError.code)). Revisa tu conexión y vuelve a intentarlo."
+        }
+        return "No se pudo completar la operación (\(nsError.domain), código \(nsError.code))."
     }
 
     private func arena(width w: CGFloat, height h: CGFloat) -> some View {

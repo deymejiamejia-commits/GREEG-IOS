@@ -461,7 +461,8 @@ def hologram_storage_url(raw: str) -> httpx.URL:
 
 
 RETIRED_HOLOGRAMS = frozenset({
-    "holo_morty", "holo_bicho_raro", "holo_image_morty", "holo_image_bicho_raro",
+    "holo_morty", "holo_bicho_raro", "holo_gregg_logo",
+    "holo_image_morty", "holo_image_bicho_raro", "holo_image_gregg_logo",
 })
 
 
