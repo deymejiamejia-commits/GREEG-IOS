@@ -1244,7 +1244,8 @@ private final class NexusInterfaceAppearance: ObservableObject {
                     catalogEntries = [:]
                 }
                 // Precalentar las miniaturas privadas de hologramas en segundo plano.
-                let imageURLs = Array(updated.artwork.keys).compactMap { self.artwork($0) }
+                let imageIDs = Set(updated.artwork.keys).union(catalogEntries.keys)
+                let imageURLs = Array(imageIDs).compactMap { self.artwork($0) }
                 // No dejar la precarga suelta en segundo plano: al terminar refresh(),
                 // todas las miniaturas ya están en caché y las tarjetas las muestran
                 // desde el primer render al entrar en HOLOGRAMAS.
