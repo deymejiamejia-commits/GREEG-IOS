@@ -599,8 +599,20 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .holoPersonaje: return "holo_hallowen"
         case .textureMaduroPreso2: return "texture_maduro_preso_2"
         case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"
-        case .remoteControlOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .avatar) ?? ""
-        case .remoteHologramOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .hologram) ?? ""
+        case .remoteControlOption:
+            if let key = DRTRemoteOptionSelectionStore.selectedKey(for: .avatar),
+               let entry = DRTPrivatePatchMetadata.entry(for: key),
+               entry.category?.lowercased() == "control",
+               entry.enabled != false, entry.deleted != true { return key }
+            DRTRemoteOptionSelectionStore.select(nil, for: .avatar)
+            return ""
+        case .remoteHologramOption:
+            if let key = DRTRemoteOptionSelectionStore.selectedKey(for: .hologram),
+               let entry = DRTPrivatePatchMetadata.entry(for: key),
+               entry.category?.lowercased() == "hologram",
+               entry.enabled != false, entry.deleted != true { return key }
+            DRTRemoteOptionSelectionStore.select(nil, for: .hologram)
+            return ""
         case .remoteTextureOption: return ""
         default: return rawValue.lowercased()
         }
