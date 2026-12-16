@@ -2042,7 +2042,7 @@ private struct NexusNativeHome: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 1.0, green: 0.36, blue: 0.40))
+                    .foregroundStyle(Color(red: 0.26, green: 0.78, blue: 1.0))
                 Text("PANEL DE CONTROL")
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .tracking(1.5)
@@ -2058,14 +2058,14 @@ private struct NexusNativeHome: View {
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(
                             LinearGradient(
-                                colors: [Color(red: 0.96, green: 0.23, blue: 0.32),
-                                         Color(red: 0.54, green: 0.08, blue: 0.13)],
+                                colors: [Color(red: 0.14, green: 0.56, blue: 1.0),
+                                         Color(red: 0.025, green: 0.055, blue: 0.15)],
                                 startPoint: .topLeading, endPoint: .bottomTrailing
                             ),
                             in: RoundedRectangle(cornerRadius: 15, style: .continuous)
                         )
                         .overlay(RoundedRectangle(cornerRadius: 15)
-                            .strokeBorder(Color.red.opacity(0.55)))
+                            .strokeBorder(Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.55)))
                 }
                 .opacity(canActivate ? 1 : 0.52)
                 .disabled(isWorking || !canActivate)
@@ -2107,10 +2107,10 @@ private struct NexusNativeHome: View {
             .padding(.top, 3)
         }
         .padding(14)
-        .background(Color(red: 0.075, green: 0.035, blue: 0.045).opacity(0.96),
+        .background(Color(red: 0.025, green: 0.045, blue: 0.095).opacity(0.96),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color.red.opacity(0.26)))
+            .strokeBorder(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.26)))
     }
 
     private var activeCombinationCard: some View {
@@ -2206,20 +2206,22 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                Color(red: 0.12, green: 0.006, blue: 0.022)
+                Color(red: 0.025, green: 0.055, blue: 0.15)
                 if let backdrop = NexusCustomCharacterBackdrop.image {
                     Image(uiImage: backdrop)
                         .resizable()
                         .scaledToFill()
                         .frame(width: size.width, height: size.height)
                         .clipped()
-                        .overlay(Color.black.opacity(0.52))
+                        .saturation(0.28)
+                        .overlay(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.50).blendMode(.color))
+                        .overlay(Color.black.opacity(0.43))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
                 RadialGradient(
-                    colors: [Color(red: 1.0, green: 0.08, blue: 0.16).opacity(ambientPulse ? 0.37 : 0.22),
-                             Color(red: 0.64, green: 0.01, blue: 0.08).opacity(0.18), .clear],
+                    colors: [Color(red: 0.14, green: 0.56, blue: 1.0).opacity(ambientPulse ? 0.37 : 0.22),
+                             Color(red: 0.025, green: 0.055, blue: 0.15).opacity(0.18), .clear],
                     center: .init(x: 0.50, y: 0.34),
                     startRadius: 8,
                     endRadius: size.width * (ambientPulse ? 0.96 : 0.68)
@@ -2238,13 +2240,13 @@ private struct NexusNativeHome: View {
                     startRadius: 0,
                     endRadius: size.width * 0.54
                 )
-                // Character studio: cinematic crimson lighting remains behind all
+                // Character studio: cinematic blue lighting remains behind all
                 // existing interactive AIM markers and the live 3D model.
                 Ellipse()
-                    .strokeBorder(Color(red: 1.0, green: 0.26, blue: 0.36).opacity(0.85),
+                    .strokeBorder(Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.85),
                                   lineWidth: 2)
                     .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: Color.red.opacity(0.65), radius: 18)
+                    .shadow(color: Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.65), radius: 18)
                     .position(x: size.width * 0.5, y: size.height * 0.89)
                     .allowsHitTesting(false)
                 Canvas { context, bounds in
@@ -2255,15 +2257,15 @@ private struct NexusNativeHome: View {
                         let r: CGFloat = index.isMultiple(of: 7) ? 3.4 : 1.7
                         let dot = Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2))
                         context.fill(dot, with: .color(
-                            Color(red: 1.0, green: index.isMultiple(of: 3) ? 0.42 : 0.12,
-                                  blue: 0.32).opacity(0.45)
+                            Color(red: 0.15, green: index.isMultiple(of: 3) ? 0.84 : 0.50,
+                                  blue: 1.0).opacity(0.45)
                         ))
                     }
                 }
                 .allowsHitTesting(false)
                 HStack {
                     Label("3D LIVE", systemImage: "cube.transparent")
-                        .foregroundStyle(Color(red: 1.0, green: 0.54, blue: 0.58))
+                        .foregroundStyle(Color(red: 0.26, green: 0.78, blue: 1.0))
                     Spacer()
                     Label("CHARACTER", systemImage: "person.crop.rectangle")
                         .foregroundStyle(.white.opacity(0.83))
@@ -2390,7 +2392,7 @@ private struct NexusNativeHome: View {
         .overlay {
             RoundedRectangle(cornerRadius: 22)
                 .strokeBorder(
-                    LinearGradient(colors: [Color.red.opacity(0.82), Color.pink.opacity(0.48)],
+                    LinearGradient(colors: [Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.82), Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.48)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1.6
                 )
@@ -3468,6 +3470,9 @@ private struct DRTExternalPanel: View {
             UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
             UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
             patchDiagnostic = nil
+            if let chosen = shortcutHologramSelection {
+                GREEGProtectedPatchDelivery.prefetchSelected(chosen)
+            }
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
             hologramCardArtwork(title, artwork: artwork, selected: selected, available: available)
@@ -3483,29 +3488,12 @@ private struct DRTExternalPanel: View {
         let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let picture = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
-        let crimson = Color(red: 0.96, green: 0.23, blue: 0.36)
 
         return VStack(alignment: .leading, spacing: 5) {
             ZStack {
-                // Dark hologram-studio preview, like the supplied reference.
-                Color(red: 0.025, green: 0.032, blue: 0.055)
-                RadialGradient(
-                    colors: [emerald.opacity(selected ? 0.14 : 0.045), .clear],
-                    center: .center, startRadius: 8, endRadius: 140
-                )
-                Canvas { context, size in
-                    var grid = Path()
-                    for x in stride(from: CGFloat(0), through: size.width, by: 17) {
-                        grid.move(to: CGPoint(x: x, y: 0))
-                        grid.addLine(to: CGPoint(x: x, y: size.height))
-                    }
-                    for y in stride(from: CGFloat(0), through: size.height, by: 17) {
-                        grid.move(to: CGPoint(x: 0, y: y))
-                        grid.addLine(to: CGPoint(x: size.width, y: y))
-                    }
-                    context.stroke(grid, with: .color(.white.opacity(0.055)), lineWidth: 0.5)
-                }
-                .allowsHitTesting(false)
+                // Solid black behind every source image: unused aspect-ratio
+                // space blends with black JPG/PNG artwork, never a grey grid.
+                Color.black
 
                 if let artwork {
                     let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
@@ -3519,11 +3507,14 @@ private struct DRTExternalPanel: View {
                     NexusRemoteArtwork(urls: urls) { image, loading in
                         if let image {
                             image.resizable()
+                                .interpolation(.high)
+                                .antialiased(true)
                                 .scaledToFit()
                                 .saturation(1.50)
                                 .contrast(1.10)
-                                .padding(.horizontal, 3)
-                                .padding(.vertical, 5)
+                                .padding(.horizontal, 1)
+                                .padding(.vertical, 1)
+                                .background(Color.black)
                         } else if loading {
                             ProgressView().tint(emerald)
                                 .accessibilityLabel("Cargando imagen")
@@ -3542,6 +3533,7 @@ private struct DRTExternalPanel: View {
                 }
             }
             .frame(height: 109)
+            .background(Color.black, in: picture)
             .clipShape(picture)
             .overlay(picture.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
             .overlay(alignment: .topTrailing) {
@@ -3573,15 +3565,12 @@ private struct DRTExternalPanel: View {
         }
         .padding(6)
         .frame(height: 150)
-        .background(selected ? Color(red: 0.08, green: 0.14, blue: 0.10) :
-                    Color(red: 0.065, green: 0.068, blue: 0.077), in: card)
+        .background(selected ? Color(red: 0.025, green: 0.10, blue: 0.045) : Color.black, in: card)
         .overlay(card.strokeBorder(
             selected ? emerald : Color.white.opacity(0.22),
             lineWidth: selected ? 1.8 : 1
         ))
-        .overlay(card.strokeBorder(
-            selected ? crimson.opacity(0.30) : .clear, lineWidth: 0.5
-        ).padding(3))
+
         .shadow(color: selected ? emerald.opacity(0.33) : .clear,
                 radius: selected ? 12 : 0, y: 3)
         .scaleEffect(selected ? 0.98 : 1)
@@ -4316,6 +4305,9 @@ private struct DRTExternalPanel: View {
         )
         UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
         patchDiagnostic = nil
+        if let chosen = shortcutAimSelection {
+            GREEGProtectedPatchDelivery.prefetchSelected(chosen)
+        }
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
@@ -4336,6 +4328,9 @@ private struct DRTExternalPanel: View {
         UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
         UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
         patchDiagnostic = nil
+        if let chosen = shortcutHologramSelection {
+            GREEGProtectedPatchDelivery.prefetchSelected(chosen)
+        }
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
