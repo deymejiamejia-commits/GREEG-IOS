@@ -252,6 +252,12 @@ enum ContainerPresentationPolicy {
     static func isIdentified(bundleID: String) -> Bool {
         classification(bundleID: bundleID) == .identified
     }
+
+    /// Keep valid app identifiers and unidentified UUID containers visible.
+    /// UUID-only containers are presented as unidentified rather than hidden.
+    static func shouldShow(bundleID: String) -> Bool {
+        !bundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 }
 
 enum AppDisplayNamePolicy {
