@@ -3094,38 +3094,90 @@ private struct DRTExternalPanel: View {
         case .status: pageTitle = "ESTADISTICAS"
         }
         return ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 13) {
+                HStack(spacing: 12) {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                        .frame(width: 42, height: 42)
+                        .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("ITUNES STORE")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .tracking(1.6)
+                        Text("COLECCIÓN PRIVADA")
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .tracking(1.3)
+                            .foregroundStyle(.white.opacity(0.48))
                     }
                     Spacer()
                     Menu {
                         Button("ID") { editFreeFireID() }
                         Button("ESTADISTICAS") { openNativePage(.status) }
-                        EmptyView()
-                        Divider()
-                        } label: {
+                    } label: {
                         Image(systemName: "ellipsis")
-                            .frame(width: 48, height: 48)
-                            .background(Color(red: 0.075, green: 0.078, blue: 0.084),
-                                        in: RoundedRectangle(cornerRadius: 16))
-                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.24)))
+                            .font(.system(size: 18, weight: .bold))
+                            .frame(width: 42, height: 42)
+                            .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+                            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.12)))
                     }
                     .accessibilityLabel("Más secciones")
                 }
-                .padding(.bottom, 2)
+                .foregroundStyle(.white)
+                .padding(.bottom, 9)
 
-                Text(appearance.label(pageTitle).capitalized)
-                    .font(.largeTitle.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("EXPLORA EL CATÁLOGO")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .tracking(2)
+                            .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                        Text(appearance.label(pageTitle).capitalized)
+                            .font(.system(size: 36, weight: .bold, design: .rounded))
+                            .tracking(-1)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    Spacer(minLength: 0)
+                    if page == .holograms {
+                        Text("07 EFECTOS")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(Color.white.opacity(0.07), in: Capsule())
+                            .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+                    }
+                }
+                .foregroundStyle(.white)
 
-                if page == .holograms, shortcutHologramSelection != nil {
-                    Text("Opción seleccionada. Pulsa ACTIVAR en INICIO para aplicar el paquete privado.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                if page == .holograms {
+                    HStack(spacing: 11) {
+                        Image(systemName: shortcutHologramSelection == nil ? "hand.tap" : "checkmark.circle.fill")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                            .frame(width: 36, height: 36)
+                            .background(Color(red: 0.56, green: 0.88, blue: 0.84).opacity(0.11),
+                                        in: RoundedRectangle(cornerRadius: 11))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(shortcutHologramSelection == nil ? "Elige un holograma" : "Selección preparada")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white)
+                            Text("Pulsa ACTIVAR en INICIO para aplicar el paquete privado.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.white.opacity(0.56))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.40))
+                    }
+                    .padding(12)
+                    .background(Color.white.opacity(0.045),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(.white.opacity(0.10)))
+                    .padding(.vertical, 7)
                 }
 
                 if page == .holograms {
@@ -3142,8 +3194,9 @@ private struct DRTExternalPanel: View {
                 }
 
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 25)
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
@@ -3153,7 +3206,7 @@ private struct DRTExternalPanel: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: 600)
                 .frame(maxWidth: .infinity)
-                .background(.regularMaterial)
+                .background(Color.black.opacity(0.98))
         }
         .buttonStyle(.plain)
         .task { await appearance.refresh() }
