@@ -1962,13 +1962,12 @@ private struct NexusNativeHome: View {
                 VStack(spacing: 14) {
                     header
                     characterStage
-                        .frame(height: min(620, max(450, min(viewport.size.height - 125,
+                        .frame(height: min(620, max(360, min(viewport.size.height - 200,
                                                                (viewport.size.width - 24) * 1.34))))
-                        .overlay(alignment: .bottom) {
-                            homeActionDock.padding(12)
-                        }
-                    if activeSlot != nil || activeHologramSlot != nil { activeCombinationCard }
-                    homeTabDock
+                    if activeSlot != nil || activeHologramSlot != nil {
+                        activeCombinationCard
+                    }
+                    homeActionDock
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -1976,7 +1975,15 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background { NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            homeTabDock
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+                .background(.regularMaterial)
+        }
+        .background { NexusSpaceBackdrop(dimming: 0.52).ignoresSafeArea() }
         .task {
             while !Task.isCancelled {
                 if scenePhase == .active { await appearance.refresh() }
@@ -1990,22 +1997,24 @@ private struct NexusNativeHome: View {
         HStack(spacing: 8) {
             Button(action: activateSelection) {
                 Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 13, weight: .semibold))
                     .tracking(0.8)
                     .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .background(Color.white, in: Capsule())
             }
+            .opacity(canActivate ? 1 : 0.52)
             .disabled(isWorking || !canActivate)
             Button(action: deactivateSelection) {
                 Label(isWorking ? "ESPERA…" : "DESACTIVAR", systemImage: "power")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 13, weight: .semibold))
                     .tracking(0.6)
                     .foregroundStyle(.white.opacity(0.9))
-                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .background(Color.white.opacity(0.08), in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
             }
+            .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
             .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
         }
         .padding(6)
@@ -2064,10 +2073,10 @@ private struct NexusNativeHome: View {
     private func homeTabLabel(_ title: String, icon: String, selected: Bool) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon).font(.system(size: 13, weight: .semibold))
-            Text(title).font(.system(size: 10, weight: .bold)).tracking(0.8)
+            Text(title).font(.system(size: 12, weight: .semibold)).tracking(0.8)
         }
         .foregroundStyle(selected ? Color.black : Color.white.opacity(0.68))
-        .frame(maxWidth: .infinity, minHeight: 42)
+        .frame(maxWidth: .infinity, minHeight: 48)
         .background(selected ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 11))
         .contentShape(RoundedRectangle(cornerRadius: 11))
     }
@@ -2076,7 +2085,7 @@ private struct NexusNativeHome: View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
                 Text("ITUNES STORE").foregroundColor(.white)
-                    .font(.system(size: 21, weight: .black))
+                    .font(.title3.weight(.semibold))
                 Text("CATÁLOGO PRIVADO")
                     .font(.system(size: 9, weight: .black))
                     .tracking(2.4)
