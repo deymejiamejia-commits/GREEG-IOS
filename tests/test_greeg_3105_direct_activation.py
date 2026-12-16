@@ -59,13 +59,14 @@ class DirectActivationTests(unittest.TestCase):
         tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
             "private func nativeHologramCard(", 1
         )[0]
-        self.assertIn(".background(Color.black, in: card)", tile)
-        self.assertIn(".frame(height: 140)", tile)
+        self.assertIn(".frame(height: 150)", tile)
+        self.assertIn(".frame(height: 109)", tile)
+        self.assertIn(".background(selected ? Color(red: 0.08", tile)
+        self.assertIn("Canvas { context, size in", tile)
         self.assertIn(".scaledToFit()", tile)
         self.assertIn(".saturation(1.50)", tile)
-        self.assertIn("LinearGradient(", tile)
         self.assertIn(".animation(.spring(response: 0.30", tile)
-        self.assertNotIn("RadialGradient(", tile)
+        self.assertIn("RadialGradient(", tile)
         self.assertIn("Pulsa ACTIVAR en INICIO", UI)
 
     def test_activation_persists_only_after_real_apply_or_confirmed_receipt(self):
@@ -89,9 +90,9 @@ class DirectActivationTests(unittest.TestCase):
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         self.assertIn("Color(red: 0.16, green: 0.98, blue: 0.43)", tile)
-        self.assertIn("selected ? emerald : Color.white.opacity(0.14)", tile)
-        self.assertIn("lineWidth: selected ? 2.2 : 1", tile)
-        self.assertIn("selected ? emerald.opacity(0.38)", tile)
+        self.assertIn("selected ? emerald : Color.white.opacity(0.22)", tile)
+        self.assertIn("lineWidth: selected ? 1.8 : 1", tile)
+        self.assertIn("selected ? emerald.opacity(0.33)", tile)
         self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
         self.assertIn("antennaSelected ? " + green + " : panel", home)
         # No package installation may occur during selection of a card.
