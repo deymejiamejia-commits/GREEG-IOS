@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		WQ3105A1 /* FFWorseQuery.m in Sources */ = {isa = PBXBuildFile; fileRef = WQ3105A2; };
 		VM3D0001 /* VMOutfit3DSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = VM3D0002; };
 		DRT90001 /* DRTExternalUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90002; };
 		DRT90003 /* DRTBundledPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DRT90004; };
@@ -92,6 +93,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		WQ3105A2 /* FFWorseQuery.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FFWorseQuery.m; sourceTree = "<group>"; };
+		WQ3105A3 /* FFWorseQuery.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FFWorseQuery.h; sourceTree = "<group>"; };
 		VM3D0002 /* VMOutfit3DSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMOutfit3DSystem.swift; sourceTree = "<group>"; };
 		A10A10A10A10A10A10A10A11 /* AlokModel */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AlokModel; sourceTree = "<group>"; };
 		DRT90002 /* DRTExternalUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRTExternalUI.swift; sourceTree = "<group>"; };
@@ -261,6 +264,8 @@
 				3105A040 /* bad_query.h */,
 				3105A030 /* mcm_bridge.m */,
 				3105A041 /* mcm_bridge.h */,
+				WQ3105A2 /* FFWorseQuery.m */,
+				WQ3105A3 /* FFWorseQuery.h */,
 				3105F100 /* wallpaper_zip.c */,
 				3105F101 /* wallpaper_zip.h */,
 			);
@@ -462,7 +467,7 @@
 			files = (
 				3105A200, 3105A201, VM3D0001, DRT90001, DRT90003, D7A7B1000000000000000001, D7A7B1000000000000000003, 3105A203, 3105A204,
 				3105A205, 3105A206, 3105A207, 3105A209,
-				3105A210, 3105A220, 3105A221, 3105A222, 3105A223,
+				3105A210, WQ3105A1, 3105A220, 3105A221, 3105A222, 3105A223,
 				3105A224, 3105A225,
 				3105A226,
 				3105A227,
