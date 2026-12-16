@@ -875,3 +875,5 @@ def _avatar_outfit(info: dict) -> dict:
         return {"status": "ready" if result["complete"] else "partial", **result}
     except (OSError, ValueError, TypeError):
         return {"status": "catalog_or_clothing_unavailable"}
+from .avatar_web import router as avatar_router
+app.include_router(avatar_router)
