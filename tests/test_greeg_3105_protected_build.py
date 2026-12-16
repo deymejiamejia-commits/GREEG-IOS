@@ -49,6 +49,47 @@ class Protected3105BuildTests(unittest.TestCase):
             prepare(self.root, "https://example.com", disposable_build=True)
         self.assertTrue((self.root / "ThreeOneOSFive/Assets.xcassets/DRTVaultExample0.dataset").exists())
 
+    def test_deduplicated_prefetch_download_is_allowed(self) -> None:
+        service = self.root / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
+        service.write_text(
+            "try ensureRemoteCatalog()\\n"
+            "static func download(_ slot: DRTBundledPatchSlot) throws -> Data {\\n"
+            "    return try packageMemoryCache.serializedDownload(for: key) {\\n"
+            "        if let cached = packageMemoryCache.data(for: key, sha256: sha) {\\n"
+            "            return cached\\n"
+            "        }\\n"
+            "        let data = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)\\n"
+            "        packageMemoryCache.store(data, for: key, sha256: sha)\\n"
+            "        return data\\n"
+            "    }\\n"
+            "}\\n"
+            "private static func post(to url: URL, maximumBytes: Int) throws -> Data {\\n"
+            "    fatalError()\\n"
+            "}\\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            prepare(self.root, "https://private.example.com", disposable_build=True),
+            23,
+        )
+
+    def test_deduplicated_download_still_requires_authenticated_remote_fetch(self) -> None:
+        service = self.root / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
+        service.write_text(
+            "try ensureRemoteCatalog()\\n"
+            "static func download(_ slot: DRTBundledPatchSlot) throws -> Data {\\n"
+            "    return try packageMemoryCache.serializedDownload(for: key) {\\n"
+            "        return cached\\n"
+            "    }\\n"
+            "}\\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "Direct remote package download"):
+            prepare(self.root, "https://private.example.com", disposable_build=True)
+        self.assertTrue(
+            (self.root / "ThreeOneOSFive/Assets.xcassets/DRTVaultExample0.dataset").exists()
+        )
+
     def test_private_build_removes_only_patch_data(self) -> None:
         count = prepare(self.root, "https://private.example.com", disposable_build=True)
         self.assertEqual(count, 23)
