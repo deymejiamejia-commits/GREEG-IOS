@@ -3276,11 +3276,11 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
-        let card = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let accent = Color(red: 0.51, green: 0.84, blue: 0.80)
         return VStack(alignment: .leading, spacing: 0) {
             Color.black
-                .frame(height: 120)
+                .frame(height: 116)
                 .overlay {
                     if let artwork {
                         let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
@@ -3293,7 +3293,7 @@ private struct DRTExternalPanel: View {
                         }
                         NexusRemoteArtwork(urls: urls) { image, loading in
                             if let image {
-                                image.resizable().scaledToFit().padding(5)
+                                image.resizable().scaledToFit().padding(8)
                             } else if loading {
                                 ProgressView().tint(accent)
                                     .accessibilityLabel("Cargando imagen")
@@ -3313,17 +3313,33 @@ private struct DRTExternalPanel: View {
                     }
                 }
                 .clipped()
+                .overlay(alignment: .topLeading) {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(available ? accent : Color.gray)
+                            .frame(width: 5, height: 5)
+                        Text(artwork == nil ? "ORIGINAL" : "EFECTO")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(1.2)
+                    }
+                    .foregroundStyle(.white.opacity(0.79))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.82), in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+                    .padding(9)
+                }
 
             HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(appearance.label(title).capitalized)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
                         .lineLimit(2)
-                    if !available {
-                        Text("No disponible")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                        .minimumScaleFactor(0.84)
+                    Text(!available ? "NO DISPONIBLE" : (selected ? "SELECCIONADO" : "TOCA PARA ELEGIR"))
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .tracking(0.6)
+                        .foregroundStyle(selected ? accent : Color.white.opacity(0.42))
                 }
                 Spacer(minLength: 0)
                 if selected {
@@ -3333,18 +3349,19 @@ private struct DRTExternalPanel: View {
                 }
             }
             .foregroundStyle(.white)
-            .frame(minHeight: 36)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .frame(minHeight: 48)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
         }
         .background(Color.black, in: card)
         .clipShape(card)
         .overlay {
             card.strokeBorder(
                 selected ? accent : Color.white.opacity(0.17),
-                lineWidth: selected ? 1.6 : 1
+                lineWidth: selected ? 1.8 : 1
             )
         }
+        .shadow(color: selected ? accent.opacity(0.13) : .clear, radius: 13, y: 4)
         .contentShape(card)
     }
 
