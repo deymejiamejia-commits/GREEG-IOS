@@ -2197,11 +2197,11 @@ private struct NexusNativeHome: View {
                                 .foregroundStyle(color)
                         }
                         .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(selected ? Color.black : Color.white.opacity(0.9))
+                        .foregroundStyle(selected ? Color(red: 0.66, green: 0.91, blue: 0.87) : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
                         .frame(height: 34)
-                        .background(selected ? Color.white : panel.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? Color.white : Color.white.opacity(0.16), lineWidth: 1))
+                        .background(selected ? Color(red: 0.12, green: 0.21, blue: 0.22) : panel.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? Color(red: 0.51, green: 0.84, blue: 0.80).opacity(0.65) : Color.white.opacity(0.16), lineWidth: 1))
                         
                         .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
                         .frame(minHeight: 44)
@@ -2271,7 +2271,7 @@ private struct NexusNativeHome: View {
          .background(Color.black, in: RoundedRectangle(cornerRadius: 16))
          .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(blue.opacity(0.75), lineWidth: 1.2))
          
-         .shadow(color: blue.opacity(0.18), radius: 10)
+
     }
 
     private func navigationLabel(_ title: String, icon: String, active: Bool) -> some View {
@@ -3272,7 +3272,7 @@ private struct DRTExternalPanel: View {
                                     asset: String? = nil, imageAspect: CGFloat = 1) -> some View {
         let selected = shortcutHologramSelection == slot
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
         return Button {
             selectShortcutHologram(slot.rawValue)
         } label: {
@@ -3287,8 +3287,8 @@ private struct DRTExternalPanel: View {
                         .aspectRatio(imageAspect, contentMode: .fit)
                         .background(.black, in: RoundedRectangle(cornerRadius: 10))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white, lineWidth: 1.4))
-                        .shadow(color: glow, radius: 12)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.12), lineWidth: 1))
+
                         Text(appearance.label(title)).frame(maxWidth: .infinity, alignment: .leading)
                     }.padding(12)
                 } else {
@@ -3297,12 +3297,9 @@ private struct DRTExternalPanel: View {
                 }
             }
             .font(.system(size: 13, weight: .black)).tracking(0.8).foregroundStyle(.white)
-            .background(Color(red: 0.025, green: 0.07, blue: 0.09), in: shape)
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white, glow, .white],
-                                                        startPoint: .topLeading, endPoint: .bottomTrailing),
-                                        lineWidth: selected ? 2.8 : 2.0))
-            .shadow(color: glow.opacity(0.98), radius: selected ? 24 : 17, y: 4)
-            .shadow(color: .white.opacity(0.45), radius: 8)
+            .background(Color(red: 0.083, green: 0.091, blue: 0.106), in: shape)
+            .overlay(shape.strokeBorder(selected ? glow.opacity(0.75) : Color.white.opacity(0.12), lineWidth: 1))
+
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -3464,7 +3461,7 @@ private struct DRTExternalPanel: View {
                     .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 15))
                     .overlay(RoundedRectangle(cornerRadius: 15)
                         .stroke(lucioViolet, lineWidth: 1.7))
-                    .shadow(color: lucioViolet.opacity(0.95), radius: 10)
+
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Ajustes")
@@ -3475,7 +3472,7 @@ private struct DRTExternalPanel: View {
                     .font(.system(size: 29, weight: .black))
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
-                    .shadow(color: lucioViolet, radius: 12)
+
                 Text("ITUNES STORE")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
@@ -3494,8 +3491,7 @@ private struct DRTExternalPanel: View {
                 colors: [.white, Color(red: 0.85, green: 0.62, blue: 1.0), lucioViolet],
                 startPoint: .top, endPoint: .bottom
             ))
-            .shadow(color: lucioViolet, radius: 17)
-            .shadow(color: lucioViolet.opacity(0.85), radius: 26)
+
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
 
@@ -3519,7 +3515,7 @@ private struct DRTExternalPanel: View {
                 .fill(LinearGradient(colors: [.clear, lucioViolet, .white, lucioViolet, .clear],
                                      startPoint: .leading, endPoint: .trailing))
                 .frame(height: 2)
-                .shadow(color: lucioViolet, radius: 12)
+
         }
     }
 
@@ -3570,8 +3566,7 @@ private struct DRTExternalPanel: View {
                     )
                     .allowsHitTesting(false)
             }
-            .shadow(color: lucioViolet.opacity(1.0), radius: 22)
-            .shadow(color: lucioDeepViolet.opacity(0.68), radius: 34)
+
     }
 
     private func lucioSectionTitle(
@@ -3581,7 +3576,7 @@ private struct DRTExternalPanel: View {
             Image(systemName: symbol)
                 .font(.system(size: 24, weight: .heavy))
                 .foregroundStyle(lucioViolet)
-                .shadow(color: lucioViolet, radius: 10)
+
                 .frame(width: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -3595,14 +3590,14 @@ private struct DRTExternalPanel: View {
             Image(systemName: "chevron.right.2")
                 .font(.system(size: 20, weight: .heavy))
                 .foregroundStyle(lucioViolet)
-                .shadow(color: lucioViolet, radius: 8)
+
         }
         .padding(.horizontal, 13)
         .padding(.top, 12)
     }
 
     private var aimbotsSection: some View {
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
         return lucioCard {
             VStack(spacing: 12) {
                 lucioSectionTitle("AIMBOTS", subtitle: "Personaje fijo y opciones debajo", symbol: "scope")
@@ -3619,8 +3614,7 @@ private struct DRTExternalPanel: View {
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 22))
-                    .shadow(color: glow.opacity(0.98), radius: 27)
-                    .shadow(color: .white.opacity(0.5), radius: 11)
+
                     .allowsHitTesting(false)
                     .accessibilityLabel("Personaje 3D estático sin plataforma")
                 GeometryReader { proxy in
@@ -3661,7 +3655,7 @@ private struct DRTExternalPanel: View {
             Circle()
                 .stroke(lucioViolet, lineWidth: 2)
                 .frame(width: 15, height: 15)
-                .shadow(color: lucioViolet, radius: 6)
+
                 .position(end)
         }
         .allowsHitTesting(false)
@@ -3676,29 +3670,26 @@ private struct DRTExternalPanel: View {
         case .chest: symbol = "shield.fill"
         case .drag: symbol = "hand.draw.fill"
         }
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .black))
-                    .foregroundStyle(.white).frame(width: 24).shadow(color: glow, radius: 10)
+                    .foregroundStyle(.white).frame(width: 24)
                 Text(target.spokenName).font(.system(size: 12, weight: .black, design: .rounded))
                     .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
-                Circle().fill(.white).frame(width: 7, height: 7).shadow(color: glow, radius: 8)
+                Circle().fill(.white).frame(width: 7, height: 7)
             }
             .foregroundStyle(.white).padding(.horizontal, 10).frame(width: width, height: 58)
             .background(RoundedRectangle(cornerRadius: 16)
-                .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.07, blue: 0.09), .black],
+                .fill(LinearGradient(colors: [Color(red: 0.083, green: 0.091, blue: 0.106), .black],
                                      startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: 16)
-                .stroke(LinearGradient(colors: [.white, glow, .white],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: active ? 2.8 : 2.0))
-            .shadow(color: glow.opacity(0.98), radius: active ? 22 : 16)
-            .shadow(color: .white.opacity(0.45), radius: 8)
+                .stroke(active ? glow.opacity(0.75) : Color.white.opacity(0.12), lineWidth: 1))
+
         }
         .buttonStyle(.plain)
-        .overlay { VMActivationLightning(trigger: activationBoltName == target.rawValue ? activationBoltCount : 0) }
+
         .disabled(patchBusy).accessibilityValue(active ? "Activado" : "Desactivado")
     }
 
@@ -3727,7 +3718,6 @@ private struct DRTExternalPanel: View {
                         .frame(maxWidth: .infinity)
                         .overlay(RoundedRectangle(cornerRadius: 14)
                             .stroke(lucioViolet, lineWidth: 1.8))
-                        .shadow(color: lucioViolet.opacity(0.85), radius: 14)
 
                     Button {
                         weaponIndex = (weaponIndex + 1) % all.count
@@ -3763,7 +3753,7 @@ private struct DRTExternalPanel: View {
                         .overlay(Capsule().stroke(lucioViolet.opacity(0.75), lineWidth: 1.3))
                 }
                 .buttonStyle(.plain)
-                .overlay { VMActivationLightning(trigger: activationBoltName == choice.rawValue ? activationBoltCount : 0) }
+
                 .disabled(patchBusy)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 15)
@@ -3793,7 +3783,7 @@ private struct DRTExternalPanel: View {
                     .resizable()
                     .scaledToFit()
                     .foregroundStyle(lucioHologramTint(choice))
-                    .shadow(color: lucioHologramTint(choice).opacity(0.56), radius: 13)
+
                     .padding(24)
             }
         }
@@ -3832,7 +3822,7 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramButton(_ choice: DRTHologramChoice) -> some View {
         let selected = shortcutHologramSelection == choice.slot
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
         return Button {
             selectShortcutHologram(choice.rawValue)
         } label: {
@@ -3848,34 +3838,31 @@ private struct DRTExternalPanel: View {
                                 .foregroundStyle(.white).padding(18)
                         }
                     }
-                    .shadow(color: glow.opacity(0.95), radius: 15).padding(4)
+                    .padding(4)
                 }
                 .frame(height: 88)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white, lineWidth: 1.4))
-                .shadow(color: glow, radius: 14)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.12), lineWidth: 1))
+
                 Text(choice.rawValue).font(.system(size: 11, weight: .black, design: .rounded))
                     .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.72)
                     .frame(width: 139, height: 30).multilineTextAlignment(.center)
-                    .shadow(color: glow.opacity(0.8), radius: 6)
+
                 HStack(spacing: 4) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "power")
                     Text(selected ? "SELECCIONADO" : "SELECCIONAR")
                 }
                 .font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
-                .shadow(color: glow, radius: 7)
+
             }
             .padding(7).frame(width: 166, height: 168)
-            .background(Color(red: 0.025, green: 0.07, blue: 0.09),
+            .background(Color(red: 0.083, green: 0.091, blue: 0.106),
                         in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16)
-                .stroke(LinearGradient(colors: [.white, glow, .white],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: selected ? 2.8 : 2.0))
-            .shadow(color: glow.opacity(0.98), radius: selected ? 24 : 17)
-            .shadow(color: .white.opacity(0.45), radius: 8)
+                .stroke(selected ? glow.opacity(0.75) : Color.white.opacity(0.12), lineWidth: 1))
+
         }
         .buttonStyle(.plain)
-        .overlay { VMActivationLightning(trigger: activationBoltName == choice.rawValue ? activationBoltCount : 0) }
+
         .disabled(patchBusy)
         .accessibilityValue(selected ? "Seleccionado" : "Sin seleccionar")
     }
@@ -3933,7 +3920,7 @@ private struct DRTExternalPanel: View {
             .stroke(LinearGradient(colors: [lucioViolet, .white, lucioViolet],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1.9))
-        .shadow(color: lucioViolet.opacity(0.88), radius: 17)
+
     }
 
     private func lucioNavButton(
@@ -3967,7 +3954,7 @@ private struct DRTExternalPanel: View {
                         .stroke(lucioViolet.opacity(0.95), lineWidth: 1.3))
             }
         }
-        .shadow(color: active ? lucioViolet : .clear, radius: active ? 13 : 0)
+
     }
 
     // INICIO modifica únicamente la selección pendiente; ACTIVAR aplica los cambios.
