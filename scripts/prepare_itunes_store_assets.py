@@ -17,6 +17,7 @@ from urllib.parse import quote, urlparse, urlunparse
 ENDPOINT = "https://klyjjjebzsahehqrlenz.supabase.co/functions/v1/private-catalog?action=login_icon"
 ALLOWED_HOST = "klyjjjebzsahehqrlenz.supabase.co"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+JPEG_SIGNATURE = bytes([255, 216, 255])
 MAX_BYTES = 8 * 1024 * 1024
 
 CONTENTS = {
