@@ -2178,7 +2178,7 @@ private struct NexusNativeHome: View {
                         .background(.black, in: Capsule())
                         .overlay(Capsule().strokeBorder(color, lineWidth: 1))
                         
-                        .shadow(color: color.opacity(0.65), radius: 6)
+                        .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
@@ -3067,7 +3067,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
-        let blue = appearance.tint(Color(red: 0.92, green: 0.16, blue: 0.23))
+        let blue = appearance.tint(Color(red: 0.80, green: 0.82, blue: 0.86))
         let pageTitle: String
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
@@ -3094,7 +3094,7 @@ private struct DRTExternalPanel: View {
                         } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 48, height: 48)
-                            .background(Color(red: 0.055, green: 0.07, blue: 0.13),
+                            .background(Color(red: 0.075, green: 0.078, blue: 0.084),
                                         in: RoundedRectangle(cornerRadius: 16))
                             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.24)))
                     }
@@ -3178,8 +3178,10 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
-        let selected = selectedHologramPreviewID == nil && shortcutHologramSelection == slot
+        let available = slot.map { DRTPrivatePatchMetadata.isEnabled($0) } ?? true
+        let selected = available && selectedHologramPreviewID == nil && shortcutHologramSelection == slot
         return Button {
+            guard available else { return }
             selectedHologramPreviewID = nil
             shortcutHologramSelection = selected ? nil : slot
             UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
@@ -3187,59 +3189,76 @@ private struct DRTExternalPanel: View {
             patchDiagnostic = nil
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
-            hologramCardArtwork(title, artwork: artwork, selected: selected)
+            hologramCardArtwork(title, artwork: artwork, selected: selected, available: available)
         }
         .buttonStyle(.plain)
+        .disabled(!available)
+        .opacity(available ? 1 : 0.78)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en ITUNES STORE")
     }
 
-    private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool) -> some View {
-        let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        let preview = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
-        return VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                Color.black
+    private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
+        let card = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let preview = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        return VStack(alignment: .leading, spacing: 9) {
+            ZStack(alignment: .topTrailing) {
+                Color(red: 0.035, green: 0.037, blue: 0.042)
                 if let artwork {
                     NexusRemoteArtwork(url: appearance.artwork(artwork)) { image in
                         if let image {
-                            image.resizable().scaledToFit()
+                            image.resizable().scaledToFit().padding(7)
                         } else {
-                            Image(systemName: "sparkles").font(.system(size: 22, weight: .bold))
-                                .foregroundStyle(glow)
+                            VStack(spacing: 6) {
+                                Image(systemName: "photo").font(.system(size: 25, weight: .light))
+                                Text(available ? "VISTA PREVIA NO DISPONIBLE" : "IMAGEN PENDIENTE")
+                                    .font(.system(size: 8, weight: .semibold)).tracking(0.7)
+                            }
+                            .foregroundStyle(.white.opacity(0.36))
                         }
-                    }.padding(5)
+                    }
                 } else {
-                    Image(systemName: "sparkles").font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(glow).shadow(color: glow, radius: 12)
+                    VStack(spacing: 6) {
+                        Image(systemName: "photo").font(.system(size: 25, weight: .light))
+                        Text("IMAGEN PENDIENTE")
+                            .font(.system(size: 8, weight: .semibold)).tracking(0.7)
+                    }
+                    .foregroundStyle(.white.opacity(0.36))
                 }
-            }
-            .aspectRatio(2.5, contentMode: .fit)
-            .clipShape(preview)
-            .overlay(preview.strokeBorder(.white.opacity(0.94), lineWidth: 1.5))
-            .shadow(color: glow.opacity(0.98), radius: 14)
-            .shadow(color: .white.opacity(0.38), radius: 5)
-            .overlay(alignment: .topTrailing) {
                 if selected {
-                    Image(systemName: "checkmark").font(.system(size: 10, weight: .black))
-                        .foregroundStyle(.black).frame(width: 20, height: 20)
-                        .background(.white, in: Circle()).shadow(color: glow, radius: 10).padding(5)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .black))
+                        .foregroundStyle(.black)
+                        .frame(width: 23, height: 23)
+                        .background(.white, in: Circle())
+                        .padding(8)
+                }
+                if !available {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Text("PAQUETE PENDIENTE")
+                                .font(.system(size: 8, weight: .bold)).tracking(0.8)
+                                .foregroundStyle(.white.opacity(0.9))
+                                .padding(.horizontal, 9).padding(.vertical, 6)
+                                .background(.black.opacity(0.78), in: Capsule())
+                            Spacer()
+                        }
+                    }
+                    .padding(8)
                 }
             }
-            .accessibilityHidden(true)
-            Text(appearance.label(title)).font(.system(size: 11, weight: .black))
-                .tracking(0.7).foregroundStyle(.white)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .shadow(color: glow.opacity(0.8), radius: 5)
+            .aspectRatio(1.48, contentMode: .fit)
+            .clipShape(preview)
+            .overlay(preview.strokeBorder(Color.white.opacity(selected ? 0.52 : 0.12), lineWidth: 1))
+            Text(appearance.label(title))
+                .font(.system(size: 11, weight: .bold)).tracking(0.55)
+                .foregroundStyle(.white.opacity(0.92)).lineLimit(2)
+                .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
         }
-        .padding(8)
-        .background(LinearGradient(colors: [Color(red: 0.025, green: 0.07, blue: 0.09), .black],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing), in: card)
-        .overlay(card.strokeBorder(LinearGradient(colors: [.white, glow, .white],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                                   lineWidth: selected ? 2.8 : 2.0))
-        .shadow(color: glow.opacity(selected ? 1.0 : 0.84), radius: selected ? 23 : 17, y: 3)
-        .shadow(color: .white.opacity(selected ? 0.58 : 0.34), radius: selected ? 9 : 6)
+        .padding(10)
+        .background(Color(red: 0.075, green: 0.078, blue: 0.084), in: card)
+        .overlay(card.strokeBorder(Color.white.opacity(selected ? 0.48 : 0.12), lineWidth: 1))
         .contentShape(card)
     }
 
@@ -3997,6 +4016,7 @@ private struct DRTExternalPanel: View {
         default: slot = nil
         }
         guard let slot else { return }
+        if DRTPrivatePatchMetadata.recentlyUpdated(), !DRTPrivatePatchMetadata.isEnabled(slot) { return }
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
         UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
         UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
@@ -4009,6 +4029,15 @@ private struct DRTExternalPanel: View {
     private func activateSelectedCombination() {
         guard !patchBusy else { return }
         let slots = [shortcutAimSelection, shortcutHologramSelection].compactMap { $0 }
+        if DRTPrivatePatchMetadata.recentlyUpdated(),
+           let unavailable = slots.first(where: { !DRTPrivatePatchMetadata.isEnabled($0) }) {
+            if unavailable.group == .hologram {
+                shortcutHologramSelection = nil
+                UserDefaults.standard.set("__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
+            }
+            patchDiagnostic = "La opción seleccionada ya no está disponible en el catálogo ITUNES STORE. Elige un paquete activo."
+            return
+        }
         guard !slots.isEmpty else {
             patchDiagnostic = "Primero selecciona al menos una opción: CABEZA, CUELLO, PECHO, DRAG o holograma."
             return
@@ -4080,6 +4109,12 @@ private struct DRTExternalPanel: View {
     }
 
     private func refreshPatchSelections() {
+        if DRTPrivatePatchMetadata.recentlyUpdated(),
+           let pending = shortcutHologramSelection,
+           !DRTPrivatePatchMetadata.isEnabled(pending) {
+            shortcutHologramSelection = nil
+            UserDefaults.standard.set("__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
+        }
         let avatar = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
         activeAvatarSlot = avatar
         let hologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
