@@ -21,16 +21,21 @@ from services.greeg_3105_private.bridge import download_private, signed_request
 
 APP_ID = "3105"
 SLOTS = (
-    # INICIO: eight independent selections, including antenna variants.
-    "head", "neck", "chest", "drag",
-    "head_antena", "body_antena", "neck_antena", "drag_antena",
-    # HOLOGRAMAS: each card resolves to its own private package.
-    "bubbles", "nexus_logo", "holo_personaje", "pablo",
-    "mencho", "holo_morty", "holo_bicho_verde", "holo_gregg",
-    # TEXTURAS.
-    "texture_goku", "texture_gordo", "texture_javier_miller",
-    "texture_maduro_nike", "texture_maduro_normal", "texture_maduro_preso_2",
-    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
+    "head",
+    "neck",
+    "chest",
+    "drag",
+    "head_antena",
+    "body_antena",
+    "neck_antena",
+    "drag_antena",
+    "holo_calavera",
+    "holo_fuego",
+    "holo_hallowen",
+    "holo_sangre",
+    "holo_verde",
+    "holo_relieve",
+    "holo_plasmatic"
 )
 
 
