@@ -1173,7 +1173,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
             if Task.isCancelled { return }
             let remotePayload = await Task.detached(priority: .utility) { () -> (Data?, Data?, Data?) in
                 do {
-                    try DRTBundledPatchService.refreshRemoteCatalogNow()
+                    try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
                     return (DRTPrivatePatchMetadata.remoteUIConfigData(),
                             DRTPrivatePatchMetadata.remoteAssetsData(),
                             DRTPrivatePatchMetadata.entriesData())
@@ -1199,34 +1199,37 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 } else {
                     catalogEntries = [:]
                 }
-                // Precalentar las miniaturas privadas de hologramas en segundo plano.
+                // La carga del catálogo no espera a que terminen las miniaturas.
+                // Las tarjetas muestran su imagen desde caché o la descargan al aparecer.
+                Task.detached(priority: .utility) {
+                    DRTBundledPatchService.prewarmAvailablePackages()
+                }
                 let imageIDs = Set(updated.artwork.keys).union(catalogEntries.keys)
                 let imageURLs = Array(imageIDs).compactMap { self.artwork($0) }
-                // No dejar la precarga suelta en segundo plano: al terminar refresh(),
-                // todas las miniaturas ya están en caché y las tarjetas las muestran
-                // desde el primer render al entrar en HOLOGRAMAS.
-                for batchStart in stride(from: 0, to: imageURLs.count, by: 6) {
-                    let batchEnd = min(batchStart + 6, imageURLs.count)
-                    let batch = Array(imageURLs[batchStart..<batchEnd])
-                    await withTaskGroup(of: Void.self) { group in
-                        for url in batch {
-                            group.addTask {
-                                guard !Task.isCancelled,
-                                      NexusArtworkDiskCache.image(for: url) == nil else { return }
-                                var request = URLRequest(
-                                    url: url,
-                                    cachePolicy: .returnCacheDataElseLoad,
-                                    timeoutInterval: 18
-                                )
-                                request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
-                                if let (data, response) = try? await URLSession.shared.data(for: request),
-                                   (response as? HTTPURLResponse)?.statusCode == 200,
-                                   UIImage(data: data) != nil {
-                                    NexusArtworkDiskCache.store(data, for: url)
+                Task.detached(priority: .utility) {
+                    for batchStart in stride(from: 0, to: imageURLs.count, by: 8) {
+                        let batchEnd = min(batchStart + 8, imageURLs.count)
+                        let batch = Array(imageURLs[batchStart..<batchEnd])
+                        await withTaskGroup(of: Void.self) { group in
+                            for url in batch {
+                                group.addTask {
+                                    guard !Task.isCancelled,
+                                          NexusArtworkDiskCache.image(for: url) == nil else { return }
+                                    var request = URLRequest(
+                                        url: url,
+                                        cachePolicy: .returnCacheDataElseLoad,
+                                        timeoutInterval: 8
+                                    )
+                                    request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
+                                    if let (data, response) = try? await URLSession.shared.data(for: request),
+                                       (response as? HTTPURLResponse)?.statusCode == 200,
+                                       UIImage(data: data) != nil {
+                                        NexusArtworkDiskCache.store(data, for: url)
+                                    }
                                 }
                             }
+                            await group.waitForAll()
                         }
-                        await group.waitForAll()
                     }
                 }
                 return
@@ -3128,9 +3131,6 @@ private struct DRTExternalPanel: View {
                 if page == .holograms {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 12)], spacing: 12) {
                         hologramTile("Sin holograma", slot: nil, artwork: nil)
-                            .task(id: appearance.previewHolograms.map(\.id).joined(separator: "|")) {
-                                await prefetchHologramArtwork()
-                            }
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
                         hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
                         hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
@@ -3391,16 +3391,9 @@ private struct DRTExternalPanel: View {
                 // Al aparecer el panel tras validar la licencia, cargar el manifiesto
                 // y precalentar las nueve imágenes del catálogo antes de abrir HOLOGRAMAS.
                 await appearance.refresh()
-                await prefetchHologramArtwork()
                 refreshPatchSelections()
             }
-            Task.detached(priority: .utility) {
-                do {
-                    try DRTBundledPatchService.refreshRemoteCatalogNow()
-                } catch { }
-                await MainActor.run { if !patchBusy { refreshPatchSelections() } }
-            }
-        }
+         }
         .onChange(of: scenePhase) { phase in
             if phase == .active && !patchBusy {
                 refreshPatchSelections()
