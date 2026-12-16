@@ -176,6 +176,17 @@ class DirectActivationTests(unittest.TestCase):
             "private func hologramTile(", 1
         )[1].split("private func hologramCardArtwork(", 1)[0])
 
+    def test_catalog_refresh_does_not_download_every_private_package(self):
+        self.assertNotIn("DRTBundledPatchService.prewarmAvailablePackages()", UI)
+        self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
+        for asset in (
+            "holo_calavera", "holo_fuego", "holo_hallowen",
+            "holo_sangre", "holo_relieve", "holo_plasmatic",
+            "holo_verde"
+        ):
+            self.assertIn('"' + asset + '"', UI)
+        self.assertIn("NexusArtwork-v2", UI)
+
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
             "private func refreshPatchSelections()", 1
