@@ -1408,7 +1408,7 @@ private enum NexusArtworkDiskCache {
               let host = url.host else { return nil }
         let identity = url.absoluteString
         let digest = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
-        let directory = caches.appendingPathComponent("NexusArtwork-v1", isDirectory: true)
+        let directory = caches.appendingPathComponent("NexusArtwork-v2", isDirectory: true)
         do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         catch { return nil }
         return directory.appendingPathComponent(digest + ".img")
@@ -3670,6 +3670,14 @@ private struct DRTExternalPanel: View {
                 } else if let slot = DRTBundledPatchSlot(rawValue: storedAim) {
                     shortcutAimSelection = slot
                 }
+            }
+            // Resume prefetch for the saved AIM choice. Keep the package bytes
+            // only in protected RAM, and never apply anything until ACTIVAR.
+            if let selected = shortcutAimSelection {
+                GREEGProtectedPatchDelivery.prefetchSelected(selected)
+            }
+            if let selected = shortcutHologramSelection {
+                GREEGProtectedPatchDelivery.prefetchSelected(selected)
             }
             Task {
                 // Al aparecer el panel tras validar la licencia, cargar el manifiesto
