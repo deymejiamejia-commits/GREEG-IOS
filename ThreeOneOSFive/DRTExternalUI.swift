@@ -19,55 +19,11 @@ import UniformTypeIdentifiers
 // No toca los archivos del juego ni altera las operaciones existentes.
 private struct VMActivationLightning: View {
     let trigger: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var travel: CGFloat = 0
-    @State private var intensity: Double = 0
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let bolt = Path { p in
-                p.move(to: CGPoint(x: 0, y: h * 0.52))
-                p.addLine(to: CGPoint(x: w * 0.13, y: h * 0.36))
-                p.addLine(to: CGPoint(x: w * 0.26, y: h * 0.66))
-                p.addLine(to: CGPoint(x: w * 0.43, y: h * 0.35))
-                p.addLine(to: CGPoint(x: w * 0.56, y: h * 0.61))
-                p.addLine(to: CGPoint(x: w * 0.73, y: h * 0.31))
-                p.addLine(to: CGPoint(x: w * 0.87, y: h * 0.59))
-                p.addLine(to: CGPoint(x: w, y: h * 0.45))
-            }
-            ZStack {
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(Color(red: 1, green: 0.75, blue: 0.1), lineWidth: 2.5)
-                    .shadow(color: Color.purple, radius: 12)
-                if !reduceMotion {
-                    bolt.trim(from: 0, to: travel)
-                        .stroke(Color.purple, style: StrokeStyle(lineWidth: 12, lineCap: .round, lineJoin: .round))
-                        .blur(radius: 6)
-                    bolt.trim(from: 0, to: travel)
-                        .stroke(Color(red: 1, green: 0.81, blue: 0.22),
-                                style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                        .shadow(color: .purple, radius: 5)
-                    bolt.trim(from: 0, to: travel)
-                        .stroke(.white, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                }
-            }
-            .opacity(intensity)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onChange(of: trigger) { value in
-            guard value > 0 else { return }
-            travel = 0
-            intensity = 1
-            if !reduceMotion {
-                withAnimation(.easeOut(duration: 0.55)) { travel = 1 }
-            }
-            withAnimation(.easeOut(duration: reduceMotion ? 0.2 : 1.05)) {
-                intensity = 0
-            }
-        }
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(Color.white.opacity(trigger > 0 ? 0.58 : 0), lineWidth: 1.2)
+            .allowsHitTesting(false)
     }
 }
 
@@ -2001,42 +1957,15 @@ private struct NexusNativeHome: View {
     var body: some View {
         GeometryReader { viewport in
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 14) {
                     header
                     characterStage
-                        .frame(height: min(720, max(430, min(viewport.size.height - 105,
-                                                               (viewport.size.width - 24) * appearance.number("home.character.heightMultiplier", fallback: 1.48, minimum: 0.8, maximum: 2.4)))))
-                    HStack(spacing: 10) {
-                        Button(action: activateSelection) {
-                            Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
-                                .font(.system(size: 14, weight: .black)).tracking(1.15)
-                                .foregroundStyle(Color.black).frame(maxWidth: .infinity, minHeight: 54)
-                                .background(Color.white, in: RoundedRectangle(cornerRadius: 15))
-                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.white.opacity(0.92), lineWidth: 1))
+                        .frame(height: min(620, max(450, min(viewport.size.height - 125,
+                                                               (viewport.size.width - 24) * 1.34))))
+                        .overlay(alignment: .bottom) {
+                            homeActionDock.padding(12)
                         }
-                        .disabled(isWorking)
-                        Button(action: deactivateSelection) {
-                            Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "power")
-                                .font(.system(size: 14, weight: .black)).tracking(1.05)
-                                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 54)
-                                .background(Color(red: 0.12, green: 0.125, blue: 0.135), in: RoundedRectangle(cornerRadius: 15))
-                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
-                        }
-                        .disabled(isWorking)
-                    }
-                    HStack(spacing: 8) {
-                        ForEach(appearance.tabs, id: \.self) { tab in
-                            if tab == .home {
-                                navigationLabel(tab.title, icon: tab.icon, active: true)
-                                    .accessibilityAddTraits(.isSelected)
-                            } else {
-                                Button { openPage(tab == .status ? .status : .holograms) } label: {
-                                    navigationLabel(tab.title, icon: tab.icon, active: false)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
+                    homeTabDock
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -2052,6 +1981,58 @@ private struct NexusNativeHome: View {
                 catch { break }
             }
         }
+    }
+
+    private var homeActionDock: some View {
+        HStack(spacing: 8) {
+            Button(action: activateSelection) {
+                Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .background(Color.white, in: Capsule())
+            }
+            .disabled(isWorking)
+            Button(action: deactivateSelection) {
+                Label(isWorking ? "ESPERA…" : "DESACTIVAR", systemImage: "power")
+                    .font(.system(size: 11, weight: .bold))
+                    .tracking(0.6)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            }
+            .disabled(isWorking)
+        }
+        .padding(6)
+        .background(Color.black.opacity(0.72), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private var homeTabDock: some View {
+        HStack(spacing: 5) {
+            homeTabLabel("INICIO", icon: "house.fill", selected: true)
+            Button { openPage(.holograms) } label: {
+                homeTabLabel("HOLOGRAMAS", icon: "square.grid.2x2", selected: false)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(5)
+        .background(panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private func homeTabLabel(_ title: String, icon: String, selected: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold))
+            Text(title).font(.system(size: 10, weight: .bold)).tracking(0.8)
+        }
+        .foregroundStyle(selected ? Color.black : Color.white.opacity(0.68))
+        .frame(maxWidth: .infinity, minHeight: 42)
+        .background(selected ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 11))
+        .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 
     private var header: some View {
@@ -2114,8 +2095,8 @@ private struct NexusNativeHome: View {
                         characterLoaded = true
                     }
                 }
-                .frame(width: size.width * 0.82, height: size.height * 0.89)
-                .position(x: size.width / 2, y: size.height * 0.54)
+                .frame(width: size.width * 0.78, height: size.height * 0.78)
+                .position(x: size.width / 2, y: size.height * 0.46)
                 .allowsHitTesting(false)
                 .accessibilityLabel("Personaje GREGG")
                 Rectangle()
@@ -2139,8 +2120,10 @@ private struct NexusNativeHome: View {
                         line.move(to: CGPoint(x: marker.button.x * canvasSize.width,
                                               y: max(70, marker.button.y * canvasSize.height)))
                         line.addLine(to: target)
-                        let color = (activeSlot == marker.slot || activeSlot == marker.antennaSlot) ? blue : blue
-                        context.stroke(line, with: .color(color.opacity(0.8)), lineWidth: 1)
+                        let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot ||
+                            selection == marker.slot || selection == marker.antennaSlot
+                        context.stroke(line, with: .color(Color.white.opacity(selected ? 0.48 : 0.16)),
+                                       lineWidth: selected ? 1.15 : 0.8)
                     }
                 }
                 .allowsHitTesting(false)
@@ -2152,7 +2135,7 @@ private struct NexusNativeHome: View {
                     let antennaSelected = activeSlot == marker.antennaSlot || selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(70, marker.button.y * size.height)
-                    let color = selected || antennaSelected ? blue : blue
+                    let color = selected || antennaSelected ? Color.white : Color.white.opacity(0.48)
                     Button {
                         if expanded {
                             // Cerrar las variantes no debe cambiar ni borrar la opción elegida.
@@ -2171,12 +2154,11 @@ private struct NexusNativeHome: View {
                                 .foregroundStyle(color)
                         }
                         .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 9)
-                        .frame(height: 32)
-                        .background(selected ? Color.white.opacity(0.13) : panel, in: Capsule())
-                        .background(.black, in: Capsule())
-                        .overlay(Capsule().strokeBorder(color, lineWidth: 1))
+                        .foregroundStyle(selected ? Color.black : Color.white.opacity(0.9))
+                        .padding(.horizontal, 11)
+                        .frame(height: 34)
+                        .background(selected ? Color.white : panel.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? Color.white : Color.white.opacity(0.16), lineWidth: 1))
                         
                         .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
                         .frame(minHeight: 44)
@@ -2195,10 +2177,10 @@ private struct NexusNativeHome: View {
                                 .font(.system(size: 10, weight: .heavy))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
                                 .frame(width: 116, height: 32)
-                                .background(panel, in: Capsule())
-                                .overlay(Capsule().strokeBorder(antennaSelected ? Color.white : blue))
+                                .background(antennaSelected ? Color.white : panel, in: Capsule())
+                                .overlay(Capsule().strokeBorder(antennaSelected ? Color.white : Color.white.opacity(0.16)))
                                 
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
