@@ -187,12 +187,12 @@ private struct VMFixedCharacterPanel: View {
 }
 
     private enum VMStoreTheme {
-    static let gold = Color(red: 1.0, green: 0.75, blue: 0.11)
-    static let goldLight = Color(red: 1.0, green: 0.98, blue: 0.62)
-    static let purple = Color(red: 0.88, green: 0.12, blue: 1.0)
-    static let dark = Color(red: 0.06, green: 0.0, blue: 0.12)
+    static let gold = Color(red: 0.24, green: 0.86, blue: 1.0)
+    static let goldLight = Color.white
+    static let purple = Color(red: 0.24, green: 0.86, blue: 1.0)
+    static let dark = Color(red: 0.004, green: 0.012, blue: 0.020)
     static let goldGradient = LinearGradient(
-        colors: [goldLight, gold, Color(red: 0.65, green: 0.26, blue: 0.01), goldLight],
+        colors: [.white, gold, .white],
         startPoint: .topLeading, endPoint: .bottomTrailing
     )
 }
@@ -598,17 +598,17 @@ private struct VMExternalExactLoginView: View {
 
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
-    // Lucio Cheats: violeta eléctrico, negro brillante y verde únicamente para ON.
-    static let red = Color(red: 0.69, green: 0.10, blue: 1.00)
-    static let pink = Color(red: 0.88, green: 0.56, blue: 1.00)
-    static let cyan = Color(red: 0.76, green: 0.60, blue: 1.00)
-    static let blue = Color(red: 0.32, green: 0.08, blue: 0.76)
-    static let green = Color(red: 0.13, green: 0.98, blue: 0.55)
-    static let electricBlue = Color(red: 0.61, green: 0.13, blue: 1.00)
-    static let gold = Color(red: 0.90, green: 0.69, blue: 1.00)
-    static let purple = Color(red: 0.64, green: 0.12, blue: 1.00)
-    static let ink = Color(red: 0.008, green: 0.003, blue: 0.018)
-    static let panel = Color(red: 0.018, green: 0.005, blue: 0.035)
+    // Paleta fija de luz hielo: blanco intenso, azul eléctrico y negro profundo.
+    static let red = Color(red: 0.24, green: 0.86, blue: 1.00)
+    static let pink = Color(red: 0.24, green: 0.86, blue: 1.00)
+    static let cyan = Color(red: 0.24, green: 0.86, blue: 1.00)
+    static let blue = Color(red: 0.08, green: 0.30, blue: 0.42)
+    static let green = Color(red: 0.24, green: 0.86, blue: 1.00)
+    static let electricBlue = Color(red: 0.24, green: 0.86, blue: 1.00)
+    static let gold = Color.white
+    static let purple = Color(red: 0.24, green: 0.86, blue: 1.00)
+    static let ink = Color(red: 0.004, green: 0.012, blue: 0.020)
+    static let panel = Color(red: 0.008, green: 0.025, blue: 0.038)
 }
 
 /// Plasma rojo continuo en el cuadro entero y electricidad dorada en las acciones.
@@ -2310,8 +2310,8 @@ private struct DRTExternalPanel: View {
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
-    private let lucioViolet = Color(red: 0.92, green: 0.12, blue: 0.20)
-    private let lucioDeepViolet = Color(red: 0.48, green: 0.015, blue: 0.055)
+    private let lucioViolet = Color(red: 0.24, green: 0.86, blue: 1.0)
+    private let lucioDeepViolet = Color(red: 0.035, green: 0.18, blue: 0.26)
 
     private func setRemoteBackdrop(_ name: String) {
         backdropPlayer?.pause()
