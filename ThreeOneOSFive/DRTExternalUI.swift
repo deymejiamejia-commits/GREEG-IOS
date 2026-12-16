@@ -3090,6 +3090,8 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_gregg_logo", fallback: "HOLO GREGG LOGO"), slot: .greggPersonalizado, artwork: "holo_gregg_logo")
                         hologramTile(appearance.catalogTitle("holo_morty", fallback: "HOLO MORTY"), slot: .holoMorty, artwork: "holo_morty")
                         hologramTile(appearance.catalogTitle("holo_bicho_raro", fallback: "HOLO BICHO RARO"), slot: .holoBichoRaro, artwork: "holo_bicho_raro")
+                        hologramTile(appearance.catalogTitle("holo_relieve", fallback: "HOLO RELIEVE"), slot: .holoRelieve, artwork: "holo_relieve")
+                        hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLASMATIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                     }
                 }

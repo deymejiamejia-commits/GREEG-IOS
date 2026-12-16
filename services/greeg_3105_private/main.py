@@ -439,6 +439,88 @@ async def register_client_attestation_key(
         raise HTTPException(503, "Attestation registration unavailable.")
 
 
+HOLOGRAM_STORAGE_HOST = "klyjjjebzsahehqrlenz.supabase.co"
+HOLOGRAM_PREVIEW_HOST = "https://itunes-store-private-api.onrender.com"
+HOLOGRAM_IMAGE_LIMIT = 2_000_000
+HOLOGRAM_IMAGE_PATH = re.compile(
+    r"/storage/v1/object/sign/nexus-hack-private/imagenes hologramas/[A-Za-z0-9 _().-]+\.(png|jpe?g)",
+    re.IGNORECASE,
+)
+
+
+def hologram_storage_url(raw: str) -> httpx.URL:
+    url = httpx.URL(raw)
+    token = url.params.get("token", "")
+    if (url.scheme != "https" or url.host != HOLOGRAM_STORAGE_HOST
+            or url.port not in (None, 443) or url.userinfo or url.fragment
+            or not HOLOGRAM_IMAGE_PATH.fullmatch(url.path)
+            or len(url.params.multi_items()) != 1
+            or not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", token)):
+        raise ValueError("Invalid signed hologram URL")
+    return url
+
+
+def render_hologram_links(raw: bytes) -> bytes:
+    catalog = json.loads(raw)
+    for collection, field, prefix in (
+        ("slots", "imageURL", "holo_"),
+        ("remote_assets", "url", "holo_image_"),
+    ):
+        entries = catalog.get(collection)
+        if not isinstance(entries, dict):
+            continue
+        for key, entry in entries.items():
+            if not key.startswith(prefix) or not isinstance(entry, dict):
+                continue
+            source = entry.get(field)
+            if not isinstance(source, str):
+                continue
+            try:
+                url = hologram_storage_url(source)
+            except (ValueError, httpx.InvalidURL):
+                continue
+            ticket = base64.urlsafe_b64encode(str(url).encode()).decode().rstrip("=")
+            entry[field] = f"{HOLOGRAM_PREVIEW_HOST}/api/v1/hologram-preview/{ticket}"
+    return json.dumps(catalog, separators=(",", ":")).encode()
+
+
+@app.get("/api/v1/hologram-preview/{ticket}", include_in_schema=False)
+async def hologram_preview(ticket: str) -> Response:
+    # The ticket carries the existing short-lived Storage signature. Storage
+    # still verifies it, and the upstream is restricted to the preview folder.
+    try:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,1350}", ticket):
+            raise ValueError("Invalid ticket")
+        decoded = base64.urlsafe_b64decode(ticket + "=" * (-len(ticket) % 4))
+        url = hologram_storage_url(decoded.decode())
+    except (ValueError, httpx.InvalidURL):
+        raise HTTPException(404, "Miniatura no disponible.")
+    try:
+        async with httpx.AsyncClient(timeout=8, follow_redirects=False) as client:
+            async with client.stream("GET", url) as image:
+                if image.status_code in (400, 401, 403, 404):
+                    raise HTTPException(404, "Miniatura no disponible. Actualiza el catálogo.")
+                if image.status_code != 200:
+                    raise HTTPException(502, "Almacenamiento de miniaturas no disponible.")
+                data = bytearray()
+                async for chunk in image.aiter_bytes(chunk_size=64 * 1024):
+                    if len(data) + len(chunk) > HOLOGRAM_IMAGE_LIMIT:
+                        raise HTTPException(502, "Miniatura demasiado grande.")
+                    data.extend(chunk)
+    except httpx.HTTPError:
+        raise HTTPException(502, "Almacenamiento de miniaturas no disponible.")
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime = "image/png"
+    elif data.startswith(b"\xff\xd8\xff"):
+        mime = "image/jpeg"
+    else:
+        raise HTTPException(502, "Formato de miniatura no válido.")
+    return Response(bytes(data), media_type=mime, headers={
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @app.post("/api/v1/catalog")
 async def get_protected_catalog(
     request: LicenseRequest, claims: dict = Depends(authorize)
@@ -451,7 +533,7 @@ async def get_protected_catalog(
         raw = await asyncio.to_thread(download_private, request.app_id, "catalog_metadata_v2")
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Private metadata unavailable.")
-    raw = _validate_private_metadata(raw, request.app_id)
+    raw = render_hologram_links(_validate_private_metadata(raw, request.app_id))
     encrypted = encrypt_private_response(raw, request, claims, "catalog")
     return Response(encrypted, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
