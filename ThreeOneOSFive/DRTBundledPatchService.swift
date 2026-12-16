@@ -1080,9 +1080,18 @@ enum DRTBundledPatchService {
               !rule.relativePath.hasPrefix("/") else {
             throw DRTBundledPatchError.unexpectedContents
         }
-        if let serverTarget = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath,
-           serverTarget != rule.relativePath {
-            throw DRTBundledPatchError.unexpectedContents
+        // The private catalog may publish the approved target DIRECTORY,
+        // whereas the authenticated .3105 package holds the actual file path.
+        // Never use the directory as an output file or invent a filename.
+        // Require the decoded package rule to stay inside that server-approved
+        // directory (or to match an exact file hint) before writing anything.
+        if let serverTarget = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath {
+            guard (try? PatchPathValidator.canonicalRelativePath(serverTarget)) == serverTarget,
+                  rule.relativePath == serverTarget ||
+                    rule.relativePath.hasPrefix(serverTarget + "/")
+            else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
         }
         guard !project.isPrivate, project.rules.count == 1,
               (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID)) == project.rules[0].bundleID,
