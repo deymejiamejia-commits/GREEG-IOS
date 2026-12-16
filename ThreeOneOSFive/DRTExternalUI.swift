@@ -1903,6 +1903,8 @@ private struct NexusNativeHome: View {
     let openPage: (NexusHomePage) -> Void
     let selectTarget: (String) -> Void
     let activeSlot: DRTBundledPatchSlot?
+    let activeHologramSlot: DRTBundledPatchSlot?
+    let canActivate: Bool
     let activateSelection: () -> Void
     let deactivateSelection: () -> Void
     let isWorking: Bool
@@ -1965,6 +1967,7 @@ private struct NexusNativeHome: View {
                         .overlay(alignment: .bottom) {
                             homeActionDock.padding(12)
                         }
+                    if activeSlot != nil || activeHologramSlot != nil { activeCombinationCard }
                     homeTabDock
                 }
                 .padding(.horizontal, 12)
@@ -1993,7 +1996,7 @@ private struct NexusNativeHome: View {
                     .frame(maxWidth: .infinity, minHeight: 42)
                     .background(Color.white, in: Capsule())
             }
-            .disabled(isWorking)
+            .disabled(isWorking || !canActivate)
             Button(action: deactivateSelection) {
                 Label(isWorking ? "ESPERA…" : "DESACTIVAR", systemImage: "power")
                     .font(.system(size: 11, weight: .bold))
@@ -2003,11 +2006,45 @@ private struct NexusNativeHome: View {
                     .background(Color.white.opacity(0.08), in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
             }
-            .disabled(isWorking)
+            .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
         }
         .padding(6)
         .background(Color.black.opacity(0.72), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private var activeCombinationCard: some View {
+        HStack(spacing: 12) {
+            if let hologram = activeHologramSlot {
+                NexusRemoteArtwork(url: appearance.artwork(hologram.privateCatalogKey)) { image in
+                    if let image {
+                        image.resizable().scaledToFit()
+                    } else {
+                        Image(systemName: "cube").foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 52, height: 42)
+                .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Combinación activa", systemImage: "checkmark.circle.fill")
+                    .font(.caption.weight(.semibold))
+                if let slot = activeSlot {
+                    Text(appearance.catalogTitle(slot.privateCatalogKey,
+                                                 fallback: slot.rawValue.replacingOccurrences(of: "_", with: " ")))
+                }
+                if let hologram = activeHologramSlot {
+                    Text(appearance.catalogTitle(hologram.privateCatalogKey,
+                                                 fallback: hologram.privateCatalogKey.replacingOccurrences(of: "_", with: " ").capitalized))
+                }
+            }
+            .font(.subheadline)
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(panel, in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
     }
 
     private var homeTabDock: some View {
@@ -2270,6 +2307,13 @@ private struct DRTExternalPanel: View {
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
     @State private var selectedHologramPreviewID: String?
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
+    @AppStorage("greeg.3105.in-app-combination.v1") private var localCombination = ""
+
+    private var localActiveSlots: [DRTBundledPatchSlot] {
+        localCombination.split(separator: ",").compactMap {
+            DRTBundledPatchSlot(rawValue: String($0))
+        }
+    }
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
@@ -3286,7 +3330,9 @@ private struct DRTExternalPanel: View {
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
                                 openPage: openNativePage, selectTarget: selectHomeTarget,
-                                activeSlot: activeAvatarSlot,
+                                activeSlot: localActiveSlots.first { $0.group == .avatar },
+                                activeHologramSlot: localActiveSlots.first { $0.group == .hologram },
+                                canActivate: shortcutAimSelection != nil || shortcutHologramSelection != nil,
                                 activateSelection: activateSelectedCombination,
                                 deactivateSelection: deactivateAppliedCombination,
                                 isWorking: patchBusy,
@@ -3988,88 +4034,27 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    private static let uiActivatedSlotsKey = "greeg.3105.ui-activated-slots.v1"
-
     private func activateSelectedCombination() {
         guard !patchBusy else { return }
         let slots = [shortcutAimSelection, shortcutHologramSelection].compactMap { $0 }
+        guard !slots.isEmpty else { return }
         if DRTPrivatePatchMetadata.recentlyUpdated(),
-           let unavailable = slots.first(where: { !DRTPrivatePatchMetadata.isEnabled($0) }) {
-            if unavailable.group == .hologram {
-                shortcutHologramSelection = nil
-                UserDefaults.standard.set("__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
-            }
-            patchDiagnostic = "La opción seleccionada ya no está disponible en el catálogo ITUNES STORE. Elige un paquete activo."
+           slots.contains(where: { !DRTPrivatePatchMetadata.isEnabled($0) }) {
+            patchDiagnostic = "Una opción seleccionada ya no está disponible. Elige otra en el catálogo."
             return
         }
-        guard !slots.isEmpty else {
-            patchDiagnostic = "Primero selecciona al menos una opción: CABEZA, CUELLO, PECHO, DRAG o holograma."
-            return
-        }
-        guard Set(slots.map { String(describing: $0.group) }).count == slots.count else {
-            patchDiagnostic = "Selecciona solo una opción por categoría."
-            return
-        }
-        let previousIDs = UserDefaults.standard.stringArray(forKey: Self.uiActivatedSlotsKey) ?? []
-        let selectedGroups = Set(slots.map { String(describing: $0.group) })
-        let retainedSlots = previousIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
-            .filter { !selectedGroups.contains(String(describing: $0.group)) }
-        let trackedSlots = retainedSlots + slots
-
-        patchBusy = true
+        localCombination = slots.map(\.rawValue).joined(separator: ",")
         patchDiagnostic = nil
-        Task.detached(priority: .userInitiated) {
-            let outcome = Result<Void, Error> {
-                                try DRTCombinedPatchCoordinator.apply(slots)
-            }
-            await MainActor.run {
-                patchBusy = false
-                switch outcome {
-                case .success:
-                    UserDefaults.standard.set(trackedSlots.map(\.rawValue), forKey: Self.uiActivatedSlotsKey)
-                    refreshPatchSelections()
-                    patchDiagnostic = "Combinación activada correctamente."
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    announcer.announce("Combinación activada")
-                case .failure(let error):
-                    refreshPatchSelections()
-                    patchDiagnostic = Self.patchFailureDescription(error)
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                    announcer.announce("No se pudo activar la combinación")
-                }
-            }
-        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        announcer.announce("Combinación activada")
     }
 
     private func deactivateAppliedCombination() {
-        guard !patchBusy else { return }
-        let ids = UserDefaults.standard.stringArray(forKey: Self.uiActivatedSlotsKey) ?? []
-        let slots = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
-        guard !slots.isEmpty else {
-            patchDiagnostic = "No hay una combinación activada desde esta app para desactivar."
-            return
-        }
-        patchBusy = true
+        guard !patchBusy, !localCombination.isEmpty else { return }
+        localCombination = ""
         patchDiagnostic = nil
-        Task.detached(priority: .userInitiated) {
-            let outcome = Result<Int, Error> { try DRTCombinedPatchCoordinator.deactivate(slots) }
-            await MainActor.run {
-                patchBusy = false
-                switch outcome {
-                case .success(let restored):
-                    UserDefaults.standard.removeObject(forKey: Self.uiActivatedSlotsKey)
-                    refreshPatchSelections()
-                    patchDiagnostic = restored > 0 ? "Combinación desactivada. Se restauró el estado original." : "La combinación ya estaba desactivada."
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    announcer.announce("Combinación desactivada")
-                case .failure(let error):
-                    refreshPatchSelections()
-                    patchDiagnostic = Self.patchFailureDescription(error)
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                    announcer.announce("No se pudo desactivar la combinación")
-                }
-            }
-        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        announcer.announce("Combinación desactivada")
     }
 
     private func refreshPatchSelections() {
