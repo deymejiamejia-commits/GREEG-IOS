@@ -3402,7 +3402,14 @@ private struct DRTExternalPanel: View {
             }
         }
         .onChange(of: scenePhase) { phase in
-            if phase == .active && !patchBusy { refreshPatchSelections() }
+            if phase == .active && !patchBusy {
+                refreshPatchSelections()
+                // Warm the private catalog off the main thread after returning
+                // from background so ACTIVAR does not pay the cold-start cost.
+                Task.detached(priority: .utility) {
+                    try? DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
+                }
+            }
         }
         .sheet(isPresented: $showingProfileID) { freeFireIDSheet }
         .sheet(isPresented: $showingDiagnostics) {
