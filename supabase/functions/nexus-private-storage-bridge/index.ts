@@ -1,4 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
+import { Buffer } from "node:buffer";
+import bplistParser from "npm:bplist-parser@0.3.2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS") || "";
@@ -10,8 +12,8 @@ if (!SUPABASE_URL || !serviceKey) throw new Error("Supabase server credentials a
 const admin = createClient(SUPABASE_URL, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const BUCKET = "nexus-hack-private";
 const PUBLIC_KEYS: Record<string, string> = {
-  "3105": "A+SECP/I1ghVZoMlvMiBgEPfV/DLIEJyluSl+maRtQo=",
-  "3106": "A+SECP/I1ghVZoMlvMiBgEPfV/DLIEJyluSl+maRtQo=",
+  "3105": "tlnrxnnlmom2KUIngPI9Po0aihvouQcShAqGZoRziGA=",
+  "3106": "8VxZNvbbg51SpLnLRn9HsgkqUwnxQOMgB3yCoPWWezM=",
 };
 const SLOT_ALIASES: Record<string, string> = {};
 const ALLOWED_QUOTA_KINDS = new Set(["ip", "key", "download", "catalog"]);
@@ -67,6 +69,97 @@ async function consumeChallenge(id: string): Promise<boolean> {
     .is("consumed_at", null).select("id");
   return !error && !!data && data.length === 1;
 }
+
+const PACKAGE_MAGIC = new TextEncoder().encode("3105PATCH\\0");
+function validTargetPath(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 512 &&
+    !value.startsWith("/") && !value.includes("\\\\") &&
+    !value.split("/").includes("..") &&
+    value.split("/").every(part => part.length > 0 && part !== ".");
+}
+function packageMetadata(bytes: Uint8Array): { packageID: string; targetPath?: string } {
+  if (bytes.length <= PACKAGE_MAGIC.length ||
+      !PACKAGE_MAGIC.every((v, i) => bytes[i] === v)) throw new Error("package_magic_invalid");
+  const parsed = bplistParser.parseBuffer(Buffer.from(bytes.subarray(PACKAGE_MAGIC.length)));
+  const envelope = Array.isArray(parsed) ? parsed[0] : parsed;
+  const packageID = envelope?.packageID;
+  if (typeof packageID !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(packageID)) {
+    throw new Error("package_identity_invalid");
+  }
+  let found: string | undefined;
+  let visited = 0;
+  const visit = (value: unknown, depth: number) => {
+    if (depth > 8 || !value || typeof value !== "object" ||
+        value instanceof Uint8Array || value instanceof ArrayBuffer) return;
+    if (++visited > 20000) throw new Error("package_metadata_too_complex");
+    if (Array.isArray(value)) { for (const item of value) visit(item, depth + 1); return; }
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      if (["targetPath", "relativePath", "relative_path"].includes(key) &&
+          typeof item === "string" && validTargetPath(item)) {
+        if (found && found !== item) throw new Error("ambiguous_package_target_path");
+        found = item;
+      } else visit(item, depth + 1);
+    }
+  };
+  visit(envelope, 0);
+  return { packageID: packageID.toLowerCase(), ...(found ? { targetPath: found } : {}) };
+}
+async function buildCatalogMetadata(appId: string): Promise<Response> {
+  const { data: rows, error } = await admin.from("catalog_assets")
+    .select("asset_key,display_name,category,object_path,content_type,enabled,metadata,app_ids")
+    .contains("app_ids", [appId]);
+  if (error || !Array.isArray(rows)) return json({ error: "catalog_query_failed" }, 503);
+  const byKey = new Map(rows.map((row: any) => [row.asset_key, row]));
+  const slots: Record<string, unknown> = {};
+  for (const slot of ALLOWED_SLOTS) {
+    const row: any = byKey.get(slot);
+    if (!row || row.enabled !== true || !row.app_ids?.includes(appId) ||
+        !["control", "hologram"].includes(row.category)) {
+      return json({ error: "catalog_incomplete", slot }, 503);
+    }
+    const { data: file, error: storageError } = await admin.storage.from(BUCKET).download(row.object_path);
+    if (storageError || !file) return json({ error: "package_unavailable", slot }, 503);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!bytes.length || bytes.length > 32 * 1024 * 1024) return json({ error: "invalid_package_size", slot }, 503);
+    const identity = packageMetadata(bytes);
+    const entry: Record<string, unknown> = {
+      packageID: identity.packageID,
+      sha256: await sha256(bytes),
+      displayName: String(row.display_name || slot).slice(0, 48),
+      category: row.category,
+      enabled: true,
+      deleted: false,
+      generation: 1,
+    };
+    const configuredTarget = row.metadata?.target_path;
+    const targetPath = validTargetPath(configuredTarget) ? configuredTarget : identity.targetPath;
+    if (!targetPath) return json({ error: "package_target_path_missing", slot }, 503);
+    entry.targetPath = targetPath;
+    const previewKey = row.metadata?.preview_asset_key;
+    const preview: any = typeof previewKey === "string" ? byKey.get(previewKey) : null;
+    if (preview && preview.enabled === true && ["image", "texture_image"].includes(preview.category)) {
+      const signed = await admin.storage.from(BUCKET).createSignedUrl(preview.object_path, 600);
+      if (!signed.error && signed.data?.signedUrl) {
+        const raw = signed.data.signedUrl;
+        entry.imageURL = raw.startsWith("https://") ? raw :
+          raw.startsWith("/storage/v1/") ? SUPABASE_URL + raw :
+          SUPABASE_URL + "/storage/v1" + (raw.startsWith("/") ? raw : "/" + raw);
+      }
+    }
+    slots[slot] = entry;
+  }
+  const body = JSON.stringify({ version: 2, app_id: appId, slots, backgroundImageURL: null });
+  const bytes = new TextEncoder().encode(body);
+  return new Response(bytes, { status: 200, headers: {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": String(bytes.length),
+    "X-VM-SHA256": await sha256(bytes),
+    "Cache-Control": "no-store, private",
+    "X-Content-Type-Options": "nosniff",
+  }});
+}
+
 async function downloadAsset(appId: string, slot: string): Promise<Response> {
   if (!/^[a-z0-9_]{1,64}$/.test(slot)) return json({ error: "invalid_slot" }, 400);
   const assetKey = SLOT_ALIASES[slot] || slot;
@@ -111,6 +204,7 @@ Deno.serve(async (req: Request) => {
     if (nonceError) return json({ error: "request_replayed" }, 409);
     await admin.from("nexus_bridge_nonces").delete().lt("expires_at", new Date().toISOString());
 
+    if (op === "download" && slot === "catalog_metadata_v2") return await buildCatalogMetadata(appId);
     if (op === "download") return await downloadAsset(appId, slot);
 
     if (op === "quota") {
@@ -168,7 +262,7 @@ Deno.serve(async (req: Request) => {
         const { data: registered, error } = await admin.from("nexus_client_attestation_keys").select("id")
           .eq("app_id", appId).eq("license_hash", p.license_hash).eq("device_hash", p.device_hash)
           .eq("key_id", p.key_id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
-        if (error || !registered) return json({ error: "client_key_not_registered" }, 403);
+        if (error || !registered) return json({ error: "client_key_not_registered", re_enroll: true }, 409);
       }
       const challengeId = crypto.randomUUID();
       const random = new Uint8Array(32); crypto.getRandomValues(random);
