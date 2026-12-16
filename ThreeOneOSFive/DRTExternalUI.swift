@@ -3235,16 +3235,23 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
-        let tint = selected ? Color(red: 0.78, green: 0.80, blue: 0.84) : Color.gray
-        return VStack(spacing: compact ? 4 : 8) {
-            Image(systemName: icon).font(.system(size: compact ? 18 : 23))
-            Text(appearance.label(title)).font((compact ? Font.caption2 : .subheadline).weight(.bold))
+        let accent = Color(red: 0.56, green: 0.88, blue: 0.84)
+        return VStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: compact ? 17 : 19, weight: .semibold))
+                .frame(height: 22)
+            Text(appearance.label(title))
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .tracking(1)
+                .lineLimit(1)
         }
-        .foregroundStyle(tint)
-        .frame(maxWidth: .infinity, minHeight: compact ? 49 : 74)
-        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(selected ? 1 : 0.35)))
-        
+        .foregroundStyle(selected ? accent : Color.white.opacity(0.52))
+        .frame(maxWidth: .infinity, minHeight: compact ? 56 : 64)
+        .background(selected ? accent.opacity(0.11) : Color.white.opacity(0.035),
+                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+            .strokeBorder(selected ? accent.opacity(0.70) : Color.white.opacity(0.09),
+                          lineWidth: 1))
     }
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
