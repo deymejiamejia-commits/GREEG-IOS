@@ -1922,6 +1922,8 @@ private struct NexusNativeHome: View {
     let isWorking: Bool
     let editProfileID: () -> Void
     @State private var characterLoaded = false
+    @State private var ambientPulse = false
+    @State private var introVisible = false
     @State private var expandedMarker: String?
     @State private var antennaPreview: String?
 
@@ -1973,9 +1975,13 @@ private struct NexusNativeHome: View {
             ScrollView {
                 VStack(spacing: 14) {
                     header
+                        .offset(y: introVisible ? 0 : -12)
+                        .opacity(introVisible ? 1 : 0)
                     characterStage
                         .frame(height: min(620, max(360, min(viewport.size.height - 200,
                                                                (viewport.size.width - 24) * 1.34))))
+                        .scaleEffect(introVisible ? 1 : 0.96)
+                        .opacity(introVisible ? 1 : 0)
                     if activeSlot != nil || activeHologramSlot != nil {
                         activeCombinationCard
                     }
@@ -1996,6 +2002,14 @@ private struct NexusNativeHome: View {
                 .background(.regularMaterial)
         }
         .background { NexusSpaceBackdrop(dimming: 0.52).ignoresSafeArea() }
+        .onAppear {
+            withAnimation(.spring(response: 0.65, dampingFraction: 0.82)) {
+                introVisible = true
+            }
+            if !UIAccessibility.isReduceMotionEnabled {
+                ambientPulse = true
+            }
+        }
         .task {
             while !Task.isCancelled {
                 if scenePhase == .active { await appearance.refresh() }
@@ -2064,12 +2078,19 @@ private struct NexusNativeHome: View {
                                                  fallback: hologram.privateCatalogKey.replacingOccurrences(of: "_", with: " ").capitalized))
                 }
             }
-            .font(.subheadline)
+            .font(.subheadline.weight(.semibold))
             Spacer(minLength: 0)
+            Image(systemName: "waveform.path")
+                .foregroundStyle(Color(red: 0.16, green: 0.98, blue: 0.43))
+                .font(.system(size: 20, weight: .semibold))
         }
-        .padding(12)
+        .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(panel, in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(red: 0.015, green: 0.11, blue: 0.06),
+                    in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18)
+            .strokeBorder(Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.44)))
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .accessibilityElement(children: .combine)
     }
 
@@ -2101,8 +2122,13 @@ private struct NexusNativeHome: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text("ITUNES STORE").foregroundColor(.white)
-                    .font(.title3.weight(.semibold))
+                Text("ITUNES STORE")
+                    .foregroundStyle(
+                        LinearGradient(colors: [.white, Color(red: 0.42, green: 1.0, blue: 0.65)],
+                                       startPoint: .leading, endPoint: .trailing)
+                    )
+                    .font(.system(size: 23, weight: .black, design: .rounded))
+                    .tracking(0.8)
                 Text("CATÁLOGO PRIVADO")
                     .font(.system(size: 9, weight: .black))
                     .tracking(2.4)
@@ -2133,11 +2159,14 @@ private struct NexusNativeHome: View {
             ZStack {
                 Color.black
                 RadialGradient(
-                    colors: [Color.white.opacity(0.085), .clear],
+                    colors: [Color(red: 0.10, green: 0.94, blue: 0.47).opacity(ambientPulse ? 0.19 : 0.08),
+                             Color(red: 0.10, green: 0.42, blue: 0.95).opacity(0.08), .clear],
                     center: .init(x: 0.50, y: 0.34),
                     startRadius: 8,
-                    endRadius: size.width * 0.82
+                    endRadius: size.width * (ambientPulse ? 0.96 : 0.68)
                 )
+                .animation(.easeInOut(duration: 2.7).repeatForever(autoreverses: true),
+                           value: ambientPulse)
                 RadialGradient(
                     colors: [Color.white.opacity(0.035), .clear],
                     center: .init(x: 0.08, y: 0.82),
@@ -2225,7 +2254,9 @@ private struct NexusNativeHome: View {
                         .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.16) : panel.opacity(0.96), in: Capsule())
                         .overlay(Capsule().strokeBorder(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16), lineWidth: 1))
                         
-                        .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
+                        .shadow(color: selected ? Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.48) : .black.opacity(0.20),
+                                radius: selected ? 10 : 2, y: 1)
+                        .animation(.spring(response: 0.32, dampingFraction: 0.65), value: selected)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
