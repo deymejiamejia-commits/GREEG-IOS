@@ -70,7 +70,7 @@ async function consumeChallenge(id: string): Promise<boolean> {
   return !error && !!data && data.length === 1;
 }
 
-const PACKAGE_MAGIC = new TextEncoder().encode("3105PATCH\\0");
+const PACKAGE_MAGIC = new TextEncoder().encode("3105PATCH\0");
 function validTargetPath(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 512 &&
     !value.startsWith("/") && !value.includes("\\\\") &&
