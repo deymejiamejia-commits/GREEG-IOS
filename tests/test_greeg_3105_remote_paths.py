@@ -43,9 +43,9 @@ class ProtectedPatchWorkflowTests(unittest.TestCase):
 
     def test_grant_is_retained_while_accessing_target(self):
         self.assertIn("accessGrants.append(grant)", DEVICE)
-        self.assertIn("for grant in accessGrants { bad_query_release(grant) }", DEVICE)
+        self.assertIn("for grant in accessGrants { SandboxAccess.release(grant) }", DEVICE)
         self.assertIn("let grant = ContainerStore.grantContainerAccess(containerPath)", PATCH)
-        self.assertIn("if grant >= 0 { bad_query_release(grant) }", PATCH)
+        self.assertIn("defer { SandboxAccess.release(grant) }", PATCH)
 
     def test_in_app_activate_and_deactivate_controls_are_present(self):
         self.assertIn("Button(action: activateSelection)", PATCH)
