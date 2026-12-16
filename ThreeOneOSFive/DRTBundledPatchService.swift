@@ -163,12 +163,13 @@ enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
-            // Catálogo ITUNES STORE: 8 controles y 7 hologramas. Sin TEXTURAS.
+            // ITUNES STORE vigente: 8 controles y 7 hologramas habilitados.
+            // Morty y Bicho Raro son tombstones: no deben bloquear el catálogo completo.
             let requiredSlots: Set<String> = [
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
                 "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-                "holo_morty", "holo_bicho_raro", "holo_verde", "holo_relieve", "holo_plasmatic"
+                "holo_verde", "holo_relieve", "holo_plasmatic"
             ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
