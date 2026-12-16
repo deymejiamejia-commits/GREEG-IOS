@@ -177,6 +177,7 @@ enum DRTClientAttestation {
             "challenge_id": enrollment.id, "challenge": enrollment.token,
             "key_id": current.keyID, "public_key_b64": publicKeyB64,
             "encryption_public_key_b64": encryptionPublicKeyB64,
+            "crypto_version": 2,
             "client_signature": signature
         ], to: registerURL, session: session)
         current.registeredAt = Date().timeIntervalSince1970
@@ -238,6 +239,7 @@ enum DRTClientAttestation {
         )
         var payload = base
         payload["attestation"] = [
+            "crypto_version": 2,
             "key_id": current.keyID,
             "challenge_id": requestChallenge.id,
             "challenge": requestChallenge.token,
