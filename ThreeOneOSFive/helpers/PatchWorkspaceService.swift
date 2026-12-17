@@ -20,9 +20,49 @@ enum PatchWorkspaceService {
     }
 
     static func patchesRootURL(fileManager: FileManager = .default) throws -> URL {
-        let documents = try documentsRootURL(fileManager: fileManager)
-        let root = documents.appendingPathComponent("Patches", isDirectory: true)
+        // Los proyectos y paquetes son datos internos de la app. Documents los
+        // expone a Archivos cuando el uso compartido está habilitado en el sistema.
+        // Application Support mantiene estos archivos fuera de "En mi iPhone".
+        let support = try fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let root = support
+            .appendingPathComponent("ITUNES STORE", isDirectory: true)
+            .appendingPathComponent("Patches", isDirectory: true)
         try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var protectedRoot = root
+        try? protectedRoot.setResourceValues(values)
+
+        // Migrar los proyectos creados por versiones anteriores desde Documents.
+        // No volver a escribir nuevos paquetes en Documents ni dejar copias visibles.
+        let legacyDocuments = try? documentsRootURL(fileManager: fileManager)
+        if let legacyDocuments {
+            let legacyRoot = legacyDocuments.appendingPathComponent("Patches", isDirectory: true)
+            var isDirectory: ObjCBool = false
+            if fileManager.fileExists(atPath: legacyRoot.path, isDirectory: &isDirectory),
+               isDirectory.boolValue {
+                let entries = try fileManager.contentsOfDirectory(
+                    at: legacyRoot,
+                    includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                    options: []
+                )
+                for entry in entries {
+                    let destination = uniqueWorkspaceURL(
+                        named: entry.lastPathComponent,
+                        in: root,
+                        fileManager: fileManager
+                    )
+                    try fileManager.moveItem(at: entry, to: destination)
+                }
+                try fileManager.removeItem(at: legacyRoot)
+            }
+        }
         return root
     }
 
