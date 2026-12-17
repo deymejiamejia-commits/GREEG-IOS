@@ -2391,9 +2391,13 @@ private struct NexusNativeHome: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
-                .background(.regularMaterial)
+                .background(.ultraThinMaterial)
         }
-        .background { NexusSpaceBackdrop(dimming: 0.52).ignoresSafeArea() }
+        .background {
+            LinearGradient(colors: [Color(red: 0.035, green: 0.065, blue: 0.12), .black, Color(red: 0.012, green: 0.025, blue: 0.055)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
+        }
         .onAppear {
             withAnimation(.spring(response: 0.65, dampingFraction: 0.82)) {
                 introVisible = true
@@ -2525,7 +2529,7 @@ private struct NexusNativeHome: View {
             .buttonStyle(.plain)
         }
         .padding(5)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .background(Color(red: 0.045, green: 0.06, blue: 0.09), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
             .strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
     }
@@ -2545,16 +2549,13 @@ private struct NexusNativeHome: View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
                 Text("ITUNES STORE")
-                    .foregroundStyle(
-                        LinearGradient(colors: [.white, Color(red: 0.42, green: 1.0, blue: 0.65)],
-                                       startPoint: .leading, endPoint: .trailing)
-                    )
-                    .font(.system(size: 23, weight: .black, design: .rounded))
-                    .tracking(0.8)
+                    .foregroundStyle(.white)
+                    .font(.system(size: 28, weight: .semibold))
+                    .tracking(-0.8)
                 Text("CATÁLOGO PRIVADO")
-                    .font(.system(size: 9, weight: .black))
-                    .tracking(2.4)
-                    .foregroundStyle(.white.opacity(0.72))
+                    .font(.system(size: 10, weight: .medium))
+                    .tracking(1.8)
+                    .foregroundStyle(Color(red: 0.60, green: 0.73, blue: 0.88))
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -2582,16 +2583,21 @@ private struct NexusNativeHome: View {
                 Color(red: 0.025, green: 0.055, blue: 0.15)
                 Image("NexusCharacterStudioBG")
                     .resizable()
+                    .interpolation(.high)
+                    .antialiased(true)
                     .scaledToFill()
                     .frame(width: size.width, height: size.height)
                     .clipped()
-                    .saturation(0.28)
-                    .overlay(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.50).blendMode(.color))
-                    .overlay(Color.black.opacity(0.43))
+                    .saturation(0.72)
+                    .overlay(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.22).blendMode(.color))
+                    .overlay {
+                        LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.24), .black.opacity(0.55)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 RadialGradient(
-                    colors: [Color(red: 0.14, green: 0.56, blue: 1.0).opacity(ambientPulse ? 0.37 : 0.22),
+                    colors: [Color(red: 0.14, green: 0.56, blue: 1.0).opacity(ambientPulse ? 0.18 : 0.10),
                              Color(red: 0.025, green: 0.055, blue: 0.15).opacity(0.18), .clear],
                     center: .init(x: 0.50, y: 0.34),
                     startRadius: 8,
@@ -2617,23 +2623,9 @@ private struct NexusNativeHome: View {
                     .strokeBorder(Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.85),
                                   lineWidth: 2)
                     .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.65), radius: 18)
+                    .shadow(color: Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.25), radius: 8)
                     .position(x: size.width * 0.5, y: size.height * 0.89)
                     .allowsHitTesting(false)
-                Canvas { context, bounds in
-                    for index in 0..<54 {
-                        let seed = CGFloat(index)
-                        let x = (seed * 79.7).truncatingRemainder(dividingBy: max(1, bounds.width))
-                        let y = (seed * 131.3).truncatingRemainder(dividingBy: max(1, bounds.height))
-                        let r: CGFloat = index.isMultiple(of: 7) ? 3.4 : 1.7
-                        let dot = Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2))
-                        context.fill(dot, with: .color(
-                            Color(red: 0.15, green: index.isMultiple(of: 3) ? 0.84 : 0.50,
-                                  blue: 1.0).opacity(0.45)
-                        ))
-                    }
-                }
-                .allowsHitTesting(false)
                 HStack {
                     Label("3D LIVE", systemImage: "cube.transparent")
                         .foregroundStyle(Color(red: 0.26, green: 0.78, blue: 1.0))
@@ -2716,7 +2708,7 @@ private struct NexusNativeHome: View {
                             Image(systemName: expanded ? "chevron.up" : "chevron.right")
                                 .foregroundStyle(color)
                         }
-                        .font(.system(size: 10, weight: .heavy))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
                         .frame(height: 34)
@@ -3142,7 +3134,7 @@ private struct DRTExternalPanel: View {
         let green = Color(red: 0.20, green: 0.68, blue: 0.47)
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
             profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     Group {
@@ -3154,12 +3146,12 @@ private struct DRTExternalPanel: View {
                                 .foregroundStyle(cyan)
                         }
                     }
-                    .frame(width: 42, height: 42)
+                    .frame(width: 54, height: 54)
                     .background(.black, in: RoundedRectangle(cornerRadius: 15))
                     .clipShape(RoundedRectangle(cornerRadius: 15))
                     .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(profile.nickname).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+                        Text(profile.nickname).font(.system(size: 21, weight: .semibold)).lineLimit(1)
                         Text("UID \(profile.uid)  ·  NIVEL \(profile.level)")
                             .font(.system(size: 10, weight: .heavy)).foregroundStyle(cyan)
                         Text("REGIÓN \(profile.region.uppercased())  ·  \(profile.likes) LIKES")
@@ -3168,7 +3160,7 @@ private struct DRTExternalPanel: View {
                     Spacer(minLength: 0)
                 }.padding(12)
             }
-            .frame(minHeight: 70, alignment: .bottomLeading)
+            .frame(minHeight: 100, alignment: .bottomLeading)
             .background {
                 GeometryReader { geometry in
                     if let banner = profile.bannerImage {
@@ -3214,9 +3206,9 @@ private struct DRTExternalPanel: View {
                     Text(profile.seasonId).font(.system(size: 13, weight: .black)).foregroundStyle(cyan)
                 }
             }
-            .padding(7)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.10)))
+            .padding(12)
+            .background(Color(red: 0.055, green: 0.074, blue: 0.105), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.10)))
 
             freeFireCareerReport(profile, tint: cyan)
 
@@ -3226,10 +3218,10 @@ private struct DRTExternalPanel: View {
                 HStack { Text("NIVEL DEL CLAN"); Spacer(); Text(profile.clanLevel).bold() }
                 HStack { Text("VERSIÓN"); Spacer(); Text(profile.gameVersion).bold() }
             }
-            .font(.system(size: 9, weight: .semibold))
-            .padding(7)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.10)))
+            .font(.system(size: 11, weight: .medium))
+            .padding(12)
+            .background(Color(red: 0.055, green: 0.074, blue: 0.105), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.10)))
         }
         .padding(10)
         .background(Color.clear)
@@ -3287,8 +3279,8 @@ private struct DRTExternalPanel: View {
                 NexusCareerHologram3105(metrics: metrics, mode: selected, tint: tint)
             }
         }
-        .padding(10)
-        .background(Color(red: 0.043, green: 0.054, blue: 0.071),
+        .padding(14)
+        .background(Color(red: 0.055, green: 0.074, blue: 0.105),
                     in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.11)))
     }
@@ -3571,13 +3563,9 @@ private struct DRTExternalPanel: View {
 
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text("EXPLORA EL CATÁLOGO")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(2)
-                            .foregroundStyle(Color(red: 0.16, green: 0.98, blue: 0.43))
                         Text(appearance.label(pageTitle).capitalized)
-                            .font(.system(size: 36, weight: .bold, design: .rounded))
-                            .tracking(-1)
+                            .font(.system(size: 34, weight: .semibold))
+                            .tracking(-1.2)
                             .accessibilityAddTraits(.isHeader)
                     }
                     Spacer(minLength: 0)
@@ -3664,10 +3652,12 @@ private struct DRTExternalPanel: View {
                     if page == .holograms {
                         Image("NexusHologramStudioBG")
                             .resizable()
+                            .interpolation(.high)
+                            .antialiased(true)
                             .scaledToFill()
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .clipped()
-                            .overlay(Color.black.opacity(0.68))
+                            .overlay(Color.black.opacity(0.54))
                             .accessibilityHidden(true)
                     }
                     LinearGradient(
@@ -3757,8 +3747,8 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
-        let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        let picture = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let card = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let picture = RoundedRectangle(cornerRadius: 14, style: .continuous)
         let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
 
         return VStack(alignment: .leading, spacing: 5) {
@@ -3782,8 +3772,8 @@ private struct DRTExternalPanel: View {
                                 .interpolation(.high)
                                 .antialiased(true)
                                 .scaledToFit()
-                                .saturation(1.50)
-                                .contrast(1.10)
+                                .saturation(1.08)
+                                .contrast(1.03)
                                 .padding(.horizontal, 1)
                                 .padding(.vertical, 1)
                                 .background(Color.black)
@@ -3804,7 +3794,7 @@ private struct DRTExternalPanel: View {
                         .foregroundStyle(.white.opacity(0.49))
                 }
             }
-            .frame(height: 109)
+            .frame(height: 120)
             .background(Color.black, in: picture)
             .clipShape(picture)
             .overlay(picture.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
@@ -3821,11 +3811,11 @@ private struct DRTExternalPanel: View {
 
             HStack(spacing: 5) {
                 Text(appearance.label(title).uppercased())
-                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold))
                     .tracking(0.55)
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+                    .minimumScaleFactor(0.82)
                 Spacer(minLength: 0)
                 if selected {
                     Circle().fill(emerald).frame(width: 7, height: 7)
@@ -3836,15 +3826,15 @@ private struct DRTExternalPanel: View {
             .padding(.horizontal, 2)
         }
         .padding(6)
-        .frame(height: 150)
-        .background(selected ? Color(red: 0.025, green: 0.10, blue: 0.045) : Color.black, in: card)
+        .frame(height: 166)
+        .background(selected ? Color(red: 0.025, green: 0.10, blue: 0.045) : Color(red: 0.045, green: 0.06, blue: 0.09), in: card)
         .overlay(card.strokeBorder(
             selected ? emerald : Color.white.opacity(0.22),
             lineWidth: selected ? 1.8 : 1
         ))
 
         .shadow(color: selected ? emerald.opacity(0.33) : .clear,
-                radius: selected ? 12 : 0, y: 3)
+                radius: selected ? 6 : 0, y: 3)
         .scaleEffect(selected ? 0.98 : 1)
         .animation(.spring(response: 0.30, dampingFraction: 0.70), value: selected)
         .contentShape(card)

@@ -59,13 +59,13 @@ class DirectActivationTests(unittest.TestCase):
         tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
             "private func nativeHologramCard(", 1
         )[0]
-        self.assertIn(".frame(height: 150)", tile)
-        self.assertIn(".frame(height: 109)", tile)
+        self.assertIn(".frame(height: 166)", tile)
+        self.assertIn(".frame(height: 120)", tile)
         self.assertIn(".background(selected ? Color(red: 0.025", tile)
         self.assertIn("Color.black", tile)
         self.assertIn(".interpolation(.high)", tile)
         self.assertIn(".scaledToFit()", tile)
-        self.assertIn(".saturation(1.50)", tile)
+        self.assertIn(".saturation(1.08)", tile)
         self.assertIn(".animation(.spring(response: 0.30", tile)
         self.assertNotIn("RadialGradient(", tile)
         self.assertIn("Pulsa ACTIVAR en INICIO", UI)
@@ -123,7 +123,7 @@ class DirectActivationTests(unittest.TestCase):
         data = (path / "background.jpg").read_bytes()
         self.assertGreater(len(data), 300_000)
         self.assertEqual(hashlib.sha256(data).hexdigest(),
-                         "150510b5caad3b62b85828a9ca6dc2fa33fc2fc6a081b3c4e11dc309e0441fec")
+                         "d146af2d34a37d656bf7413f35d0e45ff12f843e39ed3771b73039ee685c4245")
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
@@ -146,7 +146,7 @@ class DirectActivationTests(unittest.TestCase):
         self.assertGreater(len(data), 400_000)
         self.assertEqual(
             hashlib.sha256(data).hexdigest(),
-            "fc76582ef53867cff27326e340b14a7a57a4501a9016b57c0d44604c2cf1b45d",
+            "3b15f128d8e7e64f9e054c39fd57b37ca437a1684624c22aa300bfcedd7b5ffb",
         )
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
@@ -154,7 +154,7 @@ class DirectActivationTests(unittest.TestCase):
             "private func interfaceTabs(", 1
         )[0]
         self.assertIn('Image("NexusHologramStudioBG")', page)
-        self.assertIn(".overlay(Color.black.opacity(0.68))", page)
+        self.assertIn(".overlay(Color.black.opacity(0.54))", page)
         self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
 

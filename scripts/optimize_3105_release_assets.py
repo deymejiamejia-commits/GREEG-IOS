@@ -17,6 +17,7 @@ ALPHA_MAX = "1200"
 JPEG_QUALITY = "65"
 MIN_IMAGE_BYTES = 120_000
 SMALL_TARGET_IMAGES = {"DRTTargetChest", "DRTTargetHead", "DRTTargetNeck"}
+FULL_RESOLUTION_IMAGE_SETS = {"NexusCharacterStudioBG", "NexusHologramStudioBG"}
 
 
 def run(*args: str) -> str:
@@ -105,6 +106,12 @@ def optimize_images(assets: Path) -> tuple[int, int, int]:
 
             original_size = source.stat().st_size
             before += original_size
+            if manifest.parent.stem in FULL_RESOLUTION_IMAGE_SETS:
+                width, height = image_dimensions(source)
+                if (width, height) != (4096, 4096):
+                    raise ValueError(f"Expected 4096x4096 premium background: {source.name}")
+                after += original_size
+                continue
             if original_size < MIN_IMAGE_BYTES:
                 after += original_size
                 continue
