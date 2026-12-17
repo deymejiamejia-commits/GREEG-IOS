@@ -123,7 +123,7 @@ class DirectActivationTests(unittest.TestCase):
         data = (path / "background.jpg").read_bytes()
         self.assertGreater(len(data), 300_000)
         self.assertEqual(hashlib.sha256(data).hexdigest(),
-                         "150510b5caad3b62b85828a9ca6dc2fa33fc2fc6a081b3c4e11dc309e0441fec")
+                         "cd414598b834e86b9f799313722573e610a292403a9d22e2e7052106d9f4e44f")
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
@@ -146,7 +146,7 @@ class DirectActivationTests(unittest.TestCase):
         self.assertGreater(len(data), 400_000)
         self.assertEqual(
             hashlib.sha256(data).hexdigest(),
-            "fc76582ef53867cff27326e340b14a7a57a4501a9016b57c0d44604c2cf1b45d",
+            "cd414598b834e86b9f799313722573e610a292403a9d22e2e7052106d9f4e44f",
         )
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
@@ -165,7 +165,7 @@ class DirectActivationTests(unittest.TestCase):
         stage = home.split("private var characterStage: some View {", 1)[1].split(
             "private var profileCard:", 1
         )[0]
-        self.assertIn("Color(red: 0.14, green: 0.56, blue: 1.0)", stage)
+        self.assertIn("Color(red: 0.140, green: 1.000, blue: 0.450)", stage)
         self.assertIn(".blendMode(.color)", stage)
         self.assertIn("Color.black", UI)
         self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
