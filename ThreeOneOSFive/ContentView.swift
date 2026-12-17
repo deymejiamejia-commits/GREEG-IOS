@@ -179,7 +179,17 @@ struct ContentView: View {
     }
 
     private var featureVisibility: FeatureVisibility {
-        FeatureVisibility(developerModeEnabled: developerModeActive)
+        let selected = TabBarSelection.sections(
+            from: UserDefaults.standard.string(forKey: TabBarSelection.storageKey)
+                ?? TabBarSelection.defaultRaw
+        )
+        return FeatureVisibility(
+            selectedSections: selected,
+            wallpapersSupported: WallpaperFeatureSupportPolicy.isSupported(
+                major: AppInfo.versionTuple.major
+            ),
+            developerModeEnabled: developerModeActive
+        )
     }
 
     private var developerModeActive: Bool {
