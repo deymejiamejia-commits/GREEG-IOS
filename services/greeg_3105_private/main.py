@@ -1,4 +1,4 @@
-"""Private package delivery for ITUNES STORE apps 3105 and 3106.
+"""Private package delivery for BOLSA apps 3105 and 3106.
 
 Server-side key verification is mandatory. No unlicensed raw .3105 access,
 package enumeration endpoint or public filesystem mapping is provided.
@@ -56,7 +56,7 @@ SUPPORTED_SLOTS = frozenset({
 CATALOG_OPTIONAL_SLOTS = frozenset()
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 
-app = FastAPI(title="ITUNES STORE Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="BOLSA Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.
@@ -66,10 +66,10 @@ _private_request_limiter = SlidingWindowLimiter()
 def _license_fingerprint(key: str) -> str:
     """Match bridge.license_validate: same private HMAC fingerprint for every license path."""
     normalized_text = " ".join(key.strip().upper().split())
-    if not re.fullmatch(r"ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
-        raise HTTPException(403, "La key no fue generada por el bot ITUNES STORE actual.")
+    if not re.fullmatch(r"BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
+        raise HTTPException(403, "La key no fue generada por el bot BOLSA.")
     secret = (
-        os.environ.get("ITUNES_STORE_LICENSE_HASH_SECRET", "")
+        os.environ.get("BOLSA_LICENSE_HASH_SECRET", "")
         or os.environ.get("NEXUS_LICENSE_HASH_SECRET", "")
         or os.environ.get("KEY_HASH_SECRET", "")
     )
