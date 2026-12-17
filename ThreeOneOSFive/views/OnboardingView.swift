@@ -238,7 +238,8 @@ struct OnboardingView: View {
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                             .padding(.leading, 24)
-                    }                }
+                    }
+                }
                 .padding(12)
                 .background(
                     Color(uiColor: .secondarySystemBackground),
