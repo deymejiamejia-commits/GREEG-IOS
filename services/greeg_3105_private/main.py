@@ -861,3 +861,34 @@ async def get_package(
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
     })
+
+# BOLSA uses its own license bot and separate, scoped read-only API.
+# Existing ITUNES STORE endpoints and their own authorization remain unchanged.
+from services.greeg_3105_private import bolsa_visual_api
+
+async def _bolsa_artwork_only() -> dict[str, str]:
+    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
+        raise HTTPException(503, "Miniaturas temporalmente no disponibles.")
+    try:
+        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
+        catalog = json.loads(render_hologram_links(_validate_private_metadata(raw, "3105")))
+    except (httpx.HTTPError, ValueError, RuntimeError):
+        raise HTTPException(503, "Miniaturas temporalmente no disponibles.")
+    allowed = ("holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
+               "holo_relieve", "holo_plasmatic", "holo_verde", "holo_neblusa", "holo_tocino")
+    slots = catalog.get("slots", {})
+    assets = catalog.get("remote_assets", {})
+    result = {}
+    for key in allowed:
+        asset = assets.get("holo_image_" + key.removeprefix("holo_"), {}) if isinstance(assets, dict) else {}
+        slot = slots.get(key, {}) if isinstance(slots, dict) else {}
+        candidates = (asset.get("url") if isinstance(asset, dict) else None,
+                      slot.get("imageURL") if isinstance(slot, dict) else None)
+        for url in candidates:
+            if isinstance(url, str) and url.startswith(HOLOGRAM_PREVIEW_HOST + "/api/v1/hologram-preview/"):
+                result[key] = url
+                break
+    return result
+
+bolsa_visual_api.artwork_loader = _bolsa_artwork_only
+app.mount("/bolsa", bolsa_visual_api.app)
