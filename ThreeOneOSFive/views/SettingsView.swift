@@ -91,7 +91,8 @@ struct SettingsView: View {
                     }
                     LabeledContent("iOS 17", value: ExploitSupportPolicy.verifiedIOS17Range)
                     LabeledContent("iOS 18", value: ExploitSupportPolicy.verifiedIOS18Range)
-                    LabeledContent("iOS 26", value: ExploitSupportPolicy.verifiedIOS26Range)
+                    LabeledContent("iOS 26 · bad_query", value: ExploitSupportPolicy.verifiedIOS26BadQueryRange)
+                    LabeledContent("iOS 26 · worse_query", value: ExploitSupportPolicy.verifiedIOS26WorseQueryRange)
                 } header: {
                     Text(language.text("settings.verified_versions"))
                 } footer: {
