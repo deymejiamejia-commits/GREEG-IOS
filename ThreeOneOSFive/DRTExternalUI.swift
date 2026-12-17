@@ -426,10 +426,10 @@ private struct VMExternalExactLoginView: View {
                     )
             }
             VStack(spacing: 10) {
-                Image("ITunesStoreLogo")
+                Image("BolsaLoginLogo")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 98, height: 98)
+                    .frame(width: min(width * 0.80, 300), height: min(height * 0.38, 260))
                     .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 25))
                     .clipShape(RoundedRectangle(cornerRadius: 25))
                     .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(.white.opacity(0.32)))
