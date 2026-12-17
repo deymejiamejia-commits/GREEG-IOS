@@ -76,7 +76,7 @@ enum CleanerSafetyPolicy {
         let absolutePath: String
 
         static func build(containerRoot: String, relativePath: String) -> PlannedTarget? {
-            let root = URL(fileURLWithPath: containerRoot).standardizedFileURL.path
+            let root = URL(fileURLWithPath: containerRoot).resolvingSymlinksInPath().standardizedFileURL.path
             guard CleanerSafetyPolicy.isOwnApplicationContainer(root),
                   ["Library/Caches", "tmp"].contains(relativePath) else { return nil }
             let target = URL(fileURLWithPath: root)
@@ -97,8 +97,8 @@ enum CleanerSafetyPolicy {
     }
 
     static func isOwnApplicationContainer(_ path: String) -> Bool {
-        URL(fileURLWithPath: path).standardizedFileURL.path
-            == URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.path
+        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
+            == URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     static func checkTarget(_ target: PlannedTarget, snapshot: Any?) -> Decision {
