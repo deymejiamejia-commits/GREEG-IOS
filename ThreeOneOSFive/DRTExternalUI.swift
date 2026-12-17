@@ -2369,70 +2369,45 @@ private struct NexusNativeHome: View {
     }
 
     private var homeActionDock: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Panel de control")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(0.7))
+
             HStack(spacing: 8) {
-                Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 0.260, green: 1.000, blue: 0.526))
-                Text("PANEL DE CONTROL")
-                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                    .tracking(1.5)
-                    .foregroundStyle(.white.opacity(0.65))
-                Spacer()
-            }
-            HStack(spacing: 10) {
                 Button(action: activateSelection) {
-                    Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(0.6)
+                    Text(isWorking ? "APLICANDO…" : "ACTIVAR")
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Color(red: 0.10, green: 0.48, blue: 0.23),
-                                    in: RoundedRectangle(cornerRadius: 8))
+                                    in: RoundedRectangle(cornerRadius: 5))
                 }
                 .opacity(canActivate ? 1 : 0.52)
                 .disabled(isWorking || !canActivate)
+
                 Button(action: deactivateSelection) {
-                    Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "arrow.uturn.backward")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(0.3)
-                        .foregroundStyle(.white.opacity(0.90))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.white.opacity(0.06),
-                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(.white.opacity(0.17)))
+                    Text(isWorking ? "RESTAURANDO…" : "DESACTIVAR")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color(white: 0.22), in: RoundedRectangle(cornerRadius: 5))
                 }
                 .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
                 .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
             }
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: activeSlot == nil && activeHologramSlot == nil ?
-                      "circle" : "checkmark.circle.fill")
-                    .foregroundStyle(activeSlot == nil && activeHologramSlot == nil ?
-                        Color.white.opacity(0.55) :
-                        Color(red: 0.18, green: 0.94, blue: 0.43))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(activeSlot == nil && activeHologramSlot == nil ?
-                         "DESACTIVADO" : "COMBINACIÓN ACTIVA")
-                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                        .tracking(1.2)
-                        .foregroundStyle(.white.opacity(0.85))
-                    Text(activeSlot == nil && activeHologramSlot == nil ?
-                         "Selecciona un AIM o un holograma y pulsa ACTIVAR." :
-                         "Los paquetes aplicados se restauran con DESACTIVAR.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.62))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.top, 3)
+            .buttonStyle(.plain)
+
+            Text(isWorking ? "Procesando…" :
+                 (activeSlot == nil && activeHologramSlot == nil ? "Desactivado" : "Combinación activa"))
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.7))
+                .accessibilityLabel("Estado")
+                .accessibilityValue(isWorking ? "Procesando" :
+                    (activeSlot == nil && activeHologramSlot == nil ? "Desactivado" : "Combinación activa"))
         }
-        .padding(14)
-        .background(Color(red: 0.08, green: 0.08, blue: 0.08),
-                    in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9)
-            .strokeBorder(Color.white.opacity(0.12)))
+        .padding(8)
+        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 6))
     }
 
     private var activeCombinationCard: some View {
