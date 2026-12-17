@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://klyjjjebzsahehqrlenz.supabase.co; connect-src https://klyjjjebzsahehqrlenz.supabase.co; form-action 'none'; base-uri 'none'">
+<title>ITUNES STORE · Editor visual</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><strong>ITUNES STORE</strong><span>Editor visual</span><button id="logout" hidden>Cerrar sesión</button></header>
+<main><section id="login"><h1>Acceso administrativo</h1><form id="auth"><label>Correo<input id="email" type="email" autocomplete="username" required></label><label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label><button>Iniciar sesión</button></form></section>
+<section id="editor" hidden><div class="heading"><div><h1>Fondos de la aplicación</h1><p>Publica imágenes sin cambiar los archivos internos de la app.</p></div><button id="reload">Actualizar historial</button></div><div id="cards"></div></section>
+<p id="status" role="status" aria-live="polite"></p></main></body></html>

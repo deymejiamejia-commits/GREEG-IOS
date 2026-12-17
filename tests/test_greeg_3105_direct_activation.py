@@ -131,7 +131,7 @@ class DirectActivationTests(unittest.TestCase):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn('Image("NexusCharacterStudioBG")', home)
+        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', home)
         self.assertIn('Label("3D LIVE"', home)
         self.assertIn('Label("CHARACTER"', home)
         self.assertIn("VMCharacterModelView(rotation:", home)
@@ -155,7 +155,7 @@ class DirectActivationTests(unittest.TestCase):
         page = UI.split("private func nativeSectionsPage(", 1)[1].split(
             "private func interfaceTabs(", 1
         )[0]
-        self.assertIn('Image("NexusHologramStudioBG")', page)
+        self.assertIn('NexusEditorialBackground(slot: "holograms", fallback: "NexusHologramStudioBG")', page)
         self.assertIn(".overlay(Color.black.opacity(0.54))", page)
         self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)

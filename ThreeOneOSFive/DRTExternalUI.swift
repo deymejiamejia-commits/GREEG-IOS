@@ -416,6 +416,9 @@ private struct VMExternalExactLoginView: View {
                 startRadius: 4,
                 endRadius: max(width, height) * 0.82
             )
+            NexusEditorialBackground(slot: "login", fallback: nil)
+                .frame(width: width, height: height)
+                .clipped()
             ForEach(0..<22, id: \.self) { index in
                 Image(systemName: "snowflake")
                     .font(.system(size: CGFloat(10 + (index % 5) * 4), weight: .medium))
@@ -1505,6 +1508,69 @@ private struct NexusRemoteArtwork<Content: View>: View {
                 completedURLs = urls
                 artwork = nil
             }
+    }
+}
+
+// Separate, read-only editorial backgrounds. No license, slot or patch calls.
+private struct NexusEditorialBackground: View {
+    let slot: String
+    let fallback: String?
+    @Environment(\.scenePhase) private var phase
+    @State private var remoteURL: URL?
+    private static let base = "https://klyjjjebzsahehqrlenz.supabase.co"
+    private static let key = "sb_publishable_6LvHbp6JfrfU0TeOnJw0JQ_t6aNcqwf"
+    private struct Revision: Decodable {
+        let image_path: String?
+    }
+
+    var body: some View {
+        NexusRemoteArtwork(url: remoteURL) { image in
+            Group {
+                if let image {
+                    image.resizable().interpolation(.high).antialiased(true).scaledToFill()
+                        .overlay(Color.black.opacity(slot == "login" ? 0.26 : 0))
+                } else if let fallback {
+                    Image(fallback).resizable().interpolation(.high).antialiased(true).scaledToFill()
+                } else {
+                    Color.clear
+                }
+            }
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                await refresh()
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    @MainActor private func refresh() async {
+        guard ["home", "holograms", "login"].contains(slot),
+              var components = URLComponents(string: Self.base + "/rest/v1/itunes_visual_revisions") else { return }
+        components.queryItems = [
+            URLQueryItem(name: "select", value: "image_path"),
+            URLQueryItem(name: "slot", value: "eq." + slot),
+            URLQueryItem(name: "order", value: "created_at.desc,id.desc"),
+            URLQueryItem(name: "limit", value: "1")
+        ]
+        guard let url = components.url else { return }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        request.setValue(Self.key, forHTTPHeaderField: "apikey")
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard !Task.isCancelled, (response as? HTTPURLResponse)?.statusCode == 200,
+                  data.count <= 4096 else { return }
+            let rows = try JSONDecoder().decode([Revision].self, from: data)
+            guard let path = rows.first?.image_path else { remoteURL = nil; return }
+            let pattern = "^" + slot + "/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)$"
+            guard path.range(of: pattern, options: .regularExpression) != nil else { return }
+            remoteURL = URL(string: Self.base + "/storage/v1/object/public/itunes-editorial-images/" + path)
+        } catch {
+            // Preserve the last confirmed visual on transient failures.
+        }
     }
 }
 
@@ -2607,11 +2673,7 @@ private struct NexusNativeHome: View {
             let size = geometry.size
             ZStack {
                 Color(red: 0.025, green: 0.055, blue: 0.15)
-                Image("NexusCharacterStudioBG")
-                    .resizable()
-                    .interpolation(.high)
-                    .antialiased(true)
-                    .scaledToFill()
+                NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")
                     .frame(width: size.width, height: size.height)
                     .clipped()
                     .saturation(0.72)
@@ -3686,11 +3748,7 @@ private struct DRTExternalPanel: View {
                 ZStack {
                     Color.black
                     if page == .holograms {
-                        Image("NexusHologramStudioBG")
-                            .resizable()
-                            .interpolation(.high)
-                            .antialiased(true)
-                            .scaledToFill()
+                        NexusEditorialBackground(slot: "holograms", fallback: "NexusHologramStudioBG")
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .clipped()
                             .overlay(Color.black.opacity(0.54))
