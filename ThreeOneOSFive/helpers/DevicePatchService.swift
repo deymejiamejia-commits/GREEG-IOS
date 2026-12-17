@@ -76,6 +76,12 @@ enum DevicePatchService {
         return PatchTransaction.latestReceipt(projectID: projectID, backupRoot: backupRoot)
     }
 
+    static func confirmedAppliedReceipt(projectID: UUID) -> PatchTransactionReceipt? {
+        guard let receipt = latestReceipt(projectID: projectID),
+              PatchTransaction.isConfirmedApplied(receipt) else { return nil }
+        return receipt
+    }
+
     private static func orderedBundleIdentifiers(in project: PatchProject) -> [String] {
         project.allBundleIdentifiers
     }
