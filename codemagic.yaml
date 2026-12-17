@@ -370,6 +370,13 @@ workflows:
                   raise SystemExit("Info.plist del ZIP no coincide con el bundle extraído.")
               if not archived_info.get("CFBundleExecutable") or not archived_info.get("CFBundleIdentifier"):
                   raise SystemExit("Info.plist incompleto: falta ejecutable o identificador.")
+              # Auditar la configuracion de documentos del artefacto, sin modificar
+              # el contenido de la app ni sus datos y sin escribir en el ZIP.
+              for key in ("UIFileSharingEnabled", "LSSupportsOpeningDocumentsInPlace", "UISupportsDocumentBrowser"):
+                  value = archived_info.get(key, False)
+                  print(f"Configuracion de documentos: {key}={value!r}")
+                  if value is not False:
+                      raise SystemExit(f"Info.plist empaquetado no coincide con la configuracion de documentos desactivada: {key}={value!r}")
               print("IPA auditada: Info.plist legible y ubicado en Payload/3105.app/.")
           PYTHON
           EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
