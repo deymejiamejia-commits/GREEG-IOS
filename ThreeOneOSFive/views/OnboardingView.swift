@@ -234,10 +234,11 @@ struct OnboardingView: View {
                         Text(language.text("onboarding.beta")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     }
                     ForEach(ExploitSupportPolicy.verifiedIOS27Builds, id: \.build) { v in
-                        let betaLabel = language.text("onboarding.developer_beta", "\(v.beta)")
-                            + (v.publicBeta.map {
-                                " · " + language.text("onboarding.public_beta", "\($0)")
-                            } ?? "")
+                        var betaLabel: String = language.text("onboarding.developer_beta", "\(v.beta)")
+                        if let publicBeta = v.publicBeta {
+                            let publicBetaLabel: String = language.text("onboarding.public_beta", "\(publicBeta)")
+                            betaLabel += " · " + publicBetaLabel
+                        }
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 12) {
                                 Text(betaLabel)
