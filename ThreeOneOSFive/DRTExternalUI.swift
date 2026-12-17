@@ -3859,27 +3859,42 @@ private struct DRTExternalPanel: View {
                     }
                     NexusRemoteArtwork(urls: urls) { image, loading in
                         if let image {
-                            ZStack(alignment: .top) {
-                                // El relleno ambiental cubre los márgenes sin recortar la ilustración principal.
+                            ZStack {
+                                // Full-bleed artwork extends beyond the edges before blurring,
+                                // so the rounded card never exposes a separate letterbox band.
                                 image.resizable()
-                                    .interpolation(.medium)
+                                    .interpolation(.high)
                                     .scaledToFill()
-                                    .frame(width: geometry.size.width, height: geometry.size.height)
+                                    .frame(width: geometry.size.width * 1.16,
+                                           height: geometry.size.height * 1.16)
                                     .clipped()
-                                    .blur(radius: 14)
-                                    .opacity(0.20)
+                                    .blur(radius: 9)
+                                    .saturation(1.10)
+                                    .overlay(Color.black.opacity(0.24))
                                     .accessibilityHidden(true)
 
+                                // Preserve the complete weapon silhouette on top of the
+                                // full-bleed layer. Feather and lighten the dark source edges
+                                // instead of showing a hard rectangular strip.
                                 image.resizable()
                                     .interpolation(.high)
                                     .antialiased(true)
                                     .scaledToFit()
-                                    .frame(width: max(1, geometry.size.width - 8),
-                                           height: max(1, geometry.size.height - 32))
+                                    .mask {
+                                        LinearGradient(stops: [
+                                            .init(color: .clear, location: 0),
+                                            .init(color: .white, location: 0.06),
+                                            .init(color: .white, location: 0.94),
+                                            .init(color: .clear, location: 1)
+                                        ], startPoint: .top, endPoint: .bottom)
+                                    }
+                                    .frame(width: geometry.size.width,
+                                           height: geometry.size.height)
                                     .saturation(1.08)
                                     .contrast(1.03)
-                                    .padding(.top, 4)
+                                    .blendMode(.lighten)
                             }
+                            .compositingGroup()
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .clipped()
                         } else if loading {
