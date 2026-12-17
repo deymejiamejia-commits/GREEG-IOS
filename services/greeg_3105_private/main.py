@@ -803,7 +803,6 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         "bannerImageBase64": banner_image,
         "stats": stats,
         "statsAvailable": stats_available,
-        "outfit": _avatar_outfit(info),
     }
 
 @app.post("/api/v1/patches/{slot}")
@@ -862,18 +861,3 @@ async def get_package(
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
     })
-
-
-def _avatar_outfit(info: dict) -> dict:
-    from services.greeg_3105_private.avatar_catalog import resolve_outfit, load_names
-    root = os.environ.get("AVATAR_ASSET_ROOT")
-    names_path = os.environ.get("AVATAR_NAMES_PATH")
-    if not root or not names_path:
-        return {"status": "catalog_not_configured"}
-    try:
-        result = resolve_outfit(info, load_names(Path(names_path)), Path(root))
-        return {"status": "ready" if result["complete"] else "partial", **result}
-    except (OSError, ValueError, TypeError):
-        return {"status": "catalog_or_clothing_unavailable"}
-from .avatar_web import router as avatar_router
-app.include_router(avatar_router)
