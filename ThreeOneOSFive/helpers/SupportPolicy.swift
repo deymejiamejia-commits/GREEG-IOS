@@ -1,6 +1,20 @@
 import Foundation
 
 enum ExploitSupportPolicy {
+    // La compatibilidad de la interfaz no implica que existan permisos
+    // privilegiados ni habilita acceso a contenedores de otras aplicaciones.
+    static func supportsApplication(major: Int) -> Bool { major >= 16 }
+
+    static let ios27PublicTestVersions = ["iOS 27.0", "iOS 27.1", "iOS 27.2", "iOS 27.3"]
+
+    static func isIOS27PublicTestVersion(major: Int, minor: Int, patch: Int) -> Bool {
+        major == 27 && (0...3).contains(minor) && patch >= 0
+    }
+
+    static func appIOS27Notice(major: Int, minor: Int, patch: Int) -> String? {
+        guard major == 27 else { return nil }
+        return "iOS 27.\\(minor).\\(patch): la interfaz está disponible; el acceso avanzado no está verificado"
+    }
     static let verifiedIOS17Range = "17.0–17.7.x"
     static let verifiedIOS18Range = "18.0–18.7.1"
     static let verifiedIOS26BadQueryRange = "26.0–26.6.1"
