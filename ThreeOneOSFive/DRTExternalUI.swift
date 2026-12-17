@@ -1921,7 +1921,7 @@ private struct NexusCareerHologram3105: View {
             GeometryReader { geo in
                 let w = geo.size.width
                 let h = geo.size.height
-                let cardWidth = max(70, w * 0.29)
+                let cardWidth = max(72, w * 0.30)
                 ZStack {
                     RoundedRectangle(cornerRadius: 14)
                         .fill(Color(red: 0.005, green: 0.021, blue: 0.029))
@@ -1946,8 +1946,8 @@ private struct NexusCareerHologram3105: View {
                             modelReady = true
                         }
                     }
-                    .frame(width: w * 0.70, height: h * 0.81)
-                    .position(x: w * 0.5, y: h * 0.455)
+                    .frame(width: w * 0.72, height: h * 0.86)
+                    .position(x: w * 0.5, y: h * 0.445)
                     .offset(y: revealed ? 0 : 40)
                     .opacity(revealed ? 1 : 0)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.65).delay(0.12), value: revealed)
@@ -1975,14 +1975,14 @@ private struct NexusCareerHologram3105: View {
                         column(Array(primary.dropFirst(4)), side: 1)
                             .frame(width: cardWidth)
                     }
-                    .padding(.horizontal, 5)
-                    .padding(.top, 12)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 20)
                     .frame(maxHeight: .infinity, alignment: .top)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.24)))
             }
-            .frame(height: 356)
+            .frame(height: 410)
 
             HStack {
                 Image(systemName: "arrow.left.and.right")
@@ -2066,15 +2066,28 @@ private struct NexusCareerHologram3105: View {
     }
 
     private func column(_ metrics: [Metric], side: CGFloat) -> some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 10) {
             ForEach(Array(metrics.enumerated()), id: \.element.id) { index, metric in
-                metricCard(metric, compact: true)
-                    .offset(x: revealed ? 0 : side * 16)
-                    .opacity(revealed ? 1 : 0)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.35).delay(0.28 + Double(index) * 0.08),
-                               value: revealed)
+                projectedCard(metric, index: index, side: side)
             }
         }
+        .padding(.top, side > 0 ? 8 : 20)
+    }
+
+    private func projectedCard(_ metric: Metric, index: Int, side: CGFloat) -> some View {
+        let near = index.isMultiple(of: 2)
+        let angle = Double(side) * (near ? -18 : -12)
+        let roll = Double(side) * (near ? -3 : 2)
+        let shift = side * (near ? 2 : -3)
+        let entrance = revealed ? shift : shift + side * 20
+        let animation = Animation.easeOut(duration: 0.42).delay(0.28 + Double(index) * 0.08)
+        return metricCard(metric, compact: true)
+            .scaleEffect(near ? 1 : 0.93)
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.38)
+            .rotationEffect(.degrees(roll))
+            .offset(x: entrance)
+            .opacity(revealed ? 1 : 0)
+            .animation(reduceMotion ? nil : animation, value: revealed)
     }
 
     private func metricCard(_ metric: Metric, compact: Bool) -> some View {
@@ -2112,8 +2125,12 @@ private struct NexusCareerHologram3105: View {
                                                  Color(red: 0.006, green: 0.046, blue: 0.057)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: shape)
-            .overlay(shape.stroke(tint.opacity(0.74), lineWidth: 0.8))
-            .shadow(color: tint.opacity(0.22), radius: 5, y: 2)
+            .overlay {
+                shape.stroke(tint.opacity(0.95), lineWidth: 1.2)
+                shape.stroke(tint.opacity(0.34), lineWidth: 0.8)
+                    .padding(3)
+            }
+            .shadow(color: tint.opacity(0.36), radius: 8, y: 2)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -2137,39 +2154,49 @@ private struct NexusCareerHologram3105: View {
                 path.closeSubpath()
                 return path
             }
-            let front = polygon([point(0.04, 0.89), point(0.96, 0.89),
-                                 point(0.89, 0.97), point(0.11, 0.97)])
-            context.fill(front, with: .color(Color(red: 0.018, green: 0.045, blue: 0.06)))
-            context.stroke(front, with: .color(tint.opacity(0.42)), lineWidth: 1.1)
-
-            let surface = polygon([point(0.22, 0.72), point(0.78, 0.72),
-                                   point(0.96, 0.89), point(0.04, 0.89)])
-            context.fill(surface, with: .color(Color(red: 0.025, green: 0.13, blue: 0.15)))
-            context.stroke(surface, with: .color(tint), lineWidth: 1.6)
+            // Perspectiva de suelo holográfico: el horizonte se estrecha al fondo.
+            let floor = polygon([point(0.26, 0.67), point(0.74, 0.67),
+                                 point(1.0, 0.99), point(0.0, 0.99)])
+            context.fill(floor, with: .color(Color(red: 0.012, green: 0.075, blue: 0.09)))
+            context.stroke(floor, with: .color(tint.opacity(0.94)), lineWidth: 1.6)
 
             var grid = Path()
-            for index in 1..<8 {
-                let t = CGFloat(index) / 8
-                grid.move(to: point(0.22 + 0.56 * t, 0.72))
-                grid.addLine(to: point(0.04 + 0.92 * t, 0.89))
+            for index in 0...12 {
+                let t = CGFloat(index) / 12
+                grid.move(to: point(0.26 + 0.48 * t, 0.67))
+                grid.addLine(to: point(t, 0.99))
             }
-            for index in 1..<5 {
-                let t = CGFloat(index) / 5
-                grid.move(to: point(0.22 - 0.18 * t, 0.72 + 0.17 * t))
-                grid.addLine(to: point(0.78 + 0.18 * t, 0.72 + 0.17 * t))
+            for index in 1..<10 {
+                let t = CGFloat(index) / 10
+                let depth = t * t
+                grid.move(to: point(0.26 * (1 - depth), 0.67 + 0.32 * depth))
+                grid.addLine(to: point(0.74 + 0.26 * depth, 0.67 + 0.32 * depth))
             }
-            context.stroke(grid, with: .color(tint.opacity(0.28)), lineWidth: 0.6)
+            context.stroke(grid, with: .color(tint.opacity(0.40)), lineWidth: 0.75)
 
-            for index in 0..<3 {
+            // Dos columnas de luz enmarcan la proyección sin tapar el modelo.
+            for x in [CGFloat(0.36), CGFloat(0.64)] {
+                let beam = polygon([point(x - 0.016, 0.02), point(x + 0.016, 0.02),
+                                    point(x + 0.024, 0.80), point(x - 0.024, 0.80)])
+                context.fill(beam, with: .color(tint.opacity(0.055)))
+                var rail = Path()
+                rail.move(to: point(x, 0.02))
+                rail.addLine(to: point(x, 0.80))
+                context.stroke(rail, with: .color(tint.opacity(0.18)), lineWidth: 7)
+                context.stroke(rail, with: .color(tint.opacity(0.50)),
+                               style: StrokeStyle(lineWidth: 1, dash: [10, 6, 2, 5]))
+            }
+
+            for index in 0..<4 {
                 let fraction = CGFloat(index)
-                let radiusX = w * (0.13 + fraction * 0.075)
-                let radiusY = h * (0.022 + fraction * 0.011)
+                let radiusX = w * (0.105 + fraction * 0.042)
+                let radiusY = h * (0.016 + fraction * 0.009)
                 let ring = Path(ellipseIn: CGRect(x: w * 0.5 - radiusX,
-                                                   y: h * 0.81 - radiusY,
+                                                   y: h * 0.79 - radiusY,
                                                    width: radiusX * 2, height: radiusY * 2))
-                context.stroke(ring, with: .color(tint.opacity(0.94 - Double(index) * 0.17)),
-                               style: StrokeStyle(lineWidth: index == 0 ? 1.8 : 1.1,
-                                                  dash: index == 2 ? [4, 4] : []))
+                context.stroke(ring, with: .color(tint.opacity(0.94 - Double(index) * 0.15)),
+                               style: StrokeStyle(lineWidth: index == 0 ? 2 : 1.0,
+                                                  dash: index == 3 ? [4, 4] : []))
             }
             for index in 0..<24 {
                 let x = 0.33 + CGFloat((index * 37) % 100) * 0.0034
@@ -2179,8 +2206,8 @@ private struct NexusCareerHologram3105: View {
                              with: .color(tint.opacity(index.isMultiple(of: 4) ? 0.65 : 0.24)))
             }
             var light = Path()
-            light.move(to: point(0.30, 0.93))
-            light.addLine(to: point(0.70, 0.93))
+            light.move(to: point(0.30, 0.99))
+            light.addLine(to: point(0.70, 0.99))
             context.stroke(light, with: .color(tint), style: StrokeStyle(lineWidth: 2, lineCap: .round))
         }
     }
@@ -3198,8 +3225,6 @@ private struct DRTExternalPanel: View {
             .clipShape(RoundedRectangle(cornerRadius: 15))
             .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.12)))
 
-            freeFireCareerReport(profile, tint: cyan)
-
             HStack(spacing: 9) {
                 freeFireRankCard(title: "BR · CLASIFICATORIA", rank: profile.rank,
                                  points: profile.rankPoints, peak: profile.maxRank,
@@ -3229,6 +3254,8 @@ private struct DRTExternalPanel: View {
             .padding(7)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 13))
             .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.10)))
+
+            freeFireCareerReport(profile, tint: cyan)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("INFORMACIÓN DEL PERFIL").font(.system(size: 10, weight: .black)).foregroundStyle(violet)
