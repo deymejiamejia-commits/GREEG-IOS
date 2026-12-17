@@ -554,6 +554,45 @@ enum PatchTransaction {
             && journal.status == .applied
     }
 
+    /// Returns only fully-overlapping applied transactions. A conflicting
+    /// transaction is eligible for automatic restoration only when every
+    /// recorded target belongs to the incoming selection; unrelated targets
+    /// are never restored as a side effect of activating another patch.
+    static func conflictingReceipts(
+        for projects: [PatchProject],
+        backupRoot: URL,
+        fileManager: FileManager = .default
+    ) -> [PatchTransactionReceipt] {
+        let requestedKeys = Set(projects.flatMap { project in
+            project.rules.map { $0.bundleID + "\0" + $0.relativePath }
+        })
+        guard !requestedKeys.isEmpty,
+              let directories = try? fileManager.contentsOfDirectory(
+                at: backupRoot,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+              ) else { return [] }
+
+        return directories.compactMap { directory -> PatchTransactionReceipt? in
+            guard let projectID = UUID(uuidString: directory.lastPathComponent),
+                  let receipt = latestReceipt(
+                    projectID: projectID,
+                    backupRoot: backupRoot,
+                    fileManager: fileManager
+                  ),
+                  let journal = try? readJournal(receipt.journalURL),
+                  journal.status == .applied,
+                  !journal.records.isEmpty else { return nil }
+
+            let recordedKeys = Set(journal.records.map {
+                $0.bundleID + "\0" + $0.relativePath
+            })
+            guard !recordedKeys.isDisjoint(with: requestedKeys),
+                  recordedKeys.isSubset(of: requestedKeys) else { return nil }
+            return receipt
+        }
+    }
+
     static func appliedTargetKeys(
         backupRoot: URL,
         excludingProjectID: UUID? = nil,
