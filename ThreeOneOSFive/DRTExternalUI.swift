@@ -433,7 +433,7 @@ private struct VMExternalExactLoginView: View {
                     .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 25))
                     .clipShape(RoundedRectangle(cornerRadius: 25))
                     .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(.white.opacity(0.32)))
-                Text("ITUNES STORE")
+                Text("BOLSA EXTERNAL")
                     .font(.system(size: min(34, max(24, width * 0.085)), weight: .black, design: .rounded))
                     .tracking(1.8)
                     .foregroundStyle(.white)
@@ -2544,7 +2544,7 @@ private struct NexusNativeHome: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text("ITUNES STORE")
+                Text("BOLSA EXTERNAL")
                     .foregroundStyle(
                         LinearGradient(colors: [.white, Color(red: 0.42, green: 1.0, blue: 0.65)],
                                        startPoint: .leading, endPoint: .trailing)
@@ -3453,7 +3453,7 @@ private struct DRTExternalPanel: View {
                         .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
-                    Text("ITUNES STORE · INFORMACIÓN DEL PERFIL")
+                    Text("BOLSA EXTERNAL · INFORMACIÓN DEL PERFIL")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .tracking(0.7)
                         .foregroundStyle(.white.opacity(0.55))
@@ -3545,7 +3545,7 @@ private struct DRTExternalPanel: View {
                         .frame(width: 42, height: 42)
                         .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("ITUNES STORE")
+                        Text("BOLSA EXTERNAL")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .tracking(1.6)
                         Text("COLECCIÓN PRIVADA")
@@ -3753,7 +3753,7 @@ private struct DRTExternalPanel: View {
         .disabled(!available)
         .opacity(available ? 1 : 0.78)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en ITUNES STORE")
+        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en BOLSA EXTERNAL")
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
@@ -3920,7 +3920,7 @@ private struct DRTExternalPanel: View {
             }
 
         }
-        .alert("ITUNES STORE", isPresented: Binding(
+        .alert("BOLSA EXTERNAL", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -3988,7 +3988,7 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Cerrar herramientas 3105")
             }.preferredColorScheme(.dark)
         }
-        .alert("ITUNES STORE", isPresented: $showingLucioInfo) {
+        .alert("BOLSA EXTERNAL", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
             Text("ITUNES STORE 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
@@ -4064,7 +4064,7 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
 
-                Text("ITUNES STORE")
+                Text("BOLSA EXTERNAL")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
@@ -5121,7 +5121,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("ITUNES STORE")
+                                Text("BOLSA EXTERNAL")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
