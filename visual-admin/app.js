@@ -5,69 +5,45 @@ const BUCKET = "itunes-editorial-images";
 const slots = { home:"Inicio", holograms:"Hologramas", login:"Inicio de sesión" };
 const extensions = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
 const $ = id => document.getElementById(id);
-let token = null, busy = false;
-function message(text, error=false) { $("status").textContent=text; $("status").className=error?"error":""; }
-async function api(path, options={}, authorized=true) {
-  const headers = {"apikey":PUBLIC,...options.headers};
-  if (authorized) { if (!token) throw Error("Inicia sesión."); headers.Authorization="Bearer "+token; }
+let token=null,busy=false,page="overview",filter="all",records={},drafts={};
+let toastTimer;
+const slotLabels={home:"Inicio",holograms:"Hologramas",login:"Inicio de sesión"};
+function message(text,error=false){const status=$("status");status.textContent=text;status.className=error?"error":"";status.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>status.hidden=true,error?12000:6000);}
+async function api(path,options={},authorized=true){
+  const headers={"apikey":PUBLIC,...options.headers};
+  if(authorized){if(!token)throw Error("Inicia sesión.");headers.Authorization="Bearer "+token;}
   const response=await fetch(BASE+path,{...options,headers,cache:"no-store",redirect:"error"});
-  if (!response.ok) throw Error(response.status===401?"Sesión vencida. Vuelve a iniciar sesión.": "Solicitud rechazada (HTTP "+response.status+").");
-  const content=await response.text(); return content?JSON.parse(content):null;
+  const content=await response.text();let payload=null;try{payload=content?JSON.parse(content):null;}catch{}
+  if(!response.ok){if(payload?.error_code==="invalid_credentials")throw Error("Correo o contraseña incorrectos.");if(response.status===401)throw Error("Sesión vencida. Vuelve a iniciar sesión.");if(response.status===403)throw Error("Tu cuenta no tiene permiso para esta acción.");throw Error("Solicitud rechazada (HTTP "+response.status+").");}
+  return payload;
 }
-function element(tag,text) { const node=document.createElement(tag); if(text!==undefined)node.textContent=text;return node; }
-function validPath(slot,path) { return typeof path==="string" && new RegExp("^"+slot+"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)$").test(path); }
-function showImage(container,slot,path) {
-  container.replaceChildren();
-  if (!validPath(slot,path)) {container.textContent="Fondo original de la aplicación";return;}
-  const img=element("img"); img.alt="Fondo publicado";img.src=BASE+"/storage/v1/object/public/"+BUCKET+"/"+path;
-  img.onerror=()=>{container.textContent="No se pudo cargar la imagen publicada.";};container.append(img);
-}
-async function exclusive(work) {
-  if(busy)return;busy=true;
-  for(const button of document.querySelectorAll("button"))button.disabled=true;
-  try{await work();}catch(e){message(e.message,true);}
-  finally{busy=false;for(const button of document.querySelectorAll("button"))button.disabled=false;}
-}
-async function publish(slot,path) {
-  if(path!==null&&!validPath(slot,path))throw Error("Ruta de imagen inválida.");
-  await api("/rest/v1/itunes_visual_revisions",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"return=minimal"},body:JSON.stringify({slot,image_path:path})});
-  await load();message("Fondo publicado. La aplicación lo consultará en su próximo ciclo.");
-}
-async function upload(slot,file) {
-  if(!file||!extensions[file.type]||file.size<1||file.size>12000000)throw Error("Elige PNG, JPG o WebP de hasta 12 MB.");
-  const bitmap=await createImageBitmap(file);const {width,height}=bitmap;bitmap.close();
-  if(width<1||height<1||width>4096||height>4096)throw Error("Dimensiones permitidas: hasta 4096 × 4096.");
-  const path=slot+"/"+crypto.randomUUID()+"."+extensions[file.type];
-  await api("/storage/v1/object/"+BUCKET+"/"+path,{method:"POST",headers:{"Content-Type":file.type,"x-upsert":"false"},body:file});
-  await publish(slot,path);
-}
-async function load(){
-  const rows=await Promise.all(Object.keys(slots).map(slot=>api("/rest/v1/itunes_visual_revisions?select=id,image_path,created_at&slot=eq."+slot+"&order=created_at.desc,id.desc&limit=30")));
-  const cards=$("cards");cards.replaceChildren();
-  Object.entries(slots).forEach(([slot,name],index)=>{
-    const history=rows[index];const art=element("article");art.append(element("h2",name));
-    const preview=element("div");preview.className="preview";showImage(preview,slot,history[0]?.image_path);art.append(preview);
-    const file=element("input");file.type="file";file.accept="image/png,image/jpeg,image/webp";file.setAttribute("aria-label","Imagen para "+name);art.append(file);
-    art.append(element("small","Hasta 4096 × 4096 · 12 MB. La imagen no se reduce al subirla."));
-    const actions=element("div");actions.className="actions";
-    const save=element("button","Publicar imagen");save.onclick=()=>exclusive(()=>upload(slot,file.files[0]));
-    const reset=element("button","Restaurar original");reset.onclick=()=>exclusive(()=>publish(slot,null));
-    actions.append(save,reset);art.append(actions);
-    const select=element("select");select.setAttribute("aria-label","Historial de "+name);
-    const opt=element("option","Selecciona una versión");opt.value="";select.append(opt);
-    history.forEach((row,i)=>{const option=element("option",new Date(row.created_at).toLocaleString()+" · "+(row.image_path?"Imagen":"Original")+(i===0?" (actual)":""));option.value=row.id;select.append(option);});
-    art.append(select);
-    const rollback=element("button","Restaurar versión");rollback.onclick=()=>exclusive(async()=>{const row=history.find(r=>r.id===select.value);if(!row)throw Error("Selecciona una versión.");await publish(slot,row.image_path);});art.append(rollback);cards.append(art);
-  });
-}
-function signedOut(){token=null;$("editor").hidden=true;$("login").hidden=false;$("logout").hidden=true;$("cards").replaceChildren();}
-$("auth").addEventListener("submit",event=>{event.preventDefault();exclusive(async()=>{
-  const email=$("email").value.trim(),password=$("password").value;$("password").value="";
-  const result=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})},false);
-  token=result.access_token;
-  try{const membership=await api("/rest/v1/itunes_visual_admins?select=user_id&limit=1");if(membership.length!==1)throw Error("Esta cuenta no tiene permiso de editor visual.");await load();}
-  catch(e){signedOut();throw e;}
-  $("login").hidden=true;$("editor").hidden=false;$("logout").hidden=false;message("Sesión administrativa iniciada.");
-});});
+function element(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
+function button(text,cls,fn){const b=element("button",text,cls);b.type="button";b.onclick=fn;return b;}
+function validPath(slot,path){return typeof path==="string"&&new RegExp("^"+slot+"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)$").test(path);}
+function imageURL(slot,path){return validPath(slot,path)?BASE+"/storage/v1/object/public/"+BUCKET+"/"+path:null;}
+function placeholder(node){const box=element("div",undefined,"preview-placeholder");box.append(element("strong","Fondo local"),element("span","Imagen original incluida en la app"));node.replaceChildren(box);}
+function showImage(node,slot,path,localURL=null){node.replaceChildren();const url=localURL||imageURL(slot,path);if(!url){placeholder(node);return;}const img=element("img");img.alt=localURL?"Vista previa de la imagen seleccionada":"Imagen publicada";img.src=url;img.onerror=()=>{node.textContent="No se pudo cargar la imagen.";};node.append(img);}
+function pill(row){return element("span",row?.image_path?"Publicado":"Original",row?.image_path?"pill live":"pill");}
+function formatDate(date){return date?new Date(date).toLocaleString("es",{dateStyle:"medium",timeStyle:"short"}):"Sin publicaciones";}
+function choosePage(next){if(!["overview","backgrounds","history"].includes(next))return;page=next;for(const id of ["overview","backgrounds","history"])$(id).hidden=id!==next;for(const b of document.querySelectorAll("[data-page]")){const active=b.dataset.page===next;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}$("breadcrumb").textContent={overview:"Resumen",backgrounds:"Fondos",history:"Historial"}[next];}
+async function exclusive(work){if(busy)return;busy=true;document.body.setAttribute("aria-busy","true");for(const b of document.querySelectorAll("button:not(dialog button)"))b.disabled=true;try{await work();}catch(e){message(e.message,true);}finally{busy=false;document.body.removeAttribute("aria-busy");for(const b of document.querySelectorAll("button"))b.disabled=false;}}
+function confirmAction(title,description){const d=$("confirm");$("confirm-title").textContent=title;$("confirm-message").textContent=description;return new Promise(resolve=>{d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="ok"),{once:true});d.showModal();});}
+function releaseDraft(slot){if(drafts[slot]){URL.revokeObjectURL(drafts[slot].url);delete drafts[slot];}}
+async function prepareDraft(slot,file){if(!file||!extensions[file.type]||file.size<1||file.size>12000000)throw Error("Elige PNG, JPG o WebP de hasta 12 MB.");const bitmap=await createImageBitmap(file);const {width,height}=bitmap;bitmap.close();if(width<1||height<1||width>4096||height>4096)throw Error("Dimensiones permitidas: hasta 4096 × 4096.");releaseDraft(slot);drafts[slot]={file,width,height,url:URL.createObjectURL(file)};}
+async function publish(slot,path){if(path!==null&&!validPath(slot,path))throw Error("Ruta de imagen inválida.");await api("/rest/v1/itunes_visual_revisions",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"return=minimal"},body:JSON.stringify({slot,image_path:path})});releaseDraft(slot);try{await load();}catch{message("Publicación guardada, pero no se pudo actualizar el historial. Pulsa Actualizar datos.",true);return;}message("Publicación guardada. La app la consultará en su próximo ciclo.");}
+async function upload(slot){const draft=drafts[slot];if(!draft)throw Error("Selecciona una imagen válida primero.");const file=draft.file;const path=slot+"/"+crypto.randomUUID()+"."+extensions[file.type];await api("/storage/v1/object/"+BUCKET+"/"+path,{method:"POST",headers:{"Content-Type":file.type,"x-upsert":"false"},body:file});await publish(slot,path);}
+function renderOverview(){const metrics=$("metrics");metrics.replaceChildren();const current=Object.keys(slots).filter(s=>records[s]?.[0]?.image_path).length;const total=Object.values(records).reduce((sum,rows)=>sum+rows.length,0);for(const [label,value,detail] of [["Fondos personalizados",current,"De 3 pantallas"],["Fondos originales",3-current,"Sin imagen remota"],["Versiones recientes",total,"Hasta 30 por pantalla"]]){const card=element("div",undefined,"metric");card.append(element("small",label),element("strong",String(value)),element("small",detail));metrics.append(card);}
+const grid=$("overview-cards");grid.replaceChildren();for(const [slot,name] of Object.entries(slotLabels)){const row=records[slot]?.[0];const card=element("article",undefined,"overview-card");const header=element("div",undefined,"card-heading");header.append(element("h3",name),pill(row));const preview=element("div",undefined,"preview");showImage(preview,slot,row?.image_path);card.append(header,preview,element("small",formatDate(row?.created_at)),button("Editar fondo","secondary",()=>{setFilter(slot);choosePage("backgrounds");}));grid.append(card);}}
+function setFilter(value){filter=value;for(const b of document.querySelectorAll("[data-slot]")){b.classList.toggle("active",b.dataset.slot===value);b.setAttribute("aria-pressed",String(b.dataset.slot===value));}renderCards();}
+function renderCards(){const grid=$("cards");grid.replaceChildren();for(const [slot,name] of Object.entries(slotLabels)){if(filter!=="all"&&slot!==filter)continue;const row=records[slot]?.[0];const draft=drafts[slot];const card=element("article",undefined,"editor-card");const header=element("div",undefined,"card-heading");header.append(element("h3",name),pill(row));const preview=element("div",undefined,"preview"+(draft?" draft":""));showImage(preview,slot,row?.image_path,draft?.url);const controls=element("div",undefined,"preview-controls");controls.append(element("small",draft?"Vista previa · sin publicar":"Fondo actual"));controls.append(button("Ajustar / llenar","secondary",()=>preview.classList.toggle("fit-cover")));const input=element("input",undefined,"file-input");input.type="file";input.accept="image/png,image/jpeg,image/webp";input.setAttribute("aria-label","Seleccionar imagen de "+name);input.onchange=async()=>{const file=input.files?.[0];if(!file)return;await exclusive(async()=>{await prepareDraft(slot,file);renderCards();message("Imagen preparada. Aún no se ha publicado.");});};
+const info=element("small",draft?draft.file.name+" · "+draft.width+" × "+draft.height+" · "+(draft.file.size/1e6).toFixed(2)+" MB":"JPG, PNG o WebP · máximo 4096 × 4096 · 12 MB",draft?"file-name":"");if(draft)info.title=draft.file.name;const actions=element("div",undefined,"actions");actions.append(button("Publicar imagen","primary",async()=>{if(!drafts[slot]){message("Selecciona una imagen válida primero.",true);return;}if(await confirmAction("Publicar en "+name,"La imagen se actualizará en la aplicación compatible cuando consulte el servidor."))await exclusive(()=>upload(slot));}),button("Restaurar original","danger",async()=>{if(await confirmAction("Restaurar fondo original","La pantalla volverá a usar la imagen incluida en la aplicación. El historial se conservará."))await exclusive(()=>publish(slot,null));}));if(draft)actions.append(button("Descartar borrador","secondary",()=>{releaseDraft(slot);renderCards();}));const more=element("div",undefined,"actions");more.append(button("Ver historial","secondary",()=>{$("history-filter").value=slot;renderHistory();choosePage("history");}));card.append(header,preview,controls,input,info,actions,more);grid.append(card);}}
+function renderHistory(){const list=$("history-list");list.replaceChildren();const selection=$("history-filter").value;const all=Object.entries(records).flatMap(([slot,rows])=>rows.map((row,i)=>({...row,slot,current:i===0}))).filter(r=>selection==="all"||r.slot===selection).sort((a,b)=>b.created_at.localeCompare(a.created_at));if(!all.length){list.append(element("div","Todavía no hay publicaciones para esta selección.","empty"));return;}for(const row of all){const item=element("article",undefined,"history-row");const preview=element("div",undefined,"preview");showImage(preview,row.slot,row.image_path);const details=element("div");details.append(element("h3",slotLabels[row.slot]+" · "+(row.image_path?"Imagen personalizada":"Fondo original")),element("small",formatDate(row.created_at)+(row.current?" · Actual":"")));const actions=element("div",undefined,"actions");const url=imageURL(row.slot,row.image_path);if(url){const a=element("a","Ver imagen");a.href=url;a.target="_blank";a.rel="noopener noreferrer";actions.append(a);}if(!row.current)actions.append(button("Restaurar","secondary",async()=>{if(await confirmAction("Restaurar versión","Se publicará una nueva revisión con el fondo seleccionado."))await exclusive(()=>publish(row.slot,row.image_path));}));else actions.append(element("span","Actual","pill live"));item.append(preview,details,actions);list.append(item);}}
+async function load(){try{const rows=await Promise.all(Object.keys(slots).map(slot=>api("/rest/v1/itunes_visual_revisions?select=id,image_path,created_at&slot=eq."+slot+"&order=created_at.desc,id.desc&limit=30")));records=Object.fromEntries(Object.keys(slots).map((slot,index)=>[slot,rows[index]]));renderOverview();renderCards();renderHistory();$("connection").textContent="Datos sincronizados";}catch(e){$("connection").textContent="No se pudo sincronizar";throw e;}}
+function signedOut(){token=null;for(const slot of Object.keys(drafts))releaseDraft(slot);records={};$("editor").hidden=true;$("login").hidden=false;for(const id of ["cards","overview-cards","metrics","history-list"])$(id).replaceChildren();}
+$("auth").addEventListener("submit",event=>{event.preventDefault();exclusive(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";const result=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})},false);token=result.access_token;try{const membership=await api("/rest/v1/itunes_visual_admins?select=user_id&limit=1");if(membership.length!==1)throw Error("Esta cuenta no tiene permiso de editor visual.");await load();}catch(e){signedOut();throw e;}$("login").hidden=true;$("editor").hidden=false;choosePage("overview");message("Sesión administrativa iniciada.");});});
 $("logout").onclick=()=>exclusive(async()=>{try{await api("/auth/v1/logout",{method:"POST"});}finally{signedOut();message("Sesión cerrada.");}});
-$("reload").onclick=()=>exclusive(load);
+$("reload").onclick=()=>exclusive(async()=>{await load();message("Datos actualizados.");});
+$("edit-funds").onclick=()=>{setFilter("all");choosePage("backgrounds");};
+for(const b of document.querySelectorAll("[data-page]"))b.onclick=()=>choosePage(b.dataset.page);
+for(const b of document.querySelectorAll("[data-slot]"))b.onclick=()=>setFilter(b.dataset.slot);
+$("history-filter").onchange=renderHistory;
