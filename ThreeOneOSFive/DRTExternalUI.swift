@@ -1807,6 +1807,49 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
 // Presentación de estadísticas: reutiliza el visor local de INICIO.
 // No realiza peticiones ni modifica datos del perfil o del dispositivo.
+private struct NexusCareerModeButton3105: View {
+    let title: String
+    let selected: Bool
+    let tint: Color
+    let action: () -> Void
+
+    private var textColor: Color {
+        selected ? Color.white : Color.white.opacity(0.6)
+    }
+
+    private var fillColor: Color {
+        selected ? tint.opacity(0.22) : Color.clear
+    }
+
+    private var borderColor: Color {
+        selected ? tint.opacity(0.9) : Color.clear
+    }
+
+    private var label: some View {
+        let shape = RoundedRectangle(cornerRadius: 7)
+        return Text(title)
+            .font(Font.system(size: 11, weight: .heavy, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundColor(textColor)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background {
+                shape.fill(fillColor)
+            }
+            .overlay {
+                shape.strokeBorder(borderColor, lineWidth: 1)
+            }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            label
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : [])
+    }
+}
+
 private struct NexusCareerHologram3105: View {
     private struct Metric: Identifiable {
         let id: Int
@@ -3236,22 +3279,12 @@ private struct DRTExternalPanel: View {
             if available.count > 1 {
                 HStack(spacing: 5) {
                     ForEach(available, id: \.self) { mode in
-                        Button {
+                        NexusCareerModeButton3105(title: mode,
+                                                  selected: mode == selected,
+                                                  tint: tint) {
                             freeFireCareerMode = mode
                             expandedCareerStats = false
-                        } label: {
-                            Text(mode)
-                                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                                .foregroundStyle(mode == selected ? Color.white : Color.white.opacity(0.6))
-                                .frame(maxWidth: .infinity, minHeight: 38)
-                                .background(mode == selected ? tint.opacity(0.22) : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: 7))
-                                .overlay(RoundedRectangle(cornerRadius: 7)
-                                    .strokeBorder(mode == selected ? tint.opacity(0.9) : .clear))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(mode == selected ? .isSelected : [])
                     }
                 }
                 .padding(4)
