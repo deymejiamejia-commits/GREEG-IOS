@@ -903,7 +903,7 @@ private enum AccessAPI {
             of: "/activate", with: "/validate"
         )
         guard let url = URL(string: endpoint), url.scheme == "https",
-              url.host == "itunes-store-keys-bot.onrender.com" else {
+              url.host == "x-terminio-gregg-bot-new.onrender.com" else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
