@@ -2778,7 +2778,7 @@ private struct DRTExternalPanel: View {
             bolsaArtworkError = "Vuelve a iniciar sesión para cargar las imágenes."
             return
         }
-        guard let url = URL(string: "https://itunes-store-private-api.onrender.com/bolsa/api/v1/hologram-artwork"),
+        guard let url = NexusRemoteUIEndpoint.bolsaReadOnlyURL(path: "/bolsa/api/v1/hologram-artwork"),
               let host = url.host else { return }
         bolsaArtworkLoading = true
         bolsaArtworkError = nil
@@ -2844,7 +2844,7 @@ private struct DRTExternalPanel: View {
         freeFireError = nil
         defer { if !silent { freeFireBusy = false } }
         do {
-            guard let url = URL(string: "https://itunes-store-private-api.onrender.com/bolsa/api/v1/freefire/profile"),
+            guard let url = NexusRemoteUIEndpoint.bolsaReadOnlyURL(path: "/bolsa/api/v1/freefire/profile"),
                   let host = url.host else { throw URLError(.badURL) }
             var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 35
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -5593,6 +5593,15 @@ private struct NexusRemoteWebView: UIViewRepresentable {
 
 
 private enum NexusRemoteUIEndpoint {
+    static func bolsaReadOnlyURL(path: String) -> URL? {
+        guard var components = URLComponents(url: Self.url(), resolvingAgainstBaseURL: false),
+              components.scheme == "https", components.host != nil else { return nil }
+        components.path = path
+        components.query = nil
+        components.fragment = nil
+        return components.url
+    }
+
     static func url(mode: String? = nil) -> URL {
         let protected = DRTObfuscatedEndpoints.patchAPIURL
         let debugKey = ["GREEG_3105_", "PATCH_API_URL"].joined()
