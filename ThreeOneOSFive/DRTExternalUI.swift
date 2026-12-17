@@ -1347,7 +1347,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
             category: "model3d",
             url: url.absoluteString,
             contentType: "model/gltf-binary",
-            fileName: url.lastPathComponent,
+            fileName: SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined() + ".glb",
             materialAssetKey: nil,
             textureAssetKeys: nil
         )
@@ -1843,8 +1843,8 @@ private struct VMCharacterModelView: UIViewRepresentable {
         view.isPlaying = true
         VMFixedCharacterRenderer.install(
             in: view, coordinator: context.coordinator,
-            remoteModelURL: nil,
-            remoteAssets: [:],
+            remoteModelURL: appearance.remoteModel3DURL,
+            remoteAssets: appearance.remoteAssetMap,
             onLoaded: onCharacterLoaded
         )
         view.setNeedsDisplay()
@@ -1857,8 +1857,8 @@ private struct VMCharacterModelView: UIViewRepresentable {
         }
         VMFixedCharacterRenderer.install(
             in: view, coordinator: context.coordinator,
-            remoteModelURL: nil,
-            remoteAssets: [:],
+            remoteModelURL: appearance.remoteModel3DURL,
+            remoteAssets: appearance.remoteAssetMap,
             onLoaded: onCharacterLoaded
         )
         view.isPlaying = true
@@ -2997,7 +2997,9 @@ private struct DRTExternalPanel: View {
 
     @MainActor private func loadFreeFireProfile(silent: Bool = false) async {
         guard !freeFireBusy else { return }
+        let requestedRegion = freeFireRegion
         if !silent { freeFireLoadPhase = 0; freeFireBusy = true }
+        defer { if !silent { freeFireBusy = false } }
         freeFireError = nil
         let uid = freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (5...15).contains(uid.count), uid.allSatisfy({ $0.isNumber }) else {
@@ -3007,7 +3009,6 @@ private struct DRTExternalPanel: View {
             freeFireError = "La sesión de GREGG expiró. Vuelve a iniciar sesión."; return
         }
         freeFireError = nil
-        defer { if !silent { freeFireBusy = false } }
         do {
             guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
                   components.scheme == "https" else { throw URLError(.badURL) }
@@ -3028,7 +3029,7 @@ private struct DRTExternalPanel: View {
                         )
                         var complete = payload
                         complete["uid"] = uid
-                        complete["region"] = freeFireRegion
+                        complete["region"] = requestedRegion
                         let encoded = try JSONSerialization.data(
                             withJSONObject: complete, options: [.sortedKeys]
                         )
@@ -3100,7 +3101,10 @@ private struct DRTExternalPanel: View {
             let bannedNumber = (root["isBanned"] as? NSNumber)?.intValue
             let banStatus = bannedNumber == 1 ? "CUENTA SUSPENDIDA" :
                 (bannedNumber == 0 ? "SIN SUSPENSIÓN REPORTADA" : "NO DISPONIBLE")
-            // Leer directamente los IDs entregados por /info; no consultar el catálogo.
+            guard freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines) == uid,
+                  freeFireRegion == requestedRegion else { return }
+            let modelURL = (root["modelUrl"] as? String).flatMap { URL(string: $0) }
+            NexusInterfaceAppearance.shared.setGeneratedModelURL(modelURL)
             freeFireProfile = NexusFreeFireProfile(
                 uid: uid,
                 nickname: root["nickname"] as? String ?? "Jugador",
@@ -3494,6 +3498,7 @@ private struct DRTExternalPanel: View {
                     Button("Consultar") {
                         freeFireUID = draftProfileID
                         freeFireRegion = draftProfileRegion
+                        NexusInterfaceAppearance.shared.setGeneratedModelURL(nil)
                         freeFireProfile = nil
                         showingProfileID = false
                         openNativePage(.status)

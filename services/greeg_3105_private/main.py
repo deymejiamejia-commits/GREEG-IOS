@@ -614,6 +614,25 @@ async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str
     return {}
 
 
+def _equipped_model(profile):
+    """Resolve an immutable outfit GLB from a configured HTTPS catalog or renderer."""
+    profile = profile if isinstance(profile, dict) else {}
+    clothes = profile.get("clothes") or []
+    if not isinstance(clothes, list):
+        clothes = []
+    def item_id(value):
+        raw = str(value)
+        return int(raw) if raw.isascii() and raw.isdecimal() and len(raw) <= 12 else 0
+    ids = [item_id(value) for value in clothes]
+    avatar = item_id(profile.get("avatarId"))
+    base = os.getenv("FREEFIRE_OUTFIT_BASE_URL", "").strip().rstrip("/")
+    model = None
+    if ids and len(ids) <= 32 and any(ids) and base.startswith("https://"):
+        # Preserve slot order and empty slots. Never put account IDs in public URLs.
+        model = f"{base}/{avatar}/{'-'.join(map(str, ids))}.glb"
+    return {"equippedClothes": ids, "modelUrl": model}
+
+
 @app.post("/api/v1/freefire/profile")
 async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
     """Return public profile/rank/career data; provider credentials remain server-side."""
@@ -803,6 +822,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         "bannerImageBase64": banner_image,
         "stats": stats,
         "statsAvailable": stats_available,
+        **_equipped_model(profile_info),
     }
 
 @app.post("/api/v1/patches/{slot}")
