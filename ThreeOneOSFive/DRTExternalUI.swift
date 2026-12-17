@@ -1519,7 +1519,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("ITUNES STORE, acceso autorizado")
+                announcer.announce("X terminooo, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned, result.expires_at) {
                     granted = false
