@@ -82,11 +82,9 @@ struct SettingsView: View {
                     Text("Estas compilaciones están catalogadas; no implican permisos adicionales sobre otras aplicaciones.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    DisclosureGroup("Compilaciones iOS 27 catalogadas") {
-                        ForEach(ExploitSupportPolicy.recognizedIOS27Builds.map {
-                            "\($0.label) · \($0.build)"
-                        }, id: \.self) { label in
-                            Text(label)
+                    DisclosureGroup("Versiones iOS 27 catalogadas") {
+                        ForEach(ExploitSupportPolicy.ios27PublicTestVersions, id: \.self) { version in
+                            Text(version)
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                         }
