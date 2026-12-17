@@ -2725,6 +2725,9 @@ private struct DRTExternalPanel: View {
     @State private var freeFireBusy = false
     @State private var freeFireLoadPhase = 0
     @State private var freeFireError: String?
+    @State private var bolsaArtworkURLs: [String: String] = [:]
+    @State private var bolsaArtworkLoading = false
+    @State private var bolsaArtworkError: String?
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
@@ -2769,6 +2772,64 @@ private struct DRTExternalPanel: View {
 
 
 
+    @MainActor private func loadBolsaArtwork() async {
+        guard !bolsaArtworkLoading else { return }
+        guard let key = AccessKeyStore.load() else {
+            bolsaArtworkError = "Vuelve a iniciar sesión para cargar las imágenes."
+            return
+        }
+        guard let url = URL(string: "https://itunes-store-private-api.onrender.com/bolsa/api/v1/hologram-artwork"),
+              let host = url.host else { return }
+        bolsaArtworkLoading = true
+        bolsaArtworkError = nil
+        defer { bolsaArtworkLoading = false }
+        let session = URLSession(configuration: .ephemeral,
+            delegate: DRTServerTrustPinningDelegate(expectedHost: host), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let deviceID = DeviceIdentityStore.identifier()
+        do {
+            let bodyData: Data = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let payload = try DRTClientAttestation.attestedPayload(
+                            endpoint: url, appID: "3105", license: key,
+                            deviceID: deviceID, session: session, statsOnly: true
+                        )
+                        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+                        continuation.resume(returning: data)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 35
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = bodyData
+            let (data, response) = try await session.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let images = root["images"] as? [String: String] else {
+                throw URLError(.badServerResponse)
+            }
+            let safe = images.filter { entry in
+                guard let preview = URL(string: entry.value) else { return false }
+                return preview.scheme == "https" && preview.host == host
+                    && preview.path.hasPrefix("/api/v1/hologram-preview/")
+            }
+            if !safe.isEmpty {
+                bolsaArtworkURLs = safe
+            } else {
+                bolsaArtworkError = "Las miniaturas aún no están disponibles."
+            }
+        } catch {
+            if !Task.isCancelled {
+                bolsaArtworkError = "No se pudieron cargar las miniaturas."
+            }
+        }
+    }
+
     @MainActor private func loadFreeFireProfile(silent: Bool = false) async {
         guard !freeFireBusy else { return }
         if !silent { freeFireLoadPhase = 0; freeFireBusy = true }
@@ -2783,10 +2844,8 @@ private struct DRTExternalPanel: View {
         freeFireError = nil
         defer { if !silent { freeFireBusy = false } }
         do {
-            guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
-                  components.scheme == "https" else { throw URLError(.badURL) }
-            components.path = "/api/v1/freefire/profile"
-            guard let url = components.url, let host = url.host else { throw URLError(.badURL) }
+            guard let url = URL(string: "https://itunes-store-private-api.onrender.com/bolsa/api/v1/freefire/profile"),
+                  let host = url.host else { throw URLError(.badURL) }
             var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 35
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             let session = URLSession(configuration: .ephemeral,
@@ -2798,7 +2857,7 @@ private struct DRTExternalPanel: View {
                     do {
                         let payload = try DRTClientAttestation.attestedPayload(
                             endpoint: url, appID: "3105", license: key,
-                            deviceID: deviceID, session: session
+                            deviceID: deviceID, session: session, statsOnly: true
                         )
                         var complete = payload
                         complete["uid"] = uid
@@ -3474,6 +3533,17 @@ private struct DRTExternalPanel: View {
                 }
 
                 if page == .holograms {
+                    if bolsaArtworkLoading {
+                        ProgressView("Cargando imágenes…").tint(.white)
+                            .font(.system(size: 11)).foregroundStyle(.white)
+                    } else if let error = bolsaArtworkError, bolsaArtworkURLs.isEmpty {
+                        HStack {
+                            Text(error).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
+                            Spacer()
+                            Button("Reintentar") { Task { await loadBolsaArtwork() } }
+                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(VMStoreTheme.gold)
+                        }
+                    }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
                         hologramTile("Sin holograma", slot: nil, artwork: nil)
                         hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
@@ -3486,6 +3556,7 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
                         hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
                     }
+                    .task { await loadBolsaArtwork() }
                 }
 
             }
@@ -3612,7 +3683,7 @@ private struct DRTExternalPanel: View {
                     let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
                     let assetURL = DRTPrivatePatchMetadata.remoteAssets()[assetKey]?.url
                     let slotURL = DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL
-                    let urls = [assetURL, slotURL == assetURL ? nil : slotURL].compactMap { source -> URL? in
+                    let urls = [bolsaArtworkURLs[artwork], assetURL, slotURL == assetURL ? nil : slotURL].compactMap { source -> URL? in
                         guard let source, let url = URL(string: source),
                               url.scheme == "https", url.host != nil else { return nil }
                         return url

@@ -8,14 +8,16 @@ enum DRTClientAttestation {
     private struct State: Codable {
         var keyID: String
         var registeredAt: TimeInterval?
+        var signingKeyFingerprint: String? = nil
     }
 
     private static let stateFileName = "client-attestation-state-v2.json"
+    private static let statsStateFileName = "bolsa-stats-attestation-state-v2.json"
     private static let lock = NSLock()
     private static let renewalInterval: TimeInterval = 47 * 60 * 60
 
-    private static func state() throws -> State {
-        let url = try DRTSecureEnclaveDeviceKey.storageURL(fileName: stateFileName)
+    private static func state(statsOnly: Bool = false) throws -> State {
+        let url = try DRTSecureEnclaveDeviceKey.storageURL(fileName: statsOnly ? statsStateFileName : stateFileName)
         if let data = try? Data(contentsOf: url),
            let value = try? JSONDecoder().decode(State.self, from: data) {
             // If the installation key was lost or corrupted, force a fresh
@@ -25,15 +27,21 @@ enum DRTClientAttestation {
                 if !keyIsUsable {
                     return State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
                 }
+                if statsOnly {
+                    let publicKey = try DRTSecureEnclaveDeviceKey.publicKeyData(reason: "Verificar dispositivo para estadísticas de BOLSA")
+                    if value.signingKeyFingerprint != sha256(publicKey) {
+                        return State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
+                    }
+                }
             }
             return value
         }
         return State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
     }
 
-    private static func save(_ value: State) throws {
+    private static func save(_ value: State, statsOnly: Bool = false) throws {
         let data = try JSONEncoder().encode(value)
-        let url = try DRTSecureEnclaveDeviceKey.storageURL(fileName: stateFileName)
+        let url = try DRTSecureEnclaveDeviceKey.storageURL(fileName: statsOnly ? statsStateFileName : stateFileName)
         do {
             try data.write(to: url, options: [.atomic])
             try FileManager.default.setAttributes(
@@ -48,7 +56,8 @@ enum DRTClientAttestation {
         guard var parts = URLComponents(url: source, resolvingAgainstBaseURL: false) else {
             throw AttestationError.invalidURL
         }
-        parts.path = path
+        // A mounted BOLSA API has its own challenge and registration routes.
+        parts.path = source.path.hasPrefix("/bolsa/") ? "/bolsa" + path : path
         parts.query = nil
         parts.fragment = nil
         guard let url = parts.url, url.scheme?.lowercased() == "https" else {
@@ -133,7 +142,7 @@ enum DRTClientAttestation {
 
     private static func registerIfNeeded(
         endpoint: URL, appID: String, license: String, deviceID: String,
-        state initial: State, session: URLSession
+        state initial: State, session: URLSession, statsOnly: Bool = false
     ) throws -> State {
         var current = initial
         if let registeredAt = current.registeredAt,
@@ -142,9 +151,11 @@ enum DRTClientAttestation {
         }
 
         if current.registeredAt != nil {
-            try DRTSecureEnclaveDeviceKey.rotate()
+            // Renew the independent stats registration without rotating the key
+            // used by other BOLSA endpoints.
+            if !statsOnly { try DRTSecureEnclaveDeviceKey.rotate() }
             current = State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
-            try save(current)
+            try save(current, statsOnly: statsOnly)
         }
 
         let publicKey = try DRTSecureEnclaveDeviceKey.publicKeyData(
@@ -181,7 +192,8 @@ enum DRTClientAttestation {
             "client_signature": signature
         ], to: registerURL, session: session)
         current.registeredAt = Date().timeIntervalSince1970
-        try save(current)
+        if statsOnly { current.signingKeyFingerprint = sha256(publicKey) }
+        try save(current, statsOnly: statsOnly)
         return current
     }
 
@@ -189,7 +201,7 @@ enum DRTClientAttestation {
     /// The signature binds app, license, device, path, method, body and time.
     static func attestedPayload(
         endpoint: URL, appID: String, license: String, deviceID: String,
-        session: URLSession
+        session: URLSession, statsOnly: Bool = false
     ) throws -> [String: Any] {
         guard !Thread.isMainThread else { throw AttestationError.mainThreadRequired }
         lock.lock()
@@ -197,7 +209,7 @@ enum DRTClientAttestation {
 
         var current = try registerIfNeeded(
             endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
-            state: state(), session: session
+            state: state(statsOnly: statsOnly), session: session, statsOnly: statsOnly
         )
         let scope = endpoint.path
         var requestChallenge: (id: String, token: String)
@@ -209,12 +221,12 @@ enum DRTClientAttestation {
         } catch AttestationError.serverRejected(let status) where status == 409 {
             // The isolated server may not know a key registered on the former server.
             // Rotate once and enroll it on the new isolated registry.
-            try DRTSecureEnclaveDeviceKey.rotate()
+            if !statsOnly { try DRTSecureEnclaveDeviceKey.rotate() }
             current = State(keyID: UUID().uuidString.lowercased(), registeredAt: nil)
-            try save(current)
+            try save(current, statsOnly: statsOnly)
             current = try registerIfNeeded(
                 endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
-                state: current, session: session
+                state: current, session: session, statsOnly: statsOnly
             )
             requestChallenge = try challenge(
                 endpoint: endpoint, appID: appID, license: license, deviceID: deviceID,
