@@ -450,7 +450,7 @@ private struct VMStoreStartupView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             RadialGradient(
-                colors: [Color(red: 0.17, green: 0.03, blue: 0.22), .black],
+                colors: [Color(red: 0.030, green: 0.220, blue: 0.098), .black],
                 center: .center, startRadius: 16, endRadius: 440
             )
             .ignoresSafeArea()
@@ -487,7 +487,7 @@ private struct VMStoreStartupView: View {
                     Capsule()
                         .fill(
                             LinearGradient(
-                                colors: [.purple, .pink, Color(red: 1, green: 0.78, blue: 0.31)],
+                                colors: [.green, Color(red: 0.15, green: 0.72, blue: 0.32), .white],
                                 startPoint: .leading, endPoint: .trailing
                             )
                         )

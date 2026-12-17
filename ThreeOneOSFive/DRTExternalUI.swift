@@ -143,9 +143,9 @@ private struct VMFixedCharacterPanel: View {
 }
 
     private enum VMStoreTheme {
-    static let gold = Color(red: 0.24, green: 0.86, blue: 1.0)
+    static let gold = Color(red: 0.240, green: 1.000, blue: 0.514)
     static let goldLight = Color.white
-    static let purple = Color(red: 0.24, green: 0.86, blue: 1.0)
+    static let purple = Color(red: 0.240, green: 1.000, blue: 0.514)
     static let dark = Color(red: 0.004, green: 0.012, blue: 0.020)
     static let goldGradient = LinearGradient(
         colors: [.white, gold, .white],
@@ -176,7 +176,7 @@ private struct VMOfficialPurchaseButton: View {
                         .font(.custom("AvenirNextCondensed-Heavy", size: 19, relativeTo: .headline))
                         .tracking(0.4)
                         .foregroundStyle(LinearGradient(
-                            colors: [.white, Color(red: 0.72, green: 0.76, blue: 0.83), .white],
+                            colors: [.white, Color(red: 0.720, green: 0.830, blue: 0.760), .white],
                             startPoint: .top, endPoint: .bottom))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -196,7 +196,7 @@ private struct VMOfficialPurchaseButton: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(LinearGradient(
                         colors: [accent.opacity(0.35),
-                                 Color(red: 0.065, green: 0.055, blue: 0.095),
+                                 Color(red: 0.055, green: 0.095, blue: 0.069),
                                  Color.black],
                         startPoint: .topLeading, endPoint: .bottomTrailing))
             )
@@ -235,9 +235,9 @@ private struct VMGoldVIPPanelBackground: View {
             RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .fill(LinearGradient(
                     colors: [
-                        Color(red: 0.14, green: 0.12, blue: 0.16).opacity(0.88),
-                        Color(red: 0.035, green: 0.035, blue: 0.055).opacity(0.83),
-                        Color(red: 0.025, green: 0.03, blue: 0.05).opacity(0.91)
+                        Color(red: 0.120, green: 0.160, blue: 0.134).opacity(0.88),
+                        Color(red: 0.035, green: 0.055, blue: 0.042).opacity(0.83),
+                        Color(red: 0.025, green: 0.050, blue: 0.034).opacity(0.91)
                     ],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 ))
@@ -403,9 +403,9 @@ private struct VMExternalExactLoginView: View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.018, green: 0.035, blue: 0.12),
+                    Color(red: 0.018, green: 0.120, blue: 0.055),
                     Color(red: 0.16, green: 0.018, blue: 0.065),
-                    Color(red: 0.012, green: 0.022, blue: 0.075)
+                    Color(red: 0.012, green: 0.075, blue: 0.035)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -485,7 +485,7 @@ private struct VMExternalExactLoginView: View {
                 .onSubmit { submitKey() }
                 .padding(.horizontal, 6)
                 .frame(width: 690 * sx, height: 96 * sy)
-                .background((keyFocused || !key.isEmpty) ? Color(red: 0.01, green: 0.03, blue: 0.08) : .clear)
+                .background((keyFocused || !key.isEmpty) ? Color(red: 0.010, green: 0.080, blue: 0.035) : .clear)
                 .position(x: 915 * sx, y: 645 * sy)
                 .accessibilityLabel("Ingresa tu key")
 
@@ -554,15 +554,15 @@ private struct VMExternalExactLoginView: View {
 
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
-    // Paleta fija de luz hielo: blanco intenso, azul eléctrico y negro profundo.
-    static let red = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let pink = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let cyan = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let blue = Color(red: 0.08, green: 0.30, blue: 0.42)
-    static let green = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let electricBlue = Color(red: 0.24, green: 0.86, blue: 1.00)
+    // Paleta BOLSA: blanco, verde esmeralda y negro profundo.
+    static let red = Color(red: 0.240, green: 1.000, blue: 0.514)
+    static let pink = Color(red: 0.240, green: 1.000, blue: 0.514)
+    static let cyan = Color(red: 0.240, green: 1.000, blue: 0.514)
+    static let blue = Color(red: 0.080, green: 0.420, blue: 0.202)
+    static let green = Color(red: 0.240, green: 1.000, blue: 0.514)
+    static let electricBlue = Color(red: 0.240, green: 1.000, blue: 0.514)
     static let gold = Color.white
-    static let purple = Color(red: 0.24, green: 0.86, blue: 1.00)
+    static let purple = Color(red: 0.240, green: 1.000, blue: 0.514)
     static let ink = Color(red: 0.004, green: 0.012, blue: 0.020)
     static let panel = Color(red: 0.008, green: 0.025, blue: 0.038)
 }
@@ -1753,7 +1753,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
         cyanRim.light = SCNLight()
         cyanRim.light?.type = .omni
         cyanRim.light?.intensity = 420
-        cyanRim.light?.color = UIColor.cyan
+        cyanRim.light?.color = UIColor.green
         cyanRim.position = SCNVector3(-2.8, 1.4, -2.2)
         scene.rootNode.addChildNode(cyanRim)
 
@@ -1818,7 +1818,7 @@ private struct NexusCareerModeButton3105: View {
     }
 
     private var fillColor: Color {
-        selected ? Color(red: 0.12, green: 0.16, blue: 0.19) : Color.clear
+        selected ? Color(red: 0.120, green: 0.190, blue: 0.145) : Color.clear
     }
 
     private var borderColor: Color {
@@ -2119,8 +2119,8 @@ private struct NexusCareerHologram3105: View {
             }
             .padding(compact ? 8 : 12)
             .frame(maxWidth: .infinity, minHeight: compact ? 64 : 76, alignment: .leading)
-            .background(LinearGradient(colors: [Color(red: 0.12, green: 0.15, blue: 0.19),
-                                                 Color(red: 0.065, green: 0.082, blue: 0.105)],
+            .background(LinearGradient(colors: [Color(red: 0.120, green: 0.190, blue: 0.145),
+                                                 Color(red: 0.065, green: 0.105, blue: 0.079)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: shape)
             .overlay(shape.stroke(Color.white.opacity(0.16), lineWidth: 1))
@@ -2151,7 +2151,7 @@ private struct NexusCareerHologram3105: View {
             // Perspectiva de suelo holográfico: el horizonte se estrecha al fondo.
             let floor = polygon([point(0.26, 0.67), point(0.74, 0.67),
                                  point(1.0, 0.99), point(0.0, 0.99)])
-            context.fill(floor, with: .color(Color(red: 0.045, green: 0.065, blue: 0.083)))
+            context.fill(floor, with: .color(Color(red: 0.045, green: 0.083, blue: 0.059)))
             context.stroke(floor, with: .color(tint.opacity(0.30)), lineWidth: 1)
 
             var grid = Path()
@@ -2171,7 +2171,7 @@ private struct NexusCareerHologram3105: View {
             // Base de proyección mate, con una única línea luminosa.
             let base = Path(ellipseIn: CGRect(x: w * 0.28, y: h * 0.745,
                                              width: w * 0.44, height: h * 0.105))
-            context.fill(base, with: .color(Color(red: 0.08, green: 0.105, blue: 0.135)))
+            context.fill(base, with: .color(Color(red: 0.080, green: 0.135, blue: 0.100)))
             context.stroke(base, with: .color(Color.white.opacity(0.19)), lineWidth: 1)
 
             for index in 0..<4 {
@@ -2415,7 +2415,7 @@ private struct NexusNativeHome: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 0.26, green: 0.78, blue: 1.0))
+                    .foregroundStyle(Color(red: 0.260, green: 1.000, blue: 0.526))
                 Text("PANEL DE CONTROL")
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .tracking(1.5)
@@ -2431,14 +2431,14 @@ private struct NexusNativeHome: View {
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(
                             LinearGradient(
-                                colors: [Color(red: 0.14, green: 0.56, blue: 1.0),
-                                         Color(red: 0.025, green: 0.055, blue: 0.15)],
+                                colors: [Color(red: 0.140, green: 1.000, blue: 0.450),
+                                         Color(red: 0.025, green: 0.150, blue: 0.070)],
                                 startPoint: .topLeading, endPoint: .bottomTrailing
                             ),
                             in: RoundedRectangle(cornerRadius: 15, style: .continuous)
                         )
                         .overlay(RoundedRectangle(cornerRadius: 15)
-                            .strokeBorder(Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.55)))
+                            .strokeBorder(Color(red: 0.260, green: 1.000, blue: 0.526).opacity(0.55)))
                 }
                 .opacity(canActivate ? 1 : 0.52)
                 .disabled(isWorking || !canActivate)
@@ -2480,10 +2480,10 @@ private struct NexusNativeHome: View {
             .padding(.top, 3)
         }
         .padding(14)
-        .background(Color(red: 0.025, green: 0.045, blue: 0.095).opacity(0.96),
+        .background(Color(red: 0.025, green: 0.095, blue: 0.050).opacity(0.96),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.26)))
+            .strokeBorder(Color(red: 0.140, green: 1.000, blue: 0.450).opacity(0.26)))
     }
 
     private var activeCombinationCard: some View {
@@ -2579,20 +2579,20 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                Color(red: 0.025, green: 0.055, blue: 0.15)
+                Color(red: 0.025, green: 0.150, blue: 0.070)
                 Image("NexusCharacterStudioBG")
                     .resizable()
                     .scaledToFill()
                     .frame(width: size.width, height: size.height)
                     .clipped()
-                    .saturation(0.28)
-                    .overlay(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.50).blendMode(.color))
+                    .saturation(0.82)
+                    .overlay(Color.green.opacity(0.16).blendMode(.color))
                     .overlay(Color.black.opacity(0.43))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 RadialGradient(
-                    colors: [Color(red: 0.14, green: 0.56, blue: 1.0).opacity(ambientPulse ? 0.37 : 0.22),
-                             Color(red: 0.025, green: 0.055, blue: 0.15).opacity(0.18), .clear],
+                    colors: [Color(red: 0.140, green: 1.000, blue: 0.450).opacity(ambientPulse ? 0.37 : 0.22),
+                             Color(red: 0.025, green: 0.150, blue: 0.070).opacity(0.18), .clear],
                     center: .init(x: 0.50, y: 0.34),
                     startRadius: 8,
                     endRadius: size.width * (ambientPulse ? 0.96 : 0.68)
@@ -2614,10 +2614,10 @@ private struct NexusNativeHome: View {
                 // Character studio: cinematic blue lighting remains behind all
                 // existing interactive AIM markers and the live 3D model.
                 Ellipse()
-                    .strokeBorder(Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.85),
+                    .strokeBorder(Color(red: 0.260, green: 1.000, blue: 0.526).opacity(0.85),
                                   lineWidth: 2)
                     .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.65), radius: 18)
+                    .shadow(color: Color(red: 0.140, green: 1.000, blue: 0.450).opacity(0.65), radius: 18)
                     .position(x: size.width * 0.5, y: size.height * 0.89)
                     .allowsHitTesting(false)
                 Canvas { context, bounds in
@@ -2636,7 +2636,7 @@ private struct NexusNativeHome: View {
                 .allowsHitTesting(false)
                 HStack {
                     Label("3D LIVE", systemImage: "cube.transparent")
-                        .foregroundStyle(Color(red: 0.26, green: 0.78, blue: 1.0))
+                        .foregroundStyle(Color(red: 0.260, green: 1.000, blue: 0.526))
                     Spacer()
                     Label("CHARACTER", systemImage: "person.crop.rectangle")
                         .foregroundStyle(.white.opacity(0.83))
@@ -2763,7 +2763,7 @@ private struct NexusNativeHome: View {
         .overlay {
             RoundedRectangle(cornerRadius: 22)
                 .strokeBorder(
-                    LinearGradient(colors: [Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.82), Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.48)],
+                    LinearGradient(colors: [Color(red: 0.260, green: 1.000, blue: 0.526).opacity(0.82), Color(red: 0.140, green: 1.000, blue: 0.450).opacity(0.48)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1.6
                 )
@@ -2864,8 +2864,8 @@ private struct DRTExternalPanel: View {
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
-    private let lucioViolet = Color(red: 0.24, green: 0.86, blue: 1.0)
-    private let lucioDeepViolet = Color(red: 0.035, green: 0.18, blue: 0.26)
+    private let lucioViolet = Color(red: 0.240, green: 1.000, blue: 0.514)
+    private let lucioDeepViolet = Color(red: 0.035, green: 0.260, blue: 0.116)
 
     private func setRemoteBackdrop(_ name: String) {
         backdropPlayer?.pause()
@@ -3131,14 +3131,14 @@ private struct DRTExternalPanel: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(15)
-        .background(Color(red: 0.035, green: 0.045, blue: 0.065),
+        .background(Color(red: 0.035, green: 0.065, blue: 0.046),
                     in: RoundedRectangle(cornerRadius: 17))
         .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.10)))
     }
 
     private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
-        let cyan = Color(red: 0.43, green: 0.76, blue: 0.79)
-        let violet = Color(red: 0.65, green: 0.70, blue: 0.78)
+        let cyan = Color(red: 0.430, green: 0.790, blue: 0.560)
+        let violet = Color(red: 0.650, green: 0.780, blue: 0.697)
         let green = Color(red: 0.20, green: 0.68, blue: 0.47)
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
             profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
@@ -3181,7 +3181,7 @@ private struct DRTExternalPanel: View {
                             }
                             .accessibilityHidden(true)
                     } else {
-                        Color(red: 0.035, green: 0.07, blue: 0.12)
+                        Color(red: 0.035, green: 0.120, blue: 0.066)
                     }
                 }
             }
@@ -3288,7 +3288,7 @@ private struct DRTExternalPanel: View {
             }
         }
         .padding(10)
-        .background(Color(red: 0.043, green: 0.054, blue: 0.071),
+        .background(Color(red: 0.043, green: 0.071, blue: 0.053),
                     in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.11)))
     }
@@ -3372,7 +3372,7 @@ private struct DRTExternalPanel: View {
         }
         .frame(maxWidth: .infinity, minHeight: 88)
         .padding(10)
-        .background(LinearGradient(colors: [Color(red: 0.10, green: 0.12, blue: 0.15), Color(red: 0.045, green: 0.055, blue: 0.071)],
+        .background(LinearGradient(colors: [Color(red: 0.100, green: 0.150, blue: 0.118), Color(red: 0.045, green: 0.071, blue: 0.054)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.13)))
         .accessibilityElement(children: .combine)
@@ -3444,9 +3444,9 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 12) {
                 Image(systemName: "waveform.path.ecg.rectangle.fill")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.43, green: 0.76, blue: 0.79))
+                    .foregroundStyle(Color(red: 0.430, green: 0.790, blue: 0.560))
                     .frame(width: 46, height: 46)
-                    .background(Color(red: 0.43, green: 0.76, blue: 0.79).opacity(0.10),
+                    .background(Color(red: 0.430, green: 0.790, blue: 0.560).opacity(0.10),
                                 in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(appearance.label("ESTADO"))
@@ -3486,7 +3486,7 @@ private struct DRTExternalPanel: View {
         .frame(maxWidth: .infinity)
         .buttonStyle(.plain)
         .background {
-            RadialGradient(colors: [Color(red: 0.075, green: 0.10, blue: 0.15),
+            RadialGradient(colors: [Color(red: 0.075, green: 0.150, blue: 0.102),
                                     Color.black], center: .topLeading,
                            startRadius: 10, endRadius: 500)
                 .ignoresSafeArea()
@@ -3667,7 +3667,7 @@ private struct DRTExternalPanel: View {
                             .scaledToFill()
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .clipped()
-                            .overlay(Color.black.opacity(0.68))
+                            .overlay(Color.black.opacity(0.52))
                             .accessibilityHidden(true)
                     }
                     LinearGradient(
@@ -4079,7 +4079,7 @@ private struct DRTExternalPanel: View {
             .minimumScaleFactor(0.7)
             .lineLimit(1)
             .foregroundStyle(LinearGradient(
-                colors: [.white, Color(red: 0.85, green: 0.62, blue: 1.0), lucioViolet],
+                colors: [.white, Color(red: 0.620, green: 1.000, blue: 0.757), lucioViolet],
                 startPoint: .top, endPoint: .bottom
             ))
 
@@ -4145,10 +4145,10 @@ private struct DRTExternalPanel: View {
                     .stroke(
                         LinearGradient(
                             colors: [
-                                Color(red: 0.76, green: 0.28, blue: 1.0),
-                                Color(red: 0.87, green: 0.46, blue: 1.0),
+                                Color(red: 0.280, green: 1.000, blue: 0.539),
+                                Color(red: 0.460, green: 1.000, blue: 0.654),
                                 lucioViolet,
-                                Color(red: 0.36, green: 0.04, blue: 0.68)
+                                Color(red: 0.040, green: 0.680, blue: 0.270)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -4339,7 +4339,7 @@ private struct DRTExternalPanel: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 45)
-                        .background(Color(red: 0.10, green: 0.01, blue: 0.16),
+                        .background(Color(red: 0.010, green: 0.160, blue: 0.064),
                                     in: Capsule())
                         .overlay(Capsule().stroke(lucioViolet.opacity(0.75), lineWidth: 1.3))
                 }
@@ -4383,7 +4383,7 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
-        case .bubbles: return Color(red: 0.20, green: 0.78, blue: 1.0)
+        case .bubbles: return Color(red: 0.200, green: 1.000, blue: 0.488)
         case .nexusLogo: return Color(red: 1.0, green: 0.42, blue: 0.12)
         case .holoPersonaje: return Color(red: 0.95, green: 0.78, blue: 0.18)
         case .pablo: return Color(red: 0.95, green: 0.12, blue: 0.18)
@@ -4500,7 +4500,7 @@ private struct DRTExternalPanel: View {
             RoundedRectangle(cornerRadius: 19)
                 .fill(LinearGradient(colors: [
                     .black.opacity(0.98),
-                    Color(red: 0.056, green: 0.009, blue: 0.11),
+                    Color(red: 0.009, green: 0.110, blue: 0.045),
                     .black.opacity(0.98)
                 ], startPoint: .top, endPoint: .bottom))
         }
@@ -4914,7 +4914,7 @@ private struct DRTExternalPanel: View {
 
     private func targetButton(_ target: Target, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        let glow = Color(red: 0.240, green: 1.000, blue: 0.514)
         return Button {
             pressTarget(target)
         } label: {
@@ -4932,7 +4932,7 @@ private struct DRTExternalPanel: View {
             .foregroundStyle(.white).padding(.leading, 7).padding(.trailing, 10)
             .frame(width: width, height: 58)
             .background(RoundedRectangle(cornerRadius: 17, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.07, blue: 0.09), .black],
+                .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.090, blue: 0.048), .black],
                                      startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
                 .stroke(LinearGradient(colors: [.white, glow, .white],
@@ -4952,7 +4952,7 @@ private struct DRTExternalPanel: View {
 
     private func extraModeButton(_ target: Target, symbol: String, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        let glow = Color(red: 0.240, green: 1.000, blue: 0.514)
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 19, weight: .heavy))
@@ -4964,7 +4964,7 @@ private struct DRTExternalPanel: View {
             }
             .padding(.horizontal, 11).frame(width: width, height: 52)
             .background(RoundedRectangle(cornerRadius: 15)
-                .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.07, blue: 0.09), .black],
+                .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.090, blue: 0.048), .black],
                                      startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: 15)
                 .stroke(LinearGradient(colors: [.white, glow, .white],
@@ -5099,7 +5099,7 @@ private struct DRTHologramWeaponsSheet: View {
     @State private var patchError: String?
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
-    private let violet = Color(red: 0.72, green: 0.14, blue: 1.0)
+    private let violet = Color(red: 0.140, green: 1.000, blue: 0.450)
 
     var body: some View {
         GeometryReader { geo in
@@ -5342,7 +5342,7 @@ private struct DRTOfflineWorkshopView: View {
     @State private var prepared: DRTOfflinePreparedFiles?
     @State private var feedback: String?
     @State private var exportRequest: DRTOfflineExportRequest?
-    private let violet = Color(red: 0.72, green: 0.14, blue: 1.0)
+    private let violet = Color(red: 0.140, green: 1.000, blue: 0.450)
 
     private var selectedSlot: DRTBundledPatchSlot {
         DRTBundledPatchSlot(rawValue: selectedSlotName) ?? .head
