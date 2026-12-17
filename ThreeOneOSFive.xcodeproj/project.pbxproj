@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3105E203 /* CleanerSafetySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105E103; };
 		3105M200 /* AltStoreSourceAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M100; };
 		WQ3105A4 /* worse_query.m in Sources */ = {isa = PBXBuildFile; fileRef = WQ3105A5; };
 		WQ3105A1 /* FFWorseQuery.m in Sources */ = {isa = PBXBuildFile; fileRef = WQ3105A2; };
@@ -95,6 +96,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		3105E103 /* CleanerSafetySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanerSafetySupport.swift; sourceTree = "<group>"; };
 		3105M100 /* AltStoreSourceAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AltStoreSourceAdapter.swift; sourceTree = "<group>"; };
 		WQ3105A5 /* worse_query.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = vendor/worse_query/worse_query.m; sourceTree = "<group>"; };
 		WQ3105A2 /* FFWorseQuery.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FFWorseQuery.m; sourceTree = "<group>"; };
@@ -338,6 +340,7 @@
 				3105C101 /* PatchDraftCoordinator.swift */,
 				3105E100 /* LimitedCleanerService.swift */,
 				3105E102 /* CleanerCatalog.swift */,
+				3105E103 /* CleanerSafetySupport.swift */,
 				3105F102 /* WallpaperLabModels.swift */,
 				3105F103 /* SecureZIPArchive.swift */,
 				3105F104 /* WallpaperInstaller.swift */,
@@ -512,6 +515,7 @@
 				3105E200,
 				3105E201,
 				3105E202,
+				3105E203,
 				3105F200,
 				3105F201,
 				3105F202,
