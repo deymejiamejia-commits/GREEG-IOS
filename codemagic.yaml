@@ -308,15 +308,59 @@ workflows:
           # La ruta del artefacto solo se crea después de verificar el ZIP completo.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          # Crear el ZIP desde el directorio padre para que Payload/ quede
-          # exactamente en la raíz del archivo. Evitar --keepParent aquí:
-          # GBox busca Payload/<App>.app/Info.plist y rechaza bundles anidados.
-          # Usar ditto para generar un ZIP compatible con instaladores iOS.
-          # --keepParent mantiene Payload/ como raíz y --norsrc evita
-          # metadatos/resource forks de macOS dentro de la IPA.
-          /usr/bin/ditto -c -k --norsrc --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
-          test -s "$STAGED_ZIP"
-          /usr/bin/unzip -tq "$STAGED_ZIP"
+          # Crear un ZIP tradicional, sin extensiones de archivo de macOS.
+          # Algunos importadores iOS necesitan encontrar primero los directorios
+          # explícitos y un Info.plist XML sin compresión en la raíz del .app.
+          python3 - "$OUTPUT_DIR/Payload" "$STAGED_ZIP" <<'PYZIP'
+          import os
+          import stat
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          payload = Path(sys.argv[1])
+          destination = Path(sys.argv[2])
+          app = payload / "3105.app"
+          info = app / "Info.plist"
+          if payload.is_symlink() or app.is_symlink() or not app.is_dir():
+              raise SystemExit("IPA inválida: Payload o bundle no es un directorio real.")
+          if info.is_symlink() or not info.is_file() or not info.read_bytes().lstrip().startswith(b"<?xml"):
+              raise SystemExit("IPA inválida: Info.plist físico XML obligatorio.")
+          if list(payload.iterdir()) != [app]:
+              raise SystemExit("IPA inválida: Payload debe tener exactamente un bundle.")
+
+          def write_tree(archive, directory):
+              for entry in sorted(directory.iterdir(), key=lambda item: item.name):
+                  if entry == info:
+                      continue
+                  name = entry.relative_to(payload.parent).as_posix()
+                  mode = entry.lstat().st_mode
+                  if stat.S_ISLNK(mode):
+                      # Mantener únicamente enlaces internos del bundle y permisos Unix.
+                      target = entry.resolve(strict=True)
+                      if not target.is_relative_to(app.resolve()):
+                          raise SystemExit(f"Enlace fuera del bundle: {name}")
+                      record = zipfile.ZipInfo(name)
+                      record.create_system = 3
+                      record.external_attr = (mode & 0xFFFF) << 16
+                      archive.writestr(record, os.fsencode(os.readlink(entry)),
+                                       compress_type=zipfile.ZIP_STORED)
+                  elif stat.S_ISDIR(mode):
+                      archive.write(entry, name + "/")
+                      write_tree(archive, entry)
+                  elif stat.S_ISREG(mode):
+                      archive.write(entry, name)
+                  else:
+                      raise SystemExit(f"Entrada de bundle no compatible: {name}")
+
+          with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED,
+                               compresslevel=6, allowZip64=False, strict_timestamps=False) as archive:
+              archive.write(payload, "Payload/")
+              archive.write(app, "Payload/3105.app/")
+              archive.write(info, "Payload/3105.app/Info.plist",
+                            compress_type=zipfile.ZIP_STORED)
+              write_tree(archive, app)
+          PYZIP
 
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
@@ -353,6 +397,10 @@ workflows:
                   and PurePosixPath(name).parts[1].endswith(".app")
               }
               expected = "Payload/3105.app/Info.plist"
+              if names[:3] != ["Payload/", "Payload/3105.app/", expected]:
+                  raise SystemExit("IPA inválida: estructura inicial del ZIP incompatible.")
+              if len(names) != len(set(names)):
+                  raise SystemExit("IPA inválida: entradas ZIP duplicadas.")
               if expected not in names:
                   raise SystemExit(f"IPA inválida: falta {expected}")
               plist_entry = archive.getinfo(expected)
@@ -362,6 +410,10 @@ workflows:
                   raise SystemExit("IPA inválida: Info.plist está vacío o empaquetado como enlace simbólico.")
               if app_dirs != {"3105.app"}:
                   raise SystemExit(f"IPA inválida: bundles inesperados: {sorted(app_dirs)}")
+              if plist_entry.compress_type != zipfile.ZIP_STORED or plist_entry.flag_bits & 0x09:
+                  raise SystemExit("IPA inválida: Info.plist debe ser una entrada ZIP normal sin compresión.")
+              if not archive.read(expected).lstrip().startswith(b"<?xml"):
+                  raise SystemExit("IPA inválida: Info.plist no está en XML.")
               with archive.open(expected) as stream:
                   archived_info = plistlib.load(stream)
               with open(extracted_plist, "rb") as stream:
