@@ -60,11 +60,11 @@ class DirectActivationTests(unittest.TestCase):
             "private func nativeHologramCard(", 1
         )[0]
         self.assertIn(".frame(height: 150)", tile)
-        self.assertIn(".frame(height: 109)", tile)
+        self.assertIn(".clipShape(card)", tile)
         self.assertIn(".background(selected ? Color(red: 0.025", tile)
         self.assertIn("Color.black", tile)
         self.assertIn(".interpolation(.high)", tile)
-        self.assertIn(".scaledToFit()", tile)
+        self.assertIn(".scaledToFill()", tile)
         self.assertIn(".saturation(1.08)", tile)
         self.assertIn(".animation(.spring(response: 0.30", tile)
         self.assertNotIn("RadialGradient(", tile)

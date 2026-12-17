@@ -3748,13 +3748,10 @@ private struct DRTExternalPanel: View {
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
         let card = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let picture = RoundedRectangle(cornerRadius: 14, style: .continuous)
         let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
 
-        return VStack(alignment: .leading, spacing: 5) {
-            ZStack {
-                // Solid black behind every source image: unused aspect-ratio
-                // space blends with black JPG/PNG artwork, never a grey grid.
+        return GeometryReader { geometry in
+            ZStack(alignment: .bottomLeading) {
                 Color.black
 
                 if let artwork {
@@ -3771,12 +3768,11 @@ private struct DRTExternalPanel: View {
                             image.resizable()
                                 .interpolation(.high)
                                 .antialiased(true)
-                                .scaledToFit()
+                                .scaledToFill()
+                                .frame(width: geometry.size.width, height: geometry.size.height)
+                                .clipped()
                                 .saturation(1.08)
                                 .contrast(1.03)
-                                .padding(.horizontal, 1)
-                                .padding(.vertical, 1)
-                                .background(Color.black)
                         } else if loading {
                             ProgressView().tint(emerald)
                                 .accessibilityLabel("Cargando imagen")
@@ -3787,46 +3783,46 @@ private struct DRTExternalPanel: View {
                                 .accessibilityLabel("Imagen no disponible")
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
                 } else {
                     Image(systemName: "circle.slash")
                         .font(.system(size: 27, weight: .light))
                         .foregroundStyle(.white.opacity(0.49))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 }
-            }
-            .frame(height: 109)
-            .background(Color.black, in: picture)
-            .clipShape(picture)
-            .overlay(picture.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-            .overlay(alignment: .topTrailing) {
-                if selected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 18, weight: .heavy))
-                        .foregroundStyle(emerald)
-                        .shadow(color: emerald.opacity(0.65), radius: 7)
-                        .padding(6)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
 
-            HStack(spacing: 5) {
-                Text(appearance.label(title).uppercased())
-                    .font(.system(size: 12, weight: .semibold))
-                    .tracking(0.55)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                Spacer(minLength: 0)
-                if selected {
-                    Circle().fill(emerald).frame(width: 7, height: 7)
-                        .shadow(color: emerald.opacity(0.85), radius: 5)
+                LinearGradient(colors: [.clear, .black.opacity(0.15), .black.opacity(0.88)],
+                               startPoint: .center, endPoint: .bottom)
+                    .allowsHitTesting(false)
+
+                HStack(spacing: 5) {
+                    Text(appearance.label(title).uppercased())
+                        .font(.system(size: 12, weight: .semibold))
+                        .tracking(0.55)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    Spacer(minLength: 0)
+                    if selected {
+                        Circle().fill(emerald).frame(width: 7, height: 7)
+                    }
                 }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
             }
-            .frame(height: 25)
-            .padding(.horizontal, 2)
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .padding(6)
         .frame(height: 150)
+        .clipShape(card)
+        .overlay(alignment: .topTrailing) {
+            if selected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(emerald)
+                    .shadow(color: .black.opacity(0.5), radius: 4)
+                    .padding(8)
+            }
+        }
         .background(selected ? Color(red: 0.025, green: 0.10, blue: 0.045) : Color(red: 0.045, green: 0.06, blue: 0.09), in: card)
         .overlay(card.strokeBorder(
             selected ? emerald : Color.white.opacity(0.22),
