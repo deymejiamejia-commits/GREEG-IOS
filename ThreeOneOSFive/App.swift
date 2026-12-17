@@ -1,3 +1,4 @@
+import Foundation
 import AVKit
 import AppIntents
 import SwiftUI
@@ -14,6 +15,8 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var repositoryStore = PackageRepositoryStore()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showVMStoreStartup = false
+    @State private var maintenanceStatus: ITunesVisualMaintenanceStatus?
+    @State private var maintenanceConnectionFailed = false
     // Inicio directo: no mostrar asistente de versiones ni datos técnicos.
     @State private var gateOpened = false
     @State private var showAttribution = false
@@ -38,13 +41,39 @@ struct ThreeOneOSFiveApp: App {
     }
 
 
+    @MainActor
+    private func refreshMaintenanceStatus() async {
+        do {
+            let url = URL(string: "https://klyjjjebzsahehqrlenz.supabase.co/rest/v1/itunes_maintenance_status?id=eq.1&select=enabled,message")!
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
+            request.setValue("sb_publishable_6LvHbp6JfrfU0TeOnJw0JQ_t6aNcqwf", forHTTPHeaderField: "apikey")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard !Task.isCancelled else { return }
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let status = try JSONDecoder().decode([ITunesVisualMaintenanceStatus].self, from: data).first else {
+                throw URLError(.badServerResponse)
+            }
+            maintenanceStatus = status
+            maintenanceConnectionFailed = false
+            if !status.enabled { showAttribution = false; updateOffer = nil }
+        } catch {
+            guard !Task.isCancelled else { return }
+            maintenanceConnectionFailed = true
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             // No cargar servicios, visores 3D ni recursos de usuario
             // debajo del splash: reduce el trabajo de inicio en iPhone.
             Group {
                 ZStack {
-                        if showVMStoreStartup {
+                        if maintenanceStatus?.enabled != true {
+                            ITunesVisualMaintenanceView(
+                                message: maintenanceStatus?.message,
+                                connectionFailed: maintenanceConnectionFailed
+                            )
+                        } else if showVMStoreStartup {
                             VMStoreStartupView()
                                 .transition(.opacity)
                         } else {
@@ -70,7 +99,15 @@ struct ThreeOneOSFiveApp: App {
                     showVMStoreStartup = false
                 }
             }
-            .displayIdentityAttribution(isPresented: $showAttribution, enabled: gateOpened)
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                while !Task.isCancelled {
+                    await refreshMaintenanceStatus()
+                    do { try await Task.sleep(nanoseconds: 10_000_000_000) }
+                    catch { return }
+                }
+            }
+            .displayIdentityAttribution(isPresented: $showAttribution, enabled: gateOpened && maintenanceStatus?.enabled == true)
             .sheet(isPresented: $showAttribution) {
                 DisplayAttributionSheet()
             }
@@ -100,6 +137,42 @@ struct ThreeOneOSFiveApp: App {
                 patchDraftCoordinator.presentImport(url)
             }
         }
+    }
+}
+
+private struct ITunesVisualMaintenanceStatus: Decodable {
+    let enabled: Bool
+    let message: String
+}
+
+private struct ITunesVisualMaintenanceView: View {
+    let message: String?
+    let connectionFailed: Bool
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 18) {
+                Image(systemName: message == nil ? "antenna.radiowaves.left.and.right" : "wrench.and.screwdriver.fill")
+                    .font(.system(size: 48, weight: .semibold))
+                    .foregroundStyle(.green)
+                Text(message == nil ? (connectionFailed ? "ESTADO NO DISPONIBLE" : "COMPROBANDO ESTADO") : "IPA EN MANTENIMIENTO")
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                Text(message ?? (connectionFailed ? "No se pudo comprobar la disponibilidad. Verifica tu conexión." : "Consultando la disponibilidad de ITUNES STORE."))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .multilineTextAlignment(.center)
+                if message == nil && !connectionFailed { ProgressView().tint(.green) }
+                Text("Se volverá a comprobar automáticamente.")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.55))
+                    .multilineTextAlignment(.center)
+            }
+            .padding(30)
+            .frame(maxWidth: 500)
+        }
+        .preferredColorScheme(.dark)
     }
 }
 

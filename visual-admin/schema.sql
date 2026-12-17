@@ -31,3 +31,21 @@ create policy "Visual admins upload immutable images" on storage.objects
  name ~ '^(home|holograms|login)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|png|webp)$' and
  exists (select 1 from public.itunes_visual_admins where user_id=(select auth.uid()))
  );
+
+-- Independent public application status. Only visual administrators can edit it.
+create table public.itunes_maintenance_status (
+  id smallint primary key default 1 check (id = 1),
+  enabled boolean not null default true,
+  message text not null default 'La aplicación está en mantenimiento. Volveremos pronto.' check (char_length(btrim(message)) between 1 and 500)
+);
+alter table public.itunes_maintenance_status enable row level security;
+revoke all on public.itunes_maintenance_status from public, anon, authenticated;
+grant select on public.itunes_maintenance_status to anon, authenticated;
+grant update(enabled, message) on public.itunes_maintenance_status to authenticated;
+create policy "Public app status read" on public.itunes_maintenance_status
+  for select to anon, authenticated using (id = 1);
+create policy "Visual admins update app status" on public.itunes_maintenance_status
+  for update to authenticated
+  using (id = 1 and exists (select 1 from public.itunes_visual_admins where user_id = (select auth.uid())))
+  with check (id = 1 and exists (select 1 from public.itunes_visual_admins where user_id = (select auth.uid())));
+insert into public.itunes_maintenance_status (id) values (1);
