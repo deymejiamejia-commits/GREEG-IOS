@@ -357,7 +357,7 @@ struct CompassEntryGate: View {
                 .frame(width: 55, height: 55)
                 .padding(.top, 5)
                 .padding(.trailing, 9)
-                .accessibilityLabel("Logo ITUNES STORE")
+                .accessibilityLabel("Logo BOLSA EXTERNAL")
         }
         .preferredColorScheme(.dark)
         .onAppear { location.start() }
@@ -462,7 +462,7 @@ private struct VMStoreStartupView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .white.opacity(0.4), radius: 13)
 
-                Text("ITUNES STORE")
+                Text("BOLSA EXTERNAL")
                     .font(.system(size: 36, weight: .black, design: .rounded))
                     .tracking(2.6)
                     .foregroundStyle(
@@ -496,7 +496,7 @@ private struct VMStoreStartupView: View {
                 }
                 .animation(.easeInOut(duration: 2.15), value: animating)
                 Spacer()
-                Text("ITUNES STORE  •  iOS")
+                Text("BOLSA EXTERNAL  •  iOS")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.40))
@@ -504,7 +504,7 @@ private struct VMStoreStartupView: View {
             }
         }
         .onAppear { animating = true }
-        .accessibilityLabel("ITUNES STORE iniciando")
+        .accessibilityLabel("BOLSA EXTERNAL iniciando")
     }
 }
 
