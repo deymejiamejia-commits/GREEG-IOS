@@ -3103,7 +3103,12 @@ private struct DRTExternalPanel: View {
                 (bannedNumber == 0 ? "SIN SUSPENSIÓN REPORTADA" : "NO DISPONIBLE")
             guard freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines) == uid,
                   freeFireRegion == requestedRegion else { return }
-            let modelURL = (root["modelUrl"] as? String).flatMap { URL(string: $0) }
+            let modelURL = (root["modelUrl"] as? String).flatMap { value -> URL? in
+                if value.hasPrefix("/api/v1/outfits/") {
+                    return URL(string: value, relativeTo: url)?.absoluteURL
+                }
+                return URL(string: value)
+            }
             NexusInterfaceAppearance.shared.setGeneratedModelURL(modelURL)
             freeFireProfile = NexusFreeFireProfile(
                 uid: uid,

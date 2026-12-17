@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.bridge import download_private, client_attestation_request, license_validate, license_sync
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
-from services.greeg_3105_private import security_monitor
+from services.greeg_3105_private import security_monitor, outfit
 from fastapi.responses import Response, JSONResponse
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -614,6 +614,9 @@ async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str
     return {}
 
 
+app.include_router(outfit.router)
+
+
 def _equipped_model(profile):
     """Resolve an immutable outfit GLB from a configured HTTPS catalog or renderer."""
     profile = profile if isinstance(profile, dict) else {}
@@ -626,8 +629,8 @@ def _equipped_model(profile):
     ids = [item_id(value) for value in clothes]
     avatar = item_id(profile.get("avatarId"))
     base = os.getenv("FREEFIRE_OUTFIT_BASE_URL", "").strip().rstrip("/")
-    model = None
-    if ids and len(ids) <= 32 and any(ids) and base.startswith("https://"):
+    model = outfit.model_path(avatar, ids)
+    if not model and ids and len(ids) <= 32 and any(ids) and base.startswith("https://"):
         # Preserve slot order and empty slots. Never put account IDs in public URLs.
         model = f"{base}/{avatar}/{'-'.join(map(str, ids))}.glb"
     return {"equippedClothes": ids, "modelUrl": model}
@@ -822,7 +825,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         "bannerImageBase64": banner_image,
         "stats": stats,
         "statsAvailable": stats_available,
-        **_equipped_model(profile_info),
+        **(await asyncio.to_thread(_equipped_model, profile_info)),
     }
 
 @app.post("/api/v1/patches/{slot}")
