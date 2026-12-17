@@ -154,7 +154,7 @@ class DirectActivationTests(unittest.TestCase):
             "private func interfaceTabs(", 1
         )[0]
         self.assertIn('Image("NexusHologramStudioBG")', page)
-        self.assertIn(".overlay(Color.black.opacity(0.68))", page)
+        self.assertIn(".overlay(Color.black.opacity(0.52))", page)
         self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
 
