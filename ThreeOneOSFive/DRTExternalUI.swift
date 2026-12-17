@@ -1921,18 +1921,20 @@ private struct NexusCareerHologram3105: View {
             GeometryReader { geo in
                 let w = geo.size.width
                 let h = geo.size.height
-                let cardWidth = max(72, w * 0.31)
+                let cardWidth = max(74, w * 0.30)
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(Color(red: 0.025, green: 0.034, blue: 0.048))
-                    RadialGradient(colors: [tint.opacity(0.12), tint.opacity(0.025), .clear],
-                                   center: .init(x: 0.5, y: 0.63),
-                                   startRadius: 3, endRadius: h * 0.65)
+                    RoundedRectangle(cornerRadius: 20)
+                        .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.055, blue: 0.082),
+                                                     Color(red: 0.009, green: 0.019, blue: 0.035)],
+                                             startPoint: .top, endPoint: .bottom))
+                    RadialGradient(colors: [tint.opacity(0.20), tint.opacity(0.045), .clear],
+                                   center: .init(x: 0.5, y: 0.59),
+                                   startRadius: 3, endRadius: h * 0.64)
                         .allowsHitTesting(false)
                     projectionTable
                         .scaleEffect(revealed ? 1 : 0.72, anchor: .bottom)
                         .opacity(revealed ? 1 : 0)
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.55), value: revealed)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: revealed)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
 
@@ -1946,11 +1948,11 @@ private struct NexusCareerHologram3105: View {
                             modelReady = true
                         }
                     }
-                    .frame(width: w * 0.72, height: h * 0.86)
+                    .frame(width: w * 0.59, height: h * 0.88)
                     .position(x: w * 0.5, y: h * 0.445)
-                    .offset(y: revealed ? 0 : 40)
+                    .offset(y: revealed ? 0 : 10)
                     .opacity(revealed ? 1 : 0)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.65).delay(0.12), value: revealed)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: revealed)
                     .allowsHitTesting(false)
                     .accessibilityLabel("Personaje 3D de Inicio")
 
@@ -1975,14 +1977,14 @@ private struct NexusCareerHologram3105: View {
                         column(Array(primary.dropFirst(4)), side: 1)
                             .frame(width: cardWidth)
                     }
-                    .padding(.horizontal, 6)
-                    .padding(.top, 20)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 25)
                     .frame(maxHeight: .infinity, alignment: .top)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.10)))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(tint.opacity(0.30), lineWidth: 1))
             }
-            .frame(height: 416)
+            .frame(height: 456)
 
             HStack {
                 Image(systemName: "arrow.left.and.right")
@@ -1992,14 +1994,14 @@ private struct NexusCareerHologram3105: View {
                     rotation = 0
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
-                        .frame(width: 40, height: 34)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Restablecer giro del personaje")
             }
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(tint.opacity(0.8))
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(tint.opacity(0.85))
             .padding(.horizontal, 5)
 
             if !extra.isEmpty {
@@ -2066,23 +2068,24 @@ private struct NexusCareerHologram3105: View {
     }
 
     private func column(_ metrics: [Metric], side: CGFloat) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 13) {
             ForEach(Array(metrics.enumerated()), id: \.element.id) { index, metric in
                 projectedCard(metric, index: index, side: side)
             }
         }
-        .padding(.top, side > 0 ? 8 : 20)
+        .padding(.top, side > 0 ? 24 : 8)
     }
 
     private func projectedCard(_ metric: Metric, index: Int, side: CGFloat) -> some View {
         let near = index.isMultiple(of: 2)
-        let angle = Double(side) * (near ? -8 : -5)
-        let shift = side * (near ? 1 : -2)
-        let entrance = revealed ? shift : shift + side * 20
-        let animation = Animation.easeOut(duration: 0.42).delay(0.28 + Double(index) * 0.08)
+        let angle = reduceMotion ? 0 : Double(side) * (near ? -13 : -8)
+        let shift = side * (near ? 1 : -1)
+        let entrance = revealed ? shift : shift + side * 7
+        let animation = Animation.easeOut(duration: 0.18).delay(Double(index) * 0.025)
         return metricCard(metric, compact: true)
-            .scaleEffect(near ? 1 : 0.97)
-            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.38)
+            .frame(height: 76)
+            .scaleEffect(near ? 1 : 0.98)
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.30)
             .offset(x: entrance)
             .opacity(revealed ? 1 : 0)
             .animation(reduceMotion ? nil : animation, value: revealed)
@@ -2095,13 +2098,12 @@ private struct NexusCareerHologram3105: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 3) {
-                    if !compact {
-                        Image(systemName: metric.symbol)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(tint.opacity(0.8))
-                    }
+                    Image(systemName: metric.symbol)
+                        .font(.system(size: compact ? 8 : 12, weight: .medium))
+                        .foregroundStyle(tint.opacity(0.82))
+                        .accessibilityHidden(true)
                     Text(metric.label)
-                        .font(.system(size: compact ? 9 : 11, weight: .medium))
+                        .font(.system(size: compact ? 9 : 11, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.73))
                         .lineLimit(2)
                         .minimumScaleFactor(0.78)
@@ -2109,7 +2111,7 @@ private struct NexusCareerHologram3105: View {
                     Spacer(minLength: 0)
                 }
                 Text(metric.value)
-                    .font(.system(size: compact ? 20 : 24, weight: .semibold))
+                    .font(.system(size: compact ? 20 : 24, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .lineLimit(1)
@@ -2118,13 +2120,21 @@ private struct NexusCareerHologram3105: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: metric.value)
             }
             .padding(compact ? 8 : 12)
-            .frame(maxWidth: .infinity, minHeight: compact ? 64 : 76, alignment: .leading)
-            .background(LinearGradient(colors: [Color(red: 0.12, green: 0.15, blue: 0.19),
-                                                 Color(red: 0.065, green: 0.082, blue: 0.105)],
+            .frame(maxWidth: .infinity, minHeight: compact ? 76 : 80, alignment: .leading)
+            .background(LinearGradient(colors: [Color(red: 0.055, green: 0.12, blue: 0.17),
+                                                 Color(red: 0.018, green: 0.047, blue: 0.077)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: shape)
-            .overlay(shape.stroke(Color.white.opacity(0.16), lineWidth: 1))
-            .shadow(color: Color.black.opacity(0.36), radius: 6, y: 4)
+            .overlay(shape.strokeBorder(LinearGradient(colors: [tint.opacity(0.75), tint.opacity(0.12), tint.opacity(0.42)],
+                                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+            .overlay(alignment: .bottomLeading) {
+                Capsule().fill(tint.opacity(0.75))
+                    .frame(width: 16, height: 2)
+                    .padding(.leading, 8)
+                    .padding(.bottom, 3)
+                    .accessibilityHidden(true)
+            }
+            .shadow(color: Color.black.opacity(0.45), radius: 6, y: 4)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -2166,7 +2176,23 @@ private struct NexusCareerHologram3105: View {
                 grid.move(to: point(0.26 * (1 - depth), 0.67 + 0.32 * depth))
                 grid.addLine(to: point(0.74 + 0.26 * depth, 0.67 + 0.32 * depth))
             }
-            context.stroke(grid, with: .color(tint.opacity(0.14)), lineWidth: 0.6)
+            context.stroke(grid, with: .color(tint.opacity(0.25)), lineWidth: 0.7)
+
+            // Conexiones tenues detrás del avatar; no interceptan toques.
+            for side in [-1, 1] {
+                let count = side < 0 ? min(primary.count, 4) : max(0, primary.count - 4)
+                for index in 0..<count {
+                    let y = (25 + (side < 0 ? 8.0 : 24.0) + 38 + CGFloat(index) * 89) / max(h, 1)
+                    let x: CGFloat = side < 0 ? 0.31 : 0.69
+                    let elbow: CGFloat = side < 0 ? 0.38 : 0.62
+                    let anchor: CGFloat = side < 0 ? 0.44 : 0.56
+                    var connection = Path()
+                    connection.move(to: point(x, y))
+                    connection.addLine(to: point(elbow, y))
+                    connection.addLine(to: point(anchor, 0.40 + CGFloat(index) * 0.07))
+                    context.stroke(connection, with: .color(tint.opacity(0.28)), lineWidth: 0.9)
+                }
+            }
 
             // Base de proyección mate, con una única línea luminosa.
             let base = Path(ellipseIn: CGRect(x: w * 0.28, y: h * 0.745,
@@ -2399,7 +2425,7 @@ private struct NexusNativeHome: View {
                 .ignoresSafeArea()
         }
         .onAppear {
-            withAnimation(.spring(response: 0.65, dampingFraction: 0.82)) {
+            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.20)) {
                 introVisible = true
             }
             if !UIAccessibility.isReduceMotionEnabled {
@@ -2808,6 +2834,7 @@ private struct NexusNativeHome: View {
 
 private struct DRTExternalPanel: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
+    @Environment(\.accessibilityReduceMotion) private var navigationReduceMotion
     @State private var nativePage: NexusHomePage?
     @State private var catalogRevealed = false
     @State private var backdropPlayer: AVQueuePlayer?
@@ -2892,7 +2919,16 @@ private struct DRTExternalPanel: View {
     }
 
     private func openNativePage(_ page: NexusHomePage) {
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { nativePage = page }
+        guard nativePage != page else { return }
+        withAnimation(navigationReduceMotion ? nil : .easeOut(duration: 0.20)) {
+            nativePage = page
+        }
+    }
+
+    private func closeNativePage() {
+        withAnimation(navigationReduceMotion ? nil : .easeOut(duration: 0.20)) {
+            nativePage = nil
+        }
     }
 
 
@@ -3189,6 +3225,8 @@ private struct DRTExternalPanel: View {
                                  tint: violet, symbol: "crown.fill")
             }
 
+            freeFireCareerReport(profile, tint: cyan)
+
             HStack(spacing: 8) {
                 Image(systemName: profile.banStatus == "CUENTA SUSPENDIDA" ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
                     .font(.system(size: 19, weight: .bold))
@@ -3209,8 +3247,6 @@ private struct DRTExternalPanel: View {
             .padding(12)
             .background(Color(red: 0.055, green: 0.074, blue: 0.105), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.10)))
-
-            freeFireCareerReport(profile, tint: cyan)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("INFORMACIÓN DEL PERFIL").font(.system(size: 10, weight: .black)).foregroundStyle(violet)
@@ -3626,7 +3662,7 @@ private struct DRTExternalPanel: View {
                     }
                     .opacity(catalogRevealed ? 1 : 0)
                     .offset(y: catalogRevealed ? 0 : 22)
-                    .animation(.spring(response: 0.58, dampingFraction: 0.80), value: catalogRevealed)
+                    .animation(navigationReduceMotion ? nil : .easeOut(duration: 0.18), value: catalogRevealed)
                 }
 
             }
@@ -3670,7 +3706,7 @@ private struct DRTExternalPanel: View {
             }
         }
         .onAppear {
-            withAnimation(.spring(response: 0.58, dampingFraction: 0.80)) {
+            withAnimation(navigationReduceMotion ? nil : .easeOut(duration: 0.18)) {
                 catalogRevealed = true
             }
         }
@@ -3687,7 +3723,7 @@ private struct DRTExternalPanel: View {
                 } else {
                     Button {
                         switch tab {
-                        case .home: nativePage = nil
+                        case .home: closeNativePage()
                         case .status: openNativePage(.status)
                         case .holograms: openNativePage(.holograms)
                         }
@@ -3890,8 +3926,7 @@ private struct DRTExternalPanel: View {
                         nativeSectionsPage(nativePage)
                     }
                 }
-                .id(nativePage)
-                .transition(.opacity.combined(with: .move(edge: .trailing)))
+                .transition(.opacity)
             } else {
                 NexusNativeHome(selection: shortcutAimSelection, profile: freeFireProfile,
                                 openPage: openNativePage, selectTarget: selectHomeTarget,

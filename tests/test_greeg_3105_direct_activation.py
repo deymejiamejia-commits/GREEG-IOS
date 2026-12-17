@@ -240,5 +240,22 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("DRTExternalUI.swift", PROJECT)
 
 
+    def test_career_cards_are_projected_around_the_local_character(self):
+        stage = UI.split("private struct NexusCareerHologram3105: View {", 1)[1].split(
+            "private enum NexusHomePage:", 1
+        )[0]
+        self.assertIn("VMCharacterModelView(rotation: rotation + dragOffset)", stage)
+        self.assertIn("column(Array(primary.prefix(4)), side: -1)", stage)
+        self.assertIn("column(Array(primary.dropFirst(4)), side: 1)", stage)
+        self.assertIn(".rotation3DEffect", stage)
+        self.assertIn("projectionTable", stage)
+        self.assertIn(".frame(height: 456)", stage)
+
+    def test_native_navigation_uses_short_fades_and_respects_reduced_motion(self):
+        self.assertIn("navigationReduceMotion ? nil : .easeOut(duration: 0.20)", UI)
+        self.assertIn("case .home: closeNativePage()", UI)
+        self.assertNotIn(".transition(.opacity.combined(with: .move(edge: .trailing)))", UI)
+
+
 if __name__ == "__main__":
     unittest.main()
