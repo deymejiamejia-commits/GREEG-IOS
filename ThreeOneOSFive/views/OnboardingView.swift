@@ -233,30 +233,12 @@ struct OnboardingView: View {
                         Spacer()
                         Text(language.text("onboarding.beta")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     }
-                    ForEach(ExploitSupportPolicy.verifiedIOS27Builds, id: \.build) { v in
-                        var betaLabel: String = language.text("onboarding.developer_beta", "\(v.beta)")
-                        if let publicBeta = v.publicBeta {
-                            let publicBetaLabel: String = language.text("onboarding.public_beta", "\(publicBeta)")
-                            betaLabel += " · " + publicBetaLabel
-                        }
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 12) {
-                                Text(betaLabel)
-                                Spacer()
-                                Text(v.build)
-                                    .font(.caption.monospaced().weight(.medium))
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(betaLabel)
-                                Text(v.build)
-                                    .font(.caption.monospaced().weight(.medium))
-                            }
-                        }
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 24)
-                    }
-                }
+                    ForEach(ExploitSupportPolicy.ios27PublicTestVersions, id: \.self) { version in
+                        Text(version)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, 24)
+                    }                }
                 .padding(12)
                 .background(
                     Color(uiColor: .secondarySystemBackground),
