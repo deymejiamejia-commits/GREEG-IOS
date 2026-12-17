@@ -3801,14 +3801,29 @@ private struct DRTExternalPanel: View {
                     }
                     NexusRemoteArtwork(urls: urls) { image, loading in
                         if let image {
-                            image.resizable()
-                                .interpolation(.high)
-                                .antialiased(true)
-                                .scaledToFill()
-                                .frame(width: geometry.size.width, height: geometry.size.height)
-                                .clipped()
-                                .saturation(1.08)
-                                .contrast(1.03)
+                            ZStack(alignment: .top) {
+                                // El relleno ambiental cubre los márgenes sin recortar la ilustración principal.
+                                image.resizable()
+                                    .interpolation(.medium)
+                                    .scaledToFill()
+                                    .frame(width: geometry.size.width, height: geometry.size.height)
+                                    .clipped()
+                                    .blur(radius: 14)
+                                    .opacity(0.20)
+                                    .accessibilityHidden(true)
+
+                                image.resizable()
+                                    .interpolation(.high)
+                                    .antialiased(true)
+                                    .scaledToFit()
+                                    .frame(width: max(1, geometry.size.width - 8),
+                                           height: max(1, geometry.size.height - 32))
+                                    .saturation(1.08)
+                                    .contrast(1.03)
+                                    .padding(.top, 4)
+                            }
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                            .clipped()
                         } else if loading {
                             ProgressView().tint(emerald)
                                 .accessibilityLabel("Cargando imagen")
@@ -3827,8 +3842,10 @@ private struct DRTExternalPanel: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 }
 
-                LinearGradient(colors: [.clear, .black.opacity(0.15), .black.opacity(0.88)],
-                               startPoint: .center, endPoint: .bottom)
+                LinearGradient(colors: [.clear, .black.opacity(0.12), .black.opacity(0.82)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 34)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
 
                 HStack(spacing: 5) {

@@ -64,7 +64,9 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn(".background(selected ? Color(red: 0.025", tile)
         self.assertIn("Color.black", tile)
         self.assertIn(".interpolation(.high)", tile)
-        self.assertIn(".scaledToFill()", tile)
+        self.assertIn(".scaledToFill()", tile)  # ambient backdrop
+        self.assertIn(".scaledToFit()", tile)  # full artwork, no crop
+        self.assertIn("geometry.size.height - 32", tile)
         self.assertIn(".saturation(1.08)", tile)
         self.assertIn(".animation(.spring(response: 0.30", tile)
         self.assertNotIn("RadialGradient(", tile)
