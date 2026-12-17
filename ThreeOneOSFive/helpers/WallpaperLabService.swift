@@ -119,28 +119,10 @@ enum WallpaperDeviceAccessService {
             return path
         }
 
-        let identifiers = worse_query_path_identifiers()
-        if let path = identifiers.first(where: { $0.value == "com.apple.PosterBoard" })?.key {
-            log("wallpaper: PosterBoard container=\(path) (reverse index)")
-            return path
-        }
-
-        let storeRelativePath = WallpaperLayoutScanner.storeRelativePath
-        for directory in ContainerStore.enumerateDirectories(path: ContainerStore.appDataRoot) {
-            let grant = ContainerStore.grantContainerAccess(directory)
-            let storePath = (directory as NSString).appendingPathComponent(storeRelativePath)
-            let exists = FileManager.default.fileExists(atPath: storePath)
-            if grant >= 0 { SandboxAccess.release(grant) }
-            if exists {
-                log("wallpaper: PosterBoard container=\(directory) (poster store scan)")
-                return directory
-            }
-        }
-
-        let posterIDs = Set(
-            identifiers.values.filter { $0.localizedCaseInsensitiveContains("PosterBoard") }
-        )
-        log("wallpaper: PosterBoard container unavailable ids=\(posterIDs.sorted())")
+        // Do not reverse-index or enumerate other application containers.
+        // This feature is available only when the approved resolver identifies
+        // the intended PosterBoard container.
+        log("wallpaper: PosterBoard container unavailable via approved resolver")
         return nil
     }
 
