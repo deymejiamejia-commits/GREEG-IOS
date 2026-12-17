@@ -1406,9 +1406,12 @@ enum DRTCombinedPatchCoordinator {
         if !issues.isEmpty {
             throw DRTCombinedSelectionError.preflightFailed(issues.joined(separator: "\n"))
         }
-        // Existing transactions are not silently restored here. The transaction
-        // engine rejects occupied targets, so a conflict stops activation safely
-        // and can be handled through the explicit restore flow.
+        // Preflight for every selected slot is complete. Now restore only
+        // prior transactions whose complete target set belongs to this same
+        // selection, and only when their replacement hashes still match.
+        try DevicePatchService.restoreConflictingTransactions(
+            for: slots.compactMap { prepared[$0]?.project }
+        )
         let baseline = slots.map { DRTBundledPatchService.activeSlot(in: $0.group) }
         let baselineHashes = baseline.map { previous in
             previous.flatMap { UserDefaults.standard.string(forKey: activeHashKey(for: $0)) }
