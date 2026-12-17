@@ -1804,6 +1804,362 @@ private struct VMCharacterModelView: UIViewRepresentable {
     }
 }
 
+
+// Presentación de estadísticas: reutiliza el visor local de INICIO.
+// No realiza peticiones ni modifica datos del perfil o del dispositivo.
+private struct NexusCareerHologram3105: View {
+    private struct Metric: Identifiable {
+        let id: Int
+        let key: String
+        let label: String
+        let value: String
+        let symbol: String
+    }
+
+    let metrics: [(String, String)]
+    let mode: String
+    let tint: Color
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
+    @State private var modelReady = false
+    @State private var rotation = 0.0
+    @GestureState private var dragOffset = 0.0
+    @State private var focused: Metric?
+    @State private var showChart = false
+
+    private let primaryKeys = ["PARTIDAS", "VICTORIAS", "ELIMINACIONES", "K/D",
+                               "DAÑO POR PARTIDA", "ELIMINACIONES DE CABEZA %",
+                               "VICTORIAS %", "MUERTES"]
+
+    private func metricInfo(_ key: String) -> (String, String) {
+        switch key {
+        case "PARTIDAS": return ("PARTIDAS", "gamecontroller")
+        case "VICTORIAS": return ("VICTORIAS", "trophy")
+        case "ELIMINACIONES": return ("ELIMINACIONES", "scope")
+        case "K/D": return ("RATIO K/D", "chart.line.uptrend.xyaxis")
+        case "DAÑO POR PARTIDA": return ("DAÑO MEDIO", "bolt")
+        case "ELIMINACIONES DE CABEZA %": return ("PRECISIÓN A LA CABEZA", "target")
+        case "VICTORIAS %": return ("TASA DE VICTORIA", "chart.pie")
+        case "MUERTES": return ("MUERTES", "heart.slash")
+        case "DAÑO TOTAL": return ("DAÑO TOTAL", "waveform.path")
+        case "ELIMINACIONES DE CABEZA": return ("BAJAS DE CABEZA", "scope")
+        default: return (key, "chart.bar")
+        }
+    }
+
+    private var items: [Metric] {
+        metrics.enumerated().map { index, item in
+            let info = metricInfo(item.0)
+            return Metric(id: index, key: item.0, label: info.0, value: item.1, symbol: info.1)
+        }
+    }
+
+    private var primary: [Metric] {
+        primaryKeys.compactMap { key in items.first { $0.key == key } }
+    }
+
+    private var extra: [Metric] {
+        items.filter { item in !primary.contains { $0.id == item.id } }
+    }
+
+    private var chartValues: [(label: String, value: Double)] {
+        ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"].compactMap { key in
+            guard let raw = items.first(where: { $0.key == key })?.value,
+                  let value = Double(raw.replacingOccurrences(of: ",", with: "")
+                      .replacingOccurrences(of: " ", with: "")),
+                  value.isFinite, value >= 0 else { return nil }
+            return (key, value)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            GeometryReader { geo in
+                let w = geo.size.width
+                let h = geo.size.height
+                let cardWidth = max(70, w * 0.29)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(Color(red: 0.005, green: 0.021, blue: 0.029))
+                    RadialGradient(colors: [tint.opacity(0.28), tint.opacity(0.07), .clear],
+                                   center: .init(x: 0.5, y: 0.63),
+                                   startRadius: 3, endRadius: h * 0.65)
+                        .allowsHitTesting(false)
+                    projectionTable
+                        .scaleEffect(revealed ? 1 : 0.72, anchor: .bottom)
+                        .opacity(revealed ? 1 : 0)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.55), value: revealed)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+
+                    ZStack {
+                        if !modelReady {
+                            Image(systemName: "person.crop.rectangle")
+                                .font(.system(size: 38, weight: .ultraLight))
+                                .foregroundStyle(tint.opacity(0.45))
+                        }
+                        VMCharacterModelView(rotation: rotation + dragOffset) {
+                            modelReady = true
+                        }
+                    }
+                    .frame(width: w * 0.70, height: h * 0.81)
+                    .position(x: w * 0.5, y: h * 0.455)
+                    .offset(y: revealed ? 0 : 40)
+                    .opacity(revealed ? 1 : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.65).delay(0.12), value: revealed)
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("Personaje 3D de Inicio")
+
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .frame(width: w * 0.39, height: h * 0.76)
+                        .position(x: w * 0.5, y: h * 0.43)
+                        .gesture(DragGesture(minimumDistance: 8)
+                            .updating($dragOffset) { value, angle, _ in
+                                angle = Double(value.translation.width) * 0.012
+                            }
+                            .onEnded { value in
+                                rotation = (rotation + Double(value.translation.width) * 0.012)
+                                    .truncatingRemainder(dividingBy: 2 * .pi)
+                            })
+                        .accessibilityHidden(true)
+
+                    HStack(alignment: .top, spacing: 0) {
+                        column(Array(primary.prefix(4)), side: -1)
+                            .frame(width: cardWidth)
+                        Spacer(minLength: 0)
+                        column(Array(primary.dropFirst(4)), side: 1)
+                            .frame(width: cardWidth)
+                    }
+                    .padding(.horizontal, 5)
+                    .padding(.top, 12)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.24)))
+            }
+            .frame(height: 356)
+
+            HStack {
+                Image(systemName: "arrow.left.and.right")
+                Text("Desliza para girar el personaje")
+                Spacer(minLength: 0)
+                Button {
+                    rotation = 0
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .frame(width: 40, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Restablecer giro del personaje")
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(tint.opacity(0.8))
+            .padding(.horizontal, 5)
+
+            if !extra.isEmpty {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(extra) { metric in
+                        metricCard(metric, compact: false)
+                    }
+                }
+            }
+
+            if chartValues.count > 1 {
+                DisclosureGroup("VOLUMEN DE PARTIDAS", isExpanded: $showChart) {
+                    Chart(chartValues, id: \.label) { item in
+                        BarMark(x: .value("Métrica", item.label),
+                                y: .value("Total", item.value))
+                            .foregroundStyle(tint.gradient)
+                            .cornerRadius(4)
+                    }
+                    .chartXAxis {
+                        AxisMarks { value in
+                            AxisValueLabel {
+                                if let label = value.as(String.self) {
+                                    Text(label == "ELIMINACIONES" ? "BAJAS" : label)
+                                        .font(.system(size: 9))
+                                }
+                            }
+                        }
+                    }
+                    .chartLegend(.hidden)
+                    .frame(height: 150)
+                    .padding(.top, 10)
+                }
+                .font(.system(size: 11, weight: .bold))
+                .tint(tint)
+                .padding(12)
+                .background(tint.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
+            }
+        }
+        .onAppear { revealed = true }
+        .sheet(item: $focused) { metric in
+            VStack(spacing: 14) {
+                Image(systemName: metric.symbol)
+                    .font(.system(size: 35, weight: .light))
+                    .foregroundStyle(tint)
+                Text(metric.label).font(.headline.weight(.heavy))
+                Text(metric.value)
+                    .font(.system(size: 44, weight: .black, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.45)
+                    .lineLimit(1)
+                    .foregroundStyle(tint)
+                if !mode.isEmpty {
+                    Text(mode).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                Button("Cerrar") { focused = nil }
+                    .buttonStyle(.borderedProminent)
+                    .tint(tint.opacity(0.8))
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .presentationDetents([.medium])
+            .preferredColorScheme(.dark)
+        }
+    }
+
+    private func column(_ metrics: [Metric], side: CGFloat) -> some View {
+        VStack(spacing: 7) {
+            ForEach(Array(metrics.enumerated()), id: \.element.id) { index, metric in
+                metricCard(metric, compact: true)
+                    .offset(x: revealed ? 0 : side * 16)
+                    .opacity(revealed ? 1 : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.35).delay(0.28 + Double(index) * 0.08),
+                               value: revealed)
+            }
+        }
+    }
+
+    private func metricCard(_ metric: Metric, compact: Bool) -> some View {
+        let shape = NexusCareerCutCard3105()
+        return Button {
+            focused = metric
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 3) {
+                    Image(systemName: metric.symbol)
+                        .font(.system(size: compact ? 9 : 13, weight: .semibold))
+                        .foregroundStyle(tint.opacity(0.9))
+                    Text(metric.label)
+                        .font(.system(size: compact ? 8 : 10, weight: .heavy))
+                        .foregroundStyle(.white.opacity(0.86))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.78)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                Text(metric.value)
+                    .font(.system(size: compact ? 18 : 23, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .contentTransition(.numericText())
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: metric.value)
+                Capsule().fill(tint.opacity(0.6))
+                    .frame(width: 20, height: 1.5)
+            }
+            .padding(compact ? 6 : 11)
+            .frame(maxWidth: .infinity, minHeight: compact ? 64 : 76, alignment: .leading)
+            .background(LinearGradient(colors: [Color(red: 0.035, green: 0.15, blue: 0.17),
+                                                 Color(red: 0.006, green: 0.046, blue: 0.057)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: shape)
+            .overlay(shape.stroke(tint.opacity(0.74), lineWidth: 0.8))
+            .shadow(color: tint.opacity(0.22), radius: 5, y: 2)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(metric.label)
+        .accessibilityValue(metric.value)
+        .accessibilityHint("Muestra el detalle de esta estadística")
+    }
+
+    private var projectionTable: some View {
+        Canvas { context, size in
+            let w = size.width
+            let h = size.height
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: w * x, y: h * y)
+            }
+            func polygon(_ points: [CGPoint]) -> Path {
+                var path = Path()
+                guard let first = points.first else { return path }
+                path.move(to: first)
+                for p in points.dropFirst() { path.addLine(to: p) }
+                path.closeSubpath()
+                return path
+            }
+            let front = polygon([point(0.04, 0.89), point(0.96, 0.89),
+                                 point(0.89, 0.97), point(0.11, 0.97)])
+            context.fill(front, with: .color(Color(red: 0.018, green: 0.045, blue: 0.06)))
+            context.stroke(front, with: .color(tint.opacity(0.42)), lineWidth: 1.1)
+
+            let surface = polygon([point(0.22, 0.72), point(0.78, 0.72),
+                                   point(0.96, 0.89), point(0.04, 0.89)])
+            context.fill(surface, with: .color(Color(red: 0.025, green: 0.13, blue: 0.15)))
+            context.stroke(surface, with: .color(tint), lineWidth: 1.6)
+
+            var grid = Path()
+            for index in 1..<8 {
+                let t = CGFloat(index) / 8
+                grid.move(to: point(0.22 + 0.56 * t, 0.72))
+                grid.addLine(to: point(0.04 + 0.92 * t, 0.89))
+            }
+            for index in 1..<5 {
+                let t = CGFloat(index) / 5
+                grid.move(to: point(0.22 - 0.18 * t, 0.72 + 0.17 * t))
+                grid.addLine(to: point(0.78 + 0.18 * t, 0.72 + 0.17 * t))
+            }
+            context.stroke(grid, with: .color(tint.opacity(0.28)), lineWidth: 0.6)
+
+            for index in 0..<3 {
+                let fraction = CGFloat(index)
+                let radiusX = w * (0.13 + fraction * 0.075)
+                let radiusY = h * (0.022 + fraction * 0.011)
+                let ring = Path(ellipseIn: CGRect(x: w * 0.5 - radiusX,
+                                                   y: h * 0.81 - radiusY,
+                                                   width: radiusX * 2, height: radiusY * 2))
+                context.stroke(ring, with: .color(tint.opacity(0.94 - Double(index) * 0.17)),
+                               style: StrokeStyle(lineWidth: index == 0 ? 1.8 : 1.1,
+                                                  dash: index == 2 ? [4, 4] : []))
+            }
+            for index in 0..<24 {
+                let x = 0.33 + CGFloat((index * 37) % 100) * 0.0034
+                let y = 0.14 + CGFloat((index * 63) % 100) * 0.006
+                let p = point(x, y)
+                context.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: 1.5, height: 1.5)),
+                             with: .color(tint.opacity(index.isMultiple(of: 4) ? 0.65 : 0.24)))
+            }
+            var light = Path()
+            light.move(to: point(0.30, 0.93))
+            light.addLine(to: point(0.70, 0.93))
+            context.stroke(light, with: .color(tint), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
+    }
+}
+
+private struct NexusCareerCutCard3105: Shape {
+    func path(in rect: CGRect) -> Path {
+        let cut = min(7, min(rect.width, rect.height) * 0.15)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + cut, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + cut))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - cut))
+        p.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX + cut, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - cut))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + cut))
+        p.closeSubpath()
+        return p
+    }
+}
+
 private enum NexusHomePage: String { case holograms, status }
 private struct NexusFreeFireProfile {
     let uid: String
@@ -2748,7 +3104,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
-        let cyan = Color(red: 0.22, green: 0.68, blue: 0.66)
+        let cyan = Color(red: 0.27, green: 0.88, blue: 0.88)
         let violet = Color(red: 0.40, green: 0.48, blue: 0.58)
         let green = Color(red: 0.20, green: 0.68, blue: 0.47)
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
@@ -2799,6 +3155,8 @@ private struct DRTExternalPanel: View {
             .clipShape(RoundedRectangle(cornerRadius: 15))
             .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.12)))
 
+            freeFireCareerReport(profile, tint: cyan)
+
             HStack(spacing: 9) {
                 freeFireRankCard(title: "BR · CLASIFICATORIA", rank: profile.rank,
                                  points: profile.rankPoints, peak: profile.maxRank,
@@ -2807,8 +3165,6 @@ private struct DRTExternalPanel: View {
                                  points: profile.csRankPoints, peak: profile.csMaxRank,
                                  tint: violet, symbol: "crown.fill")
             }
-
-            freeFireCareerReport(profile, tint: cyan)
 
             HStack(spacing: 8) {
                 Image(systemName: profile.banStatus == "CUENTA SUSPENDIDA" ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
@@ -2858,153 +3214,61 @@ private struct DRTExternalPanel: View {
             guard item.0.hasPrefix(prefix) else { return nil }
             return (String(item.0.dropFirst(prefix.count)), item.1)
         }
-        let highlights: [(key: String, label: String, color: Color)] = [
-            ("ELIMINACIONES DE CABEZA %", "PRECISIÓN A LA CABEZA", tint),
-            ("VICTORIAS %", "TASA DE VICTORIA", .green),
-            ("DAÑO POR PARTIDA", "DAÑO MEDIO", .orange),
-            ("K/D", "RATIO K/D", .cyan)
-        ]
-        var chartValues: [(label: String, value: Double)] = []
-        for key in ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"] {
-            if let raw = metrics.first(where: { $0.0 == key })?.1 {
-                let normalized = raw.replacingOccurrences(of: ",", with: "")
-                    .replacingOccurrences(of: " ", with: "")
-                if let value = Double(normalized), value.isFinite, value >= 0 {
-                    chartValues.append((key, value))
-                }
-            }
-        }
-        let summary = ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"]
-            .compactMap { key in metrics.first { $0.0 == key } }
-        let additional = metrics.filter { item in
-            !summary.contains(where: { $0.0 == item.0 }) &&
-            !highlights.contains(where: { $0.key == item.0 })
-        }
-        return VStack(alignment: .leading, spacing: 13) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("RENDIMIENTO DE CARRERA")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .tracking(0.9)
-                    Text("BR · SIAMBHAU + FREE FIRE COMMUNITY")
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.46))
-                }
-                Spacer()
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
                 Image(systemName: "chart.xyaxis.line")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(tint)
+                    .frame(width: 38, height: 38)
+                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("RENDIMIENTO DE CARRERA")
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("BR · SIAMBHAU + FREE FIRE COMMUNITY")
+                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.56))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
             }
             if available.count > 1 {
-                Picker("Modo de carrera", selection: Binding(
-                    get: { selected },
-                    set: {
-                        freeFireCareerMode = $0
-                        expandedCareerStats = false
+                HStack(spacing: 5) {
+                    ForEach(available, id: \.self) { mode in
+                        Button {
+                            freeFireCareerMode = mode
+                            expandedCareerStats = false
+                        } label: {
+                            Text(mode)
+                                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                                .foregroundStyle(mode == selected ? Color.white : Color.white.opacity(0.6))
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                                .background(mode == selected ? tint.opacity(0.22) : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 7))
+                                .overlay(RoundedRectangle(cornerRadius: 7)
+                                    .strokeBorder(mode == selected ? tint.opacity(0.9) : .clear))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(mode == selected ? .isSelected : [])
                     }
-                )) {
-                    ForEach(available, id: \.self) { mode in Text(mode).tag(mode) }
                 }
-                .pickerStyle(.segmented)
+                .padding(4)
+                .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
             }
             if metrics.isEmpty {
-                HStack(spacing: 10) {
-                    Image(systemName: "chart.bar.xaxis").foregroundStyle(.secondary)
-                    Text("El proveedor no entregó estadísticas detalladas para este modo.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(13)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
-            } else {
-                if !summary.isEmpty {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        ForEach(Array(summary.enumerated()), id: \.offset) { _, item in
-                            freeFireMetricCard(item.0, value: item.1, tint: tint)
-                        }
-                    }
-                }
-                if chartValues.count > 1 {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("VOLUMEN DE PARTIDAS")
-                                .font(.system(size: 9, weight: .bold)).tracking(0.8)
-                                .foregroundStyle(.white.opacity(0.65))
-                            Spacer()
-                            Text("TOTAL")
-                                .font(.system(size: 8, weight: .semibold)).tracking(0.8)
-                                .foregroundStyle(.white.opacity(0.38))
-                        }
-                        Chart(chartValues, id: \.label) { item in
-                            BarMark(
-                                x: .value("Métrica", item.label),
-                                y: .value("Total", item.value)
-                            )
-                            .foregroundStyle(tint.gradient)
-                            .cornerRadius(5)
-                        }
-                        .chartLegend(.hidden)
-                        .frame(height: 154)
-                        .padding(.top, 2)
-                    }
+                Text("El proveedor no entregó estadísticas detalladas para este modo.")
+                    .font(.footnote).foregroundStyle(.secondary)
                     .padding(12)
-                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 13))
-                    .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.07)))
-                }
-                if highlights.contains(where: { metric in metrics.contains { $0.0 == metric.key } }) {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        ForEach(Array(highlights.enumerated()), id: \.offset) { _, metric in
-                            if let value = metrics.first(where: { $0.0 == metric.key })?.1 {
-                                freeFireMetricCard(metric.label, value: value, tint: metric.color)
-                            }
-                        }
-                    }
-                }
-                if !additional.isEmpty {
-                    DisclosureGroup("MÉTRICAS ADICIONALES · \(additional.count)",
-                                    isExpanded: $expandedCareerStats) {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
-                            ForEach(Array(additional.enumerated()), id: \.offset) { _, item in
-                                freeFireMetricCard(item.0, value: item.1, tint: tint)
-                            }
-                        }
-                        .padding(.top, 8)
-                    }
-                    .font(.system(size: 10, weight: .bold))
-                    .tint(tint)
-                }
-            }
-        }
-        .padding(13)
-        .background(Color(red: 0.035, green: 0.045, blue: 0.065),
-                    in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.10)))
-    }
-
-    private func freeFireMetricCard(_ label: String, value: String, tint: Color) -> some View {
-        let progress = value.hasSuffix("%") ? Double(value.dropLast().replacingOccurrences(of: ",", with: ".")) : nil
-        return VStack(spacing: 5) {
-            Text(label).font(.caption2.weight(.bold))
-                .foregroundStyle(.secondary).multilineTextAlignment(.center)
-            if let progress, (0...100).contains(progress) {
-                ZStack {
-                    Circle().stroke(tint.opacity(0.2), lineWidth: 4)
-                    Circle().trim(from: 0, to: CGFloat(progress / 100))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Text(value).font(.caption.weight(.heavy)).monospacedDigit()
-                }
-                .frame(width: 40, height: 40)
             } else {
-                Text(value).font(.headline.weight(.heavy)).monospacedDigit()
-                    .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+                NexusCareerHologram3105(metrics: metrics, mode: selected, tint: tint)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 32)
-        .padding(5)
-        .background(Color(red: 0.025, green: 0.045, blue: 0.085), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(tint.opacity(0.3)))
-        .accessibilityElement(children: .combine)
+        .padding(10)
+        .background(Color(red: 0.012, green: 0.038, blue: 0.043),
+                    in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(tint.opacity(0.32)))
     }
 
     private static let freeFireRankNames = [
@@ -3186,9 +3450,10 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Opciones de Estado")
             }
             .padding(.vertical, 7)
-            ViewThatFits(in: .vertical) {
-                compactStatusContent.fixedSize(horizontal: false, vertical: true)
-                ScrollView { compactStatusContent }
+            ScrollView {
+                compactStatusContent
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             interfaceTabs(selected: .status, compact: true)
