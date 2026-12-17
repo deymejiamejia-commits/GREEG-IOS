@@ -61,6 +61,7 @@ enum LimitedCleanerService {
         let root = containerURL.standardizedFileURL
         guard root.path.hasPrefix("/"),
               root.path != "/",
+              CleanerSafetyPolicy.isOwnApplicationContainer(root.path),
               rootValidator(root) else {
             throw LimitedCleanerError.unsafeContainerRoot
         }
@@ -180,6 +181,7 @@ enum LimitedCleanerService {
         let root = containerURL.standardizedFileURL
         guard root.path.hasPrefix("/"),
               root.path != "/",
+              CleanerSafetyPolicy.isOwnApplicationContainer(root.path),
               rootValidator(root) else {
             throw LimitedCleanerError.unsafeContainerRoot
         }
@@ -293,6 +295,7 @@ enum LimitedCleanerService {
         let root = rawURL.standardizedFileURL
         guard root.path.hasPrefix("/"),
               root.path != "/",
+              CleanerSafetyPolicy.isOwnApplicationContainer(root.path),
               rootValidator(root) else {
             throw LimitedCleanerError.unsafeContainerRoot
         }
