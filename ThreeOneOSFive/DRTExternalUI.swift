@@ -1818,17 +1818,17 @@ private struct NexusCareerModeButton3105: View {
     }
 
     private var fillColor: Color {
-        selected ? tint.opacity(0.22) : Color.clear
+        selected ? Color(red: 0.12, green: 0.16, blue: 0.19) : Color.clear
     }
 
     private var borderColor: Color {
-        selected ? tint.opacity(0.9) : Color.clear
+        selected ? tint.opacity(0.38) : Color.clear
     }
 
     private var label: some View {
         let shape = RoundedRectangle(cornerRadius: 7)
         return Text(title)
-            .font(Font.system(size: 11, weight: .heavy, design: .rounded))
+            .font(Font.system(size: 12, weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .foregroundColor(textColor)
@@ -1921,11 +1921,11 @@ private struct NexusCareerHologram3105: View {
             GeometryReader { geo in
                 let w = geo.size.width
                 let h = geo.size.height
-                let cardWidth = max(72, w * 0.30)
+                let cardWidth = max(72, w * 0.31)
                 ZStack {
                     RoundedRectangle(cornerRadius: 14)
-                        .fill(Color(red: 0.005, green: 0.021, blue: 0.029))
-                    RadialGradient(colors: [tint.opacity(0.28), tint.opacity(0.07), .clear],
+                        .fill(Color(red: 0.025, green: 0.034, blue: 0.048))
+                    RadialGradient(colors: [tint.opacity(0.12), tint.opacity(0.025), .clear],
                                    center: .init(x: 0.5, y: 0.63),
                                    startRadius: 3, endRadius: h * 0.65)
                         .allowsHitTesting(false)
@@ -1980,9 +1980,9 @@ private struct NexusCareerHologram3105: View {
                     .frame(maxHeight: .infinity, alignment: .top)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.24)))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.10)))
             }
-            .frame(height: 410)
+            .frame(height: 416)
 
             HStack {
                 Image(systemName: "arrow.left.and.right")
@@ -2046,7 +2046,7 @@ private struct NexusCareerHologram3105: View {
                     .foregroundStyle(tint)
                 Text(metric.label).font(.headline.weight(.heavy))
                 Text(metric.value)
-                    .font(.system(size: 44, weight: .black, design: .rounded))
+                    .font(.system(size: 44, weight: .semibold))
                     .monospacedDigit()
                     .minimumScaleFactor(0.45)
                     .lineLimit(1)
@@ -2076,61 +2076,55 @@ private struct NexusCareerHologram3105: View {
 
     private func projectedCard(_ metric: Metric, index: Int, side: CGFloat) -> some View {
         let near = index.isMultiple(of: 2)
-        let angle = Double(side) * (near ? -18 : -12)
-        let roll = Double(side) * (near ? -3 : 2)
-        let shift = side * (near ? 2 : -3)
+        let angle = Double(side) * (near ? -8 : -5)
+        let shift = side * (near ? 1 : -2)
         let entrance = revealed ? shift : shift + side * 20
         let animation = Animation.easeOut(duration: 0.42).delay(0.28 + Double(index) * 0.08)
         return metricCard(metric, compact: true)
-            .scaleEffect(near ? 1 : 0.93)
+            .scaleEffect(near ? 1 : 0.97)
             .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.38)
-            .rotationEffect(.degrees(roll))
             .offset(x: entrance)
             .opacity(revealed ? 1 : 0)
             .animation(reduceMotion ? nil : animation, value: revealed)
     }
 
     private func metricCard(_ metric: Metric, compact: Bool) -> some View {
-        let shape = NexusCareerCutCard3105()
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         return Button {
             focused = metric
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 3) {
-                    Image(systemName: metric.symbol)
-                        .font(.system(size: compact ? 9 : 13, weight: .semibold))
-                        .foregroundStyle(tint.opacity(0.9))
+                    if !compact {
+                        Image(systemName: metric.symbol)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(tint.opacity(0.8))
+                    }
                     Text(metric.label)
-                        .font(.system(size: compact ? 8 : 10, weight: .heavy))
-                        .foregroundStyle(.white.opacity(0.86))
+                        .font(.system(size: compact ? 9 : 11, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.73))
                         .lineLimit(2)
                         .minimumScaleFactor(0.78)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
                 Text(metric.value)
-                    .font(.system(size: compact ? 18 : 23, weight: .heavy, design: .rounded))
+                    .font(.system(size: compact ? 20 : 24, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.55)
                     .contentTransition(.numericText())
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: metric.value)
-                Capsule().fill(tint.opacity(0.6))
-                    .frame(width: 20, height: 1.5)
             }
-            .padding(compact ? 6 : 11)
+            .padding(compact ? 8 : 12)
             .frame(maxWidth: .infinity, minHeight: compact ? 64 : 76, alignment: .leading)
-            .background(LinearGradient(colors: [Color(red: 0.035, green: 0.15, blue: 0.17),
-                                                 Color(red: 0.006, green: 0.046, blue: 0.057)],
+            .background(LinearGradient(colors: [Color(red: 0.12, green: 0.15, blue: 0.19),
+                                                 Color(red: 0.065, green: 0.082, blue: 0.105)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: shape)
-            .overlay {
-                shape.stroke(tint.opacity(0.95), lineWidth: 1.2)
-                shape.stroke(tint.opacity(0.34), lineWidth: 0.8)
-                    .padding(3)
-            }
-            .shadow(color: tint.opacity(0.36), radius: 8, y: 2)
+            .overlay(shape.stroke(Color.white.opacity(0.16), lineWidth: 1))
+            .shadow(color: Color.black.opacity(0.36), radius: 6, y: 4)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -2157,8 +2151,8 @@ private struct NexusCareerHologram3105: View {
             // Perspectiva de suelo holográfico: el horizonte se estrecha al fondo.
             let floor = polygon([point(0.26, 0.67), point(0.74, 0.67),
                                  point(1.0, 0.99), point(0.0, 0.99)])
-            context.fill(floor, with: .color(Color(red: 0.012, green: 0.075, blue: 0.09)))
-            context.stroke(floor, with: .color(tint.opacity(0.94)), lineWidth: 1.6)
+            context.fill(floor, with: .color(Color(red: 0.045, green: 0.065, blue: 0.083)))
+            context.stroke(floor, with: .color(tint.opacity(0.30)), lineWidth: 1)
 
             var grid = Path()
             for index in 0...12 {
@@ -2172,20 +2166,13 @@ private struct NexusCareerHologram3105: View {
                 grid.move(to: point(0.26 * (1 - depth), 0.67 + 0.32 * depth))
                 grid.addLine(to: point(0.74 + 0.26 * depth, 0.67 + 0.32 * depth))
             }
-            context.stroke(grid, with: .color(tint.opacity(0.40)), lineWidth: 0.75)
+            context.stroke(grid, with: .color(tint.opacity(0.14)), lineWidth: 0.6)
 
-            // Dos columnas de luz enmarcan la proyección sin tapar el modelo.
-            for x in [CGFloat(0.36), CGFloat(0.64)] {
-                let beam = polygon([point(x - 0.016, 0.02), point(x + 0.016, 0.02),
-                                    point(x + 0.024, 0.80), point(x - 0.024, 0.80)])
-                context.fill(beam, with: .color(tint.opacity(0.055)))
-                var rail = Path()
-                rail.move(to: point(x, 0.02))
-                rail.addLine(to: point(x, 0.80))
-                context.stroke(rail, with: .color(tint.opacity(0.18)), lineWidth: 7)
-                context.stroke(rail, with: .color(tint.opacity(0.50)),
-                               style: StrokeStyle(lineWidth: 1, dash: [10, 6, 2, 5]))
-            }
+            // Base de proyección mate, con una única línea luminosa.
+            let base = Path(ellipseIn: CGRect(x: w * 0.28, y: h * 0.745,
+                                             width: w * 0.44, height: h * 0.105))
+            context.fill(base, with: .color(Color(red: 0.08, green: 0.105, blue: 0.135)))
+            context.stroke(base, with: .color(Color.white.opacity(0.19)), lineWidth: 1)
 
             for index in 0..<4 {
                 let fraction = CGFloat(index)
@@ -2194,39 +2181,15 @@ private struct NexusCareerHologram3105: View {
                 let ring = Path(ellipseIn: CGRect(x: w * 0.5 - radiusX,
                                                    y: h * 0.79 - radiusY,
                                                    width: radiusX * 2, height: radiusY * 2))
-                context.stroke(ring, with: .color(tint.opacity(0.94 - Double(index) * 0.15)),
+                context.stroke(ring, with: .color(tint.opacity(0.57 - Double(index) * 0.12)),
                                style: StrokeStyle(lineWidth: index == 0 ? 2 : 1.0,
                                                   dash: index == 3 ? [4, 4] : []))
-            }
-            for index in 0..<24 {
-                let x = 0.33 + CGFloat((index * 37) % 100) * 0.0034
-                let y = 0.14 + CGFloat((index * 63) % 100) * 0.006
-                let p = point(x, y)
-                context.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: 1.5, height: 1.5)),
-                             with: .color(tint.opacity(index.isMultiple(of: 4) ? 0.65 : 0.24)))
             }
             var light = Path()
             light.move(to: point(0.30, 0.99))
             light.addLine(to: point(0.70, 0.99))
-            context.stroke(light, with: .color(tint), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            context.stroke(light, with: .color(tint.opacity(0.35)), style: StrokeStyle(lineWidth: 1, lineCap: .round))
         }
-    }
-}
-
-private struct NexusCareerCutCard3105: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cut = min(7, min(rect.width, rect.height) * 0.15)
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX + cut, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + cut))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - cut))
-        p.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX + cut, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - cut))
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + cut))
-        p.closeSubpath()
-        return p
     }
 }
 
@@ -3174,12 +3137,12 @@ private struct DRTExternalPanel: View {
     }
 
     private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
-        let cyan = Color(red: 0.27, green: 0.88, blue: 0.88)
-        let violet = Color(red: 0.40, green: 0.48, blue: 0.58)
+        let cyan = Color(red: 0.43, green: 0.76, blue: 0.79)
+        let violet = Color(red: 0.65, green: 0.70, blue: 0.78)
         let green = Color(red: 0.20, green: 0.68, blue: 0.47)
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
             profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
-        return VStack(alignment: .leading, spacing: 7) {
+        return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     Group {
@@ -3194,9 +3157,9 @@ private struct DRTExternalPanel: View {
                     .frame(width: 42, height: 42)
                     .background(.black, in: RoundedRectangle(cornerRadius: 15))
                     .clipShape(RoundedRectangle(cornerRadius: 15))
-                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(cyan, lineWidth: 1.4))
+                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(profile.nickname).font(.system(size: 17, weight: .black)).lineLimit(1)
+                        Text(profile.nickname).font(.system(size: 18, weight: .semibold)).lineLimit(1)
                         Text("UID \(profile.uid)  ·  NIVEL \(profile.level)")
                             .font(.system(size: 10, weight: .heavy)).foregroundStyle(cyan)
                         Text("REGIÓN \(profile.region.uppercased())  ·  \(profile.likes) LIKES")
@@ -3209,7 +3172,7 @@ private struct DRTExternalPanel: View {
             .background {
                 GeometryReader { geometry in
                     if let banner = profile.bannerImage {
-                        Image(uiImage: banner).resizable().interpolation(.high).saturation(1.10).scaledToFill()
+                        Image(uiImage: banner).resizable().interpolation(.high).saturation(0.72).scaledToFill()
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .clipped()
                             .overlay {
@@ -3269,8 +3232,7 @@ private struct DRTExternalPanel: View {
             .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.10)))
         }
         .padding(10)
-        .background(Color.black.opacity(0.96), in: RoundedRectangle(cornerRadius: 17))
-        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.12), lineWidth: 1))
+        .background(Color.clear)
     }
 
     private func freeFireCareerReport(_ profile: NexusFreeFireProfile, tint: Color) -> some View {
@@ -3293,11 +3255,11 @@ private struct DRTExternalPanel: View {
                     .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("RENDIMIENTO DE CARRERA")
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
                     Text("BR · SIAMBHAU + FREE FIRE COMMUNITY")
-                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .font(.system(size: 9, weight: .regular))
                         .foregroundStyle(.white.opacity(0.56))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -3326,9 +3288,9 @@ private struct DRTExternalPanel: View {
             }
         }
         .padding(10)
-        .background(Color(red: 0.012, green: 0.038, blue: 0.043),
+        .background(Color(red: 0.043, green: 0.054, blue: 0.071),
                     in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(tint.opacity(0.32)))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.11)))
     }
 
     private static let freeFireRankNames = [
@@ -3391,9 +3353,9 @@ private struct DRTExternalPanel: View {
         let details = freeFireRankDetails(rank)
         let shape = RoundedRectangle(cornerRadius: 17)
         return VStack(spacing: 7) {
-            Text(title).font(.caption2.weight(.heavy)).tracking(0.6)
+            Text(title).font(.caption2.weight(.medium)).tracking(0.3)
                 .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
-            Text(details.name).font(.subheadline.weight(.heavy))
+            Text(details.name).font(.subheadline.weight(.semibold))
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             Group {
                 if let insignia = details.image {
@@ -3410,9 +3372,9 @@ private struct DRTExternalPanel: View {
         }
         .frame(maxWidth: .infinity, minHeight: 88)
         .padding(10)
-        .background(LinearGradient(colors: [tint.opacity(0.22), .black],
+        .background(LinearGradient(colors: [Color(red: 0.10, green: 0.12, blue: 0.15), Color(red: 0.045, green: 0.055, blue: 0.071)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
-        .overlay(shape.strokeBorder(tint.opacity(0.5)))
+        .overlay(shape.strokeBorder(Color.white.opacity(0.13)))
         .accessibilityElement(children: .combine)
     }
 
@@ -3482,13 +3444,13 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 12) {
                 Image(systemName: "waveform.path.ecg.rectangle.fill")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.16, green: 0.98, blue: 0.43))
+                    .foregroundStyle(Color(red: 0.43, green: 0.76, blue: 0.79))
                     .frame(width: 46, height: 46)
-                    .background(Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.10),
+                    .background(Color(red: 0.43, green: 0.76, blue: 0.79).opacity(0.10),
                                 in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(appearance.label("ESTADO"))
-                        .font(.system(size: 26, weight: .black, design: .rounded))
+                        .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
                     Text("ITUNES STORE · INFORMACIÓN DEL PERFIL")
@@ -3524,7 +3486,7 @@ private struct DRTExternalPanel: View {
         .frame(maxWidth: .infinity)
         .buttonStyle(.plain)
         .background {
-            RadialGradient(colors: [Color(red: 0.06, green: 0.22, blue: 0.13),
+            RadialGradient(colors: [Color(red: 0.075, green: 0.10, blue: 0.15),
                                     Color.black], center: .topLeading,
                            startRadius: 10, endRadius: 500)
                 .ignoresSafeArea()
