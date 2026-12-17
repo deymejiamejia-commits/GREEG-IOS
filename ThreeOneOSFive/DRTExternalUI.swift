@@ -893,7 +893,7 @@ private enum AccessAPI {
     private static func request(_ key: String, activating: Bool) async throws -> KeyResponse {
         let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard normalizedKey.range(
-            of: #"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
+            of: #"^BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
             options: .regularExpression
         ) != nil else { throw ValidationError.licenseDenied }
         // El Release build inyecta la URL validada y ofuscada en este símbolo.
