@@ -501,27 +501,14 @@ enum PackageRepositoryNetworkClient {
         return try Data(contentsOf: fileURL, options: .mappedIfSafe)
     }
 
-    /// Download an upstream IPA into Documents/3106/IPAs, overwriting a
-    /// previous release of the same app (bundle identifier is the name key).
-    /// 512 MB cap: upstream releases are single-digit MB to a few hundred;
-    /// anything larger is almost certainly a wrong link.
+    /// Downloads an upstream IPA to the app's private temporary directory.
+    /// It is handed directly to the share sheet and never written to Documents.
     static func downloadIPA(_ package: RepositoryPackage) async throws -> URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("3106/IPAs", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let safeName = package.identifier
-            .replacingOccurrences(of: "/", with: "_")
-        let destination = dir
-            .appendingPathComponent("\(safeName)-\(package.version).ipa")
-        if FileManager.default.fileExists(atPath: destination.path) {
-            try FileManager.default.removeItem(at: destination)
-        }
-        let (fileURL, _) = try await downloadFile(
+        let download = try await downloadFile(
             from: package.downloadURL,
             maximumBytes: 512 * 1024 * 1024
         )
-        try FileManager.default.moveItem(at: fileURL, to: destination)
-        return destination
+        return download.fileURL
     }
 
     static func downloadWallpaper(_ package: RepositoryPackage) async throws -> URL {
