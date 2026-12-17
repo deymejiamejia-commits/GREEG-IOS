@@ -59,8 +59,8 @@ class DirectActivationTests(unittest.TestCase):
         tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
             "private func nativeHologramCard(", 1
         )[0]
-        self.assertIn(".frame(height: 166)", tile)
-        self.assertIn(".frame(height: 120)", tile)
+        self.assertIn(".frame(height: 150)", tile)
+        self.assertIn(".frame(height: 109)", tile)
         self.assertIn(".background(selected ? Color(red: 0.025", tile)
         self.assertIn("Color.black", tile)
         self.assertIn(".interpolation(.high)", tile)

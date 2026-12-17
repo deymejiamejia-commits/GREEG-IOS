@@ -3794,7 +3794,7 @@ private struct DRTExternalPanel: View {
                         .foregroundStyle(.white.opacity(0.49))
                 }
             }
-            .frame(height: 120)
+            .frame(height: 109)
             .background(Color.black, in: picture)
             .clipShape(picture)
             .overlay(picture.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
@@ -3826,7 +3826,7 @@ private struct DRTExternalPanel: View {
             .padding(.horizontal, 2)
         }
         .padding(6)
-        .frame(height: 166)
+        .frame(height: 150)
         .background(selected ? Color(red: 0.025, green: 0.10, blue: 0.045) : Color(red: 0.045, green: 0.06, blue: 0.09), in: card)
         .overlay(card.strokeBorder(
             selected ? emerald : Color.white.opacity(0.22),
