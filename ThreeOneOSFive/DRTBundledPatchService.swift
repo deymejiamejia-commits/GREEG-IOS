@@ -1400,7 +1400,10 @@ enum DRTCombinedPatchCoordinator {
                     issues.append("\(label): " + error.localizedDescription)
                 }
             } catch {
-                issues.append("\(label): no se pudo acceder al contenedor del juego")
+                // Reportar solo dominio/código: nunca exponer rutas privadas del dispositivo.
+                let diagnostic = error as NSError
+                log("patch: preflight \(label) failed domain=\(diagnostic.domain) code=\(diagnostic.code)")
+                issues.append("\(label): error de contenedor (\(diagnostic.domain), código \(diagnostic.code))")
             }
         }
         if !issues.isEmpty {
