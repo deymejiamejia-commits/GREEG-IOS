@@ -76,6 +76,26 @@ enum DevicePatchService {
         return PatchTransaction.latestReceipt(projectID: projectID, backupRoot: backupRoot)
     }
 
+    /// Restores only previous applied transactions whose complete target
+    /// set is contained in the incoming selection. Changed targets fail closed.
+    static func restoreConflictingTransactions(for projects: [PatchProject]) throws {
+        guard !projects.isEmpty else { return }
+        let backupRoot = try PatchProjectLibrary.backupRootURL()
+        let receipts = PatchTransaction.conflictingReceipts(
+            for: projects,
+            backupRoot: backupRoot
+        )
+        for receipt in receipts {
+            let inspection = try inspectRestore(receipt: receipt)
+            guard inspection.changedTargets.isEmpty else {
+                throw PatchPackageError.restoreTargetsChanged(
+                    inspection.changedTargets.map(\.displayPath)
+                )
+            }
+            try restore(receipt: receipt, allowChangedTargets: false)
+        }
+    }
+
     static func confirmedAppliedReceipt(projectID: UUID) -> PatchTransactionReceipt? {
         guard let receipt = latestReceipt(projectID: projectID),
               PatchTransaction.isConfirmedApplied(receipt) else { return nil }
