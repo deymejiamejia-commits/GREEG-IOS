@@ -203,7 +203,10 @@ class DirectActivationTests(unittest.TestCase):
             )
             self.assertIn('slot: .' + slot + ', artwork: "' + key + '"', UI)
             self.assertIn('case .' + slot + ': return "' + key + '"', SOURCE)
-        self.assertIn('Text("09 EFECTOS")', UI)
+        # The redesigned BOLSA screen uses a localized section title, not a fixed effect count.
+        sections = UI.split("private func nativeSectionsPage(_ page: NexusHomePage)", 1)[1]
+        self.assertIn('case .holograms: pageTitle = "HOLOGRAMAS"', sections)
+        self.assertIn("Text(appearance.label(pageTitle).capitalized)", sections)
         self.assertIn('case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA"', UI)
         self.assertIn('case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO"', UI)
         self.assertIn(".neblusa, .tocino,", SOURCE)
