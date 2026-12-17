@@ -65,8 +65,8 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("Color.black", tile)
         self.assertIn(".interpolation(.high)", tile)
         self.assertIn(".scaledToFit()", tile)
-        self.assertIn(".saturation(1.50)", tile)
-        self.assertIn(".animation(.spring(response: 0.30", tile)
+        self.assertNotIn(".saturation(1.50)", tile)
+        self.assertNotIn(".animation(.spring(response: 0.30", tile)
         self.assertNotIn("RadialGradient(", tile)
         self.assertIn("Pulsa ACTIVAR en INICIO", UI)
 
@@ -93,7 +93,7 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("Color(red: 0.16, green: 0.98, blue: 0.43)", tile)
         self.assertIn("selected ? emerald : Color.white.opacity(0.22)", tile)
         self.assertIn("lineWidth: selected ? 1.8 : 1", tile)
-        self.assertIn("selected ? emerald.opacity(0.33)", tile)
+        self.assertNotIn(".shadow(", tile)
         self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
         self.assertIn("antennaSelected ? " + green + " : panel", home)
         # No package installation may occur during selection of a card.
@@ -107,11 +107,10 @@ class DirectActivationTests(unittest.TestCase):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn("ambientPulse = true", home)
-        self.assertIn("UIAccessibility.isReduceMotionEnabled", home)
-        self.assertIn(".repeatForever(autoreverses: true)", home)
-        self.assertIn("introVisible = true", home)
-        self.assertIn("catalogRevealed = true", UI)
+        self.assertNotIn(".repeatForever(autoreverses: true)", home)
+        self.assertNotIn("ambientPulse", home)
+        self.assertNotIn("introVisible", home)
+        self.assertNotIn("catalogRevealed", UI)
         self.assertNotIn(".symbolEffect(", UI)
         self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
 

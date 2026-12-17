@@ -361,9 +361,7 @@ private struct VMExternalExactLoginView: View {
                         .tracking(2)
                         .foregroundStyle(.white)
                         .frame(width: width * 0.55, height: max(48, height * 0.075))
-                        .background(LinearGradient(colors: [Color(red: 0.78, green: 0.035, blue: 0.12), Color(red: 0.40, green: 0.015, blue: 0.07)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 17))
-                        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.32)))
-                        .shadow(color: .red.opacity(0.28), radius: 14, y: 5)
+                        .background(Color(red: 0.10, green: 0.48, blue: 0.23), in: RoundedRectangle(cornerRadius: 8))
                         .opacity(canEnter ? 1 : 0.62)
                 }
                 .buttonStyle(.plain)
@@ -401,30 +399,7 @@ private struct VMExternalExactLoginView: View {
 
     private func christmasBackdrop(width: CGFloat, height: CGFloat) -> some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.018, green: 0.120, blue: 0.055),
-                    Color(red: 0.16, green: 0.018, blue: 0.065),
-                    Color(red: 0.012, green: 0.075, blue: 0.035)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            RadialGradient(
-                colors: [Color(red: 0.78, green: 0.035, blue: 0.12).opacity(0.55), .clear],
-                center: .topTrailing,
-                startRadius: 4,
-                endRadius: max(width, height) * 0.82
-            )
-            ForEach(0..<22, id: \.self) { index in
-                Image(systemName: "snowflake")
-                    .font(.system(size: CGFloat(10 + (index % 5) * 4), weight: .medium))
-                    .foregroundStyle(.white.opacity(0.24))
-                    .position(
-                        x: width * CGFloat((index * 37) % 100) / 100,
-                        y: height * CGFloat((index * 53) % 100) / 100
-                    )
-            }
+            Color.black
             VStack(spacing: 10) {
                 Image("BolsaLoginLogo")
                     .resizable()
@@ -441,10 +416,6 @@ private struct VMExternalExactLoginView: View {
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .tracking(3)
                     .foregroundStyle(.white.opacity(0.80))
-                Text("FELICES FIESTAS")
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .tracking(3.2)
-                    .foregroundStyle(Color(red: 0.98, green: 0.82, blue: 0.46))
             }
             .position(x: width * 0.5, y: height * 0.32)
         }
@@ -2314,8 +2285,6 @@ private struct NexusNativeHome: View {
     let isWorking: Bool
     let editProfileID: () -> Void
     @State private var characterLoaded = false
-    @State private var ambientPulse = false
-    @State private var introVisible = false
     @State private var expandedMarker: String?
     @State private var antennaPreview: String?
 
@@ -2367,13 +2336,9 @@ private struct NexusNativeHome: View {
             ScrollView {
                 VStack(spacing: 14) {
                     header
-                        .offset(y: introVisible ? 0 : -12)
-                        .opacity(introVisible ? 1 : 0)
                     characterStage
                         .frame(height: min(620, max(360, min(viewport.size.height - 200,
                                                                (viewport.size.width - 24) * 1.34))))
-                        .scaleEffect(introVisible ? 1 : 0.96)
-                        .opacity(introVisible ? 1 : 0)
                     if activeSlot != nil || activeHologramSlot != nil {
                         activeCombinationCard
                     }
@@ -2391,17 +2356,9 @@ private struct NexusNativeHome: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
-                .background(.regularMaterial)
+                .background(Color.black)
         }
-        .background { NexusSpaceBackdrop(dimming: 0.52).ignoresSafeArea() }
-        .onAppear {
-            withAnimation(.spring(response: 0.65, dampingFraction: 0.82)) {
-                introVisible = true
-            }
-            if !UIAccessibility.isReduceMotionEnabled {
-                ambientPulse = true
-            }
-        }
+        .background(Color.black.ignoresSafeArea())
         .task {
             while !Task.isCancelled {
                 if scenePhase == .active { await appearance.refresh() }
@@ -2429,16 +2386,8 @@ private struct NexusNativeHome: View {
                         .tracking(0.6)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(
-                            LinearGradient(
-                                colors: [Color(red: 0.140, green: 1.000, blue: 0.450),
-                                         Color(red: 0.025, green: 0.150, blue: 0.070)],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            ),
-                            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        )
-                        .overlay(RoundedRectangle(cornerRadius: 15)
-                            .strokeBorder(Color(red: 0.260, green: 1.000, blue: 0.526).opacity(0.55)))
+                        .background(Color(red: 0.10, green: 0.48, blue: 0.23),
+                                    in: RoundedRectangle(cornerRadius: 8))
                 }
                 .opacity(canActivate ? 1 : 0.52)
                 .disabled(isWorking || !canActivate)
@@ -2480,10 +2429,10 @@ private struct NexusNativeHome: View {
             .padding(.top, 3)
         }
         .padding(14)
-        .background(Color(red: 0.025, green: 0.095, blue: 0.050).opacity(0.96),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color(red: 0.140, green: 1.000, blue: 0.450).opacity(0.26)))
+        .background(Color(red: 0.08, green: 0.08, blue: 0.08),
+                    in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9)
+            .strokeBorder(Color.white.opacity(0.12)))
     }
 
     private var activeCombinationCard: some View {
@@ -2545,16 +2494,8 @@ private struct NexusNativeHome: View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
                 Text("BOLSA EXTERNAL")
-                    .foregroundStyle(
-                        LinearGradient(colors: [.white, Color(red: 0.42, green: 1.0, blue: 0.65)],
-                                       startPoint: .leading, endPoint: .trailing)
-                    )
-                    .font(.system(size: 23, weight: .black, design: .rounded))
-                    .tracking(0.8)
-                Text("CATÁLOGO PRIVADO")
-                    .font(.system(size: 9, weight: .black))
-                    .tracking(2.4)
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(.white)
+                    .font(.system(size: 22, weight: .semibold))
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -2586,54 +2527,10 @@ private struct NexusNativeHome: View {
                     .frame(width: size.width, height: size.height)
                     .clipped()
                     .saturation(0.82)
-                    .overlay(Color.green.opacity(0.16).blendMode(.color))
+                    .overlay(Color(red: 0.140, green: 1.000, blue: 0.450).opacity(0.06).blendMode(.color))
                     .overlay(Color.black.opacity(0.43))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                RadialGradient(
-                    colors: [Color(red: 0.140, green: 1.000, blue: 0.450).opacity(ambientPulse ? 0.37 : 0.22),
-                             Color(red: 0.025, green: 0.150, blue: 0.070).opacity(0.18), .clear],
-                    center: .init(x: 0.50, y: 0.34),
-                    startRadius: 8,
-                    endRadius: size.width * (ambientPulse ? 0.96 : 0.68)
-                )
-                .animation(.easeInOut(duration: 2.7).repeatForever(autoreverses: true),
-                           value: ambientPulse)
-                RadialGradient(
-                    colors: [Color.white.opacity(0.035), .clear],
-                    center: .init(x: 0.08, y: 0.82),
-                    startRadius: 0,
-                    endRadius: size.width * 0.58
-                )
-                RadialGradient(
-                    colors: [Color.white.opacity(0.025), .clear],
-                    center: .init(x: 0.94, y: 0.78),
-                    startRadius: 0,
-                    endRadius: size.width * 0.54
-                )
-                // Character studio: cinematic blue lighting remains behind all
-                // existing interactive AIM markers and the live 3D model.
-                Ellipse()
-                    .strokeBorder(Color(red: 0.260, green: 1.000, blue: 0.526).opacity(0.85),
-                                  lineWidth: 2)
-                    .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: Color(red: 0.140, green: 1.000, blue: 0.450).opacity(0.65), radius: 18)
-                    .position(x: size.width * 0.5, y: size.height * 0.89)
-                    .allowsHitTesting(false)
-                Canvas { context, bounds in
-                    for index in 0..<54 {
-                        let seed = CGFloat(index)
-                        let x = (seed * 79.7).truncatingRemainder(dividingBy: max(1, bounds.width))
-                        let y = (seed * 131.3).truncatingRemainder(dividingBy: max(1, bounds.height))
-                        let r: CGFloat = index.isMultiple(of: 7) ? 3.4 : 1.7
-                        let dot = Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2))
-                        context.fill(dot, with: .color(
-                            Color(red: 0.15, green: index.isMultiple(of: 3) ? 0.84 : 0.50,
-                                  blue: 1.0).opacity(0.45)
-                        ))
-                    }
-                }
-                .allowsHitTesting(false)
                 HStack {
                     Label("3D LIVE", systemImage: "cube.transparent")
                         .foregroundStyle(Color(red: 0.260, green: 1.000, blue: 0.526))
@@ -2716,16 +2613,13 @@ private struct NexusNativeHome: View {
                             Image(systemName: expanded ? "chevron.up" : "chevron.right")
                                 .foregroundStyle(color)
                         }
-                        .font(.system(size: 10, weight: .heavy))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
                         .frame(height: 34)
                         .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.16) : panel.opacity(0.96), in: Capsule())
                         .overlay(Capsule().strokeBorder(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16), lineWidth: 1))
                         
-                        .shadow(color: selected ? Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.48) : .black.opacity(0.20),
-                                radius: selected ? 10 : 2, y: 1)
-                        .animation(.spring(response: 0.32, dampingFraction: 0.65), value: selected)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
@@ -2739,7 +2633,7 @@ private struct NexusNativeHome: View {
                             selectTarget("\(marker.title)_ANTENA")
                         } label: {
                             Label("\(marker.label) ANTENA", systemImage: antennaSelected ? "checkmark" : "antenna.radiowaves.left.and.right")
-                                .font(.system(size: 10, weight: .heavy))
+                                .font(.system(size: 10, weight: .semibold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                                 .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
@@ -2759,14 +2653,10 @@ private struct NexusNativeHome: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay {
-            RoundedRectangle(cornerRadius: 22)
-                .strokeBorder(
-                    LinearGradient(colors: [Color(red: 0.260, green: 1.000, blue: 0.526).opacity(0.82), Color(red: 0.140, green: 1.000, blue: 0.450).opacity(0.48)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 1.6
-                )
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(Color.white.opacity(0.20), lineWidth: 1)
                 .allowsHitTesting(false)
         }
         
@@ -2817,7 +2707,6 @@ private struct NexusNativeHome: View {
 private struct DRTExternalPanel: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @State private var nativePage: NexusHomePage?
-    @State private var catalogRevealed = false
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
     @Environment(\.scenePhase) private var scenePhase
@@ -3571,25 +3460,11 @@ private struct DRTExternalPanel: View {
 
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text("EXPLORA EL CATÁLOGO")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(2)
-                            .foregroundStyle(Color(red: 0.16, green: 0.98, blue: 0.43))
                         Text(appearance.label(pageTitle).capitalized)
-                            .font(.system(size: 36, weight: .bold, design: .rounded))
-                            .tracking(-1)
+                            .font(.system(size: 26, weight: .semibold))
                             .accessibilityAddTraits(.isHeader)
                     }
                     Spacer(minLength: 0)
-                    if page == .holograms {
-                        Text("09 EFECTOS")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.78))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(Color.white.opacity(0.07), in: Capsule())
-                            .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
-                    }
                 }
                 .foregroundStyle(.white)
 
@@ -3636,9 +3511,6 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
                         hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
                     }
-                    .opacity(catalogRevealed ? 1 : 0)
-                    .offset(y: catalogRevealed ? 0 : 22)
-                    .animation(.spring(response: 0.58, dampingFraction: 0.80), value: catalogRevealed)
                 }
 
             }
@@ -3679,12 +3551,6 @@ private struct DRTExternalPanel: View {
                 .ignoresSafeArea()
             }
         }
-        .onAppear {
-            withAnimation(.spring(response: 0.58, dampingFraction: 0.80)) {
-                catalogRevealed = true
-            }
-        }
-        .onDisappear { catalogRevealed = false }
         .task { await appearance.refresh() }
     }
 
@@ -3757,8 +3623,8 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
-        let card = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        let picture = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let card = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let picture = RoundedRectangle(cornerRadius: 6, style: .continuous)
         let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
 
         return VStack(alignment: .leading, spacing: 5) {
@@ -3782,8 +3648,6 @@ private struct DRTExternalPanel: View {
                                 .interpolation(.high)
                                 .antialiased(true)
                                 .scaledToFit()
-                                .saturation(1.50)
-                                .contrast(1.10)
                                 .padding(.horizontal, 1)
                                 .padding(.vertical, 1)
                                 .background(Color.black)
@@ -3813,9 +3677,7 @@ private struct DRTExternalPanel: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 18, weight: .heavy))
                         .foregroundStyle(emerald)
-                        .shadow(color: emerald.opacity(0.65), radius: 7)
                         .padding(6)
-                        .transition(.scale.combined(with: .opacity))
                 }
             }
 
@@ -3829,7 +3691,6 @@ private struct DRTExternalPanel: View {
                 Spacer(minLength: 0)
                 if selected {
                     Circle().fill(emerald).frame(width: 7, height: 7)
-                        .shadow(color: emerald.opacity(0.85), radius: 5)
                 }
             }
             .frame(height: 25)
@@ -3843,10 +3704,6 @@ private struct DRTExternalPanel: View {
             lineWidth: selected ? 1.8 : 1
         ))
 
-        .shadow(color: selected ? emerald.opacity(0.33) : .clear,
-                radius: selected ? 12 : 0, y: 3)
-        .scaleEffect(selected ? 0.98 : 1)
-        .animation(.spring(response: 0.30, dampingFraction: 0.70), value: selected)
         .contentShape(card)
         .accessibilityValue(!available ? "No disponible" : (selected ? "Seleccionado" : "Sin seleccionar"))
     }
