@@ -547,6 +547,13 @@ enum PatchTransaction {
         }
     }
 
+    static func isConfirmedApplied(_ receipt: PatchTransactionReceipt) -> Bool {
+        guard let journal = try? readJournal(receipt.journalURL) else { return false }
+        return journal.transactionID == receipt.id
+            && journal.projectID == receipt.projectID
+            && journal.status == .applied
+    }
+
     static func appliedTargetKeys(
         backupRoot: URL,
         excludingProjectID: UUID? = nil,
