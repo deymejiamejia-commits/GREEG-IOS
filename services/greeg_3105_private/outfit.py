@@ -25,6 +25,8 @@ def prescription(avatar, items):
         return None
     root = Path(os.getenv("FREEFIRE_OUTFIT_DIR") or Path(__file__).with_name("outfits"))
     folder = root / str(avatar)
+    if not (folder / "body.glb").is_file():
+        folder = root / "shared"
     paths = [folder / "body.glb"]
     paths.extend(folder / f"{item}.glb" for item in dict.fromkeys(items) if item)
     try:

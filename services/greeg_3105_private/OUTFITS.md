@@ -26,3 +26,13 @@ externo configurado. En otro caso iOS muestra ROUK.
 Desde la raíz ejecuta la prueba con datos sintéticos y dos camisetas.
 
     python -m unittest services.greeg_3105_private.test_outfit
+
+## Catálogo ilustrativo
+
+Desde este directorio ejecuta `python wardrobe.py nombres.json outfits/shared`.
+El destino debe ser nuevo. Se aceptan diccionarios de ID a nombre y listas
+con id y nombre o itemId e itemName. Revisa catalog.json antes de publicar.
+El generador crea aproximaciones originales por categoría y color. Los nombres
+ambiguos quedan pendientes. Los ejemplos de examples usan un maniquí común.
+Si existe body.glb específico para el avatar, el servidor evita mezclarlo
+con ropa del maniquí. El conjunto de ejemplo se llama conjunto.glb.
