@@ -13,7 +13,7 @@ enum ExploitSupportPolicy {
 
     static func appIOS27Notice(major: Int, minor: Int, patch: Int) -> String? {
         guard major == 27 else { return nil }
-        return "iOS 27.\\(minor).\\(patch): la interfaz está disponible; el acceso avanzado no está verificado"
+        return "iOS 27.\(minor).\(patch): la interfaz está disponible; el acceso avanzado no está verificado"
     }
     static let verifiedIOS17Range = "17.0–17.7.x"
     static let verifiedIOS18Range = "18.0–18.7.1"
