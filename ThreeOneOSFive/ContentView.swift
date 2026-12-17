@@ -152,6 +152,15 @@ struct ContentView: View {
                 onOpenSettings: openSettings,
                 onOpenLogs: openLogs
             )
+        case .cleaner:
+            CleanerView()
+        case .wallpapers:
+            WallpaperLabView(
+                onOpenSettings: openSettings,
+                onOpenLogs: openLogs
+            )
+        case .backup:
+            EmptyView()
         }
     }
 
