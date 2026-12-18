@@ -29,6 +29,7 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           test -d "$XCODE_PROJECT"
+          mkdir -p "$CM_BUILD_DIR/ThreeOneOSFive/ProtectedPackages"
           xcodebuild -list -project "$XCODE_PROJECT"
           xcodebuild -resolvePackageDependencies -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -derivedDataPath "$CM_BUILD_DIR/_DerivedData"
 
@@ -37,10 +38,10 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
-          echo "El catálogo de rutas local no se valida ni se empaqueta; se elimina en el paso protegido."
+          echo "Los paquetes privados se cifran como recursos locales AES-256-GCM; no se usa catálogo ni descarga remota."
           # Preservar solo los recursos visuales activos: hologramas y modelo 3D.
           # Los fondos y videos heredados ya no forman parte de esta app.
-          # Los paquetes privados se eliminan del checkout efímero más abajo.
+          # Los paquetes .3105 se cifran y se integran como recursos locales en el paso 2.7.
           git log -1 --format='Revisión 3105: %H %s'
           test -s "$ASSETS/XTerminioCharacterMaterial.dataset/model.mtl"
           for i in $(seq 1 18); do
@@ -75,7 +76,7 @@ workflows:
             echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
           fi
 
-      - name: "2.7 - Preparar parches privados de 3105"
+      - name: "2.7 - Cifrar y preparar paquetes offline 3105"
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
