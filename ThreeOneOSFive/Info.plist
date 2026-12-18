@@ -7,7 +7,7 @@
 	<key>VM_STORE_LICENSE_URL</key>
 	<string>https://itunes-store-keys-bot.onrender.com/v1/keys/activate</string>
 	<key>GREEG_3105_PATCH_API_URL</key>
-	<string>https://itunes-store-private-api.onrender.com</string>
+	<string>https://nexus-catalogo-privado.onrender.com</string>
     <key>CFBundleDisplayName</key>
 	<string>ITUNES STORE</string>
 	<key>CFBundleExecutable</key>
