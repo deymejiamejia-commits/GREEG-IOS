@@ -789,6 +789,8 @@ enum AccessKeyStore {
     private static let account = "gregg.hack.external.access-key"
     private static let validatedAtKey = "gregg.hack.external.last-validation"
     private static let expirationKey = "gregg.hack.external.key-expires-at"
+    private static let packageKeyService = "com.itunesstore.3105.package-key"
+    private static let packageKeyAccount = "aes-256-gcm-v1"
 
     // El servidor usa datetime.isoformat() con zona horaria; admite ambos
     // formatos ISO-8601 con y sin fracciones de segundos.
@@ -819,16 +821,47 @@ enum AccessKeyStore {
         return key?.isEmpty == false ? key : nil
     }
 
-    @discardableResult static func save(_ key: String, expiresAt: String?) -> Bool {
+    @discardableResult static func save(_ key: String, expiresAt: String?, packageKey: String?) -> Bool {
         if let expiry = parseExpiration(expiresAt), expiry <= Date() { return false }
+        guard let packageKey, let decoded = Data(base64Encoded: packageKey), decoded.count == 32 else { return false }
         remove()
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account,
                                 kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
                                 kSecValueData as String: Data(key.utf8)]
         let status = SecItemAdd(q as CFDictionary, nil)
-        if status == errSecSuccess { markValidated(expiresAt: expiresAt) }
-        return status == errSecSuccess
+        if status == errSecSuccess {
+            markValidated(expiresAt: expiresAt)
+            return savePackageKey(packageKey)
+        }
+        return false
+    }
+
+    @discardableResult static func savePackageKey(_ encoded: String?) -> Bool {
+        guard let encoded, let bytes = Data(base64Encoded: encoded), bytes.count == 32 else { return false }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: packageKeyService,
+            kSecAttrAccount as String: packageKeyAccount,
+            kSecAttrAccessible as String: kSecAttrWhenUnlockedThisDeviceOnly,
+            kSecValueData as String: bytes
+        ]
+        SecItemDelete(query as CFDictionary)
+        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func loadPackageKey() -> Data? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: packageKeyService,
+            kSecAttrAccount as String: packageKeyAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var value: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &value) == errSecSuccess,
+              let data = value as? Data, data.count == 32 else { return nil }
+        return data
     }
 
     // Nunca inventar una fecha de vencimiento si el servidor no la envía.
@@ -844,6 +877,10 @@ enum AccessKeyStore {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account]
         SecItemDelete(q as CFDictionary)
+        let packageQuery: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                           kSecAttrService as String: packageKeyService,
+                                           kSecAttrAccount as String: packageKeyAccount]
+        SecItemDelete(packageQuery as CFDictionary)
         UserDefaults.standard.removeObject(forKey: validatedAtKey)
         UserDefaults.standard.removeObject(forKey: expirationKey)
     }
@@ -895,6 +932,8 @@ private struct KeyResponse: Decodable {
     let state: String?
     let error: String?
     let expires_at: String?
+    let package_key: String?
+    let package_key_version: Int?
 }
 private enum AccessAPI {
     enum ValidationError: Error { case licenseDenied }
@@ -968,8 +1007,8 @@ struct DRTExternalRootView: View {
                     ProgressView("Verificando acceso…").tint(Neon.red)
                 }
             } else {
-                DRTExternalLogin(onAccepted: { key, expiresAt in
-                    guard AccessKeyStore.save(key, expiresAt: expiresAt) else { return false }
+                DRTExternalLogin(onAccepted: { key, expiresAt, packageKey in
+                    guard AccessKeyStore.save(key, expiresAt: expiresAt, packageKey: packageKey) else { return false }
                     authorizedKey = key
                     return true
                 })
@@ -1017,6 +1056,7 @@ struct DRTExternalRootView: View {
                 logout()
                 return
             }
+            guard AccessKeyStore.savePackageKey(response.package_key) else { logout(); return }
             AccessKeyStore.markValidated(expiresAt: response.expires_at)
             guard !AccessKeyStore.hasExpired() else {
                 logout()
@@ -1049,6 +1089,7 @@ struct DRTExternalRootView: View {
             let response = try await AccessAPI.validate(key)
             guard authorizedKey == key else { return }
             if response.valid {
+                guard AccessKeyStore.savePackageKey(response.package_key) else { logout(); return }
                 AccessKeyStore.markValidated(expiresAt: response.expires_at)
                 if AccessKeyStore.hasExpired() { logout() }
             } else {
@@ -1494,7 +1535,7 @@ private struct NexusEditorialBackground: View {
 private struct DRTExternalLogin: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
-    let onAccepted: (String, String?) -> Bool
+    let onAccepted: (String, String?, String?) -> Bool
     @StateObject private var announcer = DRTAudioAnnouncer.shared
     @State private var key = ""
     @State private var showKey = false
@@ -1533,7 +1574,7 @@ private struct DRTExternalLogin: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 announcer.announce("ITUNES STORE, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
-                if !onAccepted(cleaned, result.expires_at) {
+                if !onAccepted(cleaned, result.expires_at, result.package_key) {
                     granted = false
                     message = "El iPhone no pudo guardar la sesión. Revisa la firma de la app."
                 }
@@ -5282,7 +5323,7 @@ private struct DRTHologramWeaponsSheet: View {
 struct DRTExternalUIPreviews: PreviewProvider {
     static var previews: some View {
         Group {
-            DRTExternalLogin(onAccepted: { _, _ in true })
+            DRTExternalLogin(onAccepted: { _, _, _ in true })
                 .previewDevice("iPhone SE (3rd generation)")
             DRTExternalPanel()
                 .previewDevice("iPhone 15 Pro Max")
