@@ -4,15 +4,15 @@ import Foundation
 import UIKit
 import SwiftUI
 
+// MARK: - Recursos privados 3105 empaquetados y cifrados en la IPA
 
-// MARK: - Identidades remotas 3105 (el binario no integra UUID/SHA de parches)
-//
-// La app mantiene una copia en Keychain únicamente después de recibirla del
-// servidor con una key autorizada. Los bytes NO se incorporan a la IPA.
 enum DRTPrivatePatchMetadata {
     struct Entry: Codable {
         let packageID: UUID
         let sha256: String
+        let resource: String
+        let size: Int
+        let format: Int
         let legacyID: UUID?
         let displayName: String?
         let imageURL: String?
@@ -21,7 +21,45 @@ enum DRTPrivatePatchMetadata {
         let generation: Int?
         let category: String?
         let targetPath: String?
+
+        enum CodingKeys: String, CodingKey {
+            case packageID = "package_id"
+            case sha256, resource, size, format, legacyID, displayName, imageURL
+            case enabled, deleted, generation, category
+            case targetPath = "target_path"
+        }
     }
+
+    private struct Manifest: Decodable {
+        let appID: String
+        let version: Int
+        let packages: [String: Entry]
+        enum CodingKeys: String, CodingKey {
+            case appID = "app_id"
+            case version, packages
+        }
+    }
+
+    private static let manifest: Manifest? = {
+        let url = Bundle.main.bundleURL
+            .appendingPathComponent("ProtectedPackages", isDirectory: true)
+            .appendingPathComponent("manifest.json")
+        guard let data = try? Data(contentsOf: url),
+              let value = try? JSONDecoder().decode(Manifest.self, from: data),
+              value.appID == "3105", value.version == 1,
+              value.packages.count == 17 else { return nil }
+        return value
+    }()
+
+    static func entry(for name: String) -> Entry? { manifest?.packages[name] }
+    static func recentlyUpdated() -> Bool { manifest != nil }
+    static func backgroundImageURL() -> URL? { nil }
+    static func update(_ raw: Data) throws { throw DRTBundledPatchError.unexpectedContents }
+    static func remoteUIConfigData() -> Data? { nil }
+    static func remoteAssets() -> [String: RemoteAsset] { [:] }
+    static func remoteAssetsData() -> Data? { nil }
+    static func entriesData() -> Data? { nil }
+    static func remoteModel3DURL() -> URL? { nil }
 
     struct RemoteAsset: Codable {
         let displayName: String
@@ -33,310 +71,22 @@ enum DRTPrivatePatchMetadata {
         let textureAssetKeys: [String]?
     }
 
-    private struct Catalog: Decodable {
-        let version: Int
-        let app_id: String
-        let slots: [String: Entry]
-        let backgroundImageURL: String?
-        let ui_config: String?
-        let ui_version: Int?
-        let remote_assets: [String: RemoteAsset]?
-    }
-
-    private final class Cache: @unchecked Sendable {
-        private let lock = NSLock()
-        private var current: Catalog?
-        private var refreshedAt: Date?
-
-        private let service = "com.itunesstore.catalog-metadata.3105"
-        private let account = "authorized-catalog"
-
-        func get(_ name: String) -> Entry? {
-            lock.lock()
-            defer { lock.unlock() }
-            if current == nil {
-                let query: [String: Any] = [
-                    kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrService as String: service,
-                    kSecAttrAccount as String: account,
-                    kSecMatchLimit as String: kSecMatchLimitOne,
-                    kSecReturnData as String: true
-                ]
-                var item: CFTypeRef?
-                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-                   let raw = item as? Data,
-                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
-                   isValid(parsed) {
-                    current = parsed
-                }
-            }
-            return current?.slots[name.lowercased()]
-        }
-
-        func backgroundImageURL() -> URL? {
-            lock.lock()
-            defer { lock.unlock() }
-            if current == nil {
-                let query: [String: Any] = [
-                    kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrService as String: service,
-                    kSecAttrAccount as String: account,
-                    kSecMatchLimit as String: kSecMatchLimitOne,
-                    kSecReturnData as String: true
-                ]
-                var item: CFTypeRef?
-                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-                   let raw = item as? Data,
-                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
-                   isValid(parsed) {
-                    current = parsed
-                }
-            }
-            guard let value = current?.backgroundImageURL,
-                  let url = URL(string: value),
-                  url.scheme?.lowercased() == "https",
-                  url.host != nil else { return nil }
-            return url
-        }
-
-        func fresh(maxAge: TimeInterval) -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            // Recupera el último catálogo ya validado de Keychain antes de hacer
-            // una petición de red. La app puede dibujar las tarjetas al instante.
-            if current == nil {
-                let query: [String: Any] = [
-                    kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrService as String: service,
-                    kSecAttrAccount as String: account,
-                    kSecMatchLimit as String: kSecMatchLimitOne,
-                    kSecReturnData as String: true
-                ]
-                var item: CFTypeRef?
-                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-                   let raw = item as? Data,
-                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
-                   isValid(parsed) {
-                    current = parsed
-                    refreshedAt = Date()
-                }
-            }
-            guard current != nil, let refreshedAt else { return false }
-            return Date().timeIntervalSince(refreshedAt) < maxAge
-        }
-
-        func uiConfigData() -> Data? {
-            lock.lock()
-            defer { lock.unlock() }
-            guard let raw = current?.ui_config, !raw.isEmpty else { return nil }
-            return Data(raw.utf8)
-        }
-        func remoteAssets() -> [String: RemoteAsset] {
-            lock.lock()
-            defer { lock.unlock() }
-            return current?.remote_assets ?? [:]
-        }
-        func remoteAssetsData() -> Data? {
-            lock.lock()
-            defer { lock.unlock() }
-            guard let values = current?.remote_assets else { return nil }
-            return try? JSONEncoder().encode(values)
-        }
-        func entriesData() -> Data? {
-            lock.lock()
-            defer { lock.unlock() }
-            guard let values = current?.slots else { return nil }
-            return try? JSONEncoder().encode(values)
-        }
-        func remoteModel3DURL() -> URL? {
-            lock.lock()
-            defer { lock.unlock() }
-            guard let raw = current?.ui_config,
-                  let data = raw.data(using: .utf8),
-                  let config = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let key = config["model3DURL"] as? String,
-                  let asset = current?.remote_assets?[key],
-                  asset.category == "model3d",
-                  let url = URL(string: asset.url),
-                  url.scheme?.lowercased() == "https", url.host != nil else { return nil }
-            return url
-        }
-
-        private func isValid(_ manifest: Catalog) -> Bool {
-            // ITUNES STORE vigente: 8 controles y 7 hologramas habilitados.
-            // Morty y Bicho Raro son tombstones: no deben bloquear el catálogo completo.
-            // El manifiesto privado actual contiene controles, hologramas y texturas canónicas.
-            let requiredSlots: Set<String> = [
-                "head",
-                "neck",
-                "chest",
-                "drag",
-                "head_antena",
-                "body_antena",
-                "neck_antena",
-                "drag_antena",
-                "holo_calavera",
-                "holo_fuego",
-                "holo_hallowen",
-                "holo_sangre",
-                "holo_verde",
-                "holo_relieve",
-                "holo_plasmatic",
-                "holo_neblusa",
-                "holo_tocino"
-            ]
-            let receivedSlots = Set(manifest.slots.keys)
-            let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
-                $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
-            }
-            guard manifest.version == 2,
-                  manifest.app_id == "3105",
-                  requiredSlots.isSubset(of: receivedSlots),
-                  receivedSlots.isSubset(of: requiredSlots),
-                  validDynamicKeys else {
-                return false
-            }
-            if let rawBackground = manifest.backgroundImageURL {
-                guard rawBackground.utf8.count <= 1_500,
-                      let url = URL(string: rawBackground),
-                      url.scheme?.lowercased() == "https",
-                      url.host != nil else { return false }
-            }
-            for (_, item) in manifest.slots {
-                guard item.sha256.utf8.count == 64,
-                      item.sha256.utf8.allSatisfy({
-                        ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102)
-                      }) else { return false }
-                if let name = item.displayName {
-                    guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                          name.utf8.count <= 48,
-                          name.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
-                        return false
-                    }
-                }
-                if let rawURL = item.imageURL {
-                    guard rawURL.utf8.count <= 1_500,
-                          let url = URL(string: rawURL),
-                          url.scheme?.lowercased() == "https",
-                          url.host != nil else { return false }
-                }
-                if let generation = item.generation, generation < 0 { return false }
-            }
-            return true
-        }
-
-        func update(_ raw: Data) throws {
-            guard let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
-                  isValid(parsed) else { throw DRTBundledPatchError.unexpectedContents }
-
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account
-            ]
-            let attrs = [kSecValueData as String: raw]
-            var status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
-            if status == errSecItemNotFound {
-                var insert = query
-                insert[kSecValueData as String] = raw
-                insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-                status = SecItemAdd(insert as CFDictionary, nil)
-            }
-            guard status == errSecSuccess else {
-                throw DRTBundledPatchError.unexpectedContents
-            }
-            lock.lock()
-            current = parsed
-            refreshedAt = Date()
-            lock.unlock()
-        }
-    }
-
-    private static let shared = Cache()
-
-    static func entry(for name: String) -> Entry? { shared.get(name) }
-    static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 300) }
-    static func backgroundImageURL() -> URL? { shared.backgroundImageURL() }
-    static func update(_ raw: Data) throws { try shared.update(raw) }
-    static func remoteUIConfigData() -> Data? { shared.uiConfigData() }
-    static func remoteAssets() -> [String: RemoteAsset] { shared.remoteAssets() }
-    static func remoteAssetsData() -> Data? { shared.remoteAssetsData() }
-    static func entriesData() -> Data? { shared.entriesData() }
-    static func remoteModel3DURL() -> URL? { shared.remoteModel3DURL() }
-
     static func displayName(for slot: DRTBundledPatchSlot) -> String? {
-        guard let value = entry(for: slot.privateCatalogKey)?.displayName?
-            .trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
-        return value
+        entry(for: slot.offlineResourceKey ?? "")?.displayName
     }
-
-    static func imageURL(for slot: DRTBundledPatchSlot) -> URL? {
-        guard let value = entry(for: slot.privateCatalogKey)?.imageURL,
-              let url = URL(string: value), url.scheme?.lowercased() == "https", url.host != nil else {
-            return nil
-        }
-        return url
-    }
-
+    static func imageURL(for slot: DRTBundledPatchSlot) -> URL? { nil }
     static func isEnabled(_ slot: DRTBundledPatchSlot) -> Bool {
-        guard let metadata = entry(for: slot.privateCatalogKey) else { return false }
-        return metadata.enabled != false && metadata.deleted != true
+        guard let key = slot.offlineResourceKey else { return false }
+        return entry(for: key) != nil
     }
 }
 
-// MARK: - 3105: distribución privada de paquetes (optativa)
-//
-// El modo protegido solo se activa cuando Codemagic inserta el endpoint HTTPS.
-// No altera el motor KERNAL ni guarda los paquetes descargados en Documents.
+// MARK: - 3105: paquetes locales cifrados AES-256-GCM
 
-/// Descarga remota bajo demanda; no se guardan paquetes de activación en el dispositivo.
-/// en segundo plano. La clave AES-GCM vive en Keychain y los bytes nunca quedan
-/// en claro en disco. El catálogo remoto sigue validándose antes de cada activación.
 enum GREEGProtectedPatchDelivery {
-    private final class PackageMemoryCache: @unchecked Sendable {
-        private let lock = NSLock()
-        private var values: [String: (sha256: String, data: Data)] = [:]
-        private var totalBytes = 0
-        private var perSlotDownloadLocks: [String: NSLock] = [:]
-
-        func serializedDownload(for key: String, _ operation: () throws -> Data) rethrows -> Data {
-            lock.lock()
-            let slotLock: NSLock
-            if let existing = perSlotDownloadLocks[key] {
-                slotLock = existing
-            } else {
-                let created = NSLock()
-                perSlotDownloadLocks[key] = created
-                slotLock = created
-            }
-            lock.unlock()
-            slotLock.lock()
-            defer { slotLock.unlock() }
-            return try operation()
-        }
-
-        func data(for key: String, sha256: String) -> Data? {
-            lock.lock()
-            defer { lock.unlock() }
-            guard let value = values[key], value.sha256 == sha256 else { return nil }
-            return value.data
-        }
-
-        func store(_ data: Data, for key: String, sha256: String) {
-            guard !key.isEmpty, !sha256.isEmpty, data.count <= 32 * 1024 * 1024 else { return }
-            lock.lock()
-            defer { lock.unlock() }
-            if let old = values.removeValue(forKey: key) { totalBytes -= old.data.count }
-            if totalBytes + data.count > 24 * 1024 * 1024 {
-                values.removeAll(keepingCapacity: true)
-                totalBytes = 0
-            }
-            values[key] = (sha256, data)
-            totalBytes += data.count
-        }
-    }
-
-    private static let packageMemoryCache = PackageMemoryCache()
+    private static let magic = Data("G3105AESG1".utf8)
+    private static let cacheLock = NSLock()
+    private static var memoryCache: [String: Data] = [:]
 
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
@@ -347,239 +97,95 @@ enum GREEGProtectedPatchDelivery {
 
         var errorDescription: String? {
             switch self {
-            case .invalidConfiguration: return "La API privada de 3105 no tiene una URL HTTPS válida."
-            case .missingLicense: return "Debes iniciar sesión con una key válida para obtener este paquete."
-            case .missingDeviceID: return "No fue posible identificar este dispositivo."
-            case .mainThreadRequest: return "La descarga protegida debe realizarse fuera del hilo principal."
-            case .requestTimedOut: return "El servidor privado tardó demasiado en responder."
-            case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
-            case .forbidden: return "La key no está autorizada para descargar este paquete."
-            case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
-            case .packageNotPrepared: return "Abre la app y pulsa ACTIVAR para preparar los paquetes privados."
-            case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \\(reason)"
-            case .httpStatus(let status): return "El servidor privado devolvió HTTP \(status)."
+            case .invalidConfiguration:
+                return "No se encontró el paquete cifrado dentro de la IPA."
+            case .missingLicense:
+                return "Valida tu key para desbloquear los paquetes de esta instalación."
+            case .missingDeviceID:
+                return "No fue posible identificar este dispositivo."
+            case .mainThreadRequest:
+                return "La preparación del paquete debe realizarse fuera del hilo principal."
+            case .requestTimedOut:
+                return "La preparación del paquete tardó demasiado."
+            case .transportFailure:
+                return "No se pudo preparar el paquete local."
+            case .forbidden:
+                return "La licencia no autoriza el uso de estos paquetes."
+            case .invalidPayload:
+                return "El paquete cifrado está vacío o dañado."
+            case .packageNotPrepared:
+                return "El paquete local todavía no está preparado."
+            case .decryptionFailed(let reason):
+                return "No se pudo descifrar el paquete local: \(reason)"
+            case .httpStatus(let status):
+                return "Error de preparación local: \(status)."
             }
         }
     }
 
-    private final class DownloadResult: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value: (Data?, URLResponse?, Error?) = (nil, nil, nil)
-        func set(_ data: Data?, _ response: URLResponse?, _ error: Error?) {
-            lock.lock()
-            value = (data, response, error)
-            lock.unlock()
-        }
-        func get() -> (Data?, URLResponse?, Error?) {
-            lock.lock()
-            defer { lock.unlock() }
-            return value
-        }
-    }
-
-
-    // Los paquetes no se almacenan en el dispositivo. Se descargan desde
-    // Storage privado durante cada activación y solo viven en memoria.
-
-    // El paso minimize_release_surface.py elimina la clave del Info.plist
-    // y la inyecta como bytes ofuscados en DRTObfuscatedEndpoints para Release.
-    // Leer el plist en Release dejaba isEnabled=false y bloqueaba TODO el catálogo.
-    static var configuredBaseURL: String {
-#if DEBUG
-        return Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String ?? ""
-#else
-        return DRTObfuscatedEndpoints.patchAPIURL
-#endif
-    }
-
     static var isEnabled: Bool {
-        let value = configuredBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: value) else { return false }
-        return url.scheme?.lowercased() == "https" && url.host != nil
+        DRTPrivatePatchMetadata.recentlyUpdated()
     }
 
-    private static func url(for slot: DRTBundledPatchSlot) throws -> URL {
-        let candidate = URL(string: configuredBaseURL.trimmingCharacters(in: .whitespacesAndNewlines))
-        guard let base = candidate,
-              base.scheme?.lowercased() == "https",
-              base.host != nil, base.user == nil, base.password == nil,
-              base.query == nil, base.fragment == nil
-        else { throw DeliveryError.invalidConfiguration }
-        return base.appendingPathComponent("api/v1/patches", isDirectory: true)
-            .appendingPathComponent(slot.privateCatalogKey)
-    }
-
-    // Borra restos de versiones anteriores que almacenaban paquetes cifrados localmente.
-    // La versión actual descarga desde Storage privado y no conserva el contenido.
     static func purgeLegacyPackageCache() {
         if let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
             for name in ["DRTEncryptedShortcutPackages", "DRTPrivateShortcutPackages"] {
                 try? FileManager.default.removeItem(at: root.appendingPathComponent(name, isDirectory: true))
             }
         }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.vmstore.private-shortcut-cache.3105",
-            kSecAttrAccount as String: "aes-gcm-key"
-        ]
-        SecItemDelete(query as CFDictionary)
+        cacheLock.lock()
+        memoryCache.removeAll()
+        cacheLock.unlock()
     }
 
     static func refreshCatalog(force: Bool = false) throws {
         guard isEnabled else { throw DeliveryError.invalidConfiguration }
-        if !force && DRTPrivatePatchMetadata.recentlyUpdated() { return }
-        purgeLegacyPackageCache()
-        // Two levels are checked: the key server authorises the request, and
-        // private Storage holds the metadata and original package content.
-        let url = try url(for: .head)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("catalog")
-        let raw = try post(to: url, maximumBytes: 256 * 1024)
-        try DRTPrivatePatchMetadata.update(raw)
     }
 
-    /// Warm only the chosen .3105 package after selection. Packages remain in
-    /// volatile RAM, keyed by server SHA, and still require a valid license and
-    /// secure attestation. Selection never touches game files.
     static func prefetchSelected(_ slot: DRTBundledPatchSlot) {
-        guard isEnabled else { return }
         DispatchQueue.global(qos: .userInitiated).async {
             _ = try? download(slot)
         }
     }
 
     static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
-        guard isEnabled else { throw DeliveryError.invalidConfiguration }
-        try refreshCatalog(force: false)
-        guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
-        let key = slot.privateCatalogKey
-        let sha = slot.bundledSHA256
-        return try packageMemoryCache.serializedDownload(for: key) {
-            // Prefetch and the ACTIVATE action can overlap. Recheck after
-            // acquiring this slot's lock so they share one authenticated
-            // download instead of issuing duplicate 100-second requests.
-            if let cached = packageMemoryCache.data(for: key, sha256: sha) { return cached }
-            let data = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
-            packageMemoryCache.store(data, for: key, sha256: sha)
-            return data
+        guard let resourceKey = slot.offlineResourceKey,
+              let entry = DRTPrivatePatchMetadata.entry(for: resourceKey) else {
+            throw DRTBundledPatchError.optionUnavailable
         }
-    }
-
-    private static func post(to endpoint: URL, maximumBytes: Int) throws -> Data {
-        guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
-        // Un 503/502/504 temporal no debe abortar la carga de catálogo a la
-        // primera. Cada intento vuelve a crear el desafío de atestación.
-        for attempt in 0..<3 {
-            do {
-                return try postOnce(to: endpoint, maximumBytes: maximumBytes)
-            } catch {
-                if let attestation = error as? DRTClientAttestation.AttestationError,
-                   case .serverRejected(let status) = attestation,
-                   status == 401 || status == 403 {
-                    throw DeliveryError.forbidden
-                }
-                guard attempt < 2, isTransientDeliveryError(error) else { throw error }
-                Thread.sleep(forTimeInterval: attempt == 0 ? 0.6 : 1.4)
-            }
-        }
-        throw DeliveryError.transportFailure
-    }
-
-    private static func isTransientDeliveryError(_ error: Error) -> Bool {
-        func transient(_ status: Int) -> Bool {
-            [429, 500, 502, 503, 504].contains(status)
-        }
-        if let delivery = error as? DeliveryError {
-            switch delivery {
-            case .requestTimedOut, .transportFailure:
-                return true
-            case .httpStatus(let status):
-                return transient(status)
-            default:
-                return false
-            }
-        }
-        if let attestation = error as? DRTClientAttestation.AttestationError {
-            switch attestation {
-            case .timeout, .transport:
-                return true
-            case .serverRejected(let status):
-                return transient(status)
-            default:
-                return false
-            }
-        }
-        return false
-    }
-
-    private static func postOnce(to endpoint: URL, maximumBytes: Int) throws -> Data {
-        guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
-        guard let key = AccessKeyStore.load(), !key.isEmpty else {
+        guard let keyData = AccessKeyStore.loadPackageKey(), keyData.count == 32 else {
             throw DeliveryError.missingLicense
         }
-        let deviceID = DeviceIdentityStore.identifier()
-        guard !deviceID.isEmpty else { throw DeliveryError.missingDeviceID }
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 100
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        let config = URLSessionConfiguration.ephemeral
-        config.urlCache = nil
-        guard let expectedHost = endpoint.host, !expectedHost.isEmpty else {
-            throw DeliveryError.invalidConfiguration
+        cacheLock.lock()
+        if let cached = memoryCache[resourceKey] {
+            cacheLock.unlock()
+            return cached
         }
-        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: expectedHost)
-        let session = URLSession(
-            configuration: config,
-            delegate: pinningDelegate,
-            delegateQueue: nil
-        )
-        let attestedPayload = try DRTClientAttestation.attestedPayload(
-            endpoint: endpoint, appID: "3105", license: key,
-            deviceID: deviceID, session: session
-        )
-        request.httpBody = try JSONSerialization.data(
-            withJSONObject: attestedPayload, options: [.sortedKeys]
-        )
-        let box = DownloadResult()
-        let semaphore = DispatchSemaphore(value: 0)
-        let task = session.dataTask(with: request) { data, response, error in
-            box.set(data, response, error)
-            semaphore.signal()
-        }
-        task.resume()
-        guard semaphore.wait(timeout: .now() + 110) == .success else {
-            task.cancel()
-            session.invalidateAndCancel()
-            throw DeliveryError.requestTimedOut
-        }
-        session.finishTasksAndInvalidate()
-        let (data, response, error) = box.get()
-        if error != nil { throw DeliveryError.transportFailure }
-        guard let response = response as? HTTPURLResponse else {
-            throw DeliveryError.transportFailure
-        }
-        if response.statusCode == 401 || response.statusCode == 403 {
-            throw DeliveryError.forbidden
-        }
-        guard response.statusCode == 200 else {
-            throw DeliveryError.httpStatus(response.statusCode)
-        }
-        guard let encrypted = data, !encrypted.isEmpty,
-              encrypted.count <= maximumBytes * 2 + 16_384 else {
+        cacheLock.unlock()
+
+        let fileURL = Bundle.main.bundleURL
+            .appendingPathComponent("ProtectedPackages", isDirectory: true)
+            .appendingPathComponent(entry.resource + ".enc")
+        guard let encrypted = try? Data(contentsOf: fileURL),
+              encrypted.count > magic.count + 12 + 16,
+              encrypted.prefix(magic.count) == magic else {
             throw DeliveryError.invalidPayload
         }
         do {
-            return try DRTClientAttestation.decryptResponse(
-                encrypted, endpoint: endpoint, appID: "3105",
-                deviceID: deviceID, attestedPayload: attestedPayload,
-                maximumBytes: maximumBytes
-            )
-        } catch let attestationError as DRTClientAttestation.AttestationError {
-            throw DeliveryError.decryptionFailed(attestationError.localizedDescription)
+            let combined = Data(encrypted.dropFirst(magic.count))
+            let box = try AES.GCM.SealedBox(combined: combined)
+            let aad = Data("ITUNES-STORE|3105|\(resourceKey)|1".utf8)
+            let plaintext = try AES.GCM.open(box, using: SymmetricKey(data: keyData), authenticating: aad)
+            let digest = SHA256.hash(data: plaintext).map { String(format: "%02x", $0) }.joined()
+            guard digest == entry.sha256, plaintext.count == entry.size else {
+                throw DeliveryError.invalidPayload
+            }
+            cacheLock.lock()
+            memoryCache[resourceKey] = plaintext
+            cacheLock.unlock()
+            return plaintext
+        } catch let error as DeliveryError {
+            throw error
         } catch {
             throw DeliveryError.decryptionFailed(error.localizedDescription)
         }
