@@ -23,7 +23,7 @@ class OfflinePackageBuildTests(unittest.TestCase):
             source.mkdir()
             for index, slot in enumerate(SLOTS):
                 envelope = {"packageID": str(uuid.uuid4())}
-                plaintext = b"3105PATCH\\0" + plistlib.dumps(envelope, fmt=plistlib.FMT_BINARY)
+                plaintext = b"3105PATCH\0" + plistlib.dumps(envelope, fmt=plistlib.FMT_BINARY)
                 nonce = index.to_bytes(12, "big")
                 aad = f"ITUNES-STORE|3105|{slot}|1".encode()
                 sealed = aes.encrypt(nonce, plaintext, aad)
@@ -46,7 +46,7 @@ class OfflinePackageBuildTests(unittest.TestCase):
                     nonce_and_ciphertext[12:],
                     f"ITUNES-STORE|3105|{slot}|1".encode(),
                 )
-                self.assertTrue(plaintext.startswith(b"3105PATCH\\0"))
+                self.assertTrue(plaintext.startswith(b"3105PATCH\0"))
 
     def test_rejects_wrong_key_length_and_non_ephemeral_checkout(self):
         with tempfile.TemporaryDirectory() as temporary:
