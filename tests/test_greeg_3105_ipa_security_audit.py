@@ -115,21 +115,24 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         self.assertEqual(scan(self.app), [])
 
 
-    def test_tls_pinning_is_wired_to_private_patch_delivery(self):
+    def test_license_server_is_pinned_and_packages_are_local_aes_gcm_resources(self):
         root = Path(__file__).resolve().parents[1]
         pinning = (root / "ThreeOneOSFive" / "DRTServerTrustPinning.swift").read_text(encoding="utf-8")
         delivery = (root / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
         project = (root / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
-        self.assertIn("static let patchAPIURL", pinning)
+        external_ui = (root / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
         self.assertIn("static let licenseValidationURL", pinning)
         self.assertIn("@inline(never)", pinning)
         self.assertIn("SecTrustEvaluateWithError", pinning)
         self.assertIn("SecPolicyCreateSSL(true, expectedHost", pinning)
         self.assertIn("SecTrustCopyCertificateChain", pinning)
-        self.assertIn("delegate: pinningDelegate", delivery)
+        self.assertIn("AES.GCM.open", delivery)
+        self.assertIn("AccessKeyStore.loadPackageKey()", delivery)
+        self.assertNotIn("URLSession", delivery)
+        self.assertIn("ProtectedPackages", project)
+        self.assertIn("package_key", external_ui)
         self.assertNotIn("ConfidentialKit", project)
         self.assertNotIn("swift-confidential", project)
-        self.assertIn("DRTServerTrustPinning.swift", project)
         self.assertIn("DRTServerTrustPinning.swift", project)
 
     def test_project_does_not_copy_local_outfit_catalog_into_app(self):
