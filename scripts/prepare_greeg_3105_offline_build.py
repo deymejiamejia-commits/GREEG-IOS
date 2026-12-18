@@ -42,7 +42,7 @@ SLOTS = {
 
 
 def package_id(data: bytes) -> str:
-    prefix = b"3105PATCH\\0"
+    prefix = b"3105PATCH\0"
     if not data.startswith(prefix):
         raise ValueError("A package does not have the expected 3105PATCH envelope.")
     envelope = plistlib.loads(data[len(prefix):])
