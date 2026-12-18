@@ -120,6 +120,7 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_guard_fail_closed.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
           : "${ITUNES_STORE_3105_PACKAGE_AES_KEY_B64:?Falta la clave AES-256 de paquetes 3105 en Codemagic}"
+          : "${ITUNES_STORE_3105_MANIFEST_SIGNING_SEED_B64:?Falta la semilla privada Ed25519 del manifiesto 3105 en Codemagic}"
           python3 scripts/prepare_greeg_3105_offline_build.py --root . --ci-ephemeral
 
       - name: "2.75 - Optimizar recursos sin eliminar pantallas ni catálogos"
