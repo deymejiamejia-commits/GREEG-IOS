@@ -1541,8 +1541,11 @@ struct DRTSelectionWorkflow: View {
     @State private var catalogRevision = 0
 
     private var holograms: [DRTBundledPatchSlot] {
+        // Opciones que corresponden exactamente a los nueve paquetes 3105
+        // entregados: calavera, fuego, hallowen, sangre, neblusa, tocino,
+        // relieve, plasmatic y verde. No mostrar opciones antiguas sin paquete.
         [.bubbles, .nexusLogo, .holoPersonaje, .pablo,
-          .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .mencho]
+          .neblusa, .tocino, .holoRelieve, .holoPlasmatic, .mencho]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
