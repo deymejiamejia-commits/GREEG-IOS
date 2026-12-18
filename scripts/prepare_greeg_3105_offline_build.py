@@ -19,6 +19,8 @@ import uuid
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 MAGIC = b"G3105AESG1"
 APP_ID = "3105"
@@ -56,7 +58,7 @@ def package_id(data: bytes) -> str:
     raise ValueError("Could not read the UUID packageID from a .3105 package.")
 
 
-def prepare(root: Path, key_b64: str, *, disposable: bool) -> int:
+def prepare(root: Path, key_b64: str, signing_seed_b64: str, *, disposable: bool) -> int:
     if not disposable:
         raise ValueError("Refusing to touch a persistent checkout; pass --ci-ephemeral.")
     try:
@@ -65,6 +67,12 @@ def prepare(root: Path, key_b64: str, *, disposable: bool) -> int:
         raise ValueError("ITUNES_STORE_3105_PACKAGE_AES_KEY_B64 must be valid base64.") from exc
     if len(key) != 32:
         raise ValueError("The 3105 package AES key must decode to exactly 32 bytes.")
+
+    signing_seed = base64.b64decode(signing_seed_b64, validate=True)
+    if len(signing_seed) != 32:
+        raise ValueError("Ed25519 signing seed must be exactly 32 bytes.")
+    signing_key = Ed25519PrivateKey.from_private_bytes(signing_seed)
+    public_key_b64 = base64.b64encode(signing_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode("ascii")
 
     source_dir = root / "private_packages_3105"
     output_dir = root / "ThreeOneOSFive" / "ProtectedPackages"
@@ -116,11 +124,23 @@ def prepare(root: Path, key_b64: str, *, disposable: bool) -> int:
             "format": 1,
         }
 
+    payload = json.dumps({"app_id": APP_ID, "version": 1, "packages": manifest},
+                         sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    signature = signing_key.sign(payload)
+    signed_manifest = {"signed_payload": base64.b64encode(payload).decode("ascii"),
+                       "signature": base64.b64encode(signature).decode("ascii")}
     (output_dir / "manifest.json").write_text(
-        json.dumps({"app_id": APP_ID, "version": 1, "packages": manifest},
-                   sort_keys=True, separators=(",", ":")),
-        encoding="utf-8",
+        json.dumps(signed_manifest, sort_keys=True, separators=(",", ":")), encoding="utf-8"
     )
+    swift_path = root / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
+    swift_source = swift_path.read_text(encoding="utf-8")
+    marker = 'static let manifestPublicKeyBase64 = "BUILD_GENERATED_ED25519_PUBLIC_KEY"'
+    if marker not in swift_source:
+        raise RuntimeError("Missing Ed25519 public-key marker in Swift.")
+    swift_path.write_text(swift_source.replace(
+        marker, f'static let manifestPublicKeyBase64 = "{public_key_b64}"'
+    ), encoding="utf-8")
+    signing_key.public_key().verify(signature, payload)
 
     # The source originals are removed from the disposable build checkout
     # before Xcode runs. They are not added to the Xcode target or IPA.
@@ -144,11 +164,15 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--ci-ephemeral", action="store_true")
     parser.add_argument("--key-env", default="ITUNES_STORE_3105_PACKAGE_AES_KEY_B64")
+    parser.add_argument("--signing-seed-env", default="ITUNES_STORE_3105_MANIFEST_SIGNING_SEED_B64")
     args = parser.parse_args()
     value = os.environ.get(args.key_env, "")
     if not value:
         raise SystemExit(f"Missing required build secret: {args.key_env}")
-    prepare(args.root.resolve(), value, disposable=args.ci_ephemeral)
+    seed = os.environ.get(args.signing_seed_env, "")
+    if not seed:
+        raise SystemExit(f"Missing required build secret: {args.signing_seed_env}")
+    prepare(args.root.resolve(), value, seed, disposable=args.ci_ephemeral)
 
 
 if __name__ == "__main__":
