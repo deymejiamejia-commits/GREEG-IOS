@@ -25,6 +25,11 @@ class OfflinePackageBuildTests(unittest.TestCase):
             root = Path(temporary)
             source = root / "private_packages_3105"
             source.mkdir()
+            swift_dir = root / "ThreeOneOSFive"
+            swift_dir.mkdir()
+            (swift_dir / "DRTBundledPatchService.swift").write_text(
+                'static let manifestPublicKeyBase64 = "BUILD_GENERATED_ED25519_PUBLIC_KEY"'
+            )
             originals = {}
             for slot, filename in SLOTS.items():
                 envelope = {
@@ -45,6 +50,8 @@ class OfflinePackageBuildTests(unittest.TestCase):
             signature = base64.b64decode(signed["signature"])
             signing_key = Ed25519PrivateKey.from_private_bytes(signing_seed)
             signing_key.public_key().verify(signature, payload)
+            with self.assertRaises(Exception):
+                signing_key.public_key().verify(signature, payload + b"tampered")
             manifest = json.loads(payload)
             self.assertEqual(manifest["app_id"], "3105")
             self.assertEqual(len(manifest["packages"]), 17)
