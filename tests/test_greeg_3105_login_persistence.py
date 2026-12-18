@@ -29,7 +29,8 @@ class LoginPersistenceRegression(unittest.TestCase):
     def test_server_expiration_is_persisted_and_used_on_relaunch(self):
         self.assertIn("private static let expirationKey", self.ui)
         self.assertIn("static func hasExpired() -> Bool", self.ui)
-        self.assertIn("AccessKeyStore.save(key, expiresAt: expiresAt)", self.ui)
+        self.assertIn("AccessKeyStore.save(key, expiresAt: expiresAt, packageKey: packageKey)", self.ui)
+        self.assertIn("AccessKeyStore.savePackageKey(response.package_key)", self.ui)
         self.assertIn("AccessKeyStore.markValidated(expiresAt: response.expires_at)", self.ui)
         self.assertIn('case "expired":', self.ui)
         self.assertIn('case "revoked":', self.ui)
