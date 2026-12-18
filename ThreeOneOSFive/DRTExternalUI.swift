@@ -883,6 +883,7 @@ enum AccessKeyStore {
                                            kSecAttrService as String: packageKeyService,
                                            kSecAttrAccount as String: packageKeyAccount]
         SecItemDelete(packageQuery as CFDictionary)
+        GREEGProtectedPatchDelivery.purgeLegacyPackageCache()
         UserDefaults.standard.removeObject(forKey: validatedAtKey)
         UserDefaults.standard.removeObject(forKey: expirationKey)
     }
