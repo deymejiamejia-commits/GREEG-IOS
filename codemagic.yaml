@@ -143,11 +143,12 @@ workflows:
           cd "$CM_BUILD_DIR"
           python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
 
-      - name: "2.9 - Integrar icono y logo ITUNES STORE desde el catálogo privado"
+      - name: "2.9 - Integrar icono y logo ITUNES STORE locales"
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           python3 scripts/prepare_itunes_store_assets.py --root "$CM_BUILD_DIR" --app 3105
+          python3 -m unittest discover -s tests -p 'test_itunes_local_visual_assets.py'
 
           # Confirmar PNG cuadrado y 1024x1024 antes de compilar.
           # Convertirlo de verdad a PNG y al tamaño obligatorio del App Store.

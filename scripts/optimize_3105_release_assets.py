@@ -17,7 +17,7 @@ ALPHA_MAX = "1200"
 JPEG_QUALITY = "65"
 MIN_IMAGE_BYTES = 120_000
 SMALL_TARGET_IMAGES = {"DRTTargetChest", "DRTTargetHead", "DRTTargetNeck"}
-FULL_RESOLUTION_IMAGE_SETS = {"NexusCharacterStudioBG", "NexusHologramStudioBG"}
+FULL_RESOLUTION_IMAGE_SETS = {"NexusCharacterStudioBG", "NexusHologramStudioBG", "ITunesLoginBackdrop"}
 
 
 def run(*args: str) -> str:

@@ -305,7 +305,7 @@ private struct VMGoldVIPPanelBackground: View {
     }
 }
 
-/// Login nativo: el león es el diseño; el campo KEY y ENTRAR funcionan por SwiftUI.
+/// Login nativo: fondo local y formulario SwiftUI con la validación existente.
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
     let busy: Bool
@@ -328,183 +328,160 @@ private struct VMExternalExactLoginView: View {
             let width = geometry.size.width
             let height = geometry.size.height
             ZStack {
-                christmasBackdrop(width: width, height: height)
+                loginBackdrop(width: width, height: height)
 
-                Color.clear
-                    .frame(width: width * 0.68, height: height * 0.087)
-                    .contentShape(Rectangle())
-                    .onTapGesture { keyFocused = true }
-                    .position(x: width * 0.495, y: height * 0.807)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Color.clear
+                            .frame(height: keyFocused
+                                   ? 20 : max(20, min(height * 0.47, height - 310)))
+                            .accessibilityHidden(true)
+                        loginPanel(width: width)
+                        Spacer(minLength: 28)
+                    }
+                    .frame(minHeight: height, alignment: .top)
+                    .frame(maxWidth: .infinity)
+                }
+                .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.interactively)
+            }
+            .frame(width: width, height: height)
+        }
+        .background(.black)
+        .ignoresSafeArea(.container)
+        .preferredColorScheme(.dark)
+    }
+
+    private func loginBackdrop(width: CGFloat, height: CGFloat) -> some View {
+        ZStack {
+            Color.black
+            if width / max(height, 1) > 0.64 {
+                Image("ITunesLoginBackdrop")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .blur(radius: 22)
+                    .overlay(Color.black.opacity(0.48))
+                Image("ITunesLoginBackdrop")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: width, height: height)
+            } else {
+                Image("ITunesLoginBackdrop")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: width, height: height)
+                    .clipped()
+            }
+        }
+        .frame(width: width, height: height)
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func loginPanel(width: CGFloat) -> some View {
+        let panel = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let red = Color(red: 0.88, green: 0.11, blue: 0.15)
+
+        return VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Capsule()
+                    .fill(red)
+                    .frame(width: 38, height: 3)
+                    .shadow(color: red.opacity(0.75), radius: 7)
                     .accessibilityHidden(true)
-
-                TextField("INGRESA TU KEY", text: $key)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: max(14, width * 0.035), weight: .semibold))
+                Text("ITUNES STORE EXTERNAL")
+                    .font(.system(size: 25, weight: .heavy))
+                    .tracking(-0.6)
                     .foregroundStyle(.white)
-                    .tint(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .accessibilityAddTraits(.isHeader)
+                Text("INGRESA TU KEY")
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .tracking(1.8)
+                    .foregroundStyle(.white.opacity(0.72))
+            }
+
+            HStack(spacing: 12) {
+                Image(systemName: "key.horizontal")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(red)
+                    .accessibilityHidden(true)
+                TextField("Escribe o pega tu key", text: $key)
+                    .font(.system(size: 16, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .tint(red)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.asciiCapable)
                     .submitLabel(.go)
                     .focused($keyFocused)
                     .onSubmit { submitKey() }
-                    .padding(.horizontal, 14)
-                    .frame(width: width * 0.82, height: max(48, height * 0.062), alignment: .leading)
-                    .background(Color.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 15))
-                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.34)))
-                    .position(x: width * 0.5, y: height * 0.807)
                     .accessibilityLabel("Ingresa tu KEY")
-
-                Button(action: submitKey) {
-                    Text("ACTIVAR")
-                        .font(.system(size: max(17, width * 0.045), weight: .black, design: .rounded))
-                        .tracking(2)
-                        .foregroundStyle(.white)
-                        .frame(width: width * 0.55, height: max(48, height * 0.075))
-                        .background(LinearGradient(colors: [Color(red: 0.78, green: 0.035, blue: 0.12), Color(red: 0.40, green: 0.015, blue: 0.07)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 17))
-                        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.32)))
-                        .shadow(color: .red.opacity(0.28), radius: 14, y: 5)
-                        .opacity(canEnter ? 1 : 0.62)
-                }
-                .buttonStyle(.plain)
-                .disabled(!canEnter)
-                .position(x: width * 0.5, y: height * 0.9)
-                .accessibilityLabel("Activar")
-
-                VStack(spacing: 8) {
-                    if busy {
-                        ProgressView("Verificando KEY…")
-                            .tint(.white)
-                            .foregroundStyle(.white)
-                            .padding(10)
-                            .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    if let errorMessage, !errorMessage.isEmpty {
-                        Text(errorMessage)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.center)
-                            .padding(12)
-                            .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 12))
-                    }
-                }
-                .frame(maxWidth: min(width * 0.88, 500))
-                .position(x: width * 0.5, y: height * 0.70)
-                .allowsHitTesting(false)
             }
-            .frame(width: width, height: height)
-        }
-        .background(Color.black)
-        .ignoresSafeArea(.container)
-        .preferredColorScheme(.dark)
-    }
-
-    private func christmasBackdrop(width: CGFloat, height: CGFloat) -> some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.018, green: 0.035, blue: 0.12),
-                    Color(red: 0.16, green: 0.018, blue: 0.065),
-                    Color(red: 0.012, green: 0.022, blue: 0.075)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            RadialGradient(
-                colors: [Color(red: 0.78, green: 0.035, blue: 0.12).opacity(0.55), .clear],
-                center: .topTrailing,
-                startRadius: 4,
-                endRadius: max(width, height) * 0.82
-            )
-            NexusEditorialBackground(slot: "login", fallback: nil)
-                .frame(width: width, height: height)
-                .clipped()
-            ForEach(0..<22, id: \.self) { index in
-                Image(systemName: "snowflake")
-                    .font(.system(size: CGFloat(10 + (index % 5) * 4), weight: .medium))
-                    .foregroundStyle(.white.opacity(0.24))
-                    .position(
-                        x: width * CGFloat((index * 37) % 100) / 100,
-                        y: height * CGFloat((index * 53) % 100) / 100
-                    )
+            .padding(.horizontal, 14)
+            .frame(minHeight: 52)
+            .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 13))
+            .overlay {
+                RoundedRectangle(cornerRadius: 13)
+                    .strokeBorder(keyFocused ? red : .white.opacity(0.19), lineWidth: 1)
             }
-            VStack(spacing: 10) {
-                Image("ITunesStoreLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 98, height: 98)
-                    .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 25))
-                    .clipShape(RoundedRectangle(cornerRadius: 25))
-                    .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(.white.opacity(0.32)))
-                Text("ITUNES STORE")
-                    .font(.system(size: min(34, max(24, width * 0.085)), weight: .black, design: .rounded))
-                    .tracking(1.8)
-                    .foregroundStyle(.white)
-                Text("ACCESO PRIVADO")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .tracking(3)
-                    .foregroundStyle(.white.opacity(0.80))
-                Text("FELICES FIESTAS")
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .tracking(3.2)
-                    .foregroundStyle(Color(red: 0.98, green: 0.82, blue: 0.46))
-            }
-            .position(x: width * 0.5, y: height * 0.32)
-        }
-        .frame(width: width, height: height)
-        .clipped()
-    }
-
-    private func loginArtwork(width: CGFloat) -> some View {
-        // Coordenadas de la imagen original (1672 × 941). En iPhone solo
-        // recortamos los rayos laterales para ampliar los dos controles.
-        let visibleWidth = min(1672, max(1300, width * 3))
-        let sx = width / visibleWidth
-        let sy = max(sx, 44 / 156)
-        let artWidth = 1672 * sx
-        let artHeight = 941 * sy
-
-        return ZStack {
-            christmasBackdrop(width: artWidth, height: artHeight)
-
-            // Toda la placa abre el teclado, incluido el icono de la llave.
-            Color.clear
-                .frame(width: 1180 * sx, height: max(44, 144 * sy))
-                .contentShape(Rectangle())
-                .onTapGesture { keyFocused = true }
-                .position(x: 836 * sx, y: 646 * sy)
-                .accessibilityHidden(true)
-
-            TextField("INGRESA TU KEY", text: $key)
-                .textFieldStyle(.plain)
-                .font(.system(size: min(24, max(16, 48 * sy)), weight: .semibold, design: .rounded))
-                .foregroundColor(.white)
-                .tint(.yellow)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.asciiCapable)
-                .submitLabel(.go)
-                .focused($keyFocused)
-                .onSubmit { submitKey() }
-                .padding(.horizontal, 6)
-                .frame(width: 690 * sx, height: 96 * sy)
-                .background((keyFocused || !key.isEmpty) ? Color(red: 0.01, green: 0.03, blue: 0.08) : .clear)
-                .position(x: 915 * sx, y: 645 * sy)
-                .accessibilityLabel("Ingresa tu key")
 
             Button(action: submitKey) {
-                Color.clear
-                    .frame(width: 940 * sx, height: max(44, 148 * sy))
-                    .contentShape(Rectangle())
+                HStack(spacing: 10) {
+                    if busy {
+                        ProgressView().tint(.white)
+                        Text("VERIFICANDO…")
+                    } else {
+                        Text("ENTRAR")
+                        Image(systemName: "arrow.right")
+                            .accessibilityHidden(true)
+                    }
+                }
+                .font(.system(size: 15, weight: .bold))
+                .tracking(1.5)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(
+                    LinearGradient(colors: [red, Color(red: 0.38, green: 0.035, blue: 0.065)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 13)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.24)))
+                .opacity(canEnter || busy ? 1 : 0.55)
             }
             .buttonStyle(.plain)
             .disabled(!canEnter)
-            .accessibilityLabel("Entrar")
-            .position(x: 836 * sx, y: 802 * sy)
+            .accessibilityLabel(busy ? "Verificando KEY" : "Entrar")
+
+            if let errorMessage, !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color(red: 1, green: 0.63, blue: 0.64))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Error: " + errorMessage)
+            }
         }
-        .frame(width: artWidth, height: artHeight)
-        .frame(width: width, height: artHeight)
-        .clipped()
+        .padding(22)
+        .frame(width: max(1, min(width - 40, 440)))
+        .background {
+            panel.fill(.ultraThinMaterial)
+                .overlay { panel.fill(Color.black.opacity(0.70)) }
+        }
+        .overlay {
+            panel.strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.32), red.opacity(0.36),
+                                        .white.opacity(0.09)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1
+            )
+        }
+        .shadow(color: .black.opacity(0.65), radius: 22, y: 12)
     }
 
     private var officialLinks: some View {
@@ -1204,40 +1181,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 }
                 // Do not download EVERY private .3105 package when the catalog
                 // refreshes. Each selected slot is prefetched individually.
-                // Batch artwork warming to the seven visible HOLOGRAMAS cards;
-                // other images remain available for normal on-demand loading.
-                let imageIDs: Set<String> = [
-                    "holo_calavera", "holo_fuego", "holo_hallowen",
-                    "holo_sangre", "holo_relieve", "holo_plasmatic",
-                    "holo_verde", "holo_neblusa", "holo_tocino"
-                ]
-                let imageURLs = Array(imageIDs).compactMap { self.artwork($0) }
-                Task.detached(priority: .utility) {
-                    for batchStart in stride(from: 0, to: imageURLs.count, by: 8) {
-                        let batchEnd = min(batchStart + 8, imageURLs.count)
-                        let batch = Array(imageURLs[batchStart..<batchEnd])
-                        await withTaskGroup(of: Void.self) { group in
-                            for url in batch {
-                                group.addTask {
-                                    guard !Task.isCancelled,
-                                          NexusArtworkDiskCache.image(for: url) == nil else { return }
-                                    var request = URLRequest(
-                                        url: url,
-                                        cachePolicy: .returnCacheDataElseLoad,
-                                        timeoutInterval: 8
-                                    )
-                                    request.setValue("image/*, */*;q=0.8", forHTTPHeaderField: "Accept")
-                                    if let (data, response) = try? await URLSession.shared.data(for: request),
-                                       (response as? HTTPURLResponse)?.statusCode == 200,
-                                       UIImage(data: data) != nil {
-                                        NexusArtworkDiskCache.store(data, for: url)
-                                    }
-                                }
-                            }
-                            await group.waitForAll()
-                        }
-                    }
-                }
+                // Las nueve ilustraciones son recursos locales; no precargar imágenes remotas.
                 return
             }
             if attempt == 0 { try? await Task.sleep(for: .seconds(2)) }
@@ -1511,66 +1455,39 @@ private struct NexusRemoteArtwork<Content: View>: View {
     }
 }
 
-// Separate, read-only editorial backgrounds. No license, slot or patch calls.
+// Recursos visuales locales de ITUNES STORE. No realizan solicitudes de red.
+private enum ITunesBundledArtwork {
+    static func hologram(_ id: String) -> String? {
+        switch id {
+        case "holo_calavera": return "ITunesHoloCalavera"
+        case "holo_fuego": return "ITunesHoloFuego"
+        case "holo_hallowen": return "ITunesHoloHallowen"
+        case "holo_sangre": return "ITunesHoloSangre"
+        case "holo_neblusa": return "ITunesHoloNeblusa"
+        case "holo_tocino": return "ITunesHoloTocino"
+        case "holo_relieve": return "ITunesHoloRelieve"
+        case "holo_plasmatic": return "ITunesHoloPlasmatic"
+        case "holo_verde": return "ITunesHoloVerde"
+        default: return nil
+        }
+    }
+}
+
 private struct NexusEditorialBackground: View {
     let slot: String
     let fallback: String?
-    @Environment(\.scenePhase) private var phase
-    @State private var remoteURL: URL?
-    private static let base = "https://klyjjjebzsahehqrlenz.supabase.co"
-    private static let key = "sb_publishable_6LvHbp6JfrfU0TeOnJw0JQ_t6aNcqwf"
-    private struct Revision: Decodable {
-        let image_path: String?
-    }
 
     var body: some View {
-        NexusRemoteArtwork(url: remoteURL) { image in
-            Group {
-                if let image {
-                    image.resizable().interpolation(.high).antialiased(true).scaledToFill()
-                        .overlay(Color.black.opacity(slot == "login" ? 0.26 : 0))
-                } else if let fallback {
-                    Image(fallback).resizable().interpolation(.high).antialiased(true).scaledToFill()
-                } else {
-                    Color.clear
-                }
-            }
-        }
-        .task(id: phase) {
-            guard phase == .active else { return }
-            while !Task.isCancelled {
-                await refresh()
-                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+        let name: String? = slot == "login" ? "ITunesLoginBackdrop" : fallback
+        Group {
+            if let name {
+                Image(name).resizable().interpolation(.high).antialiased(true).scaledToFill()
+            } else {
+                Color.clear
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    @MainActor private func refresh() async {
-        guard ["home", "holograms", "login"].contains(slot),
-              var components = URLComponents(string: Self.base + "/rest/v1/itunes_visual_revisions") else { return }
-        components.queryItems = [
-            URLQueryItem(name: "select", value: "image_path"),
-            URLQueryItem(name: "slot", value: "eq." + slot),
-            URLQueryItem(name: "order", value: "created_at.desc,id.desc"),
-            URLQueryItem(name: "limit", value: "1")
-        ]
-        guard let url = components.url else { return }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
-        request.setValue(Self.key, forHTTPHeaderField: "apikey")
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard !Task.isCancelled, (response as? HTTPURLResponse)?.statusCode == 200,
-                  data.count <= 4096 else { return }
-            let rows = try JSONDecoder().decode([Revision].self, from: data)
-            guard let path = rows.first?.image_path else { remoteURL = nil; return }
-            let pattern = "^" + slot + "/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)$"
-            guard path.range(of: pattern, options: .regularExpression) != nil else { return }
-            remoteURL = URL(string: Self.base + "/storage/v1/object/public/itunes-editorial-images/" + path)
-        } catch {
-            // Preserve the last confirmed visual on transient failures.
-        }
     }
 }
 
@@ -2676,10 +2593,8 @@ private struct NexusNativeHome: View {
                 NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")
                     .frame(width: size.width, height: size.height)
                     .clipped()
-                    .saturation(0.72)
-                    .overlay(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.22).blendMode(.color))
                     .overlay {
-                        LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.24), .black.opacity(0.55)],
+                        LinearGradient(colors: [.black.opacity(0.22), .clear, .black.opacity(0.28)],
                                        startPoint: .top, endPoint: .bottom)
                     }
                     .allowsHitTesting(false)
@@ -3583,43 +3498,6 @@ private struct DRTExternalPanel: View {
         }
     }
 
-    @MainActor private func prefetchHologramArtwork() async {
-        let ids = [
-            "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_relieve", "holo_plasmatic", "holo_verde",
-            "holo_neblusa", "holo_tocino"
-        ]
-        let urls = Array(Set(ids.compactMap { appearance.artwork($0) }))
-        await withTaskGroup(of: (URL, Data?).self) { group in
-            for url in urls {
-                if nexusRemoteArtworkCache.object(forKey: url as NSURL) != nil { continue }
-                if let cached = NexusArtworkDiskCache.image(for: url) {
-                    nexusRemoteArtworkCache.setObject(cached, forKey: url as NSURL)
-                    continue
-                }
-                group.addTask {
-                    var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad,
-                                             timeoutInterval: 8)
-                    request.setValue("image/*", forHTTPHeaderField: "Accept")
-                    do {
-                        let (data, response) = try await URLSession.shared.data(for: request)
-                        guard (response as? HTTPURLResponse)?.statusCode == 200,
-                              !data.isEmpty, data.count <= 12_000_000,
-                              UIImage(data: data) != nil else { return (url, nil) }
-                        return (url, data)
-                    } catch {
-                        return (url, nil)
-                    }
-                }
-            }
-            for await (url, data) in group {
-                guard let data, let image = UIImage(data: data) else { continue }
-                nexusRemoteArtworkCache.setObject(image, forKey: url as NSURL)
-                NexusArtworkDiskCache.store(data, for: url)
-            }
-        }
-    }
-
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
         let pageTitle: String
         switch page {
@@ -3848,66 +3726,51 @@ private struct DRTExternalPanel: View {
             ZStack(alignment: .bottomLeading) {
                 Color.black
 
-                if let artwork {
-                    let assetKey = "holo_image_" + String(artwork.dropFirst("holo_".count))
-                    let assetURL = DRTPrivatePatchMetadata.remoteAssets()[assetKey]?.url
-                    let slotURL = DRTPrivatePatchMetadata.entry(for: artwork)?.imageURL
-                    let urls = [assetURL, slotURL == assetURL ? nil : slotURL].compactMap { source -> URL? in
-                        guard let source, let url = URL(string: source),
-                              url.scheme == "https", url.host != nil else { return nil }
-                        return url
-                    }
-                    NexusRemoteArtwork(urls: urls) { image, loading in
-                        if let image {
-                            ZStack {
-                                // Full-bleed artwork extends beyond the edges before blurring,
-                                // so the rounded card never exposes a separate letterbox band.
-                                image.resizable()
-                                    .interpolation(.high)
-                                    .scaledToFill()
-                                    .frame(width: geometry.size.width * 1.16,
-                                           height: geometry.size.height * 1.16)
-                                    .clipped()
-                                    .blur(radius: 9)
-                                    .saturation(1.10)
-                                    .overlay(Color.black.opacity(0.24))
-                                    .accessibilityHidden(true)
-
-                                // Preserve the complete weapon silhouette on top of the
-                                // full-bleed layer. Feather and lighten the dark source edges
-                                // instead of showing a hard rectangular strip.
-                                image.resizable()
-                                    .interpolation(.high)
-                                    .antialiased(true)
-                                    .scaledToFit()
-                                    .mask {
-                                        LinearGradient(stops: [
-                                            .init(color: .clear, location: 0),
-                                            .init(color: .white, location: 0.06),
-                                            .init(color: .white, location: 0.94),
-                                            .init(color: .clear, location: 1)
-                                        ], startPoint: .top, endPoint: .bottom)
-                                    }
-                                    .frame(width: geometry.size.width,
-                                           height: geometry.size.height)
-                                    .saturation(1.08)
-                                    .contrast(1.03)
-                                    .blendMode(.lighten)
-                            }
-                            .compositingGroup()
-                            .frame(width: geometry.size.width, height: geometry.size.height)
+                if let artwork, let name = ITunesBundledArtwork.hologram(artwork) {
+                    let image = Image(name)
+                    ZStack {
+                        // Full-bleed artwork extends beyond the edges before blurring,
+                        // so the rounded card never exposes a separate letterbox band.
+                        image.resizable()
+                            .interpolation(.high)
+                            .scaledToFill()
+                            .frame(width: geometry.size.width * 1.16,
+                                   height: geometry.size.height * 1.16)
                             .clipped()
-                        } else if loading {
-                            ProgressView().tint(emerald)
-                                .accessibilityLabel("Cargando imagen")
-                        } else {
-                            Image(systemName: "photo")
-                                .font(.system(size: 19, weight: .light))
-                                .foregroundStyle(.white.opacity(0.36))
-                                .accessibilityLabel("Imagen no disponible")
-                        }
+                            .blur(radius: 9)
+                            .saturation(1.10)
+                            .overlay(Color.black.opacity(0.24))
+                            .accessibilityHidden(true)
+
+                        // Preserve the complete weapon silhouette on top of the
+                        // full-bleed layer. Feather and lighten the dark source edges
+                        // instead of showing a hard rectangular strip.
+                        image.resizable()
+                            .interpolation(.high)
+                            .antialiased(true)
+                            .scaledToFit()
+                            .mask {
+                                LinearGradient(stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .white, location: 0.06),
+                                    .init(color: .white, location: 0.94),
+                                    .init(color: .clear, location: 1)
+                                ], startPoint: .top, endPoint: .bottom)
+                            }
+                            .frame(width: geometry.size.width,
+                                   height: geometry.size.height)
+                            .saturation(1.08)
+                            .contrast(1.03)
+                            .blendMode(.lighten)
                     }
+                    .compositingGroup()
                     .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                } else if artwork != nil {
+                    Image(systemName: "photo")
+                        .font(.system(size: 19, weight: .light))
+                        .foregroundStyle(.white.opacity(0.36))
+                        .accessibilityLabel("Imagen no disponible")
                 } else {
                     Image(systemName: "circle.slash")
                         .font(.system(size: 27, weight: .light))
@@ -3974,8 +3837,8 @@ private struct DRTExternalPanel: View {
             Group {
                 if let asset {
                     HStack(spacing: 12) {
-                        NexusRemoteArtwork(url: appearance.artwork(asset)) { image in
-                            if let image { image.resizable().scaledToFit() }
+                        Group {
+                            if let name = ITunesBundledArtwork.hologram(asset) { Image(name).resizable().scaledToFit() }
                             else { Image(systemName: "sparkles").font(.title).foregroundStyle(glow) }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -4064,7 +3927,7 @@ private struct DRTExternalPanel: View {
             }
             Task {
                 // Al aparecer el panel tras validar la licencia, cargar el manifiesto
-                // y precalentar las nueve imágenes del catálogo antes de abrir HOLOGRAMAS.
+                // de configuración; las imágenes de HOLOGRAMAS ya están en la IPA.
                 await appearance.refresh()
                 refreshPatchSelections()
             }

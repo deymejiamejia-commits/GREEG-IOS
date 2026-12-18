@@ -47,14 +47,17 @@ jobs:
       - name: Prepare app assets
         run: |
           set -euo pipefail
-          bash scripts/prepare_x_terminio_icon.sh
+          # El archivo ZIP heredado no debe reemplazar el icono local de ITUNES STORE.
+          git show HEAD:ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png > ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+          python3 scripts/prepare_itunes_store_assets.py --root "$CM_BUILD_DIR" --app 3105
           bash scripts/vm_store_optimize_resources.sh "$CM_BUILD_DIR/ThreeOneOSFive"
           ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
           test -s "$CM_BUILD_DIR/ThreeOneOSFive/AlokModel/catalogo_ropa.json"
           test -s "$ASSETS/VMStoreVIPLogin.imageset/VMStoreVIPLogin.jpg"
-          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' ! -name 'GreggLionKeyLogin.imageset' -exec rm -rf {} +
+          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'VMStoreVIPLogin.imageset' ! -name 'GreggHackBackground.imageset' ! -name 'GreggLionKeyLogin.imageset' ! -name 'NexusCharacterStudioBG.imageset' ! -name 'NexusHologramStudioBG.imageset' ! -name 'ITunesLoginBackdrop.imageset' ! -name 'ITunesHolo*.imageset' ! -name 'ITunesStoreLogo.imageset' -exec rm -rf {} +
           find "$ASSETS" -maxdepth 1 -type d \( -name 'CieloMod*.dataset' -o -name 'GreggCharacterMesh.dataset' -o -name 'GreggAtlas*.dataset' \) -exec rm -rf {} +
           python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
+          python3 -m unittest discover -s tests -p 'test_itunes_local_visual_assets.py'
 
       - name: Apply iOS compatibility patch
         run: |

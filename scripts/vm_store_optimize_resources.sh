@@ -8,7 +8,7 @@ echo "[VMSTORE] Revisión de imágenes: $ROOT"
 find "$ROOT/Assets.xcassets" -type f \( -iname '*.jpg' -o -iname '*.jpeg' \) -print0 |
 while IFS= read -r -d '' file; do
   case "$file" in
-    *VMStoreVIPLogin*|*AppIcon.appiconset/*|*VMStoreBrand*) continue ;;
+    *VMStoreVIPLogin*|*AppIcon.appiconset/*|*VMStoreBrand*|*NexusCharacterStudioBG.imageset/*|*NexusHologramStudioBG.imageset/*|*ITunesLoginBackdrop.imageset/*|*ITunesHolo*.imageset/*) continue ;;
   esac
   before=$(stat -f%z "$file")
   [ "$before" -ge 160000 ] || continue
