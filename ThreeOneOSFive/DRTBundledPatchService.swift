@@ -264,6 +264,30 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case remoteHologramOption = "REMOTE_HOLOGRAM_OPTION"
     case remoteTextureOption = "REMOTE_TEXTURE_OPTION"
 
+    // Recurso local asociado a cada uno de los 17 paquetes cifrados de esta IPA.
+    var offlineResourceKey: String? {
+        switch self {
+        case .head: return "aim_head"
+        case .headAntenna: return "aim_head_sin_antena"
+        case .neck: return "aim_cuello"
+        case .neckAntenna: return "aim_cuello_sin_antena"
+        case .chest: return "aim_pecho"
+        case .chestAntenna: return "aim_pecho_sin_antena"
+        case .drag: return "aim_drag"
+        case .dragAntenna: return "aim_drag_sin_antena"
+        case .bubbles: return "holo_calavera"
+        case .nexusLogo: return "holo_fuego"
+        case .holoPersonaje: return "holo_hallowen"
+        case .pablo: return "holo_sangre"
+        case .neblusa: return "holo_neblusa"
+        case .tocino: return "holo_tocino"
+        case .holoRelieve: return "holo_relieve"
+        case .holoPlasmatic: return "holo_plasmatic"
+        case .mencho: return "holo_verde"
+        default: return nil
+        }
+    }
+
     /// Canonical private catalog keys shared with 3106.
     /// Keep legacy enum raw values for old receipts and map only at the catalog boundary.
     var privateCatalogKey: String {
@@ -309,13 +333,10 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         }
     }
 
-    // ID de recibo antiguo autorizado, entregado por el servidor privado.
-    var legacyPackageID: UUID? {
-        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID
-    }
+    // Los recibos anteriores pueden seguir restaurándose, pero los paquetes nuevos
+    // obtienen su identidad desde el manifiesto local cifrado.
+    var legacyPackageID: UUID? { nil }
 
-    // Verificar también los paquetes divididos en siete recursos. Una opción
-    // sin datos reales nunca se anuncia como disponible.
     var hasBundledAsset: Bool {
         GREEGProtectedPatchDelivery.isEnabled && DRTPrivatePatchMetadata.isEnabled(self)
     }
@@ -345,14 +366,13 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         isRemoteCatalogOption ? rawValue + "_" + privateCatalogKey : rawValue
     }
 
-    // Los UUID y SHA concretos no forman parte del binario iOS.
-    // Sin una respuesta previamente autorizada, se falla de forma segura.
     var packageID: UUID {
-        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        DRTPrivatePatchMetadata.entry(for: offlineResourceKey ?? "")?.packageID
+            ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
     }
 
     var bundledSHA256: String {
-        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256 ?? ""
+        DRTPrivatePatchMetadata.entry(for: offlineResourceKey ?? "")?.sha256 ?? ""
     }
 
 }
