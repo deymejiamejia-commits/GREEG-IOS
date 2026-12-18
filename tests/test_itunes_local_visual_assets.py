@@ -73,6 +73,24 @@ class LocalVisualAssetsTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Expected 4096x4096"):
                     optimizer.optimize_images(assets)
 
+    def test_startup_does_not_depend_on_retired_editor(self):
+        app = (ROOT / "ThreeOneOSFive" / "App.swift").read_text(encoding="utf-8")
+        for obsolete in ("refreshMaintenanceStatus", "ITunesVisualMaintenanceView",
+                         "itunes_maintenance_status", "maintenanceStatus"):
+            self.assertNotIn(obsolete, app)
+        self.assertIn("DRTExternalRootView(onAuthorized:", app)
+        self.assertIn("gateOpened = true", app)
+        self.assertIn("enabled: gateOpened)", app)
+
+    def test_retired_editor_has_no_remote_controls(self):
+        panel = ROOT / "visual-admin"
+        html = (panel / "index.html").read_text(encoding="utf-8")
+        js = (panel / "app.js").read_text(encoding="utf-8")
+        self.assertIn("Panel retirado", html)
+        self.assertNotIn("<script", html)
+        self.assertNotIn("fetch(", js)
+        self.assertNotIn("supabase", js.lower())
+
     def test_login_is_native(self):
         login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
             "private var officialLinks:", 1)[0]
