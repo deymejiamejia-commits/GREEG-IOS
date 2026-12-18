@@ -831,23 +831,25 @@ enum AccessKeyStore {
                                 kSecValueData as String: Data(key.utf8)]
         let status = SecItemAdd(q as CFDictionary, nil)
         if status == errSecSuccess {
+            guard savePackageKey(packageKey) else { remove(); return false }
             markValidated(expiresAt: expiresAt)
-            return savePackageKey(packageKey)
+            return true
         }
         return false
     }
 
     @discardableResult static func savePackageKey(_ encoded: String?) -> Bool {
         guard let encoded, let bytes = Data(base64Encoded: encoded), bytes.count == 32 else { return false }
-        let query: [String: Any] = [
+        let deleteQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: packageKeyService,
-            kSecAttrAccount as String: packageKeyAccount,
-            kSecAttrAccessible as String: kSecAttrWhenUnlockedThisDeviceOnly,
-            kSecValueData as String: bytes
+            kSecAttrAccount as String: packageKeyAccount
         ]
-        SecItemDelete(query as CFDictionary)
-        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+        SecItemDelete(deleteQuery as CFDictionary)
+        var insert = deleteQuery
+        insert[kSecAttrAccessible as String] = kSecAttrWhenUnlockedThisDeviceOnly
+        insert[kSecValueData as String] = bytes
+        return SecItemAdd(insert as CFDictionary, nil) == errSecSuccess
     }
 
     static func loadPackageKey() -> Data? {
