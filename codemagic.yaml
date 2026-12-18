@@ -105,6 +105,7 @@ workflows:
           print("Suite de persistencia vigente verificada: 6 pruebas.")
           PY
           python3 -m pip install --disable-pip-version-check 'httpx==0.28.1' 'cryptography>=42,<47'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_offline_package_build.py'
           # Mantener exactamente las pruebas que ya ejecutaba el flujo.
           python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_generated_glb.py'
