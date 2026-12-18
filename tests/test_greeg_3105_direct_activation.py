@@ -127,7 +127,7 @@ class DirectActivationTests(unittest.TestCase):
         data = (path / "background.jpg").read_bytes()
         self.assertGreater(len(data), 300_000)
         self.assertEqual(hashlib.sha256(data).hexdigest(),
-                         "d146af2d34a37d656bf7413f35d0e45ff12f843e39ed3771b73039ee685c4245")
+                         "3180cb3aef8480540df68771ea029161de885c821efcdd575a124fdd4a7b9558")
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
@@ -150,7 +150,7 @@ class DirectActivationTests(unittest.TestCase):
         self.assertGreater(len(data), 400_000)
         self.assertEqual(
             hashlib.sha256(data).hexdigest(),
-            "3b15f128d8e7e64f9e054c39fd57b37ca437a1684624c22aa300bfcedd7b5ffb",
+            "04588c456039fab7a7df2aefb15a4f83bc865c71084b0a6d2c7e129eeb1a74c0",
         )
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
@@ -170,7 +170,9 @@ class DirectActivationTests(unittest.TestCase):
             "private var profileCard:", 1
         )[0]
         self.assertIn("Color(red: 0.14, green: 0.56, blue: 1.0)", stage)
-        self.assertIn(".blendMode(.color)", stage)
+        # The supplied artwork is already blue; a global color filter would recolor its gold details.
+        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
+        self.assertNotIn(".blendMode(.color)", stage)
         self.assertIn("Color.black", UI)
         self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", UI.split(
