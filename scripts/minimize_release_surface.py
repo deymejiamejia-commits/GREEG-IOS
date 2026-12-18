@@ -73,9 +73,12 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
         info = plistlib.load(file)
     license_url = info.pop("VM_STORE_LICENSE_URL", None)
     patch_url = info.pop(PATCH_KEYS[app], None)
-    if not isinstance(license_url, str) or not isinstance(patch_url, str):
-        raise ValueError("Both original network endpoints must be set by protected build.")
-    if not _valid(license_url) or not _valid(patch_url):
+    if not isinstance(license_url, str):
+        raise ValueError("The license validation endpoint must be configured.")
+    if app == "3106" and not isinstance(patch_url, str):
+        raise ValueError("3106 still requires its configured private patch endpoint.")
+    patch_url = patch_url if isinstance(patch_url, str) else ""
+    if not _valid(license_url) or (patch_url and not _valid(patch_url)):
         raise ValueError("Configured endpoint is invalid; refusing protected build.")
     info["UIFileSharingEnabled"] = False
 
@@ -128,14 +131,14 @@ def convert(root: Path, app: str, *, disposable_build: bool) -> int:
             raise ValueError("Release source still contains descriptive metadata: " + file.name)
         if "https://" in content and file.name != "DRTServerTrustPinning.swift":
             # Other public service endpoints may exist; reject only the configured values.
-            if license_url in content or patch_url in content:
+            if license_url in content or (patch_url and patch_url in content):
                 raise ValueError("Configured endpoint appears outside endpoint decoder: " + file.name)
-        if file.name == "DRTServerTrustPinning.swift" and (license_url in content or patch_url in content):
+        if file.name == "DRTServerTrustPinning.swift" and (license_url in content or (patch_url and patch_url in content)):
             raise ValueError("A plaintext endpoint remains in the pinning source")
     encoded_plist = plistlib.dumps(info, sort_keys=False)
     if any(marker.encode() in encoded_plist for marker in BANNED):
         raise ValueError("Release Info.plist still contains descriptive metadata")
-    if license_url.encode() in encoded_plist or patch_url.encode() in encoded_plist:
+    if license_url.encode() in encoded_plist or (patch_url and patch_url.encode() in encoded_plist):
         raise ValueError("Release Info.plist still contains a readable network endpoint")
 
     project_file = root / (BASE[app] + ".xcodeproj") / "project.pbxproj"
