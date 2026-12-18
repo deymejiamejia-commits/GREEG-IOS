@@ -40,12 +40,31 @@ enum DRTPrivatePatchMetadata {
         }
     }
 
+    private struct SignedManifest: Decodable {
+        let signedPayload: String
+        let signature: String
+        enum CodingKeys: String, CodingKey {
+            case signedPayload = "signed_payload"
+            case signature
+        }
+    }
+
+    // Se reemplaza durante el build por la clave pública derivada del secreto
+    // Ed25519 almacenado exclusivamente en Codemagic.
+    static let manifestPublicKeyBase64 = "BUILD_GENERATED_ED25519_PUBLIC_KEY"
+
     private static let manifest: Manifest? = {
         let url = Bundle.main.bundleURL
             .appendingPathComponent("ProtectedPackages", isDirectory: true)
             .appendingPathComponent("manifest.json")
         guard let data = try? Data(contentsOf: url),
-              let value = try? JSONDecoder().decode(Manifest.self, from: data),
+              let signed = try? JSONDecoder().decode(SignedManifest.self, from: data),
+              let payload = Data(base64Encoded: signed.signedPayload),
+              let signature = Data(base64Encoded: signed.signature),
+              let publicBytes = Data(base64Encoded: manifestPublicKeyBase64),
+              let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: publicBytes),
+              publicKey.isValidSignature(signature, for: payload),
+              let value = try? JSONDecoder().decode(Manifest.self, from: payload),
               value.appID == "3105", value.version == 1,
               value.packages.count == 17 else { return nil }
         return value
