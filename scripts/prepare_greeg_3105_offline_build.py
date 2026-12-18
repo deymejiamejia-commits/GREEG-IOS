@@ -64,15 +64,15 @@ def prepare(root: Path, key_b64: str, *, disposable: bool) -> int:
     if len(key) != 32:
         raise ValueError("The 3105 package AES key must decode to exactly 32 bytes.")
 
-    source_dir = root / "private_packages_3105"
+    source_dir = root / "encrypted_packages_3105"
     output_dir = root / "ThreeOneOSFive" / "ProtectedPackages"
     if not source_dir.is_dir():
-        raise FileNotFoundError("private_packages_3105 source directory is missing.")
-    expected = set(SLOTS.values())
+        raise FileNotFoundError("encrypted_packages_3105 source directory is missing.")
+    expected = {f"{slot}.3105.enc" for slot in SLOTS}
     found = {p.name for p in source_dir.iterdir() if p.is_file()}
     if found != expected:
         raise ValueError(
-            f"Expected exactly 17 .3105 inputs; missing={sorted(expected-found)}, "
+            f"Expected exactly 17 encrypted package inputs; missing={sorted(expected-found)}, "
             f"unexpected={sorted(found-expected)}"
         )
     if output_dir.exists():
@@ -83,24 +83,29 @@ def prepare(root: Path, key_b64: str, *, disposable: bool) -> int:
 
     aes = AESGCM(key)
     manifest: dict[str, dict[str, object]] = {}
-    for slot, filename in SLOTS.items():
+    for slot in SLOTS:
+        filename = f"{slot}.3105.enc"
         source = source_dir / filename
         if source.is_symlink() or not source.is_file():
-            raise ValueError(f"Unsafe or missing package: {filename}")
-        plaintext = source.read_bytes()
+            raise ValueError(f"Unsafe or missing encrypted package: {filename}")
+        ciphertext = source.read_bytes()
+        if len(ciphertext) <= len(MAGIC) + 12 + 16 or not ciphertext.startswith(MAGIC):
+            raise ValueError(f"Invalid encrypted package envelope: {filename}")
+        nonce = ciphertext[len(MAGIC):len(MAGIC) + 12]
+        sealed = ciphertext[len(MAGIC) + 12:]
+        aad = f"ITUNES-STORE|{APP_ID}|{slot}|1".encode("utf-8")
+        try:
+            plaintext = aes.decrypt(nonce, sealed, aad)
+        except Exception as exc:
+            raise ValueError(f"Package authentication failed: {filename}") from exc
         if not plaintext or len(plaintext) > 32 * 1024 * 1024:
-            raise ValueError(f"Invalid package size: {filename}")
+            raise ValueError(f"Invalid decrypted package size: {filename}")
         digest = hashlib.sha256(plaintext).hexdigest()
         package_uuid = package_id(plaintext)
-        nonce = os.urandom(12)
-        aad = f"ITUNES-STORE|{APP_ID}|{slot}|1".encode("utf-8")
-        sealed = aes.encrypt(nonce, plaintext, aad)
-        ciphertext = MAGIC + nonce + sealed
-        target = output_dir / f"{slot}.3105.enc"
+        target = output_dir / filename
         target.write_bytes(ciphertext)
-        # Verify every output before allowing the Xcode build to proceed.
-        if aes.decrypt(nonce, sealed, aad) != plaintext:
-            raise RuntimeError(f"Encryption self-check failed for {filename}")
+        if target.read_bytes() != ciphertext:
+            raise RuntimeError(f"Encrypted resource copy failed for {filename}")
         manifest[slot] = {
             "resource": f"{slot}.3105",
             "package_id": package_uuid,
@@ -114,14 +119,13 @@ def prepare(root: Path, key_b64: str, *, disposable: bool) -> int:
                    sort_keys=True, separators=(",", ":")),
         encoding="utf-8",
     )
-    # Plaintext packages are not allowed to reach Xcode's copy-resources phase.
-    shutil.rmtree(source_dir)
+    # Ciphertext remains in the checkout; plaintext was held only in memory.
     if any(root.rglob("*.3105")):
         raise RuntimeError("Plaintext .3105 package remains in the disposable build checkout.")
     if len(list(output_dir.glob("*.3105.enc"))) != 17:
         raise RuntimeError("Protected package resource count is not exactly 17.")
     print("3105 offline packages encrypted and verified: 17 AES-256-GCM resources.")
-    print("Plaintext .3105 source files removed from the disposable build checkout.")
+    print("Only encrypted source packages are present; no plaintext package is written to disk.")
     return 17
 
 
