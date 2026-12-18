@@ -30,6 +30,8 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
     b"greeg-3105-private-patches-v2.onrender.com",
+    b"nexus-catalogo-privado.onrender.com",
+    b"itunes-store-private-api.onrender.com",
     b"client-private-key.p256",
     b"catalogo_ropa.json",
     # "targetPath" is a generic catalog schema key, not a game path or secret.
@@ -146,11 +148,27 @@ def scan(app: Path) -> list[str]:
 
 def audit(app: Path) -> None:
     violations = scan(app)
+    package_dir = app / "ProtectedPackages"
+    encrypted = sorted(package_dir.glob("*.3105.enc")) if package_dir.is_dir() else []
+    manifest = package_dir / "manifest.json"
+    if len(encrypted) != 17 or not manifest.is_file() or manifest.stat().st_size == 0:
+        violations.append("IPA must contain exactly 17 encrypted .3105 resources and manifest.json.")
+    else:
+        for package in encrypted:
+            try:
+                with package.open("rb") as stream:
+                    header = stream.read(10)
+                if header != b"G3105AESG1":
+                    violations.append(f"Invalid encrypted package header: {package.name}")
+            except OSError:
+                violations.append(f"Could not read encrypted package: {package.name}")
+    if any(app.rglob("*.3105")):
+        violations.append("IPA contains a plaintext .3105 package.")
     if violations:
         for problem in violations:
             print(f"SECURITY AUDIT FAILED: {problem}")
         raise ValueError("Protected IPA contains forbidden local metadata; refusing to package.")
-    print("Protected IPA audit passed: no game paths, outfit catalog or loose .3105/.nd files found.")
+    print("Protected IPA audit passed: 17 AES-256-GCM package resources; no plaintext .3105 files.")
 
 
 def main() -> None:
