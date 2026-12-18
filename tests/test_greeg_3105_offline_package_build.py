@@ -28,7 +28,7 @@ class OfflinePackageBuildTests(unittest.TestCase):
                     "schemaVersion": 3,
                     "isPasswordProtected": False,
                 }
-                plaintext = b"3105PATCH\\0" + plistlib.dumps(
+                plaintext = b"3105PATCH\0" + plistlib.dumps(
                     envelope, fmt=plistlib.FMT_BINARY
                 )
                 originals[slot] = plaintext
