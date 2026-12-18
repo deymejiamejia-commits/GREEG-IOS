@@ -23,8 +23,6 @@ workflows:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
         IPA_NAME: "ITUNES STORE"
-        GREEG_3105_PROTECTED_PATCHES: "1"
-        GREEG_3105_PATCH_API_URL: "https://nexus-catalogo-privado.onrender.com"
     scripts:
       - name: "1 - Verificar proyecto y esquema"
         script: |
@@ -106,30 +104,21 @@ workflows:
               )
           print("Suite de persistencia vigente verificada: 6 pruebas.")
           PY
-          python3 -m pip install --disable-pip-version-check 'httpx==0.28.1'
+          python3 -m pip install --disable-pip-version-check 'httpx==0.28.1' 'cryptography>=42,<47'
           # Mantener exactamente las pruebas que ya ejecutaba el flujo.
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_generated_glb.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_hologram_switch.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_direct_activation.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_sky_target_resolution.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_guard_fail_closed.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
-          if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
-            : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de 3105}"
-            python3 scripts/prepare_greeg_3105_protected_build.py \
-              --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
-          else
-            echo "SEGURIDAD: se rechaza compilar una IPA con paquetes locales; protección requerida." >&2
-            exit 1
-          fi
+          : "${ITUNES_STORE_3105_PACKAGE_AES_KEY_B64:?Falta la clave AES-256 de paquetes 3105 en Codemagic}"
+          python3 scripts/prepare_greeg_3105_offline_build.py --root . --ci-ephemeral
 
       - name: "2.75 - Optimizar recursos sin eliminar pantallas ni catálogos"
         script: |
