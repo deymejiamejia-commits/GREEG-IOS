@@ -9,6 +9,8 @@ import uuid
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from scripts.prepare_greeg_3105_offline_build import MAGIC, SLOTS, prepare
 
 
@@ -16,6 +18,8 @@ class OfflinePackageBuildTests(unittest.TestCase):
     def test_encrypts_17_plaintext_sources_then_removes_them(self):
         key = bytes(range(32))
         key_b64 = base64.b64encode(key).decode("ascii")
+        signing_seed = bytes(range(32, 64))
+        signing_seed_b64 = base64.b64encode(signing_seed).decode("ascii")
         aes = AESGCM(key)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -34,11 +38,19 @@ class OfflinePackageBuildTests(unittest.TestCase):
                 originals[slot] = plaintext
                 (source / filename).write_bytes(plaintext)
 
-            self.assertEqual(prepare(root, key_b64, disposable=True), 17)
+            self.assertEqual(prepare(root, key_b64, signing_seed_b64, disposable=True), 17)
             output = root / "ThreeOneOSFive" / "ProtectedPackages"
-            manifest = json.loads((output / "manifest.json").read_text())
+            signed = json.loads((output / "manifest.json").read_text())
+            payload = base64.b64decode(signed["signed_payload"])
+            signature = base64.b64decode(signed["signature"])
+            signing_key = Ed25519PrivateKey.from_private_bytes(signing_seed)
+            signing_key.public_key().verify(signature, payload)
+            manifest = json.loads(payload)
             self.assertEqual(manifest["app_id"], "3105")
             self.assertEqual(len(manifest["packages"]), 17)
+            swift_source = (root / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text()
+            public_b64 = base64.b64encode(signing_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode()
+            self.assertIn(public_b64, swift_source)
             self.assertFalse(source.exists())
             self.assertFalse(list(root.rglob("*.3105")))
             self.assertEqual(len(list(output.glob("*.3105.enc"))), 17)
@@ -57,9 +69,9 @@ class OfflinePackageBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             with self.assertRaises(ValueError):
-                prepare(root, base64.b64encode(b"short").decode(), disposable=True)
+                prepare(root, base64.b64encode(b"short").decode(), base64.b64encode(bytes(32)).decode(), disposable=True)
             with self.assertRaises(ValueError):
-                prepare(root, base64.b64encode(bytes(32)).decode(), disposable=False)
+                prepare(root, base64.b64encode(bytes(32)).decode(), base64.b64encode(bytes(32)).decode(), disposable=False)
 
 
 if __name__ == "__main__":
