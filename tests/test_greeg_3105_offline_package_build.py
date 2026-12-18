@@ -13,40 +13,45 @@ from scripts.prepare_greeg_3105_offline_build import MAGIC, SLOTS, prepare
 
 
 class OfflinePackageBuildTests(unittest.TestCase):
-    def test_copies_and_authenticates_exactly_17_encrypted_packages(self):
+    def test_encrypts_17_plaintext_sources_then_removes_them(self):
         key = bytes(range(32))
         key_b64 = base64.b64encode(key).decode("ascii")
         aes = AESGCM(key)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            source = root / "encrypted_packages_3105"
+            source = root / "private_packages_3105"
             source.mkdir()
-            for index, slot in enumerate(SLOTS):
-                envelope = {"packageID": str(uuid.uuid4())}
-                plaintext = b"3105PATCH\0" + plistlib.dumps(envelope, fmt=plistlib.FMT_BINARY)
-                nonce = index.to_bytes(12, "big")
-                aad = f"ITUNES-STORE|3105|{slot}|1".encode()
-                sealed = aes.encrypt(nonce, plaintext, aad)
-                (source / f"{slot}.3105.enc").write_bytes(MAGIC + nonce + sealed)
+            originals = {}
+            for slot, filename in SLOTS.items():
+                envelope = {
+                    "packageID": str(uuid.uuid4()),
+                    "schemaVersion": 3,
+                    "isPasswordProtected": False,
+                }
+                plaintext = b"3105PATCH\\0" + plistlib.dumps(
+                    envelope, fmt=plistlib.FMT_BINARY
+                )
+                originals[slot] = plaintext
+                (source / filename).write_bytes(plaintext)
 
             self.assertEqual(prepare(root, key_b64, disposable=True), 17)
             output = root / "ThreeOneOSFive" / "ProtectedPackages"
             manifest = json.loads((output / "manifest.json").read_text())
             self.assertEqual(manifest["app_id"], "3105")
             self.assertEqual(len(manifest["packages"]), 17)
-            self.assertTrue(source.exists())
+            self.assertFalse(source.exists())
+            self.assertFalse(list(root.rglob("*.3105")))
             self.assertEqual(len(list(output.glob("*.3105.enc"))), 17)
 
             for slot, entry in manifest["packages"].items():
                 raw = (output / (entry["resource"] + ".enc")).read_bytes()
                 self.assertTrue(raw.startswith(MAGIC))
-                nonce_and_ciphertext = raw[len(MAGIC):]
+                nonce = raw[len(MAGIC):len(MAGIC) + 12]
+                sealed = raw[len(MAGIC) + 12:]
                 plaintext = aes.decrypt(
-                    nonce_and_ciphertext[:12],
-                    nonce_and_ciphertext[12:],
-                    f"ITUNES-STORE|3105|{slot}|1".encode(),
+                    nonce, sealed, f"ITUNES-STORE|3105|{slot}|1".encode()
                 )
-                self.assertTrue(plaintext.startswith(b"3105PATCH\0"))
+                self.assertEqual(plaintext, originals[slot])
 
     def test_rejects_wrong_key_length_and_non_ephemeral_checkout(self):
         with tempfile.TemporaryDirectory() as temporary:
