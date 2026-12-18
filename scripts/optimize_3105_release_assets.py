@@ -17,7 +17,8 @@ ALPHA_MAX = "1200"
 JPEG_QUALITY = "65"
 MIN_IMAGE_BYTES = 120_000
 SMALL_TARGET_IMAGES = {"DRTTargetChest", "DRTTargetHead", "DRTTargetNeck"}
-FULL_RESOLUTION_IMAGE_SETS = {"NexusCharacterStudioBG", "NexusHologramStudioBG", "ITunesLoginBackdrop"}
+PREMIUM_SQUARE_IMAGE_SETS = {"NexusCharacterStudioBG", "NexusHologramStudioBG"}
+FULL_RESOLUTION_IMAGE_SETS = PREMIUM_SQUARE_IMAGE_SETS | {"ITunesLoginBackdrop"}
 
 
 def run(*args: str) -> str:
@@ -108,8 +109,12 @@ def optimize_images(assets: Path) -> tuple[int, int, int]:
             before += original_size
             if manifest.parent.stem in FULL_RESOLUTION_IMAGE_SETS:
                 width, height = image_dimensions(source)
-                if (width, height) != (4096, 4096):
-                    raise ValueError(f"Expected 4096x4096 premium background: {source.name}")
+                if width <= 0 or height <= 0:
+                    raise ValueError(f"Invalid local background dimensions: {source}")
+                # The login is a portrait composition and must retain its native aspect ratio.
+                # Only the two premium square backgrounds are required to be 4096x4096.
+                if manifest.parent.stem in PREMIUM_SQUARE_IMAGE_SETS and (width, height) != (4096, 4096):
+                    raise ValueError(f"Expected 4096x4096 premium background: {source}")
                 after += original_size
                 continue
             if original_size < MIN_IMAGE_BYTES:

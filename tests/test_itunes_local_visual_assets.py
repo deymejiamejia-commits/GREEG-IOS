@@ -1,8 +1,12 @@
 """Offline visual resources used by the ITUNES STORE SwiftUI interface."""
+import importlib.util
 import json
 import re
+import shutil
 import struct
+import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +43,35 @@ class LocalVisualAssetsTests(unittest.TestCase):
             "private struct DRTExternalLogin:", 1)[0]
         self.assertNotIn("URLSession", editorial)
         self.assertNotIn("https://", editorial)
+
+    def test_optimizer_preserves_portrait_and_square_backgrounds(self):
+        script = ROOT / "scripts" / "optimize_3105_release_assets.py"
+        spec = importlib.util.spec_from_file_location("local_visual_optimizer", script)
+        self.assertIsNotNone(spec)
+        optimizer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(optimizer)
+        sizes = {
+            "NexusCharacterStudioBG": (4096, 4096),
+            "NexusHologramStudioBG": (4096, 4096),
+            "ITunesLoginBackdrop": (716, 1280),
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            assets = Path(folder)
+            original = {}
+            for name in sizes:
+                destination = assets / f"{name}.imageset"
+                shutil.copytree(ASSETS / destination.name, destination)
+                original[destination / "background.jpg"] = (destination / "background.jpg").read_bytes()
+            with patch.object(optimizer, "image_dimensions", side_effect=lambda path: sizes[path.parent.stem]), \
+                 patch.object(optimizer, "run", side_effect=AssertionError("Local artwork must not be transcoded")):
+                before, after, changed = optimizer.optimize_images(assets)
+                self.assertEqual(before, after)
+                self.assertEqual(changed, 0)
+                for path, data in original.items():
+                    self.assertEqual(path.read_bytes(), data)
+                sizes["NexusCharacterStudioBG"] = (2048, 2048)
+                with self.assertRaisesRegex(ValueError, "Expected 4096x4096"):
+                    optimizer.optimize_images(assets)
 
     def test_login_is_native(self):
         login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
