@@ -89,7 +89,7 @@ enum DevicePatchService {
             let inspection = try inspectRestore(receipt: receipt)
             guard inspection.changedTargets.isEmpty else {
                 throw PatchPackageError.restoreTargetsChanged(
-                    inspection.changedTargets.map(\\.displayPath)
+                    inspection.changedTargets.map(\.displayPath)
                 )
             }
             try restore(receipt: receipt, allowChangedTargets: false)
@@ -119,18 +119,13 @@ enum DevicePatchService {
         for bundleID in bundleIDs {
             guard let path = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
                   ContainerStore.isApplicationContainerPath(path) else {
-                throw DRTContainerAccessError.containerNotResolved(bundleID)
+                throw PatchPackageError.targetAppUnavailable(bundleID)
             }
-            // Mantiene el permiso durante toda la transacción de archivos.
+            // Keep the token for the whole transaction; a release before the
+            // copy/restore would revoke it on bad_query.
             let grant = ContainerStore.grantContainerAccess(path)
-            if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26,
-               grant < 0 {
-                throw DRTContainerAccessError.accessGrantDenied(path)
-            }
             if grant >= 0 { accessGrants.append(grant) }
-            roots[bundleID] = PatchPathValidator.canonicalFileURL(
-                URL(fileURLWithPath: path, isDirectory: true)
-            )
+            roots[bundleID] = PatchPathValidator.canonicalFileURL(URL(fileURLWithPath: path, isDirectory: true))
         }
         return try operation(roots)
     }
