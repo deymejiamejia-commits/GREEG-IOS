@@ -26,6 +26,20 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn('python3 scripts/audit_protected_ipa.py --app "$EXTRACTED_APP"', workflow)
         self.assertIn('info["GREEG_3105_PATCH_API_URL"] = endpoint.rstrip("/")', prepare)
 
+    def test_server_uses_render_for_licenses_and_attestation(self):
+        server = (ROOT / "services/greeg_3105_private/main.py").read_text(encoding="utf-8")
+        services = (ROOT / "services/greeg_3105_private/render_services.py").read_text(encoding="utf-8")
+        attestation = (ROOT / "services/greeg_3105_private/attestation_store.py").read_text(encoding="utf-8")
+        security = (ROOT / "services/greeg_3105_private/security_monitor.py").read_text(encoding="utf-8")
+        self.assertIn("render_services import client_attestation_request, license_validate", server)
+        self.assertIn("https://itunes-store-keys-bot.onrender.com", services)
+        self.assertIn("/v1/keys/validate", services)
+        self.assertIn("sqlite3.connect", attestation)
+        self.assertIn("attestation_challenges", attestation)
+        self.assertNotIn("signed_request", security)
+        self.assertNotIn("supabase", server.lower())
+        self.assertNotIn("bridge.py", server.lower())
+
     def test_xcode_target_has_no_private_package_resource(self):
         project = (ROOT / "ThreeOneOSFive.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
         self.assertNotIn("ProtectedPackages", project)
