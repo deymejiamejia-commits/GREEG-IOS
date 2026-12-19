@@ -11,6 +11,7 @@ import os
 import sqlite3
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 from cryptography.hazmat.primitives import hashes
@@ -51,6 +52,15 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def _database():
+    conn = _connect()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
 def _decode_b64(value: str) -> bytes:
     return base64.b64decode(value, validate=True)
 
@@ -86,7 +96,8 @@ def _challenge(app_id: str, p: dict) -> dict:
         raise ValueError("invalid_challenge_scope")
 
     now = int(time.time())
-    with _connect() as db:
+    with _database() as db:
+        db.execute("DELETE FROM attestation_challenges WHERE expires_at < ?", (now - 3600,))
         if p["purpose"] == "request":
             row = db.execute("""
                 SELECT 1 FROM client_attestation_keys
