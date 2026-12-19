@@ -119,12 +119,31 @@ enum DevicePatchService {
         for bundleID in bundleIDs {
             guard let path = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
                   ContainerStore.isApplicationContainerPath(path) else {
-                throw PatchPackageError.targetAppUnavailable(bundleID)
+                log("patch: container resolution failed for bundleID=\\(bundleID), backend=\\(SandboxAccess.backend.displayName)")
+                throw DRTContainerAccessError.containerNotResolved(bundleID)
             }
-            // Keep the token for the whole transaction; a release before the
-            // copy/restore would revoke it on bad_query.
-            let grant = ContainerStore.grantContainerAccess(path)
-            if grant >= 0 { accessGrants.append(grant) }
+
+            // iOS 26/27 require an explicit sandbox grant for app-data access.
+            // The previous code silently continued when bad_query/worse_query
+            // returned a negative handle, so the later file operation failed
+            // with a misleading generic "container inaccessible" error.
+            switch SandboxAccess.backend {
+            case .kernel:
+                // The kernel backend already has the required filesystem access.
+                break
+            case .badQuery, .worseQuery:
+                let grant = ContainerStore.grantContainerAccess(path)
+                guard grant >= 0 else {
+                    log("patch: sandbox grant denied for bundleID=\\(bundleID), backend=\\(SandboxAccess.backend.displayName)")
+                    throw DRTContainerAccessError.accessGrantDenied(bundleID)
+                }
+                accessGrants.append(grant)
+            case .unsupported:
+                if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+                    log("patch: no supported sandbox backend for bundleID=\\(bundleID)")
+                    throw DRTContainerAccessError.accessGrantDenied(bundleID)
+                }
+            }
             roots[bundleID] = PatchPathValidator.canonicalFileURL(URL(fileURLWithPath: path, isDirectory: true))
         }
         return try operation(roots)
