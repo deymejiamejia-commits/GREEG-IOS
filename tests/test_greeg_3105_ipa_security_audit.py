@@ -97,13 +97,14 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
             b"greeg-3105-private-patches-v2.onrender.com",
             b"client-private-key.p256",
             b"catalogo_ropa.json",
-            b"targetPath",
-    b"catalogo_ropa.json",
-    b"targetPath",
         ):
             with self.subTest(marker=value):
                 (self.app / "payload").write_bytes(value)
                 self.assertTrue(scan(self.app))
+
+    def test_allows_generic_target_path_symbol(self):
+        (self.app / "appbin").write_bytes(b"targetPath")
+        self.assertEqual(scan(self.app), [])
 
     def test_allows_public_tls_certificate_fingerprints(self):
         fingerprints = (
