@@ -102,7 +102,8 @@ enum PatchTransaction {
         containerResolver: (String) throws -> URL,
         beforeWrite: ((Int) throws -> Void)? = nil,
         fileManager: FileManager = .default,
-        backupCenter: BackupCenter? = nil
+        backupCenter: BackupCenter? = nil,
+        requiresScopedTargetGrants: Bool = true
     ) throws -> PatchTransactionReceipt {
         guard !project.rules.isEmpty || !project.directories.isEmpty else {
             throw PatchPackageError.invalidProject
@@ -287,10 +288,12 @@ enum PatchTransaction {
             for resolved in resolvedDirectories where !fileManager.fileExists(atPath: resolved.target.path) {
                 // The container-root grant is not always enough to create or
                 // write nested paths; ask for each target's own folder too.
-                let parentGrant = ContainerStore.grantContainerAccess(
-                    resolved.target.deletingLastPathComponent().path
-                )
-                if parentGrant >= 0 { targetGrants.append(parentGrant) }
+                if requiresScopedTargetGrants {
+                    let parentGrant = ContainerStore.grantContainerAccess(
+                        resolved.target.deletingLastPathComponent().path
+                    )
+                    if parentGrant >= 0 { targetGrants.append(parentGrant) }
+                }
                 try fileManager.createDirectory(
                     at: resolved.target,
                     withIntermediateDirectories: false
@@ -298,10 +301,12 @@ enum PatchTransaction {
             }
             for (index, resolved) in resolvedRules.enumerated() {
                 try beforeWrite?(index)
-                let parentGrant = ContainerStore.grantContainerAccess(
-                    resolved.target.deletingLastPathComponent().path
-                )
-                if parentGrant >= 0 { targetGrants.append(parentGrant) }
+                if requiresScopedTargetGrants {
+                    let parentGrant = ContainerStore.grantContainerAccess(
+                        resolved.target.deletingLastPathComponent().path
+                    )
+                    if parentGrant >= 0 { targetGrants.append(parentGrant) }
+                }
                 if let backupCenter {
                     try VerifiedFileWriter.write(
                         resolved.rule.replacementData,
