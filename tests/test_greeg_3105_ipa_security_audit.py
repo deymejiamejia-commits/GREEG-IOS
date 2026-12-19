@@ -145,6 +145,24 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         (self.app / "raw.3105").write_bytes(b"example data")
         self.assertTrue(scan(self.app))
 
+    def test_rejects_encrypted_3105_package_magic_even_if_renamed(self):
+        disguised = self.app / "Resources" / "cache.dat"
+        disguised.parent.mkdir()
+        disguised.write_bytes(b"prefix G3105AESG1 encrypted payload")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_protected_package_container_directory(self):
+        package = self.app / "ProtectedPackages" / "aim_drag.bin"
+        package.parent.mkdir()
+        package.write_bytes(b"renamed encrypted payload")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_runtime_encrypted_package_cache_inside_ipa(self):
+        package = self.app / "Application Support" / "DRTEncryptedShortcutPackages" / "drag.cache"
+        package.parent.mkdir(parents=True)
+        package.write_bytes(b"encrypted cache")
+        self.assertTrue(scan(self.app))
+
 
 if __name__ == "__main__":
     unittest.main()
