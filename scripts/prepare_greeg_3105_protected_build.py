@@ -47,9 +47,10 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     if (parts.scheme.lower() != "https" or not parts.hostname or parts.username
             or parts.password or parts.query or parts.fragment):
         raise ValueError("GREEG_3105_PATCH_API_URL must be an HTTPS base URL.")
-    assets = root / "ThreeOneOSFive" / "Assets.xcassets"
-    service_path = root / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
-    info_path = root / "ThreeOneOSFive" / "Info.plist"
+    base = root / "ThreeOneOSFive"
+    assets = base / "Assets.xcassets"
+    service_path = base / "DRTBundledPatchService.swift"
+    info_path = base / "Info.plist"
     if not assets.is_dir() or not service_path.is_file() or not info_path.is_file():
         raise FileNotFoundError("Required 3105 Assets, Swift service or Info.plist missing.")
     outfit_catalog = root / "ThreeOneOSFive" / "AlokModel" / "catalogo_ropa.json"
@@ -101,7 +102,8 @@ def prepare(root: Path, endpoint: str, *, disposable_build: bool) -> int:
     if outfit_catalog.exists():
         outfit_catalog.unlink()
     for folder in package_dirs:
-        shutil.rmtree(folder)
+        if folder.exists():
+            shutil.rmtree(folder)
     for package_file in package_files:
         if package_file.exists():
             package_file.unlink()
