@@ -1552,8 +1552,8 @@ private enum DRTCombinedSelectionError: LocalizedError {
 /// Aplica únicamente las categorías incluidas en la selección guardada.
 enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
-        // ACTIVAR consume los paquetes cifrados preparados al pulsar Guardar.
-        // No hace llamadas de red desde el App Intent.
+        // ACTIVAR en la app consulta el catálogo vigente de Render y valida
+        // los paquetes remotos antes de escribir. DESACTIVAR sigue siendo local.
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
@@ -1585,6 +1585,10 @@ enum DRTCombinedPatchCoordinator {
               allSlotsAllowed else {
             throw DRTCombinedSelectionError.incomplete
         }
+        // Render es la fuente de verdad de los slots, hashes y paquetes.
+        // Actualizar el catálogo ANTES de consultar isEnabled evita rechazar una
+        // opción por metadatos antiguos restaurados desde Keychain.
+        try DRTBundledPatchService.refreshRemoteCatalogNow()
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
             throw DRTBundledPatchError.optionUnavailable
         }
