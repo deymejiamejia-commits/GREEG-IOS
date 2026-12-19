@@ -487,38 +487,30 @@ async def register_client_attestation_key(
         return await asyncio.to_thread(
             client_attestation_request, request.app_id, "attest_register", metadata
         )
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in (403, 409):
+            try:
+                detail = exc.response.json()
+            except ValueError:
+                detail = {"error": "attestation_rejected"}
+            raise HTTPException(exc.response.status_code, detail)
+        raise HTTPException(503, "Attestation registration unavailable.")
     except (httpx.HTTPError, ValueError, RuntimeError):
         raise HTTPException(503, "Attestation registration unavailable.")
 
 
 def render_hologram_links(raw: bytes) -> bytes:
-    """Remove legacy Supabase preview URLs; catalog and packages are Render-only."""
+    """Do not expose preview URLs from external object-storage providers."""
     catalog = json.loads(raw)
     for collection in ("slots", "remote_assets"):
         entries = catalog.get(collection)
         if not isinstance(entries, dict):
             continue
         for entry in entries.values():
-            if not isinstance(entry, dict):
-                continue
-            for field in ("imageURL", "url"):
-                value = entry.get(field)
-                if isinstance(value, str):
-                    try:
-                        parsed = httpx.URL(value)
-                        host = (parsed.host or "").lower()
-                        if host.endswith(".supabase.co") or "/storage/v1/" in parsed.path:
-                            entry.pop(field, None)
-                    except httpx.InvalidURL:
-                        entry.pop(field, None)
-    background = catalog.get("backgroundImageURL")
-    if isinstance(background, str):
-        try:
-            parsed = httpx.URL(background)
-            if (parsed.host or "").lower().endswith(".supabase.co") or "/storage/v1/" in parsed.path:
-                catalog["backgroundImageURL"] = None
-        except httpx.InvalidURL:
-            catalog["backgroundImageURL"] = None
+            if isinstance(entry, dict):
+                entry.pop("imageURL", None)
+                entry.pop("url", None)
+    catalog["backgroundImageURL"] = None
     return json.dumps(catalog, separators=(",", ":")).encode("utf-8")
 
 
