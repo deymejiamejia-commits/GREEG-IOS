@@ -847,7 +847,7 @@ enum AccessKeyStore {
         ]
         SecItemDelete(deleteQuery as CFDictionary)
         var insert = deleteQuery
-        insert[kSecAttrAccessible as String] = kSecAttrWhenUnlockedThisDeviceOnly
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         insert[kSecValueData as String] = bytes
         return SecItemAdd(insert as CFDictionary, nil) == errSecSuccess
     }
