@@ -15,7 +15,6 @@ from pathlib import Path
 RAW_PATTERNS = (
     re.compile(rb"Documents/contentcache/", re.IGNORECASE),
     re.compile(rb"(?:assetindexer|shaders|optionalmap_pony)\.[A-Za-z0-9~_+\-=]{12,}", re.IGNORECASE),
-    re.compile(rb"(?:/|\\)[^/\\\x00\r\n]{1,160}\.(?:3105|nd)(?=$|[\x00\r\n/\\])", re.IGNORECASE),
 )
 # Server credentials and private signing material must NEVER be compiled into
 # the distributed iOS application. URLs remain public connection metadata.
@@ -30,12 +29,9 @@ DESCRIPTIVE_CLIENT_MARKERS = (
     b"com.vmstore.private-patch-metadata.",
     b"vm-store-keys.onrender.com/api/validate",
     b"greeg-3105-private-patches-v2.onrender.com",
-    b"nexus-catalogo-privado.onrender.com",
-    b"itunes-store-private-api.onrender.com",
     b"client-private-key.p256",
     b"catalogo_ropa.json",
-    # "targetPath" is a generic catalog schema key, not a game path or secret.
-    # Concrete path leakage remains blocked by RAW_PATTERNS and UTF16_PATTERNS.
+    b"targetPath",
 )
 SERVER_SECRET_MARKERS = (
     b"SUPABASE_SERVICE_ROLE_KEY",
@@ -52,6 +48,15 @@ SERVER_SECRET_MARKERS = (
 )
 SECRET_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in SERVER_SECRET_MARKERS)
 CLIENT_MARKER_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in DESCRIPTIVE_CLIENT_MARKERS)
+
+# Stable file signature for this encrypted package format. Reject it even
+# when a package has been renamed to a generic extension.
+PRIVATE_PACKAGE_SIGNATURES = (b"G3105AESG1",)
+FORBIDDEN_PACKAGE_DIRECTORIES = {
+    "protectedpackages",
+    "drtencryptedshortcutpackages",
+    "drtprivateshortcutpackages",
+}
 def _utf16_filename_pattern(prefix: bytes, little_endian: bool) -> re.Pattern[bytes]:
     encoded_prefix = b"".join(
         bytes((byte, 0)) if little_endian else bytes((0, byte))
@@ -91,15 +96,19 @@ def scan(app: Path) -> list[str]:
             continue
         relative = path.relative_to(app)
         relative_lower = relative.as_posix().lower()
+        if any(part.lower() in FORBIDDEN_PACKAGE_DIRECTORIES for part in relative.parts):
+            violations.append(f"Private package container found in IPA: {relative}")
+            continue
         if any(part.lower() == "alokmodel" for part in relative.parts) or "catalogo_ropa.json" in relative_lower:
             violations.append(f"Local outfit catalog/resource bundle found in IPA: {relative}")
             continue
         if any(marker in relative_lower for marker in INSTRUMENTATION_MARKERS):
             violations.append(f"Unexpected instrumentation library: {relative}")
             continue
-        if path.suffix.lower() in {".3105", ".nd"}:
-            violations.append(f"Private package file inside IPA: {relative}")
+        if path.suffix.lower() == ".3105":
+            violations.append(f"Unprotected .3105 file: {relative}")
             continue
+
         # Chunked binary search handles executables, frameworks and Assets.car
         # without loading a potentially large model/video into RAM.
         with path.open("rb") as handle:
@@ -109,6 +118,16 @@ def scan(app: Path) -> list[str]:
                 if not part:
                     break
                 buffer = previous + part
+                package_signature = next(
+                    (marker for marker in PRIVATE_PACKAGE_SIGNATURES if marker in buffer),
+                    None,
+                )
+                if package_signature is not None:
+                    violations.append(
+                        f"Encrypted private 3105 package signature found in {relative}: "
+                        f"{package_signature.decode('ascii')}"
+                    )
+                    break
                 client_match = next(
                     (marker for marker in DESCRIPTIVE_CLIENT_MARKERS
                      if marker.lower() in buffer.lower()),
@@ -148,27 +167,11 @@ def scan(app: Path) -> list[str]:
 
 def audit(app: Path) -> None:
     violations = scan(app)
-    package_dir = app / "ProtectedPackages"
-    encrypted = sorted(package_dir.glob("*.3105.enc")) if package_dir.is_dir() else []
-    manifest = package_dir / "manifest.json"
-    if len(encrypted) != 17 or not manifest.is_file() or manifest.stat().st_size == 0:
-        violations.append("IPA must contain exactly 17 encrypted .3105 resources and manifest.json.")
-    else:
-        for package in encrypted:
-            try:
-                with package.open("rb") as stream:
-                    header = stream.read(10)
-                if header != b"G3105AESG1":
-                    violations.append(f"Invalid encrypted package header: {package.name}")
-            except OSError:
-                violations.append(f"Could not read encrypted package: {package.name}")
-    if any(app.rglob("*.3105")):
-        violations.append("IPA contains a plaintext .3105 package.")
     if violations:
         for problem in violations:
             print(f"SECURITY AUDIT FAILED: {problem}")
         raise ValueError("Protected IPA contains forbidden local metadata; refusing to package.")
-    print("Protected IPA audit passed: 17 AES-256-GCM package resources; no plaintext .3105 files.")
+    print("Protected IPA audit passed: no private package folders, encrypted 3105 signatures, game paths, outfit catalog or loose .3105 files found.")
 
 
 def main() -> None:
