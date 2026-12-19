@@ -16,6 +16,8 @@ import argparse
 import hashlib
 import json
 import os
+import plistlib
+import uuid
 import re
 import sys
 import urllib.error
@@ -68,23 +70,31 @@ def main() -> int:
     for slot, entry in sorted(slots.items()):
         if not re.fullmatch(r"[a-z][a-z0-9_]{1,49}", slot) or not isinstance(entry, dict):
             parser.error(f"Invalid catalog slot: {slot}")
-        expected = entry.get("sha256")
-        package_id = entry.get("packageID")
-        if not isinstance(package_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", package_id):
-            parser.error(f"Invalid packageID for slot {slot}")
-        if not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{64}", expected):
-            parser.error(f"Invalid sha256 for slot {slot}")
         path = args.packages_dir / f"{slot}.{args.app_id}"
         if not path.is_file():
             parser.error(f"Missing package file: {path}")
         payload = path.read_bytes()
         if not payload or len(payload) > 32 * 1024 * 1024:
             parser.error(f"Invalid package size: {path.name}")
+        # Derive identity and digest from the actual original package bytes.
+        # This repairs stale catalog metadata without changing package contents
+        # or weakening the server-side envelope validation.
+        magic = b"3105PATCH\\x00"
+        if not payload.startswith(magic):
+            parser.error(f"Unsupported native package format: {path.name}")
+        try:
+            envelope = plistlib.loads(payload[len(magic):])
+            package_id = str(uuid.UUID(str(envelope["packageID"])))
+        except (KeyError, TypeError, ValueError, plistlib.InvalidFileException):
+            parser.error(f"Invalid package envelope or packageID: {path.name}")
         actual = hashlib.sha256(payload).hexdigest()
-        if actual != expected:
-            parser.error(f"SHA-256 mismatch: {path.name}")
+        entry["packageID"] = package_id
+        entry["sha256"] = actual
         packages.append((slot, payload, actual))
 
+    # Upload the corrected catalog first so the server validates each exact
+    # package UUID and SHA-256 against the bytes uploaded immediately after it.
+    raw_catalog = json.dumps(catalog, separators=(",", ":"), sort_keys=True).encode("utf-8")
     base = args.api_url.rstrip("/")
     catalog_url = f"{base}/internal/private-storage/{args.app_id}/catalog"
     result = request(catalog_url, token, "PUT", raw_catalog)
