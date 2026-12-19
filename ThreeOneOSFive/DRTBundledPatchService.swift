@@ -1152,8 +1152,11 @@ enum DRTBundledPatchService {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        // El paquete cifrado se preparó al guardar; la comprobación previa no usa red.
-        let (_, package) = try bundledPackage(slot, refreshCatalog: false, cacheOnly: true)
+        // ACTIVAR desde la app no puede depender de una caché creada en otra sesión.
+        // Si el paquete no está preparado localmente, descargarlo del servidor privado
+        // autorizado y conservarlo cifrado para reutilizarlo durante esta transacción.
+        // download() actualiza el catálogo antes de solicitar el .3105.
+        let (_, package) = try bundledPackage(slot, refreshCatalog: false, cacheOnly: false)
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
@@ -1628,7 +1631,10 @@ enum DRTCombinedPatchCoordinator {
                     issues.append("\(label): " + error.localizedDescription)
                 }
             } catch {
-                issues.append("\(label): no se pudo acceder al contenedor del juego")
+                // No ocultar errores de descarga, caché, descifrado o contenedor
+                // bajo un mensaje genérico que atribuye todos los fallos al juego.
+                log("patch: preflight failed for \(slot.rawValue): \(error.localizedDescription)")
+                issues.append("\(label): " + error.localizedDescription)
             }
         }
         if !issues.isEmpty {
