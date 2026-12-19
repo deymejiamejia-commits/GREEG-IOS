@@ -1,5 +1,4 @@
 import CryptoKit
-import AppIntents
 import Security
 import Foundation
 import UIKit
@@ -295,7 +294,7 @@ enum GREEGProtectedPatchDelivery {
             case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
             case .forbidden: return "La key no está autorizada para descargar este paquete."
             case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
-            case .packageNotPrepared: return "Abre la app y vuelve a guardar la combinación para preparar los paquetes privados antes de usar Atajos."
+            case .packageNotPrepared: return "Abre la app y vuelve a guardar la combinación para preparar los paquetes privados antes de activar desde la app."
             case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \\(reason)"
             case .httpStatus(let status): return "El servidor privado devolvió HTTP \(status)."
             }
@@ -318,7 +317,7 @@ enum GREEGProtectedPatchDelivery {
     }
 
 
-    // Paquetes para Atajos: solo ciphertext AES-GCM en Application Support.
+    // Paquetes privados preparados para la activación en la app: solo ciphertext AES-GCM.
     // La clave AES vive en Keychain ThisDeviceOnly; los bytes .3105 nunca se guardan en claro.
     private struct CachedShortcutPackage: Codable {
         let version: Int
@@ -746,7 +745,9 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         // que acepta /api/v1/patches/{slot}; el gateway las resuelve a
         // los asset_key reales del almacenamiento privado.
         // El gateway traduce estas claves a los asset_key privados de Storage.
-        case .tocino, .holoMorty: return "holo_morty"
+        case .holoMorty: return "holo_morty"
+        case .neblusa: return "holo_neblusa"
+        case .tocino: return "holo_tocino"
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_raro"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
@@ -832,7 +833,7 @@ enum DRTBundledPatchError: LocalizedError {
         case .targetMissing:
             return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
         case .optionUnavailable:
-            return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde Atajos."
+            return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde la app."
         }
     }
 }
@@ -978,7 +979,7 @@ enum DRTBundledPatchService {
         if !alreadyActive || forceReapply {
             // Una combinación ya validó el catálogo y preparó todos sus paquetes
             // antes de escribir. Reutilizar ese paquete evita repetir llamadas
-            // de red dentro del tiempo limitado de ejecución de Atajos.
+            // de red dentro del tiempo de ejecución en segundo plano.
             if preloadedPackage == nil {
                 try ensureRemoteCatalog()
             }
@@ -1066,6 +1067,50 @@ enum DRTBundledPatchService {
         return restored
     }
 
+    /// Restaura exactamente los grupos que la pantalla nativa confirmó como activos.
+    /// No consulta el catálogo ni descarga paquetes para desactivar.
+    static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int {
+        let groups = slots.map(\\.group)
+        guard !slots.isEmpty, slots.count <= 3,
+              Set(groups.map { String(describing: $0) }).count == slots.count else {
+            throw DRTCombinedSelectionError.incomplete
+        }
+        try recoverInterruptedTransactions(in: groups)
+
+        var restored = 0
+        var failures: [String] = []
+        for slot in slots.reversed() {
+            guard let current = activeSlot(in: slot.group) else {
+                UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
+                continue
+            }
+            guard current == slot, let receipt = latestReceipt(for: slot) else {
+                failures.append(slot.rawValue + ": el estado activo no coincide con la selección guardada.")
+                continue
+            }
+            do {
+                try DevicePatchService.restore(receipt: receipt)
+                guard activeSlot(in: slot.group) != slot else {
+                    throw DRTBundledPatchError.unexpectedContents
+                }
+                UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
+                restored += 1
+            } catch {
+                failures.append(slot.rawValue + ": " + error.localizedDescription)
+            }
+        }
+        if !failures.isEmpty {
+            throw DRTCombinedSelectionError.deactivationFailed(
+                failures.joined(separator: "\\n")
+            )
+        }
+        return restored
+    }
+
+    private static func activeHashKey(for slot: DRTBundledPatchSlot) -> String {
+        "vmstore.active-package-sha256.\\(slot.storageKey.lowercased())"
+    }
+
     /// El archivo se debe encontrar en el contenedor real antes de empezar.
     /// De lo contrario un paquete podría escribirse en una carpeta vacía
     /// y dar la impresión de haber activado un efecto que el juego no utiliza.
@@ -1076,7 +1121,7 @@ enum DRTBundledPatchService {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        // El paquete cifrado se preparó al guardar; el preflight de Atajos no usa red.
+        // El paquete cifrado se preparó al guardar; la comprobación previa no usa red.
         let (_, package) = try bundledPackage(slot, refreshCatalog: false, cacheOnly: true)
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
@@ -1305,7 +1350,7 @@ extension DRTBundledPatchService {
 
 
 
-// MARK: - Configuración local de Holograma + AIM para Atajos de iOS
+// MARK: - Configuración local de Holograma + AIM
 // GUARDAR solo persiste preferencias. No aplica parches.
 struct DRTSavedPatchProfile: Codable {
     private static let legacyStorageKey = "vm.saved-combination.v1"
@@ -1450,210 +1495,9 @@ struct DRTSavedPatchProfile: Codable {
     }
 }
 
-private enum DRTSavedPatchShortcutError: LocalizedError {
-    case noSelection
-    case notAuthorized
-    case unchanged
-
-    var errorDescription: String? {
-        switch self {
-        case .noSelection:
-            return "Primero guarda al menos una opción en Nexus Hub para usar ACTIVAR."
-        case .notAuthorized:
-            return "Abre la app e inicia sesión con una key vigente antes de usar ACTIVAR."
-        case .unchanged:
-            return "No se pudo confirmar la restauración. Revisa el estado en la app."
-        }
-    }
-}
-
-// El actor evita dos escrituras simultáneas si se ejecutan atajos repetidos.
-// No inventa permisos de acceso a los datos de otras aplicaciones.
-private actor DRTSavedPatchShortcutCoordinator {
-    static let shared = DRTSavedPatchShortcutCoordinator()
-    private static let activatedGroupsKey = "greeg.3105.shortcut-activated-slots.v1"
-
-    func activate() throws {
-        guard DRTShortcutLicenseGuard.canActivate() else {
-            throw DRTSavedPatchShortcutError.notAuthorized
-        }
-        guard let selection = DRTSavedPatchProfile.load() else {
-            throw DRTSavedPatchShortcutError.noSelection
-        }
-        let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }
-        guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
-        try DRTCombinedPatchCoordinator.apply(slots)
-        UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.activatedGroupsKey)
-    }
-
-    func deactivate() throws -> Int {
-        // DESACTIVAR restaura INICIO y HOLOGRAMAS; las texturas tienen acción propia.
-        let restored = try DRTBundledPatchService.deactivateAll()
-        UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
-        return restored
-    }
-    func deactivateTexture() throws -> Bool {
-        // Restaurar solo el recibo de la textura actualmente aplicada.
-        guard let active = DRTBundledPatchService.activeSlot(in: .textures) else {
-            return false
-        }
-        let enabled = try DRTBundledPatchService.toggle(active)
-        guard !enabled,
-              DRTBundledPatchService.activeSlot(in: .textures) != active else {
-            throw DRTSavedPatchShortcutError.unchanged
-        }
-        let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
-        let retained = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
-            .filter { $0.group != .textures }
-        UserDefaults.standard.set(retained.map(\.rawValue), forKey: Self.activatedGroupsKey)
-        return true
-    }
-
-}
-
-// Los App Intents pueden encontrarse en Atajos y solicitan ejecutarse
-// en segundo plano sin traer nuestra app al frente del juego.
-private struct DRTShortcutActivationIntentError: LocalizedError {
-    let detail: String
-    var errorDescription: String? {
-        "No se pudo activar la combinación: " + detail
-    }
-}
-
-@available(iOS 16.0, *)
-struct DRTActivateSavedCombinationIntent: AppIntent {
-    static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
-    static var description = IntentDescription(
-        "Aplica únicamente las categorías guardadas, con autorización vigente.")
-    // Mantener el juego en primer plano. El acceso a otros contenedores
-    // sigue sujeto al sandbox y permisos normales de iOS.
-    static var openAppWhenRun: Bool = false
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .background }
-
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        // Ejecutar la operación fuera del executor principal y convertir los
-        // errores localizados en un diálogo útil para Atajos, no en "error desconocido".
-        do {
-            try await Task.detached(priority: .userInitiated) {
-                try await DRTSavedPatchShortcutCoordinator.shared.activate()
-            }.value
-            return .result(dialog: "Selección guardada aplicada y comprobada.")
-        } catch {
-            let detail = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            throw DRTShortcutActivationIntentError(detail: String(detail.prefix(400)))
-        }
-    }
-}
-
-@available(iOS 16.0, *)
-struct DRTDeactivateSavedCombinationIntent: AppIntent {
-    static var title: LocalizedStringResource = "DESACTIVAR combinación guardada"
-    static var description = IntentDescription(
-        "Restaura INICIO y HOLOGRAMAS. Las texturas se desactivan con su acción independiente.")
-    // Mantener el juego en primer plano. El acceso a otros contenedores
-    // sigue sujeto al sandbox y permisos normales de iOS.
-    static var openAppWhenRun: Bool = false
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .background }
-
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let count = try await Task.detached(priority: .userInitiated) {
-            try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
-        }.value
-        if count == 0 {
-            return .result(dialog: "No había opciones activas que restaurar.")
-        }
-        return .result(dialog: "Se restauraron INICIO y HOLOGRAMAS. Las texturas no se modificaron.")
-    }
-}
-
-
-@available(iOS 16.0, *)
-struct DRTDeactivateTextureIntent: AppIntent {
-    static var title: LocalizedStringResource = "DESACTIVAR TEXTURA"
-    static var description = IntentDescription(
-        "Restaura únicamente el archivo original de la textura activa, sin modificar AIM ni hologramas.")
-    static var openAppWhenRun: Bool = false
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .background }
-
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let restored = try await Task.detached(priority: .userInitiated) {
-            try await DRTSavedPatchShortcutCoordinator.shared.deactivateTexture()
-        }.value
-        if restored {
-            return .result(dialog: "Textura desactivada. Se restauró su archivo original; las demás opciones no se modificaron.")
-        }
-        return .result(dialog: "No hay ninguna textura activa que desactivar.")
-    }
-}
-
-// Diagnóstico: no lee contenedores, no aplica parches y no inicia UI.
-// Comprobarlo aisla si iOS trae al frente la app por App Intents
-// o si la acción de parche requiere un comportamiento incompatible.
-@available(iOS 16.0, *)
-struct DRTBackgroundProbeIntent: AppIntent {
-    static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"
-    static var description = IntentDescription(
-        "Comprueba el funcionamiento de Atajos en segundo plano sin cambiar el juego.")
-    static var openAppWhenRun: Bool = false
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .background }
-
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        return .result(dialog: "Prueba completada. No se modificó ningún archivo.")
-    }
-}
-
-@available(iOS 16.0, *)
-struct DRTPatchAppShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: DRTActivateSavedCombinationIntent(),
-            phrases: ["Activar mi selección con \(.applicationName)"],
-            shortTitle: "ACTIVAR",
-            systemImageName: "bolt.shield.fill"
-        )
-        AppShortcut(
-            intent: DRTDeactivateSavedCombinationIntent(),
-            phrases: ["Apagar mi selección con \(.applicationName)"],
-            shortTitle: "DESACTIVAR",
-            systemImageName: "power"
-        )
-        AppShortcut(
-            intent: DRTDeactivateTextureIntent(),
-            phrases: ["Desactivar textura con \(.applicationName)"],
-            shortTitle: "DESACTIVAR TEXTURA",
-            systemImageName: "eraser"
-        )
-    }
-}
-
-private enum DRTShortcutLicenseGuard {
-    static func canActivate() -> Bool {
-        // Consistente con la key persistente del login: su duración la
-        // determina expires_at emitido por el servidor, no un límite fijo
-        // de 24 horas desde la última apertura de la app.
-        guard AccessKeyStore.load() != nil, !AccessKeyStore.hasExpired() else {
-            return false
-        }
-        let now = Date().timeIntervalSince1970
-        if let expiration = UserDefaults.standard.object(
-            forKey: "gregg.hack.external.key-expires-at") as? TimeInterval {
-            return expiration > now
-        }
-        // Migración desde versiones antiguas sin fecha almacenada: solo
-        // conservar 24 h de gracia y validar de nuevo en la app.
-        let last = UserDefaults.standard.double(
-            forKey: "gregg.hack.external.last-validation")
-        return last > 0 && now >= last && now - last <= 24 * 60 * 60
-    }
-}
-
 // MARK: - Selección guiada (Visor 3D → Hologramas → AIM → Texturas)
 // Las tarjetas cambian una selección pendiente; ningún parche se aplica
-// hasta pulsar GUARDAR. La activación se hace desde Atajos. Cada grupo tiene un destino independiente.
+// hasta pulsar ACTIVAR. Cada grupo tiene un destino independiente.
 private enum DRTPatchUX {
     static let background = Color(red: 0.032, green: 0.014, blue: 0.066)
     static let card = Color(red: 0.090, green: 0.050, blue: 0.130)
@@ -1702,7 +1546,7 @@ private enum DRTCombinedPatchCoordinator {
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
-            .holoMorty, .holoBichoRaro, .holoGreggLogo
+            .holoMorty, .holoBichoRaro, .holoGreggLogo, .neblusa, .tocino
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
             .head, .headAntenna, .neck, .neckAntenna,
@@ -1727,6 +1571,19 @@ private enum DRTCombinedPatchCoordinator {
         }
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
             throw DRTBundledPatchError.optionUnavailable
+        }
+
+        // Una repetición idéntica se omite únicamente si el recibo sigue
+        // confirmado, los destinos siguen íntegros y el SHA coincide.
+        if slots.allSatisfy({ slot in
+            let previous = DRTBundledPatchService.confirmedActiveSlot(in: slot.group)
+            if previous == slot,
+               UserDefaults.standard.string(forKey: activeHashKey(for: slot)) == slot.bundledSHA256 {
+                return true
+            }
+            return false
+        }) {
+            return
         }
 
         // Comprobar recursos y destinos de todos los grupos seleccionados ANTES de escribir.
@@ -1781,7 +1638,14 @@ private enum DRTCombinedPatchCoordinator {
                 // conserve actualmente el reemplazo. En cada ejecución de ACTIVAR,
                 // revalidar el paquete privado y hacer restore+apply con verificación
                 // de hashes para evitar declarar éxito por un recibo obsoleto.
-                let forceReapply = previous == Optional(slot)
+                let forceReapply: Bool
+                if previous == slot,
+                   (UserDefaults.standard.string(forKey: activeHashKey(for: slot)) != slot.bundledSHA256 ||
+                    DRTBundledPatchService.confirmedActiveSlot(in: slot.group) != slot) {
+                    forceReapply = true
+                } else {
+                    forceReapply = false
+                }
                 // A reused native slot can have an old receipt with the same
                 // packageID. Force a verified restore followed by the new package.
                 let enabled = try DRTBundledPatchService.toggle(
@@ -1938,7 +1802,7 @@ struct DRTSelectionWorkflow: View {
                 success = false
             }
 
-            Text("ACTIVA O APAGA AIM, HOLOGRAMAS Y TEXTURAS DESDE ATAJOS")
+            Text("ACTIVA O APAGA AIM Y HOLOGRAMAS DESDE LA APP")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .tracking(0.5)
                 .foregroundStyle(Color.white.opacity(0.70))
@@ -2163,15 +2027,15 @@ struct DRTSelectionWorkflow: View {
             return
         }
         busy = true
-        feedback = "Selección guardada. Verificando paquetes remotos para Atajos…"
+        feedback = "Selección guardada. Verificando paquetes privados…"
         Task {
             do {
                 try await Task.detached(priority: .utility) {
                     try DRTBundledPatchService.prepareShortcutPackages(selected)
                 }.value
-                feedback = "Selección guardada y verificada. Ya puedes usar ACTIVAR desde Atajos."
+                feedback = "Selección guardada y verificada. Ya puedes pulsar ACTIVAR en INICIO."
             } catch {
-                feedback = "La selección quedó guardada, pero no se pudo preparar para Atajos: " + error.localizedDescription
+                feedback = "La selección quedó guardada, pero no se pudieron preparar los paquetes: " + error.localizedDescription
             }
             busy = false
         }
