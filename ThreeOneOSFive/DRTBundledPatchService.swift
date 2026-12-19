@@ -1070,7 +1070,7 @@ enum DRTBundledPatchService {
     /// Restaura exactamente los grupos que la pantalla nativa confirmó como activos.
     /// No consulta el catálogo ni descarga paquetes para desactivar.
     static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int {
-        let groups = slots.map(\\.group)
+        let groups = slots.map(\.group)
         guard !slots.isEmpty, slots.count <= 3,
               Set(groups.map { String(describing: $0) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
@@ -1101,14 +1101,14 @@ enum DRTBundledPatchService {
         }
         if !failures.isEmpty {
             throw DRTCombinedSelectionError.deactivationFailed(
-                failures.joined(separator: "\\n")
+                failures.joined(separator: "\n")
             )
         }
         return restored
     }
 
     private static func activeHashKey(for slot: DRTBundledPatchSlot) -> String {
-        "vmstore.active-package-sha256.\\(slot.storageKey.lowercased())"
+        "vmstore.active-package-sha256.\(slot.storageKey.lowercased())"
     }
 
     /// El archivo se debe encontrar en el contenedor real antes de empezar.
