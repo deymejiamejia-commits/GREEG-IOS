@@ -14,7 +14,8 @@ MODEL_PREFIX = "XTerminioCharacterModelPart"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 OPAQUE_MAX = "1280"
 ALPHA_MAX = "1200"
-JPEG_QUALITY = "65"
+HIGH_RES_MAX = "2048"
+JPEG_QUALITY = "78"
 MIN_IMAGE_BYTES = 120_000
 SMALL_TARGET_IMAGES = {"DRTTargetChest", "DRTTargetHead", "DRTTargetNeck"}
 PREMIUM_SQUARE_IMAGE_SETS = {"NexusCharacterStudioBG", "NexusHologramStudioBG"}
@@ -111,13 +112,13 @@ def optimize_images(assets: Path) -> tuple[int, int, int]:
                 width, height = image_dimensions(source)
                 if width <= 0 or height <= 0:
                     raise ValueError(f"Invalid local background dimensions: {source}")
-                # The login is a portrait composition and must retain its native aspect ratio.
-                # Only the two premium square backgrounds are required to be 4096x4096.
-                if manifest.parent.stem in PREMIUM_SQUARE_IMAGE_SETS and (width, height) != (4096, 4096):
-                    raise ValueError(f"Expected 4096x4096 premium background: {source}")
+                # Keep the original aspect ratio but cap oversized 4K backgrounds
+                # at 2048 px for phone screens. This substantially reduces IPA size.
+                max_dimension = HIGH_RES_MAX
+            elif original_size < MIN_IMAGE_BYTES:
                 after += original_size
                 continue
-            if original_size < MIN_IMAGE_BYTES:
+            else:
                 after += original_size
                 continue
 
