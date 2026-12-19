@@ -18,7 +18,8 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import download_private, client_attestation_request, license_validate, license_sync
+from services.greeg_3105_private.bridge import client_attestation_request, license_validate, license_sync
+from services.greeg_3105_private import local_storage
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
@@ -318,6 +319,80 @@ async def sync_nexus_license(payload: LicenseSyncRequest, http_request: Request)
         raise HTTPException(503, "Private license registry unavailable.")
     return {"ok": True}
 
+
+
+def _require_private_admin(http_request: Request) -> None:
+    configured = os.environ.get("ITUNES_STORE_PRIVATE_ADMIN_TOKEN", "")
+    presented = http_request.headers.get("Authorization", "")
+    if len(configured) < 48 or not hmac.compare_digest(presented, "Bearer " + configured):
+        raise HTTPException(401, "Unauthorized.")
+
+
+@app.put("/internal/private-storage/{app_id}/catalog")
+async def upload_private_catalog(app_id: Literal["3105", "3106"], http_request: Request) -> dict:
+    """Admin-only catalog upload to the Render persistent disk."""
+    _require_private_admin(http_request)
+    raw = await http_request.body()
+    validated = _validate_private_metadata(raw, app_id)
+    try:
+        local_storage.save_catalog(app_id, validated)
+    except (OSError, ValueError, TypeError):
+        raise HTTPException(400, "Private catalog could not be saved.")
+    return {"ok": True, "app_id": app_id, "catalog": "stored_on_render_disk"}
+
+
+@app.put("/internal/private-storage/{app_id}/packages/{slot}")
+async def upload_private_package(
+    app_id: Literal["3105", "3106"], slot: str, http_request: Request
+) -> dict:
+    """Admin-only package upload; bytes are written only below /var/data."""
+    _require_private_admin(http_request)
+    if SLOT_NAME.fullmatch(slot) is None or slot not in SUPPORTED_SLOTS:
+        raise HTTPException(404, "Unknown package.")
+    try:
+        raw_catalog = local_storage.load_catalog(app_id)
+        catalog = json.loads(_validate_private_metadata(raw_catalog, app_id))
+        entry = catalog["slots"].get(slot)
+        if not isinstance(entry, dict):
+            raise HTTPException(404, "Slot missing from private catalog.")
+        expected = entry.get("sha256")
+        supplied = http_request.headers.get("X-Package-SHA256", "")
+        if not isinstance(expected, str) or not hmac.compare_digest(expected, supplied):
+            raise HTTPException(400, "Package digest does not match catalog.")
+        raw = await http_request.body()
+        if not raw or len(raw) > MAX_PACKAGE_BYTES:
+            raise HTTPException(413, "Invalid package size.")
+        actual = await asyncio.to_thread(local_storage.save_package, app_id, slot, raw, expected)
+    except HTTPException:
+        raise
+    except FileNotFoundError:
+        raise HTTPException(409, "Upload the private catalog before its packages.")
+    except (OSError, ValueError, TypeError):
+        raise HTTPException(400, "Private package could not be saved.")
+    return {"ok": True, "app_id": app_id, "slot": slot, "sha256": actual}
+
+
+@app.get("/internal/private-storage/{app_id}/status")
+async def private_storage_status(app_id: Literal["3105", "3106"], http_request: Request) -> dict:
+    """Admin-only inventory status; never returns file paths or package hashes."""
+    _require_private_admin(http_request)
+    try:
+        catalog = json.loads(_validate_private_metadata(local_storage.load_catalog(app_id), app_id))
+    except (OSError, ValueError, TypeError, HTTPException):
+        return {"ok": True, "app_id": app_id, "catalog_present": False, "stored": 0, "missing": len(SUPPORTED_SLOTS)}
+    stored = []
+    missing = []
+    for slot, entry in catalog["slots"].items():
+        try:
+            local_storage.load_package(app_id, slot, entry["sha256"])
+            stored.append(slot)
+        except (OSError, ValueError, KeyError, TypeError):
+            missing.append(slot)
+    return {"ok": True, "app_id": app_id, "catalog_present": True,
+            "stored": len(stored), "missing": len(missing),
+            "stored_slots": sorted(stored), "missing_slots": sorted(missing)}
+
+
 @app.post("/api/validate")
 async def validate_license(request: LicenseRequest) -> dict:
     """Compatibility endpoint used by the iOS login screen."""
@@ -537,11 +612,9 @@ async def get_protected_catalog(
 ) -> Response:
     """Authorised metadata only. No public endpoint lists UUIDs or hashes."""
     await require_resource_quota(request, "catalog")
-    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
-        raise HTTPException(503, "Private catalog backend unavailable.")
     try:
-        raw = await asyncio.to_thread(download_private, request.app_id, "catalog_metadata_v2")
-    except (httpx.HTTPError, ValueError, RuntimeError):
+        raw = await asyncio.to_thread(local_storage.load_catalog, request.app_id)
+    except (OSError, ValueError, RuntimeError):
         raise HTTPException(503, "Private metadata unavailable.")
     raw = render_hologram_links(_validate_private_metadata(raw, request.app_id))
     encrypted = encrypt_private_response(raw, request, claims, "catalog")
@@ -817,44 +890,22 @@ async def get_package(
     permitted = claims.get("allowed_slots")
     if permitted is not None and (not isinstance(permitted, list) or slot not in permitted):
         raise HTTPException(403, "Slot not permitted for this key.")
-    # Every request is independently license-checked above. Only the Render
-    # server holds the private signing key. Do NOT reveal Storage URLs/keys
-    # to the iOS application. The bridge is the canonical storage source.
-    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") == "bridge":
-        try:
-            data = await asyncio.to_thread(download_private, request.app_id, slot)
-        except (httpx.HTTPError, ValueError, RuntimeError):
-            raise HTTPException(503, "Private package storage unavailable.")
-        encrypted = encrypt_private_response(data, request, claims, slot)
-        return Response(encrypted, media_type="application/json", headers={
-            "Cache-Control": "no-store, private",
-            "Pragma": "no-cache",
-            "X-Content-Type-Options": "nosniff",
-        })
-    # No local patch directory in production. The only supported production
-    # source is authenticated private Storage; test fixtures opt in explicitly.
-    if os.environ.get("VM_TEST_LOCAL_PATCHES") != "1":
-        raise HTTPException(503, "Private Storage required.")
-    root, slots = private_catalog()
-    entry = slots.get(slot)
-    if not isinstance(entry, dict):
-        raise HTTPException(404, "Unknown package.")
-    filename, expected = entry.get("file"), entry.get("sha256")
-    if not isinstance(filename, str) or not filename.endswith("." + request.app_id):
-        raise HTTPException(503, "Private catalog entry invalid.")
-    if not isinstance(expected, str) or re.fullmatch(r"[a-f0-9]{64}", expected) is None:
-        raise HTTPException(503, "Private digest invalid.")
-    target = (root / filename).resolve()
-    if not target.is_relative_to(root) or not target.is_file():
-        raise HTTPException(503, "Private package unavailable.")
+    # Package bytes and catalog metadata are stored only on Render's
+    # persistent disk. The mobile app never receives a filesystem path.
     try:
-        if not 0 < target.stat().st_size <= MAX_PACKAGE_BYTES:
-            raise ValueError("Package size invalid")
-        contents = target.read_bytes()
-    except (OSError, ValueError):
+        raw_catalog = await asyncio.to_thread(local_storage.load_catalog, request.app_id)
+        catalog = json.loads(_validate_private_metadata(raw_catalog, request.app_id))
+        entry = catalog["slots"].get(slot)
+        if not isinstance(entry, dict):
+            raise HTTPException(404, "Unknown package.")
+        expected = entry.get("sha256")
+        if not isinstance(expected, str):
+            raise HTTPException(503, "Private catalog entry invalid.")
+        contents = await asyncio.to_thread(local_storage.load_package, request.app_id, slot, expected)
+    except HTTPException:
+        raise
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError):
         raise HTTPException(503, "Private package unavailable.")
-    if hashlib.sha256(contents).hexdigest() != expected:
-        raise HTTPException(503, "Package failed SHA-256 verification.")
     encrypted = encrypt_private_response(contents, request, claims, slot)
     return Response(encrypted, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
@@ -867,12 +918,10 @@ async def get_package(
 from services.greeg_3105_private import bolsa_visual_api
 
 async def _bolsa_artwork_only() -> dict[str, str]:
-    if os.environ.get("VM_PRIVATE_STORAGE_BACKEND") != "bridge":
-        raise HTTPException(503, "Miniaturas temporalmente no disponibles.")
     try:
-        raw = await asyncio.to_thread(download_private, "3105", "catalog_metadata_v2")
+        raw = await asyncio.to_thread(local_storage.load_catalog, "3105")
         catalog = json.loads(render_hologram_links(_validate_private_metadata(raw, "3105")))
-    except (httpx.HTTPError, ValueError, RuntimeError):
+    except (OSError, ValueError, RuntimeError, HTTPException):
         raise HTTPException(503, "Miniaturas temporalmente no disponibles.")
     allowed = ("holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
                "holo_relieve", "holo_plasmatic", "holo_verde", "holo_neblusa", "holo_tocino")
