@@ -29,6 +29,25 @@ class ContainerAccessTests(unittest.TestCase):
         self.assertIn("case accessGrantDenied(String)", SERVICE)
         self.assertIn('issues.append("\\(label): " + error.localizedDescription)', SERVICE)
 
+    def test_activation_refreshes_render_catalog_before_checking_option_availability(self):
+        coordinator = SERVICE.split("enum DRTCombinedPatchCoordinator", 1)[1]
+        refresh = coordinator.index("refreshRemoteCatalogNow()")
+        availability = coordinator.index("DRTPrivatePatchMetadata.isEnabled")
+        self.assertLess(refresh, availability)
+        self.assertIn("refreshCatalog(force: true)", SERVICE)
+
+    def test_activation_target_path_is_read_from_the_server_delivered_package(self):
+        preflight = SERVICE.split("fileprivate static func preflightTarget", 1)[1].split(
+            "private static func bundledPackage", 1
+        )[0]
+        package_loader = SERVICE.split("private static func bundledPackage", 1)[1].split(
+            "\\n}", 1
+        )[0]
+        self.assertIn("bundledPackage(slot, refreshCatalog: false, cacheOnly: false)", preflight)
+        self.assertIn("PatchPackageCodec.decode(data, password: nil)", package_loader)
+        self.assertIn("project.rules.first", package_loader)
+        self.assertNotIn("Documents/contentcache/", SERVICE)
+
     def test_device_service_releases_root_grants_through_the_selected_access_backend(self):
         self.assertIn("SandboxAccess.release(grant)", DEVICE)
         self.assertNotIn("bad_query_release(grant)", DEVICE)
