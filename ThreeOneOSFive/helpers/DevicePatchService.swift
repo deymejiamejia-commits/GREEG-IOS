@@ -89,7 +89,7 @@ enum DevicePatchService {
             let inspection = try inspectRestore(receipt: receipt)
             guard inspection.changedTargets.isEmpty else {
                 throw PatchPackageError.restoreTargetsChanged(
-                    inspection.changedTargets.map(\\.displayPath)
+                    inspection.changedTargets.map(\.displayPath)
                 )
             }
             try restore(receipt: receipt, allowChangedTargets: false)
