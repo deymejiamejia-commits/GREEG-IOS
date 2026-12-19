@@ -23,7 +23,7 @@ from services.greeg_3105_private.package_validation import validate_package_enve
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
-from fastapi.responses import Response, JSONResponse
+from fastapi.responses import Response, JSONResponse, FileResponse
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -295,6 +295,26 @@ async def nexus_ui(app_id: Literal["3105", "3106"] = "3105") -> Response:
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
+
+@app.get("/api/v1/avatar3d/preview.glb")
+async def avatar3d_preview() -> Response:
+    """Serve only the explicitly enabled visual preview, never private packages."""
+    if os.environ.get("AVATAR3D_PUBLIC_PREVIEW") != "1":
+        raise HTTPException(404, "Preview unavailable.")
+    model = Path("/var/data/vestuario/personajes_glb/prueba-11807385.glb")
+    try:
+        if model.is_symlink() or not model.is_file() or not 12 <= model.stat().st_size <= 32 * 1024 * 1024:
+            raise HTTPException(404, "Preview unavailable.")
+        with model.open("rb") as stream:
+            if stream.read(4) != b"glTF":
+                raise HTTPException(503, "Invalid preview model.")
+    except OSError:
+        raise HTTPException(404, "Preview unavailable.")
+    return FileResponse(model, media_type="model/gltf-binary", headers={
+        "Cache-Control": "public, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+    })
+
 
 def _require_private_admin(http_request: Request) -> None:
     configured = os.environ.get("ITUNES_STORE_PRIVATE_ADMIN_TOKEN", "")
