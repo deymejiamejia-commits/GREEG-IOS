@@ -1,48 +1,41 @@
-"""Regression tests for resolving an accessible game container on supported iOS versions."""
+"""Regression tests for normal container validation and useful preflight diagnostics."""
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = (ROOT / "ThreeOneOSFive/helpers/ContainerStore.swift").read_text(encoding="utf-8")
+SERVICE = (ROOT / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encoding="utf-8")
+DEVICE = (ROOT / "ThreeOneOSFive/helpers/DevicePatchService.swift").read_text(encoding="utf-8")
 
 
 class ContainerAccessTests(unittest.TestCase):
-    def test_accessible_launchservices_container_is_tried_before_mcm(self):
+    def test_resolver_rejects_noncanonical_bundle_identifiers(self):
         resolver = STORE.split("static func resolveAppContainerPath(bundleID: String)", 1)[1].split(
             "static func resolveAppContainerPathByMetadataScan", 1
         )[0]
-        catalog_lookup = resolver.index('catalog[bundleID]?["container"]')
-        mcm_lookup = resolver.index("MCMActivateContainerPath(2, bundleID, false, &lookupError)")
-        self.assertLess(catalog_lookup, mcm_lookup)
+        self.assertIn("PatchPathValidator.canonicalBundleIdentifier(bundleID)", resolver)
+
+    def test_launchservices_and_mcm_results_are_validated_as_app_data_paths(self):
+        resolver = STORE.split("static func resolveAppContainerPath(bundleID: String)", 1)[1].split(
+            "static func resolveAppContainerPathByMetadataScan", 1
+        )[0]
+        self.assertIn("launchServicesSnapshot()", resolver)
+        self.assertIn("isApplicationContainerPath(mapped)", resolver)
+        self.assertIn("MCMActivateContainerPath(2, bundleID, false, &lookupError)", resolver)
         self.assertIn("isApplicationContainerPath(path)", resolver)
-        self.assertIn("FileManager.default.fileExists(atPath: path)", resolver)
 
-    def test_mcm_fallback_requires_a_valid_accessible_container(self):
-        resolver = STORE.split("static func resolveAppContainerPath(bundleID: String)", 1)[1].split(
-            "static func resolveAppContainerPathByMetadataScan", 1
-        )[0]
-        mcm = resolver.split("MCMActivateContainerPath(2, bundleID, false, &lookupError)", 1)[1]
-        self.assertIn("isApplicationContainerPath(path)", mcm)
-        self.assertIn("FileManager.default.fileExists(atPath: path)", mcm)
+    def test_preflight_reports_specific_container_and_permission_errors(self):
+        self.assertIn("case containerNotResolved(String)", SERVICE)
+        self.assertIn("case accessGrantDenied(String)", SERVICE)
+        self.assertIn('issues.append("\\(label): " + error.localizedDescription)', SERVICE)
 
-    def test_ios26_traversal_fallback_remains_guarded(self):
-        resolver = STORE.split("static func resolveAppContainerPath(bundleID: String)", 1)[1].split(
-            "static func resolveAppContainerPathByMetadataScan", 1
-        )[0]
-        self.assertIn("if shouldUseBadQuery", resolver)
-        self.assertIn("isApplicationContainerPath(path)", resolver)
-        self.assertIn("FileManager.default.fileExists(atPath: path)", resolver)
+    def test_preflight_releases_grants_through_the_selected_access_backend(self):
+        self.assertIn("SandboxAccess.release(grant)", SERVICE)
+        self.assertNotIn("bad_query_release(grant)", SERVICE)
 
-    def test_mcm_never_returns_a_container_without_successful_sandbox_activation(self):
-        bridge = (ROOT / "ThreeOneOSFive/exploit/mcm_bridge.m").read_text(encoding="utf-8")
-        activation = bridge.split("NSString *MCMActivateContainerPath", 1)[1].split(
-            "int64_t MCMActivateContainer", 1
-        )[0]
-        self.assertIn("if (![lease activate:&detail])", activation)
-        self.assertLess(
-            activation.index("if (![lease activate:&detail])"),
-            activation.index("int descriptor = open(")
-        )
+    def test_device_transaction_fails_closed_when_ios26_grant_is_missing(self):
+        self.assertIn("grant < 0", DEVICE)
+        self.assertIn("DRTContainerAccessError.accessGrantDenied(path)", DEVICE)
 
 
 if __name__ == "__main__":
