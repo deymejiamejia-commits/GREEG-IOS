@@ -19,6 +19,7 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.render_services import client_attestation_request, license_validate
 from services.greeg_3105_private import local_storage
+from services.greeg_3105_private.package_validation import validate_package_envelope
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
@@ -336,6 +337,9 @@ async def upload_private_package(
         raw = await http_request.body()
         if not raw or len(raw) > MAX_PACKAGE_BYTES:
             raise HTTPException(413, "Invalid package size.")
+        # Match the native .3105 envelope identity as well as its catalog digest.
+        # A valid SHA alone can still describe a different package UUID.
+        validate_package_envelope(raw, entry.get("packageID", ""))
         actual = await asyncio.to_thread(local_storage.save_package, app_id, slot, raw, expected)
     except HTTPException:
         raise
@@ -358,7 +362,8 @@ async def private_storage_status(app_id: Literal["3105", "3106"], http_request: 
     missing = []
     for slot, entry in catalog["slots"].items():
         try:
-            local_storage.load_package(app_id, slot, entry["sha256"])
+            package_bytes = local_storage.load_package(app_id, slot, entry["sha256"])
+            validate_package_envelope(package_bytes, entry["packageID"])
             stored.append(slot)
         except (OSError, ValueError, KeyError, TypeError):
             missing.append(slot)
@@ -810,6 +815,7 @@ async def get_package(
         if not isinstance(expected, str):
             raise HTTPException(503, "Private catalog entry invalid.")
         contents = await asyncio.to_thread(local_storage.load_package, request.app_id, slot, expected)
+        validate_package_envelope(contents, entry.get("packageID", ""))
     except HTTPException:
         raise
     except (OSError, ValueError, RuntimeError, KeyError, TypeError):
