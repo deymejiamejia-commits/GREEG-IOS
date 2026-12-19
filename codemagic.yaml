@@ -305,13 +305,14 @@ workflows:
           # La ruta del artefacto solo se crea después de verificar el ZIP completo.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          # Crear el ZIP desde el directorio padre para que Payload/ quede
-          # exactamente en la raíz del archivo. Evitar --keepParent aquí:
-          # GBox busca Payload/<App>.app/Info.plist y rechaza bundles anidados.
-          # Usar ditto para generar un ZIP compatible con instaladores iOS.
-          # --keepParent mantiene Payload/ como raíz y --norsrc evita
-          # metadatos/resource forks de macOS dentro de la IPA.
-          /usr/bin/ditto -c -k --norsrc --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
+          # Crear la IPA desde OUTPUT_DIR: el único nivel superior será Payload/,
+          # con 3105.app directamente dentro. zip -X excluye atributos extra de macOS.
+          # Esta estructura es la que esperan instaladores y firmadores iOS:
+          # Payload/3105.app/Info.plist (nunca Payload/Payload/3105.app).
+          (
+            cd "$OUTPUT_DIR"
+            /usr/bin/zip -qry -X "$STAGED_ZIP" Payload
+          )
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
 
