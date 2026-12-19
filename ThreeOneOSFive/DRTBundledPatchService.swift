@@ -536,6 +536,18 @@ enum GREEGProtectedPatchDelivery {
         return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
 
+    /// Prepara en segundo plano solo el paquete de la opción seleccionada.
+    /// La selección no aplica cambios; la activación sigue siendo explícita.
+    static func prefetchSelected(_ slot: DRTBundledPatchSlot) {
+        DispatchQueue.global(qos: .utility).async {
+            do {
+                try DRTBundledPatchService.prepareShortcutPackages([slot])
+            } catch {
+                // La activación vuelve a validar y mostrará el error real si hace falta.
+            }
+        }
+    }
+
     // Elimina paquetes en claro dejados por versiones antiguas.
     // Esta versión guarda los paquetes preparados solo como ciphertext AES-GCM autenticado
     // en DRTEncryptedShortcutPackages; nunca escribe el paquete original directamente.
@@ -724,6 +736,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case holoMorty = "HOLO_MORTY"
     case holoBichoRaro = "HOLO_BICHO_RARO"
     case holoGreggLogo = "HOLO_GREGG_LOGO"
+    case holoRelieve = "HOLO_RELIEVE"
+    case holoPlasmatic = "HOLO_PLASMATIC"
     case textureGoku = "TEXTURE_GOKU"
     case textureGordo = "TEXTURE_GORDO"
     case textureJavierMiller = "TEXTURE_JAVIER_MILLER"
@@ -751,6 +765,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_raro"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
+        case .holoRelieve: return "holo_relieve"
+        case .holoPlasmatic: return "holo_plasmatic"
         case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
@@ -781,7 +797,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
@@ -1544,14 +1560,14 @@ private enum DRTCombinedSelectionError: LocalizedError {
 }
 
 /// Aplica únicamente las categorías incluidas en la selección guardada.
-private enum DRTCombinedPatchCoordinator {
+enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
         // ACTIVAR consume los paquetes cifrados preparados al pulsar Guardar.
         // No hace llamadas de red desde el App Intent.
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
-            .holoMorty, .holoBichoRaro, .holoGreggLogo, .neblusa, .tocino,
+            .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoPlasmatic, .neblusa, .tocino,
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
             .head, .headAntenna, .neck, .neckAntenna,
