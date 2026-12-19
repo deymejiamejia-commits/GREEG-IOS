@@ -1032,9 +1032,10 @@ enum DRTBundledPatchService {
             guard let remotePackage, let rule = remotePackage.project.rules.first else {
                 throw DRTBundledPatchError.unexpectedContents
             }
-            try requireExistingGameTarget(for: slot.group,
-                                          relativePathOverride: rule.relativePath,
-                                          bundleIDOverride: rule.bundleID)
+            guard (try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID,
+                  (try? PatchPathValidator.canonicalRelativePath(rule.relativePath)) == rule.relativePath else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
         }
         if let previouslyActive = activeSlot(in: slot.group) {
             guard let receipt = latestReceipt(for: previouslyActive)
@@ -1156,45 +1157,13 @@ enum DRTBundledPatchService {
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
-        try requireExistingGameTarget(for: slot.group,
-                                      relativePathOverride: rule.relativePath,
-                                      bundleIDOverride: rule.bundleID)
+        // Validar la ruta del paquete sin buscar ni abrir el contenedor de otra app.
+        guard !rule.bundleID.isEmpty,
+              (try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID,
+              (try? PatchPathValidator.canonicalRelativePath(rule.relativePath)) == rule.relativePath else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
         return package
-    }
-
-    fileprivate static func requireExistingGameTarget(
-        for group: DRTBundledPatchGroup,
-        relativePathOverride: String? = nil,
-        bundleIDOverride: String? = nil
-    ) throws {
-        guard let bundleID = bundleIDOverride, !bundleID.isEmpty else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        guard let containerPath = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
-              ContainerStore.isApplicationContainerPath(containerPath)
-        else {
-            throw DRTContainerAccessError.containerNotResolved(bundleID)
-        }
-        guard let relativePath = relativePathOverride,
-              !relativePath.isEmpty,
-              (try? PatchPathValidator.canonicalRelativePath(relativePath)) == relativePath else {
-            throw DRTBundledPatchError.unexpectedContents
-        }
-        // La verificación de rutas utiliza el mismo permiso temporal que
-        // DevicePatchService.apply y restore. No asume acceso al otro sandbox.
-        let grant = ContainerStore.grantContainerAccess(containerPath)
-        let requiresGrant = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
-        guard !requiresGrant || grant >= 0 else {
-            throw DRTContainerAccessError.accessGrantDenied(containerPath)
-        }
-        defer { if grant >= 0 { SandboxAccess.release(grant) } }
-        let root = URL(fileURLWithPath: containerPath, isDirectory: true)
-        let target = try PatchPathValidator.resolveContainedTargetURL(
-            relativePath: relativePath, containerRoot: root
-        )
-        guard FileManager.default.fileExists(atPath: target.path) else {
-            throw DRTBundledPatchError.targetMissing
-        }
     }
 
     private static func bundledPackage(
