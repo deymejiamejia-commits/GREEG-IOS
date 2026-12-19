@@ -164,6 +164,9 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
+          # Eliminar productos antiguos para que ningún ProtectedPackages de
+          # una compilación anterior sobreviva en DerivedData.
+          rm -rf "$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos"
 
           # Guardar el log completo aunque xcodebuild falle, para diagnosticar
           # errores reales de Swift/Xcode desde los artefactos de Codemagic.
