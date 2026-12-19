@@ -89,7 +89,7 @@ enum DevicePatchService {
             let inspection = try inspectRestore(receipt: receipt)
             guard inspection.changedTargets.isEmpty else {
                 throw PatchPackageError.restoreTargetsChanged(
-                    inspection.changedTargets.map(\.displayPath)
+                    inspection.changedTargets.map(\\.displayPath)
                 )
             }
             try restore(receipt: receipt, allowChangedTargets: false)
@@ -111,14 +111,23 @@ enum DevicePatchService {
         operation: ([String: URL]) throws -> T
     ) throws -> T {
         var roots: [String: URL] = [:]
+        var accessGrants: [Int64] = []
+        defer {
+            for grant in accessGrants { SandboxAccess.release(grant) }
+        }
 
         for bundleID in bundleIDs {
             guard let path = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
                   ContainerStore.isApplicationContainerPath(path) else {
                 throw DRTContainerAccessError.containerNotResolved(bundleID)
             }
-            // La resolución identifica el contenedor; el acceso efectivo a cada
-            // carpeta destino se solicita en PatchTransaction, junto al archivo.
+            // Mantiene el permiso durante toda la transacción de archivos.
+            let grant = ContainerStore.grantContainerAccess(path)
+            if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26,
+               grant < 0 {
+                throw DRTContainerAccessError.accessGrantDenied(path)
+            }
+            if grant >= 0 { accessGrants.append(grant) }
             roots[bundleID] = PatchPathValidator.canonicalFileURL(
                 URL(fileURLWithPath: path, isDirectory: true)
             )
