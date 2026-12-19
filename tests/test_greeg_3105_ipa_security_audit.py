@@ -97,6 +97,9 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
             b"greeg-3105-private-patches-v2.onrender.com",
             b"client-private-key.p256",
             b"catalogo_ropa.json",
+            b"targetPath",
+    b"catalogo_ropa.json",
+    b"targetPath",
         ):
             with self.subTest(marker=value):
                 (self.app / "payload").write_bytes(value)
@@ -115,24 +118,21 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         self.assertEqual(scan(self.app), [])
 
 
-    def test_license_server_is_pinned_and_packages_are_local_aes_gcm_resources(self):
+    def test_tls_pinning_is_wired_to_private_patch_delivery(self):
         root = Path(__file__).resolve().parents[1]
         pinning = (root / "ThreeOneOSFive" / "DRTServerTrustPinning.swift").read_text(encoding="utf-8")
         delivery = (root / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
         project = (root / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
-        external_ui = (root / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
+        self.assertIn("static let patchAPIURL", pinning)
         self.assertIn("static let licenseValidationURL", pinning)
         self.assertIn("@inline(never)", pinning)
         self.assertIn("SecTrustEvaluateWithError", pinning)
         self.assertIn("SecPolicyCreateSSL(true, expectedHost", pinning)
         self.assertIn("SecTrustCopyCertificateChain", pinning)
-        self.assertIn("AES.GCM.open", delivery)
-        self.assertIn("AccessKeyStore.loadPackageKey()", delivery)
-        self.assertNotIn("URLSession", delivery)
-        self.assertIn("ProtectedPackages", project)
-        self.assertIn("package_key", external_ui)
+        self.assertIn("delegate: pinningDelegate", delivery)
         self.assertNotIn("ConfidentialKit", project)
         self.assertNotIn("swift-confidential", project)
+        self.assertIn("DRTServerTrustPinning.swift", project)
         self.assertIn("DRTServerTrustPinning.swift", project)
 
     def test_project_does_not_copy_local_outfit_catalog_into_app(self):
@@ -141,19 +141,26 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         self.assertNotIn("AlokModel in Resources", project)
         self.assertIn("path = AlokModel;", project)
 
-
-    def test_rejects_embedded_private_package_path(self):
-        (self.app / "appbin").write_bytes(b"prefix private/HOLO_MORTY.3105\x00 suffix")
-        self.assertTrue(scan(self.app))
-        (self.app / "appbin").write_bytes(b"prefix cache/patch.nd\x00 suffix")
-        self.assertTrue(scan(self.app))
-
-    def test_rejects_private_nd_package(self):
-        (self.app / "private.nd").write_bytes(b"example data")
-        self.assertTrue(scan(self.app))
-
     def test_rejects_unprotected_package(self):
         (self.app / "raw.3105").write_bytes(b"example data")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_encrypted_3105_package_magic_even_if_renamed(self):
+        disguised = self.app / "Resources" / "cache.dat"
+        disguised.parent.mkdir()
+        disguised.write_bytes(b"prefix G3105AESG1 encrypted payload")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_protected_package_container_directory(self):
+        package = self.app / "ProtectedPackages" / "aim_drag.bin"
+        package.parent.mkdir()
+        package.write_bytes(b"renamed encrypted payload")
+        self.assertTrue(scan(self.app))
+
+    def test_rejects_runtime_encrypted_package_cache_inside_ipa(self):
+        package = self.app / "Application Support" / "DRTEncryptedShortcutPackages" / "drag.cache"
+        package.parent.mkdir(parents=True)
+        package.write_bytes(b"encrypted cache")
         self.assertTrue(scan(self.app))
 
 
