@@ -21,6 +21,10 @@ class Protected3105BuildTests(unittest.TestCase):
         keep = assets / "VMStoreVIPLogin.imageset"
         keep.mkdir()
         (keep / "login.jpg").write_bytes(b"keep me")
+        package_dir = base / "ProtectedPackages"
+        package_dir.mkdir()
+        (package_dir / "aim_drag.3105").write_bytes(b"old package")
+        (package_dir / "renamed.cache").write_bytes(b"G3105AESG1 encrypted payload")
         (base / "DRTBundledPatchService.swift").write_text(
             "guard GREEGProtectedPatchDelivery.isEnabled else { throw error }\\n"
             "try ensureRemoteCatalog()\\n"
@@ -53,6 +57,9 @@ class Protected3105BuildTests(unittest.TestCase):
         base = self.root / "ThreeOneOSFive"
         self.assertTrue((base / "Assets.xcassets/VMStoreVIPLogin.imageset/login.jpg").exists())
         self.assertFalse((base / "Assets.xcassets/DRTVaultExample0.dataset").exists())
+        self.assertFalse((base / "ProtectedPackages").exists())
+        self.assertFalse(list(base.rglob("*.3105")))
+        self.assertFalse(any(b"G3105AESG1" in p.read_bytes() for p in base.rglob("*") if p.is_file()))
         swift = (base / "DRTBundledPatchService.swift").read_text()
         self.assertNotIn("vaultKey", swift)
         self.assertNotIn("encryptedVaultData", swift)
