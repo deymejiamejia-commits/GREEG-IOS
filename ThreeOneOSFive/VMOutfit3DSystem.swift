@@ -31,11 +31,12 @@ enum VMFixedCharacterRenderer {
     static func install(in view: SCNView, coordinator: VMFixedCharacterCoordinator,
                         remoteModelURL: URL? = nil,
                         remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:],
+                        usePreview: Bool = false,
                         onLoaded: @escaping () -> Void = {}) {
         guard let scene = view.scene else { return }
         let identity = ObjectIdentifier(scene)
-        let selectedURL = previewURL ?? remoteModelURL
-        let remoteID = selectedURL?.absoluteString ?? ""
+        let remoteModelURL = usePreview ? (previewURL ?? remoteModelURL) : remoteModelURL
+        let remoteID = remoteModelURL?.absoluteString ?? ""
         if coordinator.sceneIdentity == identity,
            coordinator.modelURLString == remoteID,
            (coordinator.isLoading || scene.rootNode.childNode(withName: characterName, recursively: false) != nil) {
@@ -62,7 +63,7 @@ enum VMFixedCharacterRenderer {
                     view.setNeedsDisplay()
                     onLoaded()
                 }
-                guard let remoteModelURL = selectedURL else {
+                guard let remoteModelURL else {
                     coordinator.isLoading = false
                     if baseModel == nil {
                         NSLog("NEXUS: no se pudo preparar el personaje base local")
