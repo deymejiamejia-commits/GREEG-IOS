@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		E3105A000000000000000001 /* ProtectedPackages in Resources */ = {isa = PBXBuildFile; fileRef = E3105A000000000000000002 /* ProtectedPackages */; };
 		3105E203 /* CleanerSafetySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105E103; };
 		3105M200 /* AltStoreSourceAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M100; };
 		WQ3105A4 /* worse_query.m in Sources */ = {isa = PBXBuildFile; fileRef = WQ3105A5; };
@@ -97,7 +96,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		E3105A000000000000000002 /* ProtectedPackages */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ProtectedPackages; sourceTree = "<group>"; };
 		3105E103 /* CleanerSafetySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanerSafetySupport.swift; sourceTree = "<group>"; };
 		3105M100 /* AltStoreSourceAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AltStoreSourceAdapter.swift; sourceTree = "<group>"; };
 		WQ3105A5 /* worse_query.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = vendor/worse_query/worse_query.m; sourceTree = "<group>"; };
@@ -236,7 +234,6 @@
 				DRT90002 /* DRTExternalUI.swift */,
 				A10A10A10A10A10A10A10A11 /* AlokModel */,
 				DRT90004 /* DRTBundledPatchService.swift */,
-				E3105A000000000000000002 /* ProtectedPackages */,
 				D7A7B1000000000000000002 /* DRTRuntimeIntegrity.swift */,
 				D7A7B1000000000000000004 /* DRTClientAttestation.swift */,
 				DRTSEC000000000000000002 /* DRTServerTrustPinning.swift */,
@@ -466,7 +463,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				3105A211,
-				E3105A000000000000000001 /* ProtectedPackages in Resources */,
 				3105A228,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
