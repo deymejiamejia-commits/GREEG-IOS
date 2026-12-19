@@ -1,8 +1,7 @@
 """Local-only pseudonymous security monitoring.
 
-Distributed Supabase quotas/audit were intentionally removed. The mandatory
-per-instance rate limits remain in rate_limit.py; this module never performs
-network requests or sends telemetry to an external database.
+Only local pseudonymous monitoring is retained. Mandatory per-instance
+rate limits remain in rate_limit.py; this module performs no network calls.
 """
 from __future__ import annotations
 
