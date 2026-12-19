@@ -186,6 +186,8 @@ workflows:
             DEBUG_INFORMATION_FORMAT=dwarf \
             ENABLE_NS_ASSERTIONS=NO \
             GCC_SYMBOLS_PRIVATE_EXTERN=YES \
+            INFOPLIST_FILE="$CM_BUILD_DIR/ThreeOneOSFive/Info.plist" \
+            GENERATE_INFOPLIST_FILE=NO \
             build 2>&1 | tee "$CM_BUILD_DIR/build/ios/ipa/xcodebuild-release.log"
 
       - name: "4 - Empaquetar Payload en IPA"
