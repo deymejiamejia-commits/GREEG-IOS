@@ -828,8 +828,8 @@ async def get_package(
         # Log only the exception class and package coordinates; never log
         # package bytes, hashes, keys, device identifiers, or filesystem paths.
         logging.getLogger(__name__).error(
-            "Private package rejected during retrieval (app_id=%s, slot=%s, reason=%s)",
-            request.app_id, slot, type(exc).__name__,
+            "Private package rejected during retrieval (app_id=%s, slot=%s, reason=%s, detail=%s)",
+            request.app_id, slot, type(exc).__name__, str(exc)[:120],
         )
         raise HTTPException(503, "Private package failed server-side integrity validation.")
     encrypted = encrypt_private_response(contents, request, claims, slot)
