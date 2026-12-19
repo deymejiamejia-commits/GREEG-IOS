@@ -1546,7 +1546,7 @@ private enum DRTCombinedPatchCoordinator {
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
-            .holoMorty, .holoBichoRaro, .holoGreggLogo, .neblusa, .tocino
+            .holoMorty, .holoBichoRaro, .holoGreggLogo, .neblusa, .tocino,
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
             .head, .headAntenna, .neck, .neckAntenna,
@@ -1564,7 +1564,12 @@ private enum DRTCombinedPatchCoordinator {
             case .textures: return allowedTextures.contains(slot)
             }
         }
+        // IDs explícitos de la combinación que se va a aplicar: evita procesar
+        // dos veces la misma opción aunque llegue repetida desde una selección guardada.
+        let trackedSlots = slots
+        let trackedSlotIDs = trackedSlots.map(\.rawValue)
         guard (1...4).contains(slots.count),
+              Set(trackedSlotIDs).count == trackedSlotIDs.count,
               Set(slots.map { String(describing: $0.group) }).count == slots.count,
               allSlotsAllowed else {
             throw DRTCombinedSelectionError.incomplete
