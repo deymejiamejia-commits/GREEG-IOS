@@ -38,5 +38,16 @@ class ContainerAccessTests(unittest.TestCase):
         self.assertIn("DRTContainerAccessError.accessGrantDenied(path)", DEVICE)
 
 
+    def test_activation_preflight_does_not_require_a_preexisting_package_cache(self):
+        preflight = SERVICE.split("fileprivate static func preflightTarget", 1)[1].split(
+            "private static func bundledPackage", 1
+        )[0]
+        self.assertIn("cacheOnly: false", preflight)
+        self.assertNotIn("cacheOnly: true", preflight)
+
+    def test_preflight_surfaces_the_real_error_instead_of_claiming_container_failure(self):
+        self.assertIn('issues.append("\\(label): " + error.localizedDescription)', SERVICE)
+        self.assertIn('log("patch: preflight failed for', SERVICE)
+
 if __name__ == "__main__":
     unittest.main()
