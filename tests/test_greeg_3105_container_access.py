@@ -29,9 +29,9 @@ class ContainerAccessTests(unittest.TestCase):
         self.assertIn("case accessGrantDenied(String)", SERVICE)
         self.assertIn('issues.append("\\(label): " + error.localizedDescription)', SERVICE)
 
-    def test_preflight_releases_grants_through_the_selected_access_backend(self):
-        self.assertIn("SandboxAccess.release(grant)", SERVICE)
-        self.assertNotIn("bad_query_release(grant)", SERVICE)
+    def test_device_service_releases_root_grants_through_the_selected_access_backend(self):
+        self.assertIn("SandboxAccess.release(grant)", DEVICE)
+        self.assertNotIn("bad_query_release(grant)", DEVICE)
 
     def test_device_service_keeps_successful_root_grants_for_the_full_transaction(self):
         self.assertIn("var accessGrants: [Int64] = []", DEVICE)
