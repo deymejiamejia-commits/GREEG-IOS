@@ -48,6 +48,15 @@ SERVER_SECRET_MARKERS = (
 )
 SECRET_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in SERVER_SECRET_MARKERS)
 CLIENT_MARKER_PATTERNS = tuple(re.compile(re.escape(marker), re.IGNORECASE) for marker in DESCRIPTIVE_CLIENT_MARKERS)
+
+# Stable file signature for this encrypted package format. Reject it even
+# when a package has been renamed to a generic extension.
+PRIVATE_PACKAGE_SIGNATURES = (b"G3105AESG1",)
+FORBIDDEN_PACKAGE_DIRECTORIES = {
+    "protectedpackages",
+    "drtencryptedshortcutpackages",
+    "drtprivateshortcutpackages",
+}
 def _utf16_filename_pattern(prefix: bytes, little_endian: bool) -> re.Pattern[bytes]:
     encoded_prefix = b"".join(
         bytes((byte, 0)) if little_endian else bytes((0, byte))
@@ -87,6 +96,9 @@ def scan(app: Path) -> list[str]:
             continue
         relative = path.relative_to(app)
         relative_lower = relative.as_posix().lower()
+        if any(part.lower() in FORBIDDEN_PACKAGE_DIRECTORIES for part in relative.parts):
+            violations.append(f"Private package container found in IPA: {relative}")
+            continue
         if any(part.lower() == "alokmodel" for part in relative.parts) or "catalogo_ropa.json" in relative_lower:
             violations.append(f"Local outfit catalog/resource bundle found in IPA: {relative}")
             continue
@@ -106,6 +118,16 @@ def scan(app: Path) -> list[str]:
                 if not part:
                     break
                 buffer = previous + part
+                package_signature = next(
+                    (marker for marker in PRIVATE_PACKAGE_SIGNATURES if marker in buffer),
+                    None,
+                )
+                if package_signature is not None:
+                    violations.append(
+                        f"Encrypted private 3105 package signature found in {relative}: "
+                        f"{package_signature.decode('ascii')}"
+                    )
+                    break
                 client_match = next(
                     (marker for marker in DESCRIPTIVE_CLIENT_MARKERS
                      if marker.lower() in buffer.lower()),
@@ -149,7 +171,7 @@ def audit(app: Path) -> None:
         for problem in violations:
             print(f"SECURITY AUDIT FAILED: {problem}")
         raise ValueError("Protected IPA contains forbidden local metadata; refusing to package.")
-    print("Protected IPA audit passed: no game paths, outfit catalog or loose .3105 files found.")
+    print("Protected IPA audit passed: no private package folders, encrypted 3105 signatures, game paths, outfit catalog or loose .3105 files found.")
 
 
 def main() -> None:
