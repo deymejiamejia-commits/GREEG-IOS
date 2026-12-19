@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Client-side challenge/signature protocol for the Render -> Supabase bridge.
+/// Client-side challenge/signature protocol for the Render private API.
 /// Each protected API call gets a fresh, one-use challenge. A per-installation
 /// software P-256 key signs requests and is stored in the app-private directory.
 enum DRTClientAttestation {
