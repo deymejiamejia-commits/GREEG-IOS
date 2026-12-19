@@ -309,20 +309,35 @@ workflows:
           # La ruta del artefacto solo se crea después de verificar el ZIP completo.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          # Crear la IPA desde OUTPUT_DIR: el único nivel superior será Payload/,
-          # con 3105.app directamente dentro. zip -X excluye atributos extra de macOS.
-          # Esta estructura es la que esperan instaladores y firmadores iOS:
-          # Payload/3105.app/Info.plist (nunca Payload/Payload/3105.app).
-          (
-            cd "$OUTPUT_DIR"
-            /usr/bin/zip -qry -X "$STAGED_ZIP" Payload
-          )
+          # Empaquetar con ditto: conserva los enlaces simbólicos y los modos
+          # Unix del bundle .app (zip puede aplanarlos o alterar metadatos).
+          # --keepParent deja Payload/ como única carpeta de nivel superior.
+          /usr/bin/ditto -c -k --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
+          echo "=== Estructura real del archivo IPA ==="
+          /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/sed -n '1,25p'
 
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
           /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
+          # Rechazar archivos ZIP con rutas duplicadas o una raíz distinta a Payload/.
+          python3 - "$STAGED_ZIP" <<'PYZIP'
+          import sys, zipfile
+          from pathlib import PurePosixPath
+          path = sys.argv[1]
+          with zipfile.ZipFile(path) as z:
+              names = z.namelist()
+              if len(names) != len(set(names)):
+                  raise SystemExit("IPA inválida: contiene rutas ZIP duplicadas.")
+              roots = {PurePosixPath(n).parts[0] for n in names if PurePosixPath(n).parts}
+              if roots != {"Payload"}:
+                  raise SystemExit(f"IPA inválida: raíz ZIP inesperada: {sorted(roots)}")
+              required = "Payload/3105.app/Info.plist"
+              if required not in names or z.getinfo(required).file_size == 0:
+                  raise SystemExit(f"IPA inválida: falta plist físico: {required}")
+              print("ZIP validado: raíz Payload/, plist no vacío y rutas únicas.")
+          PYZIP
           if /usr/bin/unzip -Z -1 "$STAGED_ZIP" | /usr/bin/grep -E '(^|/)\._'; then
             echo "ERROR: la IPA contiene metadatos AppleDouble/recursos de macOS."
             exit 1
