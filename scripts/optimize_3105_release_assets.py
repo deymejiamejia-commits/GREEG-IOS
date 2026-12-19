@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Reduce 3105 image/model payloads in a disposable CI checkout only."""
 from __future__ import annotations
-import argparse, json, shutil, subprocess, zlib
+import argparse, json, subprocess
 from pathlib import Path
 
-MAGIC = b"NOBJZ1"
-MODEL_PREFIX = "XTerminioCharacterModelPart"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 ALPHA_MAX, OPAQUE_MAX, HIGH_RES_MAX = "1200", "1280", "2048"
 JPEG_QUALITY = "78"
@@ -26,23 +24,6 @@ def image_dimensions(path: Path) -> tuple[int, int]:
         if "pixelWidth:" in line: width = int(line.rsplit(":", 1)[1].strip())
         elif "pixelHeight:" in line: height = int(line.rsplit(":", 1)[1].strip())
     return width, height
-
-def compress_model_assets(assets: Path) -> tuple[int, int]:
-    before = after = 0
-    for index in range(1, 19):
-        path = assets / f"{MODEL_PREFIX}{index}.dataset" / "contents.bin"
-        if not path.is_file(): raise SystemExit(f"Falta la pieza del personaje: {path}")
-        raw = path.read_bytes()
-        before += len(raw)
-        if raw.startswith(MAGIC):
-            after += len(raw); continue
-        packed = MAGIC + len(raw).to_bytes(4, "big") + zlib.compress(raw, 9)
-        if len(packed) < len(raw):
-            if zlib.decompress(packed[len(MAGIC)+4:]) != raw:
-                raise SystemExit(f"Falló la verificación de compresión: {path}")
-            path.write_bytes(packed); after += len(packed)
-        else: after += len(raw)
-    return before, after
 
 def collect_filenames(value):
     if isinstance(value, dict):
@@ -109,24 +90,6 @@ def optimize_images(assets: Path) -> tuple[int, int, int]:
             manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return before, after, changed
 
-def prune_unreferenced_image_sets(project_root: Path, assets: Path) -> list[tuple[str, int]]:
-    suffixes = {".swift", ".m", ".mm", ".h", ".hpp", ".plist", ".storyboard",
-                ".xib", ".html", ".js", ".json", ".strings", ".md"}
-    chunks = []
-    for path in project_root.rglob("*"):
-        if not path.is_file() or assets in path.parents or path.suffix.lower() not in suffixes: continue
-        try: chunks.append(path.read_text(encoding="utf-8", errors="ignore"))
-        except OSError: pass
-    source_text = "\n".join(chunks)
-    removed = []
-    for image_set in sorted(assets.rglob("*.imageset")):
-        if image_set == assets / "AppIcon.appiconset": continue
-        name = image_set.name[:-len(".imageset")]
-        if name in source_text: continue
-        size = sum(f.stat().st_size for f in image_set.rglob("*") if f.is_file())
-        shutil.rmtree(image_set); removed.append((name, size))
-    return removed
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
@@ -135,20 +98,9 @@ def main() -> None:
     if not args.ci_ephemeral:
         raise SystemExit("Se requiere --ci-ephemeral; no se modificará el repositorio fuente.")
     assets = (args.root / "ThreeOneOSFive" / "Assets.xcassets").resolve(strict=True)
-    mb, ma = compress_model_assets(assets)
     ib, ia, count = optimize_images(assets)
-    removed = prune_unreferenced_image_sets(args.root.resolve(), assets)
-    swift = list(assets.parent.rglob("*.swift"))
-    if not any("NexusHomeAvatar" in f.read_text(encoding="utf-8") for f in swift):
-        for i in range(36):
-            folder = assets / f"NexusHomeAvatar{i}.dataset"
-            if folder.is_dir():
-                size = sum(f.stat().st_size for f in folder.iterdir() if f.is_file())
-                removed.append((folder.stem, size)); shutil.rmtree(folder)
-    print(f"Modelo 3D: {mb:,} -> {ma:,} bytes")
     print(f"Imágenes: {count} optimizadas; {ib:,} -> {ia:,} bytes")
-    print(f"Recursos sin referencia retirados solo del build temporal: {len(removed)}")
-    for name, size in removed: print(f"  - {name}: {size:,} bytes")
-    print("Icono, modelo 3D y recursos referenciados conservados.")
+    print("Modelo 3D, datasets y recursos de la app conservados íntegramente.")
+    print("Solo se optimizaron imágenes referenciadas por sus Contents.json.")
 
 if __name__ == "__main__": main()
