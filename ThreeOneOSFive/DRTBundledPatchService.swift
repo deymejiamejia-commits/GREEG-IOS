@@ -1712,6 +1712,40 @@ private enum DRTCombinedPatchCoordinator {
         }
     }
 
+    /// Desactiva únicamente los paquetes registrados por la última activación nativa.
+    static func deactivate(_ slots: [DRTBundledPatchSlot]) throws {
+        let groups = slots.map(\.group)
+        guard !slots.isEmpty, slots.count <= 2,
+              Set(groups.map { String(describing: $0) }).count == slots.count else {
+            throw DRTCombinedSelectionError.incomplete
+        }
+        try DRTBundledPatchService.recoverInterruptedTransactions(in: groups)
+        var failures: [String] = []
+        for slot in slots.reversed() {
+            guard let current = activeSlot(in: slot.group) else { continue }
+            guard current == slot else {
+                failures.append(slot.rawValue + ": el paquete activo no coincide con la selección registrada.")
+                continue
+            }
+            do {
+                _ = try DRTBundledPatchService.toggle(slot)
+                guard activeSlot(in: slot.group) != slot else {
+                    throw DRTBundledPatchError.unexpectedContents
+                }
+                UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
+            } catch {
+                failures.append(slot.rawValue + ": " + error.localizedDescription)
+            }
+        }
+        if !failures.isEmpty {
+            throw DRTCombinedSelectionError.deactivationFailed(failures.joined(separator: "\n"))
+        }
+    }
+
+    private static func activeSlot(in group: DRTBundledPatchGroup) -> DRTBundledPatchSlot? {
+        DRTBundledPatchService.activeSlot(in: group)
+    }
+
     private static func activeHashKey(for slot: DRTBundledPatchSlot) -> String {
         "vmstore.active-package-sha256.\(slot.storageKey.lowercased())"
     }
@@ -1722,7 +1756,6 @@ private enum DRTCombinedPatchCoordinator {
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
-    @State private var texture: DRTBundledPatchSlot?
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
@@ -1747,19 +1780,15 @@ struct DRTSelectionWorkflow: View {
         guard let aim else { return nil }
         return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
     }
-    private var chosenTexture: DRTBundledPatchSlot? {
-        guard let texture else { return nil }
-        return DRTPrivatePatchMetadata.isEnabled(texture) ? texture : nil
-    }
-
     private var ready: Bool {
-        hologram != nil || chosenAim != nil || chosenTexture != nil
-            || DRTSavedPatchProfile.load() != nil
+        hologram != nil || chosenAim != nil
+            || DRTSavedPatchProfile.load()?.hologramSlot != nil
+            || DRTSavedPatchProfile.load()?.aimSlot != nil
     }
 
     private var savedSummary: String? {
         guard let saved = DRTSavedPatchProfile.load() else { return nil }
-        return "\(saved.hologramID) + \(saved.aimID) + \(saved.textureID ?? "")"
+        return [saved.hologramID, saved.aimID].compactMap { $0 }.joined(separator: " + ")
     }
 
     var body: some View {
@@ -1770,11 +1799,11 @@ struct DRTSelectionWorkflow: View {
                 success = false
             }
 
-          Button(action: saveSelection) {
+          Button(action: activateSelection) {
                 HStack(spacing: 12) {
-                    Image(systemName: success ? "checkmark.shield.fill" : "square.and.arrow.down.fill")
+                    Image(systemName: success ? "checkmark.shield.fill" : "bolt.fill")
                         .font(.title3)
-                    Text(success ? "SELECCIÓN GUARDADA" : "GUARDAR SELECCIÓN")
+                    Text(success ? "ACTIVADO" : "ACTIVAR SELECCIÓN")
                         .font(.system(size: 16, weight: .heavy, design: .rounded))
                         .tracking(0.7)
                     Spacer()
@@ -1795,8 +1824,16 @@ struct DRTSelectionWorkflow: View {
                 .shadow(color: DRTPatchUX.gold.opacity(ready ? 0.60 : 0), radius: 12)
                 .opacity(ready ? 1 : 0.45)
             }
-            .disabled(!ready)
-            .accessibilityIdentifier("drt.save.selection")
+            .disabled(!ready || busy)
+            .accessibilityIdentifier("drt.activate.selection")
+
+            Button(action: deactivateSelection) {
+                Label("DESACTIVAR SELECCIÓN", systemImage: "power")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .frame(maxWidth: .infinity, minHeight: 42)
+            }
+            .disabled(busy || UserDefaults.standard.stringArray(forKey: Self.activatedSlotsKey) == nil)
+            .accessibilityIdentifier("drt.deactivate.selection")
 
             section("AIM", subtitle: "ELIGE UNA OPCIÓN",
                     icon: "scope", slots: aims, selected: aim) { slot in
@@ -1805,12 +1842,6 @@ struct DRTSelectionWorkflow: View {
             }
 
 
-
-            section("TEXTURAS", subtitle: "ELIGE UNA TEXTURA", icon: "square.3.layers.3d",
-                    slots: textures, selected: texture) { slot in
-                texture = texture == slot ? nil : slot
-                success = false
-            }
 
             Text("ACTIVA O APAGA AIM Y HOLOGRAMAS DESDE LA APP")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
@@ -1841,7 +1872,6 @@ struct DRTSelectionWorkflow: View {
         .onAppear {
             guard let saved = DRTSavedPatchProfile.load() else { return }
             hologram = saved.hologramSlot
-            texture = saved.textureSlot
             if let a = saved.aimSlot {
                 switch a {
                 case .neckAntenna: aim = .neck
@@ -2019,35 +2049,68 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    private func saveSelection() {
-        guard ready else { return }
+    private static let activatedSlotsKey = "greeg.3105.native-activated-slots.v1"
+
+    private func activateSelection() {
+        guard ready, !busy else { return }
+        let selected = [hologram, chosenAim].compactMap { $0 }
+        guard !selected.isEmpty,
+              Set(selected.map { String(describing: $0.group) }).count == selected.count else {
+            feedback = "Selecciona al menos un holograma o una opción AIM."
+            return
+        }
         guard DRTSavedPatchProfile.save(
             hologram: hologram,
             aim: chosenAim,
-            texture: chosenTexture
+            texture: nil
         ) else {
             feedback = "No se pudo guardar la selección en este iPhone."
             return
         }
-        let selected = [hologram, chosenAim, chosenTexture].compactMap { $0 }
-        success = true
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        guard !selected.isEmpty else {
-            feedback = "Preferencia guardada."
-            return
-        }
+
         busy = true
-        feedback = "Selección guardada. Verificando paquetes privados…"
+        success = false
+        feedback = "Preparando y activando la selección…"
         Task {
             do {
-                try await Task.detached(priority: .utility) {
+                try await Task.detached(priority: .userInitiated) {
                     try DRTBundledPatchService.prepareShortcutPackages(selected)
+                    try DRTCombinedPatchCoordinator.apply(selected)
                 }.value
-                feedback = "Selección guardada y verificada. Ya puedes pulsar ACTIVAR en INICIO."
+                let trackedSlots = selected
+                UserDefaults.standard.set(trackedSlots.map(\.rawValue), forKey: Self.activatedSlotsKey)
+                success = true
+                feedback = "Selección activada correctamente."
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
             } catch {
-                feedback = "La selección quedó guardada, pero no se pudieron preparar los paquetes: " + error.localizedDescription
+                feedback = "No se pudo activar la selección: " + error.localizedDescription
             }
             busy = false
         }
     }
-}
+
+    private func deactivateSelection() {
+        guard !busy else { return }
+        let ids = UserDefaults.standard.stringArray(forKey: Self.activatedSlotsKey) ?? []
+        let selected = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        guard !selected.isEmpty else {
+            feedback = "No hay una selección activa registrada para desactivar."
+            return
+        }
+        busy = true
+        feedback = "Desactivando selección…"
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try DRTCombinedPatchCoordinator.deactivate(selected)
+                }.value
+                UserDefaults.standard.removeObject(forKey: Self.activatedSlotsKey)
+                success = false
+                feedback = "Selección desactivada correctamente."
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            } catch {
+                feedback = "No se pudo desactivar la selección: " + error.localizedDescription
+            }
+            busy = false
+        }
+    }}
