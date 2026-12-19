@@ -818,8 +818,20 @@ async def get_package(
         validate_package_envelope(contents, entry.get("packageID", ""))
     except HTTPException:
         raise
-    except (OSError, ValueError, RuntimeError, KeyError, TypeError):
-        raise HTTPException(503, "Private package unavailable.")
+    except FileNotFoundError:
+        logging.getLogger(__name__).error(
+            "Private package missing on persistent storage (app_id=%s, slot=%s)",
+            request.app_id, slot,
+        )
+        raise HTTPException(503, "Private package file is missing from server storage.")
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+        # Log only the exception class and package coordinates; never log
+        # package bytes, hashes, keys, device identifiers, or filesystem paths.
+        logging.getLogger(__name__).error(
+            "Private package rejected during retrieval (app_id=%s, slot=%s, reason=%s)",
+            request.app_id, slot, type(exc).__name__,
+        )
+        raise HTTPException(503, "Private package failed server-side integrity validation.")
     encrypted = encrypt_private_response(contents, request, claims, slot)
     return Response(encrypted, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
