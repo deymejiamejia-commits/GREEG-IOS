@@ -1,6 +1,6 @@
 """Render-disk-backed client attestation registry.
 
-No Supabase, bridge, or external database is used for device keys/challenges.
+Device keys and challenges are persisted on the Render service disk.
 The SQLite database lives on the service's persistent Render disk.
 """
 from __future__ import annotations
