@@ -119,11 +119,16 @@ enum DevicePatchService {
         for bundleID in bundleIDs {
             guard let path = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
                   ContainerStore.isApplicationContainerPath(path) else {
-                throw PatchPackageError.targetAppUnavailable(bundleID)
+                throw DRTContainerAccessError.containerNotResolved(bundleID)
             }
-            // Keep the token for the whole transaction; a release before the
-            // copy/restore would revoke it on bad_query.
+            // iOS 26+ requires a valid scoped grant before a file transaction.
+            // Older supported systems use their existing access model.
             let grant = ContainerStore.grantContainerAccess(path)
+            if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26,
+               grant < 0 {
+                throw DRTContainerAccessError.accessGrantDenied(path)
+            }
+            // Keep the token for the whole transaction.
             if grant >= 0 { accessGrants.append(grant) }
             roots[bundleID] = PatchPathValidator.canonicalFileURL(URL(fileURLWithPath: path, isDirectory: true))
         }
