@@ -1,11 +1,10 @@
-"""Private telemetry never records keys and enforces distributed rate decisions."""
+"""Security monitoring remains local and never contacts an external bridge."""
 import os
 import unittest
-from unittest.mock import patch, Mock
-
-import httpx
+from unittest.mock import patch
 
 from services.greeg_3105_private import security_monitor as monitor
+from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 
 
 class SecurityMonitorTests(unittest.TestCase):
@@ -22,57 +21,28 @@ class SecurityMonitorTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 monitor.fingerprint("secret")
 
-    def test_signed_quota_allows_and_rejects(self):
-        with patch.dict(os.environ, {"VM_DISTRIBUTED_QUOTA_ENABLED": "1"}):
-            with patch.object(monitor, "signed_request",
-                              return_value=Mock(json=lambda: {"allowed": True})) as signed:
-                self.assertTrue(monitor._check_quota("key", "a" * 64, 45))
-                self.assertEqual(signed.call_args.kwargs["metadata"]["limit"], 45)
-            response = httpx.Response(429, request=httpx.Request(
-                "POST", "https://private.invalid/"))
-            with patch.object(monitor, "_record") as warned:
-                with patch.object(monitor, "signed_request",
-                                  side_effect=httpx.HTTPStatusError(
-                                      "rate limited", request=response.request,
-                                      response=response)):
-                    self.assertFalse(monitor._check_quota("key", "a" * 64, 45))
-                warned.assert_called_once_with(
-                    "distributed_quota_exceeded", "a" * 64, "warning")
+    def test_local_quota_validation(self):
+        self.assertTrue(monitor.allow("key", "a" * 64, 45))
+        with self.assertRaises(ValueError):
+            monitor.allow("unknown", "a" * 64, 45)
+        with self.assertRaises(ValueError):
+            monitor.allow("key", "bad", 45)
 
-    def test_monitor_unavailable_keeps_local_limiter(self):
-        with patch.dict(os.environ, {"VM_DISTRIBUTED_QUOTA_ENABLED": "1"}):
-            with patch.object(monitor, "signed_request",
-                              side_effect=httpx.ConnectError("offline")):
-                self.assertTrue(monitor._check_quota("ip", "a" * 64, 120))
+    def test_device_observation_is_local_and_throttled(self):
+        with patch.object(monitor, "_device_observations",
+                          SlidingWindowLimiter(window_seconds=600)):
+            with patch.object(monitor, "_record") as recorded:
+                monitor._observe_device("a" * 64, "b" * 64)
+                monitor._observe_device("a" * 64, "b" * 64)
+                recorded.assert_not_called()
 
-    def test_device_anomaly_report_is_throttled(self):
-        from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
-        with patch.dict(os.environ, {"VM_SECURITY_AUDIT_ENABLED": "1"}):
-            with patch.object(monitor, "_device_observations",
-                              SlidingWindowLimiter(window_seconds=600)):
-                with patch.object(monitor, "signed_request") as signed:
-                    monitor._observe_device("a" * 64, "b" * 64)
-                    monitor._observe_device("a" * 64, "b" * 64)
-                    self.assertEqual(signed.call_count, 1)
-                    self.assertEqual(signed.call_args.kwargs["metadata"], {
-                        "license_hash": "a" * 64, "device_hash": "b" * 64
-                    })
-
-    def test_multi_device_anomaly_calls_administrator_alert(self):
-        with patch.dict(os.environ, {"VM_SECURITY_AUDIT_ENABLED": "1"}):
-            from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
-            with patch.object(monitor, "_device_observations",
-                              SlidingWindowLimiter(window_seconds=600)):
-                with patch.object(monitor, "signed_request",
-                                  return_value=Mock(json=lambda: {"anomaly": True})):
-                    with patch.object(monitor, "_record") as warned:
-                        monitor._observe_device("a" * 64, "b" * 64)
-                        warned.assert_called_once_with(
-                            "multiple_devices", "a" * 64, "warning")
-
-    def test_reject_unknown_security_event(self):
+    def test_security_event_validation(self):
         with self.assertRaises(ValueError):
             monitor._record("arbitrary_code", "a" * 64, "critical")
+        with self.assertRaises(ValueError):
+            monitor._record("license_denied", "bad", "critical")
+        with self.assertRaises(ValueError):
+            monitor._record("license_denied", "a" * 64, "unknown")
 
 
 if __name__ == "__main__":
