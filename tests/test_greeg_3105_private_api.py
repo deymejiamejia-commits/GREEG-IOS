@@ -251,7 +251,7 @@ class Private3105APITests(unittest.TestCase):
                 "key_id": "stale-client-key-id",
             })
         self.assertEqual(response.status_code, 409)
-        self.assertIn("re-enrolled", response.text)
+        self.assertIn("re_enroll", response.text)
 
     def test_invalid_app_id(self) -> None:
         response = self.client.post("/api/v1/patches/head", json={
