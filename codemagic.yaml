@@ -25,13 +25,14 @@ workflows:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
         IPA_NAME: "ITUNES STORE"
+        GREEG_3105_PROTECTED_PATCHES: "1"
+        GREEG_3105_PATCH_API_URL: "https://nexus-catalogo-privado.onrender.com"
     scripts:
       - name: "1 - Verificar proyecto y esquema"
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           test -d "$XCODE_PROJECT"
-          mkdir -p "$CM_BUILD_DIR/ThreeOneOSFive/ProtectedPackages"
           xcodebuild -list -project "$XCODE_PROJECT"
           xcodebuild -resolvePackageDependencies -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -derivedDataPath "$CM_BUILD_DIR/_DerivedData"
 
@@ -108,7 +109,7 @@ workflows:
           print("Suite de persistencia vigente verificada: 6 pruebas.")
           PY
           python3 -m pip install --disable-pip-version-check 'httpx==0.28.1' 'cryptography>=42,<47'
-          python3 -m unittest discover -s tests -p 'test_greeg_3105_offline_package_build.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
           # Mantener exactamente las pruebas que ya ejecutaba el flujo.
           python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_generated_glb.py'
@@ -121,9 +122,8 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_guard_fail_closed.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
-          : "${ITUNES_STORE_3105_PACKAGE_AES_KEY_B64:?Falta la clave AES-256 de paquetes 3105 en Codemagic}"
-          : "${ITUNES_STORE_3105_MANIFEST_SIGNING_SEED_B64:?Falta la semilla privada Ed25519 del manifiesto 3105 en Codemagic}"
-          python3 scripts/prepare_greeg_3105_offline_build.py --root . --ci-ephemeral
+          : "${GREEG_3105_PATCH_API_URL:?Falta la API privada de paquetes 3105}"
+          python3 scripts/prepare_greeg_3105_protected_build.py --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
 
       - name: "2.75 - Optimizar recursos sin eliminar pantallas ni catálogos"
         script: |
@@ -327,6 +327,9 @@ workflows:
           /usr/bin/unzip -qq "$STAGED_ZIP" -d "$CHECK_DIR"
           EXTRACTED_APP="$CHECK_DIR/Payload/3105.app"
           test -s "$EXTRACTED_APP/Info.plist"
+          if [ "${GREEG_3105_PROTECTED_PATCHES:-0}" = "1" ]; then
+            python3 scripts/audit_protected_ipa.py --app "$EXTRACTED_APP"
+          fi
           # Comprobar desde el ZIP final que Info.plist está en la ruta que espera GBox.
           python3 - "$STAGED_ZIP" "$EXTRACTED_APP/Info.plist" <<'PYTHON'
           import plistlib
