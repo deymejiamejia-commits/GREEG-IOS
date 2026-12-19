@@ -14,11 +14,10 @@ import logging
 import os
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import client_attestation_request, license_validate, license_sync
+from services.greeg_3105_private.bridge import client_attestation_request, license_validate
 from services.greeg_3105_private import local_storage
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
@@ -125,13 +124,6 @@ class LicenseRequest(BaseModel):
 class FreeFireLookupRequest(LicenseRequest):
     uid: str = Field(pattern=r"^[0-9]{5,15}$")
     region: Literal["sg", "ind", "br"] = "br"
-
-
-class LicenseSyncRequest(BaseModel):
-    app_id: Literal["3105", "3106"]
-    license_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
-    expires_at: str = Field(min_length=20, max_length=64)
-
 
 
 class AttestationChallengeRequest(LicenseRequest):
@@ -302,24 +294,6 @@ async def nexus_ui(app_id: Literal["3105", "3106"] = "3105") -> Response:
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
-
-@app.post("/internal/nexus-license-sync")
-async def sync_nexus_license(payload: LicenseSyncRequest, http_request: Request) -> dict:
-    """Authenticated bot-to-bridge mirror; raw license keys never cross this endpoint."""
-    configured = os.environ.get("NEXUS_LICENSE_SYNC_SECRET", "")
-    presented = http_request.headers.get("Authorization", "")
-    if len(configured) < 48 or not hmac.compare_digest(presented, "Bearer " + configured):
-        raise HTTPException(401, "Unauthorized.")
-    try:
-        # This Render service owns the 3105 Ed25519 signing seed/public key.
-        # Do not sign a 3106 request with the 3105 seed: the private bridge
-        # correctly rejects it because each app has a distinct signing identity.
-        await asyncio.to_thread(license_sync, payload.app_id, payload.license_hash, payload.expires_at)
-    except (httpx.HTTPError, ValueError, RuntimeError):
-        raise HTTPException(503, "Private license registry unavailable.")
-    return {"ok": True}
-
-
 
 def _require_private_admin(http_request: Request) -> None:
     configured = os.environ.get("ITUNES_STORE_PRIVATE_ADMIN_TOKEN", "")
@@ -517,93 +491,35 @@ async def register_client_attestation_key(
         raise HTTPException(503, "Attestation registration unavailable.")
 
 
-HOLOGRAM_STORAGE_HOST = "klyjjjebzsahehqrlenz.supabase.co"
-HOLOGRAM_PREVIEW_HOST = "https://itunes-store-private-api.onrender.com"
-HOLOGRAM_IMAGE_LIMIT = 2_000_000
-HOLOGRAM_IMAGE_PATH = re.compile(
-    r"/storage/v1/object/sign/nexus-hack-private/imagenes hologramas/[A-Za-z0-9 _().-]+\.(png|jpe?g)",
-    re.IGNORECASE,
-)
-
-
-def hologram_storage_url(raw: str) -> httpx.URL:
-    url = httpx.URL(raw)
-    token = url.params.get("token", "")
-    if (url.scheme != "https" or url.host != HOLOGRAM_STORAGE_HOST
-            or url.port not in (None, 443) or url.userinfo or url.fragment
-            or not HOLOGRAM_IMAGE_PATH.fullmatch(url.path)
-            or len(url.params.multi_items()) != 1
-            or not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", token)):
-        raise ValueError("Invalid signed hologram URL")
-    return url
-
-
-# Supabase enabled state is the source of truth. Do not hardcode retired
-# holograms or strip preview images that still exist in private Storage.
-RETIRED_HOLOGRAMS = frozenset()
-
-
 def render_hologram_links(raw: bytes) -> bytes:
+    """Remove legacy Supabase preview URLs; catalog and packages are Render-only."""
     catalog = json.loads(raw)
-    for collection, field, prefix in (
-        ("slots", "imageURL", "holo_"),
-        ("remote_assets", "url", "holo_image_"),
-    ):
+    for collection in ("slots", "remote_assets"):
         entries = catalog.get(collection)
         if not isinstance(entries, dict):
             continue
-        for retired in RETIRED_HOLOGRAMS:
-            entries.pop(retired, None)
-        for key, entry in entries.items():
-            if not key.startswith(prefix) or not isinstance(entry, dict):
+        for entry in entries.values():
+            if not isinstance(entry, dict):
                 continue
-            source = entry.get(field)
-            if not isinstance(source, str):
-                continue
-            try:
-                url = hologram_storage_url(source)
-            except (ValueError, httpx.InvalidURL):
-                continue
-            ticket = base64.urlsafe_b64encode(str(url).encode()).decode().rstrip("=")
-            entry[field] = f"{HOLOGRAM_PREVIEW_HOST}/api/v1/hologram-preview/{ticket}"
-    return json.dumps(catalog, separators=(",", ":")).encode()
-
-
-@app.get("/api/v1/hologram-preview/{ticket}", include_in_schema=False)
-async def hologram_preview(ticket: str) -> Response:
-    # The ticket carries the existing short-lived Storage signature. Storage
-    # still verifies it, and the upstream is restricted to the preview folder.
-    try:
-        if not re.fullmatch(r"[A-Za-z0-9_-]{1,1350}", ticket):
-            raise ValueError("Invalid ticket")
-        decoded = base64.urlsafe_b64decode(ticket + "=" * (-len(ticket) % 4))
-        url = hologram_storage_url(decoded.decode())
-    except (ValueError, httpx.InvalidURL):
-        raise HTTPException(404, "Miniatura no disponible.")
-    try:
-        async with httpx.AsyncClient(timeout=8, follow_redirects=False) as client:
-            async with client.stream("GET", url) as image:
-                if image.status_code in (400, 401, 403, 404):
-                    raise HTTPException(404, "Miniatura no disponible. Actualiza el catálogo.")
-                if image.status_code != 200:
-                    raise HTTPException(502, "Almacenamiento de miniaturas no disponible.")
-                data = bytearray()
-                async for chunk in image.aiter_bytes(chunk_size=64 * 1024):
-                    if len(data) + len(chunk) > HOLOGRAM_IMAGE_LIMIT:
-                        raise HTTPException(502, "Miniatura demasiado grande.")
-                    data.extend(chunk)
-    except httpx.HTTPError:
-        raise HTTPException(502, "Almacenamiento de miniaturas no disponible.")
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        mime = "image/png"
-    elif data.startswith(b"\xff\xd8\xff"):
-        mime = "image/jpeg"
-    else:
-        raise HTTPException(502, "Formato de miniatura no válido.")
-    return Response(bytes(data), media_type=mime, headers={
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-    })
+            for field in ("imageURL", "url"):
+                value = entry.get(field)
+                if isinstance(value, str):
+                    try:
+                        parsed = httpx.URL(value)
+                        host = (parsed.host or "").lower()
+                        if host.endswith(".supabase.co") or "/storage/v1/" in parsed.path:
+                            entry.pop(field, None)
+                    except httpx.InvalidURL:
+                        entry.pop(field, None)
+    background = catalog.get("backgroundImageURL")
+    if isinstance(background, str):
+        try:
+            parsed = httpx.URL(background)
+            if (parsed.host or "").lower().endswith(".supabase.co") or "/storage/v1/" in parsed.path:
+                catalog["backgroundImageURL"] = None
+        except httpx.InvalidURL:
+            catalog["backgroundImageURL"] = None
+    return json.dumps(catalog, separators=(",", ":")).encode("utf-8")
 
 
 @app.post("/api/v1/catalog")
