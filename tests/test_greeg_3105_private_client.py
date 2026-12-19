@@ -17,7 +17,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_release_build_uses_remote_private_gateway(self):
         workflow = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
         prepare = (ROOT / "scripts/prepare_greeg_3105_protected_build.py").read_text(encoding="utf-8")
-        self.assertIn('GREEG_3105_PATCH_API_URL: "https://nexus-catalogo-privado.onrender.com"', workflow)
+        self.assertIn('GREEG_3105_PATCH_API_URL: "https://itunes-store-private-api.onrender.com"', workflow)
         self.assertIn("prepare_greeg_3105_protected_build.py", workflow)
         self.assertNotIn("prepare_greeg_3105_offline_build.py", workflow)
         self.assertNotIn("ITUNES_STORE_3105_PACKAGE_AES_KEY_B64", workflow)
