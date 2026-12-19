@@ -1729,7 +1729,8 @@ enum DRTCombinedPatchCoordinator {
     }
 
     /// Desactiva únicamente los paquetes registrados por la última activación nativa.
-    static func deactivate(_ slots: [DRTBundledPatchSlot]) throws {
+    @discardableResult
+    static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int {
         let groups = slots.map(\.group)
         guard !slots.isEmpty, slots.count <= 2,
               Set(groups.map { String(describing: $0) }).count == slots.count else {
@@ -1737,6 +1738,7 @@ enum DRTCombinedPatchCoordinator {
         }
         try DRTBundledPatchService.recoverInterruptedTransactions(in: groups)
         var failures: [String] = []
+        var restored = 0
         for slot in slots.reversed() {
             guard let current = activeSlot(in: slot.group) else { continue }
             guard current == slot else {
@@ -1749,6 +1751,7 @@ enum DRTCombinedPatchCoordinator {
                     throw DRTBundledPatchError.unexpectedContents
                 }
                 UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
+                restored += 1
             } catch {
                 failures.append(slot.rawValue + ": " + error.localizedDescription)
             }
@@ -1756,6 +1759,7 @@ enum DRTCombinedPatchCoordinator {
         if !failures.isEmpty {
             throw DRTCombinedSelectionError.deactivationFailed(failures.joined(separator: "\n"))
         }
+        return restored
     }
 
     private static func activeSlot(in group: DRTBundledPatchGroup) -> DRTBundledPatchSlot? {
