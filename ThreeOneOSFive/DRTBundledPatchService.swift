@@ -1,18 +1,19 @@
 import CryptoKit
+import AppIntents
 import Security
 import Foundation
 import UIKit
 import SwiftUI
 
-// MARK: - Recursos privados 3105 empaquetados y cifrados en la IPA
 
+// MARK: - Identidades remotas 3105 (el binario no integra UUID/SHA de parches)
+//
+// La app mantiene una copia en Keychain únicamente después de recibirla del
+// servidor con una key autorizada. Los bytes NO se incorporan a la IPA.
 enum DRTPrivatePatchMetadata {
     struct Entry: Codable {
         let packageID: UUID
         let sha256: String
-        let resource: String
-        let size: Int
-        let format: Int
         let legacyID: UUID?
         let displayName: String?
         let imageURL: String?
@@ -20,65 +21,7 @@ enum DRTPrivatePatchMetadata {
         let deleted: Bool?
         let generation: Int?
         let category: String?
-        let targetPath: String?
-
-        enum CodingKeys: String, CodingKey {
-            case packageID = "package_id"
-            case sha256, resource, size, format, legacyID, displayName, imageURL
-            case enabled, deleted, generation, category
-            case targetPath = "target_path"
-        }
     }
-
-    private struct Manifest: Decodable {
-        let appID: String
-        let version: Int
-        let packages: [String: Entry]
-        enum CodingKeys: String, CodingKey {
-            case appID = "app_id"
-            case version, packages
-        }
-    }
-
-    private struct SignedManifest: Decodable {
-        let signedPayload: String
-        let signature: String
-        enum CodingKeys: String, CodingKey {
-            case signedPayload = "signed_payload"
-            case signature
-        }
-    }
-
-    // Se reemplaza durante el build por la clave pública derivada del secreto
-    // Ed25519 almacenado exclusivamente en Codemagic.
-    static let manifestPublicKeyBase64 = "BUILD_GENERATED_ED25519_PUBLIC_KEY"
-
-    private static let manifest: Manifest? = {
-        let url = Bundle.main.bundleURL
-            .appendingPathComponent("ProtectedPackages", isDirectory: true)
-            .appendingPathComponent("manifest.json")
-        guard let data = try? Data(contentsOf: url),
-              let signed = try? JSONDecoder().decode(SignedManifest.self, from: data),
-              let payload = Data(base64Encoded: signed.signedPayload),
-              let signature = Data(base64Encoded: signed.signature),
-              let publicBytes = Data(base64Encoded: manifestPublicKeyBase64),
-              let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: publicBytes),
-              publicKey.isValidSignature(signature, for: payload),
-              let value = try? JSONDecoder().decode(Manifest.self, from: payload),
-              value.appID == "3105", value.version == 1,
-              value.packages.count == 17 else { return nil }
-        return value
-    }()
-
-    static func entry(for name: String) -> Entry? { manifest?.packages[name] }
-    static func recentlyUpdated() -> Bool { manifest != nil }
-    static func backgroundImageURL() -> URL? { nil }
-    static func update(_ raw: Data) throws { throw DRTBundledPatchError.unexpectedContents }
-    static func remoteUIConfigData() -> Data? { nil }
-    static func remoteAssets() -> [String: RemoteAsset] { [:] }
-    static func remoteAssetsData() -> Data? { nil }
-    static func entriesData() -> Data? { nil }
-    static func remoteModel3DURL() -> URL? { nil }
 
     struct RemoteAsset: Codable {
         let displayName: String
@@ -90,23 +33,251 @@ enum DRTPrivatePatchMetadata {
         let textureAssetKeys: [String]?
     }
 
-    static func displayName(for slot: DRTBundledPatchSlot) -> String? {
-        entry(for: slot.offlineResourceKey ?? "")?.displayName
+    private struct Catalog: Decodable {
+        let version: Int
+        let app_id: String
+        let slots: [String: Entry]
+        let backgroundImageURL: String?
+        let ui_config: String?
+        let ui_version: Int?
+        let remote_assets: [String: RemoteAsset]?
     }
-    static func imageURL(for slot: DRTBundledPatchSlot) -> URL? { nil }
+
+    private final class Cache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var current: Catalog?
+        private var refreshedAt: Date?
+
+        private let service = "com.vmstore.private-patch-metadata.3105"
+        private let account = "authorized-catalog"
+
+        func get(_ name: String) -> Entry? {
+            lock.lock()
+            defer { lock.unlock() }
+            if current == nil {
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecReturnData as String: true
+                ]
+                var item: CFTypeRef?
+                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                   let raw = item as? Data,
+                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
+                   isValid(parsed) {
+                    current = parsed
+                }
+            }
+            return current?.slots[name.lowercased()]
+        }
+
+        func backgroundImageURL() -> URL? {
+            lock.lock()
+            defer { lock.unlock() }
+            if current == nil {
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecReturnData as String: true
+                ]
+                var item: CFTypeRef?
+                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                   let raw = item as? Data,
+                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
+                   isValid(parsed) {
+                    current = parsed
+                }
+            }
+            guard let value = current?.backgroundImageURL,
+                  let url = URL(string: value),
+                  url.scheme?.lowercased() == "https",
+                  url.host != nil else { return nil }
+            return url
+        }
+
+        func fresh(maxAge: TimeInterval) -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            // Recupera el último catálogo ya validado de Keychain antes de hacer
+            // una petición de red. La app puede dibujar las tarjetas al instante.
+            if current == nil {
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecReturnData as String: true
+                ]
+                var item: CFTypeRef?
+                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                   let raw = item as? Data,
+                   let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
+                   isValid(parsed) {
+                    current = parsed
+                    refreshedAt = Date()
+                }
+            }
+            guard current != nil, let refreshedAt else { return false }
+            return Date().timeIntervalSince(refreshedAt) < maxAge
+        }
+
+        func uiConfigData() -> Data? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let raw = current?.ui_config, !raw.isEmpty else { return nil }
+            return Data(raw.utf8)
+        }
+        func remoteAssets() -> [String: RemoteAsset] {
+            lock.lock()
+            defer { lock.unlock() }
+            return current?.remote_assets ?? [:]
+        }
+        func remoteAssetsData() -> Data? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let values = current?.remote_assets else { return nil }
+            return try? JSONEncoder().encode(values)
+        }
+        func entriesData() -> Data? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let values = current?.slots else { return nil }
+            return try? JSONEncoder().encode(values)
+        }
+        func remoteModel3DURL() -> URL? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let raw = current?.ui_config,
+                  let data = raw.data(using: .utf8),
+                  let config = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let key = config["model3DURL"] as? String,
+                  let asset = current?.remote_assets?[key],
+                  asset.category == "model3d",
+                  let url = URL(string: asset.url),
+                  url.scheme?.lowercased() == "https", url.host != nil else { return nil }
+            return url
+        }
+
+        private func isValid(_ manifest: Catalog) -> Bool {
+            // Debe coincidir exactamente con los 25 paquetes .3105 habilitados
+            // en catalog_assets. Las imágenes de vista previa no son paquetes.
+            let requiredSlots: Set<String> = [
+                "head", "neck", "chest", "drag",
+                "head_antena", "body_antena", "neck_antena", "drag_antena",
+                "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
+                "holo_verde", "holo_relieve", "holo_plasmatic", "holo_neblusa", "holo_tocino"
+            ]
+            let receivedSlots = Set(manifest.slots.keys)
+            let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
+                $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
+            }
+            guard manifest.version == 2,
+                  manifest.app_id == "3105",
+                  requiredSlots.isSubset(of: receivedSlots),
+                  validDynamicKeys else {
+                return false
+            }
+            if let rawBackground = manifest.backgroundImageURL {
+                guard rawBackground.utf8.count <= 1_500,
+                      let url = URL(string: rawBackground),
+                      url.scheme?.lowercased() == "https",
+                      url.host != nil else { return false }
+            }
+            for (_, item) in manifest.slots {
+                guard item.sha256.utf8.count == 64,
+                      item.sha256.utf8.allSatisfy({
+                        ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102)
+                      }) else { return false }
+                if let name = item.displayName {
+                    guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                          name.utf8.count <= 48,
+                          name.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
+                        return false
+                    }
+                }
+                if let rawURL = item.imageURL {
+                    guard rawURL.utf8.count <= 1_500,
+                          let url = URL(string: rawURL),
+                          url.scheme?.lowercased() == "https",
+                          url.host != nil else { return false }
+                }
+                if let generation = item.generation, generation < 0 { return false }
+            }
+            return true
+        }
+
+        func update(_ raw: Data) throws {
+            guard let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
+                  isValid(parsed) else { throw DRTBundledPatchError.unexpectedContents }
+
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account
+            ]
+            let attrs = [kSecValueData as String: raw]
+            var status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
+            if status == errSecItemNotFound {
+                var insert = query
+                insert[kSecValueData as String] = raw
+                insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                status = SecItemAdd(insert as CFDictionary, nil)
+            }
+            guard status == errSecSuccess else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            lock.lock()
+            current = parsed
+            refreshedAt = Date()
+            lock.unlock()
+        }
+    }
+
+    private static let shared = Cache()
+
+    static func entry(for name: String) -> Entry? { shared.get(name) }
+    static func recentlyUpdated() -> Bool { shared.fresh(maxAge: 120) }
+    static func backgroundImageURL() -> URL? { shared.backgroundImageURL() }
+    static func update(_ raw: Data) throws { try shared.update(raw) }
+    static func remoteUIConfigData() -> Data? { shared.uiConfigData() }
+    static func remoteAssets() -> [String: RemoteAsset] { shared.remoteAssets() }
+    static func remoteAssetsData() -> Data? { shared.remoteAssetsData() }
+    static func entriesData() -> Data? { shared.entriesData() }
+    static func remoteModel3DURL() -> URL? { shared.remoteModel3DURL() }
+
+    static func displayName(for slot: DRTBundledPatchSlot) -> String? {
+        guard let value = entry(for: slot.privateCatalogKey)?.displayName?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        return value
+    }
+
+    static func imageURL(for slot: DRTBundledPatchSlot) -> URL? {
+        guard let value = entry(for: slot.privateCatalogKey)?.imageURL,
+              let url = URL(string: value), url.scheme?.lowercased() == "https", url.host != nil else {
+            return nil
+        }
+        return url
+    }
+
     static func isEnabled(_ slot: DRTBundledPatchSlot) -> Bool {
-        guard let key = slot.offlineResourceKey else { return false }
-        return entry(for: key) != nil
+        guard let metadata = entry(for: slot.privateCatalogKey) else { return false }
+        return metadata.enabled != false && metadata.deleted != true
     }
 }
 
-// MARK: - 3105: paquetes locales cifrados AES-256-GCM
+// MARK: - 3105: distribución privada de paquetes (optativa)
+//
+// El modo protegido solo se activa cuando Codemagic inserta el endpoint HTTPS.
+// No altera el motor KERNAL ni guarda los paquetes descargados en Documents.
 
+/// Descarga remota bajo demanda; no se guardan paquetes de activación en el dispositivo.
+/// en segundo plano. La clave AES-GCM vive en Keychain y los bytes nunca quedan
+/// en claro en disco. El catálogo remoto sigue validándose antes de cada activación.
 enum GREEGProtectedPatchDelivery {
-    private static let magic = Data("G3105AESG1".utf8)
-    private static let cacheLock = NSLock()
-    private static var memoryCache: [String: Data] = [:]
-
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
         case mainThreadRequest, requestTimedOut, transportFailure
@@ -116,95 +287,381 @@ enum GREEGProtectedPatchDelivery {
 
         var errorDescription: String? {
             switch self {
-            case .invalidConfiguration:
-                return "No se encontró el paquete cifrado dentro de la IPA."
-            case .missingLicense:
-                return "Valida tu key para desbloquear los paquetes de esta instalación."
-            case .missingDeviceID:
-                return "No fue posible identificar este dispositivo."
-            case .mainThreadRequest:
-                return "La preparación del paquete debe realizarse fuera del hilo principal."
-            case .requestTimedOut:
-                return "La preparación del paquete tardó demasiado."
-            case .transportFailure:
-                return "No se pudo preparar el paquete local."
-            case .forbidden:
-                return "La licencia no autoriza el uso de estos paquetes."
-            case .invalidPayload:
-                return "El paquete cifrado está vacío o dañado."
-            case .packageNotPrepared:
-                return "El paquete local todavía no está preparado."
-            case .decryptionFailed(let reason):
-                return "No se pudo descifrar el paquete local: \(reason)"
-            case .httpStatus(let status):
-                return "Error de preparación local: \(status)."
+            case .invalidConfiguration: return "La API privada de 3105 no tiene una URL HTTPS válida."
+            case .missingLicense: return "Debes iniciar sesión con una key válida para obtener este paquete."
+            case .missingDeviceID: return "No fue posible identificar este dispositivo."
+            case .mainThreadRequest: return "La descarga protegida debe realizarse fuera del hilo principal."
+            case .requestTimedOut: return "El servidor privado tardó demasiado en responder."
+            case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
+            case .forbidden: return "La key no está autorizada para descargar este paquete."
+            case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
+            case .packageNotPrepared: return "Abre la app y vuelve a guardar la combinación para preparar los paquetes privados antes de usar Atajos."
+            case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \\(reason)"
+            case .httpStatus(let status): return "El servidor privado devolvió HTTP \(status)."
             }
         }
+    }
+
+    private final class DownloadResult: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: (Data?, URLResponse?, Error?) = (nil, nil, nil)
+        func set(_ data: Data?, _ response: URLResponse?, _ error: Error?) {
+            lock.lock()
+            value = (data, response, error)
+            lock.unlock()
+        }
+        func get() -> (Data?, URLResponse?, Error?) {
+            lock.lock()
+            defer { lock.unlock() }
+            return value
+        }
+    }
+
+
+    // Paquetes para Atajos: solo ciphertext AES-GCM en Application Support.
+    // La clave AES vive en Keychain ThisDeviceOnly; los bytes .3105 nunca se guardan en claro.
+    private struct CachedShortcutPackage: Codable {
+        let version: Int
+        let appID: String
+        let slotKey: String
+        let packageID: String
+        let sha256: String
+        let licenseHash: String
+        let generation: Int
+        let expiresAt: Date
+        let ciphertext: Data
+    }
+
+    private static let packageCacheKeychainService = "com.vmstore.private-shortcut-cache.3105"
+    private static let packageCacheKeychainAccount = "aes-gcm-key"
+    private static let packageCacheLock = NSLock()
+
+    private static func packageCacheKey(createIfMissing: Bool) throws -> SymmetricKey? {
+        packageCacheLock.lock()
+        defer { packageCacheLock.unlock() }
+        let identity: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: packageCacheKeychainService,
+            kSecAttrAccount as String: packageCacheKeychainAccount
+        ]
+        var readQuery = identity
+        readQuery[kSecReturnData as String] = true
+        readQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(readQuery as CFDictionary, &item)
+        if status == errSecSuccess, let raw = item as? Data, raw.count == 32 {
+            return SymmetricKey(data: raw)
+        }
+        guard status == errSecItemNotFound, createIfMissing else {
+            if status == errSecItemNotFound { return nil }
+            throw DeliveryError.invalidPayload
+        }
+        let generated = SymmetricKey(size: .bits256)
+        let raw = generated.withUnsafeBytes { Data($0) }
+        var addQuery = identity
+        addQuery[kSecValueData as String] = raw
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+        if addStatus == errSecSuccess { return generated }
+        if addStatus == errSecDuplicateItem {
+            var retryItem: CFTypeRef?
+            let retryStatus = SecItemCopyMatching(readQuery as CFDictionary, &retryItem)
+            guard retryStatus == errSecSuccess,
+                  let retryData = retryItem as? Data, retryData.count == 32 else {
+                throw DeliveryError.invalidPayload
+            }
+            return SymmetricKey(data: retryData)
+        }
+        throw DeliveryError.invalidPayload
+    }
+
+    private static func packageCacheURL(for slot: DRTBundledPatchSlot) throws -> URL {
+        guard slot.privateCatalogKey.range(
+            of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression
+        ) != nil,
+        let root = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        ).first else { throw DeliveryError.invalidPayload }
+        return root
+            .appendingPathComponent("DRTEncryptedShortcutPackages", isDirectory: true)
+            .appendingPathComponent(slot.privateCatalogKey + ".cache", isDirectory: false)
+    }
+
+    private static func packageCacheAAD(
+        slotKey: String, packageID: String, sha256: String,
+        licenseHash: String, generation: Int, expiresAt: Date
+    ) -> Data {
+        Data([
+            "NEXUS-PRIVATE-SHORTCUT-PACKAGE-V1", "3105",
+            slotKey, packageID, sha256, licenseHash, String(generation),
+            String(Int64(expiresAt.timeIntervalSince1970 * 1000))
+        ].joined(separator: "\n").utf8)
+    }
+
+    static func storeShortcutPackage(_ data: Data, for slot: DRTBundledPatchSlot) throws {
+        guard !data.isEmpty, data.count <= 32 * 1024 * 1024,
+              let key = try packageCacheKey(createIfMissing: true) else {
+            throw DeliveryError.invalidPayload
+        }
+        guard let license = AccessKeyStore.load(), !license.isEmpty else {
+            throw DeliveryError.missingLicense
+        }
+        let licenseHash = SHA256.hash(data: Data(license.utf8)).map { String(format: "%02x", $0) }.joined()
+        let generation = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.generation ?? 1
+        let packageID = slot.packageID.uuidString.lowercased()
+        let digest = slot.bundledSHA256
+        let expiresAt = Date().addingTimeInterval(24 * 60 * 60)
+        let aad = packageCacheAAD(
+            slotKey: slot.privateCatalogKey, packageID: packageID,
+            sha256: digest, licenseHash: licenseHash,
+            generation: generation, expiresAt: expiresAt
+        )
+        let sealed = try AES.GCM.seal(data, using: key, authenticating: aad)
+        guard let combined = sealed.combined else { throw DeliveryError.invalidPayload }
+        let envelope = CachedShortcutPackage(
+            version: 1, appID: "3105", slotKey: slot.privateCatalogKey,
+            packageID: packageID, sha256: digest, licenseHash: licenseHash,
+            generation: generation, expiresAt: expiresAt,
+            ciphertext: combined
+        )
+        let encoded = try JSONEncoder().encode(envelope)
+        let url = try packageCacheURL(for: slot)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: nil
+        )
+        try encoded.write(to: url, options: .atomic)
+        try? FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: url.path
+        )
+    }
+
+    static func cachedShortcutPackage(for slot: DRTBundledPatchSlot) -> Data? {
+        guard let url = try? packageCacheURL(for: slot),
+              let encoded = try? Data(contentsOf: url),
+              let envelope = try? JSONDecoder().decode(CachedShortcutPackage.self, from: encoded)
+        else { return nil }
+        let generation = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.generation ?? 1
+        let packageID = slot.packageID.uuidString.lowercased()
+        guard let license = AccessKeyStore.load(), !license.isEmpty else {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        let licenseHash = SHA256.hash(data: Data(license.utf8)).map { String(format: "%02x", $0) }.joined()
+        guard envelope.version == 1, envelope.appID == "3105",
+              envelope.slotKey == slot.privateCatalogKey,
+              envelope.packageID == packageID, envelope.sha256 == slot.bundledSHA256,
+              envelope.licenseHash == licenseHash,
+              envelope.generation == generation, envelope.expiresAt > Date() else {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        let maybeKey: SymmetricKey?
+        do {
+            maybeKey = try packageCacheKey(createIfMissing: false)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        guard let key = maybeKey else {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        do {
+            let aad = packageCacheAAD(
+                slotKey: slot.privateCatalogKey, packageID: packageID,
+                sha256: envelope.sha256, licenseHash: envelope.licenseHash,
+                generation: generation, expiresAt: envelope.expiresAt
+            )
+            let box = try AES.GCM.SealedBox(combined: envelope.ciphertext)
+            let plaintext = try AES.GCM.open(box, using: key, authenticating: aad)
+            let digest = SHA256.hash(data: plaintext).map { String(format: "%02x", $0) }.joined()
+            guard digest == envelope.sha256 else {
+                try? FileManager.default.removeItem(at: url)
+                return nil
+            }
+            return plaintext
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+    }
+
+    // El paso minimize_release_surface.py elimina la clave del Info.plist
+    // y la inyecta como bytes ofuscados en DRTObfuscatedEndpoints para Release.
+    // Leer el plist en Release dejaba isEnabled=false y bloqueaba TODO el catálogo.
+    static var configuredBaseURL: String {
+#if DEBUG
+        return Bundle.main.object(forInfoDictionaryKey: "GREEG_3105_PATCH_API_URL") as? String ?? ""
+#else
+        return DRTObfuscatedEndpoints.patchAPIURL
+#endif
     }
 
     static var isEnabled: Bool {
-        DRTPrivatePatchMetadata.recentlyUpdated()
+        let value = configuredBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: value) else { return false }
+        return url.scheme?.lowercased() == "https" && url.host != nil
     }
 
-    static func purgeLegacyPackageCache() {
-        if let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            for name in ["DRTEncryptedShortcutPackages", "DRTPrivateShortcutPackages"] {
-                try? FileManager.default.removeItem(at: root.appendingPathComponent(name, isDirectory: true))
-            }
-        }
-        cacheLock.lock()
-        memoryCache.removeAll()
-        cacheLock.unlock()
+    private static func url(for slot: DRTBundledPatchSlot) throws -> URL {
+        let candidate = URL(string: configuredBaseURL.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard let base = candidate,
+              base.scheme?.lowercased() == "https",
+              base.host != nil, base.user == nil, base.password == nil,
+              base.query == nil, base.fragment == nil
+        else { throw DeliveryError.invalidConfiguration }
+        return base.appendingPathComponent("api/v1/patches", isDirectory: true)
+            .appendingPathComponent(slot.privateCatalogKey)
     }
 
     static func refreshCatalog(force: Bool = false) throws {
         guard isEnabled else { throw DeliveryError.invalidConfiguration }
+        if !force && DRTPrivatePatchMetadata.recentlyUpdated() { return }
+        // Two levels are checked: the key server authorises the request, and
+        // private Storage holds the metadata and original package content.
+        let url = try url(for: .head)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("catalog")
+        let raw = try post(to: url, maximumBytes: 256 * 1024)
+        try DRTPrivatePatchMetadata.update(raw)
     }
 
-    static func prefetchSelected(_ slot: DRTBundledPatchSlot) {
-        DispatchQueue.global(qos: .userInitiated).async {
-            _ = try? download(slot)
-        }
+    static func download(_ slot: DRTBundledPatchSlot, cacheOnly: Bool = false) throws -> Data {
+        guard isEnabled else { throw DeliveryError.invalidConfiguration }
+        if let cached = cachedShortcutPackage(for: slot) { return cached }
+        if cacheOnly { throw DeliveryError.packageNotPrepared }
+        try refreshCatalog()
+        guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
+        return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
     }
 
-    static func download(_ slot: DRTBundledPatchSlot) throws -> Data {
-        guard let resourceKey = slot.offlineResourceKey,
-              let entry = DRTPrivatePatchMetadata.entry(for: resourceKey) else {
-            throw DRTBundledPatchError.optionUnavailable
+    // Elimina paquetes en claro dejados por versiones antiguas.
+    // Esta versión guarda los paquetes preparados solo como ciphertext AES-GCM autenticado
+    // en DRTEncryptedShortcutPackages; nunca escribe el paquete original directamente.
+    static func purgeLegacyPackageCache() {
+        guard let root = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        ).first else { return }
+        let directory = root.appendingPathComponent("DRTPrivateShortcutPackages", isDirectory: true)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private static func post(to endpoint: URL, maximumBytes: Int) throws -> Data {
+        guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
+        // Un 503/502/504 temporal no debe abortar la carga de catálogo a la
+        // primera. Cada intento vuelve a crear el desafío de atestación.
+        for attempt in 0..<3 {
+            do {
+                return try postOnce(to: endpoint, maximumBytes: maximumBytes)
+            } catch {
+                if let attestation = error as? DRTClientAttestation.AttestationError,
+                   case .serverRejected(let status) = attestation,
+                   status == 401 || status == 403 {
+                    throw DeliveryError.forbidden
+                }
+                guard attempt < 2, isTransientDeliveryError(error) else { throw error }
+                Thread.sleep(forTimeInterval: attempt == 0 ? 0.6 : 1.4)
+            }
         }
-        guard let keyData = AccessKeyStore.loadPackageKey(), keyData.count == 32 else {
+        throw DeliveryError.transportFailure
+    }
+
+    private static func isTransientDeliveryError(_ error: Error) -> Bool {
+        func transient(_ status: Int) -> Bool {
+            [429, 500, 502, 503, 504].contains(status)
+        }
+        if let delivery = error as? DeliveryError {
+            switch delivery {
+            case .requestTimedOut, .transportFailure:
+                return true
+            case .httpStatus(let status):
+                return transient(status)
+            default:
+                return false
+            }
+        }
+        if let attestation = error as? DRTClientAttestation.AttestationError {
+            switch attestation {
+            case .timeout, .transport:
+                return true
+            case .serverRejected(let status):
+                return transient(status)
+            default:
+                return false
+            }
+        }
+        return false
+    }
+
+    private static func postOnce(to endpoint: URL, maximumBytes: Int) throws -> Data {
+        guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
+        guard let key = AccessKeyStore.load(), !key.isEmpty else {
             throw DeliveryError.missingLicense
         }
-        cacheLock.lock()
-        if let cached = memoryCache[resourceKey] {
-            cacheLock.unlock()
-            return cached
+        let deviceID = DeviceIdentityStore.identifier()
+        guard !deviceID.isEmpty else { throw DeliveryError.missingDeviceID }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 100
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        guard let expectedHost = endpoint.host, !expectedHost.isEmpty else {
+            throw DeliveryError.invalidConfiguration
         }
-        cacheLock.unlock()
-
-        let fileURL = Bundle.main.bundleURL
-            .appendingPathComponent("ProtectedPackages", isDirectory: true)
-            .appendingPathComponent(entry.resource + ".enc")
-        guard let encrypted = try? Data(contentsOf: fileURL),
-              encrypted.count > magic.count + 12 + 16,
-              encrypted.prefix(magic.count) == magic else {
+        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: expectedHost)
+        let session = URLSession(
+            configuration: config,
+            delegate: pinningDelegate,
+            delegateQueue: nil
+        )
+        let attestedPayload = try DRTClientAttestation.attestedPayload(
+            endpoint: endpoint, appID: "3105", license: key,
+            deviceID: deviceID, session: session
+        )
+        request.httpBody = try JSONSerialization.data(
+            withJSONObject: attestedPayload, options: [.sortedKeys]
+        )
+        let box = DownloadResult()
+        let semaphore = DispatchSemaphore(value: 0)
+        let task = session.dataTask(with: request) { data, response, error in
+            box.set(data, response, error)
+            semaphore.signal()
+        }
+        task.resume()
+        guard semaphore.wait(timeout: .now() + 110) == .success else {
+            task.cancel()
+            session.invalidateAndCancel()
+            throw DeliveryError.requestTimedOut
+        }
+        session.finishTasksAndInvalidate()
+        let (data, response, error) = box.get()
+        if error != nil { throw DeliveryError.transportFailure }
+        guard let response = response as? HTTPURLResponse else {
+            throw DeliveryError.transportFailure
+        }
+        if response.statusCode == 401 || response.statusCode == 403 {
+            throw DeliveryError.forbidden
+        }
+        guard response.statusCode == 200 else {
+            throw DeliveryError.httpStatus(response.statusCode)
+        }
+        guard let encrypted = data, !encrypted.isEmpty,
+              encrypted.count <= maximumBytes * 2 + 16_384 else {
             throw DeliveryError.invalidPayload
         }
         do {
-            let combined = Data(encrypted.dropFirst(magic.count))
-            let box = try AES.GCM.SealedBox(combined: combined)
-            let aad = Data("ITUNES-STORE|3105|\(resourceKey)|1".utf8)
-            let plaintext = try AES.GCM.open(box, using: SymmetricKey(data: keyData), authenticating: aad)
-            let digest = SHA256.hash(data: plaintext).map { String(format: "%02x", $0) }.joined()
-            guard digest == entry.sha256, plaintext.count == entry.size else {
-                throw DeliveryError.invalidPayload
-            }
-            cacheLock.lock()
-            memoryCache[resourceKey] = plaintext
-            cacheLock.unlock()
-            return plaintext
-        } catch let error as DeliveryError {
-            throw error
+            return try DRTClientAttestation.decryptResponse(
+                encrypted, endpoint: endpoint, appID: "3105",
+                deviceID: deviceID, attestedPayload: attestedPayload,
+                maximumBytes: maximumBytes
+            )
+        } catch let attestationError as DRTClientAttestation.AttestationError {
+            throw DeliveryError.decryptionFailed(attestationError.localizedDescription)
         } catch {
             throw DeliveryError.decryptionFailed(error.localizedDescription)
         }
@@ -259,7 +716,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case morado = "MORADO"
     case celeste = "CELESTE" // Solo recibos antiguos; no se ofrece en el menú.
     case greggPersonalizado = "GREGG_PERSONALIZADO"
-    case holoGreggLogo = "HOLO_GREGG_LOGO"
     case goku = "GOKU"
     case gordo = "GORDO"
     case zelikaGordo = "ZELIKA_GORDO"
@@ -268,8 +724,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case holoPersonaje = "HOLO_PERSONAJE"
     case holoMorty = "HOLO_MORTY"
     case holoBichoRaro = "HOLO_BICHO_RARO"
-    case holoRelieve = "HOLO_RELIEVE"
-    case holoPlasmatic = "HOLO_PLASMATIC"
+    case holoGreggLogo = "HOLO_GREGG_LOGO"
     case textureGoku = "TEXTURE_GOKU"
     case textureGordo = "TEXTURE_GORDO"
     case textureJavierMiller = "TEXTURE_JAVIER_MILLER"
@@ -283,30 +738,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case remoteHologramOption = "REMOTE_HOLOGRAM_OPTION"
     case remoteTextureOption = "REMOTE_TEXTURE_OPTION"
 
-    // Recurso local asociado a cada uno de los 17 paquetes cifrados de esta IPA.
-    var offlineResourceKey: String? {
-        switch self {
-        case .head: return "aim_head"
-        case .headAntenna: return "aim_head_sin_antena"
-        case .neck: return "aim_cuello"
-        case .neckAntenna: return "aim_cuello_sin_antena"
-        case .chest: return "aim_pecho"
-        case .chestAntenna: return "aim_pecho_sin_antena"
-        case .drag: return "aim_drag"
-        case .dragAntenna: return "aim_drag_sin_antena"
-        case .bubbles: return "holo_calavera"
-        case .nexusLogo: return "holo_fuego"
-        case .holoPersonaje: return "holo_hallowen"
-        case .pablo: return "holo_sangre"
-        case .neblusa: return "holo_neblusa"
-        case .tocino: return "holo_tocino"
-        case .holoRelieve: return "holo_relieve"
-        case .holoPlasmatic: return "holo_plasmatic"
-        case .mencho: return "holo_verde"
-        default: return nil
-        }
-    }
-
     /// Canonical private catalog keys shared with 3106.
     /// Keep legacy enum raw values for old receipts and map only at the catalog boundary.
     var privateCatalogKey: String {
@@ -315,15 +746,10 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         // que acepta /api/v1/patches/{slot}; el gateway las resuelve a
         // los asset_key reales del almacenamiento privado.
         // El gateway traduce estas claves a los asset_key privados de Storage.
-        case .tocino: return "holo_tocino"
-        case .neblusa: return "holo_neblusa"
-        case .holoMorty: return "holo_morty"
+        case .tocino, .holoMorty: return "holo_morty"
         case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_raro"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
-        case .holoRelieve: return "holo_relieve"
-        case .holoPlasmatic: return "holo_plasmatic"
-        case .headAntenna: return "head_antena"
         case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
         case .dragAntenna: return "drag_antena"
@@ -333,29 +759,20 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .holoPersonaje: return "holo_hallowen"
         case .textureMaduroPreso2: return "texture_maduro_preso_2"
         case .texturePresidenteElSalvador: return "texture_presidente_el_salvador"
-        case .remoteControlOption:
-            if let key = DRTRemoteOptionSelectionStore.selectedKey(for: .avatar),
-               let entry = DRTPrivatePatchMetadata.entry(for: key),
-               entry.category?.lowercased() == "control",
-               entry.enabled != false, entry.deleted != true { return key }
-            DRTRemoteOptionSelectionStore.select(nil, for: .avatar)
-            return ""
-        case .remoteHologramOption:
-            if let key = DRTRemoteOptionSelectionStore.selectedKey(for: .hologram),
-               let entry = DRTPrivatePatchMetadata.entry(for: key),
-               entry.category?.lowercased() == "hologram",
-               entry.enabled != false, entry.deleted != true { return key }
-            DRTRemoteOptionSelectionStore.select(nil, for: .hologram)
-            return ""
-        case .remoteTextureOption: return ""
+        case .remoteControlOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .avatar) ?? ""
+        case .remoteHologramOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .hologram) ?? ""
+        case .remoteTextureOption: return DRTRemoteOptionSelectionStore.selectedKey(for: .textures) ?? ""
         default: return rawValue.lowercased()
         }
     }
 
-    // Los recibos anteriores pueden seguir restaurándose, pero los paquetes nuevos
-    // obtienen su identidad desde el manifiesto local cifrado.
-    var legacyPackageID: UUID? { nil }
+    // ID de recibo antiguo autorizado, entregado por el servidor privado.
+    var legacyPackageID: UUID? {
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.legacyID
+    }
 
+    // Verificar también los paquetes divididos en siete recursos. Una opción
+    // sin datos reales nunca se anuncia como disponible.
     var hasBundledAsset: Bool {
         GREEGProtectedPatchDelivery.isEnabled && DRTPrivatePatchMetadata.isEnabled(self)
     }
@@ -363,7 +780,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoGreggLogo, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .bubbles, .nexusLogo: return .hologram
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
@@ -385,13 +802,14 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         isRemoteCatalogOption ? rawValue + "_" + privateCatalogKey : rawValue
     }
 
+    // Los UUID y SHA concretos no forman parte del binario iOS.
+    // Sin una respuesta previamente autorizada, se falla de forma segura.
     var packageID: UUID {
-        DRTPrivatePatchMetadata.entry(for: offlineResourceKey ?? "")?.packageID
-            ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.packageID ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
     }
 
     var bundledSHA256: String {
-        DRTPrivatePatchMetadata.entry(for: offlineResourceKey ?? "")?.sha256 ?? ""
+        DRTPrivatePatchMetadata.entry(for: privateCatalogKey)?.sha256 ?? ""
     }
 
 }
@@ -414,7 +832,7 @@ enum DRTBundledPatchError: LocalizedError {
         case .targetMissing:
             return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
         case .optionUnavailable:
-            return "Esta opción fue eliminada del catálogo. Selecciona otra opción antes de activar."
+            return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde Atajos."
         }
     }
 }
@@ -424,43 +842,20 @@ enum DRTBundledPatchService {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
+        try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
     }
 
-    /// Descarga los paquetes habilitados en memoria después de validar la key.
-    /// Nunca escribe paquetes en Documents ni los incorpora a la IPA.
-    static func prewarmAvailablePackages() {
-        guard GREEGProtectedPatchDelivery.isEnabled else { return }
-        do { try GREEGProtectedPatchDelivery.refreshCatalog(force: false) }
-        catch { return }
-        var seen = Set<String>()
-        let slots = DRTBundledPatchSlot.allCases.filter { slot in
-            slot.group != .textures &&
-            DRTPrivatePatchMetadata.isEnabled(slot) &&
-            seen.insert(slot.privateCatalogKey).inserted
-        }
-        let semaphore = DispatchSemaphore(value: 4)
-        let group = DispatchGroup()
-        for slot in slots {
-            group.enter()
-            DispatchQueue.global(qos: .utility).async {
-                semaphore.wait()
-                defer { semaphore.signal(); group.leave() }
-                _ = try? GREEGProtectedPatchDelivery.download(slot)
-            }
-        }
-        group.wait()
-    }
-
-    /// Verifica la disponibilidad remota al guardar. Los paquetes se
-    /// descargan nuevamente desde el servidor cuando la app los activa.
-    static func validateSelectedSlots(_ slots: [DRTBundledPatchSlot]) throws {
+    /// Descarga y verifica la combinación mientras la app está abierta.
+    /// ACTIVAR solo hace lectura local de estos paquetes, evitando agotar
+    /// el tiempo de ejecución de App Intents en segundo plano.
+    static func prepareShortcutPackages(_ slots: [DRTBundledPatchSlot]) throws {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
         // El catálogo recién comprobado por GUARDAR se reutiliza; si venció,
         // refreshCatalog lo consulta de nuevo antes de preparar los paquetes.
         try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
+        GREEGProtectedPatchDelivery.purgeLegacyPackageCache()
         guard (1...4).contains(slots.count), Set(slots.map { String(describing: $0.group) }).count == slots.count else {
             throw DRTCombinedSelectionError.incomplete
         }
@@ -468,6 +863,9 @@ enum DRTBundledPatchService {
             guard DRTPrivatePatchMetadata.isEnabled(slot) else {
                 throw DRTBundledPatchError.optionUnavailable
             }
+            // Preparar y cifrar cada paquete ahora, mientras la app está abierta.
+            // ACTIVAR solo leerá ciphertext local y validará el paquete en memoria.
+            _ = try bundledPackage(slot, refreshCatalog: false)
         }
     }
 
@@ -480,7 +878,7 @@ enum DRTBundledPatchService {
     }
 
     /// Guarda puede reutilizar el catálogo privado comprobado durante 120 s.
-    /// Se usa para comprobar que el catálogo privado esté actualizado.
+    /// Se usa al guardar desde la app; ACTIVAR lee el paquete cifrado local.
     static func refreshRemoteCatalogIfNeeded() throws {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
@@ -488,9 +886,12 @@ enum DRTBundledPatchService {
         try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
     }
 
-    // Los recursos del catálogo se obtienen exclusivamente desde el servidor privado.
+    // Capa de protección para que un ZIP de la IPA no contenga archivos .3105
+    // visibles. La clave está en el ejecutable: no sustituye un servidor de
+    // licencias ni evita la extracción por ingeniería inversa.
 
-    /// Verifica el catálogo remoto sin instalar ni activar paquetes al iniciar.
+    /// Instala copias en la biblioteca de Parches que trae 3105, sin aplicar
+    /// ningún reemplazo a Free Fire al iniciar la app.
     static func ensureInstalled(in group: DRTBundledPatchGroup? = nil) throws {
         // No se importan paquetes desde recursos locales de la aplicación.
         try ensureRemoteCatalog()
@@ -498,7 +899,7 @@ enum DRTBundledPatchService {
 
     // Prefer the current catalog identities over legacy aliases that share the same package ID.
     private static var statusOrderedSlots: [DRTBundledPatchSlot] {
-        let canonical: [DRTBundledPatchSlot] = [.neblusa, .tocino, .holoRelieve, .holoPlasmatic]
+        let canonical: [DRTBundledPatchSlot] = [.holoMorty, .holoBichoRaro, .holoGreggLogo]
         return canonical + DRTBundledPatchSlot.allCases.filter {
             !canonical.contains($0) && (!$0.isRemoteCatalogOption || !$0.privateCatalogKey.isEmpty)
         }
@@ -577,7 +978,7 @@ enum DRTBundledPatchService {
         if !alreadyActive || forceReapply {
             // Una combinación ya validó el catálogo y preparó todos sus paquetes
             // antes de escribir. Reutilizar ese paquete evita repetir llamadas
-            // de red dentro del tiempo limitado de ejecución de la app.
+            // de red dentro del tiempo limitado de ejecución de Atajos.
             if preloadedPackage == nil {
                 try ensureRemoteCatalog()
             }
@@ -671,26 +1072,12 @@ enum DRTBundledPatchService {
     /// El preflight de combinaciones utiliza la misma ruta validada del
     /// paquete privado que el botón individual. No depende de rutas locales
     /// eliminadas durante la compilación protegida.
-    fileprivate static func preflightTarget(
-        for slot: DRTBundledPatchSlot,
-        refreshCatalog: Bool = true
-    ) throws -> DecodedPatchPackage? {
+    fileprivate static func preflightTarget(for slot: DRTBundledPatchSlot) throws -> DecodedPatchPackage? {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
-        // Una llamada independiente refresca el catálogo antes de descargar.
-        // En una combinación, el coordinador ya lo refrescó una sola vez y
-        // pasa false para reutilizar ese manifiesto validado sin otro handshake.
-        // Se conserva también la forma parametrizada bundledPackage(slot, refreshCatalog: refreshCatalog)
-        // como contrato explícito del parámetro de preflight.
-        let package: DecodedPatchPackage
-        if refreshCatalog {
-            let (_, freshPackage) = try bundledPackage(slot, refreshCatalog: true)
-            package = freshPackage
-        } else {
-            let (_, validatedPackage) = try bundledPackage(slot, refreshCatalog: false)
-            package = validatedPackage
-        }
+        // El paquete cifrado se preparó al guardar; el preflight de Atajos no usa red.
+        let (_, package) = try bundledPackage(slot, refreshCatalog: false, cacheOnly: true)
         guard let rule = package.project.rules.first else {
             throw DRTBundledPatchError.unexpectedContents
         }
@@ -721,7 +1108,7 @@ enum DRTBundledPatchService {
         // La verificación de rutas utiliza el mismo permiso temporal que
         // DevicePatchService.apply y restore. No asume acceso al otro sandbox.
         let grant = ContainerStore.grantContainerAccess(containerPath)
-        defer { SandboxAccess.release(grant) }
+        defer { if grant >= 0 { bad_query_release(grant) } }
         let root = URL(fileURLWithPath: containerPath, isDirectory: true)
         let target = try PatchPathValidator.resolveContainedTargetURL(
             relativePath: relativePath, containerRoot: root
@@ -734,17 +1121,19 @@ enum DRTBundledPatchService {
     private static func bundledPackage(
         _ slot: DRTBundledPatchSlot,
         refreshCatalog: Bool = true,
+        cacheOnly: Bool = false
     ) throws -> (Data, DecodedPatchPackage) {
         guard GREEGProtectedPatchDelivery.isEnabled else {
             throw GREEGProtectedPatchDelivery.DeliveryError.invalidConfiguration
         }
+        GREEGProtectedPatchDelivery.purgeLegacyPackageCache()
         if refreshCatalog {
             try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
         }
         guard DRTPrivatePatchMetadata.isEnabled(slot) else {
             throw DRTBundledPatchError.optionUnavailable
         }
-        let data = try GREEGProtectedPatchDelivery.download(slot)
+        let data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else { throw DRTBundledPatchError.unexpectedContents }
         let summary = try PatchPackageCodec.inspect(data)
@@ -761,23 +1150,13 @@ enum DRTBundledPatchService {
               !rule.relativePath.hasPrefix("/") else {
             throw DRTBundledPatchError.unexpectedContents
         }
-        // The private catalog may publish the approved target DIRECTORY,
-        // whereas the authenticated .3105 package holds the actual file path.
-        // Never use the directory as an output file or invent a filename.
-        // Require the decoded package rule to stay inside that server-approved
-        // directory (or to match an exact file hint) before writing anything.
-        if let serverTarget = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey)?.targetPath {
-            guard (try? PatchPathValidator.canonicalRelativePath(serverTarget)) == serverTarget,
-                  rule.relativePath == serverTarget ||
-                    rule.relativePath.hasPrefix(serverTarget + "/")
-            else {
-                throw DRTBundledPatchError.unexpectedContents
-            }
-        }
         guard !project.isPrivate, project.rules.count == 1,
               (try? PatchPathValidator.canonicalBundleIdentifier(project.rules[0].bundleID)) == project.rules[0].bundleID,
               project.rules[0].relativePath == rule.relativePath else {
             throw DRTBundledPatchError.unexpectedContents
+        }
+        if !cacheOnly {
+            try GREEGProtectedPatchDelivery.storeShortcutPackage(data, for: slot)
         }
         return (data, package)
     }
@@ -805,7 +1184,7 @@ enum DRTOfflinePreparationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unexpectedFilename:
-            return "El nombre del archivo seleccionado no es válido. No selecciones un paquete privado."
+            return "El nombre del archivo seleccionado no es válido. No selecciones un paquete .3105."
         case .invalidSource:
             return "El archivo seleccionado no es un documento normal y legible."
         case .sourceTooLarge:
@@ -926,9 +1305,355 @@ extension DRTBundledPatchService {
 
 
 
+// MARK: - Configuración local de Holograma + AIM para Atajos de iOS
+// GUARDAR solo persiste preferencias. No aplica parches.
+struct DRTSavedPatchProfile: Codable {
+    private static let legacyStorageKey = "vm.saved-combination.v1"
+    private static let storageKey = "greeg.3105.saved-combination.v2"
+    private static let filename = "greeg-3105-current-combination.json"
+
+    let hologramID: String?
+    let aimID: String?
+    let textureID: String?
+    let textureGeneration: Int?
+    let hologramGeneration: Int?
+    let aimGeneration: Int?
+    let savedAt: Date
+
+    var hologramSlot: DRTBundledPatchSlot? { hologramID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
+    var aimSlot: DRTBundledPatchSlot? { aimID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
+    var textureSlot: DRTBundledPatchSlot? { textureID.flatMap { DRTBundledPatchSlot(rawValue: $0) } }
+
+    private static let validHolograms: Set<DRTBundledPatchSlot> = [
+        .bubbles, .nexusLogo, .holoPersonaje, .pablo,
+        .holoGreggLogo, .holoMorty, .holoBichoRaro, .mencho
+    ]
+    private static let validAims: Set<DRTBundledPatchSlot> = [.head, .headAntenna, .neck, .neckAntenna, .chest, .chestAntenna, .drag, .dragAntenna]
+    private static let validTextures: Set<DRTBundledPatchSlot> = [
+        .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
+        .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
+    ]
+
+    private var valid: Bool {
+        let selected = [hologramSlot, aimSlot, textureSlot].compactMap { $0 }
+        guard Set(selected.map { String(describing: $0.group) }).count == selected.count else { return false }
+        if let h = hologramSlot {
+            guard h.group == .hologram,
+                  hologramGeneration == DRTPrivatePatchMetadata.entry(for: h.privateCatalogKey)?.generation else { return false }
+        }
+        if let a = aimSlot {
+            guard a.group == .avatar,
+                  aimGeneration == DRTPrivatePatchMetadata.entry(for: a.privateCatalogKey)?.generation else { return false }
+        }
+        if let texture = textureSlot {
+            guard texture.group == .textures,
+                  textureGeneration == DRTPrivatePatchMetadata.entry(for: texture.privateCatalogKey)?.generation else { return false }
+        }
+        return true
+    }
+
+    private static func profileURL() -> URL? {
+        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return root.appendingPathComponent(filename, isDirectory: false)
+    }
+
+    static func load() -> DRTSavedPatchProfile? {
+        // UserDefaults es la fuente primaria porque se actualiza antes que la
+        // copia de archivo. Así una copia antigua no puede ocultar una selección
+        // recién guardada si Application Support está temporalmente bloqueado.
+        for key in [storageKey, legacyStorageKey] {
+            if let data = UserDefaults.standard.data(forKey: key),
+               let item = try? JSONDecoder().decode(Self.self, from: data),
+               item.valid { return item }
+        }
+        // Compatibilidad/recuperación para instalaciones con el perfil antiguo
+        // guardado únicamente en Application Support.
+        if let url = profileURL(),
+           let data = try? Data(contentsOf: url),
+           let item = try? JSONDecoder().decode(Self.self, from: data),
+           item.valid {
+            return item
+        }
+        return nil
+    }
+
+    @discardableResult
+    static func save(hologram: DRTBundledPatchSlot?,
+                     aim: DRTBundledPatchSlot?,
+                     texture: DRTBundledPatchSlot?) -> Bool {
+        let selected = [hologram, aim, texture].compactMap { $0 }
+        guard Set(selected.map { String(describing: $0.group) }).count == selected.count,
+              hologram.map({ $0.group == .hologram }) ?? true,
+              aim.map({ $0.group == .avatar }) ?? true,
+              texture.map({ $0.group == .textures }) ?? true else { return false }
+        let item = Self(
+            hologramID: hologram?.rawValue, aimID: aim?.rawValue,
+            textureID: texture?.rawValue,
+            textureGeneration: texture.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
+            hologramGeneration: hologram.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
+            aimGeneration: aim.flatMap { DRTPrivatePatchMetadata.entry(for: $0.privateCatalogKey)?.generation },
+            savedAt: Date()
+        )
+        guard let data = try? JSONEncoder().encode(item) else { return false }
+        // Persistir primero en el almacén de preferencias del contenedor de la
+        // app: no hacer depender GUARDAR de que Application Support permita
+        // crear/escribir un archivo en ese instante.
+        guard let verified = try? JSONDecoder().decode(Self.self, from: data),
+              verified.valid,
+              verified.hologramID == item.hologramID,
+              verified.aimID == item.aimID,
+              verified.textureID == item.textureID else { return false }
+        UserDefaults.standard.set(data, forKey: storageKey)
+        _ = UserDefaults.standard.synchronize()
+        if let stored = UserDefaults.standard.data(forKey: storageKey),
+           let reloaded = try? JSONDecoder().decode(Self.self, from: stored),
+           reloaded.valid,
+           reloaded.hologramID == item.hologramID,
+           reloaded.aimID == item.aimID,
+           reloaded.textureID == item.textureID,
+           reloaded.savedAt == item.savedAt {
+            // tratarlo como caché secundaria y no como condición de éxito.
+            if let url = profileURL() {
+                try? FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try? data.write(to: url, options: .atomic)
+            }
+            return true
+        }
+
+        // Algunos contenedores iOS pueden no confirmar UserDefaults durante
+        // la misma operación. En ese caso guardar y verificar el perfil en
+        // Application Support, que también es leído por el App Intent.
+        UserDefaults.standard.removeObject(forKey: storageKey)
+        UserDefaults.standard.removeObject(forKey: legacyStorageKey)
+        _ = UserDefaults.standard.synchronize()
+        guard let url = profileURL() else { return false }
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try data.write(to: url, options: .atomic)
+            guard let storedFile = try? Data(contentsOf: url),
+                  let reloaded = try? JSONDecoder().decode(Self.self, from: storedFile),
+                  reloaded.valid,
+                  reloaded.hologramID == item.hologramID,
+                  reloaded.aimID == item.aimID,
+                  reloaded.textureID == item.textureID,
+                  reloaded.savedAt == item.savedAt else { return false }
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
+private enum DRTSavedPatchShortcutError: LocalizedError {
+    case noSelection
+    case notAuthorized
+    case unchanged
+
+    var errorDescription: String? {
+        switch self {
+        case .noSelection:
+            return "Primero guarda al menos una opción en Nexus Hub para usar ACTIVAR."
+        case .notAuthorized:
+            return "Abre la app e inicia sesión con una key vigente antes de usar ACTIVAR."
+        case .unchanged:
+            return "No se pudo confirmar la restauración. Revisa el estado en la app."
+        }
+    }
+}
+
+// El actor evita dos escrituras simultáneas si se ejecutan atajos repetidos.
+// No inventa permisos de acceso a los datos de otras aplicaciones.
+private actor DRTSavedPatchShortcutCoordinator {
+    static let shared = DRTSavedPatchShortcutCoordinator()
+    private static let activatedGroupsKey = "greeg.3105.shortcut-activated-slots.v1"
+
+    func activate() throws {
+        guard DRTShortcutLicenseGuard.canActivate() else {
+            throw DRTSavedPatchShortcutError.notAuthorized
+        }
+        guard let selection = DRTSavedPatchProfile.load() else {
+            throw DRTSavedPatchShortcutError.noSelection
+        }
+        let slots = [selection.hologramSlot, selection.aimSlot, selection.textureSlot].compactMap { $0 }
+        guard !slots.isEmpty else { throw DRTSavedPatchShortcutError.noSelection }
+        try DRTCombinedPatchCoordinator.apply(slots)
+        UserDefaults.standard.set(slots.map(\.rawValue), forKey: Self.activatedGroupsKey)
+    }
+
+    func deactivate() throws -> Int {
+        // DESACTIVAR restaura INICIO y HOLOGRAMAS; las texturas tienen acción propia.
+        let restored = try DRTBundledPatchService.deactivateAll()
+        UserDefaults.standard.removeObject(forKey: Self.activatedGroupsKey)
+        return restored
+    }
+    func deactivateTexture() throws -> Bool {
+        // Restaurar solo el recibo de la textura actualmente aplicada.
+        guard let active = DRTBundledPatchService.activeSlot(in: .textures) else {
+            return false
+        }
+        let enabled = try DRTBundledPatchService.toggle(active)
+        guard !enabled,
+              DRTBundledPatchService.activeSlot(in: .textures) != active else {
+            throw DRTSavedPatchShortcutError.unchanged
+        }
+        let savedIDs = UserDefaults.standard.stringArray(forKey: Self.activatedGroupsKey) ?? []
+        let retained = savedIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+            .filter { $0.group != .textures }
+        UserDefaults.standard.set(retained.map(\.rawValue), forKey: Self.activatedGroupsKey)
+        return true
+    }
+
+}
+
+// Los App Intents pueden encontrarse en Atajos y solicitan ejecutarse
+// en segundo plano sin traer nuestra app al frente del juego.
+private struct DRTShortcutActivationIntentError: LocalizedError {
+    let detail: String
+    var errorDescription: String? {
+        "No se pudo activar la combinación: " + detail
+    }
+}
+
+@available(iOS 16.0, *)
+struct DRTActivateSavedCombinationIntent: AppIntent {
+    static var title: LocalizedStringResource = "ACTIVAR combinación guardada"
+    static var description = IntentDescription(
+        "Aplica únicamente las categorías guardadas, con autorización vigente.")
+    // Mantener el juego en primer plano. El acceso a otros contenedores
+    // sigue sujeto al sandbox y permisos normales de iOS.
+    static var openAppWhenRun: Bool = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        // Ejecutar la operación fuera del executor principal y convertir los
+        // errores localizados en un diálogo útil para Atajos, no en "error desconocido".
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try await DRTSavedPatchShortcutCoordinator.shared.activate()
+            }.value
+            return .result(dialog: "Selección guardada aplicada y comprobada.")
+        } catch {
+            let detail = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            throw DRTShortcutActivationIntentError(detail: String(detail.prefix(400)))
+        }
+    }
+}
+
+@available(iOS 16.0, *)
+struct DRTDeactivateSavedCombinationIntent: AppIntent {
+    static var title: LocalizedStringResource = "DESACTIVAR combinación guardada"
+    static var description = IntentDescription(
+        "Restaura INICIO y HOLOGRAMAS. Las texturas se desactivan con su acción independiente.")
+    // Mantener el juego en primer plano. El acceso a otros contenedores
+    // sigue sujeto al sandbox y permisos normales de iOS.
+    static var openAppWhenRun: Bool = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let count = try await Task.detached(priority: .userInitiated) {
+            try await DRTSavedPatchShortcutCoordinator.shared.deactivate()
+        }.value
+        if count == 0 {
+            return .result(dialog: "No había opciones activas que restaurar.")
+        }
+        return .result(dialog: "Se restauraron INICIO y HOLOGRAMAS. Las texturas no se modificaron.")
+    }
+}
+
+
+@available(iOS 16.0, *)
+struct DRTDeactivateTextureIntent: AppIntent {
+    static var title: LocalizedStringResource = "DESACTIVAR TEXTURA"
+    static var description = IntentDescription(
+        "Restaura únicamente el archivo original de la textura activa, sin modificar AIM ni hologramas.")
+    static var openAppWhenRun: Bool = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let restored = try await Task.detached(priority: .userInitiated) {
+            try await DRTSavedPatchShortcutCoordinator.shared.deactivateTexture()
+        }.value
+        if restored {
+            return .result(dialog: "Textura desactivada. Se restauró su archivo original; las demás opciones no se modificaron.")
+        }
+        return .result(dialog: "No hay ninguna textura activa que desactivar.")
+    }
+}
+
+// Diagnóstico: no lee contenedores, no aplica parches y no inicia UI.
+// Comprobarlo aisla si iOS trae al frente la app por App Intents
+// o si la acción de parche requiere un comportamiento incompatible.
+@available(iOS 16.0, *)
+struct DRTBackgroundProbeIntent: AppIntent {
+    static var title: LocalizedStringResource = "PROBAR SIN ABRIR APP"
+    static var description = IntentDescription(
+        "Comprueba el funcionamiento de Atajos en segundo plano sin cambiar el juego.")
+    static var openAppWhenRun: Bool = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        return .result(dialog: "Prueba completada. No se modificó ningún archivo.")
+    }
+}
+
+@available(iOS 16.0, *)
+struct DRTPatchAppShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: DRTActivateSavedCombinationIntent(),
+            phrases: ["Activar mi selección con \(.applicationName)"],
+            shortTitle: "ACTIVAR",
+            systemImageName: "bolt.shield.fill"
+        )
+        AppShortcut(
+            intent: DRTDeactivateSavedCombinationIntent(),
+            phrases: ["Apagar mi selección con \(.applicationName)"],
+            shortTitle: "DESACTIVAR",
+            systemImageName: "power"
+        )
+        AppShortcut(
+            intent: DRTDeactivateTextureIntent(),
+            phrases: ["Desactivar textura con \(.applicationName)"],
+            shortTitle: "DESACTIVAR TEXTURA",
+            systemImageName: "eraser"
+        )
+    }
+}
+
+private enum DRTShortcutLicenseGuard {
+    static func canActivate() -> Bool {
+        // Consistente con la key persistente del login: su duración la
+        // determina expires_at emitido por el servidor, no un límite fijo
+        // de 24 horas desde la última apertura de la app.
+        guard AccessKeyStore.load() != nil, !AccessKeyStore.hasExpired() else {
+            return false
+        }
+        let now = Date().timeIntervalSince1970
+        if let expiration = UserDefaults.standard.object(
+            forKey: "gregg.hack.external.key-expires-at") as? TimeInterval {
+            return expiration > now
+        }
+        // Migración desde versiones antiguas sin fecha almacenada: solo
+        // conservar 24 h de gracia y validar de nuevo en la app.
+        let last = UserDefaults.standard.double(
+            forKey: "gregg.hack.external.last-validation")
+        return last > 0 && now >= last && now - last <= 24 * 60 * 60
+    }
+}
+
 // MARK: - Selección guiada (Visor 3D → Hologramas → AIM → Texturas)
 // Las tarjetas cambian una selección pendiente; ningún parche se aplica
-// hasta pulsar ACTIVAR. La activación se hace con el botón ACTIVAR. Cada grupo tiene un destino independiente.
+// hasta pulsar GUARDAR. La activación se hace desde Atajos. Cada grupo tiene un destino independiente.
 private enum DRTPatchUX {
     static let background = Color(red: 0.032, green: 0.014, blue: 0.066)
     static let card = Color(red: 0.090, green: 0.050, blue: 0.130)
@@ -970,22 +1695,24 @@ private enum DRTCombinedSelectionError: LocalizedError {
 }
 
 /// Aplica únicamente las categorías incluidas en la selección guardada.
-enum DRTCombinedPatchCoordinator {
+private enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
-        // ACTIVAR descarga los paquetes del catálogo privado; no hay paquetes
-        // cifrados ni copias de recursos en la IPA o en el almacenamiento local.
+        // ACTIVAR consume los paquetes cifrados preparados al pulsar Guardar.
+        // No hace llamadas de red desde el App Intent.
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
-            .neblusa, .tocino,
-            .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic,
-            .greggPersonalizado, .holoGreggLogo
+            .holoMorty, .holoBichoRaro, .holoGreggLogo
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
             .head, .headAntenna, .neck, .neckAntenna,
             .chest, .chestAntenna, .drag, .dragAntenna
         ]
-        let allowedTextures: Set<DRTBundledPatchSlot> = []
+        let allowedTextures: Set<DRTBundledPatchSlot> = [
+            .textureGoku, .textureGordo, .textureJavierMiller,
+            .textureMaduroNike, .textureMaduroNormal, .textureMaduroPreso2,
+            .texturePresidenteElSalvador, .textureZelikaGordo, .textureZelikaNormal
+        ]
         let allSlotsAllowed = slots.allSatisfy { slot in
             switch slot.group {
             case .hologram: return allowedHolograms.contains(slot)
@@ -998,22 +1725,8 @@ enum DRTCombinedPatchCoordinator {
               allSlotsAllowed else {
             throw DRTCombinedSelectionError.incomplete
         }
-        // Refrescar/validar el manifiesto antes de comprobar los slots:
-        // al iniciar o al vencer la caché, la selección puede existir en el
-        // catálogo remoto aunque todavía no esté cargada en memoria.
-        try GREEGProtectedPatchDelivery.refreshCatalog(force: false)
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
             throw DRTBundledPatchError.optionUnavailable
-        }
-        // A second tap with the SAME already-applied package is idempotent:
-        // check the on-device transaction receipt and replacement checksum
-        // before deciding whether to download or rewrite anything. Never
-        // treat a mere saved selection as an applied file.
-        if slots.allSatisfy({ slot in
-            DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot &&
-            UserDefaults.standard.string(forKey: activeHashKey(for: slot)) == slot.bundledSHA256
-        }) {
-            return
         }
 
         // Comprobar recursos y destinos de todos los grupos seleccionados ANTES de escribir.
@@ -1034,7 +1747,7 @@ enum DRTCombinedPatchCoordinator {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete local")
             }
             do {
-                if let verified = try DRTBundledPatchService.preflightTarget(for: slot, refreshCatalog: false) {
+                if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
                     prepared[slot] = verified
                 }
             } catch let error as DRTBundledPatchError {
@@ -1051,9 +1764,9 @@ enum DRTCombinedPatchCoordinator {
         if !issues.isEmpty {
             throw DRTCombinedSelectionError.preflightFailed(issues.joined(separator: "\n"))
         }
-        // Preflight for every selected slot is complete. Now restore only
-        // prior transactions whose complete target set belongs to this same
-        // selection, and only when their replacement hashes still match.
+        // Before applying the new combination, unwind any older project
+        // that still owns one of the same game targets. Restoration is digest-
+        // verified and fails closed if the current file is not our exact patch.
         try DevicePatchService.restoreConflictingTransactions(
             for: slots.compactMap { prepared[$0]?.project }
         )
@@ -1064,14 +1777,6 @@ enum DRTCombinedPatchCoordinator {
         do {
             for slot in slots {
                 let previous = DRTBundledPatchService.activeSlot(in: slot.group)
-                // When applying a mixed AIM + holo selection, leave an already
-                // verified category untouched. Do not spend time restoring and
-                // reapplying its identical replacement file.
-                if previous == slot,
-                   UserDefaults.standard.string(forKey: activeHashKey(for: slot)) == slot.bundledSHA256,
-                   DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot {
-                    continue
-                }
                 // Un recibo confirma una transacción anterior, no que el juego
                 // conserve actualmente el reemplazo. En cada ejecución de ACTIVAR,
                 // revalidar el paquete privado y hacer restore+apply con verificación
@@ -1133,43 +1838,6 @@ enum DRTCombinedPatchCoordinator {
         }
     }
 
-    /// DESACTIVAR restaura exactamente los pads de la combinación activada.
-    /// No descarga recursos: cada restauración usa el recibo verificado localmente.
-    static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int {
-        // Restaurar exactamente los pads de la última combinación activada; no recalcular ni sustituir los paths de otros grupos.
-        // Restaura exactamente los pads de la última combinación activada, sin tocar otros grupos.
-        guard !slots.isEmpty,
-              Set(slots.map { String(describing: $0.group) }).count == slots.count else {
-            throw DRTCombinedSelectionError.incomplete
-        }
-        try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
-        var restored = 0
-        var failures: [String] = []
-        for slot in slots {
-            guard let current = DRTBundledPatchService.activeSlot(in: slot.group) else {
-                continue
-            }
-            guard current == slot else {
-                failures.append("\(slot.group): hay otro pad activo; no se modificó.")
-                continue
-            }
-            do {
-                let enabled = try DRTBundledPatchService.toggle(slot)
-                guard !enabled,
-                      DRTBundledPatchService.activeSlot(in: slot.group) != slot else {
-                    throw DRTCombinedSelectionError.unexpectedState
-                }
-                UserDefaults.standard.removeObject(forKey: activeHashKey(for: slot))
-                restored += 1
-            } catch {
-                failures.append("\(slot.rawValue): " + error.localizedDescription)
-            }
-        }
-        if !failures.isEmpty {
-            throw DRTCombinedSelectionError.deactivationFailed(failures.joined(separator: "\n"))
-        }
-        return restored
-    }
     private static func activeHashKey(for slot: DRTBundledPatchSlot) -> String {
         "vmstore.active-package-sha256.\(slot.storageKey.lowercased())"
     }
@@ -1180,29 +1848,44 @@ enum DRTCombinedPatchCoordinator {
 struct DRTSelectionWorkflow: View {
     @State private var hologram: DRTBundledPatchSlot?
     @State private var aim: DRTBundledPatchSlot?
+    @State private var texture: DRTBundledPatchSlot?
     @State private var busy = false
     @State private var feedback: String?
     @State private var success = false
     @State private var catalogRevision = 0
 
     private var holograms: [DRTBundledPatchSlot] {
-        // Opciones que corresponden exactamente a los nueve paquetes 3105
-        // entregados: calavera, fuego, hallowen, sangre, neblusa, tocino,
-        // relieve, plasmatic y verde. No mostrar opciones antiguas sin paquete.
         [.bubbles, .nexusLogo, .holoPersonaje, .pablo,
-          .neblusa, .tocino, .holoRelieve, .holoPlasmatic, .mencho]
+         .holoGreggLogo, .holoMorty, .holoBichoRaro, .mencho]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
         [.head, .neck, .chest, .drag]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
+    private var textures: [DRTBundledPatchSlot] {
+        [.textureGoku, .textureGordo, .textureZelikaGordo, .textureZelikaNormal,
+         .textureJavierMiller, .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador]
+            .filter { DRTPrivatePatchMetadata.isEnabled($0) }
+    }
+
     private var chosenAim: DRTBundledPatchSlot? {
         guard let aim else { return nil }
         return DRTPrivatePatchMetadata.isEnabled(aim) ? aim : nil
     }
+    private var chosenTexture: DRTBundledPatchSlot? {
+        guard let texture else { return nil }
+        return DRTPrivatePatchMetadata.isEnabled(texture) ? texture : nil
+    }
+
     private var ready: Bool {
-        hologram != nil || chosenAim != nil
+        hologram != nil || chosenAim != nil || chosenTexture != nil
+            || DRTSavedPatchProfile.load() != nil
+    }
+
+    private var savedSummary: String? {
+        guard let saved = DRTSavedPatchProfile.load() else { return nil }
+        return "\(saved.hologramID) + \(saved.aimID) + \(saved.textureID ?? "")"
     }
 
     var body: some View {
@@ -1213,28 +1896,33 @@ struct DRTSelectionWorkflow: View {
                 success = false
             }
 
-            HStack(spacing: 10) {
-                Button(action: activateSelection) {
-                    Label(busy ? "PROCESANDO…" : "ACTIVAR", systemImage: "bolt.fill")
-                        .font(.system(size: 14, weight: .black))
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(DRTPatchUX.goldGradient, in: RoundedRectangle(cornerRadius: 14))
+          Button(action: saveSelection) {
+                HStack(spacing: 12) {
+                    Image(systemName: success ? "checkmark.shield.fill" : "square.and.arrow.down.fill")
+                        .font(.title3)
+                    Text(success ? "SELECCIÓN GUARDADA" : "GUARDAR SELECCIÓN")
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .tracking(0.7)
+                    Spacer()
+                    Image(systemName: "checkmark")
                 }
-                .disabled(busy || !ready)
-                .accessibilityIdentifier("drt.activate.selection")
-
-                Button(action: deactivateSelection) {
-                    Label(busy ? "PROCESANDO…" : "DESACTIVAR", systemImage: "power")
-                        .font(.system(size: 14, weight: .black))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.red.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.red, lineWidth: 1.4))
-                }
-                .disabled(busy)
-                .accessibilityIdentifier("drt.deactivate.selection")
+                .foregroundStyle(.black)
+                .padding(.horizontal, 17)
+                .frame(height: 56)
+                .background(
+                    LinearGradient(
+                        colors: [Color(red: 1, green: 0.92, blue: 0.55),
+                                 Color(red: 0.94, green: 0.64, blue: 0.12)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 16)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.white.opacity(0.35), lineWidth: 1))
+                .shadow(color: DRTPatchUX.gold.opacity(ready ? 0.60 : 0), radius: 12)
+                .opacity(ready ? 1 : 0.45)
             }
+            .disabled(!ready)
+            .accessibilityIdentifier("drt.save.selection")
 
             section("AIM", subtitle: "ELIGE UNA OPCIÓN",
                     icon: "scope", slots: aims, selected: aim) { slot in
@@ -1244,13 +1932,24 @@ struct DRTSelectionWorkflow: View {
 
 
 
-            EmptyView()
+            section("TEXTURAS", subtitle: "ELIGE UNA TEXTURA", icon: "square.3.layers.3d",
+                    slots: textures, selected: texture) { slot in
+                texture = texture == slot ? nil : slot
+                success = false
+            }
 
-            Text("Selecciona las opciones y usa ACTIVAR o DESACTIVAR.")
+            Text("ACTIVA O APAGA AIM, HOLOGRAMAS Y TEXTURAS DESDE ATAJOS")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .tracking(0.5)
                 .foregroundStyle(Color.white.opacity(0.70))
                 .fixedSize(horizontal: false, vertical: true)
+
+            if let savedSummary {
+                Label("Guardado: \(savedSummary)",
+                      systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.green)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 15)
@@ -1264,6 +1963,20 @@ struct DRTSelectionWorkflow: View {
             Button("ACEPTAR", role: .cancel) { feedback = nil }
         } message: {
             Text(feedback ?? "")
+        }
+        .onAppear {
+            guard let saved = DRTSavedPatchProfile.load() else { return }
+            hologram = saved.hologramSlot
+            texture = saved.textureSlot
+            if let a = saved.aimSlot {
+                switch a {
+                case .neckAntenna: aim = .neck
+                case .chestAntenna: aim = .chest
+                case .dragAntenna: aim = .drag
+                default: aim = a
+                }
+            }
+            success = true
         }
         .task {
             while !Task.isCancelled {
@@ -1432,65 +2145,35 @@ struct DRTSelectionWorkflow: View {
         }
     }
 
-    private static let activatedSlotsKey = "greeg.3105.workflow-activated-slots.v1"
-
-    private func activateSelection() {
-        guard ready, !busy else { return }
-        let selected = [hologram, chosenAim].compactMap { $0 }
-        guard Set(selected.map { String(describing: $0.group) }).count == selected.count else {
-            feedback = "Selecciona solo una opción por categoría."
+    private func saveSelection() {
+        guard ready else { return }
+        guard DRTSavedPatchProfile.save(
+            hologram: hologram,
+            aim: chosenAim,
+            texture: chosenTexture
+        ) else {
+            feedback = "No se pudo guardar la selección en este iPhone."
             return
         }
-        let previousIDs = UserDefaults.standard.stringArray(forKey: Self.activatedSlotsKey) ?? []
-        let selectedGroups = Set(selected.map { String(describing: $0.group) })
-        let retainedSlots = previousIDs.compactMap { DRTBundledPatchSlot(rawValue: $0) }
-            .filter { !selectedGroups.contains(String(describing: $0.group)) }
-        let trackedSlots = retainedSlots + selected
-
-        busy = true
-        Task.detached(priority: .userInitiated) {
-            let result = Result<Void, Error> { try DRTCombinedPatchCoordinator.apply(selected) }
-            await MainActor.run {
-                busy = false
-                switch result {
-                case .success:
-                    UserDefaults.standard.set(trackedSlots.map(\.rawValue), forKey: Self.activatedSlotsKey)
-                    success = true
-                    feedback = "Combinación activada correctamente."
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                case .failure(let error):
-                    success = false
-                    feedback = error.localizedDescription
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                }
-            }
-        }
-    }
-
-    private func deactivateSelection() {
-        guard !busy else { return }
-        let ids = UserDefaults.standard.stringArray(forKey: Self.activatedSlotsKey) ?? []
-        let selected = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
+        let selected = [hologram, chosenAim, chosenTexture].compactMap { $0 }
+        success = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
         guard !selected.isEmpty else {
-            feedback = "No hay una combinación activada para desactivar."
+            feedback = "Preferencia guardada."
             return
         }
         busy = true
-        Task.detached(priority: .userInitiated) {
-            let result = Result<Int, Error> { try DRTCombinedPatchCoordinator.deactivate(selected) }
-            await MainActor.run {
-                busy = false
-                switch result {
-                case .success(let restored):
-                    UserDefaults.standard.removeObject(forKey: Self.activatedSlotsKey)
-                    success = false
-                    feedback = restored > 0 ? "Combinación desactivada." : "La combinación ya estaba desactivada."
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                case .failure(let error):
-                    feedback = error.localizedDescription
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                }
+        feedback = "Selección guardada. Verificando paquetes remotos para Atajos…"
+        Task {
+            do {
+                try await Task.detached(priority: .utility) {
+                    try DRTBundledPatchService.prepareShortcutPackages(selected)
+                }.value
+                feedback = "Selección guardada y verificada. Ya puedes usar ACTIVAR desde Atajos."
+            } catch {
+                feedback = "La selección quedó guardada, pero no se pudo preparar para Atajos: " + error.localizedDescription
             }
+            busy = false
         }
     }
 }
