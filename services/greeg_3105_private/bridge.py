@@ -1,13 +1,6 @@
-"""Compatibility facade for the private Render API.
-
-License decisions are read from the ITUNES STORE keys service on Render.
-Device attestation is persisted locally on this service's Render disk.
-This module deliberately contains no Supabase or signed bridge transport.
-"""
+"""Render-only license and device-attestation facade; no Supabase bridge."""
 from __future__ import annotations
 
-import hashlib
-import hmac
 import os
 import re
 
@@ -20,7 +13,17 @@ DEFAULT_LICENSE_API = "https://itunes-store-keys-bot.onrender.com"
 
 
 def client_attestation_request(app_id: str, operation: str, metadata: dict) -> dict:
-    return _attest(app_id, operation, metadata)
+    try:
+        return _attest(app_id, operation, metadata)
+    except LookupError as exc:
+        response = httpx.Response(409, json={"error": str(exc), "re_enroll": str(exc) == "client_key_not_registered"})
+        raise httpx.HTTPStatusError("Local attestation conflict", request=httpx.Request("POST", "https://render.local/attestation"), response=response) from exc
+    except PermissionError as exc:
+        response = httpx.Response(403, json={"error": str(exc)})
+        raise httpx.HTTPStatusError("Local attestation rejected", request=httpx.Request("POST", "https://render.local/attestation"), response=response) from exc
+    except (ValueError, TypeError) as exc:
+        response = httpx.Response(400, json={"error": str(exc)})
+        raise httpx.HTTPStatusError("Invalid local attestation request", request=httpx.Request("POST", "https://render.local/attestation"), response=response) from exc
 
 
 def license_validate(app_id: str, key: str, device_id: str) -> dict:
