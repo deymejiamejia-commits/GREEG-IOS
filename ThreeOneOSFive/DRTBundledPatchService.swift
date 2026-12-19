@@ -1180,7 +1180,7 @@ enum DRTBundledPatchService {
         }
         let data: Data
         if cacheOnly {
-            data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: true)
+            data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)
         } else {
             data = try GREEGProtectedPatchDelivery.download(slot)
         }
