@@ -1,4 +1,5 @@
 """Security monitoring remains local and never contacts an external bridge."""
+import asyncio
 import os
 import unittest
 from unittest.mock import patch
@@ -22,11 +23,11 @@ class SecurityMonitorTests(unittest.TestCase):
                 monitor.fingerprint("secret")
 
     def test_local_quota_validation(self):
-        self.assertTrue(monitor.allow("key", "a" * 64, 45))
+        self.assertTrue(asyncio.run(monitor.allow("key", "a" * 64, 45)))
         with self.assertRaises(ValueError):
-            monitor.allow("unknown", "a" * 64, 45)
+            asyncio.run(monitor.allow("unknown", "a" * 64, 45))
         with self.assertRaises(ValueError):
-            monitor.allow("key", "bad", 45)
+            asyncio.run(monitor.allow("key", "bad", 45))
 
     def test_device_observation_is_local_and_throttled(self):
         with patch.object(monitor, "_device_observations",
