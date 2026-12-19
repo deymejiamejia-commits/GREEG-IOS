@@ -92,9 +92,12 @@ def scan(app: Path) -> list[str]:
         if path.is_symlink():
             violations.append("Unexpected symlink inside IPA payload")
             continue
+        relative = path.relative_to(app)
+        if path.is_dir() and path.name.lower() in FORBIDDEN_PACKAGE_DIRECTORIES:
+            violations.append(f"Private package container found in IPA: {relative}")
+            continue
         if not path.is_file():
             continue
-        relative = path.relative_to(app)
         relative_lower = relative.as_posix().lower()
         if any(part.lower() in FORBIDDEN_PACKAGE_DIRECTORIES for part in relative.parts):
             violations.append(f"Private package container found in IPA: {relative}")
