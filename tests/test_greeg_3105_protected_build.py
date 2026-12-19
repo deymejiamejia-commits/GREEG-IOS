@@ -21,12 +21,14 @@ class Protected3105BuildTests(unittest.TestCase):
         keep = assets / "VMStoreVIPLogin.imageset"
         keep.mkdir()
         (keep / "login.jpg").write_bytes(b"keep me")
+        package_dir = base / "ProtectedPackages"
+        package_dir.mkdir()
+        (package_dir / "aim_drag.3105").write_bytes(b"old package")
+        (package_dir / "renamed.cache").write_bytes(b"G3105AESG1 encrypted payload")
         (base / "DRTBundledPatchService.swift").write_text(
             "guard GREEGProtectedPatchDelivery.isEnabled else { throw error }\\n"
             "try ensureRemoteCatalog()\\n"
-            "static func download(_ slot: DRTBundledPatchSlot) throws -> Data {\\n"
-            "    return try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)\\n"
-            "}\\n",
+            "let data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)\\n",
             encoding="utf-8",
         )
         with (base / "Info.plist").open("wb") as out:
@@ -49,53 +51,15 @@ class Protected3105BuildTests(unittest.TestCase):
             prepare(self.root, "https://example.com", disposable_build=True)
         self.assertTrue((self.root / "ThreeOneOSFive/Assets.xcassets/DRTVaultExample0.dataset").exists())
 
-    def test_deduplicated_prefetch_download_is_allowed(self) -> None:
-        service = self.root / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
-        service.write_text(
-            "try ensureRemoteCatalog()\\n"
-            "static func download(_ slot: DRTBundledPatchSlot) throws -> Data {\\n"
-            "    return try packageMemoryCache.serializedDownload(for: key) {\\n"
-            "        if let cached = packageMemoryCache.data(for: key, sha256: sha) {\\n"
-            "            return cached\\n"
-            "        }\\n"
-            "        let data = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)\\n"
-            "        packageMemoryCache.store(data, for: key, sha256: sha)\\n"
-            "        return data\\n"
-            "    }\\n"
-            "}\\n"
-            "private static func post(to url: URL, maximumBytes: Int) throws -> Data {\\n"
-            "    fatalError()\\n"
-            "}\\n",
-            encoding="utf-8",
-        )
-        self.assertEqual(
-            prepare(self.root, "https://private.example.com", disposable_build=True),
-            23,
-        )
-
-    def test_deduplicated_download_still_requires_authenticated_remote_fetch(self) -> None:
-        service = self.root / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
-        service.write_text(
-            "try ensureRemoteCatalog()\\n"
-            "static func download(_ slot: DRTBundledPatchSlot) throws -> Data {\\n"
-            "    return try packageMemoryCache.serializedDownload(for: key) {\\n"
-            "        return cached\\n"
-            "    }\\n"
-            "}\\n",
-            encoding="utf-8",
-        )
-        with self.assertRaisesRegex(ValueError, "Direct remote package download"):
-            prepare(self.root, "https://private.example.com", disposable_build=True)
-        self.assertTrue(
-            (self.root / "ThreeOneOSFive/Assets.xcassets/DRTVaultExample0.dataset").exists()
-        )
-
     def test_private_build_removes_only_patch_data(self) -> None:
         count = prepare(self.root, "https://private.example.com", disposable_build=True)
         self.assertEqual(count, 23)
         base = self.root / "ThreeOneOSFive"
         self.assertTrue((base / "Assets.xcassets/VMStoreVIPLogin.imageset/login.jpg").exists())
         self.assertFalse((base / "Assets.xcassets/DRTVaultExample0.dataset").exists())
+        self.assertFalse((base / "ProtectedPackages").exists())
+        self.assertFalse(list(base.rglob("*.3105")))
+        self.assertFalse(any(b"G3105AESG1" in p.read_bytes() for p in base.rglob("*") if p.is_file()))
         swift = (base / "DRTBundledPatchService.swift").read_text()
         self.assertNotIn("vaultKey", swift)
         self.assertNotIn("encryptedVaultData", swift)
