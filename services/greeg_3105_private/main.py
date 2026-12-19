@@ -64,7 +64,7 @@ _private_request_limiter = SlidingWindowLimiter()
 
 
 def _license_fingerprint(key: str) -> str:
-    """Match bridge.license_validate: same private HMAC fingerprint for every license path."""
+    """Use the same private HMAC fingerprint for every license validation path."""
     normalized_text = " ".join(key.strip().upper().split())
     if not re.fullmatch(r"ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
         raise HTTPException(403, "La key no fue generada por el bot ITUNES STORE actual.")
@@ -446,7 +446,7 @@ async def create_client_attestation_challenge(
             client_attestation_request, request.app_id, "attest_challenge", metadata
         )
     except httpx.HTTPStatusError as exc:
-        # Preserve the bridge's 409 so the iOS client can re-enroll a key
+        # Preserve the 409 response so the iOS client can re-enroll a key
         # that is missing from the current private registry.
         if exc.response.status_code == 409:
             try:
@@ -455,7 +455,7 @@ async def create_client_attestation_challenge(
                 detail = {"error": "client_key_not_registered", "re_enroll": True}
             raise HTTPException(409, detail)
         logging.getLogger(__name__).error(
-            "Attestation challenge bridge failed (HTTP %s): %s",
+            "Render attestation challenge failed (HTTP %s): %s",
             exc.response.status_code, str(exc)[:240],
         )
         raise HTTPException(503, "Attestation challenge service unavailable.")
