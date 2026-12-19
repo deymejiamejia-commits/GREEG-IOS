@@ -79,7 +79,7 @@ def main() -> int:
         # Derive identity and digest from the actual original package bytes.
         # This repairs stale catalog metadata without changing package contents
         # or weakening the server-side envelope validation.
-        magic = b"3105PATCH\\x00"
+        magic = b"3105PATCH\x00"
         if not payload.startswith(magic):
             parser.error(f"Unsupported native package format: {path.name}")
         try:
