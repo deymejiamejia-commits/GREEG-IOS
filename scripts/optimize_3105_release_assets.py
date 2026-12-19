@@ -53,11 +53,28 @@ def optimize_images(assets: Path) -> tuple[int, int, int]:
             if not source.is_file() or source.suffix.lower() not in IMAGE_EXTENSIONS: continue
             original_size = source.stat().st_size
             before += original_size
-            alpha = image_has_alpha(source)
+            asset_name = manifest.parent.stem
             width, height = image_dimensions(source)
             if width <= 0 or height <= 0: raise ValueError(f"Dimensiones inválidas: {source}")
-            if manifest.parent.stem in FULL_RESOLUTION_IMAGE_SETS: limit = HIGH_RES_MAX
-            elif manifest.parent.stem in SMALL_TARGET_IMAGE_SETS: limit = "720"
+
+            # Local ITUNES STORE backgrounds are release artwork, not optimizer inputs.
+            # Validate their source dimensions, then preserve their bytes exactly.
+            expected_dimensions = {
+                "NexusCharacterStudioBG": (4096, 4096),
+                "NexusHologramStudioBG": (4096, 4096),
+                "ITunesLoginBackdrop": (716, 1280),
+            }
+            if asset_name in FULL_RESOLUTION_IMAGE_SETS:
+                expected = expected_dimensions.get(asset_name)
+                if expected and (width, height) != expected:
+                    raise ValueError(
+                        f"Expected {expected[0]}x{expected[1]} for {source}, got {width}x{height}"
+                    )
+                after += original_size
+                continue
+
+            alpha = image_has_alpha(source)
+            if asset_name in SMALL_TARGET_IMAGE_SETS: limit = "720"
             elif original_size < MIN_IMAGE_BYTES:
                 after += original_size; continue
             else: limit = ALPHA_MAX if alpha else OPAQUE_MAX
