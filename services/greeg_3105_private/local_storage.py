@@ -1,7 +1,7 @@
 """Local persistent storage for ITUNES STORE private packages and catalogs.
 
 All durable data lives below the Render disk mount (/var/data). No object
-storage provider or external bridge is used for package/catalog bytes.
+All package and catalog bytes are stored on the Render persistent disk.
 """
 from __future__ import annotations
 
