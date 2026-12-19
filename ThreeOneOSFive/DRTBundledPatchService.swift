@@ -1178,7 +1178,12 @@ enum DRTBundledPatchService {
         guard DRTPrivatePatchMetadata.isEnabled(slot) else {
             throw DRTBundledPatchError.optionUnavailable
         }
-        let data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)
+        let data: Data
+        if cacheOnly {
+            data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: true)
+        } else {
+            data = try GREEGProtectedPatchDelivery.download(slot)
+        }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard digest == slot.bundledSHA256 else { throw DRTBundledPatchError.unexpectedContents }
         let summary = try PatchPackageCodec.inspect(data)
