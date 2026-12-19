@@ -17,7 +17,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from services.greeg_3105_private.bridge import client_attestation_request, license_validate
+from services.greeg_3105_private.render_services import client_attestation_request, license_validate
 from services.greeg_3105_private import local_storage
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
