@@ -33,9 +33,12 @@ class ContainerAccessTests(unittest.TestCase):
         self.assertIn("SandboxAccess.release(grant)", SERVICE)
         self.assertNotIn("bad_query_release(grant)", SERVICE)
 
-    def test_device_transaction_fails_closed_when_ios26_grant_is_missing(self):
-        self.assertIn("grant < 0", DEVICE)
-        self.assertIn("DRTContainerAccessError.accessGrantDenied(path)", DEVICE)
+    def test_device_service_keeps_successful_root_grants_for_the_full_transaction(self):
+        self.assertIn("var accessGrants: [Int64] = []", DEVICE)
+        self.assertIn("defer {", DEVICE)
+        self.assertIn("for grant in accessGrants { SandboxAccess.release(grant) }", DEVICE)
+        self.assertIn("if grant >= 0 { accessGrants.append(grant) }", DEVICE)
+        self.assertNotIn("grant < 0", DEVICE)
 
 
     def test_activation_preflight_does_not_require_a_preexisting_package_cache(self):
