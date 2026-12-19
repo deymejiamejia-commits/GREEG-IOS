@@ -157,6 +157,10 @@ class CompiledIPASecurityAuditTests(unittest.TestCase):
         package.write_bytes(b"renamed encrypted payload")
         self.assertTrue(scan(self.app))
 
+    def test_rejects_empty_protected_package_container_directory(self):
+        (self.app / "ProtectedPackages").mkdir()
+        self.assertTrue(scan(self.app))
+
     def test_rejects_runtime_encrypted_package_cache_inside_ipa(self):
         package = self.app / "Application Support" / "DRTEncryptedShortcutPackages" / "drag.cache"
         package.parent.mkdir(parents=True)
