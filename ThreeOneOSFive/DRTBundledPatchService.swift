@@ -831,6 +831,20 @@ enum DRTBundledPatchSlot: String, CaseIterable {
 
 }
 
+enum DRTContainerAccessError: LocalizedError {
+    case containerNotResolved(String)
+    case accessGrantDenied(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .containerNotResolved(let bundleID):
+            return "No se pudo identificar el contenedor autorizado para la aplicación (\\(bundleID)). Comprueba que la aplicación esté instalada y que el paquete use su identificador correcto."
+        case .accessGrantDenied(let path):
+            return "iOS no concedió acceso al directorio seleccionado (\\(path)). No se modificó ningún archivo."
+        }
+    }
+}
+
 enum DRTBundledPatchError: LocalizedError {
     case missingFile
     case unexpectedContents
@@ -1159,7 +1173,7 @@ enum DRTBundledPatchService {
         guard let containerPath = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
               ContainerStore.isApplicationContainerPath(containerPath)
         else {
-            throw PatchPackageError.targetAppUnavailable(bundleID)
+            throw DRTContainerAccessError.containerNotResolved(bundleID)
         }
         guard let relativePath = relativePathOverride,
               !relativePath.isEmpty,
@@ -1169,7 +1183,11 @@ enum DRTBundledPatchService {
         // La verificación de rutas utiliza el mismo permiso temporal que
         // DevicePatchService.apply y restore. No asume acceso al otro sandbox.
         let grant = ContainerStore.grantContainerAccess(containerPath)
-        defer { if grant >= 0 { bad_query_release(grant) } }
+        let requiresGrant = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+        guard !requiresGrant || grant >= 0 else {
+            throw DRTContainerAccessError.accessGrantDenied(containerPath)
+        }
+        defer { if grant >= 0 { SandboxAccess.release(grant) } }
         let root = URL(fileURLWithPath: containerPath, isDirectory: true)
         let target = try PatchPathValidator.resolveContainedTargetURL(
             relativePath: relativePath, containerRoot: root
