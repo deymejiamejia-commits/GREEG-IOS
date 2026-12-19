@@ -108,8 +108,22 @@ def optimize_images(assets: Path) -> tuple[int, int, int]:
 
             original_size = source.stat().st_size
             before += original_size
+            has_alpha = image_has_alpha(source)
             if manifest.parent.stem in FULL_RESOLUTION_IMAGE_SETS:
                 width, height = image_dimensions(source)
+                if width <= 0 or height <= 0:
+                    raise ValueError(f"Invalid local background dimensions: {source}")
+                # Keep aspect ratio and cap large backgrounds at 2048 px.
+                max_dimension = HIGH_RES_MAX
+            elif manifest.parent.stem in SMALL_TARGET_IMAGES:
+                max_dimension = "720"
+            elif original_size < MIN_IMAGE_BYTES:
+                after += original_size
+                continue
+            else:
+                max_dimension = ALPHA_MAX if has_alpha else OPAQUE_MAX
+
+            width, height = image_dimensions(source)
                 if width <= 0 or height <= 0:
                     raise ValueError(f"Invalid local background dimensions: {source}")
                 # Keep the original aspect ratio but cap oversized 4K backgrounds
