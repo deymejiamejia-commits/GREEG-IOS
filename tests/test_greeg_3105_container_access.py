@@ -41,7 +41,7 @@ class ContainerAccessTests(unittest.TestCase):
             "private static func bundledPackage", 1
         )[0]
         package_loader = SERVICE.split("private static func bundledPackage", 1)[1].split(
-            "\\n}", 1
+            "\n}", 1
         )[0]
         self.assertIn("bundledPackage(slot, refreshCatalog: false, cacheOnly: false)", preflight)
         self.assertIn("PatchPackageCodec.decode(data, password: nil)", package_loader)
