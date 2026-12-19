@@ -22,6 +22,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertNotIn("prepare_greeg_3105_offline_build.py", workflow)
         self.assertNotIn("ITUNES_STORE_3105_PACKAGE_AES_KEY_B64", workflow)
         self.assertNotIn("ITUNES_STORE_3105_MANIFEST_SIGNING_SEED_B64", workflow)
+        self.assertIn('rm -rf "$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos"', workflow)
+        self.assertIn('python3 scripts/audit_protected_ipa.py --app "$EXTRACTED_APP"', workflow)
         self.assertIn('info["GREEG_3105_PATCH_API_URL"] = endpoint.rstrip("/")', prepare)
 
     def test_xcode_target_has_no_private_package_resource(self):
