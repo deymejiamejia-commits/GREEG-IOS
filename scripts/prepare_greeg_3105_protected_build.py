@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prepare a disposable CI checkout for remote-only private patch delivery.
 
-Only private patch datasets are stripped. Package bytes and game target paths
-must be delivered by the authenticated remote catalog, never embedded in IPA.
+Private patch datasets and every identified raw/encrypted package payload are
+stripped from the disposable build checkout. Packages are delivered remotely.
 """
 from __future__ import annotations
 
