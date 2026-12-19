@@ -14,6 +14,10 @@ import asyncio
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 
 logger = logging.getLogger("private_delivery.security")
+KINDS = {"ip", "key", "download", "catalog"}
+CODES = {"license_denied", "device_mismatch", "suspicious_traffic",
+         "private_storage_failure", "integrity_failure",
+         "multiple_devices", "distributed_quota_exceeded"}
 _alerts = SlidingWindowLimiter(window_seconds=1800, max_subjects=4096)
 _device_observations = SlidingWindowLimiter(window_seconds=600, max_subjects=4096)
 
@@ -26,11 +30,17 @@ def fingerprint(text: str) -> str:
 
 
 async def allow(kind: str, identity_hash: str, limit: int) -> bool:
-    # Distributed quotas are not enabled; local request limiter is authoritative.
+    if kind not in KINDS or len(identity_hash) != 64 or not 1 <= limit <= 500:
+        raise ValueError("Invalid local quota request")
+    # Per-instance middleware and SlidingWindowLimiter remain authoritative.
     return True
 
 
 def _record(code: str, identity_hash: str, severity: str) -> None:
+    if code not in CODES or severity not in ("warning", "critical"):
+        raise ValueError("Invalid security event")
+    if len(identity_hash) != 64:
+        raise ValueError("Invalid security fingerprint")
     if not _alerts.allow(code + ":" + identity_hash, 1):
         return
     logger.warning("security_event", extra={"event_code": code, "severity": severity})
