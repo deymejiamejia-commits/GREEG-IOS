@@ -41,10 +41,10 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR"
           ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
-          echo "Los paquetes privados se cifran como recursos locales AES-256-GCM; no se usa catálogo ni descarga remota."
+          echo "Los paquetes privados se entregan desde el servidor autorizado y nunca se incluyen en la IPA."
           # Preservar solo los recursos visuales activos: hologramas y modelo 3D.
           # Los fondos y videos heredados ya no forman parte de esta app.
-          # Los paquetes .3105 se cifran y se integran como recursos locales en el paso 2.7.
+          # Los paquetes privados no se copian a Assets ni a ProtectedPackages.
           git log -1 --format='Revisión 3105: %H %s'
           test -s "$ASSETS/XTerminioCharacterMaterial.dataset/model.mtl"
           for i in $(seq 1 18); do
@@ -79,7 +79,7 @@ workflows:
             echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
           fi
 
-      - name: "2.7 - Cifrar y preparar paquetes offline 3105"
+      - name: "2.7 - Preparar entrega remota y eliminar paquetes locales 3105"
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
