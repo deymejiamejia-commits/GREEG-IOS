@@ -46,6 +46,24 @@ class AntennaVariantIdentityTests(unittest.TestCase):
         self.assertIn("rule.replacementData == normalRule.replacementData", preflight)
         self.assertIn("throw DRTBundledPatchError.ambiguousAntennaPackage", preflight)
 
+    def test_active_antenna_receipt_precedes_legacy_normal_alias(self):
+        active = SERVICE.split("static func activeSlot(in group:", 1)[1].split(
+            "static func recoverInterruptedTransactions", 1
+        )[0]
+        self.assertLess(
+            active.index("DevicePatchService.confirmedAppliedReceipt(projectID: $0.packageID)"),
+            active.index("confirmedReceipt(for: $0)"),
+        )
+        confirmed = SERVICE.split("static func confirmedActiveSlot(in group:", 1)[1].split(
+            "private static func latestReceipt", 1
+        )[0] if "private static func latestReceipt" in SERVICE.split("static func confirmedActiveSlot(in group:", 1)[1].split(
+            "static func toggle(", 1
+        )[0] else SERVICE.split("static func confirmedActiveSlot(in group:", 1)[1].split(
+            "static func toggle(", 1
+        )[0]
+        self.assertIn("DevicePatchService.confirmedAppliedReceipt(projectID: slot.packageID)", confirmed)
+        self.assertIn("if let exact { return exact }", confirmed)
+
     def test_saved_antenna_selection_is_not_converted_to_normal(self):
         self.assertIn("aim = saved.aimSlot", SERVICE)
         for antenna in ("neckAntenna", "chestAntenna", "dragAntenna"):
