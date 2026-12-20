@@ -30,7 +30,7 @@ def make_package(identifier, replacement, relative="Documents/contentcache/Compu
         "publicContentKey": key,
         "encryptedPayload": sealed,
     }
-    return b"3105PATCH\\0" + plistlib.dumps(envelope, fmt=plistlib.FMT_BINARY)
+    return b"3105PATCH" + bytes([0]) + plistlib.dumps(envelope, fmt=plistlib.FMT_BINARY)
 
 
 class RenderAntennaPackageIntegrityTests(unittest.TestCase):
