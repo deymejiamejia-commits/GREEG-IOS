@@ -34,7 +34,9 @@ def main() -> None:
     assets = args.root.resolve() / project / "Assets.xcassets"
     app_icon = assets / "AppIcon.appiconset" / "AppIcon-1024.png"
     supplied_icon = args.root.resolve() / "branding" / "BolsaOriginal.jpg"
-    if args.app == "3105" and supplied_icon.is_file():
+    if args.app == "3105":
+        if not supplied_icon.is_file():
+            raise SystemExit(f"Falta el icono original de Bolsa: {supplied_icon}")
         # Rebuild the icon from the user's chart artwork instead of the
         # generic icon that shipped with the original iTunes application.
         subprocess.run(
