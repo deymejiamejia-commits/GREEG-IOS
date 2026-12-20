@@ -6,9 +6,10 @@ import uuid
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from services.greeg_3105_private.package_validation import (
     PackageEnvelopeError, inspect_unprotected_replacement, validate_antenna_variant,
+    resolve_render_slot_sources, logical_render_catalog,
 )
 
-def make_package(identifier, replacement, relative="Documents/contentcache/Compulsory/ios/gameassetbundles/avatar"):
+def make_package(identifier, replacement, relative="Documents/contentcache/Compulsory/ios/gameassetbundles/avatar", project_name="AIM HEAD"):
     key = bytes(range(32))
     name = str(uuid.UUID(identifier)).upper()
     rule = {
@@ -18,7 +19,7 @@ def make_package(identifier, replacement, relative="Documents/contentcache/Compu
         "replacementData": replacement,
         "replacementFilename": "avatar",
     }
-    payload = {"project": {"id": name, "rules": [rule]}}
+    payload = {"project": {"id": name, "rules": [rule], "name": project_name}}
     aad = f"3105PATCH/v3/payload/{name}".encode()
     nonce = bytes(range(12))
     sealed = nonce + AESGCM(key).encrypt(nonce, plistlib.dumps(payload, fmt=plistlib.FMT_BINARY), aad)
@@ -81,6 +82,55 @@ class RenderAntennaPackageIntegrityTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             self.check(self.antenna, loader=missing)
 
+
+
+class RenderLogicalPathMappingTests(unittest.TestCase):
+    def test_swapped_source_rebinds_both_catalog_and_delivery(self):
+        # The real Render audit found the authenticated labels reversed:
+        # *_antena stored SIN ANTENA, normal names stored the antenna data.
+        normal_id = "11111111-1111-4111-8111-111111111111"
+        antenna_id = "22222222-2222-4222-8222-222222222222"
+        catalog = {"slots": {}}
+        objects = {}
+        pairs = (
+            ("head_antena", "head"),
+            ("neck_antena", "neck"),
+            ("body_antena", "chest"),
+            ("drag_antena", "drag"),
+        )
+        for i, (antenna, normal) in enumerate(pairs):
+            n_id = str(uuid.UUID(int=i + 100))
+            a_id = str(uuid.UUID(int=i + 200))
+            # The upload at the ANTENA filename carries the NORMAL content.
+            normal_bytes = make_package(a_id, b"normal" + bytes([i]))
+            antenna_bytes = make_package(n_id, b"antenna" + bytes([i]))
+            objects[antenna] = normal_bytes
+            objects[normal] = antenna_bytes
+            catalog["slots"][antenna] = {
+                "packageID": a_id, "sha256": hashlib.sha256(normal_bytes).hexdigest()
+            }
+            catalog["slots"][normal] = {
+                "packageID": n_id, "sha256": hashlib.sha256(antenna_bytes).hexdigest()
+            }
+        # Make labels explicit, keeping the encrypted project payload valid.
+        # The per-pair classifier is exercised with the real native format.
+        source = resolve_render_slot_sources(
+            "3105", catalog,
+            lambda app_id, slot, digest: objects[slot],
+        )
+        self.assertEqual(len(source), 8)
+        logical = logical_render_catalog(catalog, source)
+        for antenna, normal in pairs:
+            self.assertEqual(source[antenna], normal)
+            self.assertEqual(source[normal], antenna)
+            self.assertEqual(
+                logical["slots"][antenna]["sha256"],
+                hashlib.sha256(objects[normal]).hexdigest(),
+            )
+            self.assertEqual(
+                logical["slots"][normal]["sha256"],
+                hashlib.sha256(objects[antenna]).hexdigest(),
+            )
 
 if __name__ == "__main__":
     unittest.main()
