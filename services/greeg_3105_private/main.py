@@ -65,6 +65,7 @@ def _audit_render_antenna_pairs() -> None:
     """Audit only the Render disk on startup; never log paths, hashes or payloads."""
     from services.greeg_3105_private.package_validation import (
         ANTENNA_NORMAL_PAIRS, inspect_unprotected_replacement,
+        classify_native_package_variant,
     )
 
     logger = logging.getLogger(__name__)
@@ -85,11 +86,13 @@ def _audit_render_antenna_pairs() -> None:
                 n_rule = inspect_unprotected_replacement(n_raw, n_entry["packageID"])
                 same_target = a_rule[:2] == n_rule[:2]
                 same_data = a_rule[2] == n_rule[2]
+                antenna_label = classify_native_package_variant(a_raw, a_entry["packageID"])
+                normal_label = classify_native_package_variant(n_raw, n_entry["packageID"])
                 logger.warning(
-                    "render_antenna_audit app=%s pair=%s/%s status=%s same_target=%s same_payload=%s",
+                    "render_antenna_audit app=%s pair=%s/%s status=%s same_target=%s same_payload=%s antenna_label=%s normal_label=%s",
                     app_id, antenna, normal,
                     "DUPLICATE" if same_target and same_data else "DISTINCT",
-                    same_target, same_data,
+                    same_target, same_data, antenna_label, normal_label,
                 )
             except (OSError, KeyError, ValueError, TypeError) as exc:
                 logger.warning(
