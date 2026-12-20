@@ -352,7 +352,7 @@ struct CompassEntryGate: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            Image("VMStoreBrand")
+            Image("ITunesStoreLogo")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 55, height: 55)
