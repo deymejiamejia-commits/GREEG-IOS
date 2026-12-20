@@ -68,3 +68,83 @@ def validate_package_envelope(raw: bytes, expected_package_id: str) -> str:
                 or envelope.get("wrappedContentKey") is not None):
             raise PackageEnvelopeError("Invalid unprotected package envelope")
     return actual_id
+
+
+def inspect_unprotected_replacement(raw: bytes, expected_package_id: str) -> tuple[str, str, str]:
+    """Read one authenticated rule without exposing any package bytes or paths to callers.
+
+    Native 3105 packages carry a public 32-byte content key only when they
+    are unprotected. The encrypted property-list payload is authenticated by
+    AES-GCM and binds to the package UUID and format version. Protected
+    packages are intentionally not supported by this private server audit.
+    """
+    import hashlib
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    validate_package_envelope(raw, expected_package_id)
+    try:
+        envelope = plistlib.loads(raw[len(MAGIC):])
+        if envelope["isPasswordProtected"]:
+            raise PackageEnvelopeError("Password-protected package cannot be audited")
+        key = envelope["publicContentKey"]
+        if hashlib.sha256(key).digest() != envelope["keyFingerprint"]:
+            raise PackageEnvelopeError("Package key fingerprint mismatch")
+        package_id = str(uuid.UUID(expected_package_id)).upper()
+        version = envelope["schemaVersion"]
+        aad = f"3105PATCH/v{version}/payload/{package_id}".encode("utf-8")
+        sealed = envelope["encryptedPayload"]
+        decoded = AESGCM(key).decrypt(sealed[:12], sealed[12:], aad)
+        payload = plistlib.loads(decoded)
+        project = payload["project"]
+        if str(uuid.UUID(str(project["id"]))) != str(uuid.UUID(expected_package_id)):
+            raise PackageEnvelopeError("Project identity mismatch")
+        rules = project["rules"]
+        if not isinstance(rules, list) or len(rules) != 1:
+            raise PackageEnvelopeError("Expected exactly one package rule")
+        rule = rules[0]
+        target_bundle = rule["bundleID"]
+        target_relative = rule["relativePath"]
+        replacement = rule["replacementData"]
+        if (not isinstance(target_bundle, str) or not target_bundle
+                or not isinstance(target_relative, str) or not target_relative
+                or not isinstance(replacement, bytes)):
+            raise PackageEnvelopeError("Malformed replacement rule")
+        digest = hashlib.sha256(replacement).hexdigest()
+        return target_bundle, target_relative, digest
+    except PackageEnvelopeError:
+        raise
+    except (KeyError, ValueError, TypeError, OverflowError, plistlib.InvalidFileException) as exc:
+        raise PackageEnvelopeError("Unable to audit package rule") from exc
+    except Exception as exc:
+        raise PackageEnvelopeError("Package authentication failed") from exc
+
+
+ANTENNA_NORMAL_PAIRS = {
+    "head_antena": "head",
+    "neck_antena": "neck",
+    "body_antena": "chest",
+    "drag_antena": "drag",
+}
+
+
+def validate_antenna_variant(
+    app_id: str, slot: str, candidate: bytes, catalog: dict,
+    load_normal_package,
+) -> None:
+    """Fail closed if Render has assigned the NORMAL replacement to ANTENA."""
+    normal = ANTENNA_NORMAL_PAIRS.get(slot)
+    if normal is None:
+        return
+    entries = catalog.get("slots", {})
+    antenna_entry = entries.get(slot)
+    normal_entry = entries.get(normal)
+    if not isinstance(antenna_entry, dict) or not isinstance(normal_entry, dict):
+        raise PackageEnvelopeError("Antenna catalog pair unavailable")
+    if (antenna_entry.get("packageID") == normal_entry.get("packageID")
+            or antenna_entry.get("sha256") == normal_entry.get("sha256")):
+        raise PackageEnvelopeError("Antenna catalog shares normal package identity")
+    normal_bytes = load_normal_package(app_id, normal, normal_entry["sha256"])
+    antenna_rule = inspect_unprotected_replacement(candidate, antenna_entry["packageID"])
+    normal_rule = inspect_unprotected_replacement(normal_bytes, normal_entry["packageID"])
+    if antenna_rule == normal_rule:
+        raise PackageEnvelopeError("Antenna replacement matches normal replacement")
