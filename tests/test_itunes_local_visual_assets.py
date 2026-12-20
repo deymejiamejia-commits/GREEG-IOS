@@ -1,4 +1,4 @@
-"""Offline visual resources used by the ITUNES STORE SwiftUI interface."""
+"""Offline visual resources used by the Bolsa SwiftUI interface."""
 import importlib.util
 import json
 import re
@@ -44,16 +44,16 @@ class LocalVisualAssetsTests(unittest.TestCase):
         self.assertNotIn("URLSession", editorial)
         self.assertNotIn("https://", editorial)
 
-    def test_optimizer_preserves_portrait_and_square_backgrounds(self):
+    def test_optimizer_preserves_bolsa_backgrounds_at_their_native_sizes(self):
         script = ROOT / "scripts" / "optimize_3105_release_assets.py"
         spec = importlib.util.spec_from_file_location("local_visual_optimizer", script)
         self.assertIsNotNone(spec)
         optimizer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(optimizer)
         sizes = {
-            "NexusCharacterStudioBG": (4096, 4096),
-            "NexusHologramStudioBG": (4096, 4096),
-            "ITunesLoginBackdrop": (716, 1280),
+            "NexusCharacterStudioBG": (1280, 1083),
+            "NexusHologramStudioBG": (1280, 1083),
+            "ITunesLoginBackdrop": (1280, 1083),
         }
         with tempfile.TemporaryDirectory() as folder:
             assets = Path(folder)
@@ -69,9 +69,13 @@ class LocalVisualAssetsTests(unittest.TestCase):
                 self.assertEqual(changed, 0)
                 for path, data in original.items():
                     self.assertEqual(path.read_bytes(), data)
+                # Dimension changes must not trigger optimizer failures or destroy
+                # user-supplied imagery; preservation, not fixed size, is required.
                 sizes["NexusCharacterStudioBG"] = (2048, 2048)
-                with self.assertRaisesRegex(ValueError, "Expected 4096x4096"):
-                    optimizer.optimize_images(assets)
+                before, after, changed = optimizer.optimize_images(assets)
+                self.assertEqual((before, after, changed), (before, before, 0))
+                for path, data in original.items():
+                    self.assertEqual(path.read_bytes(), data)
 
     def test_startup_does_not_depend_on_retired_editor(self):
         app = (ROOT / "ThreeOneOSFive" / "App.swift").read_text(encoding="utf-8")
@@ -94,7 +98,7 @@ class LocalVisualAssetsTests(unittest.TestCase):
     def test_login_is_native(self):
         login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
             "private var officialLinks:", 1)[0]
-        for string in ('ITUNES STORE EXTERNAL', 'INGRESA TU KEY', 'TextField(', 'onEnter()'):
+        for string in ('BOLSA EXTERNAL', 'ACCESO PRIVADO', 'TextField(', 'onEnter()', 'Text("ACTIVAR")', 'Image("BolsaLoginLogo")'):
             self.assertIn(string, login)
 
     def test_local_icon(self):
