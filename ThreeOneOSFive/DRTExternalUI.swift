@@ -334,7 +334,7 @@ private struct VMExternalExactLoginView: View {
                     VStack(spacing: 0) {
                         Color.clear
                             .frame(height: keyFocused
-                                   ? 20 : max(20, min(height * 0.47, height - 310)))
+                                   ? 20 : max(20, min(height * 0.43, height - 310)))
                             .accessibilityHidden(true)
                         loginPanel(width: width)
                         Spacer(minLength: 28)
@@ -385,7 +385,7 @@ private struct VMExternalExactLoginView: View {
 
     private func loginPanel(width: CGFloat) -> some View {
         let panel = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        let red = Color(red: 0.88, green: 0.11, blue: 0.15)
+        let red = Color(red: 0.12, green: 0.90, blue: 0.38)
 
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
@@ -394,14 +394,14 @@ private struct VMExternalExactLoginView: View {
                     .frame(width: 38, height: 3)
                     .shadow(color: red.opacity(0.75), radius: 7)
                     .accessibilityHidden(true)
-                Text("BOLSA STORE EXTERNAL")
+                Text("BOLSA EXTERNAL")
                     .font(.system(size: 25, weight: .heavy))
                     .tracking(-0.6)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .accessibilityAddTraits(.isHeader)
-                Text("INGRESA TU KEY")
+                Text("ACCESO PRIVADO")
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .tracking(1.8)
                     .foregroundStyle(.white.opacity(0.72))
@@ -436,9 +436,9 @@ private struct VMExternalExactLoginView: View {
                 HStack(spacing: 10) {
                     if busy {
                         ProgressView().tint(.white)
-                        Text("VERIFICANDO…")
+                        Text("Verificando KEY...")
                     } else {
-                        Text("ENTRAR")
+                        Text("ACTIVAR")
                         Image(systemName: "arrow.right")
                             .accessibilityHidden(true)
                     }
@@ -448,7 +448,7 @@ private struct VMExternalExactLoginView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(
-                    LinearGradient(colors: [red, Color(red: 0.38, green: 0.035, blue: 0.065)],
+                    LinearGradient(colors: [red, Color(red: 0.035, green: 0.30, blue: 0.12)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 13)
                 )
@@ -457,7 +457,7 @@ private struct VMExternalExactLoginView: View {
             }
             .buttonStyle(.plain)
             .disabled(!canEnter)
-            .accessibilityLabel(busy ? "Verificando KEY" : "Entrar")
+            .accessibilityLabel(busy ? "Verificando KEY" : "Activar")
 
             if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
