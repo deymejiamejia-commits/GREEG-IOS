@@ -4859,6 +4859,7 @@ private struct DRTExternalPanel: View {
             case .changedTarget: return "El archivo del juego cambió desde la última aplicación."
             case .targetMissing: return "No se encontró el archivo real del juego en la ruta esperada. No se aplicó ningún cambio; revisa la versión y los permisos de acceso."
             case .optionUnavailable: return "Esta opción fue eliminada del catálogo. Actualiza el catálogo y selecciona otra opción antes de activar."
+            case .ambiguousAntennaPackage: return "La variante ANTENA comparte el paquete de NORMAL en el catálogo privado. No se aplicó ninguna opción equivocada; revisa el paquete de ANTENA en el servidor."
             }
         }
         if let packageError = error as? PatchPackageError {
