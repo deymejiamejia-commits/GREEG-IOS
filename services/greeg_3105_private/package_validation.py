@@ -119,6 +119,45 @@ def inspect_unprotected_replacement(raw: bytes, expected_package_id: str) -> tup
         raise PackageEnvelopeError("Package authentication failed") from exc
 
 
+
+def classify_native_package_variant(raw: bytes, expected_package_id: str) -> str:
+    """Classify the authenticated project label, not the upload filename.
+
+    The original files label standard variants as "SIN ANTENA", while
+    antenna variants use the original AIM name without that suffix.
+    Return "unknown" for unlabeled files; never guess a label.
+    """
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    import hashlib
+    import unicodedata
+
+    validate_package_envelope(raw, expected_package_id)
+    envelope = plistlib.loads(raw[len(MAGIC):])
+    if envelope["isPasswordProtected"]:
+        return "unknown"
+    key = envelope["publicContentKey"]
+    if hashlib.sha256(key).digest() != envelope["keyFingerprint"]:
+        raise PackageEnvelopeError("Package key fingerprint mismatch")
+    package_id = str(uuid.UUID(expected_package_id)).upper()
+    aad = f"3105PATCH/v{envelope['schemaVersion']}/payload/{package_id}".encode("utf-8")
+    sealed = envelope["encryptedPayload"]
+    try:
+        plaintext = AESGCM(key).decrypt(sealed[:12], sealed[12:], aad)
+        project = plistlib.loads(plaintext)["project"]
+    except Exception as exc:
+        raise PackageEnvelopeError("Package authentication failed") from exc
+    label = project.get("name")
+    if not isinstance(label, str):
+        return "unknown"
+    normalized = unicodedata.normalize("NFKC", label).upper()
+    normalized = " ".join(normalized.replace("_", " ").replace("-", " ").split())
+    if "SIN ANTENA" in normalized:
+        return "normal"
+    if "ANTENA" in normalized:
+        return "antenna"
+    return "unspecified"
+
+
 ANTENNA_NORMAL_PAIRS = {
     "head_antena": "head",
     "neck_antena": "neck",
