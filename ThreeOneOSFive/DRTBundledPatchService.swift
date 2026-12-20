@@ -877,7 +877,7 @@ enum DRTBundledPatchError: LocalizedError {
         case .optionUnavailable:
             return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde la app."
         case .ambiguousAntennaPackage:
-            return "La variante ANTENA coincide con el paquete o la ruta de destino de NORMAL. No se aplicaron archivos. Corrige el paquete ANTENA en el catálogo privado."
+            return "ANTENA contiene los mismos datos de reemplazo que NORMAL para el mismo destino. No se aplicaron archivos; corrige el paquete ANTENA en el catálogo privado."
         }
     }
 }
@@ -1181,10 +1181,10 @@ enum DRTBundledPatchService {
             throw DRTBundledPatchError.unexpectedContents
         }
 
-        // ANTENA and NORMAL are different targets in the private catalog.
-        // A distinct package UUID/SHA is insufficient: two packages can have
-        // different names while still replacing the same original target.
-        // Check the decoded rule before touching any external application.
+        // ANTENA and NORMAL may legitimately replace the same game file.
+        // A distinct package UUID/SHA or project name does NOT prove that the
+        // actual replacement content differs. Reject only an identical
+        // destination AND identical payload, before modifying any file.
         if let normal = slot.normalCounterpart {
             let (_, normalPackage) = try bundledPackage(
                 normal, refreshCatalog: false, cacheOnly: false
@@ -1192,8 +1192,9 @@ enum DRTBundledPatchService {
             guard let normalRule = normalPackage.project.rules.first else {
                 throw DRTBundledPatchError.unexpectedContents
             }
-            guard rule.bundleID != normalRule.bundleID ||
-                  rule.relativePath != normalRule.relativePath else {
+            if rule.bundleID == normalRule.bundleID &&
+               rule.relativePath == normalRule.relativePath &&
+               rule.replacementData == normalRule.replacementData {
                 throw DRTBundledPatchError.ambiguousAntennaPackage
             }
         }
