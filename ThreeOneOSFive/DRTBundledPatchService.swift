@@ -1824,7 +1824,9 @@ struct DRTSelectionWorkflow: View {
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
-        [.head, .neck, .chest, .drag]
+        // NORMAL and ANTENA are separate Render catalog identities.
+        [.head, .headAntenna, .neck, .neckAntenna,
+         .chest, .chestAntenna, .drag, .dragAntenna]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var textures: [DRTBundledPatchSlot] {
@@ -1929,14 +1931,9 @@ struct DRTSelectionWorkflow: View {
         .onAppear {
             guard let saved = DRTSavedPatchProfile.load() else { return }
             hologram = saved.hologramSlot
-            if let a = saved.aimSlot {
-                switch a {
-                case .neckAntenna: aim = .neck
-                case .chestAntenna: aim = .chest
-                case .dragAntenna: aim = .drag
-                default: aim = a
-                }
-            }
+            // Never collapse a saved ANTENA slot back to NORMAL.
+            // The exact slot determines which package Render delivers.
+            aim = saved.aimSlot
             success = true
         }
         .task {
