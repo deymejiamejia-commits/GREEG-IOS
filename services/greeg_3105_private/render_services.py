@@ -9,7 +9,9 @@ import httpx
 from services.greeg_3105_private.attestation_store import client_attestation_request as _attest
 
 KEY_PATTERN = re.compile(r"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
+BOLSA_KEY_PATTERN = re.compile(r"^BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
 DEFAULT_LICENSE_API = "https://itunes-store-keys-bot.onrender.com"
+DEFAULT_BOLSA_LICENSE_API = "https://x-terminio-gregg-bot-new.onrender.com"
 
 
 def client_attestation_request(app_id: str, operation: str, metadata: dict) -> dict:
@@ -27,11 +29,18 @@ def client_attestation_request(app_id: str, operation: str, metadata: dict) -> d
 
 
 def license_validate(app_id: str, key: str, device_id: str) -> dict:
-    """Validate a key against the Render-hosted ITUNES STORE license service."""
+    """Validate against the issuer that created the key; never cross issuers."""
     normalized = " ".join(key.strip().upper().split())
-    if app_id not in ("3105", "3106") or not KEY_PATTERN.fullmatch(normalized):
-        raise RuntimeError("The license key was not issued by the current ITUNES STORE bot.")
-    base = os.environ.get("ITUNES_STORE_KEYS_API_URL", DEFAULT_LICENSE_API).rstrip("/")
+    if app_id not in ("3105", "3106"):
+        raise RuntimeError("Unsupported application.")
+
+    if BOLSA_KEY_PATTERN.fullmatch(normalized):
+        base = os.environ.get("BOLSA_LICENSE_API_URL", DEFAULT_BOLSA_LICENSE_API).rstrip("/")
+    elif KEY_PATTERN.fullmatch(normalized):
+        base = os.environ.get("ITUNES_STORE_KEYS_API_URL", DEFAULT_LICENSE_API).rstrip("/")
+    else:
+        raise RuntimeError("The license key does not match an authorized issuer.")
+
     if not base.startswith("https://"):
         raise RuntimeError("The Render license API must use HTTPS.")
     response = httpx.post(
@@ -45,6 +54,12 @@ def license_validate(app_id: str, key: str, device_id: str) -> dict:
         return {"valid": False}
     response.raise_for_status()
     value = response.json()
-    if not isinstance(value, dict):
-        raise ValueError("Invalid Render license service response.")
+    if not isinstance(value, dict) or value.get("valid") is not True:
+        return {"valid": False}
+    if BOLSA_KEY_PATTERN.fullmatch(normalized):
+        # The bot returns its own KEY_HASH_PEPPER HMAC as license_hash.
+        # The gateway stores only this fingerprint in its attestation registry.
+        fingerprint = value.get("license_hash")
+        if not isinstance(fingerprint, str) or re.fullmatch(r"[a-f0-9]{64}", fingerprint) is None:
+            raise ValueError("BOLSA license service returned an invalid fingerprint.")
     return value
