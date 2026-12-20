@@ -64,6 +64,23 @@ class AntennaVariantIdentityTests(unittest.TestCase):
         self.assertIn("DevicePatchService.confirmedAppliedReceipt(projectID: slot.packageID)", confirmed)
         self.assertIn("if let exact { return exact }", confirmed)
 
+    def test_explicit_render_package_path_for_all_home_selections(self):
+        mapping = {
+            "head": "head",
+            "headAntenna": "head_antena",
+            "neck": "neck",
+            "neckAntenna": "neck_antena",
+            "chest": "chest",
+            "chestAntenna": "body_antena",
+            "drag": "drag",
+            "dragAntenna": "drag_antena",
+        }
+        slot_map = SERVICE.split("var privateCatalogKey: String {", 1)[1].split(
+            "var legacyPackageID:", 1
+        )[0]
+        for option, render_slot in mapping.items():
+            self.assertIn(f'case .{option}: return "{render_slot}"', slot_map)
+
     def test_saved_antenna_selection_is_not_converted_to_normal(self):
         self.assertIn("aim = saved.aimSlot", SERVICE)
         for antenna in ("neckAntenna", "chestAntenna", "dragAntenna"):
