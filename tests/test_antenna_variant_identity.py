@@ -34,15 +34,16 @@ class AntennaVariantIdentityTests(unittest.TestCase):
         self.assertIn('case .headAntenna: return "head_antena"', SERVICE) if 'case .headAntenna: return "head_antena"' in SERVICE else self.assertIn('case headAntenna = "HEAD_ANTENA"', SERVICE)
         self.assertIn('case .chestAntenna: return "body_antena"', SERVICE)
 
-    def test_antenna_target_must_be_distinct_from_normal(self):
+    def test_antenna_payload_cannot_be_identical_for_same_target(self):
         preflight = SERVICE.split("fileprivate static func preflightTarget(", 1)[1].split(
             "private static func bundledPackage(", 1
         )[0]
         self.assertIn("if let normal = slot.normalCounterpart", preflight)
         self.assertIn("bundledPackage(", preflight)
         self.assertIn("normal, refreshCatalog: false, cacheOnly: false", preflight)
-        self.assertIn("rule.bundleID != normalRule.bundleID", preflight)
-        self.assertIn("rule.relativePath != normalRule.relativePath", preflight)
+        self.assertIn("rule.bundleID == normalRule.bundleID", preflight)
+        self.assertIn("rule.relativePath == normalRule.relativePath", preflight)
+        self.assertIn("rule.replacementData == normalRule.replacementData", preflight)
         self.assertIn("throw DRTBundledPatchError.ambiguousAntennaPackage", preflight)
 
     def test_app_refuses_same_remote_package_for_antenna_and_normal(self):
