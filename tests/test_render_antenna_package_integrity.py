@@ -102,8 +102,8 @@ class RenderLogicalPathMappingTests(unittest.TestCase):
             n_id = str(uuid.UUID(int=i + 100))
             a_id = str(uuid.UUID(int=i + 200))
             # The upload at the ANTENA filename carries the NORMAL content.
-            normal_bytes = make_package(a_id, b"normal" + bytes([i]))
-            antenna_bytes = make_package(n_id, b"antenna" + bytes([i]))
+            normal_bytes = make_package(a_id, b"normal" + bytes([i]), project_name="AIM HEAD SIN ANTENA")
+            antenna_bytes = make_package(n_id, b"antenna" + bytes([i]), project_name="AIM HEAD")
             objects[antenna] = normal_bytes
             objects[normal] = antenna_bytes
             catalog["slots"][antenna] = {
