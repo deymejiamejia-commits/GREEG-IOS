@@ -11,8 +11,8 @@ WORKFLOW = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
 
 class DirectActivationTests(unittest.TestCase):
     def test_release_bundle_uses_bolsa_identity(self):
-        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "ITUNES STORE";', PROJECT)
-        self.assertIn('INFOPLIST_KEY_CFBundleName = "ITUNES STORE";', PROJECT)
+        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "Bolsa";', PROJECT)
+        self.assertIn('INFOPLIST_KEY_CFBundleName = "Bolsa";', PROJECT)
         self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "com.apple.mobile.MobileHouseArrest";', PROJECT)
 
     def test_home_places_activate_and_deactivate_below_3d_character(self):
@@ -126,7 +126,7 @@ class DirectActivationTests(unittest.TestCase):
         path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusCharacterStudioBG.imageset"
         data = (path / "background.jpg").read_bytes()
         self.assertGreater(len(data), 50_000)
-        self.assertTrue(data.startswith(b"\\xff\\xd8\\xff"))
+        self.assertTrue(data.startswith(bytes((0xFF, 0xD8, 0xFF))))
         self.assertEqual(hashlib.sha256(data).digest(), hashlib.sha256((ROOT / "ThreeOneOSFive/Assets.xcassets/NexusHologramStudioBG.imageset/background.jpg").read_bytes()).digest())
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
@@ -148,7 +148,7 @@ class DirectActivationTests(unittest.TestCase):
         path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusHologramStudioBG.imageset"
         data = (path / "background.jpg").read_bytes()
         self.assertGreater(len(data), 50_000)
-        self.assertTrue(data.startswith(b"\\xff\\xd8\\xff"))
+        self.assertTrue(data.startswith(bytes((0xFF, 0xD8, 0xFF))))
         self.assertEqual(hashlib.sha256(data).digest(), hashlib.sha256((ROOT / "ThreeOneOSFive/Assets.xcassets/NexusCharacterStudioBG.imageset/background.jpg").read_bytes()).digest())
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
