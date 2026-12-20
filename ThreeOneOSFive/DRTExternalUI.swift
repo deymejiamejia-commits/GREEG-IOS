@@ -334,7 +334,13 @@ private struct VMExternalExactLoginView: View {
                     VStack(spacing: 0) {
                         Color.clear
                             .frame(height: keyFocused
-                                   ? 20 : max(20, min(height * 0.43, height - 310)))
+                                   ? 16 : max(16, min(height * 0.29, height - 420)))
+                            .accessibilityHidden(true)
+                        Image("GreggWarriorLogin")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: min(width - 76, 310), height: keyFocused ? 100 : 175)
+                            .clipped()
                             .accessibilityHidden(true)
                         loginPanel(width: width)
                         Spacer(minLength: 28)
@@ -432,11 +438,21 @@ private struct VMExternalExactLoginView: View {
                     .strokeBorder(keyFocused ? red : .white.opacity(0.19), lineWidth: 1)
             }
 
+            if busy {
+                HStack(spacing: 10) {
+                    ProgressView().tint(red)
+                    Text("Verificando KEY...")
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.78))
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("Verificando KEY")
+            }
+
             Button(action: submitKey) {
                 HStack(spacing: 10) {
                     if busy {
-                        ProgressView().tint(.white)
-                        Text("Verificando KEY...")
+                        Text("VERIFICANDO")
                     } else {
                         Text("ACTIVAR")
                         Image(systemName: "arrow.right")
@@ -470,8 +486,7 @@ private struct VMExternalExactLoginView: View {
         .padding(22)
         .frame(width: max(1, min(width - 40, 440)))
         .background {
-            panel.fill(.ultraThinMaterial)
-                .overlay { panel.fill(Color.black.opacity(0.70)) }
+            panel.fill(Color.black.opacity(0.88))
         }
         .overlay {
             panel.strokeBorder(
