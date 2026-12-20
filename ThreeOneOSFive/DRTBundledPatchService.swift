@@ -877,7 +877,7 @@ enum DRTBundledPatchError: LocalizedError {
         case .optionUnavailable:
             return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde la app."
         case .ambiguousAntennaPackage:
-            return "El servidor asignó a ANTENA el mismo paquete o contenido que a NORMAL. No se aplicó la variante equivocada; revisa los paquetes del catálogo privado."
+            return "La variante ANTENA coincide con el paquete o la ruta de destino de NORMAL. No se aplicaron archivos. Corrige el paquete ANTENA en el catálogo privado."
         }
     }
 }
