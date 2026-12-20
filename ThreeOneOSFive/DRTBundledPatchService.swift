@@ -819,6 +819,17 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         isRemoteCatalogOption ? rawValue + "_" + privateCatalogKey : rawValue
     }
 
+    /// El catálogo debe entregar una identidad y contenido propios a cada antena.
+    var normalCounterpart: DRTBundledPatchSlot? {
+        switch self {
+        case .headAntenna: return .head
+        case .neckAntenna: return .neck
+        case .chestAntenna: return .chest
+        case .dragAntenna: return .drag
+        default: return nil
+        }
+    }
+
     // Los UUID y SHA concretos no forman parte del binario iOS.
     // Sin una respuesta previamente autorizada, se falla de forma segura.
     var packageID: UUID {
@@ -851,6 +862,7 @@ enum DRTBundledPatchError: LocalizedError {
     case changedTarget
     case targetMissing
     case optionUnavailable
+    case ambiguousAntennaPackage
 
     var errorDescription: String? {
         switch self {
@@ -864,6 +876,8 @@ enum DRTBundledPatchError: LocalizedError {
             return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
         case .optionUnavailable:
             return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde la app."
+        case .ambiguousAntennaPackage:
+            return "El servidor asignó a ANTENA el mismo paquete o contenido que a NORMAL. No se aplicó la variante equivocada; revisa los paquetes del catálogo privado."
         }
     }
 }
@@ -1183,6 +1197,14 @@ enum DRTBundledPatchService {
         }
         guard DRTPrivatePatchMetadata.isEnabled(slot) else {
             throw DRTBundledPatchError.optionUnavailable
+        }
+        // Evitar que un paquete NORMAL mal asignado al alias ANTENA se
+        // aplique y se anuncie como activación de la variante seleccionada.
+        if let normal = slot.normalCounterpart,
+           let antenna = DRTPrivatePatchMetadata.entry(for: slot.privateCatalogKey),
+           let base = DRTPrivatePatchMetadata.entry(for: normal.privateCatalogKey),
+           (antenna.packageID == base.packageID || antenna.sha256 == base.sha256) {
+            throw DRTBundledPatchError.ambiguousAntennaPackage
         }
         let data: Data
         if cacheOnly {
