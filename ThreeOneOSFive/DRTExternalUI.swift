@@ -1104,7 +1104,7 @@ struct DRTExternalRootView: View {
             let response = try await AccessAPI.validate(key)
             guard authorizedKey == key else { return }
             if response.valid {
-                    AccessKeyStore.markValidated(expiresAt: response.expires_at)
+                AccessKeyStore.markValidated(expiresAt: response.expires_at)
                 if AccessKeyStore.hasExpired() { logout() }
             } else {
                 // Cualquier respuesta válida del servidor que niegue acceso
