@@ -206,7 +206,7 @@ class AppState: ObservableObject {
 }
 
 
-// MARK: - ITUNES STORE IOS compass experience
+// MARK: - BOLSA STORE IOS compass experience
 // Visual navigation control. Coordinates are shown only with location permission.
 // Brújula Lucio Cheats: rumbo físico del iPhone; servicios 3105 intactos.
 final class CompassHeadingObserver: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -358,7 +358,7 @@ struct CompassEntryGate: View {
                 .frame(width: 55, height: 55)
                 .padding(.top, 5)
                 .padding(.trailing, 9)
-                .accessibilityLabel("Logo ITUNES STORE")
+                .accessibilityLabel("Logo BOLSA STORE")
         }
         .preferredColorScheme(.dark)
         .onAppear { location.start() }
@@ -463,7 +463,7 @@ private struct VMStoreStartupView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .white.opacity(0.4), radius: 13)
 
-                Text("ITUNES STORE")
+                Text("BOLSA STORE")
                     .font(.system(size: 36, weight: .black, design: .rounded))
                     .tracking(2.6)
                     .foregroundStyle(
@@ -497,7 +497,7 @@ private struct VMStoreStartupView: View {
                 }
                 .animation(.easeInOut(duration: 2.15), value: animating)
                 Spacer()
-                Text("ITUNES STORE  •  iOS")
+                Text("BOLSA STORE  •  iOS")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.40))
@@ -505,7 +505,7 @@ private struct VMStoreStartupView: View {
             }
         }
         .onAppear { animating = true }
-        .accessibilityLabel("ITUNES STORE iniciando")
+        .accessibilityLabel("BOLSA STORE iniciando")
     }
 }
 
@@ -513,7 +513,7 @@ private struct VMStoreStartupView: View {
 @available(iOS 16.0, *)
 struct ITunesStoreActivateVoiceIntent: AppIntent {
     static var title: LocalizedStringResource = "Activar ITUNES STORE"
-    static var description = IntentDescription("Aplica las opciones que dejaste seleccionadas en ITUNES STORE.")
+    static var description = IntentDescription("Aplica las opciones que dejaste seleccionadas en BOLSA STORE.")
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -550,7 +550,7 @@ struct ITunesStoreDeactivateVoiceIntent: AppIntent {
         let ids = UserDefaults.standard.stringArray(forKey: "greeg.3105.ui-activated-slots.v1") ?? []
         let slots = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
         guard !slots.isEmpty, slots.count == ids.count else {
-            return .result(dialog: "No hay una combinación de ITUNES STORE registrada como activada.")
+            return .result(dialog: "No hay una combinación de BOLSA STORE registrada como activada.")
         }
         do {
             let restored = try DRTCombinedPatchCoordinator.deactivate(slots)
