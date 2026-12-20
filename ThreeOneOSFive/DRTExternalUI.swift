@@ -143,10 +143,10 @@ private struct VMFixedCharacterPanel: View {
 }
 
     private enum VMStoreTheme {
-    static let gold = Color(red: 0.24, green: 0.86, blue: 1.0)
+    static let gold = Color(red: 0.12, green: 0.92, blue: 0.42)
     static let goldLight = Color.white
-    static let purple = Color(red: 0.24, green: 0.86, blue: 1.0)
-    static let dark = Color(red: 0.004, green: 0.012, blue: 0.020)
+    static let purple = Color(red: 0.12, green: 0.92, blue: 0.42)
+    static let dark = Color(red: 0.004, green: 0.020, blue: 0.012)
     static let goldGradient = LinearGradient(
         colors: [.white, gold, .white],
         startPoint: .topLeading, endPoint: .bottomTrailing
@@ -394,7 +394,7 @@ private struct VMExternalExactLoginView: View {
                     .frame(width: 38, height: 3)
                     .shadow(color: red.opacity(0.75), radius: 7)
                     .accessibilityHidden(true)
-                Text("ITUNES STORE EXTERNAL")
+                Text("BOLSA STORE EXTERNAL")
                     .font(.system(size: 25, weight: .heavy))
                     .tracking(-0.6)
                     .foregroundStyle(.white)
@@ -535,16 +535,16 @@ private struct VMExternalExactLoginView: View {
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
     // Paleta fija de luz hielo: blanco intenso, azul eléctrico y negro profundo.
-    static let red = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let pink = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let cyan = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let blue = Color(red: 0.08, green: 0.30, blue: 0.42)
-    static let green = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let electricBlue = Color(red: 0.24, green: 0.86, blue: 1.00)
+    static let red = Color(red: 0.12, green: 0.92, blue: 0.420)
+    static let pink = Color(red: 0.12, green: 0.92, blue: 0.420)
+    static let cyan = Color(red: 0.12, green: 0.92, blue: 0.420)
+    static let blue = Color(red: 0.06, green: 0.35, blue: 0.18)
+    static let green = Color(red: 0.12, green: 0.92, blue: 0.420)
+    static let electricBlue = Color(red: 0.12, green: 0.92, blue: 0.420)
     static let gold = Color.white
-    static let purple = Color(red: 0.24, green: 0.86, blue: 1.00)
-    static let ink = Color(red: 0.004, green: 0.012, blue: 0.020)
-    static let panel = Color(red: 0.008, green: 0.025, blue: 0.038)
+    static let purple = Color(red: 0.12, green: 0.92, blue: 0.420)
+    static let ink = Color(red: 0.004, green: 0.020, blue: 0.012)
+    static let panel = Color(red: 0.008, green: 0.038, blue: 0.025)
 }
 
 /// Plasma rojo continuo en el cuadro entero y electricidad dorada en las acciones.
@@ -1499,7 +1499,7 @@ private struct NexusRemoteArtwork<Content: View>: View {
     }
 }
 
-// Recursos visuales locales de ITUNES STORE. No realizan solicitudes de red.
+// Recursos visuales locales de BOLSA STORE. No realizan solicitudes de red.
 private enum ITunesBundledArtwork {
     static func hologram(_ id: String) -> String? {
         switch id {
@@ -1575,7 +1575,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("ITUNES STORE, acceso autorizado")
+                announcer.announce("BOLSA STORE, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned, result.expires_at, result.package_key) {
                     granted = false
@@ -2472,7 +2472,7 @@ private struct NexusNativeHome: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 0.26, green: 0.78, blue: 1.0))
+                    .foregroundStyle(Color(red: 0.18, green: 0.88, blue: 0.40))
                 Text("PANEL DE CONTROL")
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .tracking(1.5)
@@ -2488,14 +2488,14 @@ private struct NexusNativeHome: View {
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(
                             LinearGradient(
-                                colors: [Color(red: 0.14, green: 0.56, blue: 1.0),
+                                colors: [Color(red: 0.10, green: 0.70, blue: 0.30),
                                          Color(red: 0.025, green: 0.055, blue: 0.15)],
                                 startPoint: .topLeading, endPoint: .bottomTrailing
                             ),
                             in: RoundedRectangle(cornerRadius: 15, style: .continuous)
                         )
                         .overlay(RoundedRectangle(cornerRadius: 15)
-                            .strokeBorder(Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.55)))
+                            .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.55)))
                 }
                 .opacity(canActivate ? 1 : 0.52)
                 .disabled(isWorking || !canActivate)
@@ -2540,7 +2540,7 @@ private struct NexusNativeHome: View {
         .background(Color(red: 0.025, green: 0.045, blue: 0.095).opacity(0.96),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.26)))
+            .strokeBorder(Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.26)))
     }
 
     private var activeCombinationCard: some View {
@@ -2601,7 +2601,7 @@ private struct NexusNativeHome: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text("ITUNES STORE")
+                Text("BOLSA STORE")
                     .foregroundStyle(.white)
                     .font(.system(size: 28, weight: .semibold))
                     .tracking(-0.8)
@@ -2644,7 +2644,7 @@ private struct NexusNativeHome: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 RadialGradient(
-                    colors: [Color(red: 0.14, green: 0.56, blue: 1.0).opacity(ambientPulse ? 0.18 : 0.10),
+                    colors: [Color(red: 0.10, green: 0.70, blue: 0.30).opacity(ambientPulse ? 0.18 : 0.10),
                              Color(red: 0.025, green: 0.055, blue: 0.15).opacity(0.18), .clear],
                     center: .init(x: 0.50, y: 0.34),
                     startRadius: 8,
@@ -2667,15 +2667,15 @@ private struct NexusNativeHome: View {
                 // Character studio: cinematic blue lighting remains behind all
                 // existing interactive AIM markers and the live 3D model.
                 Ellipse()
-                    .strokeBorder(Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.85),
+                    .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.85),
                                   lineWidth: 2)
                     .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.25), radius: 8)
+                    .shadow(color: Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.25), radius: 8)
                     .position(x: size.width * 0.5, y: size.height * 0.89)
                     .allowsHitTesting(false)
                 HStack {
                     Label("3D LIVE", systemImage: "cube.transparent")
-                        .foregroundStyle(Color(red: 0.26, green: 0.78, blue: 1.0))
+                        .foregroundStyle(Color(red: 0.18, green: 0.88, blue: 0.40))
                     Spacer()
                     Label("CHARACTER", systemImage: "person.crop.rectangle")
                         .foregroundStyle(.white.opacity(0.83))
@@ -2802,7 +2802,7 @@ private struct NexusNativeHome: View {
         .overlay {
             RoundedRectangle(cornerRadius: 22)
                 .strokeBorder(
-                    LinearGradient(colors: [Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.82), Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.48)],
+                    LinearGradient(colors: [Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.82), Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.48)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1.6
                 )
@@ -2904,7 +2904,7 @@ private struct DRTExternalPanel: View {
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
-    private let lucioViolet = Color(red: 0.24, green: 0.86, blue: 1.0)
+    private let lucioViolet = Color(red: 0.12, green: 0.92, blue: 0.42)
     private let lucioDeepViolet = Color(red: 0.035, green: 0.18, blue: 0.26)
 
     private func setRemoteBackdrop(_ name: String) {
@@ -3502,7 +3502,7 @@ private struct DRTExternalPanel: View {
                         .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
-                    Text("ITUNES STORE · INFORMACIÓN DEL PERFIL")
+                    Text("BOLSA STORE · INFORMACIÓN DEL PERFIL")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .tracking(0.7)
                         .foregroundStyle(.white.opacity(0.55))
@@ -3557,7 +3557,7 @@ private struct DRTExternalPanel: View {
                         .frame(width: 42, height: 42)
                         .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("ITUNES STORE")
+                        Text("BOLSA STORE")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .tracking(1.6)
                         Text("COLECCIÓN PRIVADA")
@@ -3938,7 +3938,7 @@ private struct DRTExternalPanel: View {
             }
 
         }
-        .alert("ITUNES STORE", isPresented: Binding(
+        .alert("BOLSA STORE", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -4006,10 +4006,10 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Cerrar herramientas 3105")
             }.preferredColorScheme(.dark)
         }
-        .alert("ITUNES STORE", isPresented: $showingLucioInfo) {
+        .alert("BOLSA STORE", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("ITUNES STORE 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("BOLSA STORE 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -4082,7 +4082,7 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
 
-                Text("ITUNES STORE")
+                Text("BOLSA STORE")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
@@ -4932,7 +4932,7 @@ private struct DRTExternalPanel: View {
 
     private func targetButton(_ target: Target, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        let glow = Color(red: 0.12, green: 0.92, blue: 0.42)
         return Button {
             pressTarget(target)
         } label: {
@@ -4970,7 +4970,7 @@ private struct DRTExternalPanel: View {
 
     private func extraModeButton(_ target: Target, symbol: String, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
-        let glow = Color(red: 0.24, green: 0.86, blue: 1.0)
+        let glow = Color(red: 0.12, green: 0.92, blue: 0.42)
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 19, weight: .heavy))
@@ -5139,7 +5139,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("ITUNES STORE")
+                                Text("BOLSA STORE")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
