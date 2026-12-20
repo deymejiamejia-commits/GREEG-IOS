@@ -16,7 +16,6 @@ final class VMFixedCharacterCoordinator {
 }
 
 enum VMFixedCharacterRenderer {
-    private static let previewURL = URL(string: "https://itunes-store-private-api.onrender.com/api/v1/avatar3d/preview.glb")
     private static let characterName = "vm-fixed-character"
     private static let partCount = 18
     private static let textureFiles: [(asset: String, filename: String)] = [
@@ -31,11 +30,9 @@ enum VMFixedCharacterRenderer {
     static func install(in view: SCNView, coordinator: VMFixedCharacterCoordinator,
                         remoteModelURL: URL? = nil,
                         remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:],
-                        usePreview: Bool = false,
                         onLoaded: @escaping () -> Void = {}) {
         guard let scene = view.scene else { return }
         let identity = ObjectIdentifier(scene)
-        let remoteModelURL = usePreview ? (previewURL ?? remoteModelURL) : remoteModelURL
         let remoteID = remoteModelURL?.absoluteString ?? ""
         if coordinator.sceneIdentity == identity,
            coordinator.modelURLString == remoteID,
@@ -108,7 +105,6 @@ enum VMFixedCharacterRenderer {
         from modelURL: URL,
         remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset]
     ) -> SCNNode? {
-        if modelURL == previewURL { return previewCharacter(from: modelURL) }
         guard modelURL.scheme?.lowercased() == "https",
               let modelAsset = remoteAssets.values.first(where: {
                   $0.category == "model3d" && $0.url == modelURL.absoluteString
@@ -170,69 +166,6 @@ enum VMFixedCharacterRenderer {
             -0.5 * (minimum.y + maximum.y) * scale,
             -0.5 * (minimum.z + maximum.z) * scale
         )
-        return model
-    }
-
-    // Fixed public preview only; private catalog handling remains unchanged.
-    private static func previewCharacter(from url: URL) -> SCNNode? {
-        let manager = FileManager.default
-        guard let caches = manager.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
-        let directory = caches.appendingPathComponent("NexusAvatarPreview-v1", isDirectory: true)
-        do { try manager.createDirectory(at: directory, withIntermediateDirectories: true) }
-        catch { return nil }
-        let file = directory.appendingPathComponent("preview-11807385.glb")
-        func valid(_ data: Data) -> Bool {
-            guard data.count >= 12, data.count <= 32 * 1024 * 1024,
-                  data.starts(with: Data("glTF".utf8)) else { return false }
-            let bytes = Array(data.prefix(12))
-            let version = UInt32(bytes[4]) | (UInt32(bytes[5]) << 8) | (UInt32(bytes[6]) << 16) | (UInt32(bytes[7]) << 24)
-            let length = UInt32(bytes[8]) | (UInt32(bytes[9]) << 8) | (UInt32(bytes[10]) << 16) | (UInt32(bytes[11]) << 24)
-            return version == 2 && Int(length) == data.count
-        }
-        let cached = try? Data(contentsOf: file)
-        if cached.map(valid) != true {
-            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
-            request.setValue("model/gltf-binary", forHTTPHeaderField: "Accept")
-            let session = URLSession(configuration: .ephemeral)
-            let semaphore = DispatchSemaphore(value: 0)
-            let task = session.dataTask(with: request) { data, response, _ in
-                defer { semaphore.signal() }
-                guard (response as? HTTPURLResponse)?.statusCode == 200,
-                      response?.url == url, let data, valid(data) else { return }
-                try? data.write(to: file, options: .atomic)
-            }
-            task.resume()
-            guard semaphore.wait(timeout: .now() + 30) == .success else {
-                task.cancel()
-                session.invalidateAndCancel()
-                return nil
-            }
-            session.finishTasksAndInvalidate()
-        }
-        guard let data = try? Data(contentsOf: file), valid(data) else { return nil }
-        let key = url.absoluteString as NSString
-        let scene: SCNScene
-        if let cachedScene = parsedSceneCache.object(forKey: key) {
-            scene = cachedScene
-        } else {
-            guard let loaded = loadGLTFScene(from: file) else {
-                try? manager.removeItem(at: file)
-                return nil
-            }
-            parsedSceneCache.setObject(loaded, forKey: key)
-            scene = loaded
-        }
-        let model = scene.rootNode.clone()
-        let bounds = model.boundingBox
-        let minimum = bounds.min
-        let maximum = bounds.max
-        let span = max(maximum.x - minimum.x, max(maximum.y - minimum.y, maximum.z - minimum.z))
-        guard span.isFinite, span > 0, span < 100_000 else { return nil }
-        let scale = Float(2.75) / span
-        model.scale = SCNVector3(scale, scale, scale)
-        model.position = SCNVector3(-0.5 * (minimum.x + maximum.x) * scale,
-                                    -0.5 * (minimum.y + maximum.y) * scale,
-                                    -0.5 * (minimum.z + maximum.z) * scale)
         return model
     }
 
