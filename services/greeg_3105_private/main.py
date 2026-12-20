@@ -21,6 +21,7 @@ from services.greeg_3105_private.render_services import client_attestation_reque
 from services.greeg_3105_private import local_storage
 from services.greeg_3105_private.package_validation import (
     validate_package_envelope, validate_antenna_variant, ANTENNA_NORMAL_PAIRS,
+    resolve_render_slot_sources, logical_render_catalog,
 )
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
@@ -602,7 +603,22 @@ async def get_protected_catalog(
         raw = await asyncio.to_thread(local_storage.load_catalog, request.app_id)
     except (OSError, ValueError, RuntimeError):
         raise HTTPException(503, "Private metadata unavailable.")
-    raw = render_hologram_links(_validate_private_metadata(raw, request.app_id))
+    raw = _validate_private_metadata(raw, request.app_id)
+    try:
+        stored = json.loads(raw)
+        sources = await asyncio.to_thread(
+            resolve_render_slot_sources, request.app_id, stored,
+            local_storage.load_package,
+        )
+        logical = logical_render_catalog(stored, sources)
+        raw = json.dumps(logical, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        logging.getLogger(__name__).error(
+            "Render catalog path mapping failed app=%s reason=%s",
+            request.app_id, type(exc).__name__,
+        )
+        raise HTTPException(503, "Private Render option mapping unavailable.")
+    raw = render_hologram_links(raw)
     encrypted = encrypt_private_response(raw, request, claims, "catalog")
     return Response(encrypted, media_type="application/json", headers={
         "Cache-Control": "no-store, private",
@@ -880,19 +896,31 @@ async def get_package(
     # persistent disk. The mobile app never receives a filesystem path.
     try:
         raw_catalog = await asyncio.to_thread(local_storage.load_catalog, request.app_id)
-        catalog = json.loads(_validate_private_metadata(raw_catalog, request.app_id))
+        stored = json.loads(_validate_private_metadata(raw_catalog, request.app_id))
+        sources = await asyncio.to_thread(
+            resolve_render_slot_sources, request.app_id, stored,
+            local_storage.load_package,
+        )
+        catalog = logical_render_catalog(stored, sources)
         entry = catalog["slots"].get(slot)
         if not isinstance(entry, dict):
             raise HTTPException(404, "Unknown package.")
         expected = entry.get("sha256")
         if not isinstance(expected, str):
             raise HTTPException(503, "Private catalog entry invalid.")
-        contents = await asyncio.to_thread(local_storage.load_package, request.app_id, slot, expected)
+        physical_slot = sources.get(slot, slot)
+        contents = await asyncio.to_thread(
+            local_storage.load_package, request.app_id, physical_slot, expected,
+        )
         validate_package_envelope(contents, entry.get("packageID", ""))
-        # Verify the real authenticated replacement from Render storage before
-        # serving ANTENA. A distinct slot/UUID is insufficient by itself.
+        # Validate the logical variant against the normal slot as published
+        # in the same Render catalog; never mix old UUIDs or hashes.
+        def load_resolved_package(app_id: str, logical_slot: str, digest: str) -> bytes:
+            return local_storage.load_package(
+                app_id, sources.get(logical_slot, logical_slot), digest,
+            )
         validate_antenna_variant(
-            request.app_id, slot, contents, catalog, local_storage.load_package,
+            request.app_id, slot, contents, catalog, load_resolved_package,
         )
     except HTTPException:
         raise
