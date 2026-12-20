@@ -951,8 +951,16 @@ enum DRTBundledPatchService {
     }
 
     static func activeSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
-        statusOrderedSlots.first { slot in
-            slot.group == group && confirmedReceipt(for: slot) != nil
+        // Match current Render catalog IDs before legacy aliases: otherwise
+        // a NORMAL slot earlier in allCases can mask a confirmed ANTENA receipt.
+        if let exact = statusOrderedSlots.first(where: {
+            $0.group == group &&
+                DevicePatchService.confirmedAppliedReceipt(projectID: $0.packageID) != nil
+        }) {
+            return exact
+        }
+        return statusOrderedSlots.first {
+            $0.group == group && confirmedReceipt(for: $0) != nil
         }
     }
 
@@ -978,7 +986,17 @@ enum DRTBundledPatchService {
     /// Estado confirmado para mostrar en pantalla. Los diarios "prepared"
     /// se conservan para restauración, pero no son una activación exitosa.
     static func confirmedActiveSlot(in group: DRTBundledPatchGroup = .avatar) -> DRTBundledPatchSlot? {
-        statusOrderedSlots.first { slot in
+        // Do not let a NORMAL legacy receipt alias shadow an exact ANTENA
+        // transaction. Respect the package ID supplied by Render.
+        let exact = statusOrderedSlots.first { slot in
+            guard slot.group == group,
+                  let receipt = DevicePatchService.confirmedAppliedReceipt(projectID: slot.packageID),
+                  let inspection = try? DevicePatchService.inspectRestore(receipt: receipt)
+            else { return false }
+            return inspection.changedTargets.isEmpty
+        }
+        if let exact { return exact }
+        return statusOrderedSlots.first { slot in
             guard slot.group == group,
                   let receipt = confirmedReceipt(for: slot),
                   let inspection = try? DevicePatchService.inspectRestore(receipt: receipt)
