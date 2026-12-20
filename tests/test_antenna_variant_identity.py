@@ -46,6 +46,15 @@ class AntennaVariantIdentityTests(unittest.TestCase):
         self.assertIn("rule.replacementData == normalRule.replacementData", preflight)
         self.assertIn("throw DRTBundledPatchError.ambiguousAntennaPackage", preflight)
 
+    def test_saved_antenna_selection_is_not_converted_to_normal(self):
+        self.assertIn("aim = saved.aimSlot", SERVICE)
+        for antenna in ("neckAntenna", "chestAntenna", "dragAntenna"):
+            self.assertNotIn(f"case .{antenna}: aim =", SERVICE)
+        for slot in ("headAntenna", "neckAntenna", "chestAntenna", "dragAntenna"):
+            self.assertIn(f".{slot}", SERVICE.split("private var aims:", 1)[1].split(
+                "private var textures:", 1
+            )[0])
+
     def test_app_refuses_same_remote_package_for_antenna_and_normal(self):
         self.assertIn("slot.normalCounterpart", SERVICE)
         self.assertIn("antenna.packageID == base.packageID", SERVICE)
