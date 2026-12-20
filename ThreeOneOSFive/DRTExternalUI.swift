@@ -838,7 +838,6 @@ enum AccessKeyStore {
 
     @discardableResult static func save(_ key: String, expiresAt: String?, packageKey: String?) -> Bool {
         if let expiry = parseExpiration(expiresAt), expiry <= Date() { return false }
-        guard let packageKey, let decoded = Data(base64Encoded: packageKey), decoded.count == 32 else { return false }
         remove()
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account,
@@ -846,7 +845,6 @@ enum AccessKeyStore {
                                 kSecValueData as String: Data(key.utf8)]
         let status = SecItemAdd(q as CFDictionary, nil)
         if status == errSecSuccess {
-            guard savePackageKey(packageKey) else { remove(); return false }
             markValidated(expiresAt: expiresAt)
             return true
         }
@@ -959,7 +957,7 @@ private enum AccessAPI {
     private static func request(_ key: String, activating: Bool) async throws -> KeyResponse {
         let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard normalizedKey.range(
-            of: #"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
+            of: #"^BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
             options: .regularExpression
         ) != nil else { throw ValidationError.licenseDenied }
         // El Release build inyecta la URL validada y ofuscada en este símbolo.
@@ -969,7 +967,7 @@ private enum AccessAPI {
             of: "/activate", with: "/validate"
         )
         guard let url = URL(string: endpoint), url.scheme == "https",
-              url.host == "itunes-store-keys-bot.onrender.com" else {
+              url.host == "x-terminio-gregg-bot-new.onrender.com" else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
@@ -1074,7 +1072,6 @@ struct DRTExternalRootView: View {
                 logout()
                 return
             }
-            guard AccessKeyStore.savePackageKey(response.package_key) else { logout(); return }
             AccessKeyStore.markValidated(expiresAt: response.expires_at)
             guard !AccessKeyStore.hasExpired() else {
                 logout()
@@ -1107,8 +1104,7 @@ struct DRTExternalRootView: View {
             let response = try await AccessAPI.validate(key)
             guard authorizedKey == key else { return }
             if response.valid {
-                guard AccessKeyStore.savePackageKey(response.package_key) else { logout(); return }
-                AccessKeyStore.markValidated(expiresAt: response.expires_at)
+                    AccessKeyStore.markValidated(expiresAt: response.expires_at)
                 if AccessKeyStore.hasExpired() { logout() }
             } else {
                 // Cualquier respuesta válida del servidor que niegue acceso
