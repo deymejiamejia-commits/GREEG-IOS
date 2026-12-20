@@ -19,7 +19,9 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.render_services import client_attestation_request, license_validate
 from services.greeg_3105_private import local_storage
-from services.greeg_3105_private.package_validation import validate_package_envelope
+from services.greeg_3105_private.package_validation import (
+    validate_package_envelope, validate_antenna_variant, ANTENNA_NORMAL_PAIRS,
+)
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
 from services.greeg_3105_private import security_monitor
@@ -836,6 +838,11 @@ async def get_package(
             raise HTTPException(503, "Private catalog entry invalid.")
         contents = await asyncio.to_thread(local_storage.load_package, request.app_id, slot, expected)
         validate_package_envelope(contents, entry.get("packageID", ""))
+        # Verify the real authenticated replacement from Render storage before
+        # serving ANTENA. A distinct slot/UUID is insufficient by itself.
+        validate_antenna_variant(
+            request.app_id, slot, contents, catalog, local_storage.load_package,
+        )
     except HTTPException:
         raise
     except FileNotFoundError:
