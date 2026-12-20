@@ -1514,7 +1514,7 @@ private struct NexusRemoteArtwork<Content: View>: View {
     }
 }
 
-// Recursos visuales locales de BOLSA STORE. No realizan solicitudes de red.
+// Recursos visuales locales de Bolsa. No realizan solicitudes de red.
 private enum ITunesBundledArtwork {
     static func hologram(_ id: String) -> String? {
         switch id {
@@ -1590,7 +1590,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("BOLSA STORE, acceso autorizado")
+                announcer.announce("Bolsa, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned, result.expires_at, result.package_key) {
                     granted = false
@@ -1609,9 +1609,9 @@ private struct DRTExternalLogin: View {
         } catch is AccessAPI.ValidationError {
             message = "La KEY fue revocada, vencida o no está autorizada. Ingresa otra KEY."
         } catch {
-            // No conceder acceso sin confirmación del bot ITUNES STORE.
+            // No conceder acceso sin confirmación del bot de licencias.
             granted = false
-            message = "No se pudo verificar la KEY con el bot ITUNES STORE. Inténtalo cuando haya conexión."
+            message = "No se pudo verificar la KEY con el bot de licencias. Inténtalo cuando haya conexión."
         }
     }
 }
@@ -2616,7 +2616,7 @@ private struct NexusNativeHome: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text("BOLSA STORE")
+                Text("Bolsa")
                     .foregroundStyle(.white)
                     .font(.system(size: 28, weight: .semibold))
                     .tracking(-0.8)
@@ -3517,7 +3517,7 @@ private struct DRTExternalPanel: View {
                         .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
-                    Text("BOLSA STORE · INFORMACIÓN DEL PERFIL")
+                    Text("Bolsa · INFORMACIÓN DEL PERFIL")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .tracking(0.7)
                         .foregroundStyle(.white.opacity(0.55))
@@ -3572,7 +3572,7 @@ private struct DRTExternalPanel: View {
                         .frame(width: 42, height: 42)
                         .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("BOLSA STORE")
+                        Text("Bolsa")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .tracking(1.6)
                         Text("COLECCIÓN PRIVADA")
@@ -3774,7 +3774,7 @@ private struct DRTExternalPanel: View {
         .disabled(!available)
         .opacity(available ? 1 : 0.78)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en ITUNES STORE")
+        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en Bolsa")
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
@@ -3953,7 +3953,7 @@ private struct DRTExternalPanel: View {
             }
 
         }
-        .alert("BOLSA STORE", isPresented: Binding(
+        .alert("Bolsa", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -4021,10 +4021,10 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Cerrar herramientas 3105")
             }.preferredColorScheme(.dark)
         }
-        .alert("BOLSA STORE", isPresented: $showingLucioInfo) {
+        .alert("Bolsa", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("BOLSA STORE 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("Bolsa 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -4097,7 +4097,7 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
 
-                Text("BOLSA STORE")
+                Text("Bolsa")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
@@ -4844,7 +4844,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. ITUNES STORE no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Bolsa no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -5154,7 +5154,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("BOLSA STORE")
+                                Text("Bolsa")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
@@ -5390,7 +5390,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en ITUNES STORE y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en Bolsa y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 
