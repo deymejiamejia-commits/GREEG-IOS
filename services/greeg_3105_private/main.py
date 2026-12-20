@@ -133,11 +133,19 @@ def audit_render_antenna_on_startup() -> None:
 _private_request_limiter = SlidingWindowLimiter()
 
 
-def _license_fingerprint(key: str) -> str:
-    """Use the same private HMAC fingerprint for every license validation path."""
+def _license_fingerprint(key: str, claims: dict | None = None) -> str:
+    """Keep each license system's fingerprint namespace independent."""
     normalized_text = " ".join(key.strip().upper().split())
+    if re.fullmatch(r"BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
+        # The BOLSA bot returns the HMAC-SHA256 fingerprint it generated with
+        # KEY_HASH_PEPPER. Reuse that validated value; never copy its secret
+        # into the iTunes gateway or replace the iTunes signing secret.
+        fingerprint = claims.get("license_hash") if isinstance(claims, dict) else None
+        if not isinstance(fingerprint, str) or re.fullmatch(r"[a-f0-9]{64}", fingerprint) is None:
+            raise HTTPException(503, "BOLSA license fingerprint unavailable.")
+        return fingerprint
     if not re.fullmatch(r"ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
-        raise HTTPException(403, "La key no fue generada por el bot ITUNES STORE actual.")
+        raise HTTPException(403, "La key no pertenece a un emisor autorizado.")
     secret = (
         os.environ.get("ITUNES_STORE_LICENSE_HASH_SECRET", "")
         or os.environ.get("NEXUS_LICENSE_HASH_SECRET", "")
@@ -259,7 +267,7 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         if proof.body_sha256 != expected_body_hash:
             raise HTTPException(403, "Client attestation body mismatch.")
         metadata = {
-            "license_hash": _license_fingerprint(request.key),
+            "license_hash": _license_fingerprint(request.key, claims),
             "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
             "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
             "key_id": proof.key_id,
@@ -530,7 +538,7 @@ async def create_client_attestation_challenge(
     metadata = {
         "purpose": request.purpose,
         "request_scope": request.request_scope,
-        "license_hash": _license_fingerprint(request.key),
+        "license_hash": _license_fingerprint(request.key, claims),
         "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
         "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
         "key_id": request.key_id,
@@ -567,7 +575,7 @@ async def register_client_attestation_key(
 ) -> dict:
     claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
     metadata = {
-        "license_hash": _license_fingerprint(request.key),
+        "license_hash": _license_fingerprint(request.key, claims),
         "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
         "device_hash": hashlib.sha256(request.device_id.encode("utf-8")).hexdigest(),
         "key_id": request.key_id,
