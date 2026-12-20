@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use the checked-in icon and logo; no network required to build ITUNES STORE."""
+"""Use the checked-in icon and logo; no network required to build Bolsa."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +19,7 @@ CONTENTS = {
 
 def png_dimensions(data: bytes) -> tuple[int, int]:
     if len(data) < 24 or not data.startswith(PNG_SIGNATURE) or data[12:16] != b"IHDR":
-        raise SystemExit("El icono local ITUNES STORE no es un PNG válido.")
+        raise SystemExit("El icono local Bolsa no es un PNG válido.")
     return struct.unpack(">II", data[16:24])
 
 
@@ -41,7 +41,7 @@ def main() -> None:
     (logo_dir / "Contents.json").write_text(
         json.dumps(CONTENTS, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"Icono y logo locales preparados para ITUNES STORE {args.app} (1024x1024).")
+    print(f"Icono y logo locales preparados para Bolsa {args.app} (1024x1024).")
 
 
 if __name__ == "__main__":
