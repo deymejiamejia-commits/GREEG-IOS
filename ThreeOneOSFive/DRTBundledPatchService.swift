@@ -1180,6 +1180,23 @@ enum DRTBundledPatchService {
               (try? PatchPathValidator.canonicalRelativePath(rule.relativePath)) == rule.relativePath else {
             throw DRTBundledPatchError.unexpectedContents
         }
+
+        // ANTENA and NORMAL are different targets in the private catalog.
+        // A distinct package UUID/SHA is insufficient: two packages can have
+        // different names while still replacing the same original target.
+        // Check the decoded rule before touching any external application.
+        if let normal = slot.normalCounterpart {
+            let (_, normalPackage) = try bundledPackage(
+                normal, refreshCatalog: false, cacheOnly: false
+            )
+            guard let normalRule = normalPackage.project.rules.first else {
+                throw DRTBundledPatchError.unexpectedContents
+            }
+            guard rule.bundleID != normalRule.bundleID ||
+                  rule.relativePath != normalRule.relativePath else {
+                throw DRTBundledPatchError.ambiguousAntennaPackage
+            }
+        }
         return package
     }
 
