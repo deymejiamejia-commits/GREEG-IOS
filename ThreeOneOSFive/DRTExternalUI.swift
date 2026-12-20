@@ -2741,9 +2741,9 @@ private struct NexusNativeHome: View {
                             // Cerrar las variantes no debe cambiar ni borrar la opción elegida.
                             expandedMarker = nil
                         } else {
+                            // Mostrar variantes no cambia la selección pendiente.
+                            // Antes se marcaba NORMAL al abrir, incluso cuando se quería ANTENA.
                             expandedMarker = marker.title
-                            // Al abrir el control se selecciona la variante SIN ANTENA.
-                            selectTarget(marker.title)
                         }
                     } label: {
                         HStack(spacing: 6) {
@@ -2774,26 +2774,47 @@ private struct NexusNativeHome: View {
                     .position(x: x, y: y)
 
                     if expanded {
-                        Button {
-                            selectTarget("\(marker.title)_ANTENA")
-                        } label: {
-                            Label("\(marker.label) ANTENA", systemImage: antennaSelected ? "checkmark" : "antenna.radiowaves.left.and.right")
-                                .font(.system(size: 10, weight: .heavy))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
-                                .frame(width: 116, height: 32)
-                                .background(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
-                                .overlay(Capsule().strokeBorder(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
-                                
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
+                        VStack(spacing: 3) {
+                            Button {
+                                selectTarget(marker.slot.rawValue)
+                            } label: {
+                                Label("\(marker.label) NORMAL", systemImage: selection == marker.slot ? "checkmark" : "circle")
+                                    .font(.system(size: 10, weight: .heavy))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .foregroundStyle(selection == marker.slot ? Color.black : Color.white.opacity(0.9))
+                                    .frame(width: 130, height: 32)
+                                    .background(selection == marker.slot ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(selection == marker.slot ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(marker.label) normal")
+
+                            Button {
+                                // El enum contiene la identidad del paquete ANTENA.
+                                // No reconstruir el nombre desde el título del marcador.
+                                selectTarget(marker.antennaSlot.rawValue)
+                            } label: {
+                                Label("\(marker.label) ANTENA", systemImage: antennaSelected ? "checkmark" : "antenna.radiowaves.left.and.right")
+                                    .font(.system(size: 10, weight: .heavy))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
+                                    .frame(width: 130, height: 32)
+                                    .background(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(antennaSelected ? .isSelected : [])
+                            .accessibilityLabel("\(marker.label) antena")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(antennaSelected ? .isSelected : [])
-                        .accessibilityHint("Selección visual")
-                        .position(x: min(max(x, 62), size.width - 62), y: y - 44)
-                        .zIndex(1)
+                        .position(x: min(max(x, 70), size.width - 70),
+                                  y: y < 150 ? y + 92 : y - 92)
+                        .zIndex(2)
                     }
                 }
             }
