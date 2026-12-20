@@ -845,12 +845,9 @@ enum AccessKeyStore {
                                 kSecValueData as String: Data(key.utf8)]
         let status = SecItemAdd(q as CFDictionary, nil)
         if status == errSecSuccess {
-            // La entrega remota necesita la clave AES del servidor en Keychain.
-            // No dejar una sesión autorizada si la clave de paquetes no se pudo guardar.
-            guard savePackageKey(packageKey) else {
-                remove()
-                return false
-            }
+            // La entrega protegida usa la clave efímera derivada por DRTClientAttestation
+            // para cada respuesta. No depende de un package_key global en la activación.
+            // Guardar la licencia en Keychain y conservar la validación del vencimiento.
             markValidated(expiresAt: expiresAt)
             return true
         }
