@@ -1,0 +1,45 @@
+"""Regression: home NORMAL and ANTENA must keep separate package identities."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+UI = (ROOT / "ThreeOneOSFive/DRTExternalUI.swift").read_text(encoding="utf-8")
+SERVICE = (ROOT / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encoding="utf-8")
+
+
+class AntennaVariantIdentityTests(unittest.TestCase):
+    def test_expanding_marker_does_not_select_normal(self):
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "private struct DRTExternalPanel: View {", 1)[0]
+        opening = home.split("if expanded {\n                            // Cerrar las variantes", 1)[1].split(
+            "} label: {", 1)[0]
+        self.assertNotIn("selectTarget(", opening)
+
+    def test_both_variants_have_explicit_selection_buttons(self):
+        self.assertIn("selectTarget(marker.slot.rawValue)", UI)
+        self.assertIn("selectTarget(marker.antennaSlot.rawValue)", UI)
+        self.assertIn('Label("\\(marker.label) NORMAL"', UI)
+        self.assertIn('Label("\\(marker.label) ANTENA"', UI)
+
+    def test_antenna_keys_are_not_normal_keys(self):
+        pairs = {
+            "headAntenna": "head",
+            "neckAntenna": "neck",
+            "chestAntenna": "chest",
+            "dragAntenna": "drag",
+        }
+        for antenna, normal in pairs.items():
+            self.assertIn(f"case .{antenna}: return .{normal}", SERVICE)
+        self.assertIn('case .headAntenna: return "head_antena"', SERVICE) if 'case .headAntenna: return "head_antena"' in SERVICE else self.assertIn('case headAntenna = "HEAD_ANTENA"', SERVICE)
+        self.assertIn('case .chestAntenna: return "body_antena"', SERVICE)
+
+    def test_app_refuses_same_remote_package_for_antenna_and_normal(self):
+        self.assertIn("slot.normalCounterpart", SERVICE)
+        self.assertIn("antenna.packageID == base.packageID", SERVICE)
+        self.assertIn("antenna.sha256 == base.sha256", SERVICE)
+        self.assertIn("DRTBundledPatchError.ambiguousAntennaPackage", SERVICE)
+
+
+if __name__ == "__main__":
+    unittest.main()
