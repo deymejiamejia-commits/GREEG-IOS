@@ -187,3 +187,46 @@ def validate_antenna_variant(
     normal_rule = inspect_unprotected_replacement(normal_bytes, normal_entry["packageID"])
     if antenna_rule == normal_rule:
         raise PackageEnvelopeError("Antenna replacement matches normal replacement")
+
+
+def resolve_render_slot_sources(app_id: str, catalog: dict, load_package) -> dict[str, str]:
+    """Resolve mislabeled Render disk paths without moving or rewriting originals.
+
+    The December 2026 disk audit verified that files stored at *_antena have
+    authenticated project labels "SIN ANTENA", while the regular filenames
+    contain the antenna variants. Return a logical->physical slot mapping
+    so both the encrypted catalog and package delivery can use one identity.
+    Re-evaluate against the actual disk files: do not blindly swap corrected
+    packages or rely on Supabase.
+    """
+    mapping: dict[str, str] = {}
+    entries = catalog.get("slots", {})
+    for antenna, normal in ANTENNA_NORMAL_PAIRS.items():
+        a_entry, n_entry = entries.get(antenna), entries.get(normal)
+        if not isinstance(a_entry, dict) or not isinstance(n_entry, dict):
+            raise PackageEnvelopeError("Required Render option missing")
+        a = load_package(app_id, antenna, a_entry["sha256"])
+        n = load_package(app_id, normal, n_entry["sha256"])
+        a_kind = classify_native_package_variant(a, a_entry["packageID"])
+        n_kind = classify_native_package_variant(n, n_entry["packageID"])
+        if a_kind == "normal" and n_kind in {"unspecified", "antenna"}:
+            mapping[antenna] = normal
+            mapping[normal] = antenna
+        elif n_kind == "normal" and a_kind in {"unspecified", "antenna"}:
+            # The disk already uses the expected slot names.
+            continue
+        else:
+            # Neither identity is reliably proved. Never guess the slot.
+            raise PackageEnvelopeError("Ambiguous Render variant naming")
+    return mapping
+
+
+def logical_render_catalog(catalog: dict, source_mapping: dict[str, str]) -> dict:
+    """Publish catalog metadata matching the physical package bytes delivered."""
+    projected = dict(catalog)
+    source_slots = catalog["slots"]
+    projected_slots = dict(source_slots)
+    for logical_slot, source_slot in source_mapping.items():
+        projected_slots[logical_slot] = source_slots[source_slot]
+    projected["slots"] = projected_slots
+    return projected
