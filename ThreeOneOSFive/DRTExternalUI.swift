@@ -336,7 +336,7 @@ private struct VMExternalExactLoginView: View {
                             .frame(height: keyFocused
                                    ? 16 : max(16, min(height * 0.29, height - 420)))
                             .accessibilityHidden(true)
-                        Image("GreggWarriorLogin")
+                        Image("BolsaLoginLogo")
                             .resizable()
                             .scaledToFit()
                             .frame(width: min(width - 76, 310), height: keyFocused ? 100 : 175)
