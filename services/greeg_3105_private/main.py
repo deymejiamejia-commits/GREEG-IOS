@@ -111,6 +111,21 @@ def audit_render_antenna_on_startup() -> None:
         logging.getLogger(__name__).warning(
             "render_antenna_audit status=FAILED reason=%s", type(exc).__name__
         )
+    for app_id in ("3105", "3106"):
+        try:
+            stored = json.loads(local_storage.load_catalog(app_id))
+            mapping = resolve_render_slot_sources(
+                app_id, stored, local_storage.load_package
+            )
+            logging.getLogger(__name__).warning(
+                "render_catalog_slot_binding app=%s status=READY remapped=%s",
+                app_id, len(mapping),
+            )
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            logging.getLogger(__name__).warning(
+                "render_catalog_slot_binding app=%s status=UNAVAILABLE reason=%s",
+                app_id, type(exc).__name__,
+            )
 
 
 # Per-instance throttling; keep health checks unblocked. IP address and
