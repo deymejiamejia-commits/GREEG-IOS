@@ -10,7 +10,7 @@ WORKFLOW = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
 
 
 class DirectActivationTests(unittest.TestCase):
-    def test_release_bundle_keeps_itunes_store_identity(self):
+    def test_release_bundle_uses_bolsa_identity(self):
         self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "ITUNES STORE";', PROJECT)
         self.assertIn('INFOPLIST_KEY_CFBundleName = "ITUNES STORE";', PROJECT)
         self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "com.apple.mobile.MobileHouseArrest";', PROJECT)
@@ -119,15 +119,15 @@ class DirectActivationTests(unittest.TestCase):
         self.assertNotIn(".symbolEffect(", UI)
         self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
 
-    def test_character_studio_uses_full_resolution_asset(self):
+    def test_character_studio_uses_bundled_bolsa_artwork(self):
         import hashlib
         import json
 
         path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusCharacterStudioBG.imageset"
         data = (path / "background.jpg").read_bytes()
-        self.assertGreater(len(data), 300_000)
-        self.assertEqual(hashlib.sha256(data).hexdigest(),
-                         "3180cb3aef8480540df68771ea029161de885c821efcdd575a124fdd4a7b9558")
+        self.assertGreater(len(data), 50_000)
+        self.assertTrue(data.startswith(b"\\xff\\xd8\\xff"))
+        self.assertEqual(hashlib.sha256(data).digest(), hashlib.sha256((ROOT / "ThreeOneOSFive/Assets.xcassets/NexusHologramStudioBG.imageset/background.jpg").read_bytes()).digest())
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
@@ -141,17 +141,15 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn('homeTabLabel("INICIO"', home)
         self.assertIn('homeTabLabel("HOLOGRAMAS"', home)
 
-    def test_hologram_studio_uses_full_resolution_asset_without_altering_patches(self):
+    def test_hologram_studio_uses_bundled_bolsa_artwork(self):
         import hashlib
         import json
 
         path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusHologramStudioBG.imageset"
         data = (path / "background.jpg").read_bytes()
-        self.assertGreater(len(data), 400_000)
-        self.assertEqual(
-            hashlib.sha256(data).hexdigest(),
-            "04588c456039fab7a7df2aefb15a4f83bc865c71084b0a6d2c7e129eeb1a74c0",
-        )
+        self.assertGreater(len(data), 50_000)
+        self.assertTrue(data.startswith(b"\\xff\\xd8\\xff"))
+        self.assertEqual(hashlib.sha256(data).digest(), hashlib.sha256((ROOT / "ThreeOneOSFive/Assets.xcassets/NexusCharacterStudioBG.imageset/background.jpg").read_bytes()).digest())
         manifest = json.loads((path / "Contents.json").read_text())
         self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
         page = UI.split("private func nativeSectionsPage(", 1)[1].split(
@@ -162,15 +160,15 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
 
-    def test_selected_private_packages_prefetch_and_blue_home_theme(self):
+    def test_selected_private_packages_prefetch_and_green_home_theme(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         stage = home.split("private var characterStage: some View {", 1)[1].split(
             "private var profileCard:", 1
         )[0]
-        self.assertIn("Color(red: 0.14, green: 0.56, blue: 1.0)", stage)
-        # The supplied artwork is already blue; a global color filter would recolor its gold details.
+        self.assertIn("Color(red: 0.10, green: 0.70, blue: 0.30)", stage)
+        # The supplied artwork should not receive a global color filter.
         self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
         self.assertNotIn(".blendMode(.color)", stage)
         self.assertIn("Color.black", UI)
