@@ -61,6 +61,54 @@ CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 
 app = FastAPI(title="ITUNES STORE Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
+def _audit_render_antenna_pairs() -> None:
+    """Audit only the Render disk on startup; never log paths, hashes or payloads."""
+    from services.greeg_3105_private.package_validation import (
+        ANTENNA_NORMAL_PAIRS, inspect_unprotected_replacement,
+    )
+
+    logger = logging.getLogger(__name__)
+    for app_id in ("3105", "3106"):
+        try:
+            metadata = json.loads(local_storage.load_catalog(app_id))
+            entries = metadata["slots"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("render_antenna_audit app=%s catalog=unavailable reason=%s",
+                           app_id, type(exc).__name__)
+            continue
+        for antenna, normal in ANTENNA_NORMAL_PAIRS.items():
+            try:
+                a_entry, n_entry = entries[antenna], entries[normal]
+                a_raw = local_storage.load_package(app_id, antenna, a_entry["sha256"])
+                n_raw = local_storage.load_package(app_id, normal, n_entry["sha256"])
+                a_rule = inspect_unprotected_replacement(a_raw, a_entry["packageID"])
+                n_rule = inspect_unprotected_replacement(n_raw, n_entry["packageID"])
+                same_target = a_rule[:2] == n_rule[:2]
+                same_data = a_rule[2] == n_rule[2]
+                logger.warning(
+                    "render_antenna_audit app=%s pair=%s/%s status=%s same_target=%s same_payload=%s",
+                    app_id, antenna, normal,
+                    "DUPLICATE" if same_target and same_data else "DISTINCT",
+                    same_target, same_data,
+                )
+            except (OSError, KeyError, ValueError, TypeError) as exc:
+                logger.warning(
+                    "render_antenna_audit app=%s pair=%s/%s status=UNREADABLE reason=%s",
+                    app_id, antenna, normal, type(exc).__name__,
+                )
+
+
+@app.on_event("startup")
+def audit_render_antenna_on_startup() -> None:
+    # Diagnostics are non-blocking: a broken catalog must not disable the service.
+    try:
+        _audit_render_antenna_pairs()
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "render_antenna_audit status=FAILED reason=%s", type(exc).__name__
+        )
+
+
 # Per-instance throttling; keep health checks unblocked. IP address and
 # license identifiers are never emitted to response bodies or log messages.
 _private_request_limiter = SlidingWindowLimiter()
