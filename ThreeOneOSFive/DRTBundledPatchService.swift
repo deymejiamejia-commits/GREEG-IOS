@@ -767,8 +767,16 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
         case .holoRelieve: return "holo_relieve"
         case .holoPlasmatic: return "holo_plasmatic"
+        // Las ocho selecciones de INICIO tienen identidades distintas en
+        // /var/data/itunes-store/private/3105/packages/{slot}.3105.
+        // Estos son los slots reales del catálogo Render, NO rutas de iOS.
+        case .head: return "head"
+        case .headAntenna: return "head_antena"
+        case .neck: return "neck"
         case .neckAntenna: return "neck_antena"
+        case .chest: return "chest"
         case .chestAntenna: return "body_antena"
+        case .drag: return "drag"
         case .dragAntenna: return "drag_antena"
         case .nexusLogo: return "holo_fuego"
         case .bubbles: return "holo_calavera"
