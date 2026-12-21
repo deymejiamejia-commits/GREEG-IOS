@@ -1,24 +1,34 @@
-"""Verify every published hologram has its own color in the UI.
-
-Avoids a non-exhaustive Swift switch when new options are added.
-This lightweight check is run before xcodebuild in Codemagic.
-"""
+"""Verify that 3105 Home holograms are driven by the private Render catalog."""
 from pathlib import Path
-import re
 import unittest
 
-UI = Path(__file__).resolve().parents[1] / "ThreeOneOSFive" / "DRTExternalUI.swift"
+ROOT = Path(__file__).resolve().parents[1]
+UI = ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift"
+PATCH_SERVICE = ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
 
 
-class HologramSwitchCompleteness(unittest.TestCase):
-    def test_all_hologram_choices_have_color(self):
+class HologramCatalogIntegration(unittest.TestCase):
+    def test_home_uses_render_catalog_and_displays_catalog_artwork(self):
         source = UI.read_text(encoding="utf-8")
-        enum = source.split("private enum DRTHologramChoice:", 1)[1].split("var previewAssetName:", 1)[0]
-        names = set(re.findall(r"\bcase\s+(\w+)\s*=", enum))
-        color_function = source.split("private func lucioHologramTint(", 1)[1].split("private var hologramsSection", 1)[0]
-        handled = set(re.findall(r"\bcase\s+\.(\w+)\s*:", color_function))
-        self.assertTrue(names, "No hologram options discovered")
-        self.assertEqual(names, handled, f"Missing color cases: {names - handled}")
+        home = source.split("private struct NexusNativeHome:", 1)[1].split(
+            "private struct DRTExternalPanel:", 1
+        )[0]
+
+        self.assertIn("let choices = appearance.hologramOptions", home)
+        self.assertIn("ForEach(choices) { option in", home)
+        self.assertIn("selectHologram(option.id)", home)
+        self.assertIn("appearance.artwork(option.id)", home)
+        self.assertIn("ITunesBundledArtwork.hologram(option.id)", home)
+        self.assertNotIn("DRTHologramChoice", source)
+
+    def test_holo_borde_resolves_to_the_private_catalog_slot(self):
+        service = PATCH_SERVICE.read_text(encoding="utf-8")
+        self.assertIn('case .holoBorde: return "holo_borde"', service)
+
+    def test_legacy_fake_names_are_not_used_by_the_home_ui(self):
+        source = UI.read_text(encoding="utf-8")
+        for old_name in ("HOLO MORTY", "HOLO BICHO RARO", "HOLO GREGG LOGO"):
+            self.assertNotIn(old_name, source)
 
 
 if __name__ == "__main__":
