@@ -211,6 +211,30 @@ function fitPanel(){
 $('fitItem').onchange=fitPanel;
 
 let worn={},figure,selected,limit=50,seq=0;
+const retired=[];
+function releaseRetired(){
+ const used=new Set();
+ for(const root of [figure,...cache.values()])root?.traverse(o=>{
+  if(!o.isMesh)return;
+  used.add(o.geometry);
+  for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){used.add(m);if(m.map)used.add(m.map)}
+ });
+ for(let i=retired.length-1;i>=0;i--){
+  let held=false;
+  retired[i].traverse(o=>{
+   if(!o.isMesh)return;
+   if(used.has(o.geometry))held=true;
+   for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&used.has(m))held=true
+  });
+  if(held)continue;
+  retired[i].traverse(o=>{
+   if(!o.isMesh)return;
+   o.geometry.dispose();
+   for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){m.map?.dispose();m.dispose()}
+  });
+  retired.splice(i,1)
+ }
+}
 const ok=x=>x.key||local.has(x.id);
 function info(t){$('msg').textContent=t}
 function list(){
@@ -258,7 +282,7 @@ async function show(w){
   if(!cache.has(ck))cache.set(ck,x.spec?await build(x.spec,x.s):x.key?(await loader.loadAsync('parts/'+x.key+'.glb')).scene:await parse(await storage('get',x.id)));
   if(cache.size>40){
     const old=cache.keys().next().value;
-    cache.get(old).traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}});
+    retired.push(cache.get(old));
     cache.delete(old)
   }const a=cache.get(ck).clone();a.name=x.id;installPrint(a,x);
   if(x.s==='shoe'&&w.bottom&&x.spec){
@@ -292,6 +316,7 @@ async function show(w){
  $('piece').replaceChildren(new Option('Conjunto completo',''));
  for(let a of g.children.slice(1))$('piece').add(new Option(items.find(x=>x.id===a.name)?.name||a.name,a.name));
  if(figure){figure.traverse(m=>{if(m.userData.adjustedLeg)m.geometry.dispose();if(m.isMesh&&m.material.map?.isCanvasTexture){m.material.map.dispose();m.material.dispose()}});scene.remove(figure)}figure=g;scene.add(g);worn=w;
+ releaseRetired();
  const last=$('fitItem').value;
  $('fitItem').replaceChildren(...Array.from($('piece').options).slice(1).map(o=>new Option(o.text,o.value)));
  const target=selected&&g.children.some(c=>c.name===selected.id)?selected.id:last;
