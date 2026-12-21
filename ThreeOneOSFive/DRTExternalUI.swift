@@ -2483,88 +2483,83 @@ private struct NexusNativeHome: View {
         }
     }
 
-    private var hologramPicker: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(Color(red: 0.72, green: 0.42, blue: 1.0))
-                Text("HOLOGRAMAS")
-                    .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                    .tracking(1.4)
-                    .foregroundStyle(.white.opacity(0.82))
-                Spacer()
-                Text("SELECCIONA AQUÍ")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.48))
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 9) {
-                    ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
-                        let selected = selectedHologramSlot == choice.slot
-                        let available = DRTPrivatePatchMetadata.isEnabled(choice.slot)
-                        Button {
-                            selectHologram(choice.rawValue)
-                        } label: {
-                            VStack(spacing: 7) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(Color.black.opacity(0.82))
-                                    if let asset = choice.previewAssetName {
-                                        Image(asset)
-                                            .resizable()
-                                            .interpolation(.high)
-                                            .scaledToFit()
-                                            .padding(5)
-                                    } else {
-                                        Image(systemName: choice.symbol)
-                                            .font(.system(size: 27, weight: .medium))
-                                            .foregroundStyle(.white.opacity(0.86))
-                                    }
-                                    if selected {
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .fill(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.12))
-                                    }
-                                }
-                                .frame(width: 92, height: 76)
-                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(selected ? Color(red: 0.18, green: 0.88, blue: 0.40) : .white.opacity(0.14),
-                                            lineWidth: selected ? 1.5 : 1))
-                                Text(choice.rawValue.uppercased())
-                                    .font(.system(size: 9, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.72)
-                                    .frame(width: 92)
-                                Label(selected ? "SELECCIONADO" : "SELECCIONAR",
-                                      systemImage: selected ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(selected ? Color(red: 0.22, green: 0.92, blue: 0.46) : .white.opacity(0.55))
-                            }
-                            .padding(7)
-                            .background(Color.white.opacity(selected ? 0.075 : 0.035),
-                                        in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                .stroke(selected ? Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.55) : .white.opacity(0.08)))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(isWorking || !available)
-                        .opacity(available ? 1 : 0.45)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-            Text(selectedHologramSlot == nil
-                 ? "Elige un holograma y pulsa ACTIVAR para aplicarlo."
-                 : "Holograma seleccionado. Pulsa ACTIVAR para aplicarlo al juego.")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.58))
+    private func cycleHologram() {
+        guard !isWorking else { return }
+        let choices = DRTHologramChoice.allCases.filter {
+            DRTPrivatePatchMetadata.isEnabled($0.slot)
         }
-        .padding(12)
-        .background(Color(red: 0.035, green: 0.025, blue: 0.055).opacity(0.98),
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(Color(red: 0.58, green: 0.30, blue: 0.90).opacity(0.28)))
+        guard !choices.isEmpty else { return }
+
+        let currentIndex = choices.firstIndex {
+            $0.slot == selectedHologramSlot
+        }
+        let nextIndex = currentIndex.map { ($0 + 1) % choices.count } ?? 0
+        selectHologram(choices[nextIndex].rawValue)
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    private var hologramPicker: some View {
+        let current = DRTHologramChoice.allCases.first {
+            $0.slot == selectedHologramSlot
+        }
+        return HStack(spacing: 13) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(Color.black.opacity(0.72))
+                if let asset = current?.previewAssetName {
+                    Image(asset)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .padding(8)
+                } else {
+                    Image(systemName: current?.symbol ?? "sparkles")
+                        .font(.system(size: 27, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.82))
+                }
+            }
+            .frame(width: 76, height: 62)
+            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.48), lineWidth: 1))
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(current?.rawValue.uppercased() ?? "SIN HOLO")
+                    .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text(current == nil
+                     ? "Pulsa la rueda para elegir un holograma"
+                     : "Gira para cambiar de holograma")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.58))
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 4)
+
+            Button(action: cycleHologram) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.22, green: 0.94, blue: 0.46))
+                    .frame(width: 46, height: 46)
+                    .background(Color(red: 0.10, green: 0.22, blue: 0.14),
+                                in: Circle())
+                    .overlay(Circle().strokeBorder(
+                        Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.55), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(isWorking || !DRTHologramChoice.allCases.contains {
+                DRTPrivatePatchMetadata.isEnabled($0.slot)
+            })
+            .accessibilityLabel("Cambiar holograma")
+        }
+        .padding(11)
+        .background(Color(red: 0.035, green: 0.040, blue: 0.045).opacity(0.98),
+                    in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+            .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.30), lineWidth: 1))
     }
 
     private var homeActionDock: some View {
