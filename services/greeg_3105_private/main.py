@@ -800,6 +800,8 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
             profile_info = info.get("profileInfo") if isinstance(info, dict) else None
             if not isinstance(basic, dict) or not basic.get("nickname"):
                 raise HTTPException(404, "Free Fire player was not found.")
+            if str(basic.get("accountId")) != request.uid:
+                raise HTTPException(502, "El proveedor devolvió otro UID.")
 
             region = str(basic.get("region") or fallback_region or lookup_region)
             stats_params = {**params, "region": lookup_region}
@@ -876,6 +878,9 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
     )
     return {
         "accountId": str(basic.get("accountId") or request.uid),
+        "avatarId": str(profile_info.get("avatarId")) if isinstance(profile_info, dict) and profile_info.get("avatarId") is not None else None,
+        "clothes": ([str(item) for item in profile_info["clothes"] if isinstance(item, (str, int))]
+                    if isinstance(profile_info, dict) and isinstance(profile_info.get("clothes"), list) else None),
         "nickname": str(basic.get("nickname") or ""),
         "level": basic.get("level"),
         "region": region.lower(),

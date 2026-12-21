@@ -2249,6 +2249,8 @@ private struct NexusCareerHologram3105: View {
 private enum NexusHomePage: String { case holograms, status }
 private struct NexusFreeFireProfile {
     let uid: String
+    let avatarID: String?
+    let clothes: [String]?
     let nickname: String
     let level: String
     let rank: String
@@ -3083,6 +3085,8 @@ private struct DRTExternalPanel: View {
             // Leer directamente los IDs entregados por /info; no consultar el catálogo.
             freeFireProfile = NexusFreeFireProfile(
                 uid: uid,
+                avatarID: root["avatarId"] as? String,
+                clothes: root["clothes"] as? [String],
                 nickname: root["nickname"] as? String ?? "Jugador",
                 level: numberText(root["level"]),
                 rank: numberText(root["rank"]),
@@ -3213,6 +3217,29 @@ private struct DRTExternalPanel: View {
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
             profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
         return VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("VESTUARIO EQUIPADO").font(.system(size: 11, weight: .bold))
+                if let clothes = profile.clothes {
+                    Text(clothes.isEmpty ? "La cuenta no lleva prendas registradas." : clothes.joined(separator: " · "))
+                        .font(.system(size: 11, design: .monospaced))
+                    if !clothes.isEmpty,
+                       let viewer = Bundle.main.object(forInfoDictionaryKey: "GREEG_WARDROBE_VIEWER_URL") as? String,
+                       let viewerURL = URL(string: viewer), viewerURL.scheme == "https" {
+                        Button("Probar vestuario 3D") {
+                            var url = URLComponents(url: viewerURL, resolvingAgainstBaseURL: false)
+                            url?.queryItems = [URLQueryItem(name: "uid", value: profile.uid),
+                                               URLQueryItem(name: "clothes", value: clothes.joined(separator: ","))]
+                            if let destination = url?.url { UIApplication.shared.open(destination) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    if let avatarID = profile.avatarID {
+                        Text("Avatar \(avatarID)").font(.caption)
+                    }
+                } else {
+                    Text("El equipamiento no está disponible en esta consulta.").font(.caption)
+                }
+            }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     Group {
