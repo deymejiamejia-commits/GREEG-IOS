@@ -140,8 +140,10 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn('Label("CHARACTER"', home)
         self.assertIn("VMCharacterModelView(rotation:", home)
         self.assertIn("ForEach(markers, id:", home)
-        self.assertIn('homeTabLabel("INICIO"', home)
-        self.assertIn('homeTabLabel("HOLOGRAMAS"', home)
+        # Inicio is a single native screen: no bottom tab menu or separate hologram tab.
+        self.assertNotIn("homeTabDock", home)
+        self.assertNotIn('homeTabLabel("INICIO"', home)
+        self.assertNotIn('homeTabLabel("HOLOGRAMAS"', home)
 
     def test_hologram_studio_uses_bundled_bolsa_artwork(self):
         import hashlib
