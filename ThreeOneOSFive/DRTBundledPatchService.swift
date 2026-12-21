@@ -1336,7 +1336,7 @@ enum DRTCombinedPatchCoordinator {
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
             .neblusa, .tocino,
-            .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic,
+            .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .holoBorde,
             .greggPersonalizado, .holoGreggLogo
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
@@ -1548,7 +1548,8 @@ struct DRTSelectionWorkflow: View {
 
     private var holograms: [DRTBundledPatchSlot] {
         [.bubbles, .nexusLogo, .holoPersonaje, .pablo,
-          .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .mencho]
+          .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .holoBorde,
+          .neblusa, .tocino, .mencho]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
