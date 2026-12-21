@@ -152,7 +152,7 @@ def audit_render_antenna_on_startup() -> None:
         logging.getLogger(__name__).warning(
             "render_antenna_audit status=FAILED reason=%s", type(exc).__name__
         )
-    for app_id in ("3105", "3106"):
+    for app_id in ("3105", "3106", "LUCIO"):
         try:
             stored = json.loads(local_storage.load_catalog(app_id))
             mapping = resolve_render_slot_sources(
