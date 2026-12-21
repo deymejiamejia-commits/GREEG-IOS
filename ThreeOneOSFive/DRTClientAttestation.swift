@@ -221,11 +221,18 @@ enum DRTClientAttestation {
                 purpose: "request", scope: scope, keyID: current.keyID, session: session
             )
         }
-        // Must match the server's canonical JSON body exactly:
-        // app_id, device_id and key only. Extra fields cause body_sha256 rejection.
-        let base: [String: Any] = [
+        // Must match the server's canonical JSON body exactly: app_id,
+        // device_id and key, plus app_digest when it is available. Extra
+        // fields cause body_sha256 rejection.
+        var base: [String: Any] = [
             "app_id": appID, "device_id": deviceID, "key": license
         ]
+        // Bind the request to the code that is running. The server compares
+        // this digest with the released build, so a patched app is refused
+        // even when the license key is valid.
+        if let digest = AppBuildIntegrity.canonicalDigest() {
+            base["app_digest"] = digest
+        }
         let canonicalBody = try JSONSerialization.data(withJSONObject: base, options: [.sortedKeys])
         let bodyHash = sha256(canonicalBody)
         let sentAt = Int64(Date().timeIntervalSince1970 * 1000)

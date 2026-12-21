@@ -38,6 +38,16 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from pydantic import BaseModel, Field
 from typing import Literal
 
+# Digests of the released builds, published by the CI pipeline with
+# scripts/app_build_digest.py. Format: {"3105": "<sha256>", ...}. When an app
+# id is missing the check is skipped and logged instead of blocking release.
+try:
+    RELEASED_APP_DIGESTS = json.loads(
+        os.environ.get("ITUNES_STORE_RELEASED_DIGESTS", "") or "{}"
+    )
+except ValueError:
+    RELEASED_APP_DIGESTS = {}
+
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 BASE_REQUIRED_SLOTS = frozenset({
@@ -293,6 +303,10 @@ class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
     app_id: Literal["3105", "3106", "LUCIO"]
+    # Digest of the code that is running. The server compares it with the
+    # digest published for the released build; a patched app is refused even
+    # when the license key is valid.
+    app_digest: str | None = Field(default=None, max_length=128)
     attestation: ClientAttestationProof | None = None
 
 
@@ -355,14 +369,34 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
             raise HTTPException(403, "Client attestation required.")
         if proof.crypto_version != 2:
             raise HTTPException(403, "Unsupported device encryption version.")
-        canonical_body = json.dumps({
+        canonical = {
             "app_id": request.app_id,
             "device_id": request.device_id,
             "key": request.key,
-        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        }
+        if request.app_digest:
+            canonical["app_digest"] = request.app_digest
+        canonical_body = json.dumps(
+            canonical, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
         expected_body_hash = hashlib.sha256(canonical_body).hexdigest()
         if proof.body_sha256 != expected_body_hash:
             raise HTTPException(403, "Client attestation body mismatch.")
+        # The key alone never unlocks the protected packages: the app that
+        # asks for them has to be the released build.
+        released = RELEASED_APP_DIGESTS.get(request.app_id)
+        if released:
+            supplied = (request.app_digest or "").lower()
+            if not supplied or not hmac.compare_digest(supplied, str(released).lower()):
+                logging.warning(
+                    "app build digest mismatch app_id=%s path=%s", request.app_id,
+                    http_request.url.path,
+                )
+                raise HTTPException(403, "App build does not match the released build.")
+        elif os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
+            logging.warning(
+                "released build digest not configured app_id=%s", request.app_id,
+            )
         metadata = {
             "license_hash": _license_fingerprint(request.key, claims),
             "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),

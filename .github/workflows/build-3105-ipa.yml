@@ -139,6 +139,24 @@ jobs:
           /bin/ls -lh "$IPA_PATH"
           /usr/bin/shasum -a 256 "$IPA_PATH"
 
+      - name: Publish the released build digest
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find "$PWD/_DerivedData/Build/Products/Release-iphoneos" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "AVISO: no se encontró el .app para calcular el digest"
+            exit 0
+          fi
+          DIGEST="$(python3 scripts/app_build_digest.py "$APP_PATH" || true)"
+          if [ -n "$DIGEST" ]; then
+            echo "APP_BUILD_DIGEST=$DIGEST"
+            mkdir -p build/ios/ipa
+            printf '%s
+' "$DIGEST" > build/ios/ipa/app_build_digest.txt
+          else
+            echo "AVISO: no se pudo calcular el digest del build"
+          fi
+
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
@@ -146,5 +164,6 @@ jobs:
           path: |
             build/ios/ipa/*.ipa
             build/ios/ipa/security-release-manifest.json
+            build/ios/ipa/app_build_digest.txt
           if-no-files-found: error
           retention-days: 14
