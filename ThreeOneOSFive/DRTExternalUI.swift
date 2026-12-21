@@ -120,21 +120,12 @@ private struct VMFixedCharacterPanel: View {
             Text("PERSONAJE 3D").font(.system(size: 14, weight: .black, design: .rounded))
                 .foregroundStyle(.white).shadow(color: glow, radius: 12)
             VMCharacterModelView()
-                .frame(maxWidth: .infinity).frame(height: 370)
-                .background {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 24).fill(Color.black)
-                        RadialGradient(colors: [.white.opacity(0.36), glow.opacity(0.34), .clear],
-                                       center: .center, startRadius: 8, endRadius: 245)
-                        RoundedRectangle(cornerRadius: 24)
-                            .strokeBorder(LinearGradient(colors: [.white, glow, .white],
-                                                         startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.8)
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 24))
-                .shadow(color: glow.opacity(0.98), radius: 26)
-                .shadow(color: .white.opacity(0.52), radius: 11)
-                .accessibilityLabel("Personaje 3D fijo sin plataforma")
+                .frame(maxWidth: .infinity)
+                .frame(height: 370)
+                // El visor SceneKit y la escena ya son transparentes.
+                // No dibujar una tarjeta, relleno negro ni borde detrás del modelo.
+                .background(Color.clear)
+                .accessibilityLabel("Personaje 3D fijo sin fondo")
             Text("ROUK ORIGINAL · GLB 3D").font(.system(size: 10, weight: .heavy, design: .rounded))
                 .tracking(0.65).foregroundStyle(.white).shadow(color: glow.opacity(0.85), radius: 8)
                 .multilineTextAlignment(.center)
