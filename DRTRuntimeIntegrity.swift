@@ -49,7 +49,7 @@ enum DRTRuntimeIntegrityError: Error {
 /// Non-exportable P-256 signing key protected by the Secure Enclave.
 /// No Face ID / Touch ID prompt is required; the private key never leaves the enclave.
 enum DRTSecureEnclaveDeviceKey {
-    private static let applicationTag = Data("com.drt.3105.client-attestation.p256.v1".utf8)
+    private static let applicationTag = Data("com.lucio.client-attestation.p256.v1".utf8)
 
     static func storageURL(fileName: String) throws -> URL {
         let root = try FileManager.default.url(for: .applicationSupportDirectory,
@@ -155,7 +155,7 @@ enum DRTSecureEnclaveDeviceKey {
     }
 
 
-    private static let encryptionApplicationTag = Data("com.drt.3105.client-encryption.p256.v1".utf8)
+    private static let encryptionApplicationTag = Data("com.lucio.client-encryption.p256.v1".utf8)
 
     static func encryptionPublicKeyData() throws -> Data {
         guard let publicKey = SecKeyCopyPublicKey(try encryptionPrivateKey()),
