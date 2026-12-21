@@ -36,29 +36,24 @@ from typing import Literal
 
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
-SUPPORTED_SLOTS = frozenset({
-    "head",
-    "neck",
-    "chest",
-    "drag",
-    "head_antena",
-    "body_antena",
-    "neck_antena",
-    "drag_antena",
-    "holo_calavera",
-    "holo_fuego",
-    "holo_hallowen",
-    "holo_sangre",
-    "holo_verde",
-    "holo_relieve",
-    "holo_plasmatic",
-    "holo_neblusa",
-    "holo_tocino"
+CORE_REQUIRED_SLOTS = frozenset({
+    "head", "neck", "chest", "drag",
+    "head_antena", "body_antena", "neck_antena", "drag_antena",
+    "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
+    "holo_verde", "holo_relieve", "holo_plasmatic", "holo_neblusa", "holo_tocino",
 })
-# Only the 17 active client slots are accepted. Retired holograms are not
-# advertised or delivered by the private gateway.
-CATALOG_OPTIONAL_SLOTS = frozenset()
-CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
+# Every known client path is accepted. Optional entries are advertised only
+# when the private catalog actually contains metadata and a package is uploaded.
+CATALOG_OPTIONAL_SLOTS = frozenset({
+    "magic", "aim_custom", "cuadros", "morado", "celeste",
+    "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
+    "holo_morty", "holo_bicho_raro", "holo_gregg_logo",
+    "texture_goku", "texture_gordo", "texture_javier_miller",
+    "texture_maduro_nike", "texture_maduro_preso_2", "texture_maduro_normal",
+    "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
+})
+CATALOG_REQUIRED_SLOTS = CORE_REQUIRED_SLOTS
+SUPPORTED_SLOTS = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
 
 app = FastAPI(title="Protected Private Package Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
