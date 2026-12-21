@@ -38,6 +38,8 @@ jobs:
           set -euo pipefail
           test -f "VM_STORE_icono_y_7_fondos.zip"
           /usr/bin/unzip -oq "VM_STORE_icono_y_7_fondos.zip" "Assets.xcassets/*" -d "$CM_BUILD_DIR/ThreeOneOSFive"
+          # El ZIP legado no debe sobrescribir el fondo de login actualizado de Brújula.
+          git checkout -- ThreeOneOSFive/Assets.xcassets/ITunesLoginBackdrop.imageset
           test -s "ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
           test -s "ThreeOneOSFive/Assets.xcassets/VMStoreBrand.imageset/VMStoreBrand.jpg"
           for i in 1 2 3 4 5 6 7; do
