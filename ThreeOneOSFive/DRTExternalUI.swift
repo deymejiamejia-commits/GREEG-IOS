@@ -2710,19 +2710,16 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                RadialGradient(colors: [Color(white: 0.12), Color(white: 0.035), .black],
-                               center: .center, startRadius: 0, endRadius: size.width * 0.75)
-                Ellipse()
-                    .strokeBorder(ruby.opacity(0.36),
-                                  lineWidth: 0.8)
-                    .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: ruby.opacity(ambientPulse ? 0.38 : 0.18),
-                            radius: ambientPulse ? 14 : 7)
-                    .animation(.easeInOut(duration: 1.35).repeatForever(autoreverses: true),
-                               value: ambientPulse)
-                    .position(x: size.width * 0.5, y: size.height * 0.89)
-                    .allowsHitTesting(false)
-                HStack {
+                // Inicio sin imagen de fondo ni capas de iluminación.
+                Color.black
+                HStack(spacing: 8) {
+                    Label("CHARACTER", systemImage: "person.crop.square")
+                        .font(.system(size: 9, weight: .heavy))
+                        .tracking(1)
+                        .foregroundStyle(Color(red: 0.10, green: 0.70, blue: 0.30))
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .background(Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.08), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.35)))
                     Label("3D LIVE", systemImage: "cube.transparent")
                         .font(.system(size: 9, weight: .heavy))
                         .tracking(1)
@@ -2730,6 +2727,9 @@ private struct NexusNativeHome: View {
                         .padding(.horizontal, 8).padding(.vertical, 5)
                         .background(ruby.opacity(0.08), in: Capsule())
                         .overlay(Capsule().strokeBorder(ruby.opacity(0.35)))
+                        .opacity(ambientPulse ? 1 : 0.88)
+                        .animation(.easeInOut(duration: 1.35).repeatForever(autoreverses: true),
+                                   value: ambientPulse)
                     Spacer()
                     if let slot = selection ?? activeSlot {
                         badge(slot.rawValue.uppercased(), icon: "scope", tint: mint)
