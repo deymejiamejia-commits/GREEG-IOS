@@ -3793,7 +3793,7 @@ private struct DRTExternalPanel: View {
                     }
                     Spacer(minLength: 0)
                     if page == .holograms {
-                        Text("09 EFECTOS")
+                        Text("03 HOLOGRAMAS")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.78))
                             .padding(.horizontal, 10)
