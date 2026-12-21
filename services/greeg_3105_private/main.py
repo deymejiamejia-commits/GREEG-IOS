@@ -44,7 +44,7 @@ BASE_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
 })
-THREE_HOLOGRAM_SLOTS = frozenset({"holo_relieve", "holo_neblusa", "holo_tocino", "holo_marihuana", "holo_fantasmas"})
+THREE_HOLOGRAM_SLOTS = frozenset({"holo_relieve", "holo_neblusa", "holo_tocino", "holo_marihuana", "holo_fantasmas", "holo_borde"})
 LEGACY_HOLOGRAM_SLOTS = frozenset({
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
     "holo_verde", "holo_plasmatic",
@@ -533,7 +533,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
     app_id = "3105"
     # Rebuild the approved manifest atomically when the profile grows; package
     # bytes are revalidated before metadata is published.
-    source_commit = "e610d800982e55faa9d288441b028313f8347f3f"
+    source_commit = "836089dbb042f7976ef4d35ca3c7f8ceabc2662b"
     base_url = (
         "https://raw.githubusercontent.com/deymejiamejia-commits/"
         "GREEG-IOS/" + source_commit + "/private_packages_3105/"
@@ -550,6 +550,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
         "holo_relieve": "HOLO RELIEVE.3105",
         "holo_neblusa": "HOLO NEBLUSA.3105",
         "holo_tocino": "HOLO TOCINO.3105",
+        "holo_borde": "BORDE LUCIO.3105",
         "holo_marihuana": "Holo Marihuana.3105",
         "holo_fantasmas": "Holo Fantasma.3105",
     }
@@ -593,6 +594,11 @@ async def _seed_private_storage_from_github_impl() -> dict:
         catalog = {
             "app_id": app_id,
             "version": 2,
+            "remote_assets": {
+                "holo_image_borde": {
+                    "url": "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/836089dbb042f7976ef4d35ca3c7f8ceabc2662b/private_packages_3105/LUCIO%20BORDE.PNG"
+                }
+            },
             "slots": {
                 slot: {"packageID": package_id, "sha256": digest}
                 for slot, (_, package_id, digest) in verified.items()
@@ -760,7 +766,7 @@ def _validate_private_metadata(raw: bytes, expected_app_id: str) -> bytes:
         if THREE_HOLOGRAM_PROFILE:
             remote_assets = payload.get("remote_assets")
             if isinstance(remote_assets, dict):
-                allowed_assets = {"holo_image_relieve", "holo_image_neblusa", "holo_image_tocino"}
+                allowed_assets = {"holo_image_relieve", "holo_image_neblusa", "holo_image_tocino", "holo_image_borde"}
                 payload["remote_assets"] = {
                     key: value for key, value in remote_assets.items()
                     if not key.startswith("holo_image_") or key in allowed_assets
@@ -1255,11 +1261,11 @@ from services.greeg_3105_private import bolsa_visual_api
 async def _bolsa_artwork_only() -> dict[str, str]:
     try:
         raw = await asyncio.to_thread(local_storage.load_catalog, "3105")
-        catalog = json.loads(render_hologram_links(_validate_private_metadata(raw, "3105")))
+        catalog = json.loads(_validate_private_metadata(raw, "3105"))
     except (OSError, ValueError, RuntimeError, HTTPException):
         raise HTTPException(503, "Miniaturas temporalmente no disponibles.")
     allowed = ("holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-               "holo_relieve", "holo_plasmatic", "holo_verde", "holo_neblusa", "holo_tocino")
+               "holo_relieve", "holo_plasmatic", "holo_verde", "holo_neblusa", "holo_tocino", "holo_borde")
     slots = catalog.get("slots", {})
     assets = catalog.get("remote_assets", {})
     result = {}
@@ -1269,7 +1275,13 @@ async def _bolsa_artwork_only() -> dict[str, str]:
         candidates = (asset.get("url") if isinstance(asset, dict) else None,
                       slot.get("imageURL") if isinstance(slot, dict) else None)
         for url in candidates:
-            if isinstance(url, str) and url.startswith(HOLOGRAM_PREVIEW_HOST + "/api/v1/hologram-preview/"):
+            if not isinstance(url, str):
+                continue
+            if key == "holo_borde" and url == "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/836089dbb042f7976ef4d35ca3c7f8ceabc2662b/private_packages_3105/LUCIO%20BORDE.PNG":
+                result[key] = url
+                break
+            preview_host = os.environ.get("HOLOGRAM_PREVIEW_HOST", "").rstrip("/")
+            if preview_host and url.startswith(preview_host + "/api/v1/hologram-preview/"):
                 result[key] = url
                 break
     return result
