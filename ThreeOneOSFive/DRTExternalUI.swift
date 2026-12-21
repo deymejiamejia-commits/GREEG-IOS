@@ -2354,6 +2354,29 @@ private struct NexusSpaceBackdrop: View {
         .allowsHitTesting(false)
     }
 }
+private struct NexusEquippedCharacterView: UIViewRepresentable {
+    let baseURL: URL
+    let uid: String
+    let clothes: [String]
+
+    func makeUIView(context: Context) -> WKWebView {
+        let webView = WKWebView(frame: .zero)
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.isScrollEnabled = false
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else { return }
+        components.queryItems = [URLQueryItem(name: "uid", value: uid),
+                                 URLQueryItem(name: "clothes", value: clothes.joined(separator: ",")),
+                                 URLQueryItem(name: "embed", value: "1")]
+        guard let url = components.url, webView.url != url else { return }
+        webView.load(URLRequest(url: url))
+    }
+}
+
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -2693,8 +2716,16 @@ private struct NexusNativeHome: View {
                     if !characterLoaded {
                         ProgressView().tint(blue)
                     }
-                    VMCharacterModelView(rotation: rotation + dragOffset) {
-                        characterLoaded = true
+                    if let profile,
+                       let clothes = profile.clothes, !clothes.isEmpty,
+                       let viewer = Bundle.main.object(forInfoDictionaryKey: "GREEG_WARDROBE_VIEWER_URL") as? String,
+                       let baseURL = URL(string: viewer), baseURL.scheme == "https" {
+                        NexusEquippedCharacterView(baseURL: baseURL, uid: profile.uid, clothes: clothes)
+                            .onAppear { characterLoaded = true }
+                    } else {
+                        VMCharacterModelView(rotation: rotation + dragOffset) {
+                            characterLoaded = true
+                        }
                     }
                 }
                 .frame(width: size.width * 0.78, height: size.height * 0.78)
