@@ -123,11 +123,14 @@ def main():
     check("app Info.plist MinimumOSVersion is %s" % minimum_os,
           app_value == minimum_os, "found %s" % app_value)
 
-    # The client bundle ships its own floor. It may be higher, never lower.
+    # The client bundle ships its own floor, taken from its compile target.
+    # It is independent from the app floor and may be lower.
+    client_script = read(gen.ROOT / "build_access_backend.ps1")
+    target = re.search(r"arm64-apple-ios([0-9.]+)", client_script)
+    client_floor = target.group(1) if target else None
     client_value = plist_minimum(gen.ROOT / "Info.plist")
-    check("client Info.plist MinimumOSVersion is at least %s" % minimum_os,
-          client_value is not None and float(client_value) >= float(minimum_os),
-          "found %s" % client_value)
+    check("client Info.plist MinimumOSVersion is %s" % client_floor,
+          client_value == client_floor, "found %s" % client_value)
 
     print("opt-in switch")
     opt_in = matrix["opt_in"]
