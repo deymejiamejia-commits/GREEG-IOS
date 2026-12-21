@@ -163,6 +163,21 @@ async def audit_render_antenna_on_startup() -> None:
                 existing = json.loads(local_storage.load_catalog("3105"))
                 existing_slots = existing.get("slots", {}) if isinstance(existing, dict) else {}
                 needs_seed = not isinstance(existing_slots, dict) or not CATALOG_REQUIRED_SLOTS.issubset(existing_slots)
+                if not needs_seed:
+                    # A catalog whose stored packages no longer match their
+                    # published digest blocks every activation: re-seed it.
+                    for slot, entry in existing_slots.items():
+                        if not isinstance(entry, dict):
+                            needs_seed = True
+                            break
+                        try:
+                            local_storage.load_package("3105", slot, entry["sha256"])
+                        except ValueError:
+                            needs_seed = True
+                            break
+                        except (OSError, KeyError, TypeError):
+                            needs_seed = True
+                            break
             except (OSError, ValueError, TypeError):
                 needs_seed = True
             if needs_seed:
@@ -724,16 +739,31 @@ async def private_storage_status(app_id: Literal["3105", "3106", "LUCIO"], http_
         return {"ok": True, "app_id": app_id, "catalog_present": False, "stored": 0, "missing": len(SUPPORTED_SLOTS)}
     stored = []
     missing = []
+    drifted = []
     for slot, entry in catalog["slots"].items():
+        if not local_storage.package_path(app_id, slot).exists():
+            missing.append(slot)
+            continue
         try:
             package_bytes = local_storage.load_package(app_id, slot, entry["sha256"])
-            validate_package_envelope(package_bytes, entry["packageID"])
-            stored.append(slot)
-        except (OSError, ValueError, KeyError, TypeError):
+        except ValueError:
+            # The file is there but its digest no longer matches the catalog.
+            drifted.append(slot)
+            continue
+        except (OSError, KeyError, TypeError):
             missing.append(slot)
+            continue
+        try:
+            validate_package_envelope(package_bytes, entry["packageID"])
+        except (OSError, ValueError, KeyError, TypeError):
+            drifted.append(slot)
+            continue
+        stored.append(slot)
     return {"ok": True, "app_id": app_id, "catalog_present": True,
             "stored": len(stored), "missing": len(missing),
-            "stored_slots": sorted(stored), "missing_slots": sorted(missing)}
+            "drifted": len(drifted),
+            "stored_slots": sorted(stored), "missing_slots": sorted(missing),
+            "drifted_slots": sorted(drifted)}
 
 
 @app.post("/api/validate")

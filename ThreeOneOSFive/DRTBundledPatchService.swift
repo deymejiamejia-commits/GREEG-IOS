@@ -165,6 +165,13 @@ enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
+            rejectionReason(manifest) == nil
+        }
+
+        /// First reason the manifest is rejected, or nil when it is valid.
+        /// The reason reaches the user: a rejected catalog is the usual cause
+        /// of a package that no longer matches its published digest.
+        private func rejectionReason(_ manifest: Catalog) -> String? {
             // Perfil ITUNES STORE: 8 opciones AIM y 5 hologramas obligatorios.
             // Debe coincidir con CORE_REQUIRED_SLOTS del servidor three_holograms.
             let requiredSlots: Set<String> = [
@@ -174,47 +181,70 @@ enum DRTPrivatePatchMetadata {
                 "holo_marihuana", "holo_fantasmas"
             ]
             let receivedSlots = Set(manifest.slots.keys)
-            let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
-                $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
+            guard manifest.version == 2 else {
+                return "la versión del catálogo es \(manifest.version) y se esperaba 2"
             }
-            guard manifest.version == 2,
-                  manifest.app_id == "3105",
-                  requiredSlots.isSubset(of: receivedSlots),
-                  validDynamicKeys else {
-                return false
+            guard manifest.app_id == "3105" else {
+                return "el catálogo pertenece a la app \(manifest.app_id)"
+            }
+            let missing = requiredSlots.subtracting(receivedSlots).sorted()
+            guard requiredSlots.isSubset(of: receivedSlots) else {
+                return "faltan las opciones obligatorias \(missing.joined(separator: ", "))"
+            }
+            guard receivedSlots.count <= 128 else {
+                return "el catálogo publica \(receivedSlots.count) opciones y el límite es 128"
+            }
+            let invalidNames = receivedSlots.filter {
+                $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) == nil
+            }.sorted()
+            guard invalidNames.isEmpty else {
+                return "el catálogo publica nombres de opción no válidos: \(invalidNames.joined(separator: ", "))"
             }
             if let rawBackground = manifest.backgroundImageURL {
                 guard rawBackground.utf8.count <= 1_500,
                       let url = URL(string: rawBackground),
                       url.scheme?.lowercased() == "https",
-                      url.host != nil else { return false }
+                      url.host != nil else {
+                    return "el fondo del catálogo no es una URL https válida"
+                }
             }
-            for (_, item) in manifest.slots {
+            for (slot, item) in manifest.slots {
                 guard item.sha256.utf8.count == 64,
-                      item.sha256.utf8.allSatisfy({
+                      item.sha256.allSatisfy({
                         ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102)
-                      }) else { return false }
+                      }) else {
+                    return "la opción \(slot) no publica un sha256 válido"
+                }
                 if let name = item.displayName {
                     guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                           name.utf8.count <= 48,
                           name.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
-                        return false
+                        return "la opción \(slot) publica un nombre no válido"
                     }
                 }
                 if let rawURL = item.imageURL {
                     guard rawURL.utf8.count <= 1_500,
                           let url = URL(string: rawURL),
                           url.scheme?.lowercased() == "https",
-                          url.host != nil else { return false }
+                          url.host != nil else {
+                        return "la opción \(slot) publica una URL de imagen no válida"
+                    }
                 }
-                if let generation = item.generation, generation < 0 { return false }
+                if let generation = item.generation, generation < 0 {
+                    return "la opción \(slot) publica una generación negativa"
+                }
             }
-            return true
+            return nil
         }
 
         func update(_ raw: Data) throws {
-            guard let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
-                  isValid(parsed) else { throw DRTBundledPatchError.unexpectedContents }
+            guard let parsed = try? JSONDecoder().decode(Catalog.self, from: raw) else {
+                throw DRTBundledPatchError.catalogRejected("el catálogo no se pudo leer")
+            }
+            if let reason = rejectionReason(parsed) {
+                log("patch: catalog rejected - \(reason)")
+                throw DRTBundledPatchError.catalogRejected(reason)
+            }
 
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
@@ -878,6 +908,8 @@ enum DRTBundledPatchError: LocalizedError {
     case targetMissing
     case optionUnavailable
     case ambiguousAntennaPackage
+    case catalogRejected(String)
+    case packageDigestMismatch(slot: String, expected: String, actual: String)
 
     var errorDescription: String? {
         switch self {
@@ -892,7 +924,11 @@ enum DRTBundledPatchError: LocalizedError {
         case .optionUnavailable:
             return "Esta opción fue eliminada del catálogo. Guarda otra opción antes de activar desde la app."
         case .ambiguousAntennaPackage:
-            return "ANTENA contiene los mismos datos de reemplazo que NORMAL para el mismo destino. No se aplicaron archivos; corrige el paquete ANTENA en el catálogo privado."
+            return "ANTENA contiene los mismos datos de reemplazo que NORMAL para el mismo destino. No se aplica"
+        case .catalogRejected(let reason):
+            return "El catálogo privado no es válido: \(reason). No se aplicó ningún cambio."
+        case .packageDigestMismatch(let slot, let expected, let actual):
+            return "El paquete de \(slot) no coincide con el catálogo (esperado \(expected), recibido \(actual)). El catalogo cambio o el paquete se re-sembro. No se aplico ningun cambio.ron archivos; corrige el paquete ANTENA en el catálogo privado."
         }
     }
 }
@@ -1257,14 +1293,28 @@ enum DRTBundledPatchService {
            (antenna.packageID == base.packageID || antenna.sha256 == base.sha256) {
             throw DRTBundledPatchError.ambiguousAntennaPackage
         }
-        let data: Data
+        var data: Data
         if cacheOnly {
             data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)
         } else {
             data = try GREEGProtectedPatchDelivery.download(slot)
         }
-        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        guard digest == slot.bundledSHA256 else { throw DRTBundledPatchError.unexpectedContents }
+        var digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        if digest != slot.bundledSHA256 {
+            // The private catalog may have been re-seeded after the cached
+            // copy was read. Re-read it and try once more before giving up.
+            try GREEGProtectedPatchDelivery.refreshCatalog(force: true)
+            data = try GREEGProtectedPatchDelivery.download(slot, cacheOnly: cacheOnly)
+            digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        }
+        guard digest == slot.bundledSHA256 else {
+            let expected = slot.bundledSHA256.isEmpty
+                ? "(vacío)" : String(slot.bundledSHA256.prefix(12))
+            let actual = String(digest.prefix(12))
+            log("patch: digest mismatch slot=\(slot.privateCatalogKey) expected=\(expected) actual=\(actual)")
+            throw DRTBundledPatchError.packageDigestMismatch(
+                slot: slot.privateCatalogKey, expected: expected, actual: actual)
+        }
         let summary = try PatchPackageCodec.inspect(data)
         guard summary.packageID == slot.packageID, !summary.isPasswordProtected else {
             throw DRTBundledPatchError.unexpectedContents
