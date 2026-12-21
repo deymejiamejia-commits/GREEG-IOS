@@ -2590,10 +2590,6 @@ private struct NexusNativeHome: View {
     private var homeTabDock: some View {
         HStack(spacing: 5) {
             homeTabLabel("INICIO", icon: "house.fill", selected: true)
-            Button { openPage(.holograms) } label: {
-                homeTabLabel("HOLOGRAMAS", icon: "square.grid.2x2", selected: false)
-            }
-            .buttonStyle(.plain)
         }
         .padding(5)
         .background(Color(red: 0.045, green: 0.06, blue: 0.09), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
