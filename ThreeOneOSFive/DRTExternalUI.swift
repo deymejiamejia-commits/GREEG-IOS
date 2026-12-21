@@ -1602,7 +1602,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("Bolsa, acceso autorizado")
+                announcer.announce("LUCIO, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned, result.expires_at, result.package_key) {
                     granted = false
@@ -2624,7 +2624,7 @@ private struct NexusNativeHome: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text("Bolsa")
+                Text("LUCIO")
                     .foregroundStyle(.white)
                     .font(.system(size: 28, weight: .semibold))
                     .tracking(-0.8)
@@ -2913,7 +2913,7 @@ private struct DRTExternalPanel: View {
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
     @State private var selectedHologramPreviewID: String?
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
-    @AppStorage("greeg.3105.in-app-combination.v1") private var localCombination = ""
+    @AppStorage("greeg.lucio.in-app-combination.v1") private var localCombination = ""
 
     private var localActiveSlots: [DRTBundledPatchSlot] {
         localCombination.split(separator: ",").compactMap {
@@ -2923,8 +2923,8 @@ private struct DRTExternalPanel: View {
     @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
-    @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.3105") ?? ""
-    @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.3105") ?? "br"
+    @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.lucio") ?? ""
+    @State private var freeFireRegion = UserDefaults.standard.string(forKey: "nexus.freefire.region.lucio") ?? "br"
     @State private var freeFireProfile: NexusFreeFireProfile?
     @State private var showingProfileID = false
     @State private var draftProfileID = ""
@@ -2955,7 +2955,7 @@ private struct DRTExternalPanel: View {
                     shortcutAimSelection = nil
                     UserDefaults.standard.set(
                         "__NONE__",
-                        forKey: "nexus.3105.shortcut.aim.selection.v1"
+                        forKey: "nexus.lucio.shortcut.aim.selection.v1"
                     )
                     patchDiagnostic = nil
                 } else {
@@ -3015,7 +3015,7 @@ private struct DRTExternalPanel: View {
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         let payload = try DRTClientAttestation.attestedPayload(
-                            endpoint: url, appID: "3105", license: key,
+                            endpoint: url, appID: "LUCIO", license: key,
                             deviceID: deviceID, session: session
                         )
                         var complete = payload
@@ -3115,8 +3115,8 @@ private struct DRTExternalPanel: View {
                 bannerImage: bannerImage,
                 statistics: items
             )
-            UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
-            UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
+            UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.lucio")
+            UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.lucio")
         } catch {
             if !silent {
                 if let urlError = error as? URLError, urlError.code == .timedOut {
@@ -3535,7 +3535,7 @@ private struct DRTExternalPanel: View {
                         .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Bolsa · INFORMACIÓN DEL PERFIL")
+                    Text("LUCIO · INFORMACIÓN DEL PERFIL")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .tracking(0.7)
                         .foregroundStyle(.white.opacity(0.55))
@@ -3580,7 +3580,7 @@ private struct DRTExternalPanel: View {
                         .frame(width: 42, height: 42)
                         .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Bolsa")
+                        Text("LUCIO")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .tracking(1.6)
                         Text("COLECCIÓN PRIVADA")
@@ -3758,8 +3758,8 @@ private struct DRTExternalPanel: View {
                 selectedHologramPreviewID = nil
                 shortcutHologramSelection = selected ? nil : slot
             }
-            UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
-            UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
+            UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.lucio.shortcut.hologram.selection.v1")
+            UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.lucio.voice.selection.v1")
             patchDiagnostic = nil
             if let chosen = shortcutHologramSelection {
                 GREEGProtectedPatchDelivery.prefetchSelected(chosen)
@@ -3772,7 +3772,7 @@ private struct DRTExternalPanel: View {
         .disabled(!available)
         .opacity(available ? 1 : 0.78)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en Bolsa")
+        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en LUCIO")
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
@@ -3951,7 +3951,7 @@ private struct DRTExternalPanel: View {
             }
 
         }
-        .alert("Bolsa", isPresented: Binding(
+        .alert("LUCIO", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -3966,7 +3966,7 @@ private struct DRTExternalPanel: View {
                 Task { await loadFreeFireProfile() }
             }
             if let storedAim = UserDefaults.standard.string(
-                forKey: "nexus.3105.shortcut.aim.selection.v1"
+                forKey: "nexus.lucio.shortcut.aim.selection.v1"
             ) {
                 if storedAim == "__NONE__" {
                     shortcutAimSelection = nil
@@ -4019,10 +4019,10 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Cerrar herramientas 3105")
             }.preferredColorScheme(.dark)
         }
-        .alert("Bolsa", isPresented: $showingLucioInfo) {
+        .alert("LUCIO", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("Bolsa 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("LUCIO. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -4095,7 +4095,7 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
 
-                Text("Bolsa")
+                Text("LUCIO")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
@@ -4612,9 +4612,9 @@ private struct DRTExternalPanel: View {
         shortcutAimSelection = shortcutAimSelection == slot ? nil : slot
         UserDefaults.standard.set(
             shortcutAimSelection?.rawValue ?? "__NONE__",
-            forKey: "nexus.3105.shortcut.aim.selection.v1"
+            forKey: "nexus.lucio.shortcut.aim.selection.v1"
         )
-        UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
+        UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.lucio.voice.selection.v1")
         patchDiagnostic = nil
         if let chosen = shortcutAimSelection {
             GREEGProtectedPatchDelivery.prefetchSelected(chosen)
@@ -4638,8 +4638,8 @@ private struct DRTExternalPanel: View {
         guard let slot else { return }
         if DRTPrivatePatchMetadata.recentlyUpdated(), !DRTPrivatePatchMetadata.isEnabled(slot) { return }
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
-        UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
-        UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
+        UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.lucio.shortcut.hologram.selection.v1")
+        UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.lucio.voice.selection.v1")
         patchDiagnostic = nil
         if let chosen = shortcutHologramSelection {
             GREEGProtectedPatchDelivery.prefetchSelected(chosen)
@@ -4647,7 +4647,7 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    private static let uiActivatedSlotsKey = "greeg.3105.ui-activated-slots.v1"
+    private static let uiActivatedSlotsKey = "greeg.lucio.ui-activated-slots.v1"
 
     private func activateSelectedCombination() {
         guard !patchBusy else { return }
@@ -4764,7 +4764,7 @@ private struct DRTExternalPanel: View {
            let pending = shortcutHologramSelection,
            !DRTPrivatePatchMetadata.isEnabled(pending) {
             shortcutHologramSelection = nil
-            UserDefaults.standard.set("__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
+            UserDefaults.standard.set("__NONE__", forKey: "nexus.lucio.shortcut.hologram.selection.v1")
         }
         let avatar = DRTBundledPatchService.confirmedActiveSlot(in: .avatar)
         activeAvatarSlot = avatar
@@ -4843,7 +4843,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Bolsa no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. LUCIO no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -5153,7 +5153,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Bolsa")
+                                Text("LUCIO")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
@@ -5389,7 +5389,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en Bolsa y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en LUCIO y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 
