@@ -2492,78 +2492,135 @@ private struct NexusNativeHome: View {
     }
 
     private var homeActionDock: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 0.26, green: 0.78, blue: 1.0))
-                Text("PANEL DE CONTROL")
-                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                    .tracking(1.5)
-                    .foregroundStyle(.white.opacity(0.65))
-                Spacer()
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 11) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(LinearGradient(colors: [
+                            Color(red: 0.20, green: 0.68, blue: 1.0).opacity(0.30),
+                            Color(red: 0.08, green: 0.20, blue: 0.34).opacity(0.55)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.58, green: 0.84, blue: 1.0))
+                }
+                .frame(width: 42, height: 42)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("PANEL DE CONTROL")
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .tracking(1.35)
+                        .foregroundStyle(.white)
+                    Text("GESTIÓN DE CONFIGURACIÓN")
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .tracking(1.0)
+                        .foregroundStyle(.white.opacity(0.48))
+                }
+                Spacer(minLength: 0)
+                Circle()
+                    .fill(canActivate ? Color(red: 0.24, green: 0.92, blue: 0.56) : .white.opacity(0.28))
+                    .frame(width: 7, height: 7)
+                    .shadow(color: canActivate ? .green.opacity(0.75) : .clear, radius: 7)
             }
+
             HStack(spacing: 10) {
                 Button(action: activateSelection) {
-                    Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(0.6)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(
-                            LinearGradient(
-                                colors: [Color(red: 0.14, green: 0.56, blue: 1.0),
-                                         Color(red: 0.025, green: 0.055, blue: 0.15)],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            ),
-                            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        )
-                        .overlay(RoundedRectangle(cornerRadius: 15)
-                            .strokeBorder(Color(red: 0.26, green: 0.78, blue: 1.0).opacity(0.55)))
+                    HStack(spacing: 9) {
+                        Image(systemName: isWorking ? "arrow.triangle.2.circlepath" : "bolt.fill")
+                            .font(.system(size: 15, weight: .bold))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(isWorking ? "APLICANDO…" : "ACTIVAR")
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .tracking(0.9)
+                            Text("Aplicar selección")
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.70))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 13)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(LinearGradient(colors: [
+                        Color(red: 0.12, green: 0.48, blue: 0.82),
+                        Color(red: 0.055, green: 0.20, blue: 0.38)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color(red: 0.42, green: 0.78, blue: 1.0).opacity(0.62), lineWidth: 1))
+                    .shadow(color: Color.blue.opacity(0.22), radius: 12, y: 5)
                 }
-                .opacity(canActivate ? 1 : 0.52)
+                .buttonStyle(.plain)
+                .opacity(canActivate ? 1 : 0.48)
                 .disabled(isWorking || !canActivate)
+
                 Button(action: deactivateSelection) {
-                    Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "arrow.uturn.backward")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(0.3)
-                        .foregroundStyle(.white.opacity(0.90))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.white.opacity(0.06),
-                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(.white.opacity(0.17)))
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.uturn.backward")
+                            .font(.system(size: 14, weight: .semibold))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(isWorking ? "RESTAURANDO…" : "DESACTIVAR")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .tracking(0.45)
+                            Text("Restaurar estado")
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.48))
+                        }
+                    }
+                    .foregroundStyle(.white.opacity(0.88))
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(Color.white.opacity(0.055),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(.white.opacity(0.15), lineWidth: 1))
                 }
-                .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
+                .buttonStyle(.plain)
+                .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.48 : 1)
                 .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
             }
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: activeSlot == nil && activeHologramSlot == nil ?
-                      "circle" : "checkmark.circle.fill")
-                    .foregroundStyle(activeSlot == nil && activeHologramSlot == nil ?
-                        Color.white.opacity(0.55) :
-                        Color(red: 0.18, green: 0.94, blue: 0.43))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(activeSlot == nil && activeHologramSlot == nil ?
-                         "DESACTIVADO" : "COMBINACIÓN ACTIVA")
-                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                        .tracking(1.2)
-                        .foregroundStyle(.white.opacity(0.85))
-                    Text(activeSlot == nil && activeHologramSlot == nil ?
-                         "Selecciona un AIM o un holograma y pulsa ACTIVAR." :
-                         "Los paquetes aplicados se restauran con DESACTIVAR.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.62))
+
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: activeSlot == nil && activeHologramSlot == nil
+                      ? "info.circle.fill" : "checkmark.seal.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(activeSlot == nil && activeHologramSlot == nil
+                                     ? Color.white.opacity(0.52)
+                                     : Color(red: 0.30, green: 0.94, blue: 0.62))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(activeSlot == nil && activeHologramSlot == nil
+                         ? "LISTO PARA CONFIGURAR" : "CONFIGURACIÓN ACTIVA")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .tracking(0.9)
+                        .foregroundStyle(.white.opacity(0.88))
+                    Text(activeSlot == nil && activeHologramSlot == nil
+                         ? "Selecciona una opción y pulsa ACTIVAR."
+                         : "Puedes restaurar la configuración con DESACTIVAR.")
+                        .font(.system(size: 10, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.top, 3)
+            .padding(.top, 2)
         }
-        .padding(14)
-        .background(Color(red: 0.025, green: 0.045, blue: 0.095).opacity(0.96),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color(red: 0.14, green: 0.56, blue: 1.0).opacity(0.26)))
+        .padding(16)
+        .background {
+            RoundedRectangle(cornerRadius: 23, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 23, style: .continuous)
+                        .fill(LinearGradient(colors: [
+                            Color(red: 0.09, green: 0.17, blue: 0.27).opacity(0.76),
+                            Color(red: 0.025, green: 0.045, blue: 0.075).opacity(0.94)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+        }
+        .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous)
+            .strokeBorder(LinearGradient(colors: [
+                Color(red: 0.40, green: 0.76, blue: 1.0).opacity(0.48),
+                .white.opacity(0.10),
+                Color(red: 0.22, green: 0.47, blue: 0.70).opacity(0.28)
+            ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.30), radius: 18, y: 9)
     }
 
     private var activeCombinationCard: some View {
@@ -2597,58 +2654,111 @@ private struct NexusNativeHome: View {
     }
 
     private var homeTabDock: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 8) {
             homeTabLabel("INICIO", icon: "house.fill", selected: true)
             Button { openPage(.holograms) } label: {
-                homeTabLabel("HOLOGRAMAS", icon: "square.grid.2x2", selected: false)
+                homeTabLabel("HOLOGRAMAS", icon: "square.grid.2x2.fill", selected: false)
             }
             .buttonStyle(.plain)
         }
-        .padding(5)
-        .background(Color(red: 0.045, green: 0.06, blue: 0.09), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .padding(6)
+        .background {
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
+                    .fill(Color(red: 0.025, green: 0.045, blue: 0.075).opacity(0.88)))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
+            .strokeBorder(.white.opacity(0.13), lineWidth: 1))
+        .shadow(color: .black.opacity(0.32), radius: 15, y: 6)
     }
 
     private func homeTabLabel(_ title: String, icon: String, selected: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 13, weight: .semibold))
-            Text(title).font(.system(size: 12, weight: .semibold)).tracking(0.8)
+        HStack(spacing: 9) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+            Text(title)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .tracking(1.0)
         }
-        .foregroundStyle(selected ? Color.black : Color.white.opacity(0.66))
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
-        .contentShape(RoundedRectangle(cornerRadius: 11))
+        .foregroundStyle(selected ? Color.white : Color.white.opacity(0.62))
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(LinearGradient(colors: [
+                        Color(red: 0.15, green: 0.53, blue: 0.82),
+                        Color(red: 0.07, green: 0.25, blue: 0.43)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color(red: 0.48, green: 0.79, blue: 1.0).opacity(0.60), lineWidth: 1))
+                    .shadow(color: Color.blue.opacity(0.20), radius: 10, y: 4)
+            } else {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.white.opacity(0.025))
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(spacing: 13) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(LinearGradient(colors: [
+                        Color(red: 0.18, green: 0.55, blue: 0.83).opacity(0.42),
+                        Color(red: 0.055, green: 0.15, blue: 0.25).opacity(0.88)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .strokeBorder(Color(red: 0.48, green: 0.78, blue: 1.0).opacity(0.48), lineWidth: 1)
+                Image(systemName: "sparkles")
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(LinearGradient(colors: [.white, Color(red: 0.52, green: 0.82, blue: 1.0)],
+                                                    startPoint: .top, endPoint: .bottom))
+                    .shadow(color: Color.blue.opacity(0.42), radius: 8)
+            }
+            .frame(width: 48, height: 48)
+
+            VStack(alignment: .leading, spacing: 4) {
                 Text("ITUNES STORE")
-                    .foregroundStyle(.white)
-                    .font(.system(size: 28, weight: .semibold))
-                    .tracking(-0.8)
-                Text("CATÁLOGO PRIVADO")
-                    .font(.system(size: 10, weight: .medium))
-                    .tracking(1.8)
-                    .foregroundStyle(Color(red: 0.60, green: 0.73, blue: 0.88))
+                    .font(.system(size: 25, weight: .black, design: .rounded))
+                    .tracking(1.25)
+                    .foregroundStyle(LinearGradient(colors: [
+                        .white, Color(red: 0.73, green: 0.85, blue: 0.96)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .shadow(color: Color.blue.opacity(0.18), radius: 9, y: 2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                HStack(spacing: 7) {
+                    Capsule()
+                        .fill(Color(red: 0.30, green: 0.78, blue: 1.0))
+                        .frame(width: 17, height: 2)
+                    Text("PRIVATE CONTROL CENTER")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .tracking(1.25)
+                        .foregroundStyle(Color(red: 0.61, green: 0.76, blue: 0.89))
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            Spacer()
+
+            Spacer(minLength: 0)
             Menu {
                 Button("ID") { editProfileID() }
                 Button("ESTADISTICAS") { openPage(.status) }
-                EmptyView()
                 Divider()
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 19, weight: .semibold))
-                    .frame(width: 48, height: 48)
-                    .background(panel, in: RoundedRectangle(cornerRadius: 13))
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(.white.opacity(0.14), lineWidth: 1))
             }
             .accessibilityLabel("Más secciones")
         }
+        .padding(.vertical, 3)
         .foregroundStyle(.white)
     }
 
