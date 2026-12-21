@@ -21,7 +21,7 @@ for(const [id,slot] of [['203050090','top'],['204050090','bottom'],['205050090',
  items.push({id,name:'2NBCT Bro · '+slots[slot],s:slot,key:'bro'+slot,refs:['Male_'+(slot==='head'?'Accessory':slot)+'_Cos_2NBCT_Bro']})
 }
 const names={monkeygod:'Monkey King',ice:'Silverblade',storm:'Silverblade Destroyer',cityheroboy:'City Hero Boy'};
-const ready={'203000353':'monkeygodtop','204000200':'monkeygodbottom','205000167':'monkeygodshoe'};
+const ready={'203000353':'monkeygodtop','204000200':'monkeygodbottom','205000167':'monkeygodshoe',...await(await fetch('ready.json')).json()};
 for(const [prefix,title] of Object.entries(names))for(const s of ({ice:['head','top','bottom'],storm:['hair','mask','shoe','top','bottom'],monkeygod:['head'],cityheroboy:['top','bottom','shoe']})[prefix]){
  const key=prefix+(s==='mask'?'accessory':s);items.push({id:key,name:title+' · '+slots[s],s,key,refs:[]})
 }
