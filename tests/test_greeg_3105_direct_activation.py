@@ -86,6 +86,16 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("confirmedActiveSlot(in: .hologram)", activate)
         self.assertIn("UserDefaults.standard.set(confirmedIDs", activate)
 
+    def test_hologram_cards_are_selectable_before_private_catalog_refresh(self):
+        tile = UI.split("private func hologramTile(", 1)[1].split(
+            "private func hologramCardArtwork(", 1
+        )[0]
+        self.assertIn("let available = true", tile)
+        self.assertNotIn("DRTPrivatePatchMetadata.isEnabled", tile)
+        self.assertNotIn(".disabled(!available)", tile)
+        self.assertNotIn("guard available else", tile)
+        self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", tile)
+
     def test_selected_hologram_and_home_aim_are_green_not_activated_automatically(self):
         green = "Color(red: 0.22, green: 0.84, blue: 0.44)"
         tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
