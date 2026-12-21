@@ -133,7 +133,8 @@ class DirectActivationTests(unittest.TestCase):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', home)
+        self.assertIn("Color.black", home)
+        self.assertNotIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', home)
         self.assertIn('Label("3D LIVE"', home)
         self.assertIn('Label("CHARACTER"', home)
         self.assertIn("VMCharacterModelView(rotation:", home)
@@ -169,7 +170,9 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertIn("Color(red: 0.10, green: 0.70, blue: 0.30)", stage)
         # The supplied artwork should not receive a global color filter.
-        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
+        self.assertIn("// Inicio sin imagen de fondo ni capas de iluminación.", stage)
+        self.assertIn("Color.black", stage)
+        self.assertNotIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
         self.assertNotIn(".blendMode(.color)", stage)
         self.assertIn("Color.black", UI)
         self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
