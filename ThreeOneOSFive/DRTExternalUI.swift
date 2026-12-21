@@ -1728,8 +1728,15 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
+        // SceneKit puede conservar el fondo opaco de su backing layer aunque
+        // SwiftUI y scene.background sean transparentes. Hacer transparente
+        // también la capa UIKit evita el rectángulo negro del área del visor.
         view.backgroundColor = .clear
         view.isOpaque = false
+        view.layer.isOpaque = false
+        view.layer.backgroundColor = UIColor.clear.cgColor
+        view.layer.masksToBounds = false
+        view.clipsToBounds = false
         view.allowsCameraControl = false
         view.isUserInteractionEnabled = false
         view.autoenablesDefaultLighting = false
@@ -1740,6 +1747,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
+        scene.background.color = UIColor.clear
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 37
