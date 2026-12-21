@@ -2463,9 +2463,6 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            homeTabDock.padding(.horizontal, 10).padding(.bottom, 4)
-        }
         .background(RadialGradient(colors: [Color(red: 0.25, green: 0.02, blue: 0.045), .black],
                                    center: .top, startRadius: 0, endRadius: 790).ignoresSafeArea())
         .onAppear {
@@ -2661,23 +2658,6 @@ private struct NexusNativeHome: View {
             .strokeBorder(Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.44)))
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .accessibilityElement(children: .combine)
-    }
-
-    private var homeTabDock: some View {
-        VStack(spacing: 3) {
-            Image(systemName: "viewfinder").font(.system(size: 19, weight: .semibold))
-            Text("Inicio").font(.system(size: 10, weight: .bold))
-        }
-        .foregroundStyle(ruby)
-        .frame(width: 84, height: 46)
-        .background(ruby.opacity(0.17), in: RoundedRectangle(cornerRadius: 17))
-        .padding(4)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.16)))
-        .environment(\.colorScheme, .dark)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isSelected)
-        .frame(maxWidth: .infinity)
     }
 
     private func badge(_ title: String, icon: String, tint: Color) -> some View {
