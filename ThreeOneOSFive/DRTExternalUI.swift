@@ -2441,37 +2441,27 @@ private struct NexusNativeHome: View {
 
     var body: some View {
         GeometryReader { viewport in
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
                     header
                         .offset(y: introVisible ? 0 : -12)
                         .opacity(introVisible ? 1 : 0)
                     characterStage
-                        .frame(height: min(620, max(360, min(viewport.size.height - 200,
+                        .frame(height: min(680, max(420, min(viewport.size.height - 150,
                                                                (viewport.size.width - 24) * 1.34))))
                         .scaleEffect(introVisible ? 1 : 0.96)
                         .opacity(introVisible ? 1 : 0)
-                    if activeSlot != nil || activeHologramSlot != nil {
-                        activeCombinationCard
-                    }
                     homeActionDock
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.vertical, 10)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            homeTabDock
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
-                .background(.ultraThinMaterial)
-        }
         .background {
-            LinearGradient(colors: [Color(red: 0.035, green: 0.065, blue: 0.12), .black, Color(red: 0.012, green: 0.025, blue: 0.055)],
+            LinearGradient(colors: [Color(red: 0.035, green: 0.008, blue: 0.025), .black,
+                                    Color(red: 0.012, green: 0.004, blue: 0.018)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
         }
@@ -2479,9 +2469,7 @@ private struct NexusNativeHome: View {
             withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.20)) {
                 introVisible = true
             }
-            if !UIAccessibility.isReduceMotionEnabled {
-                ambientPulse = true
-            }
+            if !UIAccessibility.isReduceMotionEnabled { ambientPulse = true }
         }
         .task {
             while !Task.isCancelled {
@@ -2627,11 +2615,11 @@ private struct NexusNativeHome: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text("LUCIO")
+                Text("INICIO")
                     .foregroundStyle(.white)
                     .font(.system(size: 28, weight: .semibold))
                     .tracking(-0.8)
-                Text("CATÁLOGO PRIVADO")
+                Text("DRAG · CUELLO · PECHO · CABEZA")
                     .font(.system(size: 10, weight: .medium))
                     .tracking(1.8)
                     .foregroundStyle(Color(red: 0.60, green: 0.73, blue: 0.88))
@@ -2717,92 +2705,35 @@ private struct NexusNativeHome: View {
                 .accessibilityHidden(true)
 
                 ForEach(markers, id: \.title) { marker in
-                    let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot || selection == marker.slot || selection == marker.antennaSlot
-                    let expanded = expandedMarker == marker.title
-                    let antennaSelected = activeSlot == marker.antennaSlot || selection == marker.antennaSlot
+                    let selected = activeSlot == marker.slot || selection == marker.slot
                     let x = marker.button.x * size.width
                     let y = max(70, marker.button.y * size.height)
-                    let color = selected || antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.48)
+                    let color = selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.48)
                     Button {
-                        if expanded {
-                            // Cerrar las variantes no debe cambiar ni borrar la opción elegida.
-                            expandedMarker = nil
-                        } else {
-                            // Mostrar variantes no cambia la selección pendiente.
-                            // Antes se marcaba NORMAL al abrir, incluso cuando se quería ANTENA.
-                            expandedMarker = marker.title
-                        }
+                        selectTarget(marker.slot.rawValue)
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: marker.title == "DRAG" ? "arrow.up" : "scope")
+                            Image(systemName: selected ? "checkmark.circle.fill" :
+                                    (marker.title == "DRAG" ? "arrow.up" : "scope"))
                                 .foregroundStyle(color)
-                            .frame(width: 17, height: 17)
-                            .accessibilityHidden(true)
+                                .frame(width: 17, height: 17)
                             Text(verbatim: marker.label)
-                            Image(systemName: expanded ? "chevron.up" : "chevron.right")
-                                .foregroundStyle(color)
                         }
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
-                        .frame(height: 34)
+                        .frame(height: 36)
                         .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.16) : panel.opacity(0.96), in: Capsule())
                         .overlay(Capsule().strokeBorder(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16), lineWidth: 1))
-                        
                         .shadow(color: selected ? Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.48) : .black.opacity(0.20),
                                 radius: selected ? 10 : 2, y: 1)
-                        .animation(.spring(response: 0.32, dampingFraction: 0.65), value: selected)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .disabled(isWorking)
                     .accessibilityAddTraits(selected ? .isSelected : [])
-                    .accessibilityValue(expanded ? "Variantes abiertas" : "")
                     .position(x: x, y: y)
-
-                    if expanded {
-                        VStack(spacing: 3) {
-                            Button {
-                                selectTarget(marker.slot.rawValue)
-                            } label: {
-                                Label("\(marker.label) NORMAL", systemImage: selection == marker.slot ? "checkmark" : "circle")
-                                    .font(.system(size: 10, weight: .heavy))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                                    .foregroundStyle(selection == marker.slot ? Color.black : Color.white.opacity(0.9))
-                                    .frame(width: 130, height: 32)
-                                    .background(selection == marker.slot ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(selection == marker.slot ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(marker.label) normal")
-
-                            Button {
-                                // El enum contiene la identidad del paquete ANTENA.
-                                // No reconstruir el nombre desde el título del marcador.
-                                selectTarget(marker.antennaSlot.rawValue)
-                            } label: {
-                                Label("\(marker.label) ANTENA", systemImage: antennaSelected ? "checkmark" : "antenna.radiowaves.left.and.right")
-                                    .font(.system(size: 10, weight: .heavy))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                                    .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
-                                    .frame(width: 130, height: 32)
-                                    .background(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(antennaSelected ? .isSelected : [])
-                            .accessibilityLabel("\(marker.label) antena")
-                        }
-                        .position(x: min(max(x, 70), size.width - 70),
-                                  y: y < 150 ? y + 92 : y - 92)
-                        .zIndex(2)
-                    }
                 }
             }
         }
