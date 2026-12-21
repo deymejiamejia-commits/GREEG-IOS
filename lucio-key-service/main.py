@@ -19,6 +19,7 @@ ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 KEY_PREFIX = "LUCIO CHEATS PROYECTO V2 "
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 ADMIN_IDS = {x.strip() for x in os.getenv("TELEGRAM_ADMIN_IDS", "").split(",") if x.strip()}
+PENDING_DAYS: set[str] = set()
 
 def database_url() -> str:
     value = os.getenv("DATABASE_URL", "").strip()
@@ -37,7 +38,7 @@ def key_digest(key: str) -> str:
 
 def normalize_key(key: str) -> str:
     normalized = " ".join(key.strip().upper().split())
-    if not normalized.startswith(KEY_PREFIX) or len(normalized) != len(KEY_PREFIX) + 10:
+    if not normalized.startswith(KEY_PREFIX) or len(normalized) != len(KEY_PREFIX) + 6:
         raise HTTPException(403, "Key does not belong to LUCIO")
     if any(ch not in ALPHABET for ch in normalized[len(KEY_PREFIX):]):
         raise HTTPException(403, "Key does not belong to LUCIO")
@@ -72,10 +73,10 @@ class KeyRequest(BaseModel):
     app_id: str = Field(min_length=1, max_length=32)
 
 def issue_key(days: int) -> str:
-    if days not in (1, 3, 7, 15, 30, 90, 180, 365):
-        raise ValueError("Unsupported duration")
+    if not 1 <= days <= 3650:
+        raise ValueError("La duración debe estar entre 1 y 3650 días")
     for _ in range(5):
-        suffix = "".join(secrets.choice(ALPHABET) for _ in range(10))
+        suffix = "".join(secrets.choice(ALPHABET) for _ in range(6))
         key = KEY_PREFIX + suffix
         digest = key_digest(key)
         try:
@@ -121,7 +122,7 @@ def validate_license(payload: KeyRequest, activate: bool) -> dict:
         }
 
 class IssueRequest(BaseModel):
-    days: int
+    days: int = Field(ge=1, le=3650)
     count: int = Field(default=1, ge=1, le=20)
 
 def admin_auth(authorization: str | None):
@@ -142,16 +143,29 @@ async def telegram_loop():
             try:
                 response = await client.get(
                     f"https://api.telegram.org/bot{BOT_TOKEN}/getUpdates",
-                    params={"offset": offset, "timeout": 25, "allowed_updates": '["message"]'},
+                    params={"offset": offset, "timeout": 25, "allowed_updates": '["message","callback_query"]'},
                 )
                 response.raise_for_status()
                 for update in response.json().get("result", []):
                     offset = max(offset, int(update["update_id"]) + 1)
+                    callback = update.get("callback_query")
+                    if callback:
+                        message = callback.get("message", {})
+                        chat_id = str(message.get("chat", {}).get("id", ""))
+                        sender = str(callback.get("from", {}).get("id", ""))
+                        await client.post(
+                            f"https://api.telegram.org/bot{BOT_TOKEN}/answerCallbackQuery",
+                            json={"callback_query_id": callback.get("id", "")},
+                        )
+                        if sender in ADMIN_IDS and chat_id and callback.get("data") == "generate_key":
+                            PENDING_DAYS.add(chat_id)
+                            await telegram_send(client, chat_id, "¿Cuántos días quieres que dure la key? Escribe un número del 1 al 3650.")
+                        continue
                     message = update.get("message", {})
-                    chat = message.get("chat", {})
-                    chat_id = str(chat.get("id", ""))
+                    chat_id = str(message.get("chat", {}).get("id", ""))
                     sender = str(message.get("from", {}).get("id", ""))
-                    command = (message.get("text") or "").strip().split()
+                    raw_text = (message.get("text") or "").strip()
+                    command = raw_text.split()
                     if not chat_id:
                         continue
                     if command and command[0].lower() == "/id":
@@ -160,7 +174,26 @@ async def telegram_loop():
                     if sender not in ADMIN_IDS:
                         continue
                     if command and command[0].lower() in ("/start", "/help"):
-                        await telegram_send(client, chat_id, "LUCIO KEYS\n/key 7 [cantidad]\n/revoke LUCIO CHEATS PROYECTO V2 XXXXXX\nDuraciones: 1, 3, 7, 15, 30, 90, 180, 365 días.")
+                        await client.post(
+                            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+                            json={
+                                "chat_id": chat_id,
+                                "text": "LUCIO KEYS\nPulsa el botón para generar una key. Después escribe cuántos días debe durar.",
+                                "reply_markup": {
+                                    "inline_keyboard": [[{"text": "Generar key", "callback_data": "generate_key"}]]
+                                },
+                            },
+                        )
+                    elif chat_id in PENDING_DAYS and not (command and command[0].startswith("/")):
+                        try:
+                            days = int(raw_text)
+                            if not 1 <= days <= 3650:
+                                raise ValueError()
+                            key = issue_key(days)
+                            PENDING_DAYS.discard(chat_id)
+                            await telegram_send(client, chat_id, f"KEY GENERADA\n{key}\nDuración: {days} días.")
+                        except ValueError:
+                            await telegram_send(client, chat_id, "Escribe un número válido de días, entre 1 y 3650.")
                     elif command and command[0].lower() == "/key":
                         days = int(command[1]) if len(command) > 1 else 7
                         count = min(20, max(1, int(command[2]))) if len(command) > 2 else 1
@@ -170,8 +203,10 @@ async def telegram_loop():
                         key = normalize_key(" ".join(command[1:]))
                         digest = key_digest(key)
                         with connect() as db:
-                            result = db.execute("UPDATE lucio_licenses SET revoked_at=%s WHERE key_hash=%s AND revoked_at IS NULL",
-                                                (int(time.time()), digest))
+                            result = db.execute(
+                                "UPDATE lucio_licenses SET revoked_at=%s WHERE key_hash=%s AND revoked_at IS NULL",
+                                (int(time.time()), digest),
+                            )
                         await telegram_send(client, chat_id, "Key revocada." if result.rowcount else "Key no encontrada o ya revocada.")
             except asyncio.CancelledError:
                 raise
