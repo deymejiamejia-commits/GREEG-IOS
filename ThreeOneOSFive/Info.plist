@@ -102,6 +102,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>GREEG_WARDROBE_VIEWER_URL</key>
+	<string>https://itunes-avatar-3d-lab.onrender.com/probador.html</string>
 	<key>MinimumOSVersion</key>
 	<string>16.0</string>
 </dict>
