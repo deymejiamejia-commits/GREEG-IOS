@@ -2600,6 +2600,12 @@ private struct NexusNativeHome: View {
     private var homeTabDock: some View {
         HStack(spacing: 5) {
             homeTabLabel("INICIO", icon: "house.fill", selected: true)
+            Button {
+                openPage(.holograms)
+            } label: {
+                homeTabLabel("HOLOGRAMAS", icon: "square.stack.3d.up.fill", selected: false)
+            }
+            .buttonStyle(.plain)
         }
         .padding(5)
         .background(Color(red: 0.045, green: 0.06, blue: 0.09), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
@@ -2648,7 +2654,10 @@ private struct NexusNativeHome: View {
                     .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.85),
                                   lineWidth: 2)
                     .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.25), radius: 8)
+                    .shadow(color: Color(red: 0.10, green: 0.70, blue: 0.30).opacity(ambientPulse ? 0.38 : 0.18),
+                            radius: ambientPulse ? 14 : 7)
+                    .animation(.easeInOut(duration: 1.35).repeatForever(autoreverses: true),
+                               value: ambientPulse)
                     .position(x: size.width * 0.5, y: size.height * 0.89)
                     .allowsHitTesting(false)
                 HStack {
