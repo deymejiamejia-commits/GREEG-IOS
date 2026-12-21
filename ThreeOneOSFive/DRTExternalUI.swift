@@ -2391,7 +2391,6 @@ private struct NexusNativeHome: View {
     let activateSelection: () -> Void
     let deactivateSelection: () -> Void
     let isWorking: Bool
-    let editProfileID: () -> Void
     @State private var characterLoaded = false
     @State private var ambientPulse = false
     @State private var introVisible = false
@@ -2665,33 +2664,20 @@ private struct NexusNativeHome: View {
     }
 
     private var homeTabDock: some View {
-        HStack(spacing: 4) {
-            homeTabLabel("Inicio", icon: "viewfinder", selected: true)
-                .accessibilityAddTraits(.isSelected)
-            Button { openPage(.status) } label: {
-                homeTabLabel("Estado", icon: "chart.bar", selected: false)
-            }
-            Button(action: editProfileID) {
-                homeTabLabel("Perfil", icon: "person.crop.circle", selected: false)
-            }
+        VStack(spacing: 3) {
+            Image(systemName: "viewfinder").font(.system(size: 19, weight: .semibold))
+            Text("Inicio").font(.system(size: 10, weight: .bold))
         }
-        .buttonStyle(.plain)
+        .foregroundStyle(ruby)
+        .frame(width: 84, height: 46)
+        .background(ruby.opacity(0.17), in: RoundedRectangle(cornerRadius: 17))
         .padding(4)
-        .frame(maxWidth: 740)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.16)))
         .environment(\.colorScheme, .dark)
-    }
-
-    private func homeTabLabel(_ title: String, icon: String, selected: Bool) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 19, weight: .semibold))
-            Text(title).font(.system(size: 10, weight: .bold))
-        }
-        .foregroundStyle(selected ? ruby : Color.white.opacity(0.65))
-        .frame(maxWidth: .infinity, minHeight: 46)
-        .background(selected ? ruby.opacity(0.17) : Color.clear, in: RoundedRectangle(cornerRadius: 17))
-        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isSelected)
+        .frame(maxWidth: .infinity)
     }
 
     private func badge(_ title: String, icon: String, tint: Color) -> some View {
@@ -2792,14 +2778,6 @@ private struct NexusNativeHome: View {
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-
-                Button(action: editProfileID) {
-                    badge(profile == nil ? "VINCULAR UID" : "EDITAR UID", icon: "person.badge.plus", tint: mint)
-                        .frame(minHeight: 44)
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 11)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
 
                 ForEach(markers, id: \.title) { marker in
                     let selected = activeSlot == marker.slot || selection == marker.slot
@@ -3952,8 +3930,7 @@ private struct DRTExternalPanel: View {
                                 canActivate: shortcutAimSelection != nil || shortcutHologramSelection != nil,
                                 activateSelection: activateSelectedCombination,
                                 deactivateSelection: deactivateAppliedCombination,
-                                isWorking: patchBusy,
-                                editProfileID: editFreeFireID)
+                                isWorking: patchBusy)
                     .transition(.opacity)
             }
 
