@@ -86,7 +86,8 @@ app.get("/v1/packages/:slug", requireDb, requireAppToken, async (req, res) => {
 
 app.get("/admin/v1/catalog", requireDb, requireAdmin, async (_req, res) => {
   const result = await pool.query("SELECT slug, name, category, image_url, enabled, sort_order, package_sha256, package_size FROM holograms ORDER BY category, sort_order, name");
-  res.set("Cache-Control", "no-store").json({ items: result.rows });
+  const items = result.rows.map(row => ({ slug: row.slug, name: row.name, category: row.category, imageUrl: row.image_url, enabled: row.enabled, sortOrder: row.sort_order, packageSha256: row.package_sha256, packageSize: row.package_size }));
+  res.set("Cache-Control", "no-store").json({ items });
 });
 app.put("/admin/v1/catalog/:slug", requireDb, requireAdmin, express.json({ limit: "32kb" }), async (req, res) => {
   const body = req.body || {};
