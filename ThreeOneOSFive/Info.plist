@@ -7,7 +7,7 @@
 	<key>VM_STORE_LICENSE_URL</key>
 	<string>https://lucio-exclusive-keys-api.onrender.com/v1/keys/activate</string>
     <key>CFBundleDisplayName</key>
-	<string>LUCIO</string>
+	<string>Brújula</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>LUCIO</string>
+	<string>Brújula</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
