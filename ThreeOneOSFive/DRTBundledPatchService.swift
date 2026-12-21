@@ -210,7 +210,7 @@ enum DRTPrivatePatchMetadata {
             }
             for (slot, item) in manifest.slots {
                 guard item.sha256.utf8.count == 64,
-                      item.sha256.allSatisfy({
+                      item.sha256.utf8.allSatisfy({
                         ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102)
                       }) else {
                     return "la opción \(slot) no publica un sha256 válido"

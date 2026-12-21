@@ -1292,7 +1292,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
     var remoteBackgroundURL: URL? {
         guard let key = manifest?.backgroundURL else { return nil }
         if let asset = remoteAssets[key], ["image", "video"].contains(asset.category),
-           let url = URL(string: asset.url), url.scheme == "https" { return url }
+           let url = URL(string: asset.url ?? ""), url.scheme == "https" { return url }
         if let url = URL(string: key), url.scheme == "https", url.host != nil { return url }
         return nil
     }
@@ -1340,7 +1340,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
             let suffix = String(id.dropFirst("holo_".count))
             if let preview = remoteAssets["holo_image_" + suffix],
                ["image", "texture_image"].contains(preview.category),
-               let url = URL(string: preview.url),
+               let url = URL(string: preview.url ?? ""),
                url.scheme?.lowercased() == "https", url.host != nil {
                 return url
             }
@@ -1358,7 +1358,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         }
         if let imageAsset = remoteAssets[id],
            ["image", "texture_image"].contains(imageAsset.category),
-           let url = URL(string: imageAsset.url),
+           let url = URL(string: imageAsset.url ?? ""),
            url.scheme?.lowercased() == "https", url.host != nil {
             return url
         }
@@ -1369,7 +1369,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         }
         if let configured, let asset = remoteAssets[configured],
            asset.category == "image",
-           let url = URL(string: asset.url), url.scheme == "https", url.host != nil {
+           let url = URL(string: asset.url ?? ""), url.scheme == "https", url.host != nil {
             return url
         }
         if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
@@ -1378,7 +1378,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         }
         if let configured, let asset = remoteAssets[configured],
            asset.category == "image",
-           let remote = URL(string: asset.url), remote.scheme == "https" {
+           let remote = URL(string: asset.url ?? ""), remote.scheme == "https" {
             return remote
         }
         return nil
@@ -5026,6 +5026,10 @@ private struct DRTExternalPanel: View {
             case .changedTarget: return "El archivo del juego cambió desde la última aplicación."
             case .targetMissing: return "No se encontró el archivo real del juego en la ruta esperada. No se aplicó ningún cambio; revisa la versión y los permisos de acceso."
             case .optionUnavailable: return "Esta opción fue eliminada del catálogo. Actualiza el catálogo y selecciona otra opción antes de activar."
+            case .catalogRejected(let reason):
+                return "El catalogo privado no es valido: \(reason)"
+            case .packageDigestMismatch(let slot, let expected, let actual):
+                return "El paquete de \(slot) no coincide con el catalogo (esperado \(expected), recibido \(actual))."
             case .ambiguousAntennaPackage: return "La variante ANTENA comparte el paquete de NORMAL en el catálogo privado. No se aplicó ninguna opción equivocada; revisa el paquete de ANTENA en el servidor."
             }
         }
