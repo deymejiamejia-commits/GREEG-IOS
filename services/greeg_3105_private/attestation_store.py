@@ -222,7 +222,7 @@ def _verify(app_id: str, p: dict) -> dict:
 
 
 def client_attestation_request(app_id: str, operation: str, metadata: dict) -> dict:
-    if app_id not in ("3105", "3106"):
+    if app_id not in ("3105", "3106", "LUCIO"):
         raise ValueError("Unsupported app.")
     if operation == "attest_challenge":
         return _challenge(app_id, metadata)
