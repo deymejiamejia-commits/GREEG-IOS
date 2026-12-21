@@ -400,7 +400,7 @@ private struct VMExternalExactLoginView: View {
                     .frame(width: 38, height: 3)
                     .shadow(color: red.opacity(0.75), radius: 7)
                     .accessibilityHidden(true)
-                Text("BOLSA EXTERNAL")
+                Text("LUCIO")
                     .font(.system(size: 25, weight: .heavy))
                     .tracking(-0.6)
                     .foregroundStyle(.white)
@@ -804,7 +804,7 @@ enum AccessKeyStore {
     private static let account = "gregg.hack.external.access-key"
     private static let validatedAtKey = "gregg.hack.external.last-validation"
     private static let expirationKey = "gregg.hack.external.key-expires-at"
-    private static let packageKeyService = "com.itunesstore.3105.package-key"
+    private static let packageKeyService = "com.lucio.exclusive.package-key"
     private static let packageKeyAccount = "aes-256-gcm-v1"
 
     // El servidor usa datetime.isoformat() con zona horaria; admite ambos
@@ -960,7 +960,7 @@ private enum AccessAPI {
     private static func request(_ key: String, activating: Bool) async throws -> KeyResponse {
         let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard normalizedKey.range(
-            of: #"^BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
+            of: #"^LUCIO EXTERNAL GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
             options: .regularExpression
         ) != nil else { throw ValidationError.licenseDenied }
         // El Release build inyecta la URL validada y ofuscada en este símbolo.
@@ -970,7 +970,7 @@ private enum AccessAPI {
             of: "/activate", with: "/validate"
         )
         guard let url = URL(string: endpoint), url.scheme == "https",
-              url.host == "x-terminio-gregg-bot-new.onrender.com" else {
+              url.host == "lucio-exclusive-keys-api.onrender.com" else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
@@ -980,7 +980,7 @@ private enum AccessAPI {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "key": normalizedKey,
             "device_id": DeviceIdentityStore.identifier(),
-            "app_id": "3105"
+            "app_id": "LUCIO"
         ])
         let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: url.host!)
         let session = URLSession(configuration: .ephemeral, delegate: pinningDelegate, delegateQueue: nil)
