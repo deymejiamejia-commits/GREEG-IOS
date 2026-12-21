@@ -7,4 +7,6 @@
 #import "helpers/DisplayIdentity.h"
 #import "exploit/FFKernelExploit.h"
 #import "exploit/FFWorseQuery.h"
+#import "exploit/FFHotd0g.h"
+#import "Hotd0gShim.h"
 #import "FFDarkSupport.h"

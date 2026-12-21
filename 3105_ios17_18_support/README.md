@@ -1,5 +1,14 @@
 # 3105 - iOS 17/18 source support
 
+> **Superseded on 2026-12-21.** The iOS 17/18 gate described below now lives in
+> `version-matrix.json`, and `ThreeOneOSFive/helpers/SupportPolicy.swift` is
+> generated from it. CI no longer applies `ios17_18_support.patch` when the
+> generated policy is present. See `docs/IOS_VERSION_MATRIX.md`.
+>
+> The shadow copies of `SupportPolicy.swift` that used to live in this folder
+> were removed: they carried a different API and an outdated build list, so an
+> edit there would have had no effect on the build.
+
 This patch extends the `ExploitSupportPolicy` in `0xjohnnydev/3105` so the
 existing kernel-offset table can be used on iOS 17 and 18.
 

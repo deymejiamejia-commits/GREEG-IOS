@@ -25,12 +25,26 @@ static void FFWQInitialize(void) {
     });
 }
 
+/// Opt-in switch for iOS versions upstream has not verified.
+/// Set FFAllowUnverifiedVersions in Info.plist, or the 3105.allowUnverifiedVersions
+/// user default. Both key names live in version-matrix.json.
+BOOL FFWorseQueryAllowUnverifiedVersions(void) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    id override = [defaults objectForKey:@"3105.allowUnverifiedVersions"];
+    if (override != nil) return [defaults boolForKey:@"3105.allowUnverifiedVersions"];
+    id configured = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"FFAllowUnverifiedVersions"];
+    if ([configured isKindOfClass:[NSNumber class]]) return [(NSNumber *)configured boolValue];
+    return NO;
+}
+
 BOOL FFWorseQuerySupported(void) {
     NSOperatingSystemVersion v = NSProcessInfo.processInfo.operatingSystemVersion;
     char build[128] = {0};
     size_t size = sizeof(build) - 1;
     sysctlbyname("kern.osversion", build, &size, NULL, 0);
-    return FFWorseQueryVersionSupported(v.majorVersion, v.minorVersion, v.patchVersion, build);
+    return FFWorseQueryVersionSupportedWithPolicy(v.majorVersion, v.minorVersion,
+                                                  v.patchVersion, build,
+                                                  FFWorseQueryAllowUnverifiedVersions());
 }
 
 static NSArray<NSString *> *FFWQAppGroups(void) {

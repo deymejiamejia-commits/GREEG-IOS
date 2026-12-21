@@ -1,0 +1,419 @@
+{
+  "schema_version": 2,
+  "updated": "2026-12-21",
+  "app": {
+    "minimum_os": "16.0",
+    "minimum_os_reason": "NavigationStack, NavigationSplitView and ShareLink require iOS 16; lowering IPHONEOS_DEPLOYMENT_TARGET below 16.0 breaks the UI build.",
+    "app_only_label_en": "16.x — interface only, no container backend",
+    "app_only_label_vi": "16.x — chỉ giao diện, không có backend container"
+  },
+  "opt_in": {
+    "info_plist_key": "FFAllowUnverifiedVersions",
+    "user_defaults_key": "3105.allowUnverifiedVersions",
+    "warning_en": "Unverified versions run the worse_query chain on builds upstream has not confirmed. A failed attempt can restart the app.",
+    "warning_vi": "Các phiên bản chưa xác minh sẽ chạy chuỗi worse_query trên build mà upstream chưa xác nhận. Một lần thử thất bại có thể làm app khởi động lại."
+  },
+  "backends": {
+    "kernel": "kexploit_opa334 + sandbox_escape (offset table: kexploit/offsets.m)",
+    "badQuery": "bad_query container grant",
+    "worseQuery": "worse_query sandbox grant (requires an App Group entitlement)",
+    "hotd0g": "hotd0g sandbox escape (Hotd0gShim): siriactionsd bookmark resolution + PhotosFileProvider traversal. No App Group entitlement; needs a FileProvider carrier on iOS 18 and iOS 27."
+  },
+  "public_test_versions": [
+    "iOS 27.0",
+    "iOS 27.1",
+    "iOS 27.2",
+    "iOS 27.3"
+  ],
+  "entries": [
+    {
+      "id": "ios17-kernel",
+      "tier": "verified",
+      "backend": "kernel",
+      "also_runs": [
+        "hotd0g"
+      ],
+      "major": 17,
+      "windows": [
+        {
+          "minor_min": 0,
+          "minor_max": 7
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "range": "17.0–17.7.x",
+      "readme_en": "17.0 through 17.7.x (kernel exploit)",
+      "readme_vi": "17.0 đến 17.7.x (kernel exploit)",
+      "note_en": "kexploit_opa334 + sandbox_escape; offsets present in kexploit/offsets.m. hotd0g is an alternative route here.",
+      "note_vi": "kexploit_opa334 + sandbox_escape; co offset trong kexploit/offsets.m. hotd0g la lua chon thay the."
+    },
+    {
+      "id": "ios18-kernel",
+      "tier": "verified",
+      "backend": "kernel",
+      "also_runs": [
+        "hotd0g"
+      ],
+      "major": 18,
+      "windows": [
+        {
+          "minor_min": 0,
+          "minor_max": 6
+        },
+        {
+          "minor_min": 7,
+          "minor_max": 7,
+          "patch_min": 0,
+          "patch_max": 1
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "range": "18.0–18.7.1",
+      "readme_en": "18.0 through 18.7.1 (kernel exploit)",
+      "readme_vi": "18.0 đến 18.7.1 (kernel exploit)",
+      "note_en": "kexploit_opa334 + sandbox_escape; offsets present in kexploit/offsets.m. hotd0g is an alternative route here.",
+      "note_vi": "kexploit_opa334 + sandbox_escape; co offset trong kexploit/offsets.m. hotd0g la lua chon thay the."
+    },
+    {
+      "id": "ios18-hotd0g",
+      "tier": "verified",
+      "backend": "hotd0g",
+      "also_runs": [],
+      "major": 18,
+      "windows": [
+        {
+          "minor_min": 7,
+          "minor_max": 99,
+          "patch_min": 2
+        },
+        {
+          "minor_min": 8,
+          "minor_max": 99
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "range": "18.7.2+",
+      "readme_en": "18.7.2 and later (hotd0g)",
+      "readme_vi": "18.7.2 tro diai (hotd0g)",
+      "note_en": "The kernel offsets stop at 18.7.1. hotd0g covers the range but needs a FileProvider carrier on iOS 18.",
+      "note_vi": "Offset kernel dung 18.7.1. hotd0g phu dai nay nhung can FileProvider carrier tren iOS 18.",
+      "requires": [
+        "fileprovider_carrier"
+      ]
+    },
+    {
+      "id": "ios26-badquery",
+      "tier": "verified",
+      "backend": "badQuery",
+      "also_runs": [
+        "worseQuery"
+      ],
+      "major": 26,
+      "windows": [
+        {
+          "minor_min": 0,
+          "minor_max": 5
+        },
+        {
+          "minor_min": 6,
+          "minor_max": 6,
+          "patch_min": 0,
+          "patch_max": 1
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "range": "26.0–26.6.1",
+      "readme_en": "26.0 through 26.6.1 (bad_query)",
+      "readme_vi": "26.0 đến 26.6.1 (bad_query)",
+      "note_en": "bad_query is preferred here because it also reaches System Data; the worse_query primitive also runs on this range.",
+      "note_vi": "bad_query được ưu tiên vì truy cập được cả System Data; primitive worse_query cũng chạy được trên dải này."
+    },
+    {
+      "id": "ios26-worsquery",
+      "tier": "verified",
+      "backend": "worseQuery",
+      "also_runs": [],
+      "major": 26,
+      "windows": [
+        {
+          "minor_min": 6,
+          "minor_max": 6,
+          "patch_min": 2
+        },
+        {
+          "minor_min": 7,
+          "minor_max": 7,
+          "patch_min": 0,
+          "patch_max": 2
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "range": "26.6.2–26.7.2",
+      "readme_en": "26.6.2 through 26.7.2 (worse_query)",
+      "readme_vi": "26.6.2 đến 26.7.2 (worse_query)",
+      "note_en": "bad_query is not verified past 26.6.1, so this range is served by worse_query.",
+      "note_vi": "bad_query chưa được xác minh sau 26.6.1, nên dải này dùng worse_query."
+    },
+    {
+      "id": "ios27-wq-verified",
+      "tier": "verified",
+      "backend": "worseQuery",
+      "also_runs": [],
+      "major": 27,
+      "windows": [
+        {
+          "minor_min": 0,
+          "minor_max": 1
+        },
+        {
+          "minor_min": 2,
+          "minor_max": 2,
+          "patch_min": 0,
+          "patch_max": 1
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "range": "27.0–27.2.1",
+      "readme_en": "27.0 through 27.2.1 (worse_query)",
+      "readme_vi": "27.0 đến 27.2.1 (worse_query)",
+      "note_en": "Upstream worse_query range published for iOS 27.0–27.2.1.",
+      "note_vi": "Dải worse_query upstream được công bố cho iOS 27.0–27.2.1."
+    },
+    {
+      "id": "ios27-wq-273b1",
+      "tier": "verified",
+      "backend": "worseQuery",
+      "also_runs": [
+        "hotd0g"
+      ],
+      "major": 27,
+      "windows": [
+        {
+          "minor_min": 3,
+          "minor_max": 3,
+          "patch_min": 0,
+          "patch_max": 0
+        }
+      ],
+      "builds": [
+        "24C5037i"
+      ],
+      "builds_strict": true,
+      "range": "27.3 beta 1",
+      "readme_en": "27.3 beta 1 — build `24C5037i` (worse_query)",
+      "readme_vi": "27.3 beta 1 — build `24C5037i` (worse_query)",
+      "note_en": "27.3 beta 1 is build-gated: only build 24C5037i is confirmed upstream. hotd0g works here too.",
+      "note_vi": "27.3 bị giới hạn theo build: chỉ build 24C5037i đã được xác nhận upstream."
+    },
+    {
+      "id": "ios15-hotd0g",
+      "tier": "verified",
+      "backend": "hotd0g",
+      "also_runs": [],
+      "major": 15,
+      "windows": [
+        {
+          "minor_min": 0,
+          "minor_max": 99
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "requires": [],
+      "range": "15.0+",
+      "readme_en": "15.0 and later (hotd0g)",
+      "readme_vi": "15.0 tro diai (hotd0g)",
+      "note_en": "hotd0g covers iOS 15.0 upward and needs no carrier there, but the 3105 interface itself requires iOS 16.",
+      "note_vi": "hotd0g phu tu iOS 15.0 va khong can carrier, nhung giao dien 3105 van can iOS 16."
+    },
+    {
+      "id": "ios16-hotd0g",
+      "tier": "verified",
+      "backend": "hotd0g",
+      "also_runs": [],
+      "major": 16,
+      "windows": [
+        {
+          "minor_min": 0,
+          "minor_max": 99
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "requires": [],
+      "range": "16.0+",
+      "readme_en": "16.0 and later (hotd0g)",
+      "readme_vi": "16.0 tro diai (hotd0g)",
+      "note_en": "On iOS 16 hotd0g is the only route: no kernel offsets and no carrier needed.",
+      "note_vi": "Tren iOS 16 hotd0g la route duy nhat: khong offset kernel va khong can carrier."
+    },
+    {
+      "id": "ios18-hotd0g-full",
+      "tier": "verified",
+      "backend": "hotd0g",
+      "also_runs": [],
+      "major": 18,
+      "windows": [
+        {
+          "minor_min": 0,
+          "minor_max": 6
+        },
+        {
+          "minor_min": 7,
+          "minor_max": 7,
+          "patch_min": 2
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "requires": [
+        "fileprovider_carrier"
+      ],
+      "range": "18.0-18.7.1",
+      "readme_en": "18.0 through 18.7.1 (hotd0g, alternative)",
+      "readme_vi": "18.0 den 18.7.1 (hotd0g, thay the)",
+      "note_en": "The kernel chain is preferred here; hotd0g is the fallback and needs a FileProvider carrier on iOS 18.",
+      "note_vi": "Chuoi kernel duoc uu tien; hotd0g la phuong an du phong va can FileProvider carrier tren iOS 18."
+    },
+    {
+      "id": "ios27-hotd0g-273",
+      "tier": "verified",
+      "backend": "hotd0g",
+      "also_runs": [],
+      "major": 27,
+      "windows": [
+        {
+          "minor_min": 3,
+          "minor_max": 3,
+          "patch_min": 0,
+          "patch_max": 0
+        }
+      ],
+      "builds": [
+        "24C5049d",
+        "24C5049f",
+        "24C5058a",
+        "24C69"
+      ],
+      "builds_strict": true,
+      "requires": [
+        "fileprovider_carrier"
+      ],
+      "range": "27.3 beta 2+",
+      "readme_en": "27.3 beta 2 or later (hotd0g)",
+      "readme_vi": "27.3 beta 2 tro diai (hotd0g)",
+      "note_en": "Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs a carrier on 27.",
+      "note_vi": "Apple da va worse_query tu 27.3 beta 2 (build 24C5049d), nen tu do dung hotd0g. Can carrier tren 27."
+    },
+    {
+      "id": "ios27-hotd0g-exp-2722",
+      "tier": "experimental",
+      "backend": "hotd0g",
+      "also_runs": [],
+      "major": 27,
+      "windows": [
+        {
+          "minor_min": 2,
+          "minor_max": 2,
+          "patch_min": 2
+        }
+      ],
+      "builds": [],
+      "builds_strict": false,
+      "requires": [
+        "fileprovider_carrier"
+      ],
+      "range": "27.2.2+",
+      "readme_en": "27.2.2 - opt-in, unverified",
+      "readme_vi": "27.2.2 - bat thu cong, chua xac minh",
+      "note_en": "Not covered by the upstream build list; only attempted when unverified versions are enabled.",
+      "note_vi": "Chua co trong danh sach build upstream; chi thu khi bat phien ban chua xac minh."
+    },
+    {
+      "id": "ios27-hotd0g-exp-274",
+      "tier": "experimental",
+      "backend": "hotd0g",
+      "also_runs": [],
+      "major": 27,
+      "windows": [
+        {
+          "minor_min": 4,
+          "minor_max": 99
+        }
+      ],
+      "builds": [
+        "24D5036h"
+      ],
+      "builds_strict": false,
+      "requires": [
+        "fileprovider_carrier"
+      ],
+      "range": "27.4+",
+      "readme_en": "27.4 betas - opt-in, unverified",
+      "readme_vi": "beta 27.4 - bat thu cong, chua xac minh",
+      "note_en": "hotd0g is reported working on 27.4 beta 1, but upstream has not confirmed the range.",
+      "note_vi": "hotd0g duoc bao la chay tren 27.4 beta 1, nhung upstream chua xac nhan dai nay."
+    }
+  ],
+  "i18n": {
+    "en": {
+      "ranges": "iOS 16.0–18.7.x, iOS 26.0–26.6.1, iOS 26.6.2–26.7.2, iOS 27.0–27.2.1, iOS 27.3 beta 1 (build 24C5037i) and iOS 27.3 beta 2 or later",
+      "list": "• iOS 16.0–18.7.x\n• iOS 26.0–26.6.1\n• iOS 26.6.2–26.7.2\n• iOS 27.0–27.2.1\n• iOS 27.3 beta 1 (build 24C5037i)\n• iOS 27.3 beta 2 or later",
+      "footer": "iOS %@ (%@) is outside the verified range. Supported: {ranges}.",
+      "message": "iOS %@ is not yet supported.\n\nCurrently supported:\n{list}",
+      "summary": "Verified: {ranges}."
+    },
+    "vi": {
+      "ranges": "iOS 16.0–18.7.x, iOS 26.0–26.6.1, iOS 26.6.2–26.7.2, iOS 27.0–27.2.1, iOS 27.3 beta 1 (build 24C5037i) va iOS 27.3 beta 2 tro diai",
+      "list": "• iOS 17.0–17.7.x\n• iOS 18.0–18.7.1\n• iOS 26.0–26.6.1\n• iOS 26.6.2–26.7.2\n• iOS 27.0–27.2.1\n• iOS 27.3 beta 1 (build 24C5037i)",
+      "footer": "iOS %@ (%@) nằm ngoài phạm vi đã xác minh. Hỗ trợ: {ranges}.",
+      "message": "iOS %@ chưa được hỗ trợ.\n\nCác phiên bản hiện đang được hỗ trợ:\n{list}",
+      "summary": "Đã xác minh: {ranges}."
+    },
+    "zh-Hans": {
+      "ranges": "iOS 16.0–18.7.x、iOS 26.0–26.6.1、iOS 26.6.2–26.7.2、iOS 27.0–27.2.1、iOS 27.3 beta 1（build 24C5037i）、iOS 27.3 beta 2 或更高版本",
+      "list": "• iOS 17.0–17.7.x\n• iOS 18.0–18.7.1\n• iOS 26.0–26.6.1\n• iOS 26.6.2–26.7.2\n• iOS 27.0–27.2.1\n• iOS 27.3 beta 1（build 24C5037i）",
+      "footer": "iOS %@（%@）不在已验证范围内。支持：{ranges}。",
+      "message": "暂不支持 iOS %@。\n\n当前支持：\n{list}",
+      "summary": "已验证：{ranges}。"
+    }
+  },
+  "readme": {
+    "en": {
+      "badge": "iOS 16.0–18.7.x | 26.0–26.7.2 | 27.0–27.4",
+      "rows": [
+        "| iOS 16 | 16.x (hotd0g) |",
+        "| iOS 17 | 17.0 through 17.7.x (kernel exploit) |",
+        "| iOS 18 | 18.0 through 18.7.1 (kernel exploit) |",
+        "| iOS 18 | 18.7.2 and later (hotd0g) |",
+        "| iOS 26 | 26.0 through 26.6.1 (bad_query) |",
+        "| iOS 26 | 26.6.2 through 26.7.2 (worse_query) |",
+        "| iOS 27 | 27.0 through 27.2.1 (worse_query) |",
+        "| iOS 27 | 27.3 beta 1 — build `24C5037i` (worse_query) |",
+        "| iOS 27 | 27.3 beta 2 or later (hotd0g) |",
+        "| iOS 27 | 27.2.2 and 27.4 betas — opt-in, unverified |"
+      ]
+    },
+    "vi": {
+      "badge": "iOS 16.0–18.7.x | 26.0–26.7.2 | 27.0–27.4",
+      "rows": [
+        "| iOS 16 | 16.x (hotd0g) |",
+        "| iOS 17 | 17.0 den 17.7.x (kernel exploit) |",
+        "| iOS 18 | 18.0 den 18.7.1 (kernel exploit) |",
+        "| iOS 18 | 18.7.2 tro diai (hotd0g) |",
+        "| iOS 26 | 26.0 den 26.6.1 (bad_query) |",
+        "| iOS 26 | 26.6.2 den 26.7.2 (worse_query) |",
+        "| iOS 27 | 27.0 den 27.2.1 (worse_query) |",
+        "| iOS 27 | 27.3 beta 1 — build `24C5037i` (worse_query) |",
+        "| iOS 27 | 27.3 beta 2 tro diai (hotd0g) |",
+        "| iOS 27 | 27.2.2 va beta 27.4 — bat thu cong, chua xac minh |"
+      ]
+    }
+  }
+}

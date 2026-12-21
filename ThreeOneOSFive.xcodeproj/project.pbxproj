@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		HD000001 /* Hotd0gShim.m in Sources */ = {isa = PBXBuildFile; fileRef = HD000003; };
+		HD000002 /* FFHotd0g.m in Sources */ = {isa = PBXBuildFile; fileRef = HD000004; };
 		3105E203 /* CleanerSafetySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105E103; };
 		3105M200 /* AltStoreSourceAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M100; };
 		WQ3105A4 /* worse_query.m in Sources */ = {isa = PBXBuildFile; fileRef = WQ3105A5; };
@@ -96,6 +98,10 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		HD000003 /* Hotd0gShim.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Hotd0gShim.m; sourceTree = "<group>"; };
+		HD000004 /* FFHotd0g.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FFHotd0g.m; sourceTree = "<group>"; };
+		HD000005 /* Hotd0gShim.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Hotd0gShim.h; sourceTree = "<group>"; };
+		HD000006 /* FFHotd0g.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FFHotd0g.h; sourceTree = "<group>"; };
 		3105E103 /* CleanerSafetySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanerSafetySupport.swift; sourceTree = "<group>"; };
 		3105M100 /* AltStoreSourceAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AltStoreSourceAdapter.swift; sourceTree = "<group>"; };
 		WQ3105A5 /* worse_query.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = vendor/worse_query/worse_query.m; sourceTree = "<group>"; };
@@ -243,6 +249,8 @@
 				3105A405 /* helpers */,
 				3105A406 /* kexploit */,
 				3105A120 /* Localizable.strings */,
+				HD000003 /* Hotd0gShim.m */,
+				HD000005 /* Hotd0gShim.h */,
 				3105A031 /* Assets.xcassets */,
 			);
 			path = ThreeOneOSFive;
@@ -273,6 +281,8 @@
 				WQ3105A2 /* FFWorseQuery.m */,
 				WQ3105A3 /* FFWorseQuery.h */,
 				WQ3105A5 /* worse_query.m */,
+				HD000004 /* FFHotd0g.m */,
+				HD000006 /* FFHotd0g.h */,
 				3105F100 /* wallpaper_zip.c */,
 				3105F101 /* wallpaper_zip.h */,
 			);
@@ -474,6 +484,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				HD000001, HD000002,
 				3105A200, 3105A201, VM3D0001, DRT90001, DRT90003, D7A7B1000000000000000001, D7A7B1000000000000000003, 3105A203, 3105A204,
 				3105A205, 3105A206, 3105A207, 3105A209,
 				3105A210, WQ3105A1, WQ3105A4, 3105A220, 3105A221, 3105A222, 3105A223,

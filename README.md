@@ -10,7 +10,7 @@
 
 <p align="center">
   <img alt="Version" src="https://img.shields.io/badge/version-2.0-E6753A?style=flat-square">
-  <img alt="iOS" src="https://img.shields.io/badge/iOS-17.0–18.7.1%20%7C%2026.0–26.6.1%20%7C%2027%20beta%201–4-222222?style=flat-square">
+  <img alt="iOS" src="https://img.shields.io/badge/iOS%2016.0–18.7.x%20%7C%2026.0–26.7.2%20%7C%2027.0–27.4?style=flat-square">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5-F05138?style=flat-square&logo=swift&logoColor=white">
   <img alt="Languages" src="https://img.shields.io/badge/languages-English%20%7C%20Tiếng%20Việt%20%7C%20简体中文-E6753A?style=flat-square">
 </p>
@@ -67,15 +67,20 @@ Compared with 1.1.1, version 2.0 turns 3105 from a collection of separate tools 
 
 | System | Verified range/builds |
 | --- | --- |
-| iOS 17 | 17.0 through 17.7 (kernel exploit) |
+| iOS 16 | 16.x (hotd0g) |
+| iOS 17 | 17.0 through 17.7.x (kernel exploit) |
 | iOS 18 | 18.0 through 18.7.1 (kernel exploit) |
-| iOS 26 | 26.0 through 26.6.1 |
-| iOS 27 Developer Beta 1 | `24A5355q` |
-| iOS 27 Developer Beta 2 | `24A5370h` |
-| iOS 27 Developer Beta 3 / Public Beta 1 | `24A5380h` |
-| iOS 27 Developer Beta 4 / Public Beta 2 | `24A5390f` |
+| iOS 18 | 18.7.2 and later (hotd0g) |
+| iOS 26 | 26.0 through 26.6.1 (bad_query) |
+| iOS 26 | 26.6.2 through 26.7.2 (worse_query) |
+| iOS 27 | 27.0 through 27.2.1 (worse_query) |
+| iOS 27 | 27.3 beta 1 — build `24C5037i` (worse_query) |
+| iOS 27 | 27.3 beta 2 or later (hotd0g) |
+| iOS 27 | 27.2.2 and 27.4 betas — opt-in, unverified |
 
 Unlisted iOS 27 builds are marked unsupported rather than assumed compatible. The iOS 17–18 kernel exploit is opt-in (manual button) because a failed exploit attempt may restart the app.
+
+Four access routes are used, in this order: the kernel exploit chain (iOS 17–18.7.1), `bad_query` (iOS 26.0–26.6.1), `worse_query` (iOS 26.6.2–27.3 beta 1) and `hotd0g` (iOS 16, iOS 18.7.2+, and iOS 27.3 beta 2 onward). Apple patched `worse_query` in iOS 27.3 beta 2 (build `24C5049d`), so `hotd0g` takes over from there. On iOS 18 and iOS 27 the `hotd0g` route needs a FileProvider carrier, an extra app component. The whole matrix lives in `version-matrix.json`; see `docs/IOS_VERSION_MATRIX.md`.
 
 ## Installation notes
 

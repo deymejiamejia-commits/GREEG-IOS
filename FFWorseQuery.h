@@ -3,6 +3,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 BOOL FFWorseQuerySupported(void);
+// Opt-in switch for versions upstream has not verified. Off by default.
+BOOL FFWorseQueryAllowUnverifiedVersions(void);
 // Resolves a real, provisioned App Group. This is not proof of target access.
 BOOL FFWorseQueryPrepare(void);
 // Handles are owned by this module and retained for the lifetime of the process.

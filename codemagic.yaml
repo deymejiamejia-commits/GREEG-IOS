@@ -71,12 +71,18 @@ workflows:
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
-          PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
-          if [ -f "$PATCH_PATH" ]; then
-            echo "Aplicando parche de soporte avanzado..."
-            git apply "$PATCH_PATH" || echo "Aviso: El parche ya fue aplicado o requiere integración manual."
+          POLICY="ThreeOneOSFive/helpers/SupportPolicy.swift"
+          if grep -q "DO NOT EDIT BY HAND" "$POLICY" 2>/dev/null; then
+            echo "SupportPolicy.swift se genera desde version-matrix.json - el parche heredado está obsoleto."
+            python3 tools/check_version_matrix.py
           else
-            echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
+            PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
+            if [ -f "$PATCH_PATH" ]; then
+              echo "Aplicando parche de soporte avanzado..."
+              git apply "$PATCH_PATH" || echo "Aviso: El parche ya fue aplicado o requiere integración manual."
+            else
+              echo "Aviso: No se encontró el archivo .patch en la ruta esperada, continuando..."
+            fi
           fi
 
       - name: "2.7 - Preparar entrega remota y eliminar paquetes locales 3105"

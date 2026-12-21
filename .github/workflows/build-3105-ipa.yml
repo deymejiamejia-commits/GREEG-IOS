@@ -62,9 +62,15 @@ jobs:
       - name: Apply iOS compatibility patch
         run: |
           set -euo pipefail
-          PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
-          if [ -f "$PATCH_PATH" ]; then
-            git apply "$PATCH_PATH" || echo "Compatibility patch already applied or requires manual integration."
+          POLICY="ThreeOneOSFive/helpers/SupportPolicy.swift"
+          if grep -q "DO NOT EDIT BY HAND" "$POLICY" 2>/dev/null; then
+            echo "SupportPolicy.swift is generated from version-matrix.json - the legacy patch is obsolete."
+            python3 tools/check_version_matrix.py
+          else
+            PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
+            if [ -f "$PATCH_PATH" ]; then
+              git apply "$PATCH_PATH" || echo "Compatibility patch already applied or requires manual integration."
+            fi
           fi
 
       - name: Test and prepare protected patch delivery
