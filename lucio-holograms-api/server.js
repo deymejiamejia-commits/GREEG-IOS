@@ -84,21 +84,21 @@ app.get("/v1/packages/:slug", requireDb, requireAppToken, async (req, res) => {
   res.send(item.package_data);
 });
 
+app.get("/admin/v1/catalog", requireDb, requireAdmin, async (_req, res) => {
+  const result = await pool.query("SELECT slug, name, category, image_url, enabled, sort_order, package_sha256, package_size FROM holograms ORDER BY category, sort_order, name");
+  res.set("Cache-Control", "no-store").json({ items: result.rows });
+});
 app.put("/admin/v1/catalog/:slug", requireDb, requireAdmin, express.json({ limit: "32kb" }), async (req, res) => {
-  const { name, imageUrl, enabled = true, sortOrder = 0 } = req.body || {};
-  if (!/^[a-z0-9-]{2,64}$/.test(req.params.slug) || typeof name !== "string" || !name.trim()) {
-    return res.status(400).json({ error: "invalid_catalog_item" });
-  }
-  const result = await pool.query(
-    `INSERT INTO holograms (slug, name, image_url, enabled, sort_order)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, image_url=EXCLUDED.image_url, enabled=EXCLUDED.enabled, sort_order=EXCLUDED.sort_order, updated_at=NOW()
-     RETURNING slug, name, image_url AS "imageUrl", enabled, sort_order AS "sortOrder"`,
-    [req.params.slug, name.trim(), imageUrl || null, Boolean(enabled), Number(sortOrder) || 0]
-  );
+  const body = req.body || {};
+  const name = body.name;
+  const category = body.category || "HOLOGRAMAS";
+  const imageUrl = body.imageUrl || null;
+  const enabled = body.enabled !== false;
+  const sortOrder = Number(body.sortOrder) || 0;
+  if (!validSlug(req.params.slug) || typeof name !== "string" || !name.trim() || !SECTIONS.includes(category)) return res.status(400).json({ error: "invalid_catalog_item" });
+  const result = await pool.query("INSERT INTO holograms (slug,name,category,image_url,enabled,sort_order) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name,category=EXCLUDED.category,image_url=EXCLUDED.image_url,enabled=EXCLUDED.enabled,sort_order=EXCLUDED.sort_order,updated_at=NOW() RETURNING slug,name,category,image_url,enabled,sort_order", [req.params.slug,name.trim(),category,imageUrl,enabled,sortOrder]);
   res.json(result.rows[0]);
 });
-
 app.put("/admin/v1/packages/:slug", requireDb, requireAdmin, express.raw({ type: ["application/octet-stream", "application/zip", "application/x-zip-compressed"], limit: "250mb" }), async (req, res) => {
   if (!/^[a-z0-9-]{2,64}$/.test(req.params.slug)) return res.status(400).json({ error: "invalid_slug" });
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: "empty_package" });
