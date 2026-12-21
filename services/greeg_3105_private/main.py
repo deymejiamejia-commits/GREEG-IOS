@@ -525,7 +525,8 @@ async def _seed_private_storage_from_github_impl() -> dict:
         "https://raw.githubusercontent.com/deymejiamejia-commits/"
         "GREEG-IOS/" + source_commit + "/private_packages_3105/"
     )
-    # The encrypted project labels, not filenames, decide antenna assignment.
+    # Use the repository's paired filenames, then validate the authenticated labels.
+    # Some antenna packages have no explicit ANTENA marker and classify as unspecified.
     aim_pairs = [
         ("AIM HEAD SIN ANTENA.3105", "AIM HEAD.3105", "head", "head_antena"),
         ("AIM CUELLO SIN ANTENA.3105", "AIM CUELLO.3105", "neck", "neck_antena"),
@@ -542,25 +543,22 @@ async def _seed_private_storage_from_github_impl() -> dict:
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
             for normal_file, antenna_file, normal_slot, antenna_slot in aim_pairs:
-                for filename in (normal_file, antenna_file):
+                for filename, slot, allowed_variants in (
+                    (normal_file, normal_slot, {"normal"}),
+                    (antenna_file, antenna_slot, {"antenna", "unspecified"}),
+                ):
                     response = await client.get(base_url + filename.replace(" ", "%20"))
                     if response.status_code != 200:
                         raise ValueError(f"GitHub source unavailable for {filename} (HTTP {response.status_code}).")
                     package = response.content
                     if not package or len(package) > MAX_PACKAGE_BYTES:
                         raise ValueError(f"Invalid package size for {filename}.")
-                    envelope = plistlib.loads(package[len(b"3105PATCH\x00"):])
+                    envelope = plistlib.loads(package[len(b"3105PATCH\\x00"):])
                     package_id = str(envelope.get("packageID", ""))
                     package_id = validate_package_envelope(package, package_id)
                     variant = classify_native_package_variant(package, package_id)
-                    if variant == "normal":
-                        slot = normal_slot
-                    elif variant == "antenna":
-                        slot = antenna_slot
-                    else:
-                        raise ValueError(f"Unclassified AIM variant for {filename}.")
-                    if slot in verified:
-                        raise ValueError(f"Duplicate AIM slot assignment for {slot}.")
+                    if variant not in allowed_variants:
+                        raise ValueError(f"Incorrect authenticated AIM variant for {slot}: {variant}.")
                     digest = hashlib.sha256(package).hexdigest()
                     verified[slot] = (package, package_id, digest)
             for slot, filename in holo_files.items():
