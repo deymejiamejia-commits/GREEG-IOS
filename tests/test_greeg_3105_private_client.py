@@ -57,6 +57,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
             'case .bubbles: return "holo_calavera"',
             'case .pablo: return "holo_sangre"',
             'case .holoPersonaje: return "holo_hallowen"',
+            'case .holoBorde: return "holo_borde"',
         ):
             self.assertIn(mapping, SOURCE)
 
@@ -81,7 +82,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("envelope.v == 2", attestation)
         self.assertIn("decryptResponse(", delivery)
 
-    def test_private_gateway_source_compiles_and_matches_the_17_active_client_slots(self):
+    def test_private_gateway_source_compiles_and_matches_the_18_active_client_slots(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         gateway_path = root / "services/greeg_3105_private/main.py"
         gateway = gateway_path.read_text(encoding="utf-8")
@@ -101,14 +102,14 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIsNotNone(client_match, "iOS slot contract not found")
         server_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', server_match.group(1)))
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
-        self.assertEqual(len(server_slots), 17)
-        self.assertEqual(len(client_slots), 17)
+        self.assertEqual(len(server_slots), 18)
+        self.assertEqual(len(client_slots), 18)
         self.assertEqual(server_slots, client_slots)
 
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        # 17 paquetes activos: 8 controles y 9 hologramas.
+        # 18 paquetes activos: 8 controles y 10 hologramas.
         for slot in (
             "head",
             "neck",
@@ -127,6 +128,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
             "holo_plasmatic",
             "holo_neblusa",
             "holo_tocino",
+            "holo_borde",
         ):
             self.assertIn('"' + slot + '"', SOURCE)
         self.assertIn("requiredSlots.isSubset(of: receivedSlots)", SOURCE)
