@@ -3798,7 +3798,7 @@ private struct DRTExternalPanel: View {
                     }
                     Spacer(minLength: 0)
                     if page == .holograms {
-                        Text("03 HOLOGRAMAS")
+                        Text("05 HOLOGRAMAS")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.78))
                             .padding(.horizontal, 10)
@@ -3845,6 +3845,8 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_relieve", fallback: "HOLO RELIEVE"), slot: .holoRelieve, artwork: "holo_relieve")
                         hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
                         hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
+                        hologramTile(appearance.catalogTitle("holo_marihuana", fallback: "HOLO MARIHUANA"), slot: .holoMarihuana, artwork: "holo_marihuana")
+                        hologramTile(appearance.catalogTitle("holo_fantasmas", fallback: "HOLO FANTASMAS"), slot: .holoFantasmas, artwork: "holo_fantasmas")
                     }
                     .opacity(catalogRevealed ? 1 : 0)
                     .offset(y: catalogRevealed ? 0 : 22)
