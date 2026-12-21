@@ -2636,18 +2636,7 @@ private struct NexusNativeHome: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer()
-            Menu {
-                Button("ID") { editProfileID() }
-                Button("ESTADISTICAS") { openPage(.status) }
-                EmptyView()
-                Divider()
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 19, weight: .semibold))
-                    .frame(width: 48, height: 48)
-                    .background(panel, in: RoundedRectangle(cornerRadius: 13))
-            }
-            .accessibilityLabel("Más secciones")
+
         }
         .foregroundStyle(.white)
     }
@@ -3552,17 +3541,7 @@ private struct DRTExternalPanel: View {
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer(minLength: 0)
-                Menu {
-                    Button("ID") { editFreeFireID() }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
-                        .background(Color.white.opacity(0.07),
-                                    in: RoundedRectangle(cornerRadius: 13))
-                }
-                .accessibilityLabel("Opciones de Estado")
+
             }
             .padding(.vertical, 7)
             ScrollView {
@@ -3610,17 +3589,7 @@ private struct DRTExternalPanel: View {
                             .foregroundStyle(.white.opacity(0.48))
                     }
                     Spacer()
-                    Menu {
-                        Button("ID") { editFreeFireID() }
-                        Button("ESTADISTICAS") { openNativePage(.status) }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 18, weight: .bold))
-                            .frame(width: 42, height: 42)
-                            .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
-                            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.12)))
-                    }
-                    .accessibilityLabel("Más secciones")
+
                 }
                 .foregroundStyle(.white)
                 .padding(.bottom, 9)
