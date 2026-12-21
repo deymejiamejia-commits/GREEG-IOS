@@ -69,6 +69,15 @@ def main():
         (parts / f'{item_id}.glb').write_bytes(blob)
         current[item_id] = item_id
     (ROOT / 'ready.json').write_text(json.dumps(current, sort_keys=True, indent=2) + '\n')
+    pending_file = ROOT / 'pendientes.json'
+    if pending_file.exists():
+        pending = json.loads(pending_file.read_text())
+        pending = [row for row in pending if row[0] not in changes]
+        pending_file.write_text(json.dumps(pending, ensure_ascii=False) + '\n')
+        (ROOT / 'catalog-status.json').write_text(json.dumps({
+            'total': 9354, 'available': 9354 - len(pending),
+            'pending': len(pending), 'uploaded_glb': len(current)
+        }, indent=2) + '\n')
     print(f'{len(changes)} piezas incorporadas. Confirma el visor y publica la rama avatar-3d-lab.')
 
 
