@@ -2385,6 +2385,8 @@ private struct NexusNativeHome: View {
     let selectTarget: (String) -> Void
     let activeSlot: DRTBundledPatchSlot?
     let activeHologramSlot: DRTBundledPatchSlot?
+    let selectedHologramSlot: DRTBundledPatchSlot?
+    let selectHologram: (String) -> Void
     let canActivate: Bool
     let activateSelection: () -> Void
     let deactivateSelection: () -> Void
@@ -2451,6 +2453,7 @@ private struct NexusNativeHome: View {
                                                                (viewport.size.width - 24) * 1.34))))
                         .scaleEffect(introVisible ? 1 : 0.96)
                         .opacity(introVisible ? 1 : 0)
+                    hologramPicker
                     homeActionDock
                 }
                 .padding(.horizontal, 12)
@@ -2478,6 +2481,90 @@ private struct NexusNativeHome: View {
                 catch { break }
             }
         }
+    }
+
+    private var hologramPicker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(Color(red: 0.72, green: 0.42, blue: 1.0))
+                Text("HOLOGRAMAS")
+                    .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundStyle(.white.opacity(0.82))
+                Spacer()
+                Text("SELECCIONA AQUÍ")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.48))
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 9) {
+                    ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
+                        let selected = selectedHologramSlot == choice.slot
+                        let available = DRTPrivatePatchMetadata.isEnabled(choice.slot)
+                        Button {
+                            selectHologram(choice.rawValue)
+                        } label: {
+                            VStack(spacing: 7) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(Color.black.opacity(0.82))
+                                    if let asset = choice.previewAssetName {
+                                        Image(asset)
+                                            .resizable()
+                                            .interpolation(.high)
+                                            .scaledToFit()
+                                            .padding(5)
+                                    } else {
+                                        Image(systemName: choice.symbol)
+                                            .font(.system(size: 27, weight: .medium))
+                                            .foregroundStyle(.white.opacity(0.86))
+                                    }
+                                    if selected {
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .fill(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.12))
+                                    }
+                                }
+                                .frame(width: 92, height: 76)
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(selected ? Color(red: 0.18, green: 0.88, blue: 0.40) : .white.opacity(0.14),
+                                            lineWidth: selected ? 1.5 : 1))
+                                Text(choice.rawValue.uppercased())
+                                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.72)
+                                    .frame(width: 92)
+                                Label(selected ? "SELECCIONADO" : "SELECCIONAR",
+                                      systemImage: selected ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(selected ? Color(red: 0.22, green: 0.92, blue: 0.46) : .white.opacity(0.55))
+                            }
+                            .padding(7)
+                            .background(Color.white.opacity(selected ? 0.075 : 0.035),
+                                        in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                .stroke(selected ? Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.55) : .white.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isWorking || !available)
+                        .opacity(available ? 1 : 0.45)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            Text(selectedHologramSlot == nil
+                 ? "Elige un holograma y pulsa ACTIVAR para aplicarlo."
+                 : "Holograma seleccionado. Pulsa ACTIVAR para aplicarlo al juego.")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.58))
+        }
+        .padding(12)
+        .background(Color(red: 0.035, green: 0.025, blue: 0.055).opacity(0.98),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(Color(red: 0.58, green: 0.30, blue: 0.90).opacity(0.28)))
     }
 
     private var homeActionDock: some View {
@@ -3849,6 +3936,8 @@ private struct DRTExternalPanel: View {
                                 openPage: openNativePage, selectTarget: selectHomeTarget,
                                 activeSlot: localActiveSlots.first { $0.group == .avatar },
                                 activeHologramSlot: localActiveSlots.first { $0.group == .hologram },
+                                selectedHologramSlot: shortcutHologramSelection,
+                                selectHologram: selectShortcutHologram,
                                 canActivate: shortcutAimSelection != nil || shortcutHologramSelection != nil,
                                 activateSelection: activateSelectedCombination,
                                 deactivateSelection: deactivateAppliedCombination,
