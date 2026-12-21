@@ -10,6 +10,8 @@ from services.greeg_3105_private.attestation_store import client_attestation_req
 
 KEY_PATTERN = re.compile(r"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
 BOLSA_KEY_PATTERN = re.compile(r"^BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
+LUCIO_KEY_PATTERN = re.compile(r"^LUCIO EXTERNAL GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
+DEFAULT_LUCIO_LICENSE_API = "https://lucio-exclusive-keys-api.onrender.com"
 DEFAULT_LICENSE_API = "https://itunes-store-keys-bot.onrender.com"
 DEFAULT_BOLSA_LICENSE_API = "https://x-terminio-gregg-bot-new.onrender.com"
 
@@ -31,10 +33,14 @@ def client_attestation_request(app_id: str, operation: str, metadata: dict) -> d
 def license_validate(app_id: str, key: str, device_id: str) -> dict:
     """Validate against the issuer that created the key; never cross issuers."""
     normalized = " ".join(key.strip().upper().split())
-    if app_id not in ("3105", "3106"):
+    if app_id not in ("3105", "3106", "LUCIO"):
         raise RuntimeError("Unsupported application.")
 
-    if BOLSA_KEY_PATTERN.fullmatch(normalized):
+    if app_id == "LUCIO":
+        if not LUCIO_KEY_PATTERN.fullmatch(normalized):
+            raise RuntimeError("LUCIO accepts only its own exclusive keys.")
+        base = os.environ.get("LUCIO_LICENSE_API_URL", DEFAULT_LUCIO_LICENSE_API).rstrip("/")
+    elif BOLSA_KEY_PATTERN.fullmatch(normalized):
         base = os.environ.get("BOLSA_LICENSE_API_URL", DEFAULT_BOLSA_LICENSE_API).rstrip("/")
     elif KEY_PATTERN.fullmatch(normalized):
         base = os.environ.get("ITUNES_STORE_KEYS_API_URL", DEFAULT_LICENSE_API).rstrip("/")
@@ -56,8 +62,8 @@ def license_validate(app_id: str, key: str, device_id: str) -> dict:
     value = response.json()
     if not isinstance(value, dict) or value.get("valid") is not True:
         return {"valid": False}
-    if BOLSA_KEY_PATTERN.fullmatch(normalized):
-        # The bot returns its own KEY_HASH_PEPPER HMAC as license_hash.
+    if BOLSA_KEY_PATTERN.fullmatch(normalized) or LUCIO_KEY_PATTERN.fullmatch(normalized):
+        # The independent issuer returns its own HMAC as license_hash.
         # The gateway stores only this fingerprint in its attestation registry.
         fingerprint = value.get("license_hash")
         if not isinstance(fingerprint, str) or re.fullmatch(r"[a-f0-9]{64}", fingerprint) is None:
