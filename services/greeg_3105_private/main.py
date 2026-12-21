@@ -73,9 +73,6 @@ if THREE_HOLOGRAM_PROFILE:
     CATALOG_OPTIONAL_SLOTS = CATALOG_OPTIONAL_SLOTS - {
         "holo_morty", "holo_bicho_raro", "holo_gregg_logo",
     }
-    # Mantener disponibles los hologramas legacy que la app 3105 aún presenta.
-    # Sus paquetes se vuelven a sembrar desde el commit de origen verificado.
-    CATALOG_OPTIONAL_SLOTS = CATALOG_OPTIONAL_SLOTS | LEGACY_HOLOGRAM_SLOTS
 CATALOG_REQUIRED_SLOTS = CORE_REQUIRED_SLOTS
 SUPPORTED_SLOTS = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
 
@@ -165,10 +162,7 @@ async def audit_render_antenna_on_startup() -> None:
             try:
                 existing = json.loads(local_storage.load_catalog("3105"))
                 existing_slots = existing.get("slots", {}) if isinstance(existing, dict) else {}
-                seed_slots = CATALOG_REQUIRED_SLOTS | (
-                    LEGACY_HOLOGRAM_SLOTS if THREE_HOLOGRAM_PROFILE else frozenset()
-                )
-                needs_seed = not isinstance(existing_slots, dict) or not seed_slots.issubset(existing_slots)
+                needs_seed = not isinstance(existing_slots, dict) or not CATALOG_REQUIRED_SLOTS.issubset(existing_slots)
             except (OSError, ValueError, TypeError):
                 needs_seed = True
             if needs_seed:
@@ -559,12 +553,6 @@ async def _seed_private_storage_from_github_impl() -> dict:
         "holo_borde": "BORDE LUCIO.3105",
         "holo_marihuana": "Holo Marihuana.3105",
         "holo_fantasmas": "Holo Fantasma.3105",
-        "holo_calavera": "HOLO CALAVERA.3105",
-        "holo_fuego": "HOLO FUEGO.3105",
-        "holo_hallowen": "HOLO HALLOWEN.3105",
-        "holo_sangre": "HOLO SANGRE.3105",
-        "holo_verde": "HOLO VERDE.3105",
-        "holo_plasmatic": "HOLO PLASMATIC.3105",
     }
     timeout = httpx.Timeout(180.0, connect=20.0)
     verified: dict[str, tuple[bytes, str, str]] = {}
@@ -601,9 +589,8 @@ async def _seed_private_storage_from_github_impl() -> dict:
                 package_id = validate_package_envelope(package, package_id)
                 digest = hashlib.sha256(package).hexdigest()
                 verified[slot] = (package, package_id, digest)
-        if (not CATALOG_REQUIRED_SLOTS.issubset(verified)
-                or not set(verified).issubset(SUPPORTED_SLOTS)):
-            raise ValueError("Source files do not cover the approved catalog slots.")
+        if set(verified) != set(CATALOG_REQUIRED_SLOTS):
+            raise ValueError("Source files do not cover the exact approved catalog slots.")
         catalog = {
             "app_id": app_id,
             "version": 2,
