@@ -157,7 +157,7 @@ enum SandboxAccess {
             log("sandbox: worse_query probe failed on the App Group and app-data root")
             return false
         case .hotd0g:
-            if FFHotd0gRequiresCarrier() {
+            if FFHotd0gNeedsCarrier() {
                 if FFHotd0gCarrierReady() {
                     log("sandbox: hotd0g carrier ready (iCloud Drive domain)")
                 } else {

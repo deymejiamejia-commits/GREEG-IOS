@@ -162,8 +162,8 @@ def main():
     check("FFHotd0g.m exists", facade_m.exists())
     if facade_m.exists():
         body = read(facade_m)
-        for symbol in ("FFHotd0gGrantPath", "FFHotd0gRelease", "FFHotd0gRequiresCarrier",
-                       "FFHotd0gVersionSupportedWithPolicy"):
+        for symbol in ("FFHotd0gGrantPath", "FFHotd0gRelease", "FFHotd0gNeedsCarrier",
+                       "FFHotd0gCarrierReady", "FFHotd0gVersionSupportedWithPolicy"):
             check("FFHotd0g.m uses %s" % symbol, symbol in body)
 
     bridge = gen.ROOT / "ThreeOneOSFive" / "ThreeOneOSFive-Bridging-Header.h"
@@ -184,6 +184,22 @@ def main():
                "worseQuery": "FFWorseQuery", "hotd0g": "FFHotd0g"}
     for backend in {entry.get("backend") for entry in matrix["entries"] if entry.get("backend")}:
         check("backend %s has a facade" % backend, backend in facades)
+
+    print("swift type check")
+    import shutil
+    import subprocess
+    swiftc = shutil.which("swiftc")
+    if not swiftc:
+        check("SupportPolicy.swift type checks (swiftc not installed)", True,
+              "skipped: install a Swift toolchain to enable this check")
+    else:
+        stubs = gen.ROOT / "tools" / "SupportPolicyTypecheckStubs.swift"
+        result = subprocess.run(
+            [swiftc, "-typecheck", str(stubs), str(gen.SWIFT_PATH)],
+            capture_output=True, text=True)
+        errors = [line for line in result.stderr.splitlines() if "error:" in line]
+        check("SupportPolicy.swift type checks with no errors", not errors,
+              "; ".join(errors[:3]))
 
     print("swift constants used by the interface")
     swift = read(gen.SWIFT_PATH)
