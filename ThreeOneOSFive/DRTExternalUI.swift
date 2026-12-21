@@ -2483,96 +2483,84 @@ private struct NexusNativeHome: View {
         }
     }
 
-    private func cycleHologram() {
-        guard !isWorking else { return }
-        // La rueda usa exclusivamente las opciones habilitadas del catálogo Render.
-        let choices = appearance.hologramOptions
-        guard !choices.isEmpty else { return }
-
-        let currentKey = selectedHologramSlot?.privateCatalogKey
-        let currentIndex = choices.firstIndex { $0.id == currentKey }
-        let nextIndex = currentIndex.map { ($0 + 1) % choices.count } ?? 0
-        selectHologram(choices[nextIndex].id)
-        UISelectionFeedbackGenerator().selectionChanged()
-    }
-
     private var hologramPicker: some View {
         let choices = appearance.hologramOptions
-        let current = choices.first { $0.id == selectedHologramSlot?.privateCatalogKey }
-        return HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.black.opacity(0.88))
-                if let current {
-                    if let localArtwork = ITunesBundledArtwork.hologram(current.id) {
-                        Image(localArtwork)
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .padding(3)
-                            .frame(width: 88, height: 52)
-                            .clipped()
-                    } else if let previewURL = appearance.artwork(current.id) {
-                        AsyncImage(url: previewURL) { phase in
-                            if let image = phase.image {
-                                image.resizable().interpolation(.high).scaledToFit()
-                                    .padding(3)
-                            } else if phase.error != nil {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 23, weight: .medium))
-                                    .foregroundStyle(Color.white.opacity(0.68))
-                            } else {
-                                ProgressView().tint(.white.opacity(0.8))
+        let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text("HOLOGRAMAS").font(.system(size: 12, weight: .black, design: .rounded))
+                    .tracking(1.1).foregroundStyle(.white)
+                Spacer()
+                Text("\(choices.count) DISPONIBLES")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(ruby)
+            }
+            if choices.isEmpty {
+                Text("No hay hologramas habilitados en el catálogo de Render.")
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
+                    .frame(maxWidth: .infinity, minHeight: 76).multilineTextAlignment(.center)
+                    .background(glass, in: RoundedRectangle(cornerRadius: 15))
+            } else {
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(choices) { option in
+                        let selected = selectedHologramSlot?.privateCatalogKey.caseInsensitiveCompare(option.id) == .orderedSame
+                        Button {
+                            selectHologram(option.id)
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        } label: {
+                            VStack(spacing: 8) {
+                                ZStack {
+                                    Color.black
+                                    if let previewURL = appearance.artwork(option.id) {
+                                        AsyncImage(url: previewURL) { phase in
+                                            if let image = phase.image {
+                                                image.resizable().interpolation(.high).scaledToFit().padding(5)
+                                            } else if phase.error != nil {
+                                                catalogFallbackArtwork(option.id)
+                                            } else {
+                                                ProgressView().tint(.white.opacity(0.8))
+                                            }
+                                        }
+                                    } else if let asset = ITunesBundledArtwork.hologram(option.id) {
+                                        Image(asset).resizable().interpolation(.high).scaledToFit().padding(5)
+                                    } else {
+                                        catalogFallbackArtwork(option.id)
+                                    }
+                                }
+                                .frame(height: 112).clipShape(RoundedRectangle(cornerRadius: 12))
+                                Text(option.title.uppercased())
+                                    .font(.system(size: 11, weight: .black, design: .rounded))
+                                    .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.78)
+                                    .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 30)
+                                Label(selected ? "SELECCIONADO" : "SELECCIONAR",
+                                      systemImage: selected ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                                    .foregroundStyle(selected ? ruby : .white.opacity(0.70))
                             }
+                            .padding(8).background(glass, in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16)
+                                .strokeBorder(selected ? ruby : Color.white.opacity(0.13), lineWidth: selected ? 1.8 : 1))
                         }
-                        .frame(width: 88, height: 52)
-                        .clipped()
-                    } else {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 25, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.68))
+                        .buttonStyle(.plain).disabled(isWorking)
+                        .accessibilityLabel(option.title)
+                        .accessibilityValue(selected ? "Seleccionado" : "Sin seleccionar")
                     }
-                } else {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 25, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.68))
                 }
             }
-            .frame(width: 88, height: 52)
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.13), lineWidth: 1))
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(current?.title ?? (choices.isEmpty ? "SIN HOLO" : "CARGANDO CATÁLOGO"))
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .tracking(1.0)
-                    .foregroundStyle(.white.opacity(0.94))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                Text(choices.isEmpty ? "No hay hologramas disponibles en Render" : "Toca la rueda para cambiar de holo")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .lineLimit(2)
-            }
-
-            Spacer(minLength: 2)
-
-            Button(action: cycleHologram) {
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(isWorking || choices.isEmpty)
-            .accessibilityLabel("Cambiar holograma")
         }
-        .padding(10)
-        .background(glass,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(ruby.opacity(0.34), lineWidth: 1))
+        .padding(11).background(glass, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(ruby.opacity(0.38), lineWidth: 1))
+    }
+
+    private func catalogFallbackArtwork(_ id: String) -> some View {
+        Group {
+            if let asset = ITunesBundledArtwork.hologram(id) {
+                Image(asset).resizable().interpolation(.high).scaledToFit().padding(5)
+            } else {
+                Image(systemName: "sparkles").font(.system(size: 28, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.65))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func selectionTile(_ title: String, icon: String, value: String) -> some View {
@@ -2898,7 +2886,6 @@ private struct DRTExternalPanel: View {
     @State private var activeAvatarSlot: DRTBundledPatchSlot?
     @State private var patchBusy = false
     @State private var patchDiagnostic: String?
-    @State private var showingHologramWeapons = false
     @State private var showingDiagnostics = false
     @State private var showingLucioInfo = false
     @State private var showingOfflineWorkshop = false
@@ -2906,7 +2893,6 @@ private struct DRTExternalPanel: View {
     @State private var showingLegacyTools = false
     @State private var characterFacingFrame = 0
     @State private var characterDragStartFrame = 0
-    @State private var activeHologram: DRTHologramChoice?
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
     @State private var selectedHologramPreviewID: String?
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
@@ -2917,7 +2903,6 @@ private struct DRTExternalPanel: View {
             DRTBundledPatchSlot(rawValue: String($0))
         }
     }
-    @State private var weaponIndex = 0
     @State private var activationBoltName = ""
     @State private var activationBoltCount = 0
     @State private var freeFireUID = UserDefaults.standard.string(forKey: "nexus.freefire.uid.lucio") ?? ""
@@ -4333,190 +4318,6 @@ private struct DRTExternalPanel: View {
         .disabled(patchBusy).accessibilityValue(active ? "Activado" : "Desactivado")
     }
 
-    private var weaponsSection: some View {
-        let all = DRTHologramChoice.allCases
-        let choice = all[min(max(weaponIndex, 0), all.count - 1)]
-        let active = shortcutHologramSelection == choice.slot
-        return lucioCard {
-            VStack(spacing: 10) {
-                lucioSectionTitle("ARMAS", subtitle: "Fotos de los seis efectos",
-                                  symbol: "scope")
-                HStack(spacing: 7) {
-                    Button {
-                        weaponIndex = (weaponIndex + all.count - 1) % all.count
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 23, weight: .black))
-                            .frame(width: 39, height: 46)
-                            .foregroundStyle(.black)
-                            .background(lucioViolet, in: Circle())
-                    }
-                    .accessibilityLabel("Arma anterior")
-
-                    lucioWeaponPreview(choice)
-                        .frame(height: 166)
-                        .frame(maxWidth: .infinity)
-                        .overlay(RoundedRectangle(cornerRadius: 14)
-                            .stroke(lucioViolet, lineWidth: 1.8))
-
-                    Button {
-                        weaponIndex = (weaponIndex + 1) % all.count
-                    } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 23, weight: .black))
-                            .frame(width: 39, height: 46)
-                            .foregroundStyle(.black)
-                            .background(lucioViolet, in: Circle())
-                    }
-                    .accessibilityLabel("Arma siguiente")
-                }
-                .padding(.horizontal, 9)
-
-                Text(choice.rawValue)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .padding(.vertical, 2)
-
-                Button {
-                    selectShortcutHologram(choice.rawValue)
-                } label: {
-                    Label(active ? "SELECCIONADO" : "SELECCIONAR",
-                          systemImage: active ? "checkmark.circle.fill" : "sparkles")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 45)
-                        .background(Color(red: 0.10, green: 0.01, blue: 0.16),
-                                    in: Capsule())
-                        .overlay(Capsule().stroke(lucioViolet.opacity(0.75), lineWidth: 1.3))
-                }
-                .buttonStyle(.plain)
-
-                .disabled(patchBusy)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 15)
-            }
-        }
-    }
-
-    private func lucioWeaponPreview(_ choice: DRTHologramChoice) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [.black,
-                                 Color(red: 0.020, green: 0.003, blue: 0.035),
-                                 .black],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(RoundedRectangle(cornerRadius: 14)
-                    .stroke(lucioViolet.opacity(0.38), lineWidth: 1))
-
-            if choice == .bubbles, let photo = choice.previewAssetName {
-                Image(photo).resizable().interpolation(.high).scaledToFit()
-                    .padding(4)
-            } else {
-                Image(systemName: choice.symbol)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(lucioHologramTint(choice))
-
-                    .padding(24)
-            }
-        }
-        .accessibilityLabel("Vista previa ilustrativa de \(choice.rawValue)")
-    }
-
-    private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
-        switch choice {
-        case .bubbles:
-            return Color(red: 0.70, green: 0.30, blue: 1.0)
-        case .nexusLogo:
-            return Color(red: 0.70, green: 0.30, blue: 1.0)
-        case .holoPersonaje:
-            return Color(red: 0.70, green: 0.30, blue: 1.0)
-        case .pablo:
-            return Color(red: 0.70, green: 0.30, blue: 1.0)
-        case .holoGreggLogo:
-            return Color(red: 0.70, green: 0.30, blue: 1.0)
-        case .holoMorty:
-            return Color(red: 0.70, green: 0.30, blue: 1.0)
-        case .holoBichoRaro:
-            return Color(red: 0.70, green: 0.30, blue: 1.0)
-        case .mencho:
-            return Color(red: 0.70, green: 0.30, blue: 1.0)
-        }
-    }
-
-    private var hologramsSection: some View {
-        lucioCard {
-            VStack(alignment: .leading, spacing: 8) {
-                lucioSectionTitle("HOLOGRAMAS", subtitle: "Selecciona una opción",
-                                  symbol: "person.3.fill")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
-                            lucioHologramButton(choice)
-                        }
-                    }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 5)
-                }
-                .padding(.bottom, 10)
-            }
-        }
-    }
-
-    private func lucioHologramButton(_ choice: DRTHologramChoice) -> some View {
-        let selected = shortcutHologramSelection == choice.slot
-        let glow = Color(red: 0.68, green: 0.32, blue: 1.0)
-        return Button {
-            selectShortcutHologram(choice.rawValue)
-        } label: {
-            VStack(spacing: 5) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12).fill(Color.black)
-                    Group {
-                        if let asset = choice.previewAssetName {
-                            Image(asset).resizable().interpolation(.high).scaledToFit()
-                                .saturation(1.35).contrast(1.12)
-                        } else {
-                            Image(systemName: choice.symbol).resizable().scaledToFit()
-                                .foregroundStyle(.white).padding(18)
-                        }
-                    }
-                    .padding(4)
-                }
-                .frame(height: 88)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.12), lineWidth: 1))
-
-                Text(choice.rawValue).font(.system(size: 11, weight: .black, design: .rounded))
-                    .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.72)
-                    .frame(width: 139, height: 30).multilineTextAlignment(.center)
-
-                HStack(spacing: 4) {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "power")
-                    Text(selected ? "SELECCIONADO" : "SELECCIONAR")
-                }
-                .font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
-
-            }
-            .padding(7).frame(width: 166, height: 168)
-            .background(Color(red: 0.083, green: 0.091, blue: 0.106),
-                        in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16)
-                .stroke(selected ? glow.opacity(0.75) : Color.white.opacity(0.12), lineWidth: 1))
-
-        }
-        .buttonStyle(.plain)
-
-        .disabled(patchBusy)
-        .accessibilityValue(selected ? "Seleccionado" : "Sin seleccionar")
-    }
-
     private var lucioNavigation: some View {
         HStack(spacing: 0) {
             lucioNavButton("Inicio", icon: "house.fill", active: true) {}
@@ -4651,36 +4452,22 @@ private struct DRTExternalPanel: View {
     }
 
     private func selectShortcutHologram(_ name: String) {
-        let slot: DRTBundledPatchSlot?
-        switch name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
-        // App-facing names and private source filenames resolve to the same canonical API slots.
-        case "NEXUS LOGO", "HOLO FUEGO", "HOLOGRAMA NEXUS LOGO", "HOLOGRAMA LOGO NEXUS", "NEXUS_LOGO", "HOLO_FUEGO": slot = .nexusLogo
-        case "HOLOGRAMA PERSONAJE", "HOLO HALLOWEN", "HOLO_PERSONAJE", "HOLO_HALLOWEN": slot = .holoPersonaje
-        case "BURBUJAS", "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES", "HOLO_CALAVERA": slot = .bubbles
-        case "PABLO", "HOLO SANGRE", "HOLO_SANGRE": slot = .pablo
-        case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
-        case "HOLO GREGG LOGO", "HOLO_GREGG_LOGO": slot = .holoGreggLogo
-        case "HOLO MORTY", "HOLO_MORTY": slot = .holoMorty
-        case "HOLO BICHO RARO", "HOLO_BICHO_RARO": slot = .holoBichoRaro
-        case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA": slot = .neblusa
-        case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
-        default:
-            // Los IDs del catálogo Render se resuelven por su clave canónica,
-            // sin mantener nombres visibles ni opciones holográficas ficticias.
-            slot = DRTBundledPatchSlot.allCases.first {
-                $0.group == .hologram &&
-                    $0.privateCatalogKey.caseInsensitiveCompare(
-                        name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    ) == .orderedSame
-            }
-        }
-        guard let slot else { return }
-        // La selección visual debe poder recorrer el catálogo aunque el
-        // servidor todavía no haya publicado disponibilidad para ese slot.
-        // La validación estricta se conserva en activateSelectedCombination().
+        let catalogKey = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // La UI entrega el ID canónico publicado por Render.
+        // Se acepta el rawValue antiguo solo para restaurar selecciones guardadas.
+        guard let slot = DRTBundledPatchSlot.allCases.first(where: {
+            $0.group == .hologram &&
+            ($0.privateCatalogKey.caseInsensitiveCompare(catalogKey) == .orderedSame ||
+             $0.rawValue.caseInsensitiveCompare(catalogKey) == .orderedSame)
+        }) else { return }
+
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
-        UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.lucio.shortcut.hologram.selection.v1")
-        UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.lucio.voice.selection.v1")
+        UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__",
+                                  forKey: "nexus.lucio.shortcut.hologram.selection.v1")
+        UserDefaults.standard.set(
+            [shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 },
+            forKey: "nexus.lucio.voice.selection.v1"
+        )
         patchDiagnostic = nil
         if let chosen = shortcutHologramSelection {
             GREEGProtectedPatchDelivery.prefetchSelected(chosen)
@@ -4814,12 +4601,6 @@ private struct DRTExternalPanel: View {
             activeTargets = [target]
         } else {
             activeTargets = []
-        }
-        activeHologram = DRTHologramChoice.allCases.first { $0.slot == hologram }
-
-        if let activeHologram,
-           let index = DRTHologramChoice.allCases.firstIndex(of: activeHologram) {
-            weaponIndex = index
         }
     }
 
@@ -5108,274 +4889,6 @@ private struct DRTExternalPanel: View {
                         patchDiagnostic = explanation
                     }
                     announcer.announce("No se pudo cambiar \(target.spokenName). Revisa el diagnóstico en pantalla")
-                    UINotificationFeedbackGenerator().notificationOccurred(.error)
-                }
-            }
-        }
-    }
-}
-
-/// Menú de parches. Los indicadores cambian solo cuando el motor 3105
-/// confirma la aplicación o restauración del archivo correspondiente.
-private enum DRTHologramChoice: String, CaseIterable {
-    case bubbles = "HOLO CALAVERA"
-    case nexusLogo = "HOLO FUEGO"
-    case holoPersonaje = "HOLO HALLOWEN"
-    case pablo = "HOLO SANGRE"
-    case holoGreggLogo = "HOLO GREGG LOGO"
-    case holoMorty = "HOLO MORTY"
-    case holoBichoRaro = "HOLO BICHO RARO"
-    case mencho = "HOLO VERDE"
-
-    var previewAssetName: String? { nil }
-
-    var symbol: String {
-        switch self {
-        case .bubbles: return "skull.fill"
-        case .nexusLogo: return "flame.fill"
-        case .holoPersonaje: return "person.fill"
-        case .pablo: return "drop.fill"
-        case .holoGreggLogo: return "g.square.fill"
-        case .holoMorty: return "atom"
-        case .holoBichoRaro: return "pawprint.fill"
-        case .mencho: return "leaf.fill"
-        }
-    }
-
-    var index: String {
-        switch self {
-        case .bubbles: return "01"
-        case .nexusLogo: return "02"
-        case .holoPersonaje: return "03"
-        case .pablo: return "04"
-        case .holoGreggLogo: return "05"
-        case .holoMorty: return "06"
-        case .holoBichoRaro: return "07"
-        case .mencho: return "08"
-        }
-    }
-
-    var slot: DRTBundledPatchSlot {
-        switch self {
-        case .bubbles: return .bubbles
-        case .nexusLogo: return .nexusLogo
-        case .holoPersonaje: return .holoPersonaje
-        case .pablo: return .pablo
-        case .holoGreggLogo: return .holoGreggLogo
-        case .holoMorty: return .holoMorty
-        case .holoBichoRaro: return .holoBichoRaro
-        case .mencho: return .mencho
-        }
-    }
-}
-
-private struct DRTHologramWeaponsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var announcer = DRTAudioAnnouncer.shared
-    @State private var activeHologram: DRTHologramChoice?
-    @State private var isWorking = false
-    @State private var patchError: String?
-    @State private var activationBoltName = ""
-    @State private var activationBoltCount = 0
-    private let violet = Color(red: 0.72, green: 0.14, blue: 1.0)
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                NexusSpaceBackdrop(dimming: 0.22)
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-                    .ignoresSafeArea()
-
-                LinearGradient(
-                    colors: [.black.opacity(0.35), .black.opacity(0.62),
-                             Neon.panel.opacity(0.93), .black.opacity(0.94)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 21) {
-                        HStack(alignment: .top, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("LUCIO")
-                                    .font(.system(size: 12, weight: .black, design: .monospaced))
-                                    .tracking(2.3)
-                                    .foregroundStyle(violet)
-                                Text("HOLOGRAMA\nARMAS")
-                                    .font(.system(size: min(40, geo.size.width * 0.095),
-                                                  weight: .black, design: .rounded))
-                                    .tracking(0.4)
-                                    .foregroundStyle(.white)
-                                    .shadow(color: violet.opacity(0.95), radius: 13)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer(minLength: 0)
-                            Button { dismiss() } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 17, weight: .black))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 44, height: 44)
-                                    .background(.black.opacity(0.76),
-                                                in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(violet, lineWidth: 1.8))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Cerrar holograma armas")
-                        }
-                        .padding(.top, 28)
-
-                        HStack(spacing: 10) {
-                            Image(systemName: "bolt.circle.fill")
-                                .font(.system(size: 22, weight: .bold))
-                                .foregroundStyle(violet)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("SELECCIONA UN HOLOGRAMA")
-                                    .font(.system(size: 13, weight: .black, design: .rounded))
-                                    .tracking(0.7)
-                                    .foregroundStyle(.white)
-                                Text("Selecciona una opción y pulsa ACTIVAR")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.72))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .background(.black.opacity(0.70),
-                                    in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(violet, lineWidth: 1.8))
-
-                        VStack(spacing: 18) {
-                            ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
-                                hologramCard(choice)
-                            }
-                        }
-
-                        if let patchError {
-                            HStack(alignment: .top, spacing: 9) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(violet)
-                                Text(patchError)
-                                    .foregroundStyle(.white.opacity(0.90))
-                            }
-                            .font(.system(size: 12, weight: .semibold))
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.black.opacity(0.76),
-                                        in: RoundedRectangle(cornerRadius: 15))
-                        }
-
-                        Text("HEAD, NECK, BODY y DRAG están en el panel principal.")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.64))
-                            .frame(maxWidth: .infinity)
-                            .multilineTextAlignment(.center)
-                            .padding(.vertical, 12)
-                    }
-                    .padding(.horizontal, geo.size.width < 360 ? 16 : 22)
-                    .padding(.bottom, 30)
-                    .frame(maxWidth: 530)
-                    .frame(maxWidth: .infinity)
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-        .onAppear {
-            let currentHologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
-            activeHologram = DRTHologramChoice.allCases.first { Optional($0.slot) == currentHologram }
-        }
-    }
-
-    private func hologramCard(_ choice: DRTHologramChoice) -> some View {
-        let selected = activeHologram == choice
-        return Button {
-            toggleHologram(choice)
-        } label: {
-            HStack(spacing: 13) {
-                Image(systemName: choice.symbol)
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(selected ? violet : violet.opacity(0.84))
-                    .frame(width: 57, height: 57)
-                    .background(.black.opacity(0.72),
-                                in: RoundedRectangle(cornerRadius: 15))
-                    .overlay(RoundedRectangle(cornerRadius: 15)
-                        .stroke(violet.opacity(selected ? 1 : 0.74), lineWidth: selected ? 2.1 : 1.6))
-                    .shadow(color: violet.opacity(selected ? 0.90 : 0.52), radius: selected ? 15 : 10)
-
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(choice.index + " · HOLOGRAMA")
-                        .font(.system(size: 10, weight: .black, design: .monospaced))
-                        .tracking(1.5)
-                        .foregroundStyle(violet)
-                    Text(choice.rawValue)
-                        .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(selected ? "SELECCIONADO" : "SELECCIONAR")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(selected ? violet : .white.opacity(0.70))
-                }
-                Spacer(minLength: 0)
-                Image(systemName: selected ? "checkmark.circle.fill" : "chevron.right")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(selected ? violet : violet.opacity(0.72))
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 99, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 21)
-                    .fill(Color.black.opacity(0.96))
-            }
-            .overlay(RoundedRectangle(cornerRadius: 21)
-                .stroke(violet, lineWidth: selected ? 2.4 : 1.8))
-            
-            .shadow(color: violet.opacity(selected ? 0.82 : 0.42), radius: selected ? 22 : 14)
-        }
-        .buttonStyle(.plain)
-        .overlay { VMActivationLightning(trigger: activationBoltName == choice.rawValue ? activationBoltCount : 0) }
-        .disabled(isWorking)
-        .opacity(isWorking ? 0.74 : 1)
-        .accessibilityLabel(choice.rawValue)
-        .accessibilityValue(selected ? "Activado" : "Desactivado")
-    }
-
-    private func toggleHologram(_ choice: DRTHologramChoice) {
-        activeHologram = choice
-        UISelectionFeedbackGenerator().selectionChanged()
-    }
-
-    private func activate(_ slot: DRTBundledPatchSlot,
-                          spokenName: String) {
-        guard !isWorking else { return }
-        isWorking = true
-        patchError = nil
-        UISelectionFeedbackGenerator().selectionChanged()
-        Task.detached(priority: .userInitiated) {
-            do {
-                let enabled = try DRTBundledPatchService.toggle(slot)
-                await MainActor.run {
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        activeHologram = enabled
-                            ? DRTHologramChoice.allCases.first { $0.slot == slot }
-                            : nil
-                    }
-                    isWorking = false
-                    activationBoltName = spokenName
-                    activationBoltCount += 1
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    announcer.announce("\(spokenName) \(enabled ? "ACTIVADO" : "DESACTIVADO")")
-                }
-            } catch {
-                let currentHologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
-                let explanation = DRTExternalPanel.patchFailureDescription(error)
-                await MainActor.run {
-                    isWorking = false
-                    activeHologram = DRTHologramChoice.allCases.first {
-                        Optional($0.slot) == currentHologram
-                    }
-                    patchError = "No se pudo cambiar \(spokenName). " + explanation
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
                 }
             }
