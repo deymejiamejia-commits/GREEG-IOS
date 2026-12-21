@@ -5,9 +5,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>VM_STORE_LICENSE_URL</key>
-	<string>https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate</string>
+	<string>https://lucio-exclusive-keys-api.onrender.com/v1/keys/activate</string>
     <key>CFBundleDisplayName</key>
-	<string>Bolsa</string>
+	<string>LUCIO</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
