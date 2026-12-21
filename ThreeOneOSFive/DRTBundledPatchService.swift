@@ -47,7 +47,7 @@ enum DRTPrivatePatchMetadata {
         private var current: Catalog?
         private var refreshedAt: Date?
 
-        private let service = "com.vmstore.private-patch-metadata.3105"
+        private let service = "com.lucio.private-patch-metadata"
         private let account = "authorized-catalog"
 
         func get(_ name: String) -> Entry? {
@@ -175,7 +175,7 @@ enum DRTPrivatePatchMetadata {
                 $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
             }
             guard manifest.version == 2,
-                  manifest.app_id == "3105",
+                  manifest.app_id == "LUCIO",
                   requiredSlots.isSubset(of: receivedSlots),
                   validDynamicKeys else {
                 return false
@@ -331,7 +331,7 @@ enum GREEGProtectedPatchDelivery {
         let ciphertext: Data
     }
 
-    private static let packageCacheKeychainService = "com.vmstore.private-shortcut-cache.3105"
+    private static let packageCacheKeychainService = "com.lucio.private-shortcut-cache"
     private static let packageCacheKeychainAccount = "aes-gcm-key"
     private static let packageCacheLock = NSLock()
 
@@ -391,7 +391,7 @@ enum GREEGProtectedPatchDelivery {
         licenseHash: String, generation: Int, expiresAt: Date
     ) -> Data {
         Data([
-            "NEXUS-PRIVATE-SHORTCUT-PACKAGE-V1", "3105",
+            "NEXUS-PRIVATE-SHORTCUT-PACKAGE-V1", "LUCIO",
             slotKey, packageID, sha256, licenseHash, String(generation),
             String(Int64(expiresAt.timeIntervalSince1970 * 1000))
         ].joined(separator: "\n").utf8)
@@ -418,7 +418,7 @@ enum GREEGProtectedPatchDelivery {
         let sealed = try AES.GCM.seal(data, using: key, authenticating: aad)
         guard let combined = sealed.combined else { throw DeliveryError.invalidPayload }
         let envelope = CachedShortcutPackage(
-            version: 1, appID: "3105", slotKey: slot.privateCatalogKey,
+            version: 1, appID: "LUCIO", slotKey: slot.privateCatalogKey,
             packageID: packageID, sha256: digest, licenseHash: licenseHash,
             generation: generation, expiresAt: expiresAt,
             ciphertext: combined
@@ -447,7 +447,7 @@ enum GREEGProtectedPatchDelivery {
             return nil
         }
         let licenseHash = SHA256.hash(data: Data(license.utf8)).map { String(format: "%02x", $0) }.joined()
-        guard envelope.version == 1, envelope.appID == "3105",
+        guard envelope.version == 1, envelope.appID == "LUCIO",
               envelope.slotKey == slot.privateCatalogKey,
               envelope.packageID == packageID, envelope.sha256 == slot.bundledSHA256,
               envelope.licenseHash == licenseHash,
@@ -631,7 +631,7 @@ enum GREEGProtectedPatchDelivery {
             delegateQueue: nil
         )
         let attestedPayload = try DRTClientAttestation.attestedPayload(
-            endpoint: endpoint, appID: "3105", license: key,
+            endpoint: endpoint, appID: "LUCIO", license: key,
             deviceID: deviceID, session: session
         )
         request.httpBody = try JSONSerialization.data(
@@ -667,7 +667,7 @@ enum GREEGProtectedPatchDelivery {
         }
         do {
             return try DRTClientAttestation.decryptResponse(
-                encrypted, endpoint: endpoint, appID: "3105",
+                encrypted, endpoint: endpoint, appID: "LUCIO",
                 deviceID: deviceID, attestedPayload: attestedPayload,
                 maximumBytes: maximumBytes
             )
