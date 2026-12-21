@@ -4,11 +4,11 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>VM_STORE_LICENSE_URL</key><string>https://lucio-exclusive-keys-api.onrender.com/v1/keys/activate</string>
-	<key>CFBundleDisplayName</key><string>Brújula</string>
+	<key>CFBundleDisplayName</key><string>Brujula</string>
 	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key><string>com.apple.mobile.MobileHouseArrest</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-	<key>CFBundleName</key><string>Brújula</string>
+	<key>CFBundleName</key><string>Brujula</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>1.1.1</string>
 	<key>CFBundleVersion</key><string>7</string>
