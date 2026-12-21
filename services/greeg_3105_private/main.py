@@ -549,7 +549,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
                 package = response.content
                 if not package or len(package) > MAX_PACKAGE_BYTES:
                     raise ValueError(f"Invalid package size for {slot}.")
-                envelope = plistlib.loads(package[len(b"3105PATCH\\x00"):])
+                envelope = plistlib.loads(package[len(b"3105PATCH\x00"):])
                 package_id = str(envelope.get("packageID", ""))
                 package_id = validate_package_envelope(package, package_id)
                 if expected_variant is not None:
