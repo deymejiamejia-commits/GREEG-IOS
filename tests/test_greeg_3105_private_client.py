@@ -40,6 +40,15 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertNotIn("supabase", server.lower())
         self.assertNotIn("bridge.py", server.lower())
 
+    def test_itunes_license_fingerprint_reuses_issuer_hash_without_second_secret(self):
+        server = (ROOT / "services/greeg_3105_private/main.py").read_text(encoding="utf-8")
+        fingerprint = server.split("def _license_fingerprint", 1)[1].split(
+            "@app.middleware", 1
+        )[0]
+        self.assertIn('claims.get("license_hash")', fingerprint)
+        self.assertIn('return fingerprint', fingerprint)
+        self.assertIn('ITUNES_STORE_LICENSE_HASH_SECRET', fingerprint)
+
     def test_xcode_target_has_no_private_package_resource(self):
         project = (ROOT / "ThreeOneOSFive.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
         self.assertNotIn("ProtectedPackages", project)
