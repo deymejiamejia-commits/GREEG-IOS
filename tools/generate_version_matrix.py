@@ -590,7 +590,10 @@ def set_strings_key(text, key, value):
     lines = text.split(NL)
     for index, line in enumerate(lines):
         if line.startswith(prefix):
-            lines[index] = prefix + '"' + escaped + '"'
+            # An old style property list entry ends with a semicolon. Without
+            # it the file stops being a valid property list and Xcode refuses
+            # to parse the whole strings file.
+            lines[index] = prefix + '"' + escaped + '";'
             return NL.join(lines)
     raise SystemExit("key %s not found in the strings file" % key)
 

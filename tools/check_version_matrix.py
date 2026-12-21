@@ -159,6 +159,11 @@ def main():
         for key, value in expected.items():
             escaped = value.replace(chr(10), chr(92) + "n")
             check("%s %s" % (lang, key), escaped in body)
+            # The entry has to keep the old style property list shape:
+            # "key" = "value"; - a missing semicolon makes Xcode fail to parse
+            # the whole file.
+            entry = '"%s" = "%s";' % (key, escaped)
+            check("%s %s keeps the property list shape" % (lang, key), entry in body)
 
     print("hotd0g integration")
     facade_h = gen.ROOT / "ThreeOneOSFive" / "exploit" / "FFHotd0g.h"
