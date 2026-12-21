@@ -2503,18 +2503,37 @@ private struct NexusNativeHome: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Color.black.opacity(0.88))
-                Image(systemName: current?.symbol ?? "sparkles")
-                    .font(.system(size: 25, weight: .medium))
-                    .foregroundStyle(current == nil
-                        ? Color.white.opacity(0.68)
-                        : Color(red: 0.22, green: 0.94, blue: 0.46))
+                if let current, let previewURL = appearance.artwork(current.slot.privateCatalogKey) {
+                    AsyncImage(url: previewURL) { phase in
+                        if let image = phase.image {
+                            image.resizable().interpolation(.high).scaledToFit()
+                                .padding(3)
+                        } else if phase.error != nil {
+                            Image(systemName: current.symbol)
+                                .font(.system(size: 23, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.68))
+                        } else {
+                            ProgressView().tint(.white.opacity(0.8))
+                        }
+                    }
+                    .frame(width: 88, height: 52)
+                    .clipped()
+                } else {
+                    Image(systemName: current?.symbol ?? "sparkles")
+                        .font(.system(size: 25, weight: .medium))
+                        .foregroundStyle(current == nil
+                            ? Color.white.opacity(0.68)
+                            : Color(red: 0.22, green: 0.94, blue: 0.46))
+                }
             }
             .frame(width: 88, height: 52)
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.13), lineWidth: 1))
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(current?.rawValue ?? "SIN HOLO")
+                Text(current.map {
+                    appearance.catalogTitle($0.slot.privateCatalogKey, fallback: $0.rawValue)
+                } ?? "SIN HOLO")
                     .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .tracking(1.0)
                     .foregroundStyle(.white.opacity(0.94))
