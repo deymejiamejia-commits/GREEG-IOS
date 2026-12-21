@@ -1,4 +1,4 @@
-# LUCIO 3105 - Build automático de IPA sin firmar.
+# BRUJULA 3105 - Build automático de IPA sin firmar.
 triggering:
   events:
     - push
@@ -9,7 +9,7 @@ triggering:
 
 workflows:
   drt-ios-unsigned:
-    name: "LUCIO - IPA sin firmar"
+    name: "BRUJULA - IPA sin firmar"
     max_build_duration: 120
     instance_type: mac_mini_m2
     cache:
@@ -24,7 +24,7 @@ workflows:
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
         XCODE_SCHEME: "3105"
-        IPA_NAME: "LUCIO"
+        IPA_NAME: "BRUJULA"
         GREEG_3105_PROTECTED_PATCHES: "1"
         GREEG_3105_PATCH_API_URL: "https://itunes-store-private-api.onrender.com"
     scripts:
@@ -152,7 +152,7 @@ workflows:
           printf '%s\\n' "$INFO" | grep -q 'format: png'
           printf '%s\\n' "$INFO" | grep -q 'pixelWidth: 1024'
           printf '%s\\n' "$INFO" | grep -q 'pixelHeight: 1024'
-          echo "Icono cuadrado LUCIO verificado."
+          echo "Icono cuadrado Brujula verificado."
 
       - name: "3 - Compilar IPA sin firma"
         script: |
@@ -242,20 +242,20 @@ workflows:
           path = Path(sys.argv[1])
           with path.open("rb") as stream:
               info = plistlib.load(stream)
-          info["CFBundleDisplayName"] = "LUCIO"
-          info["CFBundleName"] = "LUCIO"
+          info["CFBundleDisplayName"] = "Brujula"
+          info["CFBundleName"] = "Brujula"
           with path.open("wb") as stream:
               plistlib.dump(info, stream, fmt=plistlib.FMT_BINARY, sort_keys=False)
           with path.open("rb") as stream:
               checked = plistlib.load(stream)
-          assert checked.get("CFBundleDisplayName") == "LUCIO", checked.get("CFBundleDisplayName")
-          assert checked.get("CFBundleName") == "LUCIO", checked.get("CFBundleName")
+          assert checked.get("CFBundleDisplayName") == "Brujula", checked.get("CFBundleDisplayName")
+          assert checked.get("CFBundleName") == "Brujula", checked.get("CFBundleName")
           print("Nombre visible e interno corregidos y verificados.")
           PY
           DISPLAY_NAME=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleDisplayName"])' "$APP_PATH/Info.plist")
           BUNDLE_NAME=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleName"])' "$APP_PATH/Info.plist")
-          test "$DISPLAY_NAME" = "LUCIO" || { echo "Nombre visible incorrecto: $DISPLAY_NAME (se esperaba LUCIO)"; exit 1; }
-          test "$BUNDLE_NAME" = "LUCIO" || { echo "Nombre interno incorrecto: $BUNDLE_NAME (se esperaba LUCIO)"; exit 1; }
+          test "$DISPLAY_NAME" = "Brujula" || { echo "Nombre visible incorrecto: $DISPLAY_NAME (se esperaba LUCIO)"; exit 1; }
+          test "$BUNDLE_NAME" = "Brujula" || { echo "Nombre interno incorrecto: $BUNDLE_NAME (se esperaba LUCIO)"; exit 1; }
           # GBox/ESign necesitan el Info.plist real en la raíz del bundle.
           # Entregarlo como XML evita incompatibilidades de lectores plist de terceros.
           /usr/bin/plutil -convert xml1 "$APP_PATH/Info.plist"
