@@ -1263,14 +1263,27 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     var remoteOptions: [NexusRemoteOption] {
-        catalogEntries.compactMap { key, entry in
+        let hiddenLabels: Set<String> = [
+            "BALAS MAGICAS",
+            "PECHO ANT NONE",
+            "DRAG ANT"
+        ]
+        func normalizedOptionName(_ value: String) -> String {
+            value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                .replacingOccurrences(of: "_", with: " ")
+                .replacingOccurrences(of: "-", with: " ")
+                .split(whereSeparator: \\.isWhitespace)
+                .joined(separator: " ")
+        }
+        return catalogEntries.compactMap { key, entry in
             guard let category = entry.category,
                   ["control", "hologram"].contains(category),
                   entry.enabled != false, entry.deleted != true,
-                  let title = entry.displayName, !title.isEmpty else { return nil }
+                  let title = entry.displayName, !title.isEmpty,
+                  !hiddenLabels.contains(normalizedOptionName(key)),
+                  !hiddenLabels.contains(normalizedOptionName(title)) else { return nil }
             // Los destinos de los hologramas viajan dentro del paquete privado cifrado.
             // Los controles remotos requieren target_path del catálogo.
-            
             return NexusRemoteOption(id: key, title: title, category: category)
         }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
