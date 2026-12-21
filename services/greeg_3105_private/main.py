@@ -156,7 +156,7 @@ def _seed_lucio_private_namespace() -> None:
 @app.on_event("startup")
 async def audit_render_antenna_on_startup() -> None:
     # Seed only the dedicated service when explicitly enabled in its Render environment.
-    if os.environ.get("ITUNES_STORE_SEED_GITHUB_ON_STARTUP") == "1":
+    if THREE_HOLOGRAM_PROFILE:
         try:
             if not local_storage.catalog_path("3105").exists():
                 result = await _seed_private_storage_from_github_impl()
