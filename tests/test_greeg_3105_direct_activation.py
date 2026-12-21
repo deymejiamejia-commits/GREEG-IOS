@@ -61,7 +61,7 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertIn(".frame(height: 150)", tile)
         self.assertIn(".clipShape(card)", tile)
-        self.assertIn(".background(selected ? Color(red: 0.025", tile)
+        self.assertIn(".background(selected ? Color(red: 0.075", tile)
         self.assertIn("Color.black", tile)
         self.assertIn(".interpolation(.high)", tile)
         self.assertIn(".scaledToFill()", tile)  # ambient backdrop
@@ -94,7 +94,7 @@ class DirectActivationTests(unittest.TestCase):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn("Color(red: 0.16, green: 0.98, blue: 0.43)", tile)
+        self.assertIn("let emerald = Color(red: 0.72, green: 0.34, blue: 1.0)", tile)
         self.assertIn("selected ? emerald : Color.white.opacity(0.22)", tile)
         self.assertIn("lineWidth: selected ? 1.8 : 1", tile)
         self.assertIn("selected ? emerald.opacity(0.33)", tile)
@@ -171,7 +171,8 @@ class DirectActivationTests(unittest.TestCase):
         stage = home.split("private var characterStage: some View {", 1)[1].split(
             "private var profileCard:", 1
         )[0]
-        self.assertIn("Color(red: 0.10, green: 0.70, blue: 0.30)", stage)
+        self.assertIn("selected ? mint.opacity(0.16) : panel.opacity(0.96)", stage)
+        self.assertIn("context.stroke(Path(ellipseIn: ring), with: .color(mint)", stage)
         # The supplied artwork should not receive a global color filter.
         self.assertIn("// Inicio sin imagen de fondo ni capas de iluminación.", stage)
         self.assertIn("Color.black", stage)
@@ -215,8 +216,9 @@ class DirectActivationTests(unittest.TestCase):
             self.assertIn('slot: .' + slot + ', artwork: "' + key + '"', UI)
             self.assertIn('case .' + slot + ': return "' + key + '"', SOURCE)
         self.assertIn('Text("09 EFECTOS")', UI)
-        self.assertIn('case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA"', UI)
-        self.assertIn('case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO"', UI)
+        self.assertIn('func catalogTitle(_ key: String, fallback: String)', UI)
+        self.assertIn('remoteOptions.first(where: { $0.id == key })?.title ?? fallback', UI)
+        self.assertIn('hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO")', UI)
         self.assertIn(".neblusa, .tocino,", SOURCE)
         self.assertIn("GREEGProtectedPatchDelivery.download(slot)", SOURCE)
 
