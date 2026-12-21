@@ -159,7 +159,7 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertIn('NexusEditorialBackground(slot: "holograms", fallback: "NexusHologramStudioBG")', page)
         self.assertIn(".overlay(Color.black.opacity(0.54))", page)
-        self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
+        self.assertIn('hologramTile(appearance.catalogTitle("holo_relieve"', page)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
 
     def test_selected_private_packages_prefetch_and_blue_home_theme(self):
@@ -210,7 +210,7 @@ class DirectActivationTests(unittest.TestCase):
             )
             self.assertIn('slot: .' + slot + ', artwork: "' + key + '"', UI)
             self.assertIn('case .' + slot + ': return "' + key + '"', SOURCE)
-        self.assertIn('Text("09 EFECTOS")', UI)
+        self.assertIn('Text("05 HOLOGRAMAS")', UI)
         self.assertIn('case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA"', UI)
         self.assertIn('case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO"', UI)
         self.assertIn(".neblusa, .tocino,", SOURCE)
