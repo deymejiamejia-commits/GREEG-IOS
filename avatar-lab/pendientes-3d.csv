@@ -1,0 +1,801 @@
+﻿ID;Nombre;Zona;Estado;Receta M;Receta F;Pendiente;Texturas disponibles
+203000000;Default;top;pendiente;;;Falta identificar recurso;
+203000064;Intern Uniform;top;pendiente;;Female_SC_Nurse_top_2_ingame_recipe;Falta identificar recurso;
+203000081;Panda Eyed;top;pendiente;male_tshirt_animal_001;female_tshirt_animal_001;Falta identificar recurso;
+203000082;Not Llama;top;pendiente;male_tshirt_animal_002;female_tshirt_animal_002;Falta identificar recurso;
+203000083;Puffyfish;top;pendiente;male_tshirt_animal_003;female_tshirt_animal_003;Falta identificar recurso;
+203000084;Corgi;top;pendiente;male_tshirt_animal_004;female_tshirt_animal_004;Falta identificar recurso;
+203000092;Black Leather Jacket (Female);top;pendiente;;Female_Jacket;Falta malla compatible;F
+203000093;Green Jacket (Female);top;pendiente;;Female_Jacket_002;Falta malla compatible;F
+203000097;GW2018 Jacket (Male);top;pendiente;Male_GSL_Jacket;;Falta malla compatible;M
+203000098;GW2018 T-shirt (male);top;pendiente;Male_GSL_tshirt;;Falta malla compatible;M
+203000099;GW2018 Jacket (Female);top;pendiente;;Female_GSL_Jacket;Falta malla compatible;F
+203000100;GW2018 Singlet (Female);top;pendiente;;Female_GSL_Undershirt;Falta malla compatible;F
+203000128;Racequeen Top;top;pendiente;;Female_SC_Racergirl_top_2_recipe;Falta identificar recurso;
+203000170;Bushido Robe;top;pendiente;male_tshirt_japanesestyle;female_tshirt_japanesestyle;Falta identificar recurso;
+203000172;Tsunami Jacket;top;pendiente;Male_jacket_japanspray;;Falta malla compatible;M
+203000173;Blossoms;top;pendiente;;Female_Jacket_japanflower;Falta malla compatible;F
+203000174;Foodie Jacket;top;pendiente;Male_sc_foodieboy_top_jacket;;Falta malla compatible;M
+203000183;Pink Love (Jacket);top;pendiente;;female_top_cos_Hip_hop;Falta malla compatible;F
+203000209;Avenger's Fists (Jacket);top;pendiente;male_jacket_thaiboxer;;Falta identificar recurso;
+203000211;Scribblings;top;pendiente;male_Jacket_Hiphop;;Falta malla compatible;M
+203000212;Painter;top;pendiente;;Female_Jacket_Hiphop;Falta malla compatible;F
+203000215;female_top_cos_Division_jacket_obt8Th;top;pendiente;;female_top_cos_Division_jacket_obt8Th;Falta malla compatible;F
+203000218;Rider Jacket (Female);top;pendiente;;Female_jacket_ASUS;Falta malla compatible;F
+203000220;Gillette Shirt;top;pendiente;male_sc_cop_updress_gillette;;Falta identificar recurso;
+203000222;Sexy Bunny;top;pendiente;;female_cos_rabbit;Falta identificar recurso;
+203000229;Elven Red;top;pendiente;;Female_Cos_RedCap;Falta identificar recurso;
+203000233;Mad Respect;top;pendiente;male_top_cos_violence_001;;Falta identificar recurso;
+203000244;Arms Queen (Jacket);top;pendiente;;female_Jacket_Paloma;Falta malla compatible;F
+203000249;Eastern Jacket;top;pendiente;;female_top_cos_violence_003;Falta identificar recurso;
+203000254;ROG Exclusive Jacket;top;pendiente;male_top_cos_rog;female_top_cos_rog;Falta identificar recurso;
+203000257;Pirate's Soul;top;pendiente;male_cos_sportswear_pirate_A;;Falta malla compatible;M
+203000258;Tentacle Surge;top;pendiente;;Female_cos_jacket_pirate_A;Falta malla compatible;F
+203000260;Golden Collection;top;pendiente;male_cos_hoodie_gold_s5;female_cos_hoodie_gold_s5;Falta malla compatible;F
+203000261;Master's Collection;top;pendiente;male_cos_hoodie_master_s5;female_cos_hoodie_master_s5;Falta malla compatible;F
+203000263;Blood and Wine;top;pendiente;;Female_Cos_Formaldress;Falta identificar recurso;
+203000264;Guardian Angel (Jacket);top;pendiente;male_cos_Jacket_BrazilSoldier;;Falta identificar recurso;
+203000266;Wild Nightlife;top;pendiente;;Female_cos_baseball_pattern_001;Falta malla compatible;F
+203000267;Crazy Samba;top;pendiente;;Female_cos_baseball_pattern_002;Falta malla compatible;F
+203000268;Guardian Angel (Top);top;pendiente;Male_top_SC_BrazilSoldier;;Falta identificar recurso;
+203000270;Samurai Armour;top;pendiente;;Female_Top_Cos_Samurai;Falta identificar recurso;
+203000277;Bioforge (Top);top;pendiente;Male_Top_Cos_Samurai;;Falta identificar recurso;
+203000285;Skeleton Magician (Top);top;pendiente;Male_top_cos_dayofdead;;Falta malla compatible;M
+203000286;Skeleton Mistress;top;pendiente;;Female_Top_dayofdead;Falta identificar recurso;
+203000287;Caroline's Fan Club;top;pendiente;;female_jacket_richgirl;Falta identificar recurso;
+203000295;Aristocrat;top;pendiente;;Female_Top_SC_Richgirl;Falta identificar recurso;
+203000301;Golden Glory;top;pendiente;male_shirt_top_cos_gold_s6;female_shirt_top_cos_gold_s6;Falta malla compatible;M
+203000302;Hero Duty;top;pendiente;male_shirt_top_cos_master_s6;female_shirt_top_cos_master_s6;Falta malla compatible;M
+203000318;Cave Monster Suit;top;pendiente;male_top_cos_dinosaur_bookieman;Female_top_cos_dinosaur_bookieman;Falta identificar recurso;
+203000319;Chicken Suit;top;pendiente;male_top_cos_dinosaur_chickenman;Female_top_cos_dinosaur_chickenman;Falta identificar recurso;
+203000320;Moo;top;pendiente;male_top_cos_dinosaur_cow;Female_top_cos_dinosaur_cow;Falta identificar recurso;
+203000322;Yellow Worker Suit;top;pendiente;male_top_cos_dinosaur_minion;Female_top_cos_dinosaur_minion;Falta identificar recurso;
+203000333;Gangster (Top);top;pendiente;Male_Top_Sc_Mafiaman;;Falta identificar recurso;
+203000339;Gray Leather Jacket;top;pendiente;male_cos_jacket_GangLeader;;Falta identificar recurso;
+203000347;Wukong's Jacket;top;pendiente;male_cos_Jacket_MonkeyGod;;Falta identificar recurso;
+203000355;DNA Shirt;top;pendiente;male_tshirt_top_biobody_N;female_tshirt_top_biobody_N;Falta malla compatible;M
+203000357;Season 7 Gold Jacket;top;pendiente;male_Jacket_top_cos_gold_s7;female_Jacket_top_cos_gold_s7;Falta identificar recurso;
+203000358;Season 7 Heroic Jacket;top;pendiente;male_Jacket_top_cos_master_s7;female_Jacket_top_cos_master_s7;Falta identificar recurso;
+203000376;Digital Rock (Top);top;pendiente;;Female_Top_Sc_HackerGirl;Falta identificar recurso;
+203000377;Technician Jacket;top;pendiente;;female_jacket_hacker;Falta identificar recurso;
+203000379;Love in the Air (Top);top;pendiente;male_top_cos_valentine;;Falta malla compatible;M
+203000383;Season 8 Gold Jacket;top;pendiente;male_top_cos_gold_s8;female_cos_top_cos_gold_s8;Falta identificar recurso;
+203000384;Season 8 Heroic Jacket;top;pendiente;male_top_cos_master_s8;female_cos_top_master_s8;Falta identificar recurso;
+203000393;Glacial Wizard;top;pendiente;;female_cos_snowhood;Falta identificar recurso;
+203000394;Full Moon Wizard;top;pendiente;;female_cos_sorceresshood;Falta identificar recurso;
+203000395;White Wizard;top;pendiente;;female_cos_whitehood;Falta identificar recurso;
+203000396;Ancient Wolf;top;pendiente;male_cos_anubis;;Falta identificar recurso;
+203000397;Alpha Wolf;top;pendiente;male_cos_cyberwolf;;Falta identificar recurso;
+203000398;Battle Wolf;top;pendiente;male_cos_dragonicwolf;;Falta identificar recurso;
+203000402;Blue Phoenix;top;pendiente;Male_cos_DTAC;;Falta identificar recurso;
+203000411;Bunny Suit (Top);top;pendiente;;female_top_cos_easter_A;Falta malla compatible;F
+203000415;Fist of Flame;top;pendiente;male_jacket_Samurai;;Falta identificar recurso;
+203000418;Flaming Strike (Top);top;pendiente;Male_Top_SC_Samurai;;Falta identificar recurso;
+203000433;HUAWEI Y6;top;pendiente;male_Jacket_Huawei_Y6;female_Jacket_Huawei_Y6;Falta malla compatible;M
+203000434;FFWC T-Shirt;top;pendiente;male_cos_tshirt_kingsglaive;female_cos_tshirt_kingsglaive;Falta malla compatible;M, F
+203000439;Observer 1937;top;pendiente;;Female_Top_cos_easter;Falta malla compatible;F
+203000440;Violet Dash;top;pendiente;male_cos_jajuar_A;;Falta malla compatible;M
+203000441;Golden Dash;top;pendiente;;female_cos_jajuar_A;Falta malla compatible;F
+203000446;Best Dad;top;pendiente;male_jacket_fathersday;female_jacket_fathersday;Falta malla compatible;F
+203000447;Best Mom;top;pendiente;male_jacket_mothersday;female_jacket_mothersday;Falta malla compatible;F
+203000455;Special Agent (Top);top;pendiente;;Female_Top_Sc_Agent;Falta identificar recurso;
+203000472;Agent's Windbreaker;top;pendiente;;female_Jacket_cos_Agent;Falta identificar recurso;
+203000473;Death's Shadow;top;pendiente;;female_jacket_cos_death_A;Falta malla compatible;F
+203000502;Scorpion's Revenge;top;pendiente;male_jacket_cos_desert_A;;Falta malla compatible;M
+203000503;Fire Strike;top;pendiente;;Female_jacket_cos_desert_A;Falta malla compatible;F
+203000505;Gunman Jacket;top;pendiente;male_Jacket_Hitman;;Falta identificar recurso;
+203000513;Giant Hawk;top;pendiente;;female_cos_hunter_A;Falta malla compatible;F
+203000514;Elite Hunter;top;pendiente;male_tshirt_cos_hunter_N;female_tshirt_cos_hunter_N;Falta malla compatible;M
+203000540;Street Thug (Top);top;pendiente;Male_Top_Cos_Bosozoku;;Falta identificar recurso;
+203000561;AI Jacket;top;pendiente;;female_jacket_MadeManA;Falta malla compatible;F
+203000565;Old Fashioned Jacket;top;pendiente;male_Jacket_Playboy;;Falta malla compatible;M
+203000566;Artificial Intelligence (Top);top;pendiente;;Female_Top_Sc_MadeManA;Falta identificar recurso;
+203000573;Free Fire Hoodie (Top);top;pendiente;male_cos_top_new_max;female_cos_top_new_max;Falta malla compatible;M, F
+203000610;Alok in Thought;top;pendiente;male_cos_tshirt_djmanblack;female_cos_tshirt_djmanblack;Falta malla compatible;M, F
+203000617;Season 13Gold Shirt;top;pendiente;male_cos_jacket_gold_s13;female_cos_jacket_gold_s13;Falta identificar recurso;
+203000618;Season 13Heroic Shirt;top;pendiente;male_cos_jacket_master_s13;female_cos_jacket_master_s13;Falta identificar recurso;
+203000635;Dope;top;pendiente;;female_top_cos_traphiphop_A;Falta malla compatible;F
+203000636;Whateva;top;pendiente;Male_cos_tishit_traphiphop;Female_cos_tishit_traphiphop;Falta malla compatible;M, F
+203000638;Clandestine Rebel;top;pendiente;;female_top_cos_ninjas_A;Falta identificar recurso;
+203000639;Ninjutsu;top;pendiente;male_cos_tshirt_ninjas;female_cos_tshirt_ninjas;Falta identificar recurso;
+203000647;Aurous Ascension (Top);top;pendiente;male_top_cos_cnnewyear19;;Falta malla compatible;M
+203000649;S14 Gold;top;pendiente;male_top_cos_gold_s14;female_top_cos_gold_s14;Falta identificar recurso;
+203000650;S14 Heroic;top;pendiente;male_top_cos_master_s14;female_top_cos_master_s14;Falta identificar recurso;
+203000662;Clandestine Vindicator (Top);top;pendiente;;Female_Top_Cos_Ninjas;Falta identificar recurso;
+203000687;Radioactive Jacket;top;pendiente;;female_cos_jacket_nuclear_A;Falta malla compatible;F
+203000688;Radioactive T-Shirt;top;pendiente;male_cos_tshirt_nuclear;female_cos_tshirt_nuclear;Falta malla compatible;M, F
+203000691;Windhowler T-Shirt;top;pendiente;male_cos_tishirt_furryspy;female_cos_tishirt_furryspy;Falta malla compatible;M, F
+203000694;S15 Gold;top;pendiente;male_top_cos_gold_s15;;Falta malla compatible;M
+203000695;S15 Heroic;top;pendiente;male_top_cos_master_s15;;Falta malla compatible;M
+203000703;Mr. Carrot Imp-Head (Top);top;pendiente;Male_Top_Cos_Metalhead;;Falta malla compatible;M
+203000705;Inking Affection (Top);top;pendiente;;Female_Top_Cos_Bellyband;Falta identificar recurso;
+203000711;Mr. Fiery Imp-Head (Top);top;pendiente;Male_Top_Cos_Metalhead_red;;Falta identificar recurso;
+203000713;Mr. Icy Imp-Head (Top);top;pendiente;Male_Top_Cos_Metalhead_white;;Falta identificar recurso;
+203000718;Samurai Faceless (Top);top;pendiente;Male_Top_Cos_Kendo;;Falta identificar recurso;
+203000721;Vandal Revolt (Top);top;pendiente;;Female_Top_Sc_Graffitist;Falta identificar recurso;
+203000732;Street Fox;top;pendiente;male_cos_fashionfox_A;;Falta malla compatible;M
+203000733;Style Fox;top;pendiente;;female_cos_fashionfox_A;Falta malla compatible;F
+203000734;Prism Fox;top;pendiente;male_tishit_cos_fashionfox;female_tishit_cos_fashionfox;Falta malla compatible;M, F
+203000797;Folklore;top;pendiente;male_tishirt_cos_sushikiller;female_tishirt_cos_sushikiller;Falta identificar recurso;
+203000800;War Furor;top;pendiente;;female_top_cos_apocalypse2_A;Falta malla compatible;F
+203000801;Final Folklore;top;pendiente;male_tishirt_cos_apocalypse2;female_tishirt_cos_apocalypse2;Falta identificar recurso;
+203000830;Steed On Cloud;top;pendiente;Male_Tishirt_Cos_Angeldevil;Female_Tishirt_Cos_Angeldevil;Falta identificar recurso;
+203000843;Soothsayer T-Shirt;top;pendiente;Male_Tishirt_Cos_Imperialegypt;Female_Tishirt_Cos_Imperialegypt;Falta identificar recurso;
+203000868;MAX Hoodie;top;pendiente;Male_Top_Cos_Maxhoodie;Female_Top_Cos_Maxhoodie;Falta malla compatible;M, F
+203000869;"Hayato ""Firebrand"" (Top)";top;pendiente;Male_Top_Sc_Hayato_Awakening;;Falta identificar recurso;
+203000890;Party Animal (Top);top;pendiente;;Female_Top_Sc_PartyGirl;Falta identificar recurso;
+203000893;Master of Minds (Top);top;pendiente;Male_Top_Sc_Professor;;Falta identificar recurso;
+203000902;MMA Viking (Top);top;pendiente;Male_Top_Sc_MMAFighter;;Falta identificar recurso;
+203000905;S19 Gold;top;pendiente;Male_Top_Cos_Gold_S19;;Falta malla compatible;M
+203000906;S19 Heroic;top;pendiente;Male_Top_Cos_Master_S19;;Falta malla compatible;M
+203000959;S20 Heroic;top;pendiente;;Female_Top_Cos_Master_S20;Falta malla compatible;F
+203000961;Dr. Nanotech (Top);top;pendiente;;Female_Top_Sc_Researcher;Falta identificar recurso;
+203000962;Cosmic Bounty Hunter (Top);top;pendiente;Male_Top_Sc_Bounty;;Falta identificar recurso;
+203000966;One Punch Man Suit;top;pendiente;Male_Cos_Megapunch_Cape;;Falta identificar recurso;
+203000969;Saitama T-shirt;top;pendiente;Male_Top_Cos_Megapunch_T;Female_Top_Cos_Megapunch_T;Falta malla compatible;M, F
+203000970;Fury Senior (Top);top;pendiente;Male_Top_Cos_Demonkiller;;Falta malla compatible;M
+203000990;Viper Mafia (Top);top;pendiente;;Female_Top_Cos_Underworldgang;Falta identificar recurso;
+203001006;S21 Heroic;top;pendiente;Male_Top_Cos_Master_S21;Female_Top_Cos_Master_S21;Falta malla compatible;M
+203001009;2021 Lunar New Year (Top);top;pendiente;Male_Top_Cos_Lunarfest;;Falta malla compatible;M
+203001012;Cobra Sidekick (Top);top;pendiente;;Female_Top_Cos_Cobra_A;Falta malla compatible;F
+203001013;Hurricane Delivery (Top);top;pendiente;Male_Top_Sc_Delivery;;Falta identificar recurso;
+203001014;Superstar (Top);top;pendiente;Male_Top_Sc_Superstar;;Falta identificar recurso;
+203001024;Dynamic Duo F (Top);top;pendiente;;Female_Top_Cos_Pairing;Falta malla compatible;F
+203001033;"Andrew ""the Fierce"" (Top)";top;pendiente;Male_Top_Sc_Andrew_Awakening;;Falta identificar recurso;
+203001063;City Raider (Top);top;pendiente;;Female_Top_Cos_Raider;Falta identificar recurso;
+203001072;S22 Heroic;top;pendiente;Male_Top_Cos_Master_S22;;Falta malla compatible;M
+203001073;CS-Ranked S6 Heroic;top;pendiente;Male_Top_Cos_Heroic_S06;Female_Top_Cos_Heroic_S06;Falta malla compatible;M
+203001077;The Falconer (Top);top;pendiente;Male_Top_Sc_Falconer;;Falta identificar recurso;
+203001099;Snappy;top;pendiente;Male_Cos_Whiteshark;Female_Cos_Whiteshark;Falta identificar recurso;
+203001104;Scorching Academy (Top);top;pendiente;Male_Top_Cos_Schoolgang;;Falta identificar recurso;
+203001105;Blazing Academy (Top);top;pendiente;;Female_Top_Cos_Schoolgang;Falta identificar recurso;
+203001120;S23 Heroic;top;pendiente;;Female_Top_Cos_Master_S23;Falta malla compatible;F
+203001121;CS-Ranked S7 Heroic;top;pendiente;Male_Top_Cos_Heroic_S07;Female_Top_Cos_Heroic_S07;Falta malla compatible;M
+203001124;Dangerous Fads (Top);top;pendiente;Male_Top_Sc_StreetBeat;;Falta identificar recurso;
+203001132;"Moco ""Enigma"" (Top)";top;pendiente;;Female_Top_Sc_Moco_Awakening;Falta identificar recurso;
+203001147;Goldescent Emperor (Top);top;pendiente;Male_Top_Cos_Peacock;;Falta identificar recurso;
+203001148;Peathering Empress (Top);top;pendiente;;Female_Top_Cos_Peacock;Falta identificar recurso;
+203001172;CS-Ranked S8 Heroic;top;pendiente;Male_Top_Cos_Heroic_S08;;Falta malla compatible;M
+203001173;S24 Heroic;top;pendiente;Male_Top_Cos_Master_S24;Female_Top_Cos_Master_S24;Falta malla compatible;F
+203001174;Disc Jockey (Top);top;pendiente;Male_Top_Sc_MusicBro_White;;Falta identificar recurso;
+203001175;Soloist (Top);top;pendiente;Male_Top_Sc_MusicBro_Black;;Falta identificar recurso;
+203001177;TH Championship T-Shirt;top;pendiente;Male_Top_Cos_THchampion;Female_Top_Cos_THchampion;Falta malla compatible;M
+203001182;Skull Rocker (Top);top;pendiente;;Female_Top_Cos_Evilrhythm;Falta malla compatible;F
+203001219;Phantom Predator (Top);top;pendiente;Male_Top_Cos_Soulhunter;;Falta identificar recurso;
+203001220;Ghoul Hunter (Top);top;pendiente;;Female_Top_Cos_Soulhunter;Falta identificar recurso;
+203001225;CS-Ranked S9 Heroic;top;pendiente;;Female_Top_Cos_Heroic_S09;Falta malla compatible;F
+203001226;S25 Heroic;top;pendiente;Male_Top_Cos_Master_S25;;Falta malla compatible;M
+203001228;Artsy Engineer (Top);top;pendiente;Male_Top_Sc_MuertoGuy;;Falta identificar recurso;
+203001233;Clawed Snowghost (Top);top;pendiente;Male_Top_Cos_Cyanarm_Cyan;Female_Top_Cos_Cyanarm_Cyan;Falta identificar recurso;
+203001234;Clawed Bluedevil (Top);top;pendiente;Male_Top_Cos_Cyanarm_Blue;Female_Top_Cos_Cyanarm_Blue;Falta identificar recurso;
+203001235;Clawed Magna (Top);top;pendiente;Male_Top_Cos_Cyanarm_Red;Female_Top_Cos_Cyanarm_Red;Falta identificar recurso;
+203001236;Clawed Sundown (Top);top;pendiente;Male_Top_Cos_Cyanarm_Yellow;Female_Top_Cos_Cyanarm_Yellow;Falta identificar recurso;
+203001241;We Are Venom Streetwear (Top);top;pendiente;Male_Top_Cos_Poison;;Falta malla compatible;M
+203001250;This Is Me;top;pendiente;Male_Top_Cos_Reggaeton_Tatoo;;Falta malla compatible;M
+203001272;Ghastly Creeper (Top);top;pendiente;Male_Top_Cos_Silverreaper;;Falta identificar recurso;
+203001273;Ghostly Swifter (Top);top;pendiente;;Female_Top_Cos_Silverreaper;Falta identificar recurso;
+203001288;CS-Ranked S10 Heroic;top;pendiente;Male_Top_Cos_Heroic_S10;Female_Top_Cos_Heroic_S10;Falta malla compatible;F
+203001306;Infinix T-shirt;top;pendiente;Male_Top_Cos_PKmobile;Female_Top_Cos_PKmobile;Falta malla compatible;M
+203001354;CS-Ranked S11 Heroic;top;pendiente;Male_Top_Cos_Heroic_S11;;Falta malla compatible;M
+203033003;Captain Cool (Top);top;pendiente;Male_Top_Cos_CricketGuy_old;;Falta identificar recurso;
+203033038;CS-Ranked S12 Heroic;top;pendiente;;Female_Top_Cos_Heroic_S12;Falta malla compatible;F
+203033039;S28 Heroic;top;pendiente;;Female_Top_Cos_Master_S28;Falta malla compatible;F
+203033041;Inked Samurai (Top);top;pendiente;Male_Top_Sc_Blacksmith;;Falta identificar recurso;
+203033044;Antiquated Tattoo;top;pendiente;Male_Top_Cos_TRtattoo;;Falta malla compatible;M
+203033063;None;top;pendiente;Male_Top_Cos_BoybandB_Black_N;;Falta identificar recurso;
+203033064;None;top;pendiente;Male_Top_Cos_BoybandB_Blue_N;;Falta identificar recurso;
+203033065;None;top;pendiente;Male_Top_Cos_BoybandB_Gold_N;;Falta identificar recurso;
+203033066;None;top;pendiente;Male_Top_Cos_BoybandB_Green_N;;Falta identificar recurso;
+203033067;None;top;pendiente;Male_Top_Cos_BoybandB_Pink_N;;Falta identificar recurso;
+203033068;None;top;pendiente;Male_Top_Cos_BoybandB_Purple_N;;Falta identificar recurso;
+203033069;None;top;pendiente;Male_Top_Cos_BoybandB_Silver_N;;Falta identificar recurso;
+203034011;None;top;pendiente;;;Falta identificar recurso;
+203034035;Painted Wraith (Top);top;pendiente;Male_Top_Cos_Bloody_Gangster;;Falta identificar recurso;
+203034036;Painted Ghoul (Top);top;pendiente;;Female_Top_Cos_Bloody_Gangster;Falta identificar recurso;
+203034049;CS-Ranked S13 Heroic;top;pendiente;Male_Top_Cos_Clashgold_S13;;Falta malla compatible;M
+203034051;Dolly Moco T-shirt;top;pendiente;Male_Top_Cos_Moco34;Female_Top_Cos_Moco34;Falta malla compatible;M
+203035041;Blizzard Runner Jacket;top;pendiente;;Female_Top_Cos_FcninjaA;Falta malla compatible;F
+203035042;Hungry Fishy T-shirt;top;pendiente;Male_Top_Cos_DeepseasharksA;;Falta malla compatible;M
+203035044;Crack of Dawn (Top);top;pendiente;Male_Top_Cos_Light_Darkness2;;Falta malla compatible;M
+203035045;Ray of Starlight (Top);top;pendiente;;Female_Top_Cos_Light_Darkness2;Falta malla compatible;F
+203035046;Cobalt Athlete (Top);top;pendiente;Male_Top_Cos_Sportswear35;Female_Top_Cos_Sportswear35;Falta malla compatible;M
+203035051;CS-Ranked S14 Heroic;top;pendiente;;Female_Top_Cos_Heroic_S14;Falta malla compatible;F
+203035052;BR-Ranked S30 Heroic;top;pendiente;;Female_Top_Cos_Master_S30;Falta malla compatible;F
+203035053;Squeeze Tee;top;pendiente;Male_Top_Cos_Painting;;Falta malla compatible;M
+203035058;Flame Art T-shirt;top;pendiente;Male_Top_Cos_Fire_MY;Female_Top_Cos_Fire_MY;Falta malla compatible;M
+203036000;Her Majesty (Top);top;pendiente;;Female_Top_Sc_GangGirl;Falta identificar recurso;
+203036033;Electro Evil Jacket;top;pendiente;Male_Top_Cos_FrankensteinA;;Falta malla compatible;M
+203036034;Goldshock Evil Jacket;top;pendiente;;Female_Top_Cos_FrankensteinA;Falta malla compatible;F
+203036035;Cyber Frost Jacket;top;pendiente;Male_Top_Cos_IcewizardA;;Falta malla compatible;M
+203036040;CBF Ocean Jersey (Top);top;pendiente;Male_Top_Cos_BRfootball_Blue01;Female_Top_Cos_BRfootball_Blue01;Falta malla compatible;M, F
+203036041;Incandescent Tattoo;top;pendiente;Male_Top_Cos_Ghost_TH;;Falta malla compatible;M
+203036043;BR-Ranked S31 Heroic;top;pendiente;Male_Top_Cos_Rank31;;Falta malla compatible;M
+203037028;BR-Ranked S32 Heroic;top;pendiente;;Female_Top_Cos_Rank32;Falta malla compatible;F
+203037034;Carla's Dreams (Top);top;pendiente;Male_Top_Cos_Cdband;Female_Top_Cos_Cdband;Falta malla compatible;M
+203037038;Cyber Desert (Top);top;pendiente;Male_Top_Cos_WesternhunterA;;Falta malla compatible;M
+203037039;Cyber Dunes (Top);top;pendiente;;Female_Top_Cos_WesternhunterA;Falta malla compatible;F
+203037053;Retro Tech Top;top;pendiente;Male_Top_Cos_EmojiA;Female_Top_Cos_EmojiA;Falta malla compatible;M
+203037997;Custom Jersey 3 - Top;top;pendiente;Male_Top_Cos_WS_Soccer03;Female_Top_Cos_WS_Soccer03;Falta identificar recurso;
+203037998;Custom Jersey 1 - Top;top;pendiente;Male_Top_Cos_WS_Soccer01;Female_Top_Cos_WS_Soccer01;Falta identificar recurso;
+203037999;Custom Jersey 2 - Top;top;pendiente;Male_Top_Cos_WS_Soccer02;Female_Top_Cos_WS_Soccer02;Falta identificar recurso;
+203038000;Dusk Wildcat (Top);top;pendiente;Male_Top_Cos_Hellcat;;Falta identificar recurso;
+203038001;Night Bite (Top);top;pendiente;;Female_Top_Cos_Hellcat;Falta identificar recurso;
+203038002;Achiever Jacket;top;pendiente;Male_Top_Cos_Goal_Jacket;Female_Top_Cos_Goal_Jacket;Falta malla compatible;M
+203038003;Achiever T-Shirt;top;pendiente;Male_Top_Cos_Goal_Tshirt;Female_Top_Cos_Goal_Tshirt;Falta malla compatible;M
+203038006;Plated Wanderlust (Top);top;pendiente;Male_Top_Cos_Swallow;;Falta identificar recurso;
+203038007;Risen Wanderlust (Top);top;pendiente;;Female_Top_Cos_Swallow;Falta identificar recurso;
+203038018;Rebel's Anthem (Top);top;pendiente;;Female_Top_Cos_Mullet;Falta identificar recurso;
+203038023;Myth Nightrider (Top);top;pendiente;Male_Top_Cos_Darkskeleton;Female_Top_Cos_Darkskeleton;Falta identificar recurso;
+203038025;Fine 'n' Fresh (Top);top;pendiente;Male_Top_Sc_Designer;;Falta malla compatible;M
+203038031;CS-Ranked S17 Heroic;top;pendiente;Male_Top_Cos_CSRank17;;Falta malla compatible;M
+203038032;BR-Ranked S33 Heroic;top;pendiente;Male_Top_Cos_Rank33;;Falta malla compatible;M
+203038033;Pop-Pow T-Shirt;top;pendiente;Male_Top_Cos_ES;Female_Top_Cos_ES;Falta malla compatible;M
+203038050;Primal Wrath (Top);top;pendiente;Male_Top_Cos_Samurai_01;;Falta malla compatible;M
+203038059;Elite Pink Love (Top);top;pendiente;;Female_Top_Cos_Hiphop_New;Falta malla compatible;F
+203038060;Elite Miss Doombringer (Top);top;pendiente;;Female_Top_Cos_Madmax_New;Falta malla compatible;F
+203039012;Prodigal Doom (Top);top;pendiente;Male_Top_Cos_Muerte;;Falta identificar recurso;
+203039013;Golden Doom (Top);top;pendiente;;Female_Top_Cos_Muerte;Falta identificar recurso;
+203039017;Annihilation Fever (Top);top;pendiente;Male_Top_Cos_Thug;;Falta identificar recurso;
+203039033;Thunder Raider (Top);top;pendiente;Male_Top_Cos_Raiden;;Falta identificar recurso;
+203039040;BR-Ranked S34 Heroic;top;pendiente;;Female_Top_Cos_Rank34;Falta malla compatible;F
+203039045;Vengeful Beast (Top);top;pendiente;Male_Top_Sc_Villain;;Falta identificar recurso;
+203039046;Rageblast (Top);top;pendiente;Male_Top_Sc_Demolitionist_Awakening;;Falta identificar recurso;
+203039055;Golden Fusion (Top);top;pendiente;;Female_Top_Cos_Phantomjazz;Falta identificar recurso;
+203040002;Theory of Nano (Top);top;pendiente;;Female_Top_Sc_Nanoscientist;Falta identificar recurso;
+203040027;Ocean Depths (Top);top;pendiente;Male_Top_Cos_Fishbone;;Falta identificar recurso;
+203040028;Aqua Nights (Top);top;pendiente;;Female_Top_Cos_Fishbone;Falta identificar recurso;
+203040035;BR-Ranked S35 Heroic;top;pendiente;Male_Top_Cos_Rank35;;Falta malla compatible;M
+203040037;Arctic Blaze Jersey;top;pendiente;Male_Top_Cos_Shuttlecock_Red2;Female_Top_Cos_Shuttlecock_Red2;Falta malla compatible;M
+203040038;Cherry Coal Jersey;top;pendiente;Male_Top_Cos_Shuttlecock_RedBlack;Female_Top_Cos_Shuttlecock_RedBlack;Falta malla compatible;M
+203040042;CS-Ranked S20 Heroic;top;pendiente;Male_Top_Cos_CSRank20;;Falta malla compatible;M
+203040043;Alok's Beat Threads (Top);top;pendiente;Male_Top_Sc_Djmale_Awakening;;Falta identificar recurso;
+203040045;Alok's Beat Threads (Top);top;pendiente;Male_Top_Sc_Djmale_Awakening;;Falta identificar recurso;
+203041005;Shadow Bounty (Top);top;pendiente;;Female_Top_Sc_Assassingirl;Falta identificar recurso;
+203041028;Free Spirit (Top);top;pendiente;Male_Top_Cos_Festival_ID;Female_Top_Cos_Festival_ID;Falta malla compatible;M
+203041029;FFTC The Pro (Top);top;pendiente;Male_Top_Cos_Esports_TH;Female_Top_Cos_Esports_TH;Falta malla compatible;M
+203041033;Sunburst Jersey;top;pendiente;Male_Top_Cos_Football_EU01;Female_Top_Cos_Football_EU01;Falta malla compatible;M
+203041038;You Are Honor (Top);top;pendiente;Male_Top_Cos_Reputation;Female_Top_Cos_Reputation;Falta malla compatible;M
+203041041;Meaning of Blade (Top);top;pendiente;Male_Top_Cos_Kendo23;;Falta identificar recurso;
+203042028;Fiery Radiance (Top);top;pendiente;Male_Top_Cos_Blazing;;Falta identificar recurso;
+203042032;Untamed Flame (Top);top;pendiente;Male_Top_Sc_Superteen;;Falta identificar recurso;
+203043000;Mechanical Genius (Top);top;pendiente;Male_Top_Sc_Geek;;Falta identificar recurso;
+203043037;Puma Speedster (Top);top;pendiente;Male_Top_Cos_Cougar;;Falta malla compatible;M
+203043042;An Honor Rest (Top);top;pendiente;Male_Top_Cos_Reputation43;Female_Top_Cos_Reputation43;Falta malla compatible;M
+203044025;Gym Uniform (Top);top;pendiente;Male_Top_Cos_Sport_TH;;Falta malla compatible;M
+203044028;Dual Guardian (Top);top;pendiente;Male_Top_Sc_Dualman;;Falta identificar recurso;
+203045029;FFNS3 Hoodie;top;pendiente;Male_Top_Cos_Esports_ID;;Falta malla compatible;M
+203045030;Doctor Maniac (Top);top;pendiente;;Female_Top_Sc_Electricgirl;Falta identificar recurso;
+203045031;Say JKT48! (Top);top;pendiente;Male_Top_Cos_POPID;Female_Top_Cos_POPID;Falta malla compatible;M
+203046025;Shadow Prowler (Top);top;pendiente;Male_Top_Cos_Dreadlocks;;Falta identificar recurso;
+203046026;Shadow Dancer (Top);top;pendiente;;Female_Top_Cos_Dreadlocks;Falta identificar recurso;
+203046028;Aero Ready (Top);top;pendiente;;Female_Top_Cos_Sportswear_BW;Falta malla compatible;F
+203046032;FFWS 2024 Fall T-shirt;top;pendiente;Male_Top_Cos_FFWS_SF;Female_Top_Cos_FFWS_SF;Falta malla compatible;M
+203046033;Gloo Artist (Top);top;pendiente;;Female_Top_Sc_MischiefGirl;Falta identificar recurso;
+203046058;Dusky Mood Jacket;top;pendiente;Male_Top_Cos_Trending_TH;;Falta malla compatible;M
+204000000;Default;bottom;pendiente;;;Falta identificar recurso;
+204000044;Ford's Navy Pants;bottom;pendiente;Male_SC_Seaman_leg_ingame_recipe;;Falta identificar recurso;
+204000045;Olivia's Short Skirt;bottom;pendiente;;Female_SC_Nurse_leg_ingame_recipe;Falta identificar recurso;
+204000048;Military Pants (Alternative);bottom;pendiente;Male_SC_Cop_leg_2_recipe;;Falta identificar recurso;
+204000049;Cadet Trousers;bottom;pendiente;Male_SC_Seaman_leg_2_ingame_recipe;;Falta malla compatible;M
+204000050;Intern Short Skirt;bottom;pendiente;;Female_SC_Nurse_leg_2_ingame_recipe;Falta identificar recurso;
+204000051;Training Pants;bottom;pendiente;;Female_SC_Runner_leg_2_ingame_recipe;Falta identificar recurso;
+204000062;Nikita's Security Pants;bottom;pendiente;;Female_SC_Suit_bottom_recipe;Falta identificar recurso;
+204000063;Nikita's Bodyguard Pants;bottom;pendiente;;Female_SC_Suit_bottom_2_recipe;Falta identificar recurso;
+204000073;GW2018 Skirt (Female);bottom;pendiente;;Female_GSL_Skirt;Falta malla compatible;F
+204000075;Racer Shorts;bottom;pendiente;;Female_SC_Racergirl_bottom_recipe;Falta identificar recurso;
+204000076;Racequeen Shorts;bottom;pendiente;;Female_SC_Racergirl_bottom_2_recipe;Falta identificar recurso;
+204000107;Avenger's Fists (Legs);bottom;pendiente;Male_Bottom_Sc_Thaiboxer;;Falta identificar recurso;
+204000121;Artículo 204000121;bottom;pendiente;;;Falta identificar recurso;
+204000127;Gillette Pants;bottom;pendiente;male_sc_cop_pants_gillette;;Falta identificar recurso;
+204000140;Arms Queen (Pants);bottom;pendiente;;female_bottom_sc_armsdealer;Falta identificar recurso;
+204000146;ROG Exclusive Pants;bottom;pendiente;male_bottom_cos_rog;famale_bottom_cos_rog;Falta identificar recurso;
+204000151;Male_bottom_SC_BrazilSoldier;bottom;pendiente;Male_bottom_SC_BrazilSoldier;;Falta identificar recurso;
+204000165;Skeleton Magician (Bottom);bottom;pendiente;Male_bottom_cos_dayofdead;;Falta malla compatible;M
+204000188;Gangster (Bottom);bottom;pendiente;Male_Bottom_Sc_Mafiaman;;Falta identificar recurso;
+204000209;Tempered Will (Bottom);bottom;pendiente;;Female_Bottom_Cos_Urbannomad;Falta malla compatible;F
+204000213;Digital Rock (Bottom);bottom;pendiente;;Female_Bottom_Sc_HackerGirl;Falta identificar recurso;
+204000215;Flying Heart (Bottom);bottom;pendiente;;female_bottom_cos_valentine;Falta malla compatible;F
+204000224;Trench Princess (Bottom);bottom;pendiente;;Female_Bottom_Cos_Fish;Falta identificar recurso;
+204000340;Artificial Intelligence (Bottom);bottom;pendiente;;Female_Bottom_Sc_MadeManA;Falta identificar recurso;
+204000401;Loose Cannon (Bottom);bottom;pendiente;;Female_Bottom_Sc_Tomboy;Falta identificar recurso;
+204000425;Art of Demolition (Bottom);bottom;pendiente;Male_Bottom_Sc_Demolitionist;;Falta identificar recurso;
+204000457;Kendoka Blindfold (Bottom);bottom;pendiente;;Female_Bottom_Cos_Kendo;Falta identificar recurso;
+204000472;Kpop Stardom (Bottom);bottom;pendiente;;Female_Bottom_Sc_KpopSinger;Falta identificar recurso;
+204000507;Eternal Spirit (Bottom);bottom;pendiente;;female_bottom_cos_urbannomad1;Falta identificar recurso;
+204000585;Party Animal (Bottom);bottom;pendiente;;Female_Bottom_Sc_PartyGirl;Falta identificar recurso;
+204000588;Master of Minds (Bottom);bottom;pendiente;Male_Bottom_Sc_Professor;;Falta identificar recurso;
+204000595;MMA Viking (Bottom);bottom;pendiente;Male_Bottom_Sc_MMAFighter;;Falta identificar recurso;
+204000608;Gentleman by Day (Bottom);bottom;pendiente;Male_Bottom_Cos_Whiteblazer;;Falta identificar recurso;
+204000644;Dr. Nanotech (Bottom);bottom;pendiente;;Female_Bottom_Sc_Researcher;Falta identificar recurso;
+204000645;Cosmic Bounty Hunter (Bottom);bottom;pendiente;Male_Bottom_Sc_Bounty;;Falta identificar recurso;
+204000668;Viper Mafia (Bottom);bottom;pendiente;;Female_Bottom_Cos_Underworldgang;Falta identificar recurso;
+204000687;Hurricane Delivery (Bottom);bottom;pendiente;Male_Bottom_Sc_Delivery;;Falta identificar recurso;
+204000688;Superstar (Bottom);bottom;pendiente;Male_Bottom_Sc_Superstar;;Falta identificar recurso;
+204000695;Dynamic Duo M (Bottom);bottom;pendiente;Male_Bottom_Cos_Pairing;;Falta malla compatible;M
+204000704;"Andrew ""the Fierce"" (Bottom)";bottom;pendiente;Male_Bottom_Sc_Andrew_Awakening;;Falta identificar recurso;
+204000728;City Raider (Bottom);bottom;pendiente;;Female_Bottom_Cos_Raider;Falta identificar recurso;
+204000740;The Falconer (Bottom);bottom;pendiente;Male_Bottom_Sc_Falconer;;Falta identificar recurso;
+204000759;Scorching Academy (Bottom);bottom;pendiente;Male_Bottom_Cos_Schoolgang;;Falta identificar recurso;
+204000760;Blazing Academy (Bottom);bottom;pendiente;;Female_Bottom_Cos_Schoolgang;Falta identificar recurso;
+204000785;"Moco ""Enigma"" (Bottom)";bottom;pendiente;;Female_Bottom_Sc_Moco_Awakening;Falta identificar recurso;
+204000794;Goldescent Emperor (Bottom);bottom;pendiente;Male_Bottom_Cos_Peacock;;Falta identificar recurso;
+204000795;Peathering Empress (Bottom);bottom;pendiente;;Female_Bottom_Cos_Peacock;Falta identificar recurso;
+204000855;Phantom Predator (Bottom);bottom;pendiente;Male_Bottom_Cos_Soulhunter;;Falta identificar recurso;
+204000856;Ghoul Hunter (Bottom);bottom;pendiente;;Female_Bottom_Cos_Soulhunter;Falta identificar recurso;
+204000862;Artsy Engineer (Bottom);bottom;pendiente;Male_Bottom_Sc_MuertoGuy;;Falta identificar recurso;
+204000867;Clawed Snowghost (Bottom);bottom;pendiente;Male_Bottom_Cos_Cyanarm_Cyan;Female_Bottom_Cos_Cyanarm_Cyan;Falta identificar recurso;
+204000868;Clawed Bluedevil (Bottom);bottom;pendiente;Male_Bottom_Cos_Cyanarm_Blue;Female_Bottom_Cos_Cyanarm_Blue;Falta identificar recurso;
+204000869;Clawed Magna (Bottom);bottom;pendiente;Male_Bottom_Cos_Cyanarm_Red;Female_Bottom_Cos_Cyanarm_Red;Falta identificar recurso;
+204000870;Clawed Sundown (Bottom);bottom;pendiente;Male_Bottom_Cos_Cyanarm_Yellow;Female_Bottom_Cos_Cyanarm_Yellow;Falta identificar recurso;
+204000901;Ghastly Creeper (Bottom);bottom;pendiente;Male_Bottom_Cos_Silverreaper;;Falta identificar recurso;
+204000902;Ghostly Swifter (Bottom);bottom;pendiente;;Female_Bottom_Cos_Silverreaper;Falta identificar recurso;
+204000923;Storm Watcher (Bottom);bottom;pendiente;Male_Bottom_Sc_WinterGuy;;Falta identificar recurso;
+204033003;Captain Cool (Bottom);bottom;pendiente;Male_Top_Cos_CricketGuy_old;;Falta identificar recurso;
+204033032;Inked Samurai (Bottom);bottom;pendiente;Male_Bottom_Sc_Blacksmith;;Falta identificar recurso;
+204034009;Sightless Assassin (Bottom);bottom;pendiente;Male_Bottom_Sc_Tracker;;Falta identificar recurso;
+204034010;None;bottom;pendiente;;;Falta identificar recurso;
+204034034;Painted Wraith (Bottom);bottom;pendiente;Male_Bottom_Cos_Bloody_Gangster;;Falta identificar recurso;
+204034035;Painted Ghoul (Bottom);bottom;pendiente;;Female_Bottom_Cos_Bloody_Gangster;Falta identificar recurso;
+204036000;Her Majesty (Bottom);bottom;pendiente;;Female_Bottom_Sc_GangGirl;Falta identificar recurso;
+204037034;Cyber Desert (Bottom);bottom;pendiente;Male_Bottom_Cos_WesternhunterA;;Falta malla compatible;M
+204037035;Cyber Dunes (Bottom);bottom;pendiente;;Female_Bottom_Cos_WesternhunterA;Falta malla compatible;F
+204037134;Cyber Desert (Shoes);bottom;pendiente;Male_Shoe_Cos_WesternhunterA;;Falta malla compatible;M
+204037135;Cyber Dunes (Shoes);bottom;pendiente;;Female_Shoe_Cos_WesternhunterA;Falta malla compatible;F
+204037997;Custom Jersey 3 - Bottom;bottom;pendiente;Male_Bottom_Cos_WS_Soccer02;Female_Bottom_Cos_WS_Soccer02;Falta identificar recurso;
+204037998;Custom Jersey 1 - Bottom;bottom;pendiente;Male_Bottom_Cos_WS_Soccer01;Female_Bottom_Cos_WS_Soccer01;Falta identificar recurso;
+204037999;Custom Jersey 2 - Bottom;bottom;pendiente;Male_Bottom_Cos_WS_Soccer02;Female_Bottom_Cos_WS_Soccer02;Falta identificar recurso;
+204038000;Dusk Wildcat (Bottom);bottom;pendiente;Male_Bottom_Cos_Hellcat;;Falta identificar recurso;
+204038001;Night Bite (Bottom);bottom;pendiente;;Female_Bottom_Cos_Hellcat;Falta identificar recurso;
+204038004;Plated Wanderlust (Bottom);bottom;pendiente;Male_Bottom_Cos_Swallow;;Falta identificar recurso;
+204038005;Risen Wanderlust (Bottom);bottom;pendiente;;Female_Bottom_Cos_Swallow;Falta identificar recurso;
+204038016;Rebel's Anthem (Bottom);bottom;pendiente;;Female_Bottom_Cos_Mullet;Falta identificar recurso;
+204038021;Myth Nightrider (Bottom);bottom;pendiente;Male_Bottom_Cos_Darkskeleton;Female_Bottom_Cos_Darkskeleton;Falta identificar recurso;
+204038023;Fine 'n' Fresh (Bottom);bottom;pendiente;Male_Bottom_Sc_Designer;;Falta malla compatible;M
+204038053;Elite Way of the Bushido (Bottom);bottom;pendiente;Male_Bottom_Cos_Sakura_New;;Falta malla compatible;M
+204039012;Prodigal Doom (Bottom);bottom;pendiente;Male_Bottom_Cos_Muerte;;Falta identificar recurso;
+204039013;Golden Doom (Bottom);bottom;pendiente;;Female_Bottom_Cos_Muerte;Falta identificar recurso;
+204039017;Annihilation Fever (Bottom);bottom;pendiente;Male_Bottom_Cos_Thug;;Falta identificar recurso;
+204039033;Thunder Raider (Bottom);bottom;pendiente;Male_Bottom_Cos_Raiden;;Falta identificar recurso;
+204039039;Street Fox Pants (F);bottom;pendiente;;Female_Bottom_Cos_Bosozoku23;Falta malla compatible;F
+204039040;Street Fox Pants (M);bottom;pendiente;Male_Bottom_Cos_Bosozoku23;;Falta malla compatible;M
+204039041;Vengeful Beast (Bottom);bottom;pendiente;Male_Bottom_Sc_Villain;;Falta identificar recurso;
+204039042;Rageblast (Bottom);bottom;pendiente;Male_Bottom_Sc_Demolitionist_Awakening;;Falta identificar recurso;
+204039050;Golden Fusion (Bottom);bottom;pendiente;;Female_Bottom_Cos_Phantomjazz;Falta identificar recurso;
+204040002;Theory of Nano (Bottom);bottom;pendiente;;Female_Bottom_Sc_Nanoscientist;Falta identificar recurso;
+204040027;Ocean Depths (Bottom);bottom;pendiente;Male_Bottom_Cos_Fishbone;;Falta identificar recurso;
+204040028;Aqua Nights (Bottom);bottom;pendiente;;Female_Bottom_Cos_Fishbone;Falta identificar recurso;
+204040040;Alok's Beat Threads (Bottom);bottom;pendiente;Male_Bottom_Sc_Djmale_Awakening;;Falta identificar recurso;
+204040043;Alok's Beat Threads (Bottom);bottom;pendiente;Male_Bottom_Sc_Djmale_Awakening;;Falta identificar recurso;
+204041005;Shadow Bounty (Bottom);bottom;pendiente;;Female_Bottom_Sc_Assassingirl;Falta identificar recurso;
+204041033;Meaning of Blade (Bottom);bottom;pendiente;Male_Bottom_Cos_Kendo23;;Falta identificar recurso;
+204042026;Fiery Radiance (Bottom);bottom;pendiente;Male_Bottom_Cos_Blazing;;Falta identificar recurso;
+204042029;Untamed Flame (Bottom);bottom;pendiente;Male_Bottom_Sc_Superteen;;Falta identificar recurso;
+204043000;Mechanical Genius (Bottom);bottom;pendiente;Male_Bottom_Sc_Geek;;Falta identificar recurso;
+204043038;An Honor Rest (Bottom);bottom;pendiente;Male_Bottom_Cos_Reputation43;Female_Bottom_Cos_Reputation43;Falta malla compatible;M
+204044025;Gym Uniform (Bottom);bottom;pendiente;Male_Bottom_Cos_Sport_TH;;Falta malla compatible;M
+204044026;Dual Guardian (Bottom);bottom;pendiente;Male_Bottom_Sc_Dualman;;Falta identificar recurso;
+204045026;Doctor Maniac (Bottom);bottom;pendiente;;Female_Bottom_Sc_Electricgirl;Falta identificar recurso;
+204046023;Shadow Prowler (Bottom);bottom;pendiente;Male_Bottom_Cos_Dreadlocks;;Falta identificar recurso;
+204046024;Shadow Dancer (Bottom);bottom;pendiente;;Female_Bottom_Cos_Dreadlocks;Falta identificar recurso;
+204046026;Aero Ready (Bottom);bottom;pendiente;;Female_Bottom_Cos_Sportswear_BW;Falta malla compatible;F
+204046028;Gloo Artist (Bottom);bottom;pendiente;;Female_Bottom_Sc_MischiefGirl;Falta identificar recurso;
+205000000;Default;shoe;pendiente;;;Falta identificar recurso;
+205000031;Police Boots (Alternative);shoe;pendiente;Male_SC_Cop_feet_2_recipe;;Falta identificar recurso;
+205000033;Intern Shoes;shoe;pendiente;;Female_SC_Nurse_feet_2_ingame_recipe;Falta identificar recurso;
+205000034;Training Shoes;shoe;pendiente;;Female_SC_Runner_feet_2_ingame_recipe;Falta identificar recurso;
+205000035;Swifts;shoe;pendiente;male_shoes_007;female_shoes_007;Falta identificar recurso;
+205000047;High Heels (Black);shoe;pendiente;;Female_SC_Suit_shoe_2_recipe;Falta identificar recurso;
+205000052;GW2018 Shoes;shoe;pendiente;male_GSL_Shoes;;Falta identificar recurso;
+205000053;GW2018 Shoes (Female);shoe;pendiente;;Female_GSL_Shoes;Falta malla compatible;F
+205000055;Racer Shoes;shoe;pendiente;;Female_SC_Racergirl_shoe_recipe;Falta identificar recurso;
+205000056;Racequeen Boots;shoe;pendiente;;Female_SC_Racergirl_shoe_2_recipe;Falta identificar recurso;
+205000074;Bamboo Brawler;shoe;pendiente;;;Falta identificar recurso;
+205000100;Artículo 205000100;shoe;pendiente;;;Falta identificar recurso;
+205000120;Promoted (Shoes);shoe;pendiente;male_shoe_cos_levelup;female_shoe_cos_levelup;Falta malla compatible;M
+205000121;Guardian Angel (Shoes);shoe;pendiente;Male_shoe_SC_BrazilSoldier;;Falta identificar recurso;
+205000178;Digital Rock (Shoes);shoe;pendiente;;Female_Shoe_Sc_HackerGirl;Falta identificar recurso;
+205000221;Special Agent (Shoes);shoe;pendiente;;Female_Shoe_Sc_Agent;Falta identificar recurso;
+205000294;Artificial Intelligence (Shoes);shoe;pendiente;;Female_Shoe_Sc_MadeManA;Falta identificar recurso;
+205000298;Old Fashioned (Shoes);shoe;pendiente;Male_Shoe_Sc_Playboy;;Falta identificar recurso;
+205000341;The Beat Composer (Shoes);shoe;pendiente;Male_Shoe_Cos_Djmale;;Falta identificar recurso;
+205000353;Loose Cannon (Shoes);shoe;pendiente;;Female_Shoes_Sc_Tomboy;Falta identificar recurso;
+205000375;Art of Demolition (Shoes);shoe;pendiente;Male_Shoe_Sc_Demolitionist;;Falta identificar recurso;
+205000379;"Kelly ""the Swift"" (Shoes)";shoe;pendiente;;Female_Shoe_Sc_Kelly_Awakening;Falta identificar recurso;
+205000403;Urban Rager (Shoes);shoe;pendiente;Male_Shoe_Sc_Parkourguy;;Falta identificar recurso;
+205000407;Vandal Revolt (Shoes);shoe;pendiente;;Female_Shoe_Sc_Graffitist;Falta identificar recurso;
+205000420;Kpop Stardom (Shoes);shoe;pendiente;;Female_Shoe_Sc_KpopSinger;Falta identificar recurso;
+205000452;Glacier Devil Hunter (Shoes);shoe;pendiente;male_shoe_cos_gothichunter;;Falta malla compatible;M
+205000458;Game Streamer (Shoes);shoe;pendiente;Male_Shoe_Sc_StreamerGuy;;Falta identificar recurso;
+205000472;Private Eye (Shoes);shoe;pendiente;;Female_Shoe_Sc_Detective;Falta identificar recurso;
+205000492;Justice Fighter (Shoes);shoe;pendiente;Male_Shoe_Sc_SwatGuy;;Falta identificar recurso;
+205000513;"Hayato ""Firebrand"" (Shoes)";shoe;pendiente;Male_Shoe_Sc_Hayato_Awakening;;Falta identificar recurso;
+205000528;Party Animal (Shoes);shoe;pendiente;;Female_Shoe_Sc_PartyGirl;Falta identificar recurso;
+205000531;Master of Minds (Shoes);shoe;pendiente;Male_Shoe_Sc_Professor;;Falta identificar recurso;
+205000538;MMA Viking (Shoes);shoe;pendiente;Male_Shoe_Sc_MMAFighter;;Falta identificar recurso;
+205000585;Dr. Nanotech (Shoes);shoe;pendiente;;Female_Shoe_Sc_Researcher;Falta identificar recurso;
+205000586;Cosmic Bounty Hunter (Shoes);shoe;pendiente;Male_Shoe_Sc_Bounty;;Falta identificar recurso;
+205000609;Viper Mafia (Shoes);shoe;pendiente;;Female_Shoe_Cos_Underworldgang;Falta identificar recurso;
+205000628;Hurricane Delivery (Shoes);shoe;pendiente;Male_Shoe_Sc_Delivery;;Falta identificar recurso;
+205000629;Superstar (Shoes);shoe;pendiente;Male_Shoe_Sc_Superstar;;Falta identificar recurso;
+205000645;"Andrew ""the Fierce"" (Shoes)";shoe;pendiente;Male_Shoe_Sc_Andrew_Awakening;;Falta identificar recurso;
+205000669;City Raider (Shoes);shoe;pendiente;;Female_Shoe_Cos_Raider;Falta identificar recurso;
+205000682;The Falconer (Shoes);shoe;pendiente;Male_Shoe_Sc_Falconer;;Falta identificar recurso;
+205000699;Scorching Academy (Shoes);shoe;pendiente;Male_Shoe_Cos_Schoolgang;;Falta identificar recurso;
+205000700;Blazing Academy (Shoes);shoe;pendiente;;Female_Shoe_Cos_Schoolgang;Falta identificar recurso;
+205000716;"Moco ""Enigma"" (Shoes)";shoe;pendiente;;Female_Shoe_Sc_Moco_Awakening;Falta identificar recurso;
+205000725;Goldescent Emperor (Shoes);shoe;pendiente;Male_Shoe_Cos_Peacock;;Falta identificar recurso;
+205000726;Peathering Empress (Shoes);shoe;pendiente;;Female_Shoe_Cos_Peacock;Falta identificar recurso;
+205000749;Disc Jockey (Shoes);shoe;pendiente;Male_Shoe_Sc_MusicBro_White;;Falta identificar recurso;
+205000750;Soloist (Shoes);shoe;pendiente;Male_Shoe_Sc_MusicBro_Black;;Falta identificar recurso;
+205000781;Phantom Predator (Shoes);shoe;pendiente;Male_Shoe_Cos_Soulhunter;;Falta identificar recurso;
+205000782;Ghoul Hunter (Shoes);shoe;pendiente;;Female_Shoe_Cos_Soulhunter;Falta identificar recurso;
+205000793;Clawed Snowghost (Shoes);shoe;pendiente;Male_Shoe_Cos_Cyanarm_Cyan;Female_Shoe_Cos_Cyanarm_Cyan;Falta identificar recurso;
+205000794;Clawed Bluedevil (Shoes);shoe;pendiente;Male_Shoe_Cos_Cyanarm_Blue;Female_Shoe_Cos_Cyanarm_Blue;Falta identificar recurso;
+205000795;Clawed Magna (Shoes);shoe;pendiente;Male_Shoe_Cos_Cyanarm_Red;Female_Shoe_Cos_Cyanarm_Red;Falta identificar recurso;
+205000796;Clawed Sundown (Shoes);shoe;pendiente;Male_Shoe_Cos_Cyanarm_Yellow;Female_Shoe_Cos_Cyanarm_Yellow;Falta identificar recurso;
+205000822;Ghastly Creeper (Shoes);shoe;pendiente;Male_Shoe_Cos_Silverreaper;;Falta identificar recurso;
+205000823;Ghostly Swifter (Shoes);shoe;pendiente;;Female_Shoe_Cos_Silverreaper;Falta identificar recurso;
+205033003;Captain Cool (Shoes);shoe;pendiente;Male_Top_Cos_CricketGuy_old;;Falta identificar recurso;
+205033030;Inked Samurai (Shoes);shoe;pendiente;Male_Shoe_Sc_Blacksmith;;Falta identificar recurso;
+205034009;Sightless Assassin (Shoes);shoe;pendiente;Male_Shoe_Sc_Tracker;;Falta identificar recurso;
+205034010;None;shoe;pendiente;;;Falta identificar recurso;
+205034034;Painted Wraith (Shoes);shoe;pendiente;Male_Shoe_Cos_Bloody_Gangster;;Falta identificar recurso;
+205034035;Painted Ghoul (Shoes);shoe;pendiente;;Female_Shoe_Cos_Bloody_Gangster;Falta identificar recurso;
+205034038;Beast Warrior (Shoes);shoe;pendiente;Male_Shoe_Cos_Festival_ME;;Falta malla compatible;M
+205036000;Her Majesty (Shoes);shoe;pendiente;;Female_Shoe_Sc_GangGirl;Falta identificar recurso;
+205037039;Glorious Cricketer (Shoes);shoe;pendiente;Male_Shoe_Cos_Cricket_Green;;Falta malla compatible;M
+205037139;Glorious Cricketer (Head);shoe;pendiente;Male_Hair_Cos_Cricket_Green;;Falta malla compatible;M
+205038000;Dusk Wildcat (Shoes);shoe;pendiente;Male_Shoe_Cos_Hellcat;;Falta identificar recurso;
+205038001;Night Bite (Shoes);shoe;pendiente;;Female_Shoe_Cos_Hellcat;Falta identificar recurso;
+205038004;Plated Wanderlust (Shoes);shoe;pendiente;Male_Shoe_Cos_Swallow;;Falta identificar recurso;
+205038005;Risen Wanderlust (Shoes);shoe;pendiente;;Female_Shoe_Cos_Swallow;Falta identificar recurso;
+205038016;Rebel's Anthem (Shoes);shoe;pendiente;;Female_Shoe_Cos_Mullet;Falta identificar recurso;
+205038021;Myth Nightrider (Shoes);shoe;pendiente;Male_Shoe_Cos_Darkskeleton;Female_Shoe_Cos_Darkskeleton;Falta identificar recurso;
+205038023;Fine 'n' Fresh (Shoes);shoe;pendiente;Male_Shoe_Sc_Designer;;Falta malla compatible;M
+205038027;Achiever Sneakers;shoe;pendiente;Male_Shoe_Cos_Goal_Shoes;Female_Shoe_Cos_Goal_Shoes;Falta malla compatible;M
+205038030;Essential Sneakers;shoe;pendiente;Male_Shoe_Cos_MO_01;Female_Shoe_Cos_MO_01;Falta identificar recurso;
+205039012;Prodigal Doom (Shoes);shoe;pendiente;Male_Shoe_Cos_Muerte;;Falta identificar recurso;
+205039017;Annihilation Fever (Shoes);shoe;pendiente;Male_Shoe_Cos_Thug;;Falta identificar recurso;
+205039033;Thunder Raider (Shoes);shoe;pendiente;Male_Shoe_Cos_Raiden;;Falta identificar recurso;
+205039034;Vengeful Beast (Shoes);shoe;pendiente;Male_Shoe_Sc_Villain;;Falta identificar recurso;
+205039035;Rageblast (Shoes);shoe;pendiente;Male_Shoe_Sc_Demolitionist_Awakening;;Falta identificar recurso;
+205039044;Golden Fusion (Shoes);shoe;pendiente;;Female_Shoe_Cos_Phantomjazz;Falta identificar recurso;
+205040003;Theory of Nano (Shoes);shoe;pendiente;;Female_Shoe_Sc_Nanoscientist;Falta identificar recurso;
+205040028;Ocean Depths (Shoes);shoe;pendiente;Male_Shoe_Cos_Fishbone;;Falta identificar recurso;
+205040029;Aqua Nights (Shoes);shoe;pendiente;;Female_Shoe_Cos_Fishbone;Falta identificar recurso;
+205040037;Alok's Beat Threads (Shoes);shoe;pendiente;Male_Shoe_Sc_Djmale_Awakening;;Falta identificar recurso;
+205040038;Alok's Beat Threads (Shoes);shoe;pendiente;Male_Shoe_Sc_Djmale_Awakening;;Falta identificar recurso;
+205041005;Shadow Bounty (Shoes);shoe;pendiente;;Female_Shoe_Sc_Assassingirl;Falta identificar recurso;
+205041035;Meaning of Blade (Shoes);shoe;pendiente;Male_Shoe_Cos_Kendo23;;Falta identificar recurso;
+205042026;Fiery Radiance (Shoes);shoe;pendiente;Male_Shoe_Cos_Blazing;;Falta identificar recurso;
+205042027;Untamed Flame (Shoes);shoe;pendiente;Male_Shoe_Sc_Superteen;;Falta identificar recurso;
+205043000;Mechanical Genius (Shoes);shoe;pendiente;Male_Shoe_Sc_Geek;;Falta identificar recurso;
+205044025;Gym Uniform (Shoes);shoe;pendiente;Male_Shoe_Cos_Sport_TH;;Falta malla compatible;M
+205044027;Dual Guardian (Shoes);shoe;pendiente;Male_Shoe_Sc_Dualman;;Falta identificar recurso;
+205045024;Doctor Maniac (Shoes);shoe;pendiente;;Female_Shoe_Sc_Electricgirl;Falta identificar recurso;
+205045026;Say JKT48! (Shoes);shoe;pendiente;Male_Shoe_Cos_POPID;Female_Shoe_Cos_POPID;Falta malla compatible;M
+205046011;Tainted Aura (Shoes);shoe;pendiente;;Female_Shoe_Cos_Yinyang24;Falta malla compatible;F
+205046023;Shadow Prowler (Shoes);shoe;pendiente;Male_Shoe_Cos_Dreadlocks;;Falta identificar recurso;
+205046024;Shadow Dancer (Shoes);shoe;pendiente;;Female_Shoe_Cos_Dreadlocks;Falta identificar recurso;
+205046026;Aero Ready (Shoes);shoe;pendiente;;Female_Shoe_Cos_Sportswear_BW;Falta identificar recurso;
+205046028;Gloo Artist (Shoes);shoe;pendiente;;Female_Shoe_Sc_MischiefGirl;Falta identificar recurso;
+211000012;Racequeen Cap;hair;pendiente;;Female_SC_Racergirl_hair_2_recipe;Falta identificar recurso;
+211000024;Avenger's Fists (Head);hair;pendiente;Male_Hair_Sc_Thaiboxer;;Falta identificar recurso;
+211000038;Clean-shaven Andrew;hair;pendiente;male_head_sc_cop_gillette;;Falta malla compatible;M
+211000045;Asian Scarf;hair;pendiente;male_facecloth_Thailand;Female_facecloth_Thailand;Falta malla compatible;F
+211000097;Skeleton Magician (Head);hair;pendiente;Male_hair_cos_dayofdead;;Falta malla compatible;M
+211000108;Gamer's Eyes;mask;pendiente;male_accessory_8bit_B;female_accessory_8bit_B;Falta malla compatible;F
+211000125;Zombified Samurai (Mask);mask;pendiente;Male_Accessory_Zombie;;Falta identificar recurso;
+211000186;Rising Phoenix (Head);hair;pendiente;;female_hair_cos_phoenix;Falta identificar recurso;
+211000221;Mad Stranger (Mask);mask;pendiente;male_hair_cos_madhatter;;Falta identificar recurso;
+211000352;Flaming Red (Mask);mask;pendiente;male_accessory_cos_BJD2_magma;;Falta identificar recurso;
+211000356;Raging Violet (Mask);mask;pendiente;male_accessory_cos_BJD2_cyborg;;Falta identificar recurso;
+211000360;Dark Ruby (Mask);mask;pendiente;male_accessory_cos_BJD2_kabuki;;Falta identificar recurso;
+211000363;Special Ops (Mask);mask;pendiente;male_hat_cos_president_red;;Falta identificar recurso;
+211000364;Royal Force (Head);hair;pendiente;;female_hat_cos_president_red;Falta identificar recurso;
+211000365;The Rose Monster;hair;pendiente;male_hat_cos_president_rose;;Falta identificar recurso;
+211000398;Skull Hunter's Helmet;mask;pendiente;Male_Accessory_Cos_Headhunters;;Falta identificar recurso;
+211000402;Ruby Samurai (Head);hair;pendiente;Male_Hair_Cos_kabuki_red;;Falta identificar recurso;
+211000415;Beat Composer (Glasses);mask;pendiente;Male_Accessory_Cos_Djmale;;Falta identificar recurso;
+211000416;Artículo 211000416;hair;pendiente;;;Falta identificar recurso;
+211000417;Artículo 211000417;hair;pendiente;;;Falta identificar recurso;
+211000433;Aurous Ascension (Mask);mask;pendiente;male_accessory_cos_cnnewyear19;;Falta malla compatible;M
+211000474;Art of Demolition (Mask);mask;pendiente;Male_Accessory_Sc_Demolitionist;;Falta identificar recurso;
+211000478;Penguinie (Head);hair;pendiente;;female_hair_cos_penguin;Falta identificar recurso;
+211000587;Scarlet Flame (Mask);mask;pendiente;;female_accessory_cos_heroine;Falta identificar recurso;
+211000596;Glacier Devil Hunter (Head);hair;pendiente;male_hair_cos_gothichunter;;Falta identificar recurso;
+211000627;Private Eye (Mask);mask;pendiente;;Female_Accessory_Sc_Detective;Falta identificar recurso;
+211000692;MAX Cap (Female);hair;pendiente;;Female_Hair_Cos_Maxcap;Falta identificar recurso;
+211000734;K Cap (Male);hair;pendiente;Male_Hair_Cos_Professor;;Falta identificar recurso;
+211000759;Heist Mask;mask;pendiente;Male_Accessory_Cos_Jumpsuit_Mask;Female_Accessory_Cos_Jumpsuit_Mask;Falta identificar recurso;
+211000760;K Cap (Female);hair;pendiente;;Female_Hair_Cos_Professor;Falta identificar recurso;
+211000780;Specter Basher - Neon (Mask);mask;pendiente;Male_Accessory_Cos_Soulbusters_Headwear;;Falta identificar recurso;
+211000787;Dr. Nanotech (Mask);mask;pendiente;;Female_Accessory_Sc_Researcher;Falta identificar recurso;
+211000817;Shoreline Angel (Head);hair;pendiente;Male_Hair_Cos_Swimsuit_Dino;;Falta identificar recurso;
+211000828;Baldy (Head);hair;pendiente;Male_Hair_Cos_Commonbald;;Falta identificar recurso;
+211000878;Viper Gangster (Head);hair;pendiente;Male_Hair_Cos_Underworldgang;;Falta identificar recurso;
+211000879;Viper Mafia (Head);hair;pendiente;;Female_Hair_Cos_Underworldgang;Falta identificar recurso;
+211000914;Summer Wave (Head);hair;pendiente;Male_Hair_Cos_Waterfest21_A;;Falta malla compatible;M
+211000956;Cursed Magician - Ovation (Head);hair;pendiente;Male_Hair_Cos_Horrorcircus_Headwear;;Falta identificar recurso;
+211000970;Downtown Raider (Head);hair;pendiente;Male_Hair_Cos_Raider;;Falta identificar recurso;
+211000971;City Raider (Head);hair;pendiente;;Female_Hair_Cos_Raider;Falta identificar recurso;
+211000990;Blazing Academy (Mask);mask;pendiente;;Female_Accessory_Cos_Schoolgang;Falta identificar recurso;
+211001023;Scorching Academy (Head);hair;pendiente;Male_Hair_Cos_Schoolgang;;Falta identificar recurso;
+211001024;Blazing Academy (Head);hair;pendiente;;Female_Hair_Cos_Schoolgang;Falta identificar recurso;
+211001055;Goldescent Emperor (Head);hair;pendiente;Male_Hair_Cos_Peacock;;Falta identificar recurso;
+211001076;Red Baseball Cap;hair;pendiente;Male_Hair_Cos_TRcap;Female_Hair_Cos_TRcap;Falta identificar recurso;
+211001086;Goldescent Emperor (Mask);mask;pendiente;Male_Accessory_Cos_Peacock;;Falta identificar recurso;
+211001087;Peathering Empress (Mask);mask;pendiente;;Female_Accessory_Cos_Peacock;Falta identificar recurso;
+211001101;Disc Jockey (Mask);mask;pendiente;Male_Accessory_Sc_MusicBro_White;;Falta identificar recurso;
+211001154;Clawed Bluedevil (Head);hair;pendiente;Male_Hair_Cos_Cyanarm_Blue;Female_Hair_Cos_Cyanarm_Blue;Falta identificar recurso;
+211001155;Clawed Magna (Head);hair;pendiente;Male_Hair_Cos_Cyanarm_Red;Female_Hair_Cos_Cyanarm_Red;Falta identificar recurso;
+211001162;Carnage Helmet;mask;pendiente;Male_Accessory_Cos_Poison_Helmet;Female_Accessory_Cos_Poison_Helmet;Falta malla compatible;M
+211001180;Phantom Predator (Mask);mask;pendiente;Male_Accessory_Cos_Soulhunter;;Falta identificar recurso;
+211001197;Everything Goes (Head);hair;pendiente;Male_Hair_Cos_Reggaeton_B;;Falta identificar recurso;
+211001214;Ghastly Creeper (Head);hair;pendiente;Male_Hair_Cos_Silverreaper;;Falta identificar recurso;
+211001237;Winner Cap;hair;pendiente;Male_Hair_Cos_Greencap;;Falta identificar recurso;
+211001313;Milestone Cap;hair;pendiente;Male_Hair_Cos_RUred;Female_Hair_Cos_RUred;Falta identificar recurso;
+211001318;Choco Booster (Head);hair;pendiente;Male_Hair_Cos_Chocolate;;Falta malla compatible;M
+211033006;Checkmate Knight - Last Move (Head);hair;pendiente;Male_Hair_Cos_Chess_HW;;Falta identificar recurso;
+211033007;Checkmate Dame - First Move (Head);hair;pendiente;;Female_Hair_Cos_Chess_HW;Falta identificar recurso;
+211033038;Timbered Charmer - Nebula (Head);hair;pendiente;Male_Hair_Cos_Fastbreaking22_02;;Falta identificar recurso;
+211033055;Rage Skater (Mask);mask;pendiente;;Female_Accessory_Cos_Waterfest22;Falta identificar recurso;
+211034009;None;hair;pendiente;;;Falta identificar recurso;
+211034033;Painted Wraith (Head);hair;pendiente;Male_Hair_Cos_Bloody_Gangster;;Falta identificar recurso;
+211034034;Painted Ghoul (Head);hair;pendiente;;Female_Hair_Cos_Bloody_Gangster;Falta identificar recurso;
+211034062;None;hair;pendiente;;;Falta identificar recurso;
+211034074;Painted Wraith (Mask);mask;pendiente;Male_Accessory_Cos_Bloody_Gangster;;Falta identificar recurso;
+211034075;Painted Ghoul (Mask);mask;pendiente;;Female_Accessory_Cos_Bloody_Gangster;Falta identificar recurso;
+211035066;Cobalt Athlete (Head);hair;pendiente;Male_Hair_Cos_Sportswear35;Female_Hair_Cos_Sportswear35;Falta identificar recurso;
+211036026;Roaring Knight (Mask);mask;pendiente;Male_Accessory_Cos_Lightfest22;Female_Accessory_Cos_Lightfest22;Falta identificar recurso;
+211036034;Barbaric Raider (Head);hair;pendiente;Male_Hair_Cos_Punks;;Falta identificar recurso;
+211036051;Gnarl Electrocution - Blue (Head);hair;pendiente;Male_Hair_Cos_Frankenstein_HW;;Falta identificar recurso;
+211036052;Monstrous Shock - Blue (Head);hair;pendiente;;Female_Hair_Cos_Frankenstein_HW;Falta identificar recurso;
+211036053;Wizard of Blizzards - Water (Head);hair;pendiente;Male_Hair_Cos_Icewizard_HW;;Falta identificar recurso;
+211036058;Bumble Cap;hair;pendiente;Male_Hair_Cos_Mena_HW;Female_Hair_Cos_Mena_HW;Falta identificar recurso;
+211038000;Dusk Wildcat (Head);hair;pendiente;Male_Hair_Cos_Hellcat;;Falta identificar recurso;
+211038001;Night Bite (Head);hair;pendiente;;Female_Hair_Cos_Hellcat;Falta identificar recurso;
+211038004;Plated Wanderlust (Head);hair;pendiente;Male_Hair_Cos_Swallow;;Falta identificar recurso;
+211038005;Risen Wanderlust (Head);hair;pendiente;;Female_Hair_Cos_Swallow;Falta identificar recurso;
+211038022;Rebel's Anthem (Head);hair;pendiente;;Female_Hair_Cos_Mullet;Falta identificar recurso;
+211038030;Myth Nightrider (Mask);mask;pendiente;Male_Accessory_Cos_Darkskeleton;Female_Accessory_Cos_Darkskeleton;Falta identificar recurso;
+211038031;Myth Nightrider (Head);hair;pendiente;Male_Hair_Cos_Darkskeleton;Female_Hair_Cos_Darkskeleton;Falta identificar recurso;
+211038034;Fine 'n' Fresh (Mask);mask;pendiente;Male_Accessory_Sc_Designer;;Falta malla compatible;M
+211038045;Gilded Glasses;mask;pendiente;Male_Accessory_Cos_MO_Shades;Female_Accessory_Cos_MO_Shades;Falta identificar recurso;
+211038062;Bunny Ringleader (Mask);mask;pendiente;Male_Accessory_Cos_Easterrabbit_Black;;Falta malla compatible;M
+211038121;Elite Harbinger (Mask);mask;pendiente;Male_Accessory_Cos_Madmax_New;;Falta malla compatible;M
+211039017;Fiery Fantasy (Head);hair;pendiente;Male_Hair_Cos_Burning;;Falta identificar recurso;
+211039018;Prodigal Doom (Mask);mask;pendiente;Male_Accessory_Cos_Muerte;;Falta identificar recurso;
+211039019;Prodigal Doom (Head);hair;pendiente;Male_Hair_Cos_Muerte;;Falta identificar recurso;
+211039020;Golden Doom (Mask);mask;pendiente;;Female_Accessory_Cos_Muerte;Falta identificar recurso;
+211039021;Golden Doom (Head);hair;pendiente;;Female_Hair_Cos_Muerte;Falta identificar recurso;
+211039026;Annihilation Fever (Head);hair;pendiente;Male_Hair_Cos_Thug;;Falta identificar recurso;
+211039051;Thunder Raider (Mask);mask;pendiente;Male_Accessory_Cos_Raiden;;Falta identificar recurso;
+211039052;Thunder Raider (Head);hair;pendiente;Male_Hair_Cos_Raiden;;Falta identificar recurso;
+211039055;Goldfish Glasses;mask;pendiente;Male_Accessory_Cos_Fishtank_FP;Female_Accessory_Cos_Fishtank_FP;Falta malla compatible;M
+211039072;Golden Fusion (Head);hair;pendiente;;Female_Hair_Cos_Phantomjazz;Falta identificar recurso;
+211039100;Rageblast (Mask);mask;pendiente;Male_Accessory_Sc_Demolitionist_Awakening;;Falta identificar recurso;
+211040045;Ocean Depths (Mask);mask;pendiente;Male_Accessory_Cos_Fishbone;;Falta identificar recurso;
+211040046;Ocean Depths (Head);hair;pendiente;Male_Hair_Cos_Fishbone;;Falta identificar recurso;
+211040047;Aqua Nights (Head);hair;pendiente;;Female_Hair_Cos_Fishbone;Falta identificar recurso;
+211040060;Alok's Beat Threads (Head);hair;pendiente;Male_Hair_Sc_Djmale_Awakening;;Falta identificar recurso;
+211040061;Alok's Beat Threads (Mask);mask;pendiente;Male_Accessory_Sc_Djmale_Awakening;;Falta identificar recurso;
+211040062;Alok's Beat Threads (Mask);mask;pendiente;Male_Accessory_Sc_Djmale_Awakening;;Falta identificar recurso;
+211040063;Alok's Beat Threads (Head);hair;pendiente;Male_Hair_Sc_Djmale_Awakening;;Falta identificar recurso;
+211040064;Cool Head Helmet;hair;pendiente;Male_Hair_Cos_CricketGuy_001;Female_Hair_Cos_CricketGuy_001;Falta identificar recurso;
+211040065;Cool Head Helmet;hair;pendiente;Male_Hair_Cos_CricketGuy_002;Female_Hair_Cos_CricketGuy_002;Falta identificar recurso;
+211040066;Cool Head Helmet;hair;pendiente;Male_Hair_Cos_CricketGuy_003;Female_Hair_Cos_CricketGuy_003;Falta identificar recurso;
+211040067;Cool Head Helmet;hair;pendiente;Male_Hair_Cos_CricketGuy_004;Female_Hair_Cos_CricketGuy_004;Falta identificar recurso;
+211041044;Free Spirit (Head);hair;pendiente;Male_Hair_Cos_Festival_ID01;Female_Hair_Cos_Festival_ID01;Falta identificar recurso;
+211041047;You Are Honor (Mask);mask;pendiente;Male_Accessory_Cos_Reputation;Female_Accessory_Cos_Reputation;Falta malla compatible;M
+211041049;Meaning of Blade (Head);hair;pendiente;Male_Hair_Cos_Kendo23;;Falta identificar recurso;
+211042034;Fiery Radiance (Head);hair;pendiente;Male_Hair_Cos_Blazing;;Falta identificar recurso;
+211042039;Trident Suit (Head);hair;pendiente;Male_Hair_Cos_BrazilGum;;Falta identificar recurso;
+211043000;Mechanical Genius (Mask);mask;pendiente;Male_Accessory_Sc_Geek;;Falta identificar recurso;
+211043052;Funky Vibe (Head);hair;pendiente;Male_Hair_Cos_Carnaval24;;Falta identificar recurso;
+211043054;Scorching Seal (Head);hair;pendiente;Male_Hair_Cos_Yinyang23;;Falta malla compatible;M
+211043057;An Honor Rest (Mask);mask;pendiente;Male_Accessory_Cos_Reputation43;Female_Accessory_Cos_Reputation43;Falta malla compatible;M
+211045019;Thunderous Noir (Mask);mask;pendiente;;;Falta identificar recurso;
+211045021;Thunderous Blanc (Mask);mask;pendiente;;;Falta identificar recurso;
+211045043;Say JKT48! (Head);hair;pendiente;Male_Hair_Cos_POPID;Female_Hair_Cos_POPID;Falta identificar recurso;
+211046012;Mystic Aura (Mask);mask;pendiente;Male_Accessory_Cos_Yinyang24;;Falta malla compatible;M
+211046034;Shadow Prowler (Mask);mask;pendiente;Male_Accessory_Cos_Dreadlocks;;Falta identificar recurso;
+211046035;Shadow Prowler (Head);hair;pendiente;Male_Hair_Cos_Dreadlocks;;Falta identificar recurso;
+211046036;Shadow Dancer (Mask);mask;pendiente;;Female_Accessory_Cos_Dreadlocks;Falta identificar recurso;
+211046037;Shadow Dancer (Head);hair;pendiente;;Female_Hair_Cos_Dreadlocks;Falta identificar recurso;
+211046039;Aero Flex (Head);hair;pendiente;Male_Hair_Cos_Sportswear_BW;;Falta identificar recurso;
+211046041;Aero Ready (Head);hair;pendiente;;Female_Hair_Cos_Sportswear_BW;Falta identificar recurso;
+211046046;Jagged Sunglasses;mask;pendiente;Male_Accessory_Cos_Smile_FP;Female_Accessory_Cos_Smile_FP;Falta malla compatible;M
+211046048;Booyah Hair;hair;pendiente;;;Falta identificar recurso;
+211046054;Code K (Head);hair;pendiente;Male_Hair_Cos_BR_Security;;Falta identificar recurso;
+211046060;Booyah Hair;hair;pendiente;;;Falta identificar recurso;
+211046061;Booyah Hair;hair;pendiente;;;Falta identificar recurso;
+214000000;Facepaint preset;paint;pendiente;;;Falta identificar recurso;
+214000010;Party Animal (Facepaint);paint;pendiente;;Female_Headadditive_Sc_PartyGirl_Recipe;Falta identificar recurso;
+214000056;Viper Mafia (Facepaint);paint;pendiente;;Female_Headadditive_Cos_Underworldgang_Recipe;Falta identificar recurso;
+214000058;Summer Wave (Facepaint);paint;pendiente;Female_Headadditive_Cos_Waterfest21_A_Recipe;Female_Headadditive_Cos_Waterfest21_A_Recipe;Falta identificar recurso;
+214000060;Airspeed Ace (Facepaint);paint;pendiente;Male_Headadditive_Cos_Redcrowned_Recipe;;Falta identificar recurso;
+214000061;Airspeed Awe (Facepaint);paint;pendiente;;Female_Headadditive_Cos_Redcrowned_Recipe;Falta identificar recurso;
+214000065;Cursed Magician (Facepaint);paint;pendiente;Male_Headadditive_Cos_Horrorcircus_Recipe;;Falta identificar recurso;
+214000066;Cursed Beast Tamer (Facepaint);paint;pendiente;;Female_Headadditive_Cos_Horrorcircus_Recipe;Falta identificar recurso;
+214000067;Dragon Gangster (Facepaint);paint;pendiente;Male_Headadditive_Cos_Dragongang_Recipe;;Falta identificar recurso;
+214000068;K.O. Night - Burn (Facepaint);paint;pendiente;Male_Headadditive_Cos_Boxer_Recipe;;Falta identificar recurso;
+214000071;Persia Prowess (Facepaint);paint;pendiente;;Female_Headadditive_Cos_Persia_Recipe;Falta identificar recurso;
+214000088;Peathering Empress (Facepaint);paint;pendiente;;Female_Headadditive_Cos_Peacock_Recipe;Falta identificar recurso;
+214000106;Clawed Snowghost (Facepaint);paint;pendiente;Male_Headadditive_Cos_Cyanarm_Cyan_Recipe;Male_Headadditive_Cos_Cyanarm_Cyan_Recipe;Falta identificar recurso;
+214000107;Clawed Bluedevil (Facepaint);paint;pendiente;Male_Headadditive_Cos_Cyanarm_Blue_Recipe;Male_Headadditive_Cos_Cyanarm_Blue_Recipe;Falta identificar recurso;
+214000108;Clawed Magna (Facepaint);paint;pendiente;Male_Headadditive_Cos_Cyanarm_Red_Recipe;Male_Headadditive_Cos_Cyanarm_Red_Recipe;Falta identificar recurso;
+214000109;Clawed Sundown (Facepaint);paint;pendiente;Male_Headadditive_Cos_Cyanarm_Yellow_Recipe;Male_Headadditive_Cos_Cyanarm_Yellow_Recipe;Falta identificar recurso;
+214034018;None;paint;pendiente;;;Falta identificar recurso;
+214038006;Rebel's Anthem (Facepaint);paint;pendiente;;Female_Headadditive_Cos_Mullet_Recipe;Falta identificar recurso;
+214039002;Prodigal Doom (Facepaint);paint;pendiente;Male_Headadditive_Cos_Muerte_Recipe;;Falta identificar recurso;
+214039003;Golden Doom (Facepaint);paint;pendiente;;Female_Headadditive_Cos_Muerte_Recipe;Falta identificar recurso;
+214039005;Annihilation Fever (Facepaint);paint;pendiente;Male_Headadditive_Cos_Thug_Recipe;;Falta identificar recurso;
+214039007;Thunder Raider (Facepaint);paint;pendiente;Male_Headadditive_Cos_Raiden_Recipe;;Falta identificar recurso;
+214039009;Lush Warpaint;paint;pendiente;Male_Headadditive_Cos_Muerte_FP_Recipe;Male_Headadditive_Cos_Muerte_FP_Recipe;Falta identificar recurso;
+214040007;Teal-Tail Facepaint;paint;pendiente;Male_Headadditive_Cos_Fishbone_Mask_Recipe;Male_Headadditive_Cos_Fishbone_Mask_Recipe;Falta identificar recurso;
+214042002;None;paint;pendiente;;;Falta identificar recurso;
+214042010;Fiery Radiance (Facepaint);paint;pendiente;Male_Headadditive_Cos_Blazing_Recipe;;Falta identificar recurso;
+214042012;Fiery Facepaint;paint;pendiente;Male_Headadditive_Cos_Blazing_FP_Recipe;Male_Headadditive_Cos_Blazing_FP_Recipe;Falta identificar recurso;
+214045003;Say JKT48! (Facepaint);paint;pendiente;;;Falta identificar recurso;
+214046006;Shadow Dancer (Facepaint);paint;pendiente;;Female_Headadditive_Cos_Dreadlocks_Recipe;Falta identificar recurso;
+203047000;Snow Fox (Top);top;pendiente;Male_Top_Sc_Auroraboy;;Falta identificar recurso;
+203047022;Loveshot (Top);top;pendiente;Male_Top_Cos_Trend_Man;;Falta malla compatible;M
+203047030;Forever Love (Top);top;pendiente;Male_Top_Cos_Newbie24;Female_Top_Cos_Newbie24;Falta malla compatible;M, F
+204046037;Moo Deng Pants;bottom;pendiente;Male_Bottom_Cos_Hippo;Female_Bottom_Cos_Hippo;Falta malla compatible;M, F
+204047000;Snow Fox (Bottom);bottom;pendiente;Male_Bottom_Sc_Auroraboy;;Falta identificar recurso;
+204047001;Sandalwood Raja (Bottom);bottom;pendiente;Male_Bottom_Cos_Woodcrafter;;Falta malla compatible;M
+205047000;Snow Fox (Shoes);shoe;pendiente;Male_Shoe_Sc_Auroraboy;;Falta identificar recurso;
+205047001;Sandalwood Raja (Shoes);shoe;pendiente;Male_Shoe_Cos_Woodcrafter;;Falta malla compatible;M
+205047024;Forever Love (Shoes);shoe;pendiente;Male_Shoe_Cos_Newbie24;Female_Shoe_Cos_Newbie24;Falta malla compatible;M
+211047000;Sandalwood Raja (Mask);mask;pendiente;Male_Accessory_Cos_Woodcrafter;;Falta malla compatible;M
+214047000;Snow Fox Facepaint;paint;pendiente;Male_Headadditive_Sc_Auroraboy_Recipe;;Falta identificar recurso;
+203048038;Male_Top_Cos_HippoCrisis;top;pendiente;Male_Top_Cos_HippoCrisis;Female_Top_Cos_HippoCrisis;Falta malla compatible;M
+203049035;Male_Top_Cos_Jersey_TH;top;pendiente;Male_Top_Cos_Jersey_TH;Female_Top_Cos_Jersey_TH;Falta malla compatible;M
+203049041;Male_Top_Sc_CricketGuy_New;top;pendiente;Male_Top_Sc_CricketGuy_New;;Falta identificar recurso;
+203049042;Male_Top_Cos_Football25_IDBlack;top;pendiente;Male_Top_Cos_Football25_IDBlack;Female_Top_Cos_Football25_IDBlack;Falta malla compatible;M
+203050027;Male_Top_Cos_Inktiger;top;pendiente;Male_Top_Cos_Inktiger;;Falta identificar recurso;
+203050028;Female_Top_Cos_Inktiger;top;pendiente;;Female_Top_Cos_Inktiger;Falta identificar recurso;
+203050034;Male_Top_Cos_FFWS_SF25;top;pendiente;Male_Top_Cos_FFWS_SF25;;Falta malla compatible;M
+203050037;Male_Top_Cos_IDmovie25;top;pendiente;Male_Top_Cos_IDmovie25;Female_Top_Cos_IDmovie25;Falta malla compatible;M
+203050038;Male_Top_Cos_BRss25;top;pendiente;Male_Top_Cos_BRss25;Female_Top_Cos_BRss25;Falta malla compatible;M
+203050097;Male_Top_Cos_2NBCT;top;pendiente;Male_Top_Cos_2NBCT;Female_Top_Cos_2NBCT;Falta malla compatible;M
+203051025;Male_Top_Cos_Streethero;top;pendiente;Male_Top_Cos_Streethero;;Falta identificar recurso;
+203051026;Female_Top_Cos_Streethero;top;pendiente;;Female_Top_Cos_Streethero;Falta identificar recurso;
+203051050;Male_Top_Cos_Sports_ME;top;pendiente;Male_Top_Cos_Sports_ME;Female_Top_Cos_Sports_ME;Falta malla compatible;M
+203051054;Male_Top_Sc_Dreamlandboy;top;pendiente;Male_Top_Sc_Dreamlandboy;;Falta identificar recurso;
+203051059;Male_Top_Cos_DA_Tshirt;top;pendiente;Male_Top_Cos_DA_Tshirt;Female_Top_Cos_DA_Tshirt;Falta malla compatible;M
+203051063;Male_Top_Cos_Security_VN;top;pendiente;Male_Top_Cos_Security_VN;Female_Top_Cos_Security_VN;Falta malla compatible;M
+203052036;Male_Top_Sc_Mysteryman;top;pendiente;Male_Top_Sc_Mysteryman;;Falta identificar recurso;
+203053025;Male_Top_Cos_Eclipse_Free;top;pendiente;Male_Top_Cos_Eclipse_Free;Female_Top_Cos_Eclipse_Free;Falta malla compatible;M
+203053026;Male_Top_Sc_EclipseMan;top;pendiente;Male_Top_Sc_EclipseMan;;Falta identificar recurso;
+203053029;Male_Top_Cos_TH_NY;top;pendiente;Male_Top_Cos_TH_NY;Female_Top_Cos_TH_NY;Falta malla compatible;M
+203054036;Male_Top_Cos_TH_Tele;top;pendiente;Male_Top_Cos_TH_Tele;;Falta malla compatible;M
+203054038;Male_Top_Cos_NINTH_SOCIALLOBBY;top;pendiente;Male_Top_Cos_NINTH_SOCIALLOBBY;;Falta identificar recurso;
+203054039;Female_Top_Cos_NINTH_SOCIALLOBBY;top;pendiente;;Female_Top_Cos_NINTH_SOCIALLOBBY;Falta identificar recurso;
+203055000;Male_Top_Cos_WB_Boy;top;pendiente;Male_Top_Cos_WB_Boy;;Falta identificar recurso;
+203055001;Female_Top_Cos_WB_Girl;top;pendiente;;Female_Top_Cos_WB_Girl;Falta identificar recurso;
+203055002;Female_Top_Cos_WB_Cat;top;pendiente;;Female_Top_Cos_WB_Cat;Falta identificar recurso;
+203055017;Male_Top_Cos_Spiritmask;top;pendiente;Male_Top_Cos_Spiritmask;;Falta identificar recurso;
+203055018;Female_Top_Cos_Spiritmask;top;pendiente;;Female_Top_Cos_Spiritmask;Falta identificar recurso;
+203055028;Male_Top_Cos_Underground26;top;pendiente;Male_Top_Cos_Underground26;;Falta identificar recurso;
+203055029;Female_Top_Cos_Underground26;top;pendiente;;Female_Top_Cos_Underground26;Falta identificar recurso;
+203055030;Male_Top_Cos_Overrun;top;pendiente;Male_Top_Cos_Overrun;;Falta identificar recurso;
+203055031;Female_Top_Cos_Overrun;top;pendiente;;Female_Top_Cos_Overrun;Falta identificar recurso;
+203055035;Male_Top_Cos_FFWS26;top;pendiente;Male_Top_Cos_FFWS26;Female_Top_Cos_FFWS26;Falta identificar recurso;
+203055036;Male_Top_Cos_FFWS26_1;top;pendiente;Male_Top_Cos_FFWS26_1;Female_Top_Cos_FFWS26_1;Falta identificar recurso;
+203055037;Male_Top_Cos_Bull26;top;pendiente;Male_Top_Cos_Bull26;;Falta malla compatible;M
+203055039;Male_Top_Cos_FFWS26_2;top;pendiente;Male_Top_Cos_FFWS26_2;Female_Top_Cos_FFWS26_2;Falta identificar recurso;
+203055040;Male_Top_Cos_FFWS26_3;top;pendiente;Male_Top_Cos_FFWS26_3;Female_Top_Cos_FFWS26_3;Falta identificar recurso;
+203055041;Male_Top_Cos_FFWS26_4;top;pendiente;Male_Top_Cos_FFWS26_4;Female_Top_Cos_FFWS26_4;Falta identificar recurso;
+203055042;Male_Top_Cos_FFWS26_5;top;pendiente;Male_Top_Cos_FFWS26_5;Female_Top_Cos_FFWS26_5;Falta identificar recurso;
+203055043;Male_Top_Cos_FFWS26_6;top;pendiente;Male_Top_Cos_FFWS26_6;Female_Top_Cos_FFWS26_6;Falta identificar recurso;
+203055044;Male_Top_Cos_FFWS26_7;top;pendiente;Male_Top_Cos_FFWS26_7;Female_Top_Cos_FFWS26_7;Falta identificar recurso;
+203055045;Male_Top_Cos_FFWS26_8;top;pendiente;Male_Top_Cos_FFWS26_8;Female_Top_Cos_FFWS26_8;Falta identificar recurso;
+203055046;Male_Top_Cos_FFWS26_9;top;pendiente;Male_Top_Cos_FFWS26_9;Female_Top_Cos_FFWS26_9;Falta identificar recurso;
+203055047;Male_Top_Cos_FFWS26_10;top;pendiente;Male_Top_Cos_FFWS26_10;Female_Top_Cos_FFWS26_10;Falta identificar recurso;
+203055048;Male_Top_Cos_FFWS26_11;top;pendiente;Male_Top_Cos_FFWS26_11;Female_Top_Cos_FFWS26_11;Falta identificar recurso;
+203055049;Male_Top_Cos_FFWS26_12;top;pendiente;Male_Top_Cos_FFWS26_12;Female_Top_Cos_FFWS26_12;Falta identificar recurso;
+203055050;Male_Top_Cos_FFWS26_13;top;pendiente;Male_Top_Cos_FFWS26_13;Female_Top_Cos_FFWS26_13;Falta identificar recurso;
+203055051;Male_Top_Cos_FFWS26_14;top;pendiente;Male_Top_Cos_FFWS26_14;Female_Top_Cos_FFWS26_14;Falta identificar recurso;
+203055052;Male_Top_Cos_FFWS26_15;top;pendiente;Male_Top_Cos_FFWS26_15;Female_Top_Cos_FFWS26_15;Falta identificar recurso;
+203055053;Male_Top_Cos_FFWS26_16;top;pendiente;Male_Top_Cos_FFWS26_16;Female_Top_Cos_FFWS26_16;Falta identificar recurso;
+203055054;Male_Top_Cos_FFWS26_17;top;pendiente;Male_Top_Cos_FFWS26_17;Female_Top_Cos_FFWS26_17;Falta identificar recurso;
+203055055;Male_Top_Cos_FFWS26_18;top;pendiente;Male_Top_Cos_FFWS26_18;Female_Top_Cos_FFWS26_18;Falta identificar recurso;
+203055056;Male_Top_Cos_FFWS26_19;top;pendiente;Male_Top_Cos_FFWS26_19;Female_Top_Cos_FFWS26_19;Falta identificar recurso;
+203055057;Male_Top_Cos_FFWS26_20;top;pendiente;Male_Top_Cos_FFWS26_20;Female_Top_Cos_FFWS26_20;Falta identificar recurso;
+203055058;Male_Top_Cos_FFWS26_21;top;pendiente;Male_Top_Cos_FFWS26_21;Female_Top_Cos_FFWS26_21;Falta identificar recurso;
+203055059;Male_Top_Cos_FFWS26_22;top;pendiente;Male_Top_Cos_FFWS26_22;Female_Top_Cos_FFWS26_22;Falta identificar recurso;
+203055060;Male_Top_Cos_FFWS26_23;top;pendiente;Male_Top_Cos_FFWS26_23;Female_Top_Cos_FFWS26_23;Falta identificar recurso;
+203055061;Male_Top_Cos_FFWS26_24;top;pendiente;Male_Top_Cos_FFWS26_24;Female_Top_Cos_FFWS26_24;Falta identificar recurso;
+203056029;Male_Top_Sc_SilverBladeMan;top;pendiente;Male_Top_Sc_SilverBladeMan;;Falta identificar recurso;
+203999000;Male_Cos_DA_Test;top;pendiente;Male_Cos_DA_Test;;Falta identificar recurso;
+203999001;Female_Top_Cos_Gala_CT_Angewomon;top;pendiente;;Female_Top_Cos_Gala_CT_Angewomon;Falta identificar recurso;
+204048036;Male_Bottom_Cos_Football25_IDBlue;bottom;pendiente;Male_Bottom_Cos_Football25_IDBlue;Female_Bottom_Cos_Football25_IDBlue;Falta malla compatible;M
+204049028;Male_Bottom_Sc_CricketGuy_New;bottom;pendiente;Male_Bottom_Sc_CricketGuy_New;;Falta identificar recurso;
+204050000;Female_Bottom_Sc_ShadowGirl;bottom;pendiente;;Female_Bottom_Sc_ShadowGirl;Falta identificar recurso;
+204050027;Male_Bottom_Cos_Inktiger;bottom;pendiente;Male_Bottom_Cos_Inktiger;;Falta identificar recurso;
+204050028;Female_Bottom_Cos_Inktiger;bottom;pendiente;;Female_Bottom_Cos_Inktiger;Falta identificar recurso;
+204050030;Male_Bottom_Cos_Elephant25;bottom;pendiente;Male_Bottom_Cos_Elephant25;Female_Bottom_Cos_Elephant25;Falta malla compatible;M
+204051025;Male_Bottom_Cos_Streethero;bottom;pendiente;Male_Bottom_Cos_Streethero;;Falta identificar recurso;
+204051026;Female_Bottom_Cos_Streethero;bottom;pendiente;;Female_Bottom_Cos_Streethero;Falta identificar recurso;
+204052033;Male_Bottom_Sc_Mysteryman;bottom;pendiente;Male_Bottom_Sc_Mysteryman;;Falta identificar recurso;
+204053024;Male_Bottom_Sc_EclipseMan;bottom;pendiente;Male_Bottom_Sc_EclipseMan;;Falta identificar recurso;
+204054035;Male_Bottom_Cos_NINTH_SOCIALLOBBY;bottom;pendiente;Male_Bottom_Cos_NINTH_SOCIALLOBBY;;Falta identificar recurso;
+204054036;Female_Bottom_Cos_NINTH_SOCIALLOBBY;bottom;pendiente;;Female_Bottom_Cos_NINTH_SOCIALLOBBY;Falta identificar recurso;
+204055000;Male_Bottom_Cos_WB_Boy;bottom;pendiente;Male_Bottom_Cos_WB_Boy;;Falta identificar recurso;
+204055001;Female_Bottom_Cos_WB_Girl;bottom;pendiente;;Female_Bottom_Cos_WB_Girl;Falta identificar recurso;
+204055002;Female_Bottom_Cos_WB_Cat;bottom;pendiente;;Female_Bottom_Cos_WB_Cat;Falta identificar recurso;
+204055017;Male_Bottom_Cos_Spiritmask;bottom;pendiente;Male_Bottom_Cos_Spiritmask;;Falta identificar recurso;
+204055018;Female_Bottom_Cos_Spiritmask;bottom;pendiente;;Female_Bottom_Cos_Spiritmask;Falta identificar recurso;
+204055028;Male_Bottom_Cos_Underground26;bottom;pendiente;Male_Bottom_Cos_Underground26;;Falta identificar recurso;
+204055029;Female_Bottom_Cos_Underground26;bottom;pendiente;;Female_Bottom_Cos_Underground26;Falta identificar recurso;
+204055030;Male_Bottom_Cos_Overrun;bottom;pendiente;Male_Bottom_Cos_Overrun;;Falta identificar recurso;
+204055031;Female_Bottom_Cos_Overrun;bottom;pendiente;;Female_Bottom_Cos_Overrun;Falta identificar recurso;
+204055033;Male_Bottom_Cos_TH_Cupnoodle_CT;bottom;pendiente;Male_Bottom_Cos_TH_Cupnoodle_CT;;Falta identificar recurso;
+204056027;Male_Bottom_Sc_SilverBladeMan;bottom;pendiente;Male_Bottom_Sc_SilverBladeMan;;Falta identificar recurso;
+205048036;Female_Shoe_Cos_Tape;shoe;pendiente;;Female_Shoe_Cos_Tape;Falta malla compatible;F
+205049029;Male_Shoe_Sc_CricketGuy_New;shoe;pendiente;Male_Shoe_Sc_CricketGuy_New;;Falta identificar recurso;
+205050000;Female_Shoe_Sc_ShadowGirl;shoe;pendiente;;Female_Shoe_Sc_ShadowGirl;Falta identificar recurso;
+205050027;Male_Shoe_Cos_Inktiger;shoe;pendiente;Male_Shoe_Cos_Inktiger;;Falta identificar recurso;
+205050028;Female_Shoe_Cos_Inktiger;shoe;pendiente;;Female_Shoe_Cos_Inktiger;Falta identificar recurso;
+205051025;Male_Shoe_Cos_Streethero;shoe;pendiente;Male_Shoe_Cos_Streethero;;Falta identificar recurso;
+205051026;Female_Shoe_Cos_Streethero;shoe;pendiente;;Female_Shoe_Cos_Streethero;Falta identificar recurso;
+205052034;Male_Shoe_Sc_Mysteryman;shoe;pendiente;Male_Shoe_Sc_Mysteryman;;Falta identificar recurso;
+205053024;Male_Shoe_Sc_EclipseMan;shoe;pendiente;Male_Shoe_Sc_EclipseMan;;Falta identificar recurso;
+205054033;Male_Shoe_Cos_TH_Tele;shoe;pendiente;Male_Shoe_Cos_TH_Tele;;Falta malla compatible;M
+205054035;Male_Shoe_Cos_NINTH_SOCIALLOBBY;shoe;pendiente;Male_Shoe_Cos_NINTH_SOCIALLOBBY;Female_Shoe_Cos_NINTH_SOCIALLOBBY;Falta identificar recurso;
+205055000;Male_Shoe_Cos_WB_Boy;shoe;pendiente;Male_Shoe_Cos_WB_Boy;;Falta identificar recurso;
+205055001;Female_Shoe_Cos_WB_Girl;shoe;pendiente;;Female_Shoe_Cos_WB_Girl;Falta identificar recurso;
+205055002;Female_Shoe_Cos_WB_Cat;shoe;pendiente;;Female_Shoe_Cos_WB_Cat;Falta identificar recurso;
+205055017;Male_Shoe_Cos_Spiritmask;shoe;pendiente;Male_Shoe_Cos_Spiritmask;;Falta identificar recurso;
+205055018;Female_Shoe_Cos_Spiritmask;shoe;pendiente;;Female_Shoe_Cos_Spiritmask;Falta identificar recurso;
+205055028;Male_Shoe_Cos_Underground26;shoe;pendiente;Male_Shoe_Cos_Underground26;;Falta identificar recurso;
+205055029;Female_Shoe_Cos_Underground26;shoe;pendiente;;Female_Shoe_Cos_Underground26;Falta identificar recurso;
+205055030;Male_Shoe_Cos_Overrun;shoe;pendiente;Male_Shoe_Cos_Overrun;;Falta identificar recurso;
+205055031;Female_Shoe_Cos_Overrun;shoe;pendiente;;Female_Shoe_Cos_Overrun;Falta identificar recurso;
+205056027;Male_Shoe_Sc_SilverBladeMan;shoe;pendiente;Male_Shoe_Sc_SilverBladeMan;;Falta identificar recurso;
+211048049;Male_Hair_Cos_Cricke25_Orange;hair;pendiente;Male_Hair_Cos_Cricke25_Orange;Female_Hair_Cos_Cricke25_Orange;Falta identificar recurso;
+211048050;Male_Hair_Cos_Cricke25_Purple;hair;pendiente;Male_Hair_Cos_Cricke25_Purple;Female_Hair_Cos_Cricke25_Purple;Falta identificar recurso;
+211050032;Male_Hair_Cos_Inktiger;hair;pendiente;Male_Hair_Cos_Inktiger;;Falta identificar recurso;
+211050033;Female_Hair_Cos_Inktiger;hair;pendiente;;Female_Hair_Cos_Inktiger;Falta identificar recurso;
+211050039;Male_Hair_Cos_Drops;hair;pendiente;Male_Hair_Cos_Drops;Female_Hair_Cos_Drops;Falta identificar recurso;
+211050040;Male_Hair_Cos_Trendify;hair;pendiente;Male_Hair_Cos_Trendify;Female_Hair_Cos_Trendify;Falta malla compatible;M
+211050043;Male_Hair_Cos_BRss25;hair;pendiente;Male_Hair_Cos_BRss25;Female_Hair_Cos_BRss25;Falta identificar recurso;
+211050044;Male_Hair_Cos_FFWS_SF25;hair;pendiente;Male_Hair_Cos_FFWS_SF25;;Falta identificar recurso;
+211050046;Male_Hair_Cos_Boatdance;hair;pendiente;Male_Hair_Cos_Boatdance;;Falta malla compatible;M
+211050047;Male_Accessory_Cos_Boatdance;mask;pendiente;Male_Accessory_Cos_Boatdance;;Falta malla compatible;M
+211051035;Male_Hair_Cos_Streethero;hair;pendiente;Male_Hair_Cos_Streethero;;Falta identificar recurso;
+211051036;Female_Hair_Cos_Streethero;hair;pendiente;;Female_Hair_Cos_Streethero;Falta identificar recurso;
+211051046;Male_Accessory_Cos_Football25_TH;mask;pendiente;Male_Accessory_Cos_Football25_TH;Female_Accessory_Cos_Football25_TH;Falta malla compatible;M
+211052030;Female_Accessory_Cos_Streetwear_BW;mask;pendiente;;Female_Accessory_Cos_Streetwear_BW;Falta malla compatible;F
+211052048;Male_Accessory_Sc_Mysteryman;mask;pendiente;Male_Accessory_Sc_Mysteryman;;Falta identificar recurso;
+211053048;Female_Hair_Cos_TH_Style;hair;pendiente;;Female_Hair_Cos_TH_Style;Falta identificar recurso;
+211055000;Female_Accessory_Cos_WB_Cat;mask;pendiente;;Female_Accessory_Cos_WB_Cat;Falta identificar recurso;
+211055001;Male_Accessory_Cos_WB_Villain;mask;pendiente;Male_Accessory_Cos_WB_Villain;Female_Accessory_Cos_WB_Villain;Falta identificar recurso;
+211055002;Male_Accessory_Cos_WB_Grey;mask;pendiente;Male_Accessory_Cos_WB_Grey;Female_Accessory_Cos_WB_Grey;Falta identificar recurso;
+211055022;Male_Accessory_Cos_Spiritmask;mask;pendiente;Male_Accessory_Cos_Spiritmask;;Falta identificar recurso;
+211055023;Male_Hair_Cos_Spiritmask;mask;pendiente;Male_Hair_Cos_Spiritmask;;Falta identificar recurso;
+211055024;Female_Accessory_Cos_Spiritmask;mask;pendiente;;Female_Accessory_Cos_Spiritmask;Falta identificar recurso;
+211055025;Female_Hair_Cos_Spiritmask;mask;pendiente;;Female_Hair_Cos_Spiritmask;Falta identificar recurso;
+211055041;Male_Accessory_Cos_Underground26;mask;pendiente;Male_Accessory_Cos_Underground26;;Falta identificar recurso;
+211055042;Male_Hair_Cos_Underground26;hair;pendiente;Male_Hair_Cos_Underground26;;Falta identificar recurso;
+211055043;Female_Accessory_Cos_Underground26;mask;pendiente;;Female_Accessory_Cos_Underground26;Falta identificar recurso;
+211055044;Female_Hair_Cos_Underground26;hair;pendiente;;Female_Hair_Cos_Underground26;Falta identificar recurso;
+211055045;Male_Accessory_Cos_Overrun;mask;pendiente;Male_Accessory_Cos_Overrun;;Falta identificar recurso;
+211055046;Female_Hair_Cos_Overrun;hair;pendiente;;Female_Hair_Cos_Overrun;Falta identificar recurso;
+211055049;Male_Accessory_Cos_Owlranger_FP;mask;pendiente;Male_Accessory_Cos_Owlranger_FP;Female_Accessory_Cos_Owlranger_FP;Falta malla compatible;M
+211055054;Male_Hair_Cos_TH_Cupnoodle_CT;hair;pendiente;Male_Hair_Cos_TH_Cupnoodle_CT;;Falta identificar recurso;
+211056039;Male_Hair_Cos_Aquarius27_FP;hair;pendiente;Male_Hair_Cos_Aquarius27_FP;Female_Hair_Cos_Aquarius27_FP;Falta identificar recurso;
+211056041;Male_Accessory_Cos_Nightparty;mask;pendiente;Male_Accessory_Cos_Nightparty;Female_Accessory_Cos_Nightparty;Falta malla compatible;M
+214000044;Female_Headadditive_Sc_Researcher_Recipe;paint;pendiente;;Female_Headadditive_Sc_Researcher_Recipe;Falta identificar recurso;
+214050006;Male_Headadditive_Cos_Inktiger_Recipe;paint;pendiente;Male_Headadditive_Cos_Inktiger_Recipe;;Falta identificar recurso;
+214050007;Female_Headadditive_Cos_Inktiger_Recipe;paint;pendiente;;Female_Headadditive_Cos_Inktiger_Recipe;Falta identificar recurso;
+214050008;Male_Headadditive_Cos_Inktiger_FP_Recipe;paint;pendiente;Male_Headadditive_Cos_Inktiger_FP_Recipe;Male_Headadditive_Cos_Inktiger_FP_Recipe;Falta identificar recurso;
+214050011;Female_Headadditive_Sc_ShadowGirl_Recipe;paint;pendiente;;Female_Headadditive_Sc_ShadowGirl_Recipe;Falta identificar recurso;
+214051007;Male_Headadditive_Cos_Streethero_Recipe;paint;pendiente;Male_Headadditive_Cos_Streethero_Recipe;;Falta identificar recurso;
+214051008;Female_Headadditive_Cos_Streethero_Recipe;paint;pendiente;;Female_Headadditive_Cos_Streethero_Recipe;Falta identificar recurso;
+214051009;Male_Headadditive_Cos_Streethero_FP_Recipe;paint;pendiente;Male_Headadditive_Cos_Streethero_FP_Recipe;Male_Headadditive_Cos_Streethero_FP_Recipe;Falta identificar recurso;
+214055005;Male_Headadditive_Cos_Underground26_Recipe;paint;pendiente;Male_Headadditive_Cos_Underground26_Recipe;;Falta identificar recurso;
+214055006;Female_Headadditive_Cos_Overrun_Recipe;paint;pendiente;;Female_Headadditive_Cos_Overrun_Recipe;Falta identificar recurso;
+214055009;Male_Headadditive_Cos_Spiritmask_01_Recipe;paint;pendiente;Male_Headadditive_Cos_Spiritmask_01_Recipe;Male_Headadditive_Cos_Spiritmask_01_Recipe;Falta identificar recurso;

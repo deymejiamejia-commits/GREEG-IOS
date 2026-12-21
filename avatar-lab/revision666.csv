@@ -1,0 +1,667 @@
+﻿ID;Nombre;Categoría;Estado;Variante de malla;Variante de textura;ID de referencia;Archivo de textura
+203000005;Shirt (Blue);top;Ajuste estimado;M;M;203000101;60_-1175179149847696914.jpg
+203000006;Shirt (Red);top;Ajuste estimado;M;M;203000101;609_2306814193736209964.jpg
+203000007;Shirt (Green);top;Ajuste estimado;M;M;203000101;59_3988478749418225034.jpg
+203000008;Shirt (White);top;Ajuste estimado;M;M;203000101;59_-1114084595582832327.jpg
+203000021;Shirt (Desert);top;Ajuste estimado;M;M;203000101;609_3560447908545714678.jpg
+203000022;Shirt (Jungle);top;Ajuste estimado;M;M;203000101;60_-2911372603064577336.jpg
+203000023;Shirt (Camouflage);top;Ajuste estimado;M;M;203000101;59_5879564042005144407.jpg
+203000024;Shirt (Ruins);top;Ajuste estimado;M;M;203000101;59_-7633544064555810189.jpg
+203000025;Shirt (Town);top;Ajuste estimado;M;M;203000101;60_6920240886119228653.jpg
+203000032;Leather Jacket (Male);top;Ajuste estimado;M;M;203000101;158_-5001442740447827077.jpg
+203000033;Schoolgirl (Black);top;Ajuste estimado;F;F;203000101;9_7269033450993272320.jpg
+203000034;Yellow Leather Jacket (male);top;Ajuste estimado;M;M;203000101;609_5597265741910329079.jpg
+203000035;Maroon Leather Jacket (male);top;Ajuste estimado;M;M;203000101;1_-3352730419472791718.jpg
+203000036;Veteran Reward;top;Ajuste estimado;M;M;203000101;359_-6570897426912755713.jpg
+203000037;Purple Leather Jacket (male);top;Ajuste estimado;M;M;203000101;1_-4277313215145511466.jpg
+203000038;Beige Leather Jacket (male);top;Ajuste estimado;M;M;203000101;158_-7756324502333854072.jpg
+203000039;Schoolgirl (Orange);top;Ajuste estimado;F;F;203000101;150_5903420689678567760.jpg
+203000040;Schoolgirl (Red);top;Ajuste estimado;F;F;203000101;150_-3239166344534812273.jpg
+203000041;Schoolgirl (Yellow);top;Ajuste estimado;F;F;203000101;150_-6305551886044594206.jpg
+203000042;Schoolgirl (Pink);top;Ajuste estimado;F;F;203000101;150_-6896693775336201257.jpg
+203000043;Schoolgirl (Jasmine);top;Ajuste estimado;F;F;203000101;359_7278231908923312095.jpg
+203000044;Schoolgirl (Blue);top;Ajuste estimado;F;F;203000101;150_4950657186701659704.jpg
+203000045;Programmers' Favorite (White);top;Ajuste estimado;M;M;203000101;609_-6341976139836373546.jpg
+203000046;Programmers' Favorite (Red);top;Ajuste estimado;M;M;203000101;7_5256705149935728256.jpg
+203000047;Programmers' Favorite (Blue);top;Ajuste estimado;M;M;203000101;71_3023406332844376205.jpg
+203000048;Programmers' Favorite (Yellow);top;Ajuste estimado;M;M;203000101;11_6345155108406989569.jpg
+203000055;Leather Jacket (Red);top;Ajuste estimado;M;M;203000101;359_-320977842677241229.jpg
+203000060;Galaxy Jacket;top;Ajuste estimado;M;M;203000101;raw57_573240327882906972.jpg
+203000074;MAD MON;top;Ajuste estimado;M;M;203000126;raw609_4389663392076167723.jpg
+203000075;TOUGH TUES;top;Ajuste estimado;M;M;203000124;raw609_-7918321474675165568.jpg
+203000076;WOW WED;top;Ajuste estimado;M;M;203000126;raw609_-5178546931727351013.jpg
+203000077;TRIPPY THUR;top;Ajuste estimado;M;M;203000124;raw609_-6704237821144340780.jpg
+203000078;FUNK FRI;top;Ajuste estimado;M;M;203000111;raw609_-4230607997582927171.jpg
+203000079;SOLO SAT;top;Ajuste estimado;M;M;203000111;raw609_-9057371875137382805.jpg
+203000080;STARRY SUN;top;Ajuste estimado;M;M;203000112;raw609_-4396509276886060978.jpg
+203000085;Cookie Green;top;Ajuste estimado;M;M;203000123;raw325_2110900451472507928.jpg
+203000086;Cookie Purple;top;Ajuste estimado;M;M;203000123;raw325_2680247511030016768.jpg
+203000087;Cookie Teal;top;Ajuste estimado;M;M;203000123;raw325_-2031915658130001280.jpg
+203000088;Cookie Brown;top;Ajuste estimado;M;M;203000123;raw325_6928238379712633728.jpg
+203000089;Cookie Blue;top;Ajuste estimado;M;M;203000123;raw325_5893165767541358945.jpg
+203000092;Black Leather Jacket (Female);top;Sin malla confirmada;;;;166_1267494807114186630.jpg
+203000093;Green Jacket (Female);top;Sin malla confirmada;;;;610_-317073686195329846.jpg
+203000097;GW2018 Jacket (Male);top;Sin malla confirmada;;;;610_-4438467330999675893.jpg
+203000098;GW2018 T-shirt (male);top;Sin malla confirmada;;;;610_6516377828008967691.jpg
+203000099;GW2018 Jacket (Female);top;Sin malla confirmada;;;;158_-7149268986563421691.jpg
+203000100;GW2018 Singlet (Female);top;Sin malla confirmada;;;;610_-7950896920215087416.jpg
+203000172;Tsunami Jacket;top;Sin malla confirmada;;;;611_-7243698897037226957.jpg
+203000173;Blossoms;top;Sin malla confirmada;;;;611_-4694729306468732084.jpg
+203000174;Foodie Jacket;top;Sin malla confirmada;;;;374_-6448392391324240906.jpg
+203000183;Pink Love (Jacket);top;Sin malla confirmada;;;;327_-2784689555209201322.jpg
+203000211;Scribblings;top;Sin malla confirmada;;;;81_-5890999085372737679.jpg
+203000212;Painter;top;Sin malla confirmada;;;;327_-5749684216644143430.jpg
+203000214;male_top_cos_Division_jacketA_obt8Th;top;Ajuste estimado;M;M;203000133;0_2809504307088661450.jpg
+203000215;female_top_cos_Division_jacket_obt8Th;top;Sin malla confirmada;;;;0_4497806994544718460.jpg
+203000216;Fiery Flames;top;Ajuste estimado;M;M;203000133;0_-2269453906086884284.jpg
+203000218;Rider Jacket (Female);top;Sin malla confirmada;;;;0_1317703755135803586.jpg
+203000219;Rider Jacket (Male);top;Ajuste estimado;M;M;203000096;0_-8258446208861053219.jpg
+203000244;Arms Queen (Jacket);top;Sin malla confirmada;;;;374_-6879188064134809491.jpg
+203000257;Pirate's Soul;top;Sin malla confirmada;;;;1_3270220840927787706.jpg
+203000258;Tentacle Surge;top;Sin malla confirmada;;;;1_-5472474126274759505.jpg
+203000260;Golden Collection;top;Sin malla confirmada;;;;34_-4510441238279813356.jpg
+203000261;Master's Collection;top;Sin malla confirmada;;;;1_-2676431621504254509.jpg
+203000265;White Rose Blossom;top;Ajuste estimado;M;M;203000291;13_-1961599678400636368.jpg
+203000266;Wild Nightlife;top;Sin malla confirmada;;;;13_8396731305302522184.jpg
+203000267;Crazy Samba;top;Sin malla confirmada;;;;12_7211226751930183626.jpg
+203000285;Skeleton Magician (Top);top;Sin malla confirmada;;;;1_8840424446585659639.jpg
+203000301;Golden Glory;top;Sin malla confirmada;;;;166_-3961837686946523188.jpg
+203000302;Hero Duty;top;Sin malla confirmada;;;;166_-7801822789400131869.jpg
+203000327;Holiday Seasons (Top);top;Ajuste estimado;M;M;203000223;20_641313114014928002.jpg
+203000328;Snow Day (Top);top;Ajuste estimado;F;F;203000364;20_931224444194990900.jpg
+203000331;White Eagle;top;Ajuste estimado;M;M;203000204;8_998998380761121865.jpg
+203000355;DNA Shirt;top;Sin malla confirmada;;;;10_4819003576854734995.jpg
+203000379;Love in the Air (Top);top;Sin malla confirmada;;;;150_3552115721456976254.jpg
+203000380;Flying Heart (Top);top;Ajuste estimado;F;F;203000152;12_4860381124144448316.jpg
+203000383;Season 8 Gold Jacket;top;Sin malla confirmada;;;;24_-8312048207876441088.jpg
+203000384;Season 8 Heroic Jacket;top;Sin malla confirmada;;;;10_4886928178626296091.jpg
+203000411;Bunny Suit (Top);top;Sin malla confirmada;;;;57_-2043424462502777428.jpg
+203000419;8 mil T-Shirt;top;Ajuste estimado;M;M;203000115;329_-6650675519753034325.jpg
+203000433;HUAWEI Y6;top;Sin malla confirmada;;;;9_6086512345326982902.jpg
+203000434;FFWC T-Shirt;top;Sin malla confirmada;;;;34_7858092663908635094.jpg | 34_501827795946206879.jpg
+203000439;Observer 1937;top;Sin malla confirmada;;;;298_6721378594359652847.jpg
+203000440;Violet Dash;top;Sin malla confirmada;;;;22_6209604172459910687.jpg
+203000441;Golden Dash;top;Sin malla confirmada;;;;21_7251026989562679735.jpg
+203000443;Elder (Top);top;Ajuste estimado;M;M;203000241;25_-6500144228403740831.jpg
+203000446;Best Dad;top;Sin malla confirmada;;;;24_5702971215816114922.jpg
+203000447;Best Mom;top;Sin malla confirmada;;;;24_1103778523245312221.jpg
+203000448;The Suits (Top);top;Ajuste estimado;M;M;203000241;21_-6380386559173905069.jpg
+203000456;Exclusive Galaxy Coat;top;Ajuste estimado;M;M;203000101;40_5560138301883809486.jpg
+203000473;Death's Shadow;top;Sin malla confirmada;;;;22_4901588716328184165.jpg
+203000476;Season 10 Gold Shirt;top;Ajuste estimado;M;M;203000050;26_-395926094591191054.jpg
+203000477;Season 10 Heroic Shirt;top;Ajuste estimado;M;M;203000050;26_7920444846377824010.jpg
+203000502;Scorpion's Revenge;top;Sin malla confirmada;;;;33_-5590424917995859457.jpg
+203000503;Fire Strike;top;Sin malla confirmada;;;;32_-7952668186156255084.jpg
+203000513;Giant Hawk;top;Sin malla confirmada;;;;31_-2218337148304199778.jpg
+203000514;Elite Hunter;top;Sin malla confirmada;;;;33_-8472772601109614211.jpg
+203000530;Aristoclown (Top);top;Ajuste estimado;M;M;203000272;203_5526164715337819984.jpg
+203000534;Golden Clown (Top);top;Ajuste estimado;M;M;203000272;203_5031309894370894741.jpg
+203000561;AI Jacket;top;Sin malla confirmada;;;;27_5533223024552436758.jpg
+203000565;Old Fashioned Jacket;top;Sin malla confirmada;;;;376_8425605676185595111.jpg
+203000569;Season 12 Gold Shirt;top;Ajuste estimado;M;M;203000252;49_2315525149497718894.jpg
+203000570;Season 12 Heroic Shirt;top;Ajuste estimado;M;M;203000252;43_73255397028882990.jpg
+203000573;Free Fire Hoodie (Top);top;Sin malla confirmada;;;;192fb97ed54fe534fb3c8f2ff2e9a6dd_1_male_cos_top_new_max_d.jpg | 6803c550aee29eb42b402e4ba069be43_1_female_cos_top_new_max_d.jpg
+203000583;Flaming Red (Top);top;Ajuste estimado;M;M;203000368;202_2936967032953510736.jpg
+203000592;The Survivor (Male) (Top);top;Ajuste estimado;M;M;203000137;41_-2262146850439086673.jpg
+203000593;The Survivor (Female) (Top);top;Ajuste estimado;F;F;203000138;43_-6022016182453827362.jpg
+203000610;Alok in Thought;top;Sin malla confirmada;;;;330_-3187983859917480622.jpg | 330_4917383171942254563.jpg
+203000611;Alok in Color;top;Ajuste estimado;M;M;203000203;82_8264137737047492877.jpg
+203000634;Swag;top;Ajuste estimado;M;M;203000161;26_5332561261135775558.jpg
+203000635;Dope;top;Sin malla confirmada;;;;48_-8565862829729847041.jpg
+203000636;Whateva;top;Sin malla confirmada;;;;50_2680320126309846055.jpg | 50_-8869136726884122740.jpg
+203000637;Clandestine Trooper;top;Ajuste estimado;M;M;203000133;48_255997510933999042.jpg
+203000647;Aurous Ascension (Top);top;Sin malla confirmada;;;;50_-6965430896039811591.jpg
+203000648;Clandestine Vanquisher (Top);top;Ajuste estimado;M;M;203000133;raw48_255997510933999042.jpg
+203000686;Radioactive Vest;top;Ajuste estimado;M;M;203000135;68_-692010034177604874.jpg
+203000687;Radioactive Jacket;top;Sin malla confirmada;;;;57_-4562541962044058931.jpg
+203000688;Radioactive T-Shirt;top;Sin malla confirmada;;;;59_2124810799951877365.jpg | 59_2717861492190158553.jpg
+203000691;Windhowler T-Shirt;top;Sin malla confirmada;;;;57_-377534925387704735.jpg | 57_-4958898335853817846.jpg
+203000694;S15 Gold;top;Sin malla confirmada;;;;71_-4775320392289800753.jpg
+203000695;S15 Heroic;top;Sin malla confirmada;;;;67_-6633747246447664668.jpg
+203000703;Mr. Carrot Imp-Head (Top);top;Sin malla confirmada;;;;58_-1357030950882512421.jpg
+203000713;Mr. Icy Imp-Head (Top);top;Sin malla confirmada;;;;raw56_7431504659821821323.jpg
+203000732;Street Fox;top;Sin malla confirmada;;;;69_-8944769238626568304.jpg
+203000733;Style Fox;top;Sin malla confirmada;;;;68_-8035774657169763937.jpg
+203000734;Prism Fox;top;Sin malla confirmada;;;;67_-762106378222752456.jpg | 67_7497257726454761533.jpg
+203000739;Custodian;top;Ajuste estimado;F;M;203000894;67_976244540292284994.jpg
+203000751;S16 Gold;top;Ajuste estimado;F;F;203000153;79_6356821287907437276.jpg
+203000770;Bunny Egghunter;top;Ajuste estimado;F;F;203000861;67_8460282848691387178.jpg
+203000780;Glacier Devil Hunter (Top);top;Ajuste estimado;M;M;203000536;63_1731136770671387279.jpg
+203000799;War Rager;top;Ajuste estimado;M;M;203000835;79_839344075199454913.jpg
+203000800;War Furor;top;Sin malla confirmada;;;;71_6165015163344119191.jpg
+203000805;Atlantic Warrior (Top);top;Ajuste estimado;M;M;203000345;241_3069449139107134784.jpg
+203000826;Street Devil (Top);top;Ajuste estimado;M;M;203000214;raw82_-7966352226404855718.jpg
+203000828;TattooSleeve Jacket (Male);top;Ajuste estimado;M;M;203000214;82_-7966352226404855718.jpg
+203000857;S18 Gold;top;Ajuste estimado;F;F;203000073;79_3365523108539535561.jpg
+203000858;S18 Heroic;top;Ajuste estimado;F;F;203000073;75_3217693433556603502.jpg
+203000868;MAX Hoodie;top;Sin malla confirmada;;;;330_-8535949440290078152.jpg | 330_-8535949440290078152.jpg
+203000905;S19 Gold;top;Sin malla confirmada;;;;148_-6473984155704453368.jpg
+203000906;S19 Heroic;top;Sin malla confirmada;;;;81_-2488402292688926141.jpg
+203000957;Frost-Draco Colonel (Top);top;Ajuste estimado;F;F;203000761;90_1859933104331114688.jpg
+203000959;S20 Heroic;top;Sin malla confirmada;;;;89_4745263163552090604.jpg
+203000963;Chrono Top Scorer (Top);top;Ajuste estimado;M;M;203000014;330_7979400085785574357.jpg
+203000969;Saitama T-shirt;top;Sin malla confirmada;;;;90_-9192874340788131295.jpg | 90_-9192874340788131295.jpg
+203000970;Fury Senior (Top);top;Sin malla confirmada;;;;89_-1098296549792659894.jpg
+203000971;Frenzy Junior (Top);top;Ajuste estimado;F;F;203000070;88_-7460294464309230969.jpg
+203001006;S21 Heroic;top;Sin malla confirmada;;;;166_-996932789676526890.jpg
+203001009;2021 Lunar New Year (Top);top;Sin malla confirmada;;;;94_-7861161509971042568.jpg
+203001010;2021 Lunar Fest (Top);top;Ajuste estimado;F;F;203001207;94_-5333541738291761164.jpg
+203001012;Cobra Sidekick (Top);top;Sin malla confirmada;;;;94_3277826337287632576.jpg
+203001018;Hiphop Angel (Top);top;Ajuste estimado;F;F;203000178;94_-1121754890067237095.jpg
+203001024;Dynamic Duo F (Top);top;Sin malla confirmada;;;;94_-1235082264319954582.jpg
+203001028;Summer Wave (Top);top;Ajuste estimado;M;M;203000679;94_9019707952400305078.jpg
+203001029;Summer Breeze (Top);top;Ajuste estimado;F;F;203000152;94_-2271996117295042605.jpg
+203001069;Zebra Papercut (Top);top;Ajuste estimado;M;M;203001071;93_3452920358530342244.jpg
+203001072;S22 Heroic;top;Sin malla confirmada;;;;114_-4663366333800048439.jpg
+203001073;CS-Ranked S6 Heroic;top;Sin malla confirmada;;;;143_4809142680966697525.jpg
+203001120;S23 Heroic;top;Sin malla confirmada;;;;161_-5492288909189283398.jpg
+203001121;CS-Ranked S7 Heroic;top;Sin malla confirmada;;;;166_133359324848536255.jpg
+203001125;No.23 Soccer Jersey (Top);top;Ajuste estimado;M;M;203000014;114_-6171613355647327387.jpg
+203001126;No.10 Soccer Jersey (Top);top;Ajuste estimado;M;M;203000014;114_1473049156934661104.jpg
+203001127;No.24 Soccer Jersey (Top);top;Ajuste estimado;M;M;203000014;114_-8384415227767805409.jpg
+203001128;No.30 Soccer Jersey (Top);top;Ajuste estimado;M;M;203000014;114_3680754922129759820.jpg
+203001129;No.1 Soccer Jersey (Top);top;Ajuste estimado;M;M;203000197;114_-5304566179765359764.jpg
+203001130;No.20 Soccer Jersey (Top);top;Ajuste estimado;M;M;203000014;114_7850836111550556039.jpg
+203001131;B'lue Wave (Top);top;Ajuste estimado;M;M;203000812;115_802936738240842863.jpg
+203001168;Striped Soccer Jersey (Top);top;Ajuste estimado;M;M;203000014;139_-8284365671056823910.jpg
+203001172;CS-Ranked S8 Heroic;top;Sin malla confirmada;;;;115_391740888652440761.jpg
+203001173;S24 Heroic;top;Sin malla confirmada;;;;161_-4102132116226574273.jpg
+203001177;TH Championship T-Shirt;top;Sin malla confirmada;;;;115_-6290961856408944382.jpg
+203001182;Skull Rocker (Top);top;Sin malla confirmada;;;;169_2700679306150816235.jpg
+203001221;Champ In Green (Top);top;Ajuste estimado;M;M;203000915;161_6035872658001774701.jpg
+203001225;CS-Ranked S9 Heroic;top;Sin malla confirmada;;;;161_254278665224576534.jpg
+203001226;S25 Heroic;top;Sin malla confirmada;;;;155_4614211343132054690.jpg
+203001240;Spirit 19 (Top);top;Ajuste estimado;F;M;203000764;139_9130555874077251804.jpg
+203001241;We Are Venom Streetwear (Top);top;Sin malla confirmada;;;;142_539034533497970033.jpg
+203001250;This Is Me;top;Sin malla confirmada;;;;151_-6476730719080281067.jpg
+203001288;CS-Ranked S10 Heroic;top;Sin malla confirmada;;;;161_-1266088621432721957.jpg
+203001300;No. 18 Maroon Jersey (Top);top;Ajuste estimado;M;M;203000014;139_-7471734872753291844.jpg
+203001301;No. 18 Green Jersey (Top);top;Ajuste estimado;M;M;203000014;139_-8804231643772728647.jpg
+203001302;No. 11 Red Jersey (Top);top;Ajuste estimado;M;M;203000014;139_-943674400983892471.jpg
+203001303;No. 13 White Jersey (Top);top;Ajuste estimado;F;M;203001178;139_8089656576620794737.jpg
+203001304;No. 10 Ruby Jersey (Top);top;Ajuste estimado;M;M;203000014;139_-352214967339569244.jpg
+203001305;No. 7 Basil Jersey (Top);top;Ajuste estimado;M;M;203000014;139_3499857119907726922.jpg
+203001306;Infinix T-shirt;top;Sin malla confirmada;;;;143_9114523097277694934.jpg
+203001307;Maroon Bomber;top;Ajuste estimado;M;M;203000179;158_-8245418680005432104.jpg
+203001352;The Prismatic Warrior (Top);top;Ajuste estimado;M;M;203001030;172_9096241867515438038.jpg
+203001354;CS-Ranked S11 Heroic;top;Sin malla confirmada;;;;155_-8654697195265793767.jpg
+203001355;S27 Heroic;top;Ajuste estimado;M;M;203000179;158_-7418374458451200729.jpg
+203001358;Hip Kid (Top);top;Ajuste estimado;M;M;203000789;172_-4899252032900104068.jpg
+203001359;Choco Booster (Top);top;Ajuste estimado;M;M;203001025;172_5842972558465315744.jpg
+203033038;CS-Ranked S12 Heroic;top;Sin malla confirmada;;;;155_-8323506246852129835.jpg
+203033039;S28 Heroic;top;Sin malla confirmada;;;;158_4964556820909833130.jpg
+203033044;Antiquated Tattoo;top;Sin malla confirmada;;;;151_1049254792979189575.jpg
+203033046;Net n' Next T-shirt;top;Ajuste estimado;M;M;203001020;143_689455072879404623.jpg
+203033047;The Doppler Shift Hoodie;top;Ajuste estimado;M;M;203000168;161_-6708915671377269478.jpg
+203033051;Timely Toss! (Top);top;Ajuste estimado;M;M;203000915;133_-3258248808684775024.jpg
+203033052;Classic Kick (Jersey);top;Ajuste estimado;M;M;203000189;131_3905044756413286329.jpg
+203033053;Energized Kick (Jersey);top;Ajuste estimado;M;M;203000197;131_5969952985633468815.jpg
+203033054;Electrified Kick (Jersey);top;Ajuste estimado;M;M;203000014;131_7134980162772277239.jpg
+203034049;CS-Ranked S13 Heroic;top;Sin malla confirmada;;;;214_8122889581568871813.jpg
+203034050;BR-Ranked S29 Heroic;top;Ajuste estimado;F;M;203000166;214_-3021094922484843362.jpg
+203034051;Dolly Moco T-shirt;top;Sin malla confirmada;;;;213_716318221766302593.jpg
+203035040;Flame Endure Jacket;top;Ajuste estimado;M;M;203001017;227_3277127207727436498.jpg
+203035041;Blizzard Runner Jacket;top;Sin malla confirmada;;;;227_5965472327707388212.jpg
+203035042;Hungry Fishy T-shirt;top;Sin malla confirmada;;;;222_-333949490250754094.jpg
+203035043;Jaw Smile Jacket;top;Ajuste estimado;F;F;203001277;222_2814126430345863958.jpg
+203035044;Crack of Dawn (Top);top;Sin malla confirmada;;;;227_3327766858204704240.jpg
+203035045;Ray of Starlight (Top);top;Sin malla confirmada;;;;227_-695762062201607622.jpg
+203035046;Cobalt Athlete (Top);top;Sin malla confirmada;;;;227_-4266774829445777174.jpg
+203035051;CS-Ranked S14 Heroic;top;Sin malla confirmada;;;;228_1860344728837653813.jpg
+203035052;BR-Ranked S30 Heroic;top;Sin malla confirmada;;;;228_-5874145495557886335.jpg
+203035053;Squeeze Tee;top;Sin malla confirmada;;;;228_-958529523013617017.jpg
+203035057;Denim Shine Jacket;top;Ajuste estimado;M;M;203000101;228_598289050152467839.jpg
+203035058;Flame Art T-shirt;top;Sin malla confirmada;;;;229_-4154247653311141300.jpg
+203035061;Champion Tee;top;Ajuste estimado;M;M;203000014;229_2859632967884913969.jpg
+203036033;Electro Evil Jacket;top;Sin malla confirmada;;;;235_5423545296610285509.jpg
+203036034;Goldshock Evil Jacket;top;Sin malla confirmada;;;;235_5394848827633911620.jpg
+203036035;Cyber Frost Jacket;top;Sin malla confirmada;;;;235_-2938635040371486321.jpg
+203036036;Silver Frost Jacket;top;Ajuste estimado;F;F;203033007;235_-3100276779257094673.jpg
+203036039;Amber Triumph (Top);top;Ajuste estimado;M;M;203035047;234_-7373741348113218.jpg
+203036040;CBF Ocean Jersey (Top);top;Sin malla confirmada;;;;234_-5924699442358113897.jpg | 234_5896151115437269417.jpg
+203036041;Incandescent Tattoo;top;Sin malla confirmada;;;;234_-4440612737834493569.jpg
+203036042;CS-Ranked S15 Heroic;top;Ajuste estimado;M;M;203000133;234_1507876808656550339.jpg
+203036043;BR-Ranked S31 Heroic;top;Sin malla confirmada;;;;234_4880551708834749049.jpg
+203036053;CBF Sunshine Jersey (Top);top;Ajuste estimado;M;M;203000187;233_-4452978509116350946.jpg
+203037027;CS-Ranked S16 Heroic;top;Ajuste estimado;F;F;203000153;252_-4437427255552394299.jpg
+203037028;BR-Ranked S32 Heroic;top;Sin malla confirmada;;;;252_350337441000383119.jpg
+203037034;Carla's Dreams (Top);top;Sin malla confirmada;;;;166_-2165854354557410728.jpg
+203037035;Carla's Dreams Tee;top;Ajuste estimado;M;M;203000123;253_5664322693795184353.jpg
+203037038;Cyber Desert (Top);top;Sin malla confirmada;;;;253_-602606472052060367.jpg
+203037039;Cyber Dunes (Top);top;Sin malla confirmada;;;;253_-9146114701311249799.jpg
+203037053;Retro Tech Top;top;Sin malla confirmada;;;;245_5439257101110016951.jpg
+203038002;Achiever Jacket;top;Sin malla confirmada;;;;284_7907885615441517491.jpg
+203038003;Achiever T-Shirt;top;Sin malla confirmada;;;;284_-4049912563066562284.jpg
+203038018;Rebel's Anthem (Top);top;Sin malla confirmada;;;;raw260_4085398682806656744.jpg
+203038031;CS-Ranked S17 Heroic;top;Sin malla confirmada;;;;260_-2900813236234255953.jpg
+203038032;BR-Ranked S33 Heroic;top;Sin malla confirmada;;;;261_2963273959525463065.jpg
+203038033;Pop-Pow T-Shirt;top;Sin malla confirmada;;;;261_-9029617596173437785.jpg
+203038050;Primal Wrath (Top);top;Sin malla confirmada;;;;265_4457459396900228253.jpg
+203038057;Elite Kitsune Robe;top;Ajuste estimado;F;F;203000155;388_6351644964360023021.jpg
+203038058;Elite Streets (Top);top;Ajuste estimado;M;M;203000182;389_-1285546165980280542.jpg
+203038059;Elite Pink Love (Top);top;Sin malla confirmada;;;;389_-454017828395822199.jpg
+203038060;Elite Miss Doombringer (Top);top;Sin malla confirmada;;;;389_-5583954809898285263.jpg
+203038061;Elite Harbinger (Top);top;Ajuste estimado;M;M;203000242;389_5851073237463284318.jpg
+203039039;CS-Ranked S18 Heroic;top;Ajuste estimado;F;F;203000136;275_-8965987371365065946.jpg
+203039040;BR-Ranked S34 Heroic;top;Sin malla confirmada;;;;275_-3179547213631395004.jpg
+203039041;Champions T-Shirt;top;Ajuste estimado;M;M;203000014;324_6814091310026678869.jpg
+203039044;Tailored Tux;top;Ajuste estimado;M;M;203000722;284_-5032426305547591437.jpg
+203040002;Theory of Nano (Top);top;Sin malla confirmada;;;;raw475_3607845850459025597.jpg
+203040034;CS-Ranked S19 Heroic;top;Ajuste estimado;M;M;203000204;294_6962155249840310697.jpg
+203040035;BR-Ranked S35 Heroic;top;Sin malla confirmada;;;;323_1018314435368496915.jpg
+203040037;Arctic Blaze Jersey;top;Sin malla confirmada;;;;295_2900307103220381375.jpg
+203040038;Cherry Coal Jersey;top;Sin malla confirmada;;;;295_-306122807670548183.jpg
+203040039;Midnight Jersey;top;Ajuste estimado;M;M;203035048;295_-9050793330823743255.jpg
+203040040;Sunny Sky Jersey;top;Ajuste estimado;F;M;203001178;295_-6591497618233850316.jpg
+203040042;CS-Ranked S20 Heroic;top;Sin malla confirmada;;;;296_-2455455263441128129.jpg
+203040044;State Wars Champ (Top);top;Ajuste estimado;M;M;203000014;296_-7435741826568535155.jpg
+203041028;Free Spirit (Top);top;Sin malla confirmada;;;;308_7100110017956744617.jpg
+203041029;FFTC The Pro (Top);top;Sin malla confirmada;;;;308_4838962958656300305.jpg
+203041030;CS-Ranked S21 Heroic;top;Ajuste estimado;F;F;203000130;309_3858738753041685782.jpg
+203041033;Sunburst Jersey;top;Sin malla confirmada;;;;309_-3099562064359909566.jpg
+203041034;Bold Red Jersey;top;Ajuste estimado;M;M;203000014;309_-5903058055402267308.jpg
+203041035;Majestic Crown Jersey;top;Ajuste estimado;M;M;203000014;309_6035373819424906785.jpg
+203041036;Regal Titan Jersey;top;Ajuste estimado;M;M;203000014;309_-228696966327712807.jpg
+203041038;You Are Honor (Top);top;Sin malla confirmada;;;;310_3052406307896876012.jpg
+203041040;FFSI Champion Jersey;top;Ajuste estimado;M;M;203000014;311_725403384499370893.jpg
+203042030;CS-Ranked S22 Heroic;top;Ajuste estimado;M;M;203000133;322_5092219870821832672.jpg
+203042034;Magic Squad Champion Tee;top;Ajuste estimado;M;M;203000014;346_-3224505519363951432.jpg
+203043037;Puma Speedster (Top);top;Sin malla confirmada;;;;344_-5160078006594303404.jpg
+203043042;An Honor Rest (Top);top;Sin malla confirmada;;;;346_-3148414550256521217.jpg
+203044025;Gym Uniform (Top);top;Sin malla confirmada;;;;358_-1715487870181153088.jpg
+203045029;FFNS3 Hoodie;top;Sin malla confirmada;;;;394_-5020944144957705444.jpg
+203045031;Say JKT48! (Top);top;Sin malla confirmada;;;;370_8644243328630528806.jpg
+203045039;FFWS Spring Champion Jersey;top;Ajuste estimado;M;M;203000014;370_5950750032892895527.jpg
+203046028;Aero Ready (Top);top;Sin malla confirmada;;;;405_-5883024462952646546.jpg
+203046032;FFWS 2024 Fall T-shirt;top;Sin malla confirmada;;;;406_-4185109395259945023.jpg
+203046038;FFWS TEAM 1;top;Ajuste estimado;M;M;203000014;395_2377305895949743163.jpg
+203046039;FFWS TEAM 2;top;Ajuste estimado;M;M;203000014;395_2373560995048765876.jpg
+203046040;FFWS TEAM 3;top;Ajuste estimado;M;M;203000014;429_-1322486476354139152.jpg
+203046041;FFWS TEAM 4;top;Ajuste estimado;M;M;203000014;395_1590749055057688853.jpg
+203046042;FFWS TEAM 5;top;Ajuste estimado;M;M;203000014;395_-544473751927152070.jpg
+203046043;FFWS TEAM 6;top;Ajuste estimado;M;M;203000014;395_4774407834034874159.jpg
+203046044;FFWS TEAM 7;top;Ajuste estimado;M;M;203000014;395_-5608366586111071682.jpg
+203046045;FFWS TEAM 8;top;Ajuste estimado;M;M;203000014;395_-7710665213140888906.jpg
+203046046;FFWS TEAM 9;top;Ajuste estimado;M;M;203000014;395_2428263885681522425.jpg
+203046047;FFWS TEAM 10;top;Ajuste estimado;M;M;203000014;395_-7998831319232906842.jpg
+203046048;FFWS TEAM 11;top;Ajuste estimado;M;M;203000014;395_2107633669618551636.jpg
+203046049;FFWS TEAM 12;top;Ajuste estimado;M;M;203000014;395_6569786468408597210.jpg
+203046050;FFWS TEAM 13;top;Ajuste estimado;M;M;203000014;395_2961566160839888203.jpg
+203046051;FFWS TEAM 14;top;Ajuste estimado;M;M;203000014;395_-5532483309163653869.jpg
+203046052;FFWS TEAM 15;top;Ajuste estimado;M;M;203000014;395_1348021189408462057.jpg
+203046053;FFWS TEAM 16;top;Ajuste estimado;M;M;203000014;395_-3416567016887391133.jpg
+203046054;FFWS TEAM 17;top;Ajuste estimado;M;M;203000014;395_6884831378226412878.jpg
+203046055;FFWS TEAM 18;top;Ajuste estimado;M;M;203000014;395_4325479825752727662.jpg
+203046056;Pringles Pop Jacket;top;Ajuste estimado;M;M;203000165;407_5170161096382761676.jpg
+203046058;Dusky Mood Jacket;top;Sin malla confirmada;;;;408_351617537768050083.jpg
+204000028;Leather Pants (Male);bottom;Ajuste estimado;M;M;204000009;59_-786028212958790915.jpg
+204000029;Short Skirt (Blue);bottom;Ajuste estimado;F;F;204000113;13_2841538073745743907.jpg
+204000030;Yellow Leather Pants (male);bottom;Ajuste estimado;M;M;204000009;10_526470108478891983.jpg
+204000031;Maroon Leather Pants (male);bottom;Ajuste estimado;M;M;204000009;10_-78449579898577249.jpg
+204000032;Blue Leather Pants (male);bottom;Ajuste estimado;M;M;204000009;41_-794679991690729685.jpg
+204000033;Purple Leather Pants (male);bottom;Ajuste estimado;M;M;204000009;9_8249717445205585844.jpg
+204000034;Beige Leather Pants (male);bottom;Ajuste estimado;M;M;204000009;2_8522715503828523076.jpg
+204000035;Short Skirt (Orange);bottom;Ajuste estimado;F;F;204000036;12_7660569707328001204.jpg
+204000036;Short Skirt (Red);bottom;Ajuste estimado;F;F;204000113;102_-7632093091797840700.jpg
+204000037;Short Skirt (Yellow);bottom;Ajuste estimado;F;F;204000036;12_5970872149417147385.jpg
+204000038;Short Skirt (Violet);bottom;Ajuste estimado;F;F;204000036;12_1970505284149474398.jpg
+204000039;Short Skirt (Jasmine);bottom;Ajuste estimado;F;F;204000036;12_-8440847795330670178.jpg
+204000042;Short Skirt (Dark);bottom;Ajuste estimado;F;F;204000038;102_-5677674481117904035.jpg
+204000043;Andrew's Military Pants;bottom;Ajuste estimado;M;M;204000009;378_1751785985909650844.jpg
+204000049;Cadet Trousers;bottom;Sin malla confirmada;;;;378_4858052329340224159.jpg
+204000064;Red Leather Pants (Male);bottom;Ajuste estimado;M;M;204000009;102_3278987381430552122.jpg
+204000070;GW2018 Shorts (Male);bottom;Ajuste estimado;M;M;204000002;102_551355388881782229.jpg
+204000072;GW2018 Hotpants (Female);bottom;Ajuste estimado;F;F;204000106;102_6195177680516249492.jpg
+204000073;GW2018 Skirt (Female);bottom;Sin malla confirmada;;;;102_-7294095315047039206.jpg
+204000104;Denim Shorts (Female);bottom;Ajuste estimado;F;F;204000003;103_1805322908606380280.jpg
+204000105;Denim Shorts (Male);bottom;Ajuste estimado;M;M;204000004;103_28295970903333828.jpg
+204000124;male_bottom_cos_Division_Jean_obt8Th;bottom;Ajuste estimado;M;M;204000081;103_2309857249466682242.jpg
+204000149;Promoted (Pants);bottom;Ajuste estimado;M;M;204000010;32_6320370229052716421.jpg
+204000165;Skeleton Magician (Bottom);bottom;Sin malla confirmada;;;;2_2995476194849455336.jpg
+204000183;Holiday Seasons (Bottom);bottom;Ajuste estimado;M;M;204000097;20_-6986284803544205573.jpg
+204000184;Snow Day (Bottom);bottom;Ajuste estimado;F;F;204000080;20_1225981364555368273.jpg
+204000209;Tempered Will (Bottom);bottom;Sin malla confirmada;;;;6_-8207806362805143480.jpg
+204000214;Love in the Air (Bottom);bottom;Ajuste estimado;M;M;204000181;263_-3386903564459231174.jpg
+204000215;Flying Heart (Bottom);bottom;Sin malla confirmada;;;;11_-6117844458608203192.jpg
+204000231;Bunny Suit (Bottom);bottom;Ajuste estimado;F;F;204000057;18_1974664022829630749.jpg
+204000236;Angry Dwarf (Bottom);bottom;Ajuste estimado;M;M;204000198;17_-131644625027345010.jpg
+204000253;Elder (Bottom);bottom;Ajuste estimado;M;M;204000138;23_6028259467908692757.jpg
+204000256;The Suits (Bottom);bottom;Ajuste estimado;M;M;204000138;21_-8512820941210329629.jpg
+204000299;Summer Holidays (Bottom);bottom;Ajuste estimado;M;M;204000699;359_2027229238047089491.jpg
+204000313;Royal Jester (Bottom);bottom;Ajuste estimado;F;F;204000315;28_-3403794829176627717.jpg
+204000316;Golden Clown (Bottom);bottom;Ajuste estimado;M;M;204000155;27_1802536791221208262.jpg
+204000317;Golden Jester (Bottom);bottom;Ajuste estimado;F;F;204000156;27_3158486034482364751.jpg
+204000352;Flaming Red (Bottom);bottom;Ajuste estimado;M;M;204000208;203_2921774652121687599.jpg
+204000358;The Survivor (Male) (Bottom);bottom;Ajuste estimado;M;M;204000010;43_-8042182270755852208.jpg
+204000359;The Survivor (Female) (Bottom);bottom;Ajuste estimado;F;F;204000009;44_-2522569894215871001.jpg
+204000399;Aurous Ascension (Bottom);bottom;Ajuste estimado;M;M;204000183;50_4996337157373042510.jpg
+204000500;Scarlet Flame (Bottom);bottom;Ajuste estimado;F;F;204000273;64_-1047793915825769891.jpg
+204000522;Atlantic Warrior (Bottom);bottom;Ajuste estimado;M;M;204000198;242_-7428513203247592134.jpg
+204000531;Summer Heart-Throb (Bottom);bottom;Ajuste estimado;M;M;204000374;b626c778c0c42e846b9cc2b7937207dc_1_male_bottom_cos_summer20_D.jpg
+204000532;Summer Darling (Bottom);bottom;Ajuste estimado;F;F;204000093;330_6481318237702874822.jpg
+204000608;Gentleman by Day (Bottom);bottom;Sin malla confirmada;;;;raw96_-387473286417037596.jpg
+204000609;MAX Pants;bottom;Ajuste estimado;M;F;204041031;330_-250207596528763979.jpg
+204000651;Fury Senior (Bottom);bottom;Ajuste estimado;F;M;204047024;88_-2916664569670452656.jpg
+204000652;Frenzy Junior (Bottom);bottom;Ajuste estimado;F;F;204000056;88_1511289449861999090.jpg
+204000683;2021 Lunar New Year (Bottom);bottom;Ajuste estimado;M;M;204000946;95_1465133557845010376.jpg
+204000684;2021 Lunar Fest (Bottom);bottom;Ajuste estimado;F;F;204000843;95_8883778201220002471.jpg
+204000686;Cobra Sidekick (Bottom);bottom;Ajuste estimado;F;F;204033016;95_-7890716048623170143.jpg
+204000695;Dynamic Duo M (Bottom);bottom;Sin malla confirmada;;;;96_6364824051051094224.jpg
+204000699;Summer Wave (Bottom);bottom;Ajuste estimado;M;M;204000374;96_6867430269255108593.jpg
+204000775;No.23 Soccer Jersey (Bottom);bottom;Ajuste estimado;M;M;204000822;117_18643573459320695.jpg
+204000776;No.10 Soccer Jersey (Bottom);bottom;Ajuste estimado;M;M;204000815;117_4417656580484858544.jpg
+204000777;No.24 Soccer Jersey (Bottom);bottom;Ajuste estimado;M;M;204000374;117_-8579035946774149404.jpg
+204000778;No.30 Soccer Jersey (Bottom);bottom;Ajuste estimado;M;M;204000776;117_-1177169518761242357.jpg
+204000779;No.1 Soccer Jersey (Bottom);bottom;Ajuste estimado;M;M;204000874;117_2429826574576133802.jpg
+204000780;No.20 Soccer Jersey (Bottom);bottom;Ajuste estimado;M;M;204000874;117_331607745818481186.jpg
+204000781;Dashing Pants (Bottom);bottom;Ajuste estimado;M;F;204000097;107_-6914618444803970698.jpg
+204000782;B'lue Wave (Bottom);bottom;Ajuste estimado;M;M;204000529;117_4596311758669767155.jpg
+204000783;Angelical Sprinter;bottom;Ajuste estimado;M;M;204051027;122_-6224576715130423109.jpg
+204000784;Angelical Jogger;bottom;Ajuste estimado;F;F;204051028;175_-5105180495056773623.jpg
+204000821;CBF Football Jersey - Yellow (Bottom);bottom;Ajuste estimado;M;M;204000822;146_6377237048755278538.jpg
+204000857;Champ In Green (Bottom);bottom;Ajuste estimado;M;M;204000085;154_7548096882167656897.jpg
+204000874;Spirit 19 (Bottom);bottom;Ajuste estimado;M;M;204000374;146_1331497833497491779.jpg
+204000875;We Are Venom Streetwear (Bottom);bottom;Ajuste estimado;M;M;204000671;177_8297549906017521648.jpg
+204000876;CBF Soccer Jersey - Black (Bottom);bottom;Ajuste estimado;M;M;204000878;146_-5776297869014221131.jpg
+204000877;CBF Soccer Jersey - Green (Bottom);bottom;Ajuste estimado;M;M;204000374;146_2259110820242188032.jpg
+204000878;CBF Soccer Jersey - Gray (Bottom);bottom;Ajuste estimado;M;M;204000374;146_-4462665964053996779.jpg
+204000924;No. 18 Maroon Jersey (Bottom);bottom;Ajuste estimado;M;M;204000822;146_-6780196395918476951.jpg
+204000925;No. 18 Green Jersey (Bottom);bottom;Ajuste estimado;M;M;204000822;146_-7377916707313332942.jpg
+204000926;No. 11 Red Jersey (Bottom);bottom;Ajuste estimado;M;M;204000822;146_5104931611705496209.jpg
+204000927;No. 13 White Jersey (Bottom);bottom;Ajuste estimado;M;M;204000822;146_-726250246610775117.jpg
+204000928;No. 10 Ruby Jersey (Bottom);bottom;Ajuste estimado;M;M;204000822;146_4642675153189487175.jpg
+204000929;No. 7 Basil Jersey (Bottom);bottom;Ajuste estimado;M;M;204000822;146_2234237613390680062.jpg
+204000972;Choco Booster (Bottom);bottom;Ajuste estimado;M;M;204000697;179_7874736912792684606.jpg
+204033039;Classic Kick (Shorts);bottom;Ajuste estimado;M;M;204000374;131_-2008007723700670396.jpg
+204033040;Energized Kick (Shorts);bottom;Ajuste estimado;M;M;204000374;131_3343897514178553254.jpg
+204033041;Electrified Kick (Shorts);bottom;Ajuste estimado;M;M;204000374;131_9160139417769431388.jpg
+204034008;Legend Unfold (Bottom);bottom;Ajuste estimado;M;M;204000596;215_8256479353424216960.jpg
+204034042;Pure Angel (M);bottom;Ajuste estimado;M;M;204051027;215_-5242514093385917677.jpg
+204035041;Ray of Starlight (Bottom);bottom;Ajuste estimado;F;F;204000843;227_6013946317303451171.jpg
+204036033;Amber Triumph (Bottom);bottom;Ajuste estimado;M;M;204051037;234_3857997581546532682.jpg
+204036034;CBF Ocean Jersey (Bottom);bottom;Ajuste estimado;M;M;204035043;234_-7005558433825716114.jpg
+204036044;CBF Sunshine Jersey (Bottom);bottom;Ajuste estimado;M;M;204036034;233_-4460855637518193218.jpg
+204037031;Carla's Dreams (Bottom);bottom;Ajuste estimado;M;M;204000650;253_-8333480846122167540.jpg
+204037032;CBF White Jersey (Bottom);bottom;Ajuste estimado;M;M;204036034;253_-6680286690383715722.jpg
+204037034;Cyber Desert (Bottom);bottom;Sin malla confirmada;;;;544_-5283695537224511321.jpg
+204037035;Cyber Dunes (Bottom);bottom;Sin malla confirmada;;;;253_1985835317945166049.jpg
+204037036;Charcoal Whizz (Bottom);bottom;Ajuste estimado;M;M;204000831;245_4197166854740128811.jpg
+204037037;Gleaming Angelic Pants;bottom;Ajuste estimado;M;M;204051027;266_-321108587384228491.jpg
+204037038;Shimmering Angelic Pants;bottom;Ajuste estimado;F;F;204051028;266_466267635342703355.jpg
+204037039;Glorious Cricketer (Bottom);bottom;Ajuste estimado;M;M;204000085;250_-5580124505636811949.jpg
+204037134;Cyber Desert (Shoes);bottom;Sin malla confirmada;;;;387_2616175863661456534.jpg
+204037135;Cyber Dunes (Shoes);bottom;Sin malla confirmada;;;;387_-6466652591950272600.jpg
+204038027;Achiever City Shorts;bottom;Ajuste estimado;M;M;204000609;284_-220529878155922951.jpg
+204038037;Circuit Shorts;bottom;Ajuste estimado;M;M;204041031;264_-4471318602280895699.jpg
+204038053;Elite Way of the Bushido (Bottom);bottom;Sin malla confirmada;;;;388_5765335390181783254.jpg
+204038054;Elite Kitsune Bottom;bottom;Ajuste estimado;F;F;204000091;201_-3246752415685250492.jpg
+204038057;Elite Miss Doombringer (Bottom);bottom;Ajuste estimado;F;F;204000137;389_4178683651436173431.jpg
+204039039;Street Fox Pants (F);bottom;Sin malla confirmada;;;;276_-7718840507182072276.jpg
+204039040;Street Fox Pants (M);bottom;Sin malla confirmada;;;;276_-7301590008750213007.jpg
+204040033;Fluorescent Angelic Pants;bottom;Ajuste estimado;M;M;204051027;294_-1097010534551079021.jpg
+204040034;Luminescent Angelic Pants;bottom;Ajuste estimado;F;F;204051028;295_7788875935289706131.jpg
+204040035;Arctic Blaze Shorts;bottom;Ajuste estimado;M;M;204036034;295_-167775195402914290.jpg
+204040036;Cherry Coal Shorts;bottom;Ajuste estimado;M;M;204036034;295_-1522654359543621202.jpg
+204040037;Midnight Shorts;bottom;Ajuste estimado;M;M;204036034;295_2601262434529900287.jpg
+204040038;Sunny Sky Shorts;bottom;Ajuste estimado;M;M;204036034;295_-1251018647171463627.jpg
+204041031;You Are Honor (Bottom);bottom;Ajuste estimado;M;M;204000097;310_4921439109210357751.jpg
+204042028;Maroon Pants;bottom;Ajuste estimado;F;M;204036029;322_-7667897326854602219.jpg
+204042031;Korat Cat Pants;bottom;Ajuste estimado;F;M;204040042;347_-154758356559039518.jpg
+204043033;Puma Speedster (Bottom);bottom;Ajuste estimado;M;M;204000055;344_-6125444106436092370.jpg
+204043038;An Honor Rest (Bottom);bottom;Sin malla confirmada;;;;346_217128114337193745.jpg
+204044025;Gym Uniform (Bottom);bottom;Sin malla confirmada;;;;358_4754242535353419996.jpg
+204046026;Aero Ready (Bottom);bottom;Sin malla confirmada;;;;405_-8657781340367712403.jpg
+205000009;Boots;shoe;Ajuste estimado;M;M;205000036;3_-802778320873133795.jpg
+205000012;Boots (Black);shoe;Ajuste estimado;M;M;205000026;104_7125234642478768768.jpg
+205000013;Boots (Yellow);shoe;Ajuste estimado;M;M;205000026;12_8692714239392652672.jpg
+205000014;Leather Shoes (Male);shoe;Ajuste estimado;M;M;205000036;60_-6397441980437956580.jpg
+205000015;School Shoes (Female);shoe;Ajuste estimado;F;F;205000077;104_-5846417100671802905.jpg
+205000016;Yellow Shoes;shoe;Ajuste estimado;M;M;205000036;104_3143447113634014125.jpg
+205000017;Maroon Shoes;shoe;Ajuste estimado;M;M;205000036;104_5237847621086602934.jpg
+205000018;Blue Shoes;shoe;Ajuste estimado;M;M;205000036;60_-7758382682645926861.jpg
+205000019;Purple Shoes;shoe;Ajuste estimado;M;M;205000036;104_5562099039345586127.jpg
+205000020;Beige Shoes;shoe;Ajuste estimado;M;M;205000036;104_-3935116562596678370.jpg
+205000021;School Shoes (Begonia);shoe;Ajuste estimado;F;F;205000077;104_6675895730579001482.jpg
+205000022;School Shoes (Red);shoe;Ajuste estimado;F;F;205000077;104_3932878577081843739.jpg
+205000023;School Shoes (Yellow);shoe;Ajuste estimado;F;F;205000077;104_-5867177879810553479.jpg
+205000024;School Shoes (Violet);shoe;Ajuste estimado;F;F;205000077;104_-1805977473521358227.jpg
+205000025;School Shoes (Jasmine);shoe;Ajuste estimado;F;F;205000077;104_-4425681184400593642.jpg
+205000048;Red Boots (Male);shoe;Ajuste estimado;M;M;205000036;39_227255002080824911.jpg
+205000051;White Sport;shoe;Ajuste estimado;M;M;205000091;162_5271203578687062570.jpg
+205000053;GW2018 Shoes (Female);shoe;Sin malla confirmada;;;;104_7465601242701094345.jpg
+205000103;Bronze Boot;shoe;Ajuste estimado;M;M;205000101;21_-7619132745112795034.jpg
+205000107;female_shoe_cos_Division_Boots_obt8Th;shoe;Ajuste estimado;F;F;205000062;105_-1716379981215790096.jpg
+205000120;Promoted (Shoes);shoe;Sin malla confirmada;;;;32_-4786563437507929750.jpg
+205000121;Guardian Angel (Shoes);shoe;Sin malla confirmada;;;;raw162_-799805420457331635.jpg
+205000269;Royal Jester (Shoes);shoe;Ajuste estimado;F;F;205000125;28_-5395975487960549556.jpg
+205000273;Golden Jester (Shoes);shoe;Ajuste estimado;F;F;205000125;27_5975993389304612138.jpg
+205000306;Flaming Red (Shoes);shoe;Ajuste estimado;M;M;205000173;40_-4375241533307082307.jpg
+205000385;Heartthrob (Male) (Shoes);shoe;Ajuste estimado;M;M;205000094;423_-5085618673451448762.jpg
+205000452;Glacier Devil Hunter (Shoes);shoe;Sin malla confirmada;;;;63_-2660184760004951851.jpg
+205000454;Eternal Spirit (Shoes);shoe;Ajuste estimado;F;F;205000174;64_8078367994161942183.jpg
+205000582;Frost-Draco Colonel (Shoes);shoe;Ajuste estimado;F;F;205000437;90_-7746857778668890502.jpg
+205000584;MAX Sneakers;shoe;Ajuste estimado;M;M;205000010;162_1577085564321576093.jpg
+205000624;2021 Lunar New Year (Shoes);shoe;Ajuste estimado;M;M;205000073;97_-7669973662987202852.jpg
+205000625;2021 Lunar Fest (Shoes);shoe;Ajuste estimado;F;F;205000627;97_5013952353756615335.jpg
+205000627;Cobra Sidekick (Shoes);shoe;Ajuste estimado;F;F;205000515;97_-1680801820394203232.jpg
+205000631;Rapper Angel (Shoes);shoe;Ajuste estimado;M;M;205000094;98_-2296981356122256662.jpg
+205000675;Zebra Papercut (Shoes);shoe;Ajuste estimado;M;M;205000677;98_-2806315828736981452.jpg
+205000715;B'lue Wave (Shoes);shoe;Ajuste estimado;M;M;205000474;119_2271360297900840987.jpg
+205000800;Spirit 19 (Shoes);shoe;Ajuste estimado;M;M;205033038;raw184_4237094110950840230.jpg
+205000843;Victory Batter (Shoes);shoe;Ajuste estimado;F;F;205000547;283_-5856517559907746794.jpg
+205000888;Hip Kid (Shoes);shoe;Ajuste estimado;M;M;205000461;187_-5317312524257550360.jpg
+205033037;Timely Toss! (Shoes);shoe;Ajuste estimado;M;M;205043033;135_-154006266786937485.jpg
+205034038;Beast Warrior (Shoes);shoe;Sin malla confirmada;;;;213_3614132871464878184.jpg
+205036033;Amber Triumph (Shoes);shoe;Ajuste estimado;M;M;205033039;234_4242930009157462165.jpg
+205037032;Carla's Dreams (Shoes);shoe;Ajuste estimado;M;M;205043033;253_-8116630313726050838.jpg
+205037035;Eminent Cricketer (Shoes);shoe;Ajuste estimado;M;M;205000547;250_-8755015401627933208.jpg
+205037038;Charcoal Whizz (Shoes);shoe;Ajuste estimado;M;M;205000094;245_7921000374038417297.jpg
+205037039;Glorious Cricketer (Shoes);shoe;Sin malla confirmada;;;;250_5173170768375583193.jpg
+205037053;Super Cricketer (Shoes);shoe;Ajuste estimado;M;M;205000005;250_-1266606668578230315.jpg
+205037054;Bumblebee Cricketer (Shoes);shoe;Ajuste estimado;M;M;205000005;299_5472737202077038472.jpg
+205037139;Glorious Cricketer (Head);shoe;Sin malla confirmada;;;;460_-2029062409557400258.jpg
+205038027;Achiever Sneakers;shoe;Sin malla confirmada;;;;284_-1139542392744831018.jpg
+205038055;Elite Kitsune Shoes;shoe;Ajuste estimado;F;F;205000067;388_4414463506873618981.jpg
+205038058;Elite Miss Doombringer (Shoes);shoe;Ajuste estimado;F;F;205000113;389_7806247592103658111.jpg
+205038059;Elite Harbinger (Shoes);shoe;Ajuste estimado;M;M;205000115;390_-1451952171471190359.jpg
+205041033;You Are Honor (Shoes);shoe;Ajuste estimado;M;M;205000083;310_6358284306741561353.jpg
+205043033;Puma Speedster (Shoes);shoe;Ajuste estimado;M;M;205000547;344_-4972384100776021567.jpg
+205043038;An Honor Rest (Shoes);shoe;Ajuste estimado;M;M;205040030;346_3185165957540088773.jpg
+205044025;Gym Uniform (Shoes);shoe;Sin malla confirmada;;;;358_-2882334237778833278.jpg
+205045026;Say JKT48! (Shoes);shoe;Sin malla confirmada;;;;370_-7241398971222493687.jpg
+205046010;Mystic Aura (Shoes);shoe;Ajuste estimado;M;M;205000281;421_-6823418692905498002.jpg
+205046011;Tainted Aura (Shoes);shoe;Sin malla confirmada;;;;401_-4855047920871391960.jpg
+205046025;Aero Flex (Shoes);shoe;Ajuste estimado;F;M;205041030;405_3412455540908445791.jpg
+211000035;Mobster;mask;Ajuste estimado;M;M;211000842;59_-5013344461292870256.jpg
+211000036;Screamer;mask;Ajuste estimado;M;M;211000842;105_-6873712050603359573.jpg
+211000038;Clean-shaven Andrew;hair;Sin malla confirmada;;;;105_-5888417026360209377.jpg
+211000045;Asian Scarf;hair;Sin malla confirmada;;;;22_4427489322159729029.jpg
+211000046;Tribal Scarf;hair;Ajuste estimado;F;F;211054037;201_-8917226233164003857.jpg
+211000077;Death Stare;mask;Ajuste estimado;M;F;211041042;25_-1138722529383905789.jpg
+211000078;The Innocent Look;mask;Ajuste estimado;M;F;211041042;25_-5239981445835419642.jpg
+211000097;Skeleton Magician (Head);hair;Sin malla confirmada;;;;5_320185134865348914.jpg
+211000098;Male_accessory_cos_dayofdead;mask;Ajuste estimado;M;M;211000842;5_-6708077518070622904.jpg
+211000107;Crazy Love;mask;Ajuste estimado;M;F;211041042;105_7668034275822733346.jpg
+211000108;Gamer's Eyes;mask;Sin malla confirmada;;;;105_1754643277492998596.jpg
+211000208;Angry Dwarf (Mask);mask;Ajuste estimado;M;M;211000647;18_-1890306499045282247.jpg
+211000273;Summer Holidays (Head);hair;Ajuste estimado;M;M;211000017;37_633385795530249834.jpg
+211000274;Beach Lover (Mask);mask;Ajuste estimado;F;F;211000068;38_2025401907565568137.jpg
+211000296;Black Jester (Mask);mask;Ajuste estimado;F;F;211000080;raw27_5022814210954669346.jpg
+211000298;Golden Jester (Mask);mask;Ajuste estimado;F;F;211000080;27_5506654703594225749.jpg
+211000353;Ice Blue (Head);hair;Ajuste estimado;F;F;211000172;39_-5125809773319416892.jpg
+211000366;Rose Berets;hair;Ajuste estimado;M;F;211000367;51_5489428042889847345.jpg
+211000368;Orange Berets;hair;Ajuste estimado;M;F;211000367;51_5969273245181947999.jpg
+211000376;Dark Ruby (Head);hair;Ajuste estimado;M;M;211000167;45_-2331992880833975.jpg
+211000433;Aurous Ascension (Mask);mask;Sin malla confirmada;;;;69_-3985471300143699436.jpg
+211000573;Instinct Bandana;mask;Ajuste estimado;M;F;211036057;65_9047749332149278737.jpg
+211000574;Shadow Bandana;mask;Ajuste estimado;M;F;211036057;65_-8120420811054368710.jpg
+211000575;Dragon Bandana;mask;Ajuste estimado;M;F;211036057;85_-910083586081218315.jpg
+211000576;Redlip Bandana;mask;Ajuste estimado;M;F;211036057;66_-2508811308153623879.jpg
+211000577;Jaws Bandana;mask;Ajuste estimado;M;F;211036057;65_-4851724310677609789.jpg
+211000578;Roaring Bandana;mask;Ajuste estimado;M;F;211047037;65_-8560243391576308886.jpg
+211000579;Cyber Bandana;mask;Ajuste estimado;M;F;211036057;73_984514894645895020.jpg
+211000595;Glacier Devil Hunter (Mask);mask;Ajuste estimado;M;M;211000300;63_-8665083840734260250.jpg
+211000598;Elusive Soul (Head);hair;Ajuste estimado;M;M;211034016;67_-5643879342282869429.jpg
+211000623;Atlantic Warrior (Mask);mask;Ajuste estimado;M;M;211000842;244_534965965463874333.jpg
+211000705;Day of the Dead Bandana;mask;Ajuste estimado;M;F;211036057;85_5888914830113584976.jpg
+211000830;Beardy Grin (Mask);mask;Ajuste estimado;M;F;211036057;157_5375830799138243511.jpg
+211000831;Fury Senior (Head);hair;Ajuste estimado;M;M;211001043;88_2504067114248202885.jpg
+211000896;Rapper Angel (Head);hair;Ajuste estimado;M;M;211000026;100_-2992526584615951055.jpg
+211000912;Summer Wave (Mask);mask;Ajuste estimado;M;F;211036057;101_-4449308304974884771.jpg
+211000914;Summer Wave (Head);hair;Sin malla confirmada;;;;101_906916315485090556.jpg
+211000915;Summer Breeze (Head);hair;Ajuste estimado;F;F;211035035;101_6637977208100709246.jpg
+211001041;B'lue Wave (Mask);mask;Ajuste estimado;M;M;211000631;113_2342009074119922374.jpg
+211001105;Skull Rocker (Head);hair;Ajuste estimado;F;F;211000672;192_5211724101285704331.jpg
+211001109;Jeweled Hearts - Dyed (Head);hair;Ajuste estimado;F;F;211000955;raw157_936918883249929131.jpg
+211001162;Carnage Helmet;mask;Sin malla confirmada;;;;193_-4392442545659263684.jpg
+211001191;We Are Venom Streetwear (Mask);mask;Ajuste estimado;M;M;211000938;194_-3441207718344444449.jpg
+211001261;Reindeer Cover;mask;Ajuste estimado;M;M;211036057;157_-3728217529736796354.jpg
+211001318;Choco Booster (Head);hair;Sin malla confirmada;;;;157_912491095591846200.jpg
+211001342;Dreamy Green Mask;mask;Ajuste estimado;M;M;211000647;157_1368933046618557569.jpg
+211001344;Steelshell Corps (Mask);mask;Ajuste estimado;M;M;211000301;197_3260275724406771333.jpg
+211001345;Choco Booster (Mask);mask;Ajuste estimado;M;M;211000860;197_-764310130294090111.jpg
+211033075;Timely Toss! (Mask);mask;Ajuste estimado;F;M;211001264;137_7472224178165620630.jpg
+211035072;Cub Mask;mask;Ajuste estimado;M;M;211036057;228_-4578370659602452148.jpg
+211036056;The Royal Bite;mask;Ajuste estimado;M;F;211036057;234_-6046702743962679880.jpg
+211037044;Eminent Cricketer (Mask);mask;Ajuste estimado;M;M;211000712;250_-215919248317166024.jpg
+211037074;Super Cricketer (Mask);mask;Ajuste estimado;M;M;211000712;250_4339730704954822153.jpg
+211037075;Bumblebee Cricketer (Mask);mask;Ajuste estimado;F;M;211001264;299_7234317181054253970.jpg
+211038062;Bunny Ringleader (Mask);mask;Sin malla confirmada;;;;470_-1247303172940099760.jpg
+211038118;Elite Streets (Head);hair;Ajuste estimado;M;M;211000028;389_-2490328118054233376.jpg
+211038119;Elite Pink Love (Head);hair;Ajuste estimado;F;F;211000029;389_-475238886975002572.jpg
+211038121;Elite Harbinger (Mask);mask;Sin malla confirmada;;;;390_3084877827789501127.jpg
+211038125;Elite Captain's Order (Head);hair;Ajuste estimado;M;M;211000091;raw390_4754399044254864243.jpg
+211039055;Goldfish Glasses;mask;Sin malla confirmada;;;;275_4742888504034752836.jpg
+211039056;Victory Glintmark;mask;Ajuste estimado;M;M;211000847;263_6077247235345154078.jpg
+211039058;Gamcha Bandana;mask;Ajuste estimado;M;M;211036057;276_2073300455352699798.jpg
+211040048;Bunny Mastermind (Mask);mask;Ajuste estimado;F;M;211050011;470_-7496971413325431824.jpg
+211040049;Bunny Captain (Mask);mask;Ajuste estimado;F;M;211050011;293_5570572068855785781.jpg
+211040050;Bunny Headman (Mask);mask;Ajuste estimado;F;M;211050011;468_8416876906447641697.jpg
+211040058;Angelic Wings (Mask);mask;Ajuste estimado;M;M;211000647;296_4856819519512309581.jpg
+211041047;You Are Honor (Mask);mask;Sin malla confirmada;;;;310_4192776123497169123.jpg
+211042037;Icy Mask;mask;Ajuste estimado;M;M;211036057;322_5913005541602775712.jpg
+211043043;Glistening Sunshine (Mask);mask;Ajuste estimado;M;M;211000647;343_-5413769817093451567.jpg
+211043053;Scorching Seal (Mask);mask;Ajuste estimado;M;M;211000317;345_5245349240945596105.jpg
+211043054;Scorching Seal (Head);hair;Sin malla confirmada;;;;345_-5104093112059785027.jpg
+211043057;An Honor Rest (Mask);mask;Sin malla confirmada;;;;346_-2738727115048137575.jpg
+211045028;Pyramid Sand (Mask);mask;Ajuste estimado;M;F;211000647;367_5318476147658163122.jpg
+211045042;FFNS3 Mask;mask;Ajuste estimado;M;M;211000842;394_8816477398526857285.jpg
+211046012;Mystic Aura (Mask);mask;Sin malla confirmada;;;;421_2530286096375971719.jpg
+211046013;Mystic Aura (Head);hair;Ajuste estimado;M;M;211000467;421_5358217947063427181.jpg
+211046014;Tainted Aura (Mask);mask;Ajuste estimado;F;F;211000319;401_-2562710528584322367.jpg
+211046038;Aero Flex (Mask);mask;Ajuste estimado;M;M;211033054;405_-1546366044658938930.jpg
+211046040;Aero Ready (Mask);mask;Ajuste estimado;F;F;211036029;405_-3447088249392313692.jpg
+211046046;Jagged Sunglasses;mask;Sin malla confirmada;;;;406_-1183939420060291984.jpg
+211046053;Code K (Mask);mask;Ajuste estimado;M;M;211001345;407_-1933984979727516408.jpg
+203046034;FFWS 2024 Fall Merch Shirt;top;Ajuste estimado;M;M;203000014;baa0080d35972ce4e98d34466e23dd67_1_Male_Top_Cos_FFWS_Sea_D.jpg
+203046065;FFWS 2024 Fall Champion Shirt;top;Ajuste estimado;M;M;203000014;422_2221237289377843565.jpg
+203047022;Loveshot (Top);top;Sin malla confirmada;;;;417_3487889733445457500.jpg
+203047030;Forever Love (Top);top;Sin malla confirmada;;;;92c57b9bdcccadf43bcc03455449bb52_1_Male_Top_Cos_Newbie24_D.jpg | 2d4edfa3c33a38746af0757f3ea8304c_1_Female_Top_Cos_Newbie24_D.jpg
+204046037;Moo Deng Pants;bottom;Sin malla confirmada;;;;422_-3957461010936969024.jpg | 422_1170486880068267969.jpg
+204047001;Sandalwood Raja (Bottom);bottom;Sin malla confirmada;;;;422_5070021956044417262.jpg
+204047022;Loveshot (Bottom);bottom;Ajuste estimado;M;M;204000374;417_5717039413578896603.jpg
+204047025;Forever Love (Bottom);bottom;Ajuste estimado;M;M;204000085;72cf9559d7036cf49a025e5751595e16_1_Male_Bottom_Cos_Newbie24_D.jpg
+205047001;Sandalwood Raja (Shoes);shoe;Sin malla confirmada;;;;422_5453223020675718844.jpg
+205047024;Forever Love (Shoes);shoe;Sin malla confirmada;;;;ea0e094713cb72c4688cfad93e206eb2_1_Male_Shoe_Cos_Newbie24_D.jpg
+211047000;Sandalwood Raja (Mask);mask;Sin malla confirmada;;;;422_-8804287941070248209.jpg
+203048038;Male_Top_Cos_HippoCrisis;top;Sin malla confirmada;;;;426_-5117399786447891141.jpg
+203048043;Male_Top_Cos_Football25_IDRed;top;Ajuste estimado;M;M;203000014;451_3971745272668421197.jpg
+203048044;Male_Top_Cos_Football25_IDBlue;top;Ajuste estimado;M;M;203000014;451_6073058836743881945.jpg
+203049035;Male_Top_Cos_Jersey_TH;top;Sin malla confirmada;;;;441_-5023444281328504061.jpg
+203049036;Male_Top_Cos_FFWS_Spring25;top;Ajuste estimado;M;M;203051044;469_1845686967270956700.jpg
+203049042;Male_Top_Cos_Football25_IDBlack;top;Sin malla confirmada;;;;453_90510097241644232.jpg
+203049043;Male_Top_Cos_Football25_IDWhite;top;Ajuste estimado;M;M;203000014;453_-2569772221967318359.jpg
+203049045;Male_Top_Cos_Football25_IDYellow;top;Ajuste estimado;M;M;203000014;469_4261936800035025124.jpg
+203050033;Male_Top_Cos_FFWS_Tshirt;top;Ajuste estimado;M;M;203000014;498_-5527876924650858126.jpg
+203050034;Male_Top_Cos_FFWS_SF25;top;Sin malla confirmada;;;;473_7418305419454197988.jpg
+203050037;Male_Top_Cos_IDmovie25;top;Sin malla confirmada;;;;478_-1796679060301156686.jpg
+203050038;Male_Top_Cos_BRss25;top;Sin malla confirmada;;;;456_1493824395404430050.jpg
+203050040;Male_Top_Cos_EWC25;top;Ajuste estimado;M;M;203000014;473_-3547355209421202497.jpg
+203050097;Male_Top_Cos_2NBCT;top;Sin malla confirmada;;;;465_-5650810921035236033.jpg
+203051050;Male_Top_Cos_Sports_ME;top;Sin malla confirmada;;;;477_-5261868937992553055.jpg
+203051051;Male_Top_Cos_Sports_ME01;top;Ajuste estimado;M;M;203000014;477_-8970151607155153465.jpg
+203051053;Female_Top_Cos_Fashion_TH25;top;Ajuste estimado;F;F;203001035;477_2196737298999130115.jpg
+203051059;Male_Top_Cos_DA_Tshirt;top;Sin malla confirmada;;;;478_2081718961722678043.jpg
+203051060;Male_Top_Cos_Football25_TH;top;Ajuste estimado;M;M;203000014;478_-7851509731843228450.jpg
+203051062;Female_Top_Cos_Trend_TH25Blue;top;Ajuste estimado;F;F;203049028;498_-5858017786806272987.jpg
+203051063;Male_Top_Cos_Security_VN;top;Sin malla confirmada;;;;498_-477279290329744505.jpg
+203051064;Male_Top_Cos_BD_Jersey_Red;top;Ajuste estimado;M;M;203000014;498_-4510695591882058343.jpg
+203051065;Male_Top_Cos_BD_Jersey_White;top;Ajuste estimado;M;M;203000014;498_-1762312541245069867.jpg
+203051066;Male_Top_Cos_BD_Jersey_Black;top;Ajuste estimado;M;M;203000014;498_-2297236437915088129.jpg
+203053025;Male_Top_Cos_Eclipse_Free;top;Sin malla confirmada;;;;505_1330330239388728263.jpg
+203053029;Male_Top_Cos_TH_NY;top;Sin malla confirmada;;;;505_-6442347411133964492.jpg
+203053030;Male_Top_Cos_BR_Soccer_Yellow;top;Ajuste estimado;M;M;203000014;530_-2165611101442212495.jpg
+203053031;Male_Top_Cos_BR_Soccer_Blue;top;Ajuste estimado;M;M;203000014;530_5382136021473487412.jpg
+203053033;Male_Top_Cos_Tshirt26_Colombia;top;Ajuste estimado;M;M;203035047;505_7671997475932849544.jpg
+203053034;Male_Top_Cos_Tshirt26_England;top;Ajuste estimado;F;M;203001178;505_1996793570732461083.jpg
+203053035;Male_Top_Cos_Tshirt26_France;top;Ajuste estimado;M;M;203000014;505_-2083240230191755058.jpg
+203053036;Male_Top_Cos_Tshirt26_Germany;top;Ajuste estimado;M;M;203035047;505_-8034125835696786844.jpg
+203053037;Male_Top_Cos_Tshirt26_Mexico;top;Ajuste estimado;M;M;203000014;505_-960410191082227021.jpg
+203053038;Male_Top_Cos_Tshirt26_Morocco;top;Ajuste estimado;M;M;203035047;506_8972202489456537059.jpg
+203053039;Male_Top_Cos_Tshirt26_SaudiArabia;top;Ajuste estimado;M;M;203000014;506_-6371002881191099263.jpg
+203053040;Male_Top_Cos_Tshirt26_Spain;top;Ajuste estimado;M;M;203000014;506_7845736450539720976.jpg
+203053041;Male_Top_Cos_Tshirt26_US;top;Ajuste estimado;M;M;203000014;506_-4284896426604259191.jpg
+203054016;Male_Top_Cos_ID_Depend26;top;Ajuste estimado;M;M;203054015;533_1272088161800489147.jpg
+203054036;Male_Top_Cos_TH_Tele;top;Sin malla confirmada;;;;526_-8529719585031452532.jpg
+203054042;Male_Top_Cos_EWC26;top;Ajuste estimado;M;M;203000014;541_4069769228858192506.jpg
+203055037;Male_Top_Cos_Bull26;top;Sin malla confirmada;;;;542_471627691836909680.jpg
+203055038;Male_Top_Cos_TH_Cupnoodle_CT;top;Ajuste estimado;F;M;203000165;raw544_5967748855956102316.jpg
+203056031;Male_Top_Cos_Cricket28_CT;top;Ajuste estimado;M;M;203000014;550_-1665329291132835378.jpg
+204048035;Male_Bottom_Cos_Football25_IDRed;bottom;Ajuste estimado;M;M;204051037;451_8875813955767111054.jpg
+204048036;Male_Bottom_Cos_Football25_IDBlue;bottom;Sin malla confirmada;;;;451_-3198191158371380655.jpg
+204049029;Male_Bottom_Cos_Football25_IDBlack;bottom;Ajuste estimado;M;M;204036034;453_-7720098266593032878.jpg
+204049030;Male_Bottom_Cos_Football25_IDWhite;bottom;Ajuste estimado;M;M;204051037;453_-3620599859072503544.jpg
+204049031;Male_Bottom_Cos_Football25_IDYellow;bottom;Ajuste estimado;M;M;204051037;469_2197708449661875309.jpg
+204050030;Male_Bottom_Cos_Elephant25;bottom;Sin malla confirmada;;;;458_4390983703127421313.jpg
+204050033;Male_Bottom_Cos_FFWS_SF25;bottom;Ajuste estimado;F;M;204041029;458_7024735520252928377.jpg
+204051034;Male_Bottom_Cos_Traditional_BD;bottom;Ajuste estimado;M;M;204000681;479_-8556908506667284913.jpg
+204051035;Male_Bottom_Cos_Football25_TH;bottom;Ajuste estimado;M;M;204051037;479_7893257954158971998.jpg
+204051036;Male_Bottom_Cos_Security_VN;bottom;Ajuste estimado;M;M;204000097;498_9031804432042344084.jpg
+204051037;Male_Bottom_Cos_BD_Jersey_Red;bottom;Ajuste estimado;M;M;204035043;498_4497981761256105609.jpg
+204051038;Male_Bottom_Cos_BD_Jersey_White;bottom;Ajuste estimado;M;M;204051037;498_188828018262653554.jpg
+204051039;Male_Bottom_Cos_BD_Jersey_Black;bottom;Ajuste estimado;M;M;204035043;498_-2405115595315216447.jpg
+204053027;Male_Bottom_Cos_BR_Soccer_Yellow;bottom;Ajuste estimado;M;M;204051037;raw530_-2097828179566720606.jpg
+204053028;Male_Bottom_Cos_BR_Soccer_Blue;bottom;Ajuste estimado;M;M;204051037;530_-1222065056839022995.jpg
+204053029;Female_Bottom_Cos_TH_Style;bottom;Ajuste estimado;F;F;204040017;519_-3812781214169205459.jpg
+204054015;Male_Bottom_Cos_ID_Depend26;bottom;Ajuste estimado;M;M;204054014;533_4972553821765871189.jpg
+204054030;Male_Bottom_Cos_TH_Tele;bottom;Ajuste estimado;M;M;204000009;526_-7050328303810882070.jpg
+204055032;Male_Bottom_Cos_Bull26;bottom;Ajuste estimado;M;M;204000671;542_6730201092707635016.jpg
+204055033;Male_Bottom_Cos_TH_Cupnoodle_CT;bottom;Sin malla confirmada;;;;raw544_-5283695537224511321.jpg
+205048036;Female_Shoe_Cos_Tape;shoe;Sin malla confirmada;;;;452_-7226120246106455751.jpg
+205048037;Male_Shoe_Cos_Football25_IDRed;shoe;Ajuste estimado;M;M;205000153;452_-4957349758808281698.jpg
+205048038;Male_Shoe_Cos_Football25_IDBlue;shoe;Ajuste estimado;M;M;205000153;452_4399520169914698170.jpg
+205049025;Male_Shoe_Cos_Jersey_TH;shoe;Ajuste estimado;F;M;205041030;445_2235231445935724766.jpg
+205049030;Male_Shoe_Cos_Football25_IDBlack;shoe;Ajuste estimado;F;M;205051033;453_-3519015725295806318.jpg
+205049031;Male_Shoe_Cos_Football25_Green;shoe;Ajuste estimado;M;M;205055033;453_2034301920029211118.jpg
+205049032;Male_Shoe_Cos_Football25_Blue;shoe;Ajuste estimado;M;M;205000101;453_7417954454844074458.jpg
+205049033;Male_Shoe_Cos_Football25_Black;shoe;Ajuste estimado;M;M;205000101;453_6417026737503831246.jpg
+205049034;Male_Shoe_Cos_Football25_Red;shoe;Ajuste estimado;M;M;205000101;453_-8266562154288115016.jpg
+205049035;Male_Shoe_Cos_Football25_IDWhite;shoe;Ajuste estimado;M;M;205000153;453_-8424737683602578033.jpg
+205049036;Male_Shoe_Cos_Football25_IDYellow;shoe;Ajuste estimado;M;M;205000153;469_-3125085029166651461.jpg
+205050032;Male_Shoe_Cos_FFWS_SF25;shoe;Ajuste estimado;F;M;205041030;460_-4957735004492561342.jpg
+205051032;Male_Shoe_Cos_Traditional_BD;shoe;Ajuste estimado;M;M;205044017;481_-6649400793531846147.jpg
+205051033;Male_Shoe_Cos_Football25_TH;shoe;Ajuste estimado;F;M;205000587;481_-357637553371629847.jpg
+205051034;Male_Shoe_Cos_Security_VN;shoe;Ajuste estimado;M;M;205033045;493_-8504227862342921533.jpg
+205052035;Male_Shoe_Cos_Chocobar25;shoe;Ajuste estimado;M;M;205000612;493_-8007681145544342181.jpg
+205053029;Male_Shoe_Cos_BR_Soccer_Yellow;shoe;Ajuste estimado;M;M;205000101;raw530_-7142193008350613418.jpg
+205053030;Male_Shoe_Cos_BR_Soccer_Blue;shoe;Ajuste estimado;M;M;205000101;530_-8459373973228781926.jpg
+205054033;Male_Shoe_Cos_TH_Tele;shoe;Sin malla confirmada;;;;526_-3358079672788705621.jpg
+205055034;Male_Shoe_Cos_Bull26;shoe;Ajuste estimado;M;M;205000612;542_3063012493908618043.jpg
+205055035;Male_Shoe_Cos_TH_Cupnoodle_CT;shoe;Ajuste estimado;M;M;205000518;544_7374540190024375646.jpg
+211048054;Female_Hair_Cos_Tape;hair;Ajuste estimado;F;F;211000827;452_5611090860782522008.jpg
+211049045;Male_Accessory_Cos_Jersey_TH;mask;Ajuste estimado;M;M;211000647;448_9029735474000152773.jpg
+211049063;Male_Accessory_Cos_EWC25;mask;Ajuste estimado;M;M;211036057;469_-7446390665496321702.jpg
+211050036;Male_Accessory_Cos_Fundead_Mask;mask;Ajuste estimado;M;M;211050037;462_6237534830086813737.jpg
+211050040;Male_Hair_Cos_Trendify;hair;Sin malla confirmada;;;;463_-7044209496638530771.jpg
+211050045;Male_Accessory_Cos_FFWS_SF25;mask;Ajuste estimado;M;M;211000168;463_8608495237365082464.jpg
+211050046;Male_Hair_Cos_Boatdance;hair;Sin malla confirmada;;;;484_5058059779670270821.jpg
+211050047;Male_Accessory_Cos_Boatdance;mask;Sin malla confirmada;;;;484_6701633557993917510.jpg
+211051038;Male_Accessory_Cos_Redhat25_FP;mask;Ajuste estimado;M;M;211049044;482_-4585658345053245245.jpg
+211051046;Male_Accessory_Cos_Football25_TH;mask;Sin malla confirmada;;;;483_3275821444398521747.jpg
+211052030;Female_Accessory_Cos_Streetwear_BW;mask;Sin malla confirmada;;;;495_7002028813706110184.jpg
+211052049;Male_Accessory_Cos_Chocobar25;mask;Ajuste estimado;M;M;211000845;496_5567391465535510528.jpg
+211054046;Male_Accessory_Cos_TH_Tele;mask;Ajuste estimado;M;M;211048032;526_-7829993474120476272.jpg
+211055049;Male_Accessory_Cos_Owlranger_FP;mask;Sin malla confirmada;;;;542_80616674837035512.jpg
+211055051;Male_Accessory_Cos_Bull26;mask;Ajuste estimado;M;M;211000845;542_2768882878961995419.jpg
+211056041;Male_Accessory_Cos_Nightparty;mask;Sin malla confirmada;;;;550_-8286676319873790374.jpg
+211056044;Male_Accessory_Cos_Bread27;mask;Ajuste estimado;M;M;211000140;550_-437983340164400660.jpg
