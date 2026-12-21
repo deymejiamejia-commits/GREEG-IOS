@@ -23,9 +23,11 @@ enum DRTPrivatePatchMetadata {
     }
 
     struct RemoteAsset: Codable {
-        let displayName: String
-        let category: String
-        let url: String
+        // Preview links may be intentionally stripped by the private catalog
+        // gateway. Some legacy assets also omit displayName/category.
+        let displayName: String?
+        let category: String?
+        let url: String?
         let contentType: String?
         let fileName: String?
         let materialAssetKey: String?
@@ -156,7 +158,8 @@ enum DRTPrivatePatchMetadata {
                   let key = config["model3DURL"] as? String,
                   let asset = current?.remote_assets?[key],
                   asset.category == "model3d",
-                  let url = URL(string: asset.url),
+                  let rawURL = asset.url,
+                  let url = URL(string: rawURL),
                   url.scheme?.lowercased() == "https", url.host != nil else { return nil }
             return url
         }
