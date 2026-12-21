@@ -3941,10 +3941,11 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
-        let available = slot.map { DRTPrivatePatchMetadata.isEnabled($0) } ?? true
-        let selected = available && selectedHologramPreviewID == nil && shortcutHologramSelection == slot
+        // La selección visual no depende de que el catálogo ya se haya descargado.
+        // La disponibilidad real se vuelve a validar al preparar/activar el paquete.
+        let available = true
+        let selected = selectedHologramPreviewID == nil && shortcutHologramSelection == slot
         return Button {
-            guard available else { return }
             withAnimation(.spring(response: 0.34, dampingFraction: 0.65)) {
                 selectedHologramPreviewID = nil
                 shortcutHologramSelection = selected ? nil : slot
@@ -3960,10 +3961,8 @@ private struct DRTExternalPanel: View {
             hologramCardArtwork(title, artwork: artwork, selected: selected, available: available)
         }
         .buttonStyle(.plain)
-        .disabled(!available)
-        .opacity(available ? 1 : 0.78)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en ITUNES STORE")
+        .accessibilityHint("Seleccionar holograma")
     }
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
