@@ -336,12 +336,8 @@ private struct VMExternalExactLoginView: View {
                             .frame(height: keyFocused
                                    ? 16 : max(16, min(height * 0.29, height - 420)))
                             .accessibilityHidden(true)
-                        Image("LucioCompassLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: min(width - 76, 310), height: keyFocused ? 100 : 175)
-                            .clipped()
-                            .accessibilityHidden(true)
+                        // El arte de LUCIO forma parte del fondo completo;
+                        // el formulario nativo permanece superpuesto y conserva la validación.
                         loginPanel(width: width)
                         Spacer(minLength: 28)
                     }
