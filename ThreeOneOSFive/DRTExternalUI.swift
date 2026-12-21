@@ -2960,6 +2960,7 @@ private struct DRTExternalPanel: View {
     @State private var freeFireCareerMode = "ESCUADRA"
     @State private var expandedCareerStats = false
     @State private var freeFireBusy = false
+    @State private var freeFireProfileRequestInFlight = false
     @State private var freeFireLoadPhase = 0
     @State private var freeFireError: String?
 
@@ -3016,10 +3017,16 @@ private struct DRTExternalPanel: View {
 
 
     @MainActor private func loadFreeFireProfile(silent: Bool = false) async {
-        guard !freeFireBusy else { return }
+        guard !freeFireProfileRequestInFlight else { return }
+        freeFireProfileRequestInFlight = true
         if !silent { freeFireLoadPhase = 0; freeFireBusy = true }
+        defer {
+            freeFireProfileRequestInFlight = false
+            if !silent { freeFireBusy = false }
+        }
         freeFireError = nil
         let uid = freeFireUID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let requestedRegion = freeFireRegion
         guard (5...15).contains(uid.count), uid.allSatisfy({ $0.isNumber }) else {
             freeFireError = "El UID debe contener entre 5 y 15 números."; return
         }
@@ -3027,7 +3034,6 @@ private struct DRTExternalPanel: View {
             freeFireError = "La sesión de GREGG expiró. Vuelve a iniciar sesión."; return
         }
         freeFireError = nil
-        defer { if !silent { freeFireBusy = false } }
         do {
             guard var components = URLComponents(url: NexusRemoteUIEndpoint.url(), resolvingAgainstBaseURL: false),
                   components.scheme == "https" else { throw URLError(.badURL) }
@@ -3048,7 +3054,7 @@ private struct DRTExternalPanel: View {
                         )
                         var complete = payload
                         complete["uid"] = uid
-                        complete["region"] = freeFireRegion
+                        complete["region"] = requestedRegion
                         let encoded = try JSONSerialization.data(
                             withJSONObject: complete, options: [.sortedKeys]
                         )
@@ -3120,6 +3126,8 @@ private struct DRTExternalPanel: View {
             let bannedNumber = (root["isBanned"] as? NSNumber)?.intValue
             let banStatus = bannedNumber == 1 ? "CUENTA SUSPENDIDA" :
                 (bannedNumber == 0 ? "SIN SUSPENSIÓN REPORTADA" : "NO DISPONIBLE")
+            // Descarta respuestas tardías si el usuario cambió de UID o región durante la consulta.
+            guard freeFireUID == uid, freeFireRegion == requestedRegion else { return }
             // Leer directamente los IDs entregados por /info; no consultar el catálogo.
             freeFireProfile = NexusFreeFireProfile(
                 uid: uid,
@@ -3146,7 +3154,7 @@ private struct DRTExternalPanel: View {
                 statistics: items
             )
             UserDefaults.standard.set(uid, forKey: "nexus.freefire.uid.3105")
-            UserDefaults.standard.set(freeFireRegion, forKey: "nexus.freefire.region.3105")
+            UserDefaults.standard.set(requestedRegion, forKey: "nexus.freefire.region.3105")
         } catch {
             if !silent {
                 if let urlError = error as? URLError, urlError.code == .timedOut {
