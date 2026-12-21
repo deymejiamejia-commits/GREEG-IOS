@@ -55,14 +55,14 @@ class ContainerAccessTests(unittest.TestCase):
     def test_modern_container_resolution_and_grant_fail_closed_with_specific_errors(self):
         self.assertIn("DRTContainerAccessError.containerNotResolved(bundleID)", DEVICE)
         self.assertIn("DRTContainerAccessError.accessGrantDenied(bundleID)", DEVICE)
-        self.assertIn("case .badQuery, .worseQuery:", DEVICE)
+        self.assertIn("case .badQuery, .worseQuery, .hotd0g:", DEVICE)
         self.assertIn("case .unsupported:", DEVICE)
 
     def test_device_service_keeps_successful_root_grants_for_the_full_transaction(self):
         self.assertIn("var accessGrants: [Int64] = []", DEVICE)
         self.assertIn("defer {", DEVICE)
         self.assertIn("for grant in accessGrants { SandboxAccess.release(grant) }", DEVICE)
-        self.assertIn("case .badQuery, .worseQuery:", DEVICE)
+        self.assertIn("case .badQuery, .worseQuery, .hotd0g:", DEVICE)
         self.assertIn("guard grant >= 0 else", DEVICE)
         self.assertIn("accessGrants.append(grant)", DEVICE)
         self.assertNotIn("if grant >= 0 { accessGrants.append(grant) }", DEVICE)
