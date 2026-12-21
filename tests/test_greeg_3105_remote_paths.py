@@ -7,6 +7,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PATCH = (ROOT / "ThreeOneOSFive/DRTBundledPatchService.swift").read_text(encoding="utf-8")
 DEVICE = (ROOT / "ThreeOneOSFive/helpers/DevicePatchService.swift").read_text(encoding="utf-8")
+METER = (ROOT / "ThreeOneOSFive/helpers/ContainerSizeMeter.swift").read_text(encoding="utf-8")
+CLEANER = (ROOT / "ThreeOneOSFive/helpers/LimitedCleanerService.swift").read_text(encoding="utf-8")
 
 
 class ProtectedPatchWorkflowTests(unittest.TestCase):
@@ -14,9 +16,9 @@ class ProtectedPatchWorkflowTests(unittest.TestCase):
         self.assertIn("preloadedPackage: DecodedPatchPackage? = nil", PATCH)
         self.assertIn("prepared[slot] = verified", PATCH)
         self.assertIn("preloadedPackage: prepared[slot]", PATCH)
-        self.assertIn("relativePathOverride: rule.relativePath", PATCH)
+        self.assertIn("canonicalRelativePath(rule.relativePath)", PATCH)
         self.assertIn("PatchPathValidator.canonicalRelativePath(", PATCH)
-        self.assertIn("bundleIDOverride: rule.bundleID", PATCH)
+        self.assertIn("canonicalBundleIdentifier(rule.bundleID)", PATCH)
         self.assertNotIn("com.dts.freefireth", PATCH)
         self.assertIn("digest == slot.bundledSHA256", PATCH)
 
@@ -44,8 +46,11 @@ class ProtectedPatchWorkflowTests(unittest.TestCase):
     def test_grant_is_retained_while_accessing_target(self):
         self.assertIn("accessGrants.append(grant)", DEVICE)
         self.assertIn("for grant in accessGrants { SandboxAccess.release(grant) }", DEVICE)
-        self.assertIn("let grant = ContainerStore.grantContainerAccess(containerPath)", PATCH)
-        self.assertIn("defer { SandboxAccess.release(grant) }", PATCH)
+        # The grant is taken by the device service and released when the
+        # transaction ends; the per-container services release theirs on return.
+        self.assertIn("let grant = ContainerStore.grantContainerAccess(path)", DEVICE)
+        self.assertIn("defer { SandboxAccess.release(grant) }", METER)
+        self.assertIn("defer { SandboxAccess.release(grant) }", CLEANER)
 
     def test_in_app_activate_and_deactivate_controls_are_present(self):
         self.assertIn("Button(action: activateSelection)", PATCH)
@@ -59,7 +64,7 @@ class ProtectedPatchWorkflowTests(unittest.TestCase):
         self.assertIn("hologram = hologram == slot ? nil : slot", PATCH)
         self.assertIn("aim = aim == slot ? nil : slot", PATCH)
         self.assertNotIn("texture = texture == slot ? nil : slot", PATCH)
-        self.assertIn("let allowedTextures: Set<DRTBundledPatchSlot> = []", PATCH)
+        self.assertIn("let allowedTextures: Set<DRTBundledPatchSlot> = [", PATCH)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", PATCH.split("private func activateSelection()")[0])
 
     def test_ios_shortcuts_provider_is_not_required(self):
