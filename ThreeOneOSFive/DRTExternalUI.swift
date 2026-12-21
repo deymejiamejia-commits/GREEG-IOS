@@ -2361,13 +2361,16 @@ private struct NexusEquippedCharacterView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero)
         webView.isOpaque = false
         webView.backgroundColor = .clear
+        webView.underPageBackgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
         webView.scrollView.isScrollEnabled = false
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else { return }
-        components.queryItems = [URLQueryItem(name: "uid", value: uid),
+        components.queryItems = [URLQueryItem(name: "v", value: "30"),
+                                 URLQueryItem(name: "uid", value: uid),
                                  URLQueryItem(name: "clothes", value: clothes.joined(separator: ",")),
                                  URLQueryItem(name: "embed", value: "1")]
         guard let url = components.url, webView.url != url else { return }
