@@ -24,7 +24,7 @@ from services.greeg_3105_private.render_services import client_attestation_reque
 from services.greeg_3105_private import local_storage
 from services.greeg_3105_private.package_validation import (
     validate_package_envelope, validate_antenna_variant, ANTENNA_NORMAL_PAIRS,
-    resolve_render_slot_sources, logical_render_catalog,
+    resolve_render_slot_sources, logical_render_catalog, classify_native_package_variant,
 )
 from services.greeg_3105_private.nexus_ui import render_nexus_ui
 from services.greeg_3105_private.rate_limit import SlidingWindowLimiter
@@ -500,6 +500,80 @@ async def upload_private_package(
     except (OSError, ValueError, TypeError):
         raise HTTPException(400, "Private package could not be saved.")
     return {"ok": True, "app_id": app_id, "slot": slot, "sha256": actual}
+
+
+@app.post("/internal/private-storage/seed-from-github")
+async def seed_private_storage_from_github(http_request: Request) -> dict:
+    """Seed the dedicated 3105 catalog from the pinned LUCIO source packages."""
+    _require_private_admin(http_request)
+    app_id = "3105"
+    if local_storage.catalog_path(app_id).exists():
+        raise HTTPException(409, "Private catalog already exists; refusing to overwrite it.")
+    source_commit = "6a3e3d5ce04f84bb60898da1df56f5c89d91bb44"
+    base_url = (
+        "https://raw.githubusercontent.com/deymejiamejia-commits/"
+        "GREEG-IOS/" + source_commit + "/private_packages_3105/"
+    )
+    # The source filenames explicitly distinguish the encrypted native variants.
+    sources = {
+        "head": ("AIM HEAD SIN ANTENA.3105", "normal"),
+        "head_antena": ("AIM HEAD.3105", "antenna"),
+        "neck": ("AIM CUELLO SIN ANTENA.3105", "normal"),
+        "neck_antena": ("AIM CUELLO.3105", "antenna"),
+        "chest": ("AIM PECHO SIN ANTENA.3105", "normal"),
+        "body_antena": ("AIM PECHO.3105", "antenna"),
+        "drag": ("AIM DRAG SIN ANTENA.3105", "normal"),
+        "drag_antena": ("AIM DRAG.3105", "antenna"),
+        "holo_relieve": ("HOLO RELIEVE.3105", None),
+        "holo_neblusa": ("HOLO NEBLUSA.3105", None),
+        "holo_tocino": ("HOLO TOCINO.3105", None),
+    }
+    timeout = httpx.Timeout(180.0, connect=20.0)
+    verified: dict[str, tuple[bytes, str, str]] = {}
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            for slot, (filename, expected_variant) in sources.items():
+                response = await client.get(base_url + httpx.URL(filename).raw_path.decode("ascii"))
+                if response.status_code != 200:
+                    raise ValueError(f"GitHub source unavailable for {slot} (HTTP {response.status_code}).")
+                package = response.content
+                if not package or len(package) > MAX_PACKAGE_BYTES:
+                    raise ValueError(f"Invalid package size for {slot}.")
+                package_id = validate_package_envelope(package, "")
+                if expected_variant is not None:
+                    actual_variant = classify_native_package_variant(package, package_id)
+                    if actual_variant != expected_variant:
+                        raise ValueError(f"Incorrect AIM variant for {slot}.")
+                digest = hashlib.sha256(package).hexdigest()
+                verified[slot] = (package, package_id, digest)
+        catalog = {
+            "app_id": app_id,
+            "version": 2,
+            "slots": {
+                slot: {"packageID": package_id, "sha256": digest}
+                for slot, (_, package_id, digest) in verified.items()
+            },
+        }
+        validated_catalog = _validate_private_metadata(
+            json.dumps(catalog, separators=(",", ":"), sort_keys=True).encode("utf-8"),
+            app_id,
+        )
+        # All 11 packages are fetched and verified before writing anything.
+        for slot, (package, _, digest) in verified.items():
+            await asyncio.to_thread(local_storage.save_package, app_id, slot, package, digest)
+        await asyncio.to_thread(local_storage.save_catalog, app_id, validated_catalog)
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, OSError, ValueError, KeyError, TypeError) as exc:
+        logging.getLogger(__name__).exception("GitHub private package seed failed validation.")
+        raise HTTPException(502, "GitHub package seed failed integrity validation.") from exc
+    return {
+        "ok": True,
+        "app_id": app_id,
+        "source_commit": source_commit,
+        "packages_verified": len(verified),
+        "slots": sorted(verified),
+    }
 
 
 @app.get("/internal/private-storage/{app_id}/export")
