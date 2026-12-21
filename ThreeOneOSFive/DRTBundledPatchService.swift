@@ -737,6 +737,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case holoBichoRaro = "HOLO_BICHO_RARO"
     case holoGreggLogo = "HOLO_GREGG_LOGO"
     case holoRelieve = "HOLO_RELIEVE"
+    case holoMarihuana = "HOLO_MARIHUANA"
+    case holoFantasmas = "HOLO_FANTASMAS"
     case holoPlasmatic = "HOLO_PLASMATIC"
     case textureGoku = "TEXTURE_GOKU"
     case textureGordo = "TEXTURE_GORDO"
@@ -766,6 +768,8 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .holoBichoRaro: return "holo_bicho_raro"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
         case .holoRelieve: return "holo_relieve"
+        case .holoMarihuana: return "holo_marihuana"
+        case .holoFantasmas: return "holo_fantasmas"
         case .holoPlasmatic: return "holo_plasmatic"
         // Las ocho selecciones de INICIO tienen identidades distintas en
         // /var/data/itunes-store/private/3105/packages/{slot}.3105.
@@ -805,7 +809,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoMarihuana, .holoFantasmas, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
