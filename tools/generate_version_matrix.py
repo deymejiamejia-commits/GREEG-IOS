@@ -686,15 +686,19 @@ Apple patched worse_query in iOS 27.3 beta 2 (build 24C5049d), so hotd0g is the
 route from there on. hotd0g also covers iOS 16 and iOS 18.7.2+, where the kernel
 offset table stops.
 
-### hotd0g needs a FileProvider carrier
+### hotd0g and the carrier bookmark
 
-hotd0g forges a FileProvider bookmark and resolves it through siriactionsd. On
-iOS 18 and iOS 27 that requires a **FileProvider carrier**: an extra app
-component that provides the bookmark. Without the carrier the grant cannot be
-obtained and the app reports @@BT@@no carrier@@BT@@.
+hotd0g resolves a bookmark through siriactionsd. On iOS 18 and iOS 27 the
+direct route is blocked, so it forges a FileProvider identifier and resolves
+it through PhotosFileProvider or LocalStorage. Forging needs a **carrier
+bookmark**, which the shim takes from the device's own iCloud Drive domain
+(com~apple~CloudDocs).
 
-Entries with @@BT@@fileprovider_carrier@@BT@@ in the Requires column need it. iOS 15, 16
-and 17 do not.
+The carrier is not a component of this app: it is a device prerequisite. iCloud
+Drive has to be enabled with at least one file synced, otherwise there is no
+domain to borrow and the grant fails with @@BT@@no carrier@@BT@@. Entries with
+@@BT@@fileprovider_carrier@@BT@@ in the Requires column need it; iOS 15, 16 and 17
+do not, because the direct route works there on its own.
 
 ## How a version is selected
 

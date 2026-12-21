@@ -9,17 +9,17 @@ Generated from `version-matrix.json` (schema 2, updated 2026-12-21) by
 | --- | --- | --- | --- | --- | --- |
 | 17.0–17.7.x | verified | kernel | - | - | kexploit_opa334 + sandbox_escape; offsets present in kexploit/offsets.m. hotd0g is an alternative route here. |
 | 18.0–18.7.1 | verified | kernel | - | - | kexploit_opa334 + sandbox_escape; offsets present in kexploit/offsets.m. hotd0g is an alternative route here. |
-| 18.7.2+ | verified | hotd0g | - | fileprovider_carrier | The kernel offsets stop at 18.7.1. hotd0g covers the range but needs a FileProvider carrier on iOS 18. |
+| 18.7.2+ | verified | hotd0g | - | fileprovider_carrier | The kernel offsets stop at 18.7.1. hotd0g covers the range but needs the carrier bookmark, which requires iCloud Drive enabled with one file synced. |
 | 26.0–26.6.1 | verified | badQuery | - | - | bad_query is preferred here because it also reaches System Data; the worse_query primitive also runs on this range. |
 | 26.6.2–26.7.2 | verified | worseQuery | - | - | bad_query is not verified past 26.6.1, so this range is served by worse_query. |
 | 27.0–27.2.1 | verified | worseQuery | - | - | Upstream worse_query range published for iOS 27.0–27.2.1. |
 | 27.3 beta 1 | verified | worseQuery | 24C5037i | - | 27.3 beta 1 is build-gated: only build 24C5037i is confirmed upstream. hotd0g works here too. |
 | 15.0+ | verified | hotd0g | - | - | hotd0g covers iOS 15.0 upward and needs no carrier there, but the 3105 interface itself requires iOS 16. |
 | 16.0+ | verified | hotd0g | - | - | On iOS 16 hotd0g is the only route: no kernel offsets and no carrier needed. |
-| 18.0-18.7.1 | verified | hotd0g | - | fileprovider_carrier | The kernel chain is preferred here; hotd0g is the fallback and needs a FileProvider carrier on iOS 18. |
-| 27.3 beta 2+ | verified | hotd0g | 24C5049d, 24C5049f, 24C5058a, 24C69 | fileprovider_carrier | Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs a carrier on 27. |
-| 27.2.2+ | experimental | hotd0g | - | fileprovider_carrier | Not covered by the upstream build list; only attempted when unverified versions are enabled. |
-| 27.4+ | experimental | hotd0g | 24D5036h | fileprovider_carrier | hotd0g is reported working on 27.4 beta 1, but upstream has not confirmed the range. |
+| 18.0-18.7.1 | verified | hotd0g | - | fileprovider_carrier | The kernel chain is preferred here; hotd0g is the fallback and needs the carrier bookmark (iCloud Drive enabled with one file synced). |
+| 27.3 beta 2+ | verified | hotd0g | 24C5049d, 24C5049f, 24C5058a, 24C69 | fileprovider_carrier | Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs the carrier bookmark on iOS 27. |
+| 27.2.2+ | experimental | hotd0g | - | fileprovider_carrier | Not covered by the upstream build list; only attempted when unverified versions are enabled. Needs the carrier bookmark. |
+| 27.4+ | experimental | hotd0g | 24D5036h | fileprovider_carrier | hotd0g is reported working on 27.4 beta 1, but upstream has not confirmed the range. Needs the carrier bookmark. |
 
 The application itself runs on iOS 16.0 and later. NavigationStack, NavigationSplitView and ShareLink require iOS 16; lowering IPHONEOS_DEPLOYMENT_TARGET below 16.0 breaks the UI build.
 
@@ -46,15 +46,19 @@ Apple patched worse_query in iOS 27.3 beta 2 (build 24C5049d), so hotd0g is the
 route from there on. hotd0g also covers iOS 16 and iOS 18.7.2+, where the kernel
 offset table stops.
 
-### hotd0g needs a FileProvider carrier
+### hotd0g and the carrier bookmark
 
-hotd0g forges a FileProvider bookmark and resolves it through siriactionsd. On
-iOS 18 and iOS 27 that requires a **FileProvider carrier**: an extra app
-component that provides the bookmark. Without the carrier the grant cannot be
-obtained and the app reports `no carrier`.
+hotd0g resolves a bookmark through siriactionsd. On iOS 18 and iOS 27 the
+direct route is blocked, so it forges a FileProvider identifier and resolves
+it through PhotosFileProvider or LocalStorage. Forging needs a **carrier
+bookmark**, which the shim takes from the device's own iCloud Drive domain
+(com~apple~CloudDocs).
 
-Entries with `fileprovider_carrier` in the Requires column need it. iOS 15, 16
-and 17 do not.
+The carrier is not a component of this app: it is a device prerequisite. iCloud
+Drive has to be enabled with at least one file synced, otherwise there is no
+domain to borrow and the grant fails with `no carrier`. Entries with
+`fileprovider_carrier` in the Requires column need it; iOS 15, 16 and 17
+do not, because the direct route works there on its own.
 
 ## How a version is selected
 

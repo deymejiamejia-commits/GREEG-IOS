@@ -158,7 +158,11 @@ enum SandboxAccess {
             return false
         case .hotd0g:
             if FFHotd0gRequiresCarrier() {
-                log("sandbox: hotd0g needs a FileProvider carrier on this iOS version")
+                if FFHotd0gCarrierReady() {
+                    log("sandbox: hotd0g carrier ready (iCloud Drive domain)")
+                } else {
+                    log("sandbox: hotd0g needs iCloud Drive enabled with one file synced")
+                }
             }
             let handle = grant(path: ContainerStore.appDataRoot)
             if handle >= 0 {

@@ -98,7 +98,7 @@
       "range": "18.7.2+",
       "readme_en": "18.7.2 and later (hotd0g)",
       "readme_vi": "18.7.2 tro diai (hotd0g)",
-      "note_en": "The kernel offsets stop at 18.7.1. hotd0g covers the range but needs a FileProvider carrier on iOS 18.",
+      "note_en": "The kernel offsets stop at 18.7.1. hotd0g covers the range but needs the carrier bookmark, which requires iCloud Drive enabled with one file synced.",
       "note_vi": "Offset kernel dung 18.7.1. hotd0g phu dai nay nhung can FileProvider carrier tren iOS 18.",
       "requires": [
         "fileprovider_carrier"
@@ -278,7 +278,7 @@
       "range": "18.0-18.7.1",
       "readme_en": "18.0 through 18.7.1 (hotd0g, alternative)",
       "readme_vi": "18.0 den 18.7.1 (hotd0g, thay the)",
-      "note_en": "The kernel chain is preferred here; hotd0g is the fallback and needs a FileProvider carrier on iOS 18.",
+      "note_en": "The kernel chain is preferred here; hotd0g is the fallback and needs the carrier bookmark (iCloud Drive enabled with one file synced).",
       "note_vi": "Chuoi kernel duoc uu tien; hotd0g la phuong an du phong va can FileProvider carrier tren iOS 18."
     },
     {
@@ -308,7 +308,7 @@
       "range": "27.3 beta 2+",
       "readme_en": "27.3 beta 2 or later (hotd0g)",
       "readme_vi": "27.3 beta 2 tro diai (hotd0g)",
-      "note_en": "Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs a carrier on 27.",
+      "note_en": "Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs the carrier bookmark on iOS 27.",
       "note_vi": "Apple da va worse_query tu 27.3 beta 2 (build 24C5049d), nen tu do dung hotd0g. Can carrier tren 27."
     },
     {
@@ -332,7 +332,7 @@
       "range": "27.2.2+",
       "readme_en": "27.2.2 - opt-in, unverified",
       "readme_vi": "27.2.2 - bat thu cong, chua xac minh",
-      "note_en": "Not covered by the upstream build list; only attempted when unverified versions are enabled.",
+      "note_en": "Not covered by the upstream build list; only attempted when unverified versions are enabled. Needs the carrier bookmark.",
       "note_vi": "Chua co trong danh sach build upstream; chi thu khi bat phien ban chua xac minh."
     },
     {
@@ -357,7 +357,7 @@
       "range": "27.4+",
       "readme_en": "27.4 betas - opt-in, unverified",
       "readme_vi": "beta 27.4 - bat thu cong, chua xac minh",
-      "note_en": "hotd0g is reported working on 27.4 beta 1, but upstream has not confirmed the range.",
+      "note_en": "hotd0g is reported working on 27.4 beta 1, but upstream has not confirmed the range. Needs the carrier bookmark.",
       "note_vi": "hotd0g duoc bao la chay tren 27.4 beta 1, nhung upstream chua xac nhan dai nay."
     }
   ],
