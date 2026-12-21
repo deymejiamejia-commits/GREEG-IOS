@@ -85,6 +85,13 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertEqual(len(client_slots), 13)
         self.assertEqual(server_slots, client_slots)
 
+    def test_three_hologram_profile_slots_are_allowed_for_activation(self):
+        allowed = SOURCE.split(
+            "let allowedHolograms: Set<DRTBundledPatchSlot> = [", 1
+        )[1].split("]", 1)[0]
+        self.assertIn(".holoMarihuana", allowed)
+        self.assertIn(".holoFantasmas", allowed)
+
     def test_private_catalog_is_stored_in_device_only_keychain(self):
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
