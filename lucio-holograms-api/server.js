@@ -30,6 +30,11 @@ function tokenFrom(req) {
   const value = req.get("authorization") || "";
   return value.startsWith("Bearer ") ? value.slice(7) : "";
 }
+let dbReady = false;
+function requireDb(_req, res, next) {
+  if (!dbReady) return res.status(503).json({ error: "database_not_ready" });
+  next();
+}
 function requireAppToken(req, res, next) {
   if (!process.env.LUCIO_API_TOKEN || !safeEqual(tokenFrom(req), process.env.LUCIO_API_TOKEN)) {
     return res.status(401).json({ error: "unauthorized" });
@@ -52,14 +57,14 @@ app.get("/healthz", async (_req, res) => {
   }
 });
 
-app.get("/v1/catalog", requireAppToken, async (_req, res) => {
+app.get("/v1/catalog", requireDb, requireAppToken, async (_req, res) => {
   const result = await pool.query(
     "SELECT slug, name, image_url AS \"imageUrl\", package_sha256 AS \"packageSha256\", package_size AS \"packageSize\", updated_at AS \"updatedAt\" FROM holograms WHERE enabled = TRUE ORDER BY sort_order, name"
   );
   res.set("Cache-Control", "no-store").json({ items: result.rows });
 });
 
-app.get("/v1/packages/:slug", requireAppToken, async (req, res) => {
+app.get("/v1/packages/:slug", requireDb, requireAppToken, async (req, res) => {
   const result = await pool.query(
     "SELECT name, package_data, package_sha256 FROM holograms WHERE slug = $1 AND enabled = TRUE",
     [req.params.slug]
@@ -75,7 +80,7 @@ app.get("/v1/packages/:slug", requireAppToken, async (req, res) => {
   res.send(item.package_data);
 });
 
-app.put("/admin/v1/catalog/:slug", requireAdmin, express.json({ limit: "32kb" }), async (req, res) => {
+app.put("/admin/v1/catalog/:slug", requireDb, requireAdmin, express.json({ limit: "32kb" }), async (req, res) => {
   const { name, imageUrl, enabled = true, sortOrder = 0 } = req.body || {};
   if (!/^[a-z0-9-]{2,64}$/.test(req.params.slug) || typeof name !== "string" || !name.trim()) {
     return res.status(400).json({ error: "invalid_catalog_item" });
@@ -90,7 +95,7 @@ app.put("/admin/v1/catalog/:slug", requireAdmin, express.json({ limit: "32kb" })
   res.json(result.rows[0]);
 });
 
-app.put("/admin/v1/packages/:slug", requireAdmin, express.raw({ type: ["application/octet-stream", "application/zip", "application/x-zip-compressed"], limit: "250mb" }), async (req, res) => {
+app.put("/admin/v1/packages/:slug", requireDb, requireAdmin, express.raw({ type: ["application/octet-stream", "application/zip", "application/x-zip-compressed"], limit: "250mb" }), async (req, res) => {
   if (!/^[a-z0-9-]{2,64}$/.test(req.params.slug)) return res.status(400).json({ error: "invalid_slug" });
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: "empty_package" });
   const digest = crypto.createHash("sha256").update(req.body).digest("hex");
@@ -103,7 +108,7 @@ app.put("/admin/v1/packages/:slug", requireAdmin, express.raw({ type: ["applicat
   res.json(result.rows[0]);
 });
 
-app.delete("/admin/v1/packages/:slug", requireAdmin, async (req, res) => {
+app.delete("/admin/v1/packages/:slug", requireDb, requireAdmin, async (req, res) => {
   const result = await pool.query(
     "UPDATE holograms SET package_data=NULL, package_sha256=NULL, package_size=NULL, updated_at=NOW() WHERE slug=$1 RETURNING slug",
     [req.params.slug]
@@ -112,10 +117,7 @@ app.delete("/admin/v1/packages/:slug", requireAdmin, async (req, res) => {
   res.json({ ok: true, slug: result.rows[0].slug });
 });
 
-async function start() {
-  if (!process.env.DATABASE_URL || !process.env.LUCIO_API_TOKEN || !process.env.LUCIO_ADMIN_TOKEN) {
-    throw new Error("DATABASE_URL, LUCIO_API_TOKEN and LUCIO_ADMIN_TOKEN are required");
-  }
+async function initializeDatabase() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS holograms (
       slug TEXT PRIMARY KEY,
@@ -137,6 +139,23 @@ async function start() {
       [item.slug, item.name, item.imageUrl, index + 1]
     );
   }
-  app.listen(port, "0.0.0.0", () => console.log(`LUCIO hologram API listening on ${port}`));
 }
-start().catch(error => { console.error("Startup failed:", error.message); process.exit(1); });
+
+app.listen(port, "0.0.0.0", () => console.log(`LUCIO hologram API listening on ${port}`));
+(async () => {
+  for (;;) {
+    if (!process.env.DATABASE_URL) {
+      console.error("DATABASE_URL is not configured; database initialization will retry.");
+    } else {
+      try {
+        await initializeDatabase();
+        dbReady = true;
+        console.log("LUCIO hologram catalog database is ready.");
+        break;
+      } catch (error) {
+        console.error("Database initialization failed; retrying:", error.message);
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 15000));
+  }
+})();
