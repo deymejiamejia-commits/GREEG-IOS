@@ -48,13 +48,6 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="target" id="chest" data-action="toggle" data-name="CHEST">PECHO</button>
 <button class="target" id="drag" data-action="toggle" data-name="DRAG">DRAG</button></div></section>
 <section class="page" id="holograms"><div class="section-title">HOLOGRAMAS</div><div class="holo-grid">
-<button class="holo" data-action="hologram" data-name="holo_calavera"><div class="holo-art" data-image-key="holo_calavera">CALAVERA</div>HOLO CALAVERA</button>
-<button class="holo" data-action="hologram" data-name="holo_fuego"><div class="holo-art" data-image-key="holo_fuego">FUEGO</div>HOLO FUEGO</button>
-<button class="holo" data-action="hologram" data-name="holo_hallowen"><div class="holo-art" data-image-key="holo_hallowen">HALLOWEN</div>HOLO HALLOWEN</button>
-<button class="holo" data-action="hologram" data-name="holo_sangre"><div class="holo-art" data-image-key="holo_sangre">SANGRE</div>HOLO SANGRE</button>
-<button class="holo" data-action="hologram" data-name="holo_morty"><div class="holo-art" data-image-key="holo_morty">MORTY</div>HOLO MORTY</button>
-<button class="holo" data-action="hologram" data-name="holo_bicho_raro"><div class="holo-art" data-image-key="holo_bicho_raro">BICHO RARO</div>HOLO BICHO RARO</button>
-<button class="holo" data-action="hologram" data-name="holo_verde"><div class="holo-art" data-image-key="holo_verde">VERDE</div>HOLO VERDE</button>
 <button class="holo" data-action="hologram" data-name="holo_relieve"><div class="holo-art" data-image-key="holo_relieve">RELIEVE</div>HOLO RELIEVE</button>
 <button class="holo" data-action="hologram" data-name="holo_plasmatic"><div class="holo-art" data-image-key="holo_plasmatic">PLASMATIC</div>HOLO PLASMATIC</button>
 </div></section>
