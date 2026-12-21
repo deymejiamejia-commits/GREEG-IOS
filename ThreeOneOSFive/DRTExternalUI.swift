@@ -2723,7 +2723,13 @@ private struct NexusNativeHome: View {
                     .position(x: size.width * 0.5, y: size.height * 0.89)
                     .allowsHitTesting(false)
                 HStack {
-                    badge("3D LIVE", icon: "cube.transparent", tint: ruby)
+                    Label("3D LIVE", systemImage: "cube.transparent")
+                        .font(.system(size: 9, weight: .heavy))
+                        .tracking(1)
+                        .foregroundStyle(ruby)
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .background(ruby.opacity(0.08), in: Capsule())
+                        .overlay(Capsule().strokeBorder(ruby.opacity(0.35)))
                     Spacer()
                     if let slot = selection ?? activeSlot {
                         badge(slot.rawValue.uppercased(), icon: "scope", tint: mint)
@@ -2794,7 +2800,7 @@ private struct NexusNativeHome: View {
                             Text(verbatim: marker.label.capitalized)
                         }
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(selected ? mint : Color.white.opacity(0.9))
+                        .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
                         .frame(height: 27)
                         .background(selected ? mint.opacity(0.16) : panel.opacity(0.96), in: Capsule())
@@ -2815,8 +2821,10 @@ private struct NexusNativeHome: View {
         .overlay {
             RoundedRectangle(cornerRadius: 22)
                 .strokeBorder(
-                    LinearGradient(colors: [ruby.opacity(0.42), ruby.opacity(0.48)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    LinearGradient(colors: [
+                        Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.82),
+                        Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.48)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1
                 )
                 .allowsHitTesting(false)
