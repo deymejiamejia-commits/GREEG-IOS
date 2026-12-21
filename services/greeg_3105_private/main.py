@@ -44,7 +44,7 @@ BASE_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
 })
-THREE_HOLOGRAM_SLOTS = frozenset({"holo_relieve", "holo_neblusa", "holo_tocino"})
+THREE_HOLOGRAM_SLOTS = frozenset({"holo_relieve", "holo_neblusa", "holo_tocino", "holo_marihuana", "holo_fantasmas"})
 LEGACY_HOLOGRAM_SLOTS = frozenset({
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
     "holo_verde", "holo_plasmatic",
@@ -158,7 +158,14 @@ async def audit_render_antenna_on_startup() -> None:
     # Seed only the dedicated service when explicitly enabled in its Render environment.
     if THREE_HOLOGRAM_PROFILE:
         try:
-            if not local_storage.catalog_path("3105").exists():
+            needs_seed = True
+            try:
+                existing = json.loads(local_storage.load_catalog("3105"))
+                existing_slots = existing.get("slots", {}) if isinstance(existing, dict) else {}
+                needs_seed = not isinstance(existing_slots, dict) or not CATALOG_REQUIRED_SLOTS.issubset(existing_slots)
+            except (OSError, ValueError, TypeError):
+                needs_seed = True
+            if needs_seed:
                 result = await _seed_private_storage_from_github_impl()
                 logging.getLogger(__name__).info(
                     "github_private_seed status=READY packages=%s", result.get("packages_verified")
@@ -518,9 +525,9 @@ async def upload_private_package(
 
 async def _seed_private_storage_from_github_impl() -> dict:
     app_id = "3105"
-    if local_storage.catalog_path(app_id).exists():
-        raise HTTPException(409, "Private catalog already exists; refusing to overwrite it.")
-    source_commit = "6a3e3d5ce04f84bb60898da1df56f5c89d91bb44"
+    # Rebuild the approved manifest atomically when the profile grows; package
+    # bytes are revalidated before metadata is published.
+    source_commit = "e610d800982e55faa9d288441b028313f8347f3f"
     base_url = (
         "https://raw.githubusercontent.com/deymejiamejia-commits/"
         "GREEG-IOS/" + source_commit + "/private_packages_3105/"
@@ -537,6 +544,8 @@ async def _seed_private_storage_from_github_impl() -> dict:
         "holo_relieve": "HOLO RELIEVE.3105",
         "holo_neblusa": "HOLO NEBLUSA.3105",
         "holo_tocino": "HOLO TOCINO.3105",
+        "holo_marihuana": "Holo Marihuana.3105",
+        "holo_fantasmas": "Holo Fantasma.3105",
     }
     timeout = httpx.Timeout(180.0, connect=20.0)
     verified: dict[str, tuple[bytes, str, str]] = {}
