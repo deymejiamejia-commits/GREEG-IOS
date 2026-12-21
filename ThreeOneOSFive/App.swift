@@ -155,6 +155,18 @@ class AppState: ObservableObject {
             return
         }
 
+        // hotd0g needs a carrier bookmark on iOS 18 and 27. It is taken from
+        // the device's iCloud Drive domain, so iCloud Drive has to be enabled
+        // with one file synced. Say it in the status instead of failing later.
+        if SandboxAccess.backend == .hotd0g,
+           FFHotd0gNeedsCarrier(),
+           !FFHotd0gCarrierReady() {
+            let message = "hotd0g necesita iCloud Drive activado con un archivo sincronizado (carrier)"
+            exploitStatus = .unsupported(message)
+            log("app: \(message)")
+            return
+        }
+
         // No lanzar acceso avanzado al validar la key.
         // Se activará solo cuando el usuario solicite una función compatible.
     }
