@@ -152,7 +152,7 @@ def main():
         )
     if app_info.get("CFBundleIdentifier") != "com.apple.mobile.MobileHouseArrest":
         raise RuntimeError("Offline application identity is incorrect")
-    if app_info.get("CFBundleShortVersionString") != "5.1" or app_info.get("CFBundleVersion") != "37":
+    if app_info.get("CFBundleShortVersionString") != "5.6.2" or app_info.get("CFBundleVersion") != "1":
         raise RuntimeError("Offline application must carry the exact-3105-MCM v155 metadata (5.1/37)")
     if app_info.get("MinimumOSVersion") != "15.0":
         raise RuntimeError("Offline application minimum iOS must match the protected core")

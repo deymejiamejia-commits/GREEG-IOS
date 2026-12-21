@@ -224,6 +224,14 @@ def main():
     check("the client build compiles the facade", "FFHotd0g.m" in script)
     check("the client build compiles the shim", "hotd0g" in script)
 
+    print("client release metadata")
+    import subprocess
+    metadata_check = gen.ROOT / "tools" / "check_client_release_metadata.py"
+    result = subprocess.run([sys.executable, str(metadata_check)], capture_output=True, text=True)
+    failures = [line for line in result.stdout.splitlines() if "FAIL" in line]
+    check("every client build path matches its verifier", result.returncode == 0,
+          "; ".join(failures[:3]))
+
     print("backend switches")
     import subprocess
     switch_check = gen.ROOT / "tools" / "check_backend_switches.py"
