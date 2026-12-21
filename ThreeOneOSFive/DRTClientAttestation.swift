@@ -58,33 +58,46 @@ enum DRTClientAttestation {
     }
 
     private static func sendJSON(_ object: [String: Any], to url: URL, session: URLSession) throws -> [String: Any] {
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 35
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        request.httpBody = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        requestLoop: for attempt in 0...2 {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 35
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+            request.httpBody = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
 
-        let box = ResponseBox()
-        let semaphore = DispatchSemaphore(value: 0)
-        let task = session.dataTask(with: request) { data, response, error in
-            box.set(data, response, error)
-            semaphore.signal()
+            let box = ResponseBox()
+            let semaphore = DispatchSemaphore(value: 0)
+            let task = session.dataTask(with: request) { data, response, error in
+                box.set(data, response, error)
+                semaphore.signal()
+            }
+            task.resume()
+            guard semaphore.wait(timeout: .now() + 40) == .success else {
+                task.cancel()
+                throw AttestationError.timeout
+            }
+            let (data, response, error) = box.snapshot()
+            if error != nil { throw AttestationError.transport }
+            guard let http = response as? HTTPURLResponse else { throw AttestationError.transport }
+
+            if http.statusCode == 429 {
+                guard attempt < 2 else { throw AttestationError.serverRejected(429) }
+                let headerDelay = http.value(forHTTPHeaderField: "Retry-After")
+                    .flatMap(TimeInterval.init)
+                let delay = min(15, max(1, headerDelay ?? Double(attempt + 1) * 2))
+                Thread.sleep(forTimeInterval: delay)
+                continue requestLoop
+            }
+
+            guard (200...299).contains(http.statusCode), let data,
+                  let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw AttestationError.serverRejected(http.statusCode)
+            }
+            return parsed
         }
-        task.resume()
-        guard semaphore.wait(timeout: .now() + 40) == .success else {
-            task.cancel()
-            throw AttestationError.timeout
-        }
-        let (data, response, error) = box.snapshot()
-        if error != nil { throw AttestationError.transport }
-        guard let http = response as? HTTPURLResponse else { throw AttestationError.transport }
-        guard (200...299).contains(http.statusCode), let data,
-              let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw AttestationError.serverRejected((response as? HTTPURLResponse)?.statusCode ?? 0)
-        }
-        return parsed
+        throw AttestationError.serverRejected(429)
     }
 
     private final class ResponseBox: @unchecked Sendable {
