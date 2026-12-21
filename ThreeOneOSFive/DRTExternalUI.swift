@@ -2725,10 +2725,10 @@ private struct NexusNativeHome: View {
                     Label("CHARACTER", systemImage: "person.crop.square")
                         .font(.system(size: 9, weight: .heavy))
                         .tracking(1)
-                        .foregroundStyle(Color(red: 0.10, green: 0.70, blue: 0.30))
+                        .foregroundStyle(Color(red: 0.70, green: 0.30, blue: 1.0))
                         .padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.08), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.35)))
+                        .background(Color(red: 0.70, green: 0.30, blue: 1.0).opacity(0.08), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color(red: 0.70, green: 0.30, blue: 1.0).opacity(0.35)))
                     Label("3D LIVE", systemImage: "cube.transparent")
                         .font(.system(size: 9, weight: .heavy))
                         .tracking(1)
@@ -2831,8 +2831,8 @@ private struct NexusNativeHome: View {
             RoundedRectangle(cornerRadius: 22)
                 .strokeBorder(
                     LinearGradient(colors: [
-                        Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.82),
-                        Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.48)
+                        Color(red: 0.70, green: 0.30, blue: 1.0).opacity(0.82),
+                        Color(red: 0.70, green: 0.30, blue: 1.0).opacity(0.48)
                     ], startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1
                 )
@@ -4414,14 +4414,8 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
-        case .bubbles: return Color(red: 0.20, green: 0.78, blue: 1.0)
-        case .nexusLogo: return Color(red: 1.0, green: 0.42, blue: 0.12)
-        case .holoPersonaje: return Color(red: 0.95, green: 0.78, blue: 0.18)
-        case .pablo: return Color(red: 0.95, green: 0.12, blue: 0.18)
-        case .mencho: return Color(red: 0.18, green: 0.90, blue: 0.34)
-        case .holoGreggLogo: return Color(red: 0.92, green: 0.92, blue: 1.0)
-        case .holoMorty: return Color(red: 0.55, green: 0.72, blue: 1.0)
-        case .holoBichoRaro: return Color(red: 0.72, green: 0.52, blue: 0.34)
+        case .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho, .holoGreggLogo, .holoMorty, .holoBichoRaro:
+            return Color(red: 0.70, green: 0.30, blue: 1.0)
         }
     }
 
