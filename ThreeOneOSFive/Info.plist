@@ -104,7 +104,5 @@
 	</array>
 	<key>MinimumOSVersion</key>
 	<string>16.0</string>
-	<key>GREEG_WARDROBE_VIEWER_URL</key>
-	<string>https://07f5fe9a6e8481918c8d5b7dabbddafb--3000--preview.chatgpt.site/probador.html</string>
 </dict>
 </plist>
