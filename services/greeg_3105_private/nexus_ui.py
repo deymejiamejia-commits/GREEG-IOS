@@ -47,12 +47,19 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="target" id="neck" data-action="toggle" data-name="NECK">CUELLO</button>
 <button class="target" id="chest" data-action="toggle" data-name="CHEST">PECHO</button>
 <button class="target" id="drag" data-action="toggle" data-name="DRAG">DRAG</button></div></section>
+<section class="page" id="holograms"><div class="section-title">HOLOGRAMAS</div><div class="holo-grid">
+<button class="holo" data-action="hologram" data-name="holo_neblusa"><div class="holo-art" data-image-key="holo_neblusa">NEBLINA</div>HOLO NEBLINA</button>
+<button class="holo" data-action="hologram" data-name="holo_tocino"><div class="holo-art" data-image-key="holo_tocino">TOCINO</div>HOLO TOCINO</button>
+<button class="holo" data-action="hologram" data-name="holo_marihuana"><div class="holo-art" data-image-key="holo_marihuana">MARIHUANA</div>HOLO MARIHUANA</button>
+<button class="holo" data-action="hologram" data-name="holo_fantasmas"><div class="holo-art" data-image-key="holo_fantasmas">FANTASMAS</div>HOLO FANTASMAS</button>
+<button class="holo" data-action="hologram" data-name="holo_relieve"><div class="holo-art" data-image-key="holo_relieve">RELIEVE</div>HOLO RELIEVE</button>
+</div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div><div>Estado de la aplicación</div></section>
 </main>
-<nav><button class="active" data-page="home">◎<br>INICIO</button></nav>
+<nav><button class="active" data-page="home">◎<br>INICIO</button><button data-page="holograms">⬡<br>HOLOGRAMAS</button></nav>
 </div>
 <script>
-(()=>{const appId="3105";const pages=["home","stats"];
+(()=>{const appId="3105";const pages=["home","holograms","stats"];
 function show(id){pages.forEach(p=>document.getElementById(p)?.classList.toggle("active",p===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.getElementById("menu").classList.remove("open");document.querySelector("main").scrollTop=0;send("section",id)}
 function send(action,name){try{window.webkit?.messageHandlers?.nexus?.postMessage({app_id:appId,action,name})}catch(e){}}
 document.querySelectorAll("nav [data-page]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
