@@ -222,6 +222,12 @@ def _license_fingerprint(key: str, claims: dict | None = None) -> str:
         return fingerprint
     if not re.fullmatch(r"ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
         raise HTTPException(403, "La key no pertenece a un emisor autorizado.")
+    # The issuer already returns the exact HMAC fingerprint used by its
+    # PostgreSQL key digest. Reuse it so the gateway does not need a second
+    # copy of the issuer's pepper and cannot return 503 for a missing mirror.
+    fingerprint = claims.get("license_hash") if isinstance(claims, dict) else None
+    if isinstance(fingerprint, str) and re.fullmatch(r"[a-f0-9]{64}", fingerprint):
+        return fingerprint
     secret = (
         os.environ.get("ITUNES_STORE_LICENSE_HASH_SECRET", "")
         or os.environ.get("NEXUS_LICENSE_HASH_SECRET", "")
