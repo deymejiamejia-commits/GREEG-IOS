@@ -1627,7 +1627,8 @@ enum DRTCombinedPatchCoordinator {
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
-            .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoPlasmatic, .neblusa, .tocino,
+            .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve,
+            .holoMarihuana, .holoFantasmas, .holoPlasmatic, .neblusa, .tocino,
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
             .head, .headAntenna, .neck, .neckAntenna,
