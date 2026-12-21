@@ -13,6 +13,7 @@ import hmac
 import json
 import logging
 import os
+import plistlib
 import re
 import time
 import zipfile
@@ -533,13 +534,15 @@ async def seed_private_storage_from_github(http_request: Request) -> dict:
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
             for slot, (filename, expected_variant) in sources.items():
-                response = await client.get(base_url + httpx.URL(filename).raw_path.decode("ascii"))
+                response = await client.get(base_url + filename.replace(" ", "%20"))
                 if response.status_code != 200:
                     raise ValueError(f"GitHub source unavailable for {slot} (HTTP {response.status_code}).")
                 package = response.content
                 if not package or len(package) > MAX_PACKAGE_BYTES:
                     raise ValueError(f"Invalid package size for {slot}.")
-                package_id = validate_package_envelope(package, "")
+                envelope = plistlib.loads(package[len(b"3105PATCH\\x00"):])
+                package_id = str(envelope.get("packageID", ""))
+                package_id = validate_package_envelope(package, package_id)
                 if expected_variant is not None:
                     actual_variant = classify_native_package_variant(package, package_id)
                     if actual_variant != expected_variant:
