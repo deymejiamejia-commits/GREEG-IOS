@@ -2462,12 +2462,7 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background {
-            LinearGradient(colors: [Color(red: 0.035, green: 0.008, blue: 0.025), .black,
-                                    Color(red: 0.012, green: 0.004, blue: 0.018)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
-        }
+        .background(Color.black.ignoresSafeArea())
         .onAppear {
             withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.20)) {
                 introVisible = true
@@ -2485,9 +2480,9 @@ private struct NexusNativeHome: View {
 
     private func cycleHologram() {
         guard !isWorking else { return }
-        let choices = DRTHologramChoice.allCases.filter {
-            DRTPrivatePatchMetadata.isEnabled($0.slot)
-        }
+        // La rueda recorre el catálogo completo; la disponibilidad se valida
+        // al activar, no al navegar por las opciones.
+        let choices = DRTHologramChoice.allCases
         guard !choices.isEmpty else { return }
 
         let currentIndex = choices.firstIndex {
@@ -2550,9 +2545,7 @@ private struct NexusNativeHome: View {
                         Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.55), lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .disabled(isWorking || !DRTHologramChoice.allCases.contains {
-                DRTPrivatePatchMetadata.isEnabled($0.slot)
-            })
+            .disabled(isWorking)
             .accessibilityLabel("Cambiar holograma")
         }
         .padding(11)
@@ -4627,7 +4620,9 @@ private struct DRTExternalPanel: View {
         default: slot = nil
         }
         guard let slot else { return }
-        if DRTPrivatePatchMetadata.recentlyUpdated(), !DRTPrivatePatchMetadata.isEnabled(slot) { return }
+        // La selección visual debe poder recorrer el catálogo aunque el
+        // servidor todavía no haya publicado disponibilidad para ese slot.
+        // La validación estricta se conserva en activateSelectedCombination().
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
         UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.lucio.shortcut.hologram.selection.v1")
         UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.lucio.voice.selection.v1")
