@@ -23,6 +23,7 @@
 #ifdef FF_3105_MCM
 #import "FFKernelExploit.h"
 #import "FFWorseQuery.h"
+#import "FFHotd0g.h"
 #endif
 #ifdef FF_DARK_BETA
 #import "FFDarkViewController.h"
@@ -409,6 +410,9 @@ static int64_t FF3105BadQueryGrant(const char *path, BOOL create, const char *gr
 #ifdef FF_3105_MCM
     if (FFWorseQuerySupported()) {
         return FFWorseQueryGrantPath([NSString stringWithUTF8String:path], create);
+    }
+    if (FFHotd0gSupported()) {
+        return FFHotd0gGrantPath([NSString stringWithUTF8String:path], create);
     }
 #endif
     if (!create) {

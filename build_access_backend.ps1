@@ -2,7 +2,7 @@
 # depends on the donor IPA exporting any new symbols.
 function Copy-FFAccessSources {
     param([string]$Root, [string]$Build)
-    foreach ($name in @("FFKernelExploit.h", "FFKernelExploit.m", "FFWorseQuery.h", "FFWorseQuery.m", "FFWorseQueryPolicy.h")) {
+    foreach ($name in @("FFKernelExploit.h", "FFKernelExploit.m", "FFWorseQuery.h", "FFWorseQuery.m", "FFWorseQueryPolicy.h", "FFHotd0g.h", "FFHotd0g.m")) {
         Copy-Item -LiteralPath (Join-Path $Root $name) -Destination $Build -Force
     }
     Copy-Item -LiteralPath (Join-Path $Root "vendor") -Destination $Build -Recurse -Force
@@ -32,7 +32,7 @@ function Build-FFAccessObjects {
     } else {
         Write-Host "Legacy kernel sources absent: building worse_query with existing direct/MCM fallbacks."
     }
-    $AccessSources = @("FFKernelExploit.m", "FFWorseQuery.m", "vendor\worse_query\worse_query.m")
+    $AccessSources = @("FFKernelExploit.m", "FFWorseQuery.m", "FFHotd0g.m", "vendor\worse_query\worse_query.m", "vendor\hotd0g\Hotd0gShim.m")
     if ($LegacyEnabled) {
         foreach ($name in $LegacySources) { $AccessSources += "kexploit\$name" }
     }

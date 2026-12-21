@@ -121,6 +121,11 @@ class AppState: ObservableObject {
 
     var isSupported: Bool { unsupportedMessage == nil }
 
+    /// Name reported in the status line for the active access backend.
+    private var backendMethod: String {
+        SandboxAccess.backend == .kernel ? "kexploit" : SandboxAccess.backend.displayName
+    }
+
     func detectSupport() {
         let v = AppInfo.versionTuple
         // La app se puede abrir sin permisos especiales en iOS 16 o posterior.
@@ -162,7 +167,7 @@ class AppState: ObservableObject {
         if KernelExploit.requiresSandboxEscape {
             if KernelExploit.hasSandboxAccess() {
                 if !exploitStatus.isSuccess {
-                    exploitStatus = .success(method: "kexploit")
+                    exploitStatus = .success(method: backendMethod)
                     log("app: existing sandbox access is still active; skipping kernel exploit")
                 }
             } else if exploitStatus.isSuccess {
@@ -184,20 +189,21 @@ class AppState: ObservableObject {
               !exploitStatus.isFailed else { return }
         kernelExploitRunning = true
         exploitStatus = .notStarted
-        log("app: running kernel exploit on background...")
+        let method = backendMethod
+        log("app: running \(method) on background...")
         DispatchQueue.global(qos: .userInitiated).async {
             let ok = KernelExploit.run()
             DispatchQueue.main.async {
                 self.kernelExploitRunning = false
                 if ok {
-                    self.exploitStatus = .success(method: "kexploit")
+                    self.exploitStatus = .success(method: method)
                     if KernelExploit.requiresSandboxEscape {
                         log("app: kernel exploit success — sandbox access verified")
                     } else {
                         log("app: kernel exploit success — kernel access active")
                     }
                 } else {
-                    self.exploitStatus = .failed(method: "kexploit", code: -1)
+                    self.exploitStatus = .failed(method: method, code: -1)
                     log("app: kernel exploit failed — relaunch the app before retrying")
                 }
             }

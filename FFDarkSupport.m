@@ -51,6 +51,7 @@ NSString *FFDarkSupportPolicyTier(void) {
     NSOperatingSystemVersion version = NSProcessInfo.processInfo.operatingSystemVersion;
 #ifdef FF_3105_MCM
     if (FFWorseQuerySupported()) return @"IOS 26/27 / WORSE_QUERY BUILD RANGE";
+    if (FFHotd0gSupported()) return @"IOS 15-27 / HOTD0G BUILD RANGE";
 #endif
     if (version.majorVersion == 17) return @"IOS 17 / PRIMARY TARGET";
     if (version.majorVersion == 18) {

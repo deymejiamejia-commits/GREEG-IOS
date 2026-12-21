@@ -16,6 +16,8 @@ import re
 import sys
 from pathlib import Path
 
+NL_JOIN = chr(10)
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_version_matrix as gen  # noqa: E402
 
@@ -200,6 +202,35 @@ def main():
         errors = [line for line in result.stderr.splitlines() if "error:" in line]
         check("SupportPolicy.swift type checks with no errors", not errors,
               "; ".join(errors[:3]))
+
+    print("hotd0g client build")
+    app_facade = gen.ROOT / "ThreeOneOSFive" / "exploit" / "FFHotd0g.m"
+    client_facade = gen.ROOT / "FFHotd0g.m"
+    check("client facade exists", client_facade.exists())
+    check("client shim is vendored", (gen.ROOT / "vendor" / "hotd0g" / "Hotd0gShim.m").exists())
+    if app_facade.exists() and client_facade.exists():
+        def normalise(text):
+            lines = []
+            for line in text.splitlines():
+                if line.startswith("#import"):
+                    continue
+                lines.append(line)
+            return NL_JOIN.join(lines)
+        check("both facades have the same body",
+              normalise(read(app_facade)) == normalise(read(client_facade)))
+    for source in [gen.ROOT / "FFKernelExploit.m", gen.ROOT / "main.m"]:
+        check("%s routes to hotd0g" % source.name, "FFHotd0g" in read(source))
+    script = read(gen.ROOT / "build_access_backend.ps1")
+    check("the client build compiles the facade", "FFHotd0g.m" in script)
+    check("the client build compiles the shim", "hotd0g" in script)
+
+    print("backend switches")
+    import subprocess
+    switch_check = gen.ROOT / "tools" / "check_backend_switches.py"
+    result = subprocess.run([sys.executable, str(switch_check)], capture_output=True, text=True)
+    failures = [line for line in result.stdout.splitlines() if "FAIL" in line]
+    check("every switch over SandboxBackend is exhaustive", result.returncode == 0,
+          "; ".join(failures[:3]))
 
     print("swift constants used by the interface")
     swift = read(gen.SWIFT_PATH)

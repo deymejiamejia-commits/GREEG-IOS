@@ -131,7 +131,7 @@ enum DevicePatchService {
             case .kernel:
                 // The kernel backend already has the required filesystem access.
                 break
-            case .badQuery, .worseQuery:
+            case .badQuery, .worseQuery, .hotd0g:
                 let grant = ContainerStore.grantContainerAccess(path)
                 guard grant >= 0 else {
                     log("patch: sandbox grant denied for bundleID=\\(bundleID), backend=\\(SandboxAccess.backend.displayName)")

@@ -1,0 +1,120 @@
+#import "FFHotd0g.h"
+#import "FFWorseQuery.h"
+#import "FFHotd0gPolicy.h"
+#import "vendor/hotd0g/Hotd0gShim.h"
+#import <sys/sysctl.h>
+
+// The hotd0g primitive returns sandbox-extension tokens. They are consumed
+// inside the shim and released with sandbox_extension_release, exactly like
+// the worse_query handles.
+extern int sandbox_extension_release(int64_t handle);
+
+static NSString *FFH0GFailure;
+static int64_t FFH0GLastHandle = -1;
+
+static void FFH0GReadBuild(char *buffer, size_t size) {
+    if (!buffer || size == 0) return;
+    buffer[0] = 0;
+    sysctlbyname("kern.osversion", buffer, &size, NULL, 0);
+    buffer[size - 1] = 0;
+}
+
+BOOL FFHotd0gSupported(void) {
+    NSOperatingSystemVersion v = NSProcessInfo.processInfo.operatingSystemVersion;
+    char build[128] = {0};
+    FFH0GReadBuild(build, sizeof(build));
+    return FFHotd0gVersionSupportedWithPolicy(v.majorVersion, v.minorVersion,
+                                              v.patchVersion, build,
+                                              FFWorseQueryAllowUnverifiedVersions());
+}
+
+BOOL FFHotd0gNeedsCarrier(void) {
+    NSOperatingSystemVersion v = NSProcessInfo.processInfo.operatingSystemVersion;
+    return FFHotd0gRequiresCarrier(v.majorVersion, v.minorVersion, v.patchVersion);
+}
+
+BOOL FFHotd0gCarrierReady(void) {
+    // The shim builds its carrier bookmark from the device's iCloud Drive
+    // domain. If that folder is missing there is nothing to borrow and the
+    // FileProvider routes cannot run.
+    NSDictionary *probe =
+        hd_grant(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs");
+    return [probe[@"ok"] boolValue];
+}
+
+BOOL FFHotd0gHasSandboxAccess(void) {
+    return FFH0GLastHandle >= 0;
+}
+
+static int64_t FFH0GHandle(NSDictionary *result) {
+    int64_t handle = [result[@"handle"] longLongValue];
+    if (handle < 0) {
+        FFH0GFailure = result[@"error"] ?: @"hotd0g returned no sandbox extension handle";
+        return -1;
+    }
+    FFH0GLastHandle = handle;
+    FFH0GFailure = nil;
+    return handle;
+}
+
+int64_t FFHotd0gGrantPath(NSString *path, BOOL allowMissing) {
+    if (path.length == 0) return -1;
+    if (!FFHotd0gSupported()) {
+        FFH0GFailure = @"hotd0g is not enabled for this iOS build";
+        return -1;
+    }
+
+    NSString *clean = path;
+    if ([clean hasSuffix:@"/"] && clean.length > 1) {
+        clean = [clean substringToIndex:clean.length - 1];
+    }
+
+    // Route 1: direct bookmark resolution through siriactionsd. It needs no
+    // carrier, so it is the primary route and the only one that works on
+    // iOS 15, 16 and 17.
+    NSDictionary *direct = hd_grant(clean);
+    if ([direct[@"ok"] boolValue]) {
+        return FFH0GHandle(direct);
+    }
+
+    // Route 2: PhotosFileProvider traversal, for containers and media. It
+    // needs a carrier bookmark, so it only helps where the direct route is
+    // blocked (iOS 18 and iOS 27).
+    NSDictionary *photos = hd_photos_grant(clean);
+    if ([photos[@"ok"] boolValue]) {
+        return FFH0GHandle(photos);
+    }
+
+    // Route 3: LocalStorage by inode, for Library paths.
+    NSDictionary *byInode = hd_fid_grant(clean);
+    if ([byInode[@"ok"] boolValue]) {
+        return FFH0GHandle(byInode);
+    }
+
+    NSString *reason = direct[@"error"] ?: photos[@"error"] ?: byInode[@"error"];
+    FFH0GFailure = reason.length ? reason : @"hotd0g could not obtain a sandbox extension";
+    if ([FFH0GFailure containsString:@"carrier"]) {
+        FFH0GFailure = [FFH0GFailure stringByAppendingString:
+            @" (the carrier needs iCloud Drive enabled with one file synced)"];
+    }
+    return -1;
+}
+
+void FFHotd0gRelease(int64_t handle) {
+    if (handle < 0) return;
+    if (handle == FFH0GLastHandle) FFH0GLastHandle = -1;
+    sandbox_extension_release(handle);
+}
+
+NSString *FFHotd0gStatusText(void) {
+    if (!FFHotd0gSupported()) return @"HOTD0G UNSUPPORTED IOS/BUILD";
+    if (FFHotd0gNeedsCarrier() && !FFHotd0gCarrierReady()) {
+        return @"HOTD0G NEEDS ICLOUD DRIVE CARRIER";
+    }
+    if (FFH0GFailure.length) return @"HOTD0G FAILED";
+    return FFH0GLastHandle >= 0 ? @"HOTD0G GRANTS ACTIVE" : @"HOTD0G READY TO QUERY";
+}
+
+NSString * _Nullable FFHotd0gFailureReason(void) {
+    return FFH0GFailure;
+}
