@@ -34,10 +34,10 @@ private struct NexusFireBorder<S: Shape>: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private let colors: [Color] = [
-        Color(red: 1.0, green: 0.12, blue: 0.015),
-        Color(red: 1.0, green: 0.34, blue: 0.015),
-        Color(red: 1.0, green: 0.72, blue: 0.08),
-        Color(red: 0.72, green: 0.08, blue: 0.015)
+        Color(red: 0.62, green: 0.18, blue: 1.0),
+        Color(red: 0.78, green: 0.38, blue: 1.0),
+        Color(red: 0.48, green: 0.08, blue: 0.86),
+        Color(red: 0.34, green: 0.04, blue: 0.68)
     ]
 
     var body: some View {
@@ -104,7 +104,7 @@ private struct NexusFireEmbersOverlay3105: View {
                     let y = size.height - CGFloat(progress) * (size.height + 24)
                     let radius = CGFloat(1 + index % 3)
                     let rect = CGRect(x: x, y: y, width: radius * 2, height: radius * 2)
-                    context.fill(Path(ellipseIn: rect), with: .color(index.isMultiple(of: 3) ? .yellow.opacity(0.85) : .orange.opacity(0.75)))
+                    context.fill(Path(ellipseIn: rect), with: .color(Color(red: 0.72, green: 0.32, blue: 1.0).opacity(index.isMultiple(of: 3) ? 0.85 : 0.62)))
                 }
             }
         }
@@ -114,39 +114,37 @@ private struct NexusFireEmbersOverlay3105: View {
 }
 
 private struct VMFixedCharacterPanel: View {
-    private let glow = Color(red: 0.78, green: 0.80, blue: 0.84)
+    private let glow = Color(red: 0.58, green: 0.24, blue: 0.92)
     var body: some View {
         VStack(spacing: 10) {
             Text("PERSONAJE 3D").font(.system(size: 14, weight: .black, design: .rounded))
-                .foregroundStyle(.white).shadow(color: glow, radius: 12)
+                .foregroundStyle(.white)
             VMCharacterModelView()
                 .frame(maxWidth: .infinity).frame(height: 370)
                 .background {
                     ZStack {
                         RoundedRectangle(cornerRadius: 24).fill(Color.black)
-                        RadialGradient(colors: [.white.opacity(0.36), glow.opacity(0.34), .clear],
-                                       center: .center, startRadius: 8, endRadius: 245)
+                        Color.black
                         RoundedRectangle(cornerRadius: 24)
                             .strokeBorder(LinearGradient(colors: [.white, glow, .white],
                                                          startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.8)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 24))
-                .shadow(color: glow.opacity(0.98), radius: 26)
-                .shadow(color: .white.opacity(0.52), radius: 11)
+                
                 .accessibilityLabel("Personaje 3D fijo sin plataforma")
             Text("ROUK ORIGINAL · GLB 3D").font(.system(size: 10, weight: .heavy, design: .rounded))
-                .tracking(0.65).foregroundStyle(.white).shadow(color: glow.opacity(0.85), radius: 8)
+                .tracking(0.65).foregroundStyle(.white)
                 .multilineTextAlignment(.center)
         }.padding(.horizontal, 12)
     }
 }
 
     private enum VMStoreTheme {
-    static let gold = Color(red: 0.12, green: 0.92, blue: 0.42)
+    static let gold = Color(red: 0.68, green: 0.42, blue: 1.0)
     static let goldLight = Color.white
-    static let purple = Color(red: 0.12, green: 0.92, blue: 0.42)
-    static let dark = Color(red: 0.004, green: 0.020, blue: 0.012)
+    static let purple = Color(red: 0.62, green: 0.20, blue: 0.96)
+    static let dark = Color(red: 0.014, green: 0.006, blue: 0.026)
     static let goldGradient = LinearGradient(
         colors: [.white, gold, .white],
         startPoint: .topLeading, endPoint: .bottomTrailing
@@ -387,7 +385,7 @@ private struct VMExternalExactLoginView: View {
 
     private func loginPanel(width: CGFloat) -> some View {
         let panel = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        let red = Color(red: 0.12, green: 0.90, blue: 0.38)
+        let red = Color(red: 0.68, green: 0.30, blue: 1.0)
 
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
@@ -474,7 +472,7 @@ private struct VMExternalExactLoginView: View {
             if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color(red: 1, green: 0.63, blue: 0.64))
+                    .foregroundStyle(Color(red: 0.82, green: 0.62, blue: 1.0))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Error: " + errorMessage)
             }
@@ -546,16 +544,16 @@ private struct VMExternalExactLoginView: View {
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
     // Paleta fija de luz hielo: blanco intenso, azul eléctrico y negro profundo.
-    static let red = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let pink = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let cyan = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let blue = Color(red: 0.06, green: 0.35, blue: 0.18)
-    static let green = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let electricBlue = Color(red: 0.12, green: 0.92, blue: 0.420)
+    static let red = Color(red: 0.70, green: 0.30, blue: 1.0)
+    static let pink = Color(red: 0.82, green: 0.40, blue: 1.0)
+    static let cyan = Color(red: 0.72, green: 0.48, blue: 1.0)
+    static let blue = Color(red: 0.38, green: 0.12, blue: 0.72)
+    static let green = Color(red: 0.68, green: 0.32, blue: 0.96)
+    static let electricBlue = Color(red: 0.78, green: 0.44, blue: 1.0)
     static let gold = Color.white
-    static let purple = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let ink = Color(red: 0.004, green: 0.020, blue: 0.012)
-    static let panel = Color(red: 0.008, green: 0.038, blue: 0.025)
+    static let purple = Color(red: 0.62, green: 0.20, blue: 0.96)
+    static let ink = Color(red: 0.014, green: 0.006, blue: 0.026)
+    static let panel = Color(red: 0.035, green: 0.012, blue: 0.065)
 }
 
 /// Plasma rojo continuo en el cuadro entero y electricidad dorada en las acciones.
@@ -1781,10 +1779,10 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 37
-        camera.camera?.wantsHDR = true
-        camera.camera?.bloomIntensity = 1.25
-        camera.camera?.bloomThreshold = 0.58
-        camera.camera?.bloomBlurRadius = 9.0
+        camera.camera?.wantsHDR = false
+        camera.camera?.bloomIntensity = 0
+        camera.camera?.bloomThreshold = 1.0
+        camera.camera?.bloomBlurRadius = 0
         camera.camera?.zNear = 0.1
         camera.camera?.zFar = 60
         camera.position = SCNVector3(0, 0, 5.0)
@@ -1805,19 +1803,19 @@ private struct VMCharacterModelView: UIViewRepresentable {
         fill.position = SCNVector3(-2.0, 1.2, 2.5)
         scene.rootNode.addChildNode(fill)
 
-        let cyanRim = SCNNode()
-        cyanRim.light = SCNLight()
-        cyanRim.light?.type = .omni
-        cyanRim.light?.intensity = 420
-        cyanRim.light?.color = UIColor.cyan
-        cyanRim.position = SCNVector3(-2.8, 1.4, -2.2)
-        scene.rootNode.addChildNode(cyanRim)
+        let violetRim = SCNNode()
+        violetRim.light = SCNLight()
+        violetRim.light?.type = .omni
+        violetRim.light?.intensity = 0
+        violetRim.light?.color = UIColor(red: 0.55, green: 0.25, blue: 0.9, alpha: 1)
+        violetRim.position = SCNVector3(-2.8, 1.4, -2.2)
+        scene.rootNode.addChildNode(violetRim)
 
         let magentaRim = SCNNode()
         magentaRim.light = SCNLight()
         magentaRim.light?.type = .omni
-        magentaRim.light?.intensity = 320
-        magentaRim.light?.color = UIColor.magenta
+        magentaRim.light?.intensity = 0
+        magentaRim.light?.color = UIColor(red: 0.55, green: 0.25, blue: 0.9, alpha: 1)
         magentaRim.position = SCNVector3(2.6, 0.9, -2.0)
         scene.rootNode.addChildNode(magentaRim)
 
@@ -2405,9 +2403,9 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
-    private let ruby = Color(red: 1, green: 0.30, blue: 0.35)
-    private let mint = Color(red: 0.28, green: 0.91, blue: 0.72)
-    private let glass = Color(red: 0.13, green: 0.075, blue: 0.085).opacity(0.85)
+    private let ruby = Color(red: 0.72, green: 0.28, blue: 1.0)
+    private let mint = Color(red: 0.68, green: 0.38, blue: 1.0)
+    private let glass = Color(red: 0.065, green: 0.025, blue: 0.095).opacity(0.88)
     private let blue = Color(red: 0.78, green: 0.80, blue: 0.84)
     private let panel = Color(red: 0.075, green: 0.078, blue: 0.084)
 
@@ -2468,7 +2466,7 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(RadialGradient(colors: [Color(red: 0.25, green: 0.02, blue: 0.045), .black],
+        .background(RadialGradient(colors: [Color(red: 0.16, green: 0.025, blue: 0.28), .black],
                                    center: .top, startRadius: 0, endRadius: 790).ignoresSafeArea())
         .onAppear {
             withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.20)) {
@@ -2936,8 +2934,8 @@ private struct DRTExternalPanel: View {
 
     // La pantalla reúne las tres familias de parches; el servicio original
     // sigue decidiendo qué recurso aplica y confirma el estado real.
-    private let lucioViolet = Color(red: 0.12, green: 0.92, blue: 0.42)
-    private let lucioDeepViolet = Color(red: 0.035, green: 0.18, blue: 0.26)
+    private let lucioViolet = Color(red: 0.70, green: 0.28, blue: 1.0)
+    private let lucioDeepViolet = Color(red: 0.16, green: 0.035, blue: 0.30)
 
     private func setRemoteBackdrop(_ name: String) {
         backdropPlayer?.pause()
@@ -3732,7 +3730,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
-        let accent = Color(red: 0.22, green: 0.84, blue: 0.44)
+        let accent = Color(red: 0.70, green: 0.30, blue: 1.0)
         return VStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.system(size: compact ? 17 : 19, weight: .semibold))
@@ -3779,7 +3777,7 @@ private struct DRTExternalPanel: View {
 
     private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
         let card = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
+        let emerald = Color(red: 0.72, green: 0.34, blue: 1.0)
 
         return GeometryReader { geometry in
             ZStack(alignment: .bottomLeading) {
@@ -3871,7 +3869,7 @@ private struct DRTExternalPanel: View {
                     .padding(8)
             }
         }
-        .background(selected ? Color(red: 0.025, green: 0.10, blue: 0.045) : Color(red: 0.045, green: 0.06, blue: 0.09), in: card)
+        .background(selected ? Color(red: 0.075, green: 0.025, blue: 0.13) : Color(red: 0.045, green: 0.025, blue: 0.075), in: card)
         .overlay(card.strokeBorder(
             selected ? emerald : Color.white.opacity(0.22),
             lineWidth: selected ? 1.8 : 1
@@ -3889,7 +3887,7 @@ private struct DRTExternalPanel: View {
                                     asset: String? = nil, imageAspect: CGFloat = 1) -> some View {
         let selected = shortcutHologramSelection == slot
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
+        let glow = Color(red: 0.68, green: 0.32, blue: 1.0)
         return Button {
             selectShortcutHologram(slot.rawValue)
         } label: {
@@ -4222,7 +4220,7 @@ private struct DRTExternalPanel: View {
     }
 
     private var aimbotsSection: some View {
-        let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
+        let glow = Color(red: 0.68, green: 0.32, blue: 1.0)
         return lucioCard {
             VStack(spacing: 12) {
                 lucioSectionTitle("AIMBOTS", subtitle: "Personaje fijo y opciones debajo", symbol: "scope")
@@ -4231,8 +4229,7 @@ private struct DRTExternalPanel: View {
                     .background {
                         ZStack {
                             RoundedRectangle(cornerRadius: 22).fill(Color.black)
-                            RadialGradient(colors: [.white.opacity(0.36), glow.opacity(0.34), .clear],
-                                           center: .center, startRadius: 8, endRadius: 235)
+                            Color.black
                             RoundedRectangle(cornerRadius: 22)
                                 .strokeBorder(LinearGradient(colors: [.white, glow, .white],
                                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.8)
@@ -4295,7 +4292,7 @@ private struct DRTExternalPanel: View {
         case .chest: symbol = "shield.fill"
         case .drag: symbol = "hand.draw.fill"
         }
-        let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
+        let glow = Color(red: 0.68, green: 0.32, blue: 1.0)
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .black))
@@ -4449,7 +4446,7 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramButton(_ choice: DRTHologramChoice) -> some View {
         let selected = shortcutHologramSelection == choice.slot
-        let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
+        let glow = Color(red: 0.68, green: 0.32, blue: 1.0)
         return Button {
             selectShortcutHologram(choice.rawValue)
         } label: {
@@ -4964,7 +4961,7 @@ private struct DRTExternalPanel: View {
 
     private func targetButton(_ target: Target, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
-        let glow = Color(red: 0.12, green: 0.92, blue: 0.42)
+        let glow = Color(red: 0.70, green: 0.30, blue: 1.0)
         return Button {
             pressTarget(target)
         } label: {
@@ -5002,7 +4999,7 @@ private struct DRTExternalPanel: View {
 
     private func extraModeButton(_ target: Target, symbol: String, width: CGFloat) -> some View {
         let active = activeTargets.contains(target)
-        let glow = Color(red: 0.12, green: 0.92, blue: 0.42)
+        let glow = Color(red: 0.70, green: 0.30, blue: 1.0)
         return Button { pressTarget(target) } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 19, weight: .heavy))
