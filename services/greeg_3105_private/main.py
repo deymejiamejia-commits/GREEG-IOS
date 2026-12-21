@@ -102,9 +102,50 @@ def _audit_render_antenna_pairs() -> None:
                 )
 
 
+def _seed_lucio_private_namespace() -> None:
+    """Copy all shared package paths into LUCIO's isolated disk namespace once."""
+    target = local_storage.catalog_path("LUCIO")
+    if target.exists():
+        return
+    source_catalog = json.loads(local_storage.load_catalog("3105"))
+    source_slots = source_catalog.get("slots")
+    if not isinstance(source_slots, dict):
+        raise ValueError("Shared source catalog is malformed")
+    lucio_catalog = dict(source_catalog)
+    lucio_catalog["app_id"] = "LUCIO"
+    validated = _validate_private_metadata(
+        json.dumps(lucio_catalog, separators=(",", ":"), sort_keys=True).encode("utf-8"),
+        "LUCIO",
+    )
+    copied = 0
+    unavailable = 0
+    for slot, entry in lucio_catalog["slots"].items():
+        if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str):
+            unavailable += 1
+            continue
+        try:
+            package = local_storage.load_package("3105", slot, entry["sha256"])
+            local_storage.save_package("LUCIO", slot, package, entry["sha256"])
+            copied += 1
+        except (OSError, ValueError, KeyError, TypeError):
+            unavailable += 1
+    # Publish metadata last, so an interrupted copy can be retried on restart.
+    local_storage.save_catalog("LUCIO", validated)
+    logging.getLogger(__name__).info(
+        "lucio_private_namespace status=READY copied=%s unavailable=%s",
+        copied, unavailable,
+    )
+
+
 @app.on_event("startup")
 def audit_render_antenna_on_startup() -> None:
     # Diagnostics are non-blocking: a broken catalog must not disable the service.
+    try:
+        _seed_lucio_private_namespace()
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "lucio_private_namespace status=UNAVAILABLE reason=%s", type(exc).__name__
+        )
     try:
         _audit_render_antenna_pairs()
     except Exception as exc:
