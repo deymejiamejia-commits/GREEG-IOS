@@ -58,7 +58,11 @@ class ProtectedClientCatalogTests(unittest.TestCase):
 
     def test_remote_catalog_requires_exact_17_current_packages(self):
         server = (ROOT / "services/greeg_3105_private/main.py").read_text(encoding="utf-8")
-        server_match = re.search(r"SUPPORTED_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
+        # The server intentionally separates mandatory catalog slots from the
+        # larger set of optional slots accepted by its upload/delivery API.
+        # Compare the client's mandatory 17 slots to CORE_REQUIRED_SLOTS,
+        # not SUPPORTED_SLOTS (which also contains optional compatibility keys).
+        server_match = re.search(r"CORE_REQUIRED_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
         client_match = re.search(r"let requiredSlots: Set<String> = \[(.*?)\]", SOURCE, re.DOTALL)
         self.assertIsNotNone(server_match)
         self.assertIsNotNone(client_match)
