@@ -152,7 +152,12 @@ async def telegram_loop():
                     chat_id = str(chat.get("id", ""))
                     sender = str(message.get("from", {}).get("id", ""))
                     command = (message.get("text") or "").strip().split()
-                    if not chat_id or sender not in ADMIN_IDS:
+                    if not chat_id:
+                        continue
+                    if command and command[0].lower() == "/id":
+                        await telegram_send(client, chat_id, f"Tu ID de Telegram es: {sender}")
+                        continue
+                    if sender not in ADMIN_IDS:
                         continue
                     if command and command[0].lower() in ("/start", "/help"):
                         await telegram_send(client, chat_id, "LUCIO KEYS\n/key 7 [cantidad]\n/revoke LUCIO EXTERNAL GREGG XXXXX\nDuraciones: 1, 3, 7, 15, 30, 90, 180, 365 días.")
