@@ -10,9 +10,9 @@ WORKFLOW = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
 
 
 class DirectActivationTests(unittest.TestCase):
-    def test_release_bundle_uses_bolsa_identity(self):
-        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "Bolsa";', PROJECT)
-        self.assertIn('INFOPLIST_KEY_CFBundleName = "Bolsa";', PROJECT)
+    def test_release_bundle_uses_brujula_identity(self):
+        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "Brújula";', PROJECT)
+        self.assertIn('INFOPLIST_KEY_CFBundleName = "Brújula";', PROJECT)
         self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "com.apple.mobile.MobileHouseArrest";', PROJECT)
 
     def test_home_places_activate_and_deactivate_below_3d_character(self):
@@ -99,7 +99,8 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("lineWidth: selected ? 1.8 : 1", tile)
         self.assertIn("selected ? emerald.opacity(0.33)", tile)
         self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
-        self.assertIn("antennaSelected ? " + green + " : panel", home)
+        self.assertIn("activeSlot == marker.slot || selection == marker.slot", home)
+        self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
         # No package installation may occur during selection of a card.
         selection = UI.split("private func hologramTile(", 1)[1].split(
             "private func hologramCardArtwork(", 1
