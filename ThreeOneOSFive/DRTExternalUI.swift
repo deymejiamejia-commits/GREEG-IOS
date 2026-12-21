@@ -3823,6 +3823,24 @@ private struct DRTExternalPanel: View {
                     .compositingGroup()
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
+                } else if let artwork, let previewURL = appearance.artwork(artwork) {
+                    AsyncImage(url: previewURL) { phase in
+                        if let image = phase.image {
+                            image.resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                                .frame(width: geometry.size.width, height: geometry.size.height)
+                                .background(Color.black)
+                        } else if phase.error != nil {
+                            Image(systemName: "photo")
+                                .font(.system(size: 19, weight: .light))
+                                .foregroundStyle(.white.opacity(0.36))
+                        } else {
+                            ProgressView().tint(.white.opacity(0.72))
+                        }
+                    }
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .accessibilityLabel("Vista previa de \(artwork)")
                 } else if artwork != nil {
                     Image(systemName: "photo")
                         .font(.system(size: 19, weight: .light))
