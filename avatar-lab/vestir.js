@@ -39,6 +39,7 @@ const loose=await (await fetch('texturas.json')).json();
 const skinByMesh=await (await fetch('piel.json')).json();
 const corrections=await (await fetch('ajustes.json')).json();
 const catalog=await (await fetch('mapa.json')).json();
+Object.assign(catalog,await (await fetch('aproximadas.json')).json());
 catalog['211000168'].M[2]='9_-7791256287617503177';catalog['211000168'].M[3]='variante';
 const paints=await (await fetch('pintura.json')).json();
 for(const x of items){
@@ -79,10 +80,21 @@ async function build(spec,slot){
    for(let j=0;j<3;j++)pos[i+j]=t[j]+q[3*j]*x+q[3*j+1]*y+q[3*j+2]*z
   }
  }
+ // Extend the temporary female shirt template to the waist of the fixed base.
+ if(mode==='generada'&&slot==='top'&&name.startsWith('female_'))
+  for(let i=1;i<pos.length;i+=3)pos[i]=.82+(pos[i]-.82)*1.10;
  for(let a=4+n*10;a<view.byteLength;a+=6)idx.push(view.getUint16(a),view.getUint16(a+4),view.getUint16(a+2));
  let out=new T.Group(),start=0;
  async function material(id){
-  const map=id?await imageLoader.loadAsync('armario/'+id+(id==='beard14'?'.png':'.jpg')):null;
+  let map=null;
+  if(id?.startsWith('generated:')){
+   const itemId=id.split(':')[1],hue=Number(itemId.slice(-4))%360;
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+   const ctx=canvas.getContext('2d');ctx.fillStyle=`hsl(${hue} 28% 39%)`;ctx.fillRect(0,0,256,256);
+   ctx.fillStyle=`hsl(${hue} 22% 48%)`;
+   for(let x=-256;x<512;x+=52){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+70,0);ctx.lineTo(x+326,256);ctx.lineTo(x+256,256);ctx.fill()}
+   map=new T.CanvasTexture(canvas)
+  }else if(id)map=await imageLoader.loadAsync('armario/'+id+(id==='beard14'?'.png':'.jpg'));
   if(map){map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping}
   return new T.MeshStandardMaterial({map,alphaTest:id==='beard14'?.28:0,side:T.DoubleSide,color:map?0xffffff:0xa2aabb,roughness:.8})
  }
@@ -110,7 +122,7 @@ const face=items.find(x=>x.id==='maximhead');
 face.variants={M:['9999_9',[3600],'ad260e574b736694ea84e25f33df0bba_1_male_head_sc_foodieboy_d','directa','male_head_sc_foodieboy']};
 function syncSide(){
  for(const x of items)if(x.variants){
-  const v=x.variants; x.sex=side()==='auto'?['M','F'].filter(k=>v[k]).sort((a,b)=>['directa','variante','gris'].indexOf(v[a][3])-['directa','variante','gris'].indexOf(v[b][3]))[0]:v[side()]?side():v.M?'M':'F';x.spec=v[x.sex];x.key='auto'+x.id;
+  const v=x.variants; x.sex=side()==='auto'?['M','F'].filter(k=>v[k]).sort((a,b)=>['directa','variante','gris','generada'].indexOf(v[a][3])-['directa','variante','gris','generada'].indexOf(v[b][3]))[0]:v[side()]?side():v.M?'M':'F';x.spec=v[x.sex];x.key='auto'+x.id;
   x.name=x.name.replace(' (sin UV)','');
   const internal=x.spec[4];
   if(internal.includes('_shoe_'))x.s='shoe';
@@ -120,7 +132,7 @@ function syncSide(){
 }
 syncSide();
 $('side').onchange=()=>{syncSide();list();show(worn)};
-function desc(x){return x.paint?'Pintura sobre Maxim':x.spec?x.sex+' · '+({directa:'Malla y textura',variante:'Ajuste estimado',gris:'Sin textura'}[x.spec[3]]):'Probar en 3D'}
+function desc(x){return local.has(x.id)?'GLB local':x.paint?'Pintura sobre Maxim':x.spec?x.sex+' · '+({directa:'Malla y textura',variante:'Ajuste estimado',gris:'Sin textura',generada:'Malla aproximada generada'}[x.spec[3]]):'Probar en 3D'}
 async function profile(){
  const query=new URLSearchParams(location.search), supplied=query.get('clothes');
  const ids=supplied===null?['203001089','204000103','205000070','211000168','211000303','214000053']:supplied.split(',').filter(id=>/^[0-9]{9}$/.test(id)).slice(0,24);
@@ -240,13 +252,13 @@ function info(t){$('msg').textContent=t}
 function list(){
  let query=$('q').value.trim().toLowerCase(),s=$('slot').value;
  const filter=$('filter').value;
- const rows=items.filter(x=>(s==='all'||x.s===s)&&(filter==='all'||(filter==='ready'?(query||ok(x)):filter==='loose'?!ok(x)&&!!loose[x.id]:filter==='missing'?!ok(x):filter==='direct'?x.spec?.[3]==='directa':filter==='guess'?x.spec?.[3]==='variante':x.spec?.[3]==='gris'))&&(!query||[x.id,x.name,...x.refs].join(' ').toLowerCase().includes(query))).sort((a,b)=>Number(!!ok(b))-Number(!!ok(a)));
+ const rows=items.filter(x=>(s==='all'||x.s===s)&&(filter==='all'||(filter==='ready'?(query||ok(x)):filter==='loose'?!ok(x)&&!!loose[x.id]:filter==='missing'?!ok(x):filter==='direct'?x.spec?.[3]==='directa':filter==='guess'?x.spec?.[3]==='variante':filter==='generated'?x.spec?.[3]==='generada':x.spec?.[3]==='gris'))&&(!query||[x.id,x.name,...x.refs].join(' ').toLowerCase().includes(query))).sort((a,b)=>Number(!!ok(b))-Number(!!ok(a)));
  $('count').textContent=rows.length+' resultados · '+rows.filter(ok).length+' con modelo';$('list').replaceChildren();
  for(let x of rows.slice(0,limit)){
   let btn=document.createElement('button'),sub=document.createElement('small');btn.textContent=x.name;
   sub.textContent=(/^\d/.test(x.id)?x.id:'Muestra')+' · '+(local.has(x.id)?'GLB local':x.key?desc(x):loose[x.id]?'Solo textura':'Falta GLB')+' · '+slots[x.s];
   btn.append(sub);if(worn[x.s]===x)btn.className='on';
-  btn.onclick=()=>{selected=x;$('file').disabled=!!x.key;$('forget').disabled=!local.has(x.id);
+  btn.onclick=()=>{selected=x;$('file').disabled=!!x.key&&x.spec?.[3]!=='generada';$('forget').disabled=!local.has(x.id);
    if(!ok(x)){info('Falta el modelo de '+x.id+' · '+(x.refs.join(' / ')||x.name));for(const [sex,k] of Object.entries(loose[x.id]||{})){
     const link=document.createElement('a');link.textContent='Descargar textura '+sex;link.href='armario/'+k+'.jpg';link.download=x.id+'-'+sex+'.jpg';$('msg').append(document.createElement('br'),link)
    }
@@ -278,8 +290,10 @@ async function show(w){
  const g=new T.Group();let b=base.clone();g.add(b);
  b.traverse(o=>{if(o.isMesh){let s=o.name.replace(/[0-9]/g,'');if(w[s]||(s==='hair'&&(w.head||w.helmet))||(s==='shoe'&&w.bottom?.key==='icebottom'))o.visible=false}});
  for(const x of Object.values(w)){
-  if(x.paint||(w.helmet&&x.s==='hair'))continue; const ck=x.spec?x.id+x.sex:x.id;
-  if(!cache.has(ck))cache.set(ck,x.spec?await build(x.spec,x.s):x.key?(await loader.loadAsync('parts/'+x.key+'.glb')).scene:await parse(await storage('get',x.id)));
+  if(x.paint||(w.helmet&&x.s==='hair'))continue;
+  const fromLocal=local.has(x.id)&&x.spec?.[3]==='generada';
+  const ck=fromLocal?'local'+x.id:x.spec?x.id+x.sex:x.id;
+  if(!cache.has(ck))cache.set(ck,fromLocal?await parse(await storage('get',x.id)):x.spec?await build(x.spec,x.s):x.key?(await loader.loadAsync('parts/'+x.key+'.glb')).scene:await parse(await storage('get',x.id)));
   if(cache.size>40){
     const old=cache.keys().next().value;
     retired.push(cache.get(old));
@@ -326,15 +340,15 @@ async function show(w){
  }catch(e){info('No se pudo montar la pieza. '+e.message)}finally{if(token===seq)$('save').disabled=!figure}
 }
 $('file').onchange=async e=>{const x=selected,f=e.target.files[0];if(!x||!f)return;e.target.value='';
- try{const buf=await f.arrayBuffer(),obj=await parse(buf);await storage('put',buf,x.id);cache.set(x.id,obj);local.set(x.id,true);$('forget').disabled=false;await show({...worn,[x.s]:x})}catch(err){info(err.message)}};
-$('forget').onclick=async()=>{let x=selected;await storage('delete',x.id);local.delete(x.id);cache.delete(x.id);$('forget').disabled=true;if(worn[x.s]===x)equip(x);else list()};
+ try{const buf=await f.arrayBuffer(),obj=await parse(buf);await storage('put',buf,x.id);cache.set(x.spec?.[3]==='generada'?'local'+x.id:x.id,obj);local.set(x.id,true);$('forget').disabled=false;await show({...worn,[x.s]:x})}catch(err){info(err.message)}};
+$('forget').onclick=async()=>{let x=selected;await storage('delete',x.id);local.delete(x.id);cache.delete('local'+x.id);cache.delete(x.id);$('forget').disabled=true;if(worn[x.s]===x)show({...worn});else list()};
 for(let id of ['filter','slot','q'])$(id).oninput=()=>{limit=50;$('list').scrollTop=0;list()};
 $('batch').onchange=async e=>{
  let added=0,skipped=0,failed=0;
  const files=Array.from(e.target.files);e.target.disabled=true;
  for(const f of files){
   const x=items.find(v=>v.id===f.name.replace(/\.glb$/i,''));
-  if(!x||ok(x)){skipped++;continue}
+  if(!x||(ok(x)&&x.spec?.[3]!=='generada')){skipped++;continue}
   try{const buf=await f.arrayBuffer(),model=await parse(buf);await storage('put',buf,x.id);local.set(x.id,true);added++;
    model.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})
   }catch{failed++}

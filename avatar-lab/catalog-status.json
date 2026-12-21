@@ -2,5 +2,15 @@
   "total": 9354,
   "available": 8554,
   "pending": 800,
-  "uploaded_glb": 0
+  "uploaded_glb": 0,
+  "available_3d": 9313,
+  "generated_approximate": 759,
+  "still_without_3d": 41,
+  "generated_by_slot": {
+    "203": 337,
+    "204": 133,
+    "205": 124,
+    "hair": 100,
+    "mask": 65
+  }
 }
