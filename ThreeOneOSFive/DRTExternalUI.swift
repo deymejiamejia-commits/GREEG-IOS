@@ -2497,62 +2497,57 @@ private struct NexusNativeHome: View {
         let current = DRTHologramChoice.allCases.first {
             $0.slot == selectedHologramSlot
         }
-        return HStack(spacing: 13) {
+        return HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Color.black.opacity(0.72))
-                if let asset = current?.previewAssetName {
-                    Image(asset)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .padding(8)
-                } else {
-                    Image(systemName: current?.symbol ?? "sparkles")
-                        .font(.system(size: 27, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.82))
-                }
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.black.opacity(0.88))
+                Image(systemName: current?.symbol ?? "sparkles")
+                    .font(.system(size: 25, weight: .medium))
+                    .foregroundStyle(current == nil
+                        ? Color.white.opacity(0.68)
+                        : Color(red: 0.22, green: 0.94, blue: 0.46))
             }
-            .frame(width: 76, height: 62)
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.48), lineWidth: 1))
+            .frame(width: 68, height: 58)
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.13), lineWidth: 1))
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(current?.rawValue.uppercased() ?? "SIN HOLO")
-                    .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                Text(current?.rawValue ?? "SIN HOLO")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .tracking(1.0)
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(.white.opacity(0.94))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.72)
                 Text(current == nil
-                     ? "Pulsa la rueda para elegir un holograma"
-                     : "Gira para cambiar de holograma")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.58))
+                     ? "Pulsa la rueda para elegir un holo"
+                     : "TOCA LA RUEDA PARA CAMBIAR")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .tracking(0.35)
+                    .foregroundStyle(.white.opacity(0.56))
                     .lineLimit(2)
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
 
             Button(action: cycleHologram) {
-                Image(systemName: "arrow.triangle.2.circlepath")
+                Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(Color(red: 0.22, green: 0.94, blue: 0.46))
-                    .frame(width: 46, height: 46)
-                    .background(Color(red: 0.10, green: 0.22, blue: 0.14),
+                    .frame(width: 44, height: 44)
+                    .background(Color(red: 0.08, green: 0.18, blue: 0.11),
                                 in: Circle())
                     .overlay(Circle().strokeBorder(
-                        Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.55), lineWidth: 1))
+                        Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.62), lineWidth: 1))
             }
             .buttonStyle(.plain)
             .disabled(isWorking)
             .accessibilityLabel("Cambiar holograma")
         }
-        .padding(11)
+        .padding(10)
         .background(Color(red: 0.035, green: 0.040, blue: 0.045).opacity(0.98),
-                    in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
-            .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.30), lineWidth: 1))
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.34), lineWidth: 1))
     }
 
     private var homeActionDock: some View {
@@ -4403,7 +4398,9 @@ private struct DRTExternalPanel: View {
         case .holoPersonaje: return Color(red: 0.95, green: 0.78, blue: 0.18)
         case .pablo: return Color(red: 0.95, green: 0.12, blue: 0.18)
         case .mencho: return Color(red: 0.18, green: 0.90, blue: 0.34)
-        case .gregg: return Color(red: 0.92, green: 0.92, blue: 1.0)
+        case .holoGreggLogo: return Color(red: 0.92, green: 0.92, blue: 1.0)
+        case .holoMorty: return Color(red: 0.55, green: 0.72, blue: 1.0)
+        case .holoBichoRaro: return Color(red: 0.72, green: 0.52, blue: 0.34)
         }
     }
 
@@ -4615,6 +4612,9 @@ private struct DRTExternalPanel: View {
         case "BURBUJAS", "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES", "HOLO_CALAVERA": slot = .bubbles
         case "PABLO", "HOLO SANGRE", "HOLO_SANGRE": slot = .pablo
         case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
+        case "HOLO GREGG LOGO", "HOLO_GREGG_LOGO": slot = .holoGreggLogo
+        case "HOLO MORTY", "HOLO_MORTY": slot = .holoMorty
+        case "HOLO BICHO RARO", "HOLO_BICHO_RARO": slot = .holoBichoRaro
         case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA": slot = .neblusa
         case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
         default: slot = nil
@@ -5063,25 +5063,27 @@ private struct DRTExternalPanel: View {
 /// Menú de parches. Los indicadores cambian solo cuando el motor 3105
 /// confirma la aplicación o restauración del archivo correspondiente.
 private enum DRTHologramChoice: String, CaseIterable {
-    case bubbles = "Burbujas"
-    case nexusLogo = "Nexus Logo"
-    case holoPersonaje = "Holograma Personaje"
-    case pablo = "Pablo"
-    case mencho = "Mencho"
-    case gregg = "Gregg"
+    case bubbles = "HOLO CALAVERA"
+    case nexusLogo = "HOLO FUEGO"
+    case holoPersonaje = "HOLO HALLOWEN"
+    case pablo = "HOLO SANGRE"
+    case holoGreggLogo = "HOLO GREGG LOGO"
+    case holoMorty = "HOLO MORTY"
+    case holoBichoRaro = "HOLO BICHO RARO"
+    case mencho = "HOLO VERDE"
 
-    var previewAssetName: String? {
-        self == .bubbles ? "HologramaBurbujas" : nil
-    }
+    var previewAssetName: String? { nil }
 
     var symbol: String {
         switch self {
-        case .bubbles: return "circle.hexagongrid.fill"
-        case .nexusLogo: return "n.square.fill"
-        case .holoPersonaje: return "person.crop.rectangle.fill"
+        case .bubbles: return "skull.fill"
+        case .nexusLogo: return "flame.fill"
+        case .holoPersonaje: return "person.fill"
         case .pablo: return "drop.fill"
+        case .holoGreggLogo: return "g.square.fill"
+        case .holoMorty: return "atom"
+        case .holoBichoRaro: return "pawprint.fill"
         case .mencho: return "leaf.fill"
-        case .gregg: return "g.square.fill"
         }
     }
 
@@ -5091,8 +5093,10 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .nexusLogo: return "02"
         case .holoPersonaje: return "03"
         case .pablo: return "04"
-        case .mencho: return "05"
-        case .gregg: return "06"
+        case .holoGreggLogo: return "05"
+        case .holoMorty: return "06"
+        case .holoBichoRaro: return "07"
+        case .mencho: return "08"
         }
     }
 
@@ -5102,8 +5106,10 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .nexusLogo: return .nexusLogo
         case .holoPersonaje: return .holoPersonaje
         case .pablo: return .pablo
+        case .holoGreggLogo: return .holoGreggLogo
+        case .holoMorty: return .holoMorty
+        case .holoBichoRaro: return .holoBichoRaro
         case .mencho: return .mencho
-        case .gregg: return .holoRelieve
         }
     }
 }
