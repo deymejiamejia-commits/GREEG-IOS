@@ -13,13 +13,15 @@ const pool = new Pool({
   connectionTimeoutMillis: 10000
 });
 
+const SECTIONS = ["HOLOGRAMAS", "CABEZA", "CUELLO", "PECHO", "DRAG"];
 const catalogSeed = [
-  { slug: "holo-neblusa", name: "HOLO NEBLUSA", imageUrl: "https://i.postimg.cc/ry3P7x0w/HOLO-NEBLUSA.jpg" },
-  { slug: "holo-tocino", name: "HOLO TOCINO", imageUrl: "https://i.postimg.cc/NGSzZm9f/HOLO-TOCINO.jpg" },
-  { slug: "celeste", name: "CELESTE", imageUrl: "https://i.postimg.cc/pLXzZ1WC/CELESTE.jpg" },
-  { slug: "morado", name: "MORADO", imageUrl: "https://i.postimg.cc/L86LT09T/MORADO.jpg" }
+  { slug: "holo-neblusa", name: "HOLO NEBLUSA", category: "HOLOGRAMAS", imageUrl: "https://i.postimg.cc/ry3P7x0w/HOLO-NEBLUSA.jpg" },
+  { slug: "holo-tocino", name: "HOLO TOCINO", category: "HOLOGRAMAS", imageUrl: "https://i.postimg.cc/NGSzZm9f/HOLO-TOCINO.jpg" },
+  { slug: "celeste", name: "CELESTE", category: "HOLOGRAMAS", imageUrl: "https://i.postimg.cc/pLXzZ1WC/CELESTE.jpg" },
+  { slug: "morado", name: "MORADO", category: "HOLOGRAMAS", imageUrl: "https://i.postimg.cc/L86LT09T/MORADO.jpg" }
 ];
 
+function validSlug(slug) { return typeof slug === "string" && /^[a-z0-9-]{2,64}$/.test(slug); }
 function safeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
   const aa = Buffer.from(a);
@@ -47,6 +49,8 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
+
+app.get("/admin", (_req, res) => res.sendFile(new URL("./admin.html", import.meta.url).pathname));
 
 app.get("/healthz", async (_req, res) => {
   try {
@@ -132,11 +136,13 @@ async function initializeDatabase() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pool.query("ALTER TABLE holograms ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'HOLOGRAMAS'");
+  await pool.query("ALTER TABLE holograms DROP CONSTRAINT IF EXISTS holograms_category_check");
+  await pool.query("ALTER TABLE holograms ADD CONSTRAINT holograms_category_check CHECK (category IN ('HOLOGRAMAS','CABEZA','CUELLO','PECHO','DRAG'))");
   for (const [index, item] of catalogSeed.entries()) {
     await pool.query(
-      `INSERT INTO holograms (slug, name, image_url, sort_order)
-       VALUES ($1, $2, $3, $4) ON CONFLICT (slug) DO NOTHING`,
-      [item.slug, item.name, item.imageUrl, index + 1]
+      `INSERT INTO holograms (slug, name, category, image_url, sort_order) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (slug) DO UPDATE SET category=EXCLUDED.category`,
+      [item.slug, item.name, item.category, item.imageUrl, index + 1]
     );
   }
 }
