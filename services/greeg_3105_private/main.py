@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import re
+import time
 from pathlib import Path
 
 import httpx
@@ -748,8 +749,11 @@ async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str
 
 
 @app.post("/api/v1/freefire/profile")
-async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depends(authorize)) -> dict:
-    """Return public profile/rank/career data; provider credentials remain server-side."""
+async def freefire_profile(request: FreeFireLookupRequest, response: Response, claims: dict = Depends(authorize)) -> dict:
+    """Return fresh public profile/rank/career data; provider credentials remain server-side."""
+    response.headers["Cache-Control"] = "no-store, no-cache, max-age=0, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
     await require_resource_quota(request, "catalog")
     api_key = (os.environ.get("FREEFIRE_API_KEY", "") or os.environ.get("FREE_FIRE_API_KEY", "")).strip()
     if not api_key:
@@ -759,6 +763,8 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
         "x-api-key": api_key,
         "User-Agent": "ITunesStoreApp/1.0",
         "Accept": "application/json, image/*",
+        "Cache-Control": "no-cache, no-store, max-age=0",
+        "Pragma": "no-cache",
     }
     timeout = httpx.Timeout(12.0, connect=4.0)
     try:
@@ -766,7 +772,7 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
             async def lookup_profile(region):
                 return await client.get(
                     "https://developers.freefirecommunity.com/api/v1/info",
-                    params={**params, "region": region}, headers=headers
+                    params={**params, "region": region, "_refresh": str(time.time_ns())}, headers=headers
                 )
 
             lookup_region = request.region
