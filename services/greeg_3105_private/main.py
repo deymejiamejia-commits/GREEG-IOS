@@ -525,40 +525,58 @@ async def _seed_private_storage_from_github_impl() -> dict:
         "https://raw.githubusercontent.com/deymejiamejia-commits/"
         "GREEG-IOS/" + source_commit + "/private_packages_3105/"
     )
-    # The source filenames explicitly distinguish the encrypted native variants.
-    sources = {
-        "head": ("AIM HEAD SIN ANTENA.3105", "normal"),
-        "head_antena": ("AIM HEAD.3105", "antenna"),
-        "neck": ("AIM CUELLO SIN ANTENA.3105", "normal"),
-        "neck_antena": ("AIM CUELLO.3105", "antenna"),
-        "chest": ("AIM PECHO SIN ANTENA.3105", "normal"),
-        "body_antena": ("AIM PECHO.3105", "antenna"),
-        "drag": ("AIM DRAG SIN ANTENA.3105", "normal"),
-        "drag_antena": ("AIM DRAG.3105", "antenna"),
-        "holo_relieve": ("HOLO RELIEVE.3105", None),
-        "holo_neblusa": ("HOLO NEBLUSA.3105", None),
-        "holo_tocino": ("HOLO TOCINO.3105", None),
+    # The encrypted project labels, not filenames, decide antenna assignment.
+    aim_pairs = [
+        ("AIM HEAD SIN ANTENA.3105", "AIM HEAD.3105", "head", "head_antena"),
+        ("AIM CUELLO SIN ANTENA.3105", "AIM CUELLO.3105", "neck", "neck_antena"),
+        ("AIM PECHO SIN ANTENA.3105", "AIM PECHO.3105", "chest", "body_antena"),
+        ("AIM DRAG SIN ANTENA.3105", "AIM DRAG.3105", "drag", "drag_antena"),
+    ]
+    holo_files = {
+        "holo_relieve": "HOLO RELIEVE.3105",
+        "holo_neblusa": "HOLO NEBLUSA.3105",
+        "holo_tocino": "HOLO TOCINO.3105",
     }
     timeout = httpx.Timeout(180.0, connect=20.0)
     verified: dict[str, tuple[bytes, str, str]] = {}
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-            for slot, (filename, expected_variant) in sources.items():
+            for normal_file, antenna_file, normal_slot, antenna_slot in aim_pairs:
+                for filename in (normal_file, antenna_file):
+                    response = await client.get(base_url + filename.replace(" ", "%20"))
+                    if response.status_code != 200:
+                        raise ValueError(f"GitHub source unavailable for {filename} (HTTP {response.status_code}).")
+                    package = response.content
+                    if not package or len(package) > MAX_PACKAGE_BYTES:
+                        raise ValueError(f"Invalid package size for {filename}.")
+                    envelope = plistlib.loads(package[len(b"3105PATCH\\x00"):])
+                    package_id = str(envelope.get("packageID", ""))
+                    package_id = validate_package_envelope(package, package_id)
+                    variant = classify_native_package_variant(package, package_id)
+                    if variant == "normal":
+                        slot = normal_slot
+                    elif variant == "antenna":
+                        slot = antenna_slot
+                    else:
+                        raise ValueError(f"Unclassified AIM variant for {filename}.")
+                    if slot in verified:
+                        raise ValueError(f"Duplicate AIM slot assignment for {slot}.")
+                    digest = hashlib.sha256(package).hexdigest()
+                    verified[slot] = (package, package_id, digest)
+            for slot, filename in holo_files.items():
                 response = await client.get(base_url + filename.replace(" ", "%20"))
                 if response.status_code != 200:
                     raise ValueError(f"GitHub source unavailable for {slot} (HTTP {response.status_code}).")
                 package = response.content
                 if not package or len(package) > MAX_PACKAGE_BYTES:
                     raise ValueError(f"Invalid package size for {slot}.")
-                envelope = plistlib.loads(package[len(b"3105PATCH\x00"):])
+                envelope = plistlib.loads(package[len(b"3105PATCH\\x00"):])
                 package_id = str(envelope.get("packageID", ""))
                 package_id = validate_package_envelope(package, package_id)
-                if expected_variant is not None:
-                    actual_variant = classify_native_package_variant(package, package_id)
-                    if actual_variant != expected_variant:
-                        raise ValueError(f"Incorrect AIM variant for {slot}.")
                 digest = hashlib.sha256(package).hexdigest()
                 verified[slot] = (package, package_id, digest)
+        if set(verified) != set(CATALOG_REQUIRED_SLOTS):
+            raise ValueError("Source files do not cover the exact approved catalog slots.")
         catalog = {
             "app_id": app_id,
             "version": 2,
