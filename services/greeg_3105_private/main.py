@@ -154,7 +154,19 @@ def _seed_lucio_private_namespace() -> None:
 
 
 @app.on_event("startup")
-def audit_render_antenna_on_startup() -> None:
+async def audit_render_antenna_on_startup() -> None:
+    # Seed only the dedicated service when explicitly enabled in its Render environment.
+    if os.environ.get("ITUNES_STORE_SEED_GITHUB_ON_STARTUP") == "1":
+        try:
+            if not local_storage.catalog_path("3105").exists():
+                result = await _seed_private_storage_from_github_impl()
+                logging.getLogger(__name__).info(
+                    "github_private_seed status=READY packages=%s", result.get("packages_verified")
+                )
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "github_private_seed status=FAILED reason=%s", type(exc).__name__
+            )
     # Diagnostics are non-blocking: a broken catalog must not disable the service.
     try:
         _seed_lucio_private_namespace()
@@ -503,10 +515,7 @@ async def upload_private_package(
     return {"ok": True, "app_id": app_id, "slot": slot, "sha256": actual}
 
 
-@app.post("/internal/private-storage/seed-from-github")
-async def seed_private_storage_from_github(http_request: Request) -> dict:
-    """Seed the dedicated 3105 catalog from the pinned LUCIO source packages."""
-    _require_private_admin(http_request)
+async def _seed_private_storage_from_github_impl() -> dict:
     app_id = "3105"
     if local_storage.catalog_path(app_id).exists():
         raise HTTPException(409, "Private catalog already exists; refusing to overwrite it.")
@@ -577,6 +586,12 @@ async def seed_private_storage_from_github(http_request: Request) -> dict:
         "packages_verified": len(verified),
         "slots": sorted(verified),
     }
+
+
+@app.post("/internal/private-storage/seed-from-github")
+async def seed_private_storage_from_github(http_request: Request) -> dict:
+    _require_private_admin(http_request)
+    return await _seed_private_storage_from_github_impl()
 
 
 @app.get("/internal/private-storage/{app_id}/export")
