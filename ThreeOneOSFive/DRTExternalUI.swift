@@ -3555,6 +3555,7 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                         hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
                         hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
+                        hologramTile(appearance.catalogTitle("holo_borde", fallback: "HOLO BORDE"), slot: .holoBorde, artwork: "holo_borde")
                     }
                     .task { await loadBolsaArtwork() }
                 }
@@ -4505,6 +4506,7 @@ private struct DRTExternalPanel: View {
         case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
         case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA": slot = .neblusa
         case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
+        case "BORDE", "HOLO BORDE", "BORDE LUCIO", "HOLO_BORDE": slot = .holoBorde
         default: slot = nil
         }
         guard let slot else { return }
@@ -4954,6 +4956,7 @@ private enum DRTHologramChoice: String, CaseIterable {
     case pablo = "Pablo"
     case mencho = "Mencho"
     case gregg = "Gregg"
+    case borde = "Holo Borde"
 
     var previewAssetName: String? {
         self == .bubbles ? "HologramaBurbujas" : nil
@@ -4967,6 +4970,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .pablo: return "drop.fill"
         case .mencho: return "leaf.fill"
         case .gregg: return "g.square.fill"
+        case .borde: return "square.dashed"
         }
     }
 
@@ -4978,6 +4982,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .pablo: return "04"
         case .mencho: return "05"
         case .gregg: return "06"
+        case .borde: return "07"
         }
     }
 
@@ -4989,6 +4994,7 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .pablo: return .pablo
         case .mencho: return .mencho
         case .gregg: return .holoRelieve
+        case .borde: return .holoBorde
         }
     }
 }
