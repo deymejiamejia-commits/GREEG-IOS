@@ -2710,12 +2710,20 @@ private struct NexusNativeHome: View {
                 .background(Color.black.opacity(0.15))
                 .frame(maxHeight: .infinity, alignment: .top)
                 .allowsHitTesting(false)
+                let remoteViewerAvailable: Bool = {
+                    guard let profile,
+                          let clothes = profile.clothes, !clothes.isEmpty,
+                          let viewer = Bundle.main.object(forInfoDictionaryKey: "GREEG_WARDROBE_VIEWER_URL") as? String,
+                          let url = URL(string: viewer), url.scheme == "https" else { return false }
+                    return true
+                }()
                 ZStack {
                     if !characterLoaded {
                         ProgressView().tint(blue)
                     }
-                    if let profile,
-                       let clothes = profile.clothes, !clothes.isEmpty,
+                    if remoteViewerAvailable,
+                       let profile,
+                       let clothes = profile.clothes,
                        let viewer = Bundle.main.object(forInfoDictionaryKey: "GREEG_WARDROBE_VIEWER_URL") as? String,
                        let baseURL = URL(string: viewer), baseURL.scheme == "https" {
                         NexusEquippedCharacterView(baseURL: baseURL, uid: profile.uid, clothes: clothes)
@@ -2728,20 +2736,21 @@ private struct NexusNativeHome: View {
                 }
                 .frame(width: size.width * 0.78, height: size.height * 0.78)
                 .position(x: size.width / 2, y: size.height * 0.46)
-                .allowsHitTesting(false)
                 .accessibilityLabel("Personaje GREGG")
-                Rectangle()
-                    .fill(.clear)
-                    .contentShape(Rectangle())
-                    .accessibilityHidden(true)
-                    .gesture(DragGesture(minimumDistance: 8)
-                        .updating($dragOffset) { value, angle, _ in
-                            angle = Double(value.translation.width) * 0.012
-                        }
-                        .onEnded { value in
-                            rotation = (rotation + Double(value.translation.width) * 0.012)
-                                .truncatingRemainder(dividingBy: 2 * .pi)
-                        })
+                if !remoteViewerAvailable {
+                    Rectangle()
+                        .fill(.clear)
+                        .contentShape(Rectangle())
+                        .accessibilityHidden(true)
+                        .gesture(DragGesture(minimumDistance: 8)
+                            .updating($dragOffset) { value, angle, _ in
+                                angle = Double(value.translation.width) * 0.012
+                            }
+                            .onEnded { value in
+                                rotation = (rotation + Double(value.translation.width) * 0.012)
+                                    .truncatingRemainder(dividingBy: 2 * .pi)
+                            })
+                }
 
                 Canvas { context, canvasSize in
                     for marker in markers {
