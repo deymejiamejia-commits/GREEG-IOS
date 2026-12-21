@@ -960,7 +960,7 @@ private enum AccessAPI {
     private static func request(_ key: String, activating: Bool) async throws -> KeyResponse {
         let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard normalizedKey.range(
-            of: #"^LUCIO EXTERNAL GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
+            of: #"^LUCIO CHEATS PROYECTO V2 [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$"#,
             options: .regularExpression
         ) != nil else { throw ValidationError.licenseDenied }
         // El Release build inyecta la URL validada y ofuscada en este símbolo.
