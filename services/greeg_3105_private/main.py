@@ -8,12 +8,14 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import io
 import hmac
 import json
 import logging
 import os
 import re
 import time
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -498,6 +500,89 @@ async def upload_private_package(
     except (OSError, ValueError, TypeError):
         raise HTTPException(400, "Private package could not be saved.")
     return {"ok": True, "app_id": app_id, "slot": slot, "sha256": actual}
+
+
+@app.get("/internal/private-storage/{app_id}/export")
+async def export_private_storage(app_id: Literal["3105", "3106"], http_request: Request) -> Response:
+    """Authenticated migration export; includes only the approved target catalog slots."""
+    _require_private_admin(http_request)
+    try:
+        raw_catalog = await asyncio.to_thread(local_storage.load_catalog, app_id)
+        catalog = json.loads(_validate_private_metadata(raw_catalog, app_id))
+        slots = catalog.get("slots", {})
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr("catalog.json", json.dumps(catalog, separators=(",", ":"), sort_keys=True))
+            for slot, entry in slots.items():
+                if not isinstance(entry, dict):
+                    continue
+                digest = entry.get("sha256")
+                if not isinstance(digest, str):
+                    raise ValueError("Invalid catalog digest")
+                package = await asyncio.to_thread(local_storage.load_package, app_id, slot, digest)
+                validate_package_envelope(package, entry.get("packageID", ""))
+                archive.writestr("packages/" + slot, package)
+        output.seek(0)
+        return Response(output.getvalue(), media_type="application/zip", headers={
+            "Content-Disposition": f'attachment; filename="itunes-store-{app_id}-migration.zip"',
+            "Cache-Control": "no-store",
+        })
+    except HTTPException:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile):
+        raise HTTPException(503, "Private storage export failed integrity validation.")
+
+
+@app.post("/internal/private-storage/migrate-from-source")
+async def migrate_private_storage_from_source(http_request: Request) -> dict:
+    """Pull catalogs/packages from the configured legacy service and verify every digest."""
+    _require_private_admin(http_request)
+    source_url = os.environ.get("ITUNES_STORE_MIGRATION_SOURCE_URL", "").rstrip("/")
+    source_token = os.environ.get("ITUNES_STORE_MIGRATION_SOURCE_TOKEN", "")
+    if not source_url.startswith("https://") or len(source_token) < 48:
+        raise HTTPException(503, "Migration source credentials are not configured.")
+    results = {}
+    timeout = httpx.Timeout(180.0, connect=15.0)
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+            for app_id in ("3105", "3106"):
+                response = await client.get(
+                    source_url + f"/internal/private-storage/{app_id}/export",
+                    headers={"Authorization": "Bearer " + source_token, "Accept": "application/zip"},
+                )
+                if response.status_code != 200:
+                    raise HTTPException(502, f"Source export failed for {app_id} (HTTP {response.status_code}).")
+                if len(response.content) > 512 * 1024 * 1024:
+                    raise HTTPException(413, "Migration archive exceeds the allowed size.")
+                with zipfile.ZipFile(io.BytesIO(response.content), "r") as archive:
+                    names = set(archive.namelist())
+                    if "catalog.json" not in names:
+                        raise ValueError("Missing catalog")
+                    catalog_raw = archive.read("catalog.json")
+                    validated = _validate_private_metadata(catalog_raw, app_id)
+                    catalog = json.loads(validated)
+                    expected_names = {"packages/" + slot for slot in catalog["slots"]}
+                    if not expected_names.issubset(names):
+                        raise ValueError("Missing package payload")
+                    verified = {}
+                    for slot, entry in catalog["slots"].items():
+                        package = archive.read("packages/" + slot)
+                        digest = entry["sha256"]
+                        if hashlib.sha256(package).hexdigest() != digest:
+                            raise ValueError("Package digest mismatch")
+                        validate_package_envelope(package, entry["packageID"])
+                        verified[slot] = (package, digest)
+                # Packages are written and verified first; publish catalog last.
+                for slot, (package, digest) in verified.items():
+                    await asyncio.to_thread(local_storage.save_package, app_id, slot, package, digest)
+                await asyncio.to_thread(local_storage.save_catalog, app_id, validated)
+                results[app_id] = {"catalog": "imported", "packages_verified": len(verified)}
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile):
+        logging.getLogger(__name__).exception("Private storage migration failed integrity validation.")
+        raise HTTPException(502, "Migration failed; source data was not modified.")
+    return {"ok": True, "source": "legacy_private_service", "apps": results}
 
 
 @app.get("/internal/private-storage/{app_id}/status")
