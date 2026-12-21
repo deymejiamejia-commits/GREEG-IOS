@@ -37,7 +37,8 @@ SLOTS = (
     "holo_relieve",
     "holo_plasmatic",
     "holo_neblusa",
-    "holo_tocino"
+    "holo_tocino",
+    "holo_borde"
 )
 
 
