@@ -2507,12 +2507,12 @@ private struct NexusNativeHome: View {
                 .frame(width: 42, height: 42)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("PANEL DE CONTROL")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(1.35)
+                        .font(.custom("AvenirNext-DemiBold", size: 14, relativeTo: .headline))
+                        .tracking(1.8)
                         .foregroundStyle(.white)
                     Text("GESTIÓN DE CONFIGURACIÓN")
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .tracking(1.0)
+                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .tracking(1.55)
                         .foregroundStyle(.white.opacity(0.48))
                 }
                 Spacer(minLength: 0)
@@ -2609,16 +2609,16 @@ private struct NexusNativeHome: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 23, style: .continuous)
                         .fill(LinearGradient(colors: [
-                            Color(red: 0.09, green: 0.17, blue: 0.27).opacity(0.76),
-                            Color(red: 0.025, green: 0.045, blue: 0.075).opacity(0.94)
+                            Color(red: 0.18, green: 0.34, blue: 0.48).opacity(0.24),
+                            Color(red: 0.025, green: 0.055, blue: 0.09).opacity(0.34)
                         ], startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
         }
         .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous)
             .strokeBorder(LinearGradient(colors: [
-                Color(red: 0.40, green: 0.76, blue: 1.0).opacity(0.48),
-                .white.opacity(0.10),
-                Color(red: 0.22, green: 0.47, blue: 0.70).opacity(0.28)
+                Color(red: 0.58, green: 0.84, blue: 1.0).opacity(0.62),
+                .white.opacity(0.20),
+                Color(red: 0.30, green: 0.66, blue: 0.92).opacity(0.38)
             ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
         .shadow(color: Color.black.opacity(0.30), radius: 18, y: 9)
     }
@@ -2654,23 +2654,28 @@ private struct NexusNativeHome: View {
     }
 
     private var homeTabDock: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 9) {
             homeTabLabel("INICIO", icon: "house.fill", selected: true)
             Button { openPage(.holograms) } label: {
                 homeTabLabel("HOLOGRAMAS", icon: "square.grid.2x2.fill", selected: false)
             }
             .buttonStyle(.plain)
         }
-        .padding(6)
+        .padding(7)
         .background {
-            RoundedRectangle(cornerRadius: 19, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(.ultraThinMaterial)
-                .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .fill(Color(red: 0.025, green: 0.045, blue: 0.075).opacity(0.88)))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(Color(red: 0.035, green: 0.075, blue: 0.12).opacity(0.48))
+                }
         }
-        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
-            .strokeBorder(.white.opacity(0.13), lineWidth: 1))
-        .shadow(color: .black.opacity(0.32), radius: 15, y: 6)
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .strokeBorder(LinearGradient(colors: [
+                .white.opacity(0.34), Color(red: 0.35, green: 0.72, blue: 1.0).opacity(0.42),
+                .white.opacity(0.12)
+            ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        .shadow(color: .black.opacity(0.28), radius: 20, y: 8)
     }
 
     private func homeTabLabel(_ title: String, icon: String, selected: Bool) -> some View {
@@ -2678,21 +2683,25 @@ private struct NexusNativeHome: View {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .semibold))
             Text(title)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .tracking(1.0)
+                .font(.custom("AvenirNext-DemiBold", size: 12, relativeTo: .subheadline))
+                .tracking(1.35)
         }
         .foregroundStyle(selected ? Color.white : Color.white.opacity(0.62))
         .frame(maxWidth: .infinity, minHeight: 52)
         .background {
             if selected {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(LinearGradient(colors: [
-                        Color(red: 0.15, green: 0.53, blue: 0.82),
-                        Color(red: 0.07, green: 0.25, blue: 0.43)
+                        Color(red: 0.20, green: 0.62, blue: 0.92).opacity(0.94),
+                        Color(red: 0.055, green: 0.25, blue: 0.43).opacity(0.96)
                     ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color(red: 0.48, green: 0.79, blue: 1.0).opacity(0.60), lineWidth: 1))
-                    .shadow(color: Color.blue.opacity(0.20), radius: 10, y: 4)
+                    .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .strokeBorder(.white.opacity(0.42), lineWidth: 1))
+                    .overlay(alignment: .top) {
+                        Capsule().fill(.white.opacity(0.42)).frame(height: 1)
+                            .padding(.horizontal, 18).padding(.top, 2)
+                    }
+                    .shadow(color: Color(red: 0.12, green: 0.55, blue: 0.95).opacity(0.32), radius: 14, y: 5)
             } else {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color.white.opacity(0.025))
@@ -2721,12 +2730,13 @@ private struct NexusNativeHome: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("ITUNES STORE")
-                    .font(.system(size: 25, weight: .black, design: .rounded))
-                    .tracking(1.25)
+                    .font(.custom("AvenirNext-Heavy", size: 25, relativeTo: .title2))
+                    .tracking(2.0)
                     .foregroundStyle(LinearGradient(colors: [
-                        .white, Color(red: 0.73, green: 0.85, blue: 0.96)
+                        Color.white, Color(red: 0.78, green: 0.91, blue: 1.0),
+                        Color(red: 0.48, green: 0.75, blue: 0.94)
                     ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .shadow(color: Color.blue.opacity(0.18), radius: 9, y: 2)
+                    .shadow(color: Color(red: 0.25, green: 0.68, blue: 1.0).opacity(0.32), radius: 14, y: 3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 HStack(spacing: 7) {
