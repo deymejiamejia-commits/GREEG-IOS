@@ -1288,6 +1288,11 @@ private final class NexusInterfaceAppearance: ObservableObject {
         remoteOptions.first(where: { $0.id == key })?.title ?? fallback
     }
 
+    /// Opciones de holograma reales publicadas y habilitadas por Render.
+    var hologramOptions: [NexusRemoteOption] {
+        remoteOptions.filter { $0.category == "hologram" }
+    }
+
     func pageEnabled(_ id: String) -> Bool {
         guard let pages = manifest?.remotePages else { return true }
         return pages.first(where: { $0.id == id })?.enabled ?? false
@@ -2482,34 +2487,31 @@ private struct NexusNativeHome: View {
 
     private func cycleHologram() {
         guard !isWorking else { return }
-        // La rueda recorre el catálogo completo; la disponibilidad se valida
-        // al activar, no al navegar por las opciones.
-        let choices = DRTHologramChoice.allCases
+        // La rueda usa exclusivamente las opciones habilitadas del catálogo Render.
+        let choices = appearance.hologramOptions
         guard !choices.isEmpty else { return }
 
-        let currentIndex = choices.firstIndex {
-            $0.slot == selectedHologramSlot
-        }
+        let currentKey = selectedHologramSlot?.privateCatalogKey
+        let currentIndex = choices.firstIndex { $0.id == currentKey }
         let nextIndex = currentIndex.map { ($0 + 1) % choices.count } ?? 0
-        selectHologram(choices[nextIndex].rawValue)
+        selectHologram(choices[nextIndex].id)
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
     private var hologramPicker: some View {
-        let current = DRTHologramChoice.allCases.first {
-            $0.slot == selectedHologramSlot
-        }
+        let choices = appearance.hologramOptions
+        let current = choices.first { $0.id == selectedHologramSlot?.privateCatalogKey }
         return HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Color.black.opacity(0.88))
-                if let current, let previewURL = appearance.artwork(current.slot.privateCatalogKey) {
+                if let current, let previewURL = appearance.artwork(current.id) {
                     AsyncImage(url: previewURL) { phase in
                         if let image = phase.image {
                             image.resizable().interpolation(.high).scaledToFit()
                                 .padding(3)
                         } else if phase.error != nil {
-                            Image(systemName: current.symbol)
+                            Image(systemName: "sparkles")
                                 .font(.system(size: 23, weight: .medium))
                                 .foregroundStyle(Color.white.opacity(0.68))
                         } else {
@@ -2519,11 +2521,9 @@ private struct NexusNativeHome: View {
                     .frame(width: 88, height: 52)
                     .clipped()
                 } else {
-                    Image(systemName: current?.symbol ?? "sparkles")
+                    Image(systemName: "sparkles")
                         .font(.system(size: 25, weight: .medium))
-                        .foregroundStyle(current == nil
-                            ? Color.white.opacity(0.68)
-                            : Color(red: 0.22, green: 0.94, blue: 0.46))
+                        .foregroundStyle(Color.white.opacity(0.68))
                 }
             }
             .frame(width: 88, height: 52)
@@ -2531,15 +2531,13 @@ private struct NexusNativeHome: View {
                 .strokeBorder(Color.white.opacity(0.13), lineWidth: 1))
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(current.map {
-                    appearance.catalogTitle($0.slot.privateCatalogKey, fallback: $0.rawValue)
-                } ?? "SIN HOLO")
+                Text(current?.title ?? (choices.isEmpty ? "SIN HOLO" : "CARGANDO CATÁLOGO"))
                     .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .tracking(1.0)
                     .foregroundStyle(.white.opacity(0.94))
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
-                Text("Toca la rueda para cambiar de holo")
+                Text(choices.isEmpty ? "No hay hologramas disponibles en Render" : "Toca la rueda para cambiar de holo")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2)
@@ -2555,7 +2553,7 @@ private struct NexusNativeHome: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(isWorking)
+            .disabled(isWorking || choices.isEmpty)
             .accessibilityLabel("Cambiar holograma")
         }
         .padding(10)
@@ -4629,7 +4627,12 @@ private struct DRTExternalPanel: View {
         case "HOLO BICHO RARO", "HOLO_BICHO_RARO": slot = .holoBichoRaro
         case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA": slot = .neblusa
         case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
-        default: slot = nil
+        default:
+            // Los IDs del catálogo Render se resuelven por su clave canónica,
+            // sin mantener nombres visibles ni opciones holográficas ficticias.
+            slot = DRTBundledPatchSlot.allCases.first {
+                $0.group == .hologram && $0.privateCatalogKey == name
+            }
         }
         guard let slot else { return }
         // La selección visual debe poder recorrer el catálogo aunque el
