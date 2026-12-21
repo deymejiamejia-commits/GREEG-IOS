@@ -596,7 +596,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
             "version": 2,
             "remote_assets": {
                 "holo_image_borde": {
-                    "url": "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/836089dbb042f7976ef4d35ca3c7f8ceabc2662b/private_packages_3105/LUCIO%20BORDE.PNG"
+                    "url": "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/836089dbb042f7976ef4d35ca3c7f8ceabc2662b/LUCIO%20BORDE.PNG"
                 }
             },
             "slots": {
@@ -1277,7 +1277,7 @@ async def _bolsa_artwork_only() -> dict[str, str]:
         for url in candidates:
             if not isinstance(url, str):
                 continue
-            if key == "holo_borde" and url == "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/836089dbb042f7976ef4d35ca3c7f8ceabc2662b/private_packages_3105/LUCIO%20BORDE.PNG":
+            if key == "holo_borde" and url == "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/836089dbb042f7976ef4d35ca3c7f8ceabc2662b/LUCIO%20BORDE.PNG":
                 result[key] = url
                 break
             preview_host = os.environ.get("HOLOGRAM_PREVIEW_HOST", "").rstrip("/")
