@@ -37,14 +37,27 @@ from typing import Literal
 
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
-CORE_REQUIRED_SLOTS = frozenset({
+BASE_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
-    "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-    "holo_verde", "holo_relieve", "holo_plasmatic", "holo_neblusa", "holo_tocino",
 })
-# Every known client path is accepted. Optional entries are advertised only
-# when the private catalog actually contains metadata and a package is uploaded.
+THREE_HOLOGRAM_SLOTS = frozenset({"holo_relieve", "holo_neblusa", "holo_tocino"})
+LEGACY_HOLOGRAM_SLOTS = frozenset({
+    "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
+    "holo_verde", "holo_plasmatic",
+})
+# This profile is enabled only on the dedicated CATAlGO DE ITUNES Render
+# service. The existing private service keeps its legacy catalog by default.
+THREE_HOLOGRAM_PROFILE = (
+    os.environ.get("ITUNES_STORE_CATALOG_PROFILE", "").strip().lower()
+    == "three_holograms"
+)
+CORE_REQUIRED_SLOTS = (
+    BASE_REQUIRED_SLOTS | THREE_HOLOGRAM_SLOTS
+    if THREE_HOLOGRAM_PROFILE
+    else BASE_REQUIRED_SLOTS | THREE_HOLOGRAM_SLOTS | LEGACY_HOLOGRAM_SLOTS
+)
+# Optional packages are advertised only when metadata and package bytes exist.
 CATALOG_OPTIONAL_SLOTS = frozenset({
     "magic", "aim_custom", "cuadros", "morado", "celeste",
     "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
@@ -53,6 +66,10 @@ CATALOG_OPTIONAL_SLOTS = frozenset({
     "texture_maduro_nike", "texture_maduro_preso_2", "texture_maduro_normal",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
 })
+if THREE_HOLOGRAM_PROFILE:
+    CATALOG_OPTIONAL_SLOTS = CATALOG_OPTIONAL_SLOTS - {
+        "holo_morty", "holo_bicho_raro", "holo_gregg_logo",
+    }
 CATALOG_REQUIRED_SLOTS = CORE_REQUIRED_SLOTS
 SUPPORTED_SLOTS = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
 
@@ -531,6 +548,14 @@ def _validate_private_metadata(raw: bytes, expected_app_id: str) -> bytes:
         allowed_slots = CATALOG_REQUIRED_SLOTS | CATALOG_OPTIONAL_SLOTS
         slots = {key: entry for key, entry in slots.items() if key in allowed_slots}
         payload["slots"] = slots
+        if THREE_HOLOGRAM_PROFILE:
+            remote_assets = payload.get("remote_assets")
+            if isinstance(remote_assets, dict):
+                allowed_assets = {"holo_image_relieve", "holo_image_neblusa", "holo_image_tocino"}
+                payload["remote_assets"] = {
+                    key: value for key, value in remote_assets.items()
+                    if not key.startswith("holo_image_") or key in allowed_assets
+                }
         if not CATALOG_REQUIRED_SLOTS.issubset(slots):
             raise ValueError("Incomplete private catalog.")
         for key, entry in slots.items():
