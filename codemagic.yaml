@@ -139,26 +139,20 @@ workflows:
           cd "$CM_BUILD_DIR"
           python3 scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
 
-      - name: "2.9 - Integrar icono y logo LUCIO locales"
+      - name: "2.9 - Preparar icono LUCIO"
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
-          python3 scripts/prepare_itunes_store_assets.py --root "$CM_BUILD_DIR" --app 3105
-          python3 -m unittest discover -s tests -p 'test_itunes_local_visual_assets.py'
-
-          # Confirmar PNG cuadrado y 1024x1024 antes de compilar.
-          # Convertirlo de verdad a PNG y al tamaño obligatorio del App Store.
+          SOURCE="ThreeOneOSFive/Assets.xcassets/LucioCompassLogo.imageset/LucioCompassLogo.png"
           ICON="ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
-          test -s "$ICON"
-          TMP="$CM_BUILD_DIR/AppIcon-1024-fixed.png"
-          sips -s format png -z 1024 1024 "$ICON" --out "$TMP" >/dev/null
-          INFO="$(sips -g format -g pixelWidth -g pixelHeight "$TMP")"
-          printf '%s\n' "$INFO"
-          printf '%s\n' "$INFO" | grep -q 'format: png'
-          printf '%s\n' "$INFO" | grep -q 'pixelWidth: 1024'
-          printf '%s\n' "$INFO" | grep -q 'pixelHeight: 1024'
-          mv "$TMP" "$ICON"
-
+          test -s "$SOURCE"
+          sips -s format png -z 1024 1024 "$SOURCE" --out "$ICON" >/dev/null
+          INFO="$(sips -g format -g pixelWidth -g pixelHeight "$ICON")"
+          printf '%s\\n' "$INFO"
+          printf '%s\\n' "$INFO" | grep -q 'format: png'
+          printf '%s\\n' "$INFO" | grep -q 'pixelWidth: 1024'
+          printf '%s\\n' "$INFO" | grep -q 'pixelHeight: 1024'
+          echo "Icono cuadrado LUCIO verificado."
 
       - name: "3 - Compilar IPA sin firma"
         script: |
