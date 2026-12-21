@@ -165,7 +165,8 @@ async def audit_render_antenna_on_startup() -> None:
                 )
         except Exception as exc:
             logging.getLogger(__name__).warning(
-                "github_private_seed status=FAILED reason=%s", type(exc).__name__
+                "github_private_seed status=FAILED reason=%s detail=%s",
+                type(exc).__name__, str(getattr(exc, "detail", exc))[:240]
             )
     # Diagnostics are non-blocking: a broken catalog must not disable the service.
     try:
