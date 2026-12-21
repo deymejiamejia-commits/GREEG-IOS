@@ -525,7 +525,7 @@ def render_c(matrix, primitive):
  * %(summary)s
  *
  * Verified coverage: %(verified)s
- * Experimental coverage (opt-in, unverified upstream): %(experimental)s
+ * Experimental coverage (opt-in, unverified upstream):%(experimental)s
  */
 static inline bool %(prefix)sVersionSupported(long major, long minor, long patch,
                                                 const char *build) {
@@ -574,7 +574,7 @@ static inline bool %(prefix)sVersionSupportedWithPolicy(long major, long minor, 
         "title": config["title"],
         "summary": config["summary"],
         "verified": verified_summary,
-        "experimental": experimental_summary,
+        "experimental": ("" if not experimental_summary else " " + experimental_summary),
         "verified_body": verified_body,
         "experimental_body": experimental_body,
     }

@@ -19,7 +19,7 @@
  * Upstream worse_query plus the published build list.
  *
  * Verified coverage: 26.0–26.6.1; 26.6.2–26.7.2; 27.0–27.2.1; 27.3 beta 1
- * Experimental coverage (opt-in, unverified upstream): 
+ * Experimental coverage (opt-in, unverified upstream):
  */
 static inline bool FFWorseQueryVersionSupported(long major, long minor, long patch,
                                                 const char *build) {
