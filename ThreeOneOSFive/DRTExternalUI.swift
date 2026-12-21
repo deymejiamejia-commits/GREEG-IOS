@@ -1501,6 +1501,8 @@ private enum ITunesBundledArtwork {
         case "holo_neblusa": return "ITunesHoloNeblusa"
         case "holo_tocino": return "ITunesHoloTocino"
         case "holo_relieve": return "ITunesHoloRelieve"
+        case "holo_marihuana": return "ITunesHoloMarihuana"
+        case "holo_fantasmas": return "ITunesHoloFantasmas"
         case "holo_plasmatic": return "ITunesHoloPlasmatic"
         case "holo_verde": return "ITunesHoloVerde"
         default: return nil
