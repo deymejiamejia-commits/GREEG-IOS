@@ -22,6 +22,7 @@ from pathlib import Path
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.render_services import client_attestation_request, license_validate
+from services.greeg_3105_private import app_attest
 from services.greeg_3105_private import local_storage
 from services.greeg_3105_private.package_validation import (
     validate_package_envelope, validate_antenna_variant, ANTENNA_NORMAL_PAIRS,
@@ -297,6 +298,11 @@ class ClientAttestationProof(BaseModel):
     body_sha256: str
     sent_at_ms: int
     client_signature: str
+    # Apple App Attest: the server validates this with Apple, so it learns
+    # whether the app is the released one from Apple and not from the app.
+    appattest_assertion: str | None = None
+    appattest_key_id: str | None = None
+    appattest_attestation: str | None = None
 
 
 class LicenseRequest(BaseModel):
@@ -382,6 +388,42 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         expected_body_hash = hashlib.sha256(canonical_body).hexdigest()
         if proof.body_sha256 != expected_body_hash:
             raise HTTPException(403, "Client attestation body mismatch.")
+        # Apple App Attest: only Apple can tell whether the app is genuine.
+        if app_attest.configured() and proof.appattest_attestation:
+            # Enrolment: the app proves which key it owns, once.
+            try:
+                certificate = app_attest.validate_attestation(
+                    proof.appattest_attestation, proof.body_sha256, proof.challenge,
+                    request.device_id, proof.appattest_key_id or "",
+                )
+                local_storage.save_app_attest_certificate(
+                    request.app_id, request.device_id, certificate
+                )
+            except Exception as exc:
+                logging.warning(
+                    "app attest enrolment failed reason=%s", type(exc).__name__
+                )
+                if app_attest.required():
+                    raise HTTPException(403, "App attestation enrolment failed.")
+        if app_attest.configured() and proof.appattest_assertion:
+            try:
+                valid = app_attest.validate_assertion(
+                    proof.appattest_assertion, proof.body_sha256, proof.challenge,
+                    request.device_id, proof.appattest_key_id or "",
+                )
+            except Exception as exc:
+                logging.warning("app attest validation failed reason=%s", type(exc).__name__)
+                valid = False
+            if not valid:
+                logging.warning(
+                    "app attest rejected app_id=%s path=%s", request.app_id,
+                    http_request.url.path,
+                )
+                if app_attest.required():
+                    raise HTTPException(403, "App attestation rejected.")
+        elif app_attest.required():
+            raise HTTPException(403, "App attestation required.")
+
         # The key alone never unlocks the protected packages: the app that
         # asks for them has to be the released build.
         released = RELEASED_APP_DIGESTS.get(request.app_id)

@@ -245,7 +245,7 @@ enum DRTClientAttestation {
             message, reason: "Autorizar de forma segura esta operación protegida"
         )
         var payload = base
-        payload["attestation"] = [
+        var proof: [String: Any] = [
             "crypto_version": 2,
             "key_id": current.keyID,
             "challenge_id": requestChallenge.id,
@@ -253,8 +253,23 @@ enum DRTClientAttestation {
             "request_scope": scope,
             "body_sha256": bodyHash,
             "sent_at_ms": sentAt,
-            "client_signature": signature
-        ] as [String: Any]
+            "client_signature": signature,
+        ]
+        // Apple App Attest: the server validates this assertion with Apple, so
+        // it learns whether the app is the released one from Apple and not
+        // from the app. The assertion covers the request body hash.
+        if let assertion = AppAttestBridge.assertion(clientDataHash: bodyHash),
+           let keyIdentifier = AppAttestBridge.keyIdentifier {
+            proof["appattest_assertion"] = assertion
+            proof["appattest_key_id"] = keyIdentifier
+            // The first request also carries the attestation, so the server
+            // can register this key with Apple before trusting assertions.
+            if AppAttestBridge.needsEnrolment,
+               let attestation = AppAttestBridge.attestation(clientDataHash: bodyHash) {
+                proof["appattest_attestation"] = attestation
+            }
+        }
+        payload["attestation"] = proof
         return payload
     }
 

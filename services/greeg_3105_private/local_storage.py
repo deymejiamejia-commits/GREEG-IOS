@@ -102,3 +102,31 @@ def _atomic_write(path: Path, raw: bytes) -> None:
             os.unlink(temporary)
         except FileNotFoundError:
             pass
+"""Private storage helpers for the App Attest certificates."""
+
+
+def app_attest_certificate_path(app_id: str, device_id: str):
+    import hashlib
+    import re
+
+    digest = hashlib.sha256(device_id.encode("utf-8")).hexdigest()[:32]
+    if not re.fullmatch(r"[a-f0-9]{32}", digest):
+        raise ValueError("Invalid device id")
+    return storage_root() / app_id / ("app_attest_%s.cer" % digest)
+
+
+def save_app_attest_certificate(app_id: str, device_id: str, certificate: str) -> str:
+    path = app_attest_certificate_path(app_id, device_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(certificate, encoding="utf-8")
+    return certificate
+
+
+def load_app_attest_certificate(app_id: str, device_id: str) -> str | None:
+    try:
+        path = app_attest_certificate_path(app_id, device_id)
+    except ValueError:
+        return None
+    if not path.exists():
+        return None
+    return path.read_text(encoding="utf-8")

@@ -56,3 +56,53 @@ it makes the next step expensive, but on its own it is a speed bump.
 The only check the server can make independently is Apple App Attest, where
 Apple validates the app and the environment. With that in place, a patched or
 re-signed app fails at Apple, and the key never matters.
+## App Attest: the check the app cannot fake
+
+The digest above is still a claim made by the app, so a patched app can report
+the expected value. App Attest removes that possibility: the server asks
+Apple whether the assertion comes from the genuine app, and only Apple can
+answer it. A patched or re-signed app fails there, so the license key never
+matters on its own.
+
+What the implementation does:
+
+- The app keeps an App Attest key in the Secure Enclave
+  (`ThreeOneOSFive/helpers/AppAttestBridge.swift`).
+- Every attested request carries an assertion over the request body hash, so
+  the assertion is bound to exactly what is being asked for.
+- The first request also carries the attestation, so the server can register
+  the key with Apple (`services/greeg_3105_private/app_attest.py`).
+- The server validates the assertion with Apple on every protected request.
+  While the service is not configured, or while `APP_ATTEST_REQUIRED` is not
+  "1", the check is logged and skipped, so nothing breaks until it is on.
+
+### What you have to do (Apple side)
+
+1. In the Apple Developer portal, enable the **App Attest** capability for the
+   App ID of the bundle identifier the app ships with.
+2. Create an **App Attest** key and download the `.p8` file. It is shown
+   once and cannot be downloaded again, so store it somewhere safe.
+3. Configure the delivery service:
+
+```bash
+APP_ATTEST_TEAM_ID=<team id>
+APP_ATTEST_KEY_ID=<key id>
+APP_ATTEST_PRIVATE_KEY=<the .p8 key, PEM>
+APP_ATTEST_APP_ID=<bundle identifier>
+APP_ATTEST_REQUIRED=1
+```
+
+4. Rebuild and sign the app with a profile that has the App Attest
+   entitlement. Until then the app keeps working without the assertion.
+
+With this in place the protected packages are only delivered to the genuine
+app on a registered device, and a valid license key on its own is not enough.
+
+## Honest limit
+
+No client app can be 100% uncrackable. With App Attest the server stops
+trusting the app, which removes the cheap attacks (repackaging, patching the
+license check, sharing a cracked IPA). A determined attacker with the device
+still owns the runtime. The protected content is therefore kept on the server
+and delivered encrypted to the device key, and the parts that must never be
+extracted should not be in the bundle at all.

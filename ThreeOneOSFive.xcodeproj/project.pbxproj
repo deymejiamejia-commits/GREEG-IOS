@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		HD200001 /* AppAttestBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = HD200002; };
 		HD100001 /* AppBuildIntegrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = HD100002; };
 		HD000001 /* Hotd0gShim.m in Sources */ = {isa = PBXBuildFile; fileRef = HD000003; };
 		HD000002 /* FFHotd0g.m in Sources */ = {isa = PBXBuildFile; fileRef = HD000004; };
@@ -99,6 +100,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		HD200002 /* AppAttestBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAttestBridge.swift; sourceTree = "<group>"; };
 		HD100002 /* AppBuildIntegrity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBuildIntegrity.swift; sourceTree = "<group>"; };
 		HD000003 /* Hotd0gShim.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Hotd0gShim.m; sourceTree = "<group>"; };
 		HD000004 /* FFHotd0g.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FFHotd0g.m; sourceTree = "<group>"; };
@@ -369,6 +371,7 @@
 				3105A026 /* SBX.swift */,
 				3105A027 /* MG.swift */,
 				HD100002 /* AppBuildIntegrity.swift */,
+				HD200002 /* AppAttestBridge.swift */,
 			);
 			path = helpers;
 			sourceTree = "<group>";
