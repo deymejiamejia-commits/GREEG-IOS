@@ -107,10 +107,9 @@ struct FeatureVisibility: Equatable {
     }
 
     var visibleSections: [AppSection] {
-        // Fixed product shape: 功能 / 文件 / 搜索 / 清理 / 备份. Wallpapers,
-        // repository and patch entry points live inside the feature hub
-        // instead of the tab bar.
-        [.home, .files, .search, .cleaner, .backup]
+        // LUCIO: keep the bottom navigation focused on Inicio only.
+        // The other destinations remain in the project but are not shown as tabs.
+        [.home]
     }
 
     func isVisible(_ section: AppSection) -> Bool {
