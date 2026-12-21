@@ -400,7 +400,7 @@ private struct VMExternalExactLoginView: View {
                     .frame(width: 38, height: 3)
                     .shadow(color: red.opacity(0.75), radius: 7)
                     .accessibilityHidden(true)
-                Text("LUCIO")
+                Text("Brújula")
                     .font(.system(size: 25, weight: .heavy))
                     .tracking(-0.6)
                     .foregroundStyle(.white)
@@ -2645,39 +2645,8 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                Color(red: 0.025, green: 0.055, blue: 0.15)
-                NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")
-                    .frame(width: size.width, height: size.height)
-                    .clipped()
-                    .overlay {
-                        LinearGradient(colors: [.black.opacity(0.22), .clear, .black.opacity(0.28)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                RadialGradient(
-                    colors: [Color(red: 0.10, green: 0.70, blue: 0.30).opacity(ambientPulse ? 0.18 : 0.10),
-                             Color(red: 0.025, green: 0.055, blue: 0.15).opacity(0.18), .clear],
-                    center: .init(x: 0.50, y: 0.34),
-                    startRadius: 8,
-                    endRadius: size.width * (ambientPulse ? 0.96 : 0.68)
-                )
-                .animation(.easeInOut(duration: 2.7).repeatForever(autoreverses: true),
-                           value: ambientPulse)
-                RadialGradient(
-                    colors: [Color.white.opacity(0.035), .clear],
-                    center: .init(x: 0.08, y: 0.82),
-                    startRadius: 0,
-                    endRadius: size.width * 0.58
-                )
-                RadialGradient(
-                    colors: [Color.white.opacity(0.025), .clear],
-                    center: .init(x: 0.94, y: 0.78),
-                    startRadius: 0,
-                    endRadius: size.width * 0.54
-                )
-                // Character studio: cinematic blue lighting remains behind all
-                // existing interactive AIM markers and the live 3D model.
+                // Inicio sin imagen de fondo ni capas de iluminación.
+                Color.black
                 Ellipse()
                     .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.85),
                                   lineWidth: 2)
