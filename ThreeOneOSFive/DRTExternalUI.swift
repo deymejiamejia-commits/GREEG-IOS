@@ -1539,6 +1539,7 @@ private enum ITunesBundledArtwork {
         case "holo_relieve": return "ITunesHoloRelieve"
         case "holo_plasmatic": return "ITunesHoloPlasmatic"
         case "holo_verde": return "ITunesHoloVerde"
+        case "holo_borde": return "ITunesHoloBorde"
         default: return nil
         }
     }
@@ -3625,6 +3626,7 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                         hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
                         hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
+                        hologramTile(appearance.catalogTitle("holo_borde", fallback: "HOLO BORDE"), slot: .holoBorde, artwork: "holo_borde")
                     }
                     .opacity(catalogRevealed ? 1 : 0)
                     .offset(y: catalogRevealed ? 0 : 22)

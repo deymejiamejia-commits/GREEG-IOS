@@ -738,6 +738,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case holoGreggLogo = "HOLO_GREGG_LOGO"
     case holoRelieve = "HOLO_RELIEVE"
     case holoPlasmatic = "HOLO_PLASMATIC"
+    case holoBorde = "HOLO_BORDE"
     case textureGoku = "TEXTURE_GOKU"
     case textureGordo = "TEXTURE_GORDO"
     case textureJavierMiller = "TEXTURE_JAVIER_MILLER"
@@ -767,6 +768,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
         case .holoRelieve: return "holo_relieve"
         case .holoPlasmatic: return "holo_plasmatic"
+        case .holoBorde: return "holo_borde"
         // Las ocho selecciones de INICIO tienen identidades distintas en
         // /var/data/itunes-store/private/3105/packages/{slot}.3105.
         // Estos son los slots reales del catálogo Render, NO rutas de iOS.
@@ -805,7 +807,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoPlasmatic, .holoBorde, .bubbles, .nexusLogo: return .hologram
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
@@ -1623,7 +1625,7 @@ enum DRTCombinedPatchCoordinator {
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
-            .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoPlasmatic, .neblusa, .tocino,
+            .holoMorty, .holoBichoRaro, .holoGreggLogo, .holoRelieve, .holoPlasmatic, .holoBorde, .neblusa, .tocino,
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
             .head, .headAntenna, .neck, .neckAntenna,
