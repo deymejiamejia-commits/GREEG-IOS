@@ -2530,7 +2530,7 @@ private struct NexusNativeHome: View {
             Spacer(minLength: 2)
 
             Button(action: cycleHologram) {
-                Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
+                Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(Color(red: 0.22, green: 0.94, blue: 0.46))
                     .frame(width: 44, height: 44)
@@ -2949,7 +2949,9 @@ private struct DRTExternalPanel: View {
     }
 
     private func openNativePage(_ page: NexusHomePage) {
-        guard nativePage != page else { return }
+        // Los hologramas se eligen únicamente desde la rueda de INICIO.
+        // No abrir una pantalla ni un menú independiente de hologramas.
+        guard page != .holograms, nativePage != page else { return }
         withAnimation(navigationReduceMotion ? nil : .easeOut(duration: 0.20)) {
             nativePage = page
         }
