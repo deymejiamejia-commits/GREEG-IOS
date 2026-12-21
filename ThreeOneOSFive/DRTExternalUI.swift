@@ -801,9 +801,9 @@ private struct DRTOriginalCharacterCutout: View {
 }
 
 enum AccessKeyStore {
-    private static let account = "gregg.hack.external.access-key"
-    private static let validatedAtKey = "gregg.hack.external.last-validation"
-    private static let expirationKey = "gregg.hack.external.key-expires-at"
+    private static let account = "lucio.external.access-key"
+    private static let validatedAtKey = "lucio.external.last-validation"
+    private static let expirationKey = "lucio.external.key-expires-at"
     private static let packageKeyService = "com.lucio.exclusive.package-key"
     private static let packageKeyAccount = "aes-256-gcm-v1"
 
