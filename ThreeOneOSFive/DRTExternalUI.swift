@@ -2401,6 +2401,9 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
+    private let ruby = Color(red: 1, green: 0.30, blue: 0.35)
+    private let mint = Color(red: 0.28, green: 0.91, blue: 0.72)
+    private let glass = Color(red: 0.13, green: 0.075, blue: 0.085).opacity(0.85)
     private let blue = Color(red: 0.78, green: 0.80, blue: 0.84)
     private let panel = Color(red: 0.075, green: 0.078, blue: 0.084)
 
@@ -2423,19 +2426,19 @@ private struct NexusNativeHome: View {
 
     private var markers: [Marker] { [
         Marker(title: "HEAD", label: "CABEZA", slot: .head, button: CGPoint(x: appearance.number("home.markers.head.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.head.y", fallback: 0.21, minimum: 0.02, maximum: 0.98)),
+                                y: appearance.number("home.markers.head.y", fallback: 0.16, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.head.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.head.y", fallback: 0.18, minimum: 0.02, maximum: 0.98))),
         Marker(title: "NECK", label: "CUELLO", slot: .neck, button: CGPoint(x: appearance.number("home.markers.neck.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.neck.y", fallback: 0.36, minimum: 0.02, maximum: 0.98)),
+                                y: appearance.number("home.markers.neck.y", fallback: 0.21, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.neck.x", fallback: 0.52, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.neck.y", fallback: 0.26, minimum: 0.02, maximum: 0.98))),
         Marker(title: "CHEST", label: "PECHO", slot: .chest, button: CGPoint(x: appearance.number("home.markers.chest.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.chest.y", fallback: 0.52, minimum: 0.02, maximum: 0.98)),
+                                y: appearance.number("home.markers.chest.y", fallback: 0.47, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.chest.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.chest.y", fallback: 0.38, minimum: 0.02, maximum: 0.98))),
         Marker(title: "DRAG", label: "DRAG", slot: .drag, button: CGPoint(x: appearance.number("home.markers.drag.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.drag.y", fallback: 0.09, minimum: 0.02, maximum: 0.98)),
+                                y: appearance.number("home.markers.drag.y", fallback: 0.39, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.drag.x", fallback: 0.51, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.drag.y", fallback: 0.14, minimum: 0.02, maximum: 0.98)))
     ]
@@ -2444,13 +2447,12 @@ private struct NexusNativeHome: View {
     var body: some View {
         GeometryReader { viewport in
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
+                VStack(spacing: 9) {
                     header
                         .offset(y: introVisible ? 0 : -12)
                         .opacity(introVisible ? 1 : 0)
                     characterStage
-                        .frame(height: min(680, max(420, min(viewport.size.height - 150,
-                                                               (viewport.size.width - 24) * 1.34))))
+                        .frame(height: min(650, max(320, (viewport.size.width - 24) * 1.04)))
                         .scaleEffect(introVisible ? 1 : 0.96)
                         .opacity(introVisible ? 1 : 0)
                     hologramPicker
@@ -2462,7 +2464,11 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(Color.black.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            homeTabDock.padding(.horizontal, 10).padding(.bottom, 4)
+        }
+        .background(RadialGradient(colors: [Color(red: 0.25, green: 0.02, blue: 0.045), .black],
+                                   center: .top, startRadius: 0, endRadius: 790).ignoresSafeArea())
         .onAppear {
             withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.20)) {
                 introVisible = true
@@ -2507,7 +2513,7 @@ private struct NexusNativeHome: View {
                         ? Color.white.opacity(0.68)
                         : Color(red: 0.22, green: 0.94, blue: 0.46))
             }
-            .frame(width: 68, height: 58)
+            .frame(width: 88, height: 52)
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.13), lineWidth: 1))
 
@@ -2518,12 +2524,9 @@ private struct NexusNativeHome: View {
                     .foregroundStyle(.white.opacity(0.94))
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
-                Text(current == nil
-                     ? "Pulsa la rueda para elegir un holo"
-                     : "TOCA LA RUEDA PARA CAMBIAR")
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .tracking(0.35)
-                    .foregroundStyle(.white.opacity(0.56))
+                Text("Toca la rueda para cambiar de holo")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2)
             }
 
@@ -2532,69 +2535,37 @@ private struct NexusNativeHome: View {
             Button(action: cycleHologram) {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.22, green: 0.94, blue: 0.46))
+                    .foregroundStyle(.white.opacity(0.6))
                     .frame(width: 44, height: 44)
-                    .background(Color(red: 0.08, green: 0.18, blue: 0.11),
-                                in: Circle())
-                    .overlay(Circle().strokeBorder(
-                        Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.62), lineWidth: 1))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(isWorking)
             .accessibilityLabel("Cambiar holograma")
         }
         .padding(10)
-        .background(Color(red: 0.035, green: 0.040, blue: 0.045).opacity(0.98),
+        .background(glass,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.34), lineWidth: 1))
+            .strokeBorder(ruby.opacity(0.34), lineWidth: 1))
+    }
+
+    private func selectionTile(_ title: String, icon: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: icon)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white.opacity(0.62))
+            Text(value).font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.1)))
     }
 
     private var homeActionDock: some View {
         VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 0.18, green: 0.88, blue: 0.40))
-                Text("PANEL DE CONTROL")
-                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                    .tracking(1.5)
-                    .foregroundStyle(.white.opacity(0.65))
-                Spacer()
-            }
-            HStack(spacing: 10) {
-                Button(action: activateSelection) {
-                    Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(0.6)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(
-                            LinearGradient(
-                                colors: [Color(red: 0.10, green: 0.70, blue: 0.30),
-                                         Color(red: 0.025, green: 0.055, blue: 0.15)],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            ),
-                            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        )
-                        .overlay(RoundedRectangle(cornerRadius: 15)
-                            .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.55)))
-                }
-                .opacity(canActivate ? 1 : 0.52)
-                .disabled(isWorking || !canActivate)
-                Button(action: deactivateSelection) {
-                    Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "arrow.uturn.backward")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(0.3)
-                        .foregroundStyle(.white.opacity(0.90))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.white.opacity(0.06),
-                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(.white.opacity(0.17)))
-                }
-                .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
-                .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
-            }
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: activeSlot == nil && activeHologramSlot == nil ?
                       "circle" : "checkmark.circle.fill")
@@ -2617,12 +2588,50 @@ private struct NexusNativeHome: View {
                 Spacer(minLength: 0)
             }
             .padding(.top, 3)
+            HStack(spacing: 8) {
+                selectionTile("AIM", icon: "scope", value: (selection ?? activeSlot)?.rawValue ?? "SIN ELEGIR")
+                selectionTile("HOLO", icon: "sparkles", value: (selectedHologramSlot ?? activeHologramSlot)?.rawValue ?? "SIN HOLO")
+            }
+            HStack(spacing: 10) {
+                Button(action: activateSelection) {
+                    Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .tracking(0.6)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(
+                            LinearGradient(
+                                colors: [ruby,
+                                         Color(red: 0.52, green: 0.02, blue: 0.06)],
+                                startPoint: .topLeading, endPoint: .bottomTrailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        )
+                        .overlay(RoundedRectangle(cornerRadius: 15)
+                            .strokeBorder(ruby.opacity(0.55)))
+                }
+                .opacity(canActivate ? 1 : 0.52)
+                .disabled(isWorking || !canActivate)
+                Button(action: deactivateSelection) {
+                    Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "arrow.uturn.backward")
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .tracking(0.3)
+                        .foregroundStyle(.white.opacity(0.90))
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Color.white.opacity(0.06),
+                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(.white.opacity(0.17)))
+                }
+                .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
+                .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
+            }
         }
         .padding(14)
-        .background(Color(red: 0.025, green: 0.045, blue: 0.095).opacity(0.96),
+        .background(glass,
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.26)))
+            .strokeBorder(ruby.opacity(0.26)))
     }
 
     private var activeCombinationCard: some View {
@@ -2656,80 +2665,85 @@ private struct NexusNativeHome: View {
     }
 
     private var homeTabDock: some View {
-        HStack(spacing: 5) {
-            homeTabLabel("INICIO", icon: "house.fill", selected: true)
-            Button {
-                openPage(.holograms)
-            } label: {
-                homeTabLabel("HOLOGRAMAS", icon: "square.stack.3d.up.fill", selected: false)
+        HStack(spacing: 4) {
+            homeTabLabel("Inicio", icon: "viewfinder", selected: true)
+                .accessibilityAddTraits(.isSelected)
+            Button { openPage(.status) } label: {
+                homeTabLabel("Estado", icon: "chart.bar", selected: false)
             }
-            .buttonStyle(.plain)
+            Button(action: editProfileID) {
+                homeTabLabel("Perfil", icon: "person.crop.circle", selected: false)
+            }
         }
-        .padding(5)
-        .background(Color(red: 0.045, green: 0.06, blue: 0.09), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .buttonStyle(.plain)
+        .padding(4)
+        .frame(maxWidth: 740)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.16)))
+        .environment(\.colorScheme, .dark)
     }
 
     private func homeTabLabel(_ title: String, icon: String, selected: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 13, weight: .semibold))
-            Text(title).font(.system(size: 12, weight: .semibold)).tracking(0.8)
+        VStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 19, weight: .semibold))
+            Text(title).font(.system(size: 10, weight: .bold))
         }
-        .foregroundStyle(selected ? Color.black : Color.white.opacity(0.66))
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
-        .contentShape(RoundedRectangle(cornerRadius: 11))
+        .foregroundStyle(selected ? ruby : Color.white.opacity(0.65))
+        .frame(maxWidth: .infinity, minHeight: 46)
+        .background(selected ? ruby.opacity(0.17) : Color.clear, in: RoundedRectangle(cornerRadius: 17))
+        .contentShape(Rectangle())
+    }
+
+    private func badge(_ title: String, icon: String, tint: Color) -> some View {
+        Label(title, systemImage: icon)
+            .font(.system(size: 9, weight: .heavy))
+            .tracking(1)
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(tint.opacity(0.08), in: Capsule())
+            .overlay(Capsule().strokeBorder(tint.opacity(0.35)))
     }
 
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("INICIO")
-                    .foregroundStyle(.white)
-                    .font(.system(size: 28, weight: .semibold))
-                    .tracking(-0.8)
-                Text("DRAG · CUELLO · PECHO · CABEZA")
-                    .font(.system(size: 10, weight: .medium))
-                    .tracking(1.8)
-                    .foregroundStyle(Color(red: 0.60, green: 0.73, blue: 0.88))
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text("Inicio").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if characterLoaded { badge("LIVE", icon: "circle.fill", tint: mint) }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Spacer()
-
+            Text("Ajusta tu experiencia de juego con Lucio Cheats")
+                .font(.caption).foregroundStyle(.white.opacity(0.76))
+            Label("\(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)", systemImage: "iphone")
+                .font(.system(size: 10, design: .monospaced)).foregroundStyle(.white.opacity(0.55))
         }
         .foregroundStyle(.white)
+        .padding(6)
     }
 
     private var characterStage: some View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                // Inicio sin imagen de fondo ni capas de iluminación.
-                Color.black
+                RadialGradient(colors: [Color(white: 0.12), Color(white: 0.035), .black],
+                               center: .center, startRadius: 0, endRadius: size.width * 0.75)
                 Ellipse()
-                    .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.85),
-                                  lineWidth: 2)
+                    .strokeBorder(ruby.opacity(0.36),
+                                  lineWidth: 0.8)
                     .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: Color(red: 0.10, green: 0.70, blue: 0.30).opacity(ambientPulse ? 0.38 : 0.18),
+                    .shadow(color: ruby.opacity(ambientPulse ? 0.38 : 0.18),
                             radius: ambientPulse ? 14 : 7)
                     .animation(.easeInOut(duration: 1.35).repeatForever(autoreverses: true),
                                value: ambientPulse)
                     .position(x: size.width * 0.5, y: size.height * 0.89)
                     .allowsHitTesting(false)
                 HStack {
-                    Label("3D LIVE", systemImage: "cube.transparent")
-                        .foregroundStyle(Color(red: 0.18, green: 0.88, blue: 0.40))
+                    badge("3D LIVE", icon: "cube.transparent", tint: ruby)
                     Spacer()
-                    Label("CHARACTER", systemImage: "person.crop.rectangle")
-                        .foregroundStyle(.white.opacity(0.83))
+                    if let slot = selection ?? activeSlot {
+                        badge(slot.rawValue.uppercased(), icon: "scope", tint: mint)
+                    }
                 }
-                .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                .tracking(1.1)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background(Color.black.opacity(0.15))
+                .padding(11)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .allowsHitTesting(false)
                 ZStack {
@@ -2763,38 +2777,50 @@ private struct NexusNativeHome: View {
                                              y: marker.anchor.y * canvasSize.height)
                         var line = Path()
                         line.move(to: CGPoint(x: marker.button.x * canvasSize.width,
-                                              y: max(70, marker.button.y * canvasSize.height)))
-                        line.addLine(to: target)
-                        let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot ||
-                            selection == marker.slot || selection == marker.antennaSlot
-                        context.stroke(line, with: .color((selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.78) : Color.white.opacity(0.16))),
-                                       lineWidth: selected ? 1.15 : 0.8)
+                                              y: max(58, marker.button.y * canvasSize.height)))
+                        let selected = activeSlot == marker.slot || selection == marker.slot
+                        if selected {
+                            line.addQuadCurve(to: target, control: CGPoint(x: canvasSize.width * 0.68, y: target.y))
+                            let ring = CGRect(x: target.x - 8, y: target.y - 8, width: 16, height: 16)
+                            context.stroke(Path(ellipseIn: ring), with: .color(mint), lineWidth: 1.5)
+                            context.stroke(line, with: .color(mint.opacity(0.74)), lineWidth: 1.2)
+                        } else {
+                            line.addLine(to: target)
+                            context.stroke(line, with: .color(.white.opacity(0.18)), style: StrokeStyle(lineWidth: 0.8, dash: [4, 3]))
+                        }
                     }
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
 
+                Button(action: editProfileID) {
+                    badge(profile == nil ? "VINCULAR UID" : "EDITAR UID", icon: "person.badge.plus", tint: mint)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 11)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+
                 ForEach(markers, id: \.title) { marker in
                     let selected = activeSlot == marker.slot || selection == marker.slot
                     let x = marker.button.x * size.width
-                    let y = max(70, marker.button.y * size.height)
-                    let color = selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.48)
+                    let y = max(58, marker.button.y * size.height)
+                    let color = selected ? mint : Color.white.opacity(0.48)
                     Button {
                         selectTarget(marker.slot.rawValue)
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: selected ? "checkmark.circle.fill" :
-                                    (marker.title == "DRAG" ? "arrow.up" : "scope"))
+                            Image(systemName: selected ? "checkmark.square.fill" : "square")
                                 .foregroundStyle(color)
                                 .frame(width: 17, height: 17)
-                            Text(verbatim: marker.label)
+                            Text(verbatim: marker.label.capitalized)
                         }
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
+                        .foregroundStyle(selected ? mint : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
-                        .frame(height: 36)
-                        .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.16) : panel.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16), lineWidth: 1))
+                        .frame(height: 27)
+                        .background(selected ? mint.opacity(0.16) : panel.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? mint : Color.white.opacity(0.16), lineWidth: 1))
                         .shadow(color: selected ? Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.48) : .black.opacity(0.20),
                                 radius: selected ? 10 : 2, y: 1)
                         .frame(minHeight: 44)
@@ -2811,9 +2837,9 @@ private struct NexusNativeHome: View {
         .overlay {
             RoundedRectangle(cornerRadius: 22)
                 .strokeBorder(
-                    LinearGradient(colors: [Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.82), Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.48)],
+                    LinearGradient(colors: [ruby.opacity(0.42), ruby.opacity(0.48)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 1.6
+                    lineWidth: 1
                 )
                 .allowsHitTesting(false)
         }
