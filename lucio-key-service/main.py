@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 APP_ID = "LUCIO"
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-KEY_PREFIX = "LUCIO EXTERNAL GREGG "
+KEY_PREFIX = "LUCIO CHEATS PROYECTO V2 "
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 ADMIN_IDS = {x.strip() for x in os.getenv("TELEGRAM_ADMIN_IDS", "").split(",") if x.strip()}
 
@@ -160,7 +160,7 @@ async def telegram_loop():
                     if sender not in ADMIN_IDS:
                         continue
                     if command and command[0].lower() in ("/start", "/help"):
-                        await telegram_send(client, chat_id, "LUCIO KEYS\n/key 7 [cantidad]\n/revoke LUCIO EXTERNAL GREGG XXXXX\nDuraciones: 1, 3, 7, 15, 30, 90, 180, 365 días.")
+                        await telegram_send(client, chat_id, "LUCIO KEYS\n/key 7 [cantidad]\n/revoke LUCIO CHEATS PROYECTO V2 XXXXXX\nDuraciones: 1, 3, 7, 15, 30, 90, 180, 365 días.")
                     elif command and command[0].lower() == "/key":
                         days = int(command[1]) if len(command) > 1 else 7
                         count = min(20, max(1, int(command[2]))) if len(command) > 2 else 1
