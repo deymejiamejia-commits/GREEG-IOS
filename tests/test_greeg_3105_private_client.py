@@ -17,7 +17,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
     def test_release_build_uses_remote_private_gateway(self):
         workflow = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
         prepare = (ROOT / "scripts/prepare_greeg_3105_protected_build.py").read_text(encoding="utf-8")
-        self.assertIn('GREEG_3105_PATCH_API_URL: "https://itunes-store-private-api.onrender.com"', workflow)
+        self.assertIn('GREEG_3105_PATCH_API_URL: "https://catalgo-de-itunes.onrender.com"', workflow)
         self.assertIn("prepare_greeg_3105_protected_build.py", workflow)
         self.assertNotIn("prepare_greeg_3105_offline_build.py", workflow)
         self.assertNotIn("ITUNES_STORE_3105_PACKAGE_AES_KEY_B64", workflow)
@@ -56,11 +56,11 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertNotIn('appendingPathComponent("ProtectedPackages"', SOURCE)
         self.assertNotIn("G3105AESG1", SOURCE)
 
-    def test_remote_catalog_requires_exact_17_current_packages(self):
+    def test_remote_catalog_matches_active_three_hologram_profile(self):
         server = (ROOT / "services/greeg_3105_private/main.py").read_text(encoding="utf-8")
         # The server intentionally separates mandatory catalog slots from the
         # larger set of optional slots accepted by its upload/delivery API.
-        # Compare the client's mandatory 17 slots to CORE_REQUIRED_SLOTS,
+        # Compare the client's mandatory slots to CORE_REQUIRED_SLOTS,
         # not SUPPORTED_SLOTS (which also contains optional compatibility keys).
         server_match = re.search(r"CORE_REQUIRED_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
         client_match = re.search(r"let requiredSlots: Set<String> = \[(.*?)\]", SOURCE, re.DOTALL)
@@ -68,8 +68,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIsNotNone(client_match)
         server_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', server_match.group(1)))
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
-        self.assertEqual(len(server_slots), 17)
-        self.assertEqual(len(client_slots), 17)
+        self.assertEqual(len(server_slots), 13)
+        self.assertEqual(len(client_slots), 13)
         self.assertEqual(server_slots, client_slots)
 
     def test_private_catalog_is_stored_in_device_only_keychain(self):
