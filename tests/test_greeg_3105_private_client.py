@@ -62,11 +62,15 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         # larger set of optional slots accepted by its upload/delivery API.
         # Compare the client's mandatory slots to CORE_REQUIRED_SLOTS,
         # not SUPPORTED_SLOTS (which also contains optional compatibility keys).
-        server_match = re.search(r"CORE_REQUIRED_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
+        base_match = re.search(r"BASE_REQUIRED_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
+        holo_match = re.search(r"THREE_HOLOGRAM_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
         client_match = re.search(r"let requiredSlots: Set<String> = \[(.*?)\]", SOURCE, re.DOTALL)
-        self.assertIsNotNone(server_match)
+        self.assertIsNotNone(base_match)
+        self.assertIsNotNone(holo_match)
         self.assertIsNotNone(client_match)
-        server_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', server_match.group(1)))
+        base_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', base_match.group(1)))
+        hologram_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', holo_match.group(1)))
+        server_slots = base_slots | hologram_slots
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
         self.assertEqual(len(server_slots), 13)
         self.assertEqual(len(client_slots), 13)
