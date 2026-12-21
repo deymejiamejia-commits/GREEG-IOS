@@ -19,7 +19,7 @@ CONTENTS = {
 
 def png_dimensions(data: bytes) -> tuple[int, int]:
     if len(data) < 24 or not data.startswith(PNG_SIGNATURE) or data[12:16] != b"IHDR":
-        raise SystemExit("El icono local Bolsa no es un PNG válido.")
+        raise SystemExit("El icono de Brújula no es un PNG válido.")
     return struct.unpack(">II", data[16:24])
 
 
