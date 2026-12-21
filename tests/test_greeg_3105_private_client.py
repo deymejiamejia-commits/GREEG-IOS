@@ -56,7 +56,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertNotIn('appendingPathComponent("ProtectedPackages"', SOURCE)
         self.assertNotIn("G3105AESG1", SOURCE)
 
-    def test_remote_catalog_requires_exact_17_current_packages(self):
+    def test_remote_catalog_requires_exact_18_current_packages(self):
         server = (ROOT / "services/greeg_3105_private/main.py").read_text(encoding="utf-8")
         server_match = re.search(r"SUPPORTED_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
         client_match = re.search(r"let requiredSlots: Set<String> = \[(.*?)\]", SOURCE, re.DOTALL)
@@ -64,8 +64,8 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIsNotNone(client_match)
         server_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', server_match.group(1)))
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
-        self.assertEqual(len(server_slots), 17)
-        self.assertEqual(len(client_slots), 17)
+        self.assertEqual(len(server_slots), 18)
+        self.assertEqual(len(client_slots), 18)
         self.assertEqual(server_slots, client_slots)
 
     def test_private_catalog_is_stored_in_device_only_keychain(self):
