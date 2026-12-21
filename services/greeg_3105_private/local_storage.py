@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 from typing import Literal
 
-APP_IDS = ("3105", "3106")
+APP_IDS = ("3105", "3106", "LUCIO")
 SLOT_RE = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
 
@@ -25,7 +25,7 @@ def storage_root() -> Path:
     return root
 
 
-def _app_root(app_id: Literal["3105", "3106"]) -> Path:
+def _app_root(app_id: Literal["3105", "3106", "LUCIO"]) -> Path:
     if app_id not in APP_IDS:
         raise ValueError("Unsupported app id")
     path = storage_root() / app_id
