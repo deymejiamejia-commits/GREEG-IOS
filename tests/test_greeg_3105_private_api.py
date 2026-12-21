@@ -177,11 +177,12 @@ class Private3105APITests(unittest.TestCase):
             "holo_relieve",
             "holo_plasmatic",
             "holo_neblusa",
-            "holo_tocino"
+            "holo_tocino",
+            "holo_borde"
         }
         self.assertEqual(SUPPORTED_SLOTS, expected)
         self.assertEqual(CATALOG_REQUIRED_SLOTS, expected)
-        self.assertEqual(len(SLOTS), 17)
+        self.assertEqual(len(SLOTS), 18)
         self.assertEqual(set(SLOTS), expected)
 
     def test_private_catalog_rejects_malformed_or_missing_slots(self) -> None:
