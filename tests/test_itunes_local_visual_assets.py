@@ -1,0 +1,111 @@
+"""Offline visual resources used by the ITUNES STORE SwiftUI interface."""
+import importlib.util
+import json
+import re
+import shutil
+import struct
+import tempfile
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "ThreeOneOSFive" / "Assets.xcassets"
+UI = (ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
+NAMES = ("Calavera", "Fuego", "Hallowen", "Sangre", "Neblusa", "Tocino",
+         "Relieve", "Plasmatic", "Verde")
+
+
+class LocalVisualAssetsTests(unittest.TestCase):
+    def image_file(self, name, extension="imageset"):
+        folder = ASSETS / f"{name}.{extension}"
+        entries = json.loads((folder / "Contents.json").read_text())["images"]
+        files = [folder / entry["filename"] for entry in entries if "filename" in entry]
+        self.assertTrue(files, name)
+        self.assertTrue(all(p.is_file() and p.stat().st_size > 0 for p in files), name)
+        return files[0]
+
+    def test_local_holograms(self):
+        for name in NAMES:
+            asset = "ITunesHolo" + name
+            self.assertIn(f'"{asset}"', UI)
+            self.assertTrue(self.image_file(asset).read_bytes().startswith(b"\xff\xd8\xff"))
+        card = UI.split("private func hologramCardArtwork(", 1)[1].split(
+            "private func nativeHologramCard(", 1)[0]
+        self.assertIn("ITunesBundledArtwork.hologram(artwork)", card)
+        self.assertNotIn("NexusRemoteArtwork", card)
+
+    def test_local_backgrounds(self):
+        for name in ("ITunesLoginBackdrop", "NexusCharacterStudioBG", "NexusHologramStudioBG"):
+            self.assertIn(name, UI)
+            self.assertTrue(self.image_file(name).read_bytes().startswith(b"\xff\xd8\xff"))
+        editorial = UI.split("private struct NexusEditorialBackground:", 1)[1].split(
+            "private struct DRTExternalLogin:", 1)[0]
+        self.assertNotIn("URLSession", editorial)
+        self.assertNotIn("https://", editorial)
+
+    def test_optimizer_preserves_portrait_and_square_backgrounds(self):
+        script = ROOT / "scripts" / "optimize_3105_release_assets.py"
+        spec = importlib.util.spec_from_file_location("local_visual_optimizer", script)
+        self.assertIsNotNone(spec)
+        optimizer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(optimizer)
+        sizes = {
+            "NexusCharacterStudioBG": (4096, 4096),
+            "NexusHologramStudioBG": (4096, 4096),
+            "ITunesLoginBackdrop": (716, 1280),
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            assets = Path(folder)
+            original = {}
+            for name in sizes:
+                destination = assets / f"{name}.imageset"
+                shutil.copytree(ASSETS / destination.name, destination)
+                original[destination / "background.jpg"] = (destination / "background.jpg").read_bytes()
+            with patch.object(optimizer, "image_dimensions", side_effect=lambda path: sizes[path.parent.stem]), \
+                 patch.object(optimizer, "run", side_effect=AssertionError("Local artwork must not be transcoded")):
+                before, after, changed = optimizer.optimize_images(assets)
+                self.assertEqual(before, after)
+                self.assertEqual(changed, 0)
+                for path, data in original.items():
+                    self.assertEqual(path.read_bytes(), data)
+                sizes["NexusCharacterStudioBG"] = (2048, 2048)
+                with self.assertRaisesRegex(ValueError, "Expected 4096x4096"):
+                    optimizer.optimize_images(assets)
+
+    def test_startup_does_not_depend_on_retired_editor(self):
+        app = (ROOT / "ThreeOneOSFive" / "App.swift").read_text(encoding="utf-8")
+        for obsolete in ("refreshMaintenanceStatus", "ITunesVisualMaintenanceView",
+                         "itunes_maintenance_status", "maintenanceStatus"):
+            self.assertNotIn(obsolete, app)
+        self.assertIn("DRTExternalRootView(onAuthorized:", app)
+        self.assertIn("gateOpened = true", app)
+        self.assertIn("enabled: gateOpened)", app)
+
+    def test_retired_editor_has_no_remote_controls(self):
+        panel = ROOT / "visual-admin"
+        html = (panel / "index.html").read_text(encoding="utf-8")
+        js = (panel / "app.js").read_text(encoding="utf-8")
+        self.assertIn("Panel retirado", html)
+        self.assertNotIn("<script", html)
+        self.assertNotIn("fetch(", js)
+        self.assertNotIn("supabase", js.lower())
+
+    def test_login_is_native(self):
+        login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
+            "private var officialLinks:", 1)[0]
+        for string in ('ITUNES STORE EXTERNAL', 'INGRESA TU KEY', 'TextField(', 'onEnter()'):
+            self.assertIn(string, login)
+
+    def test_local_icon(self):
+        icon = self.image_file("AppIcon", "appiconset").read_bytes()
+        self.assertEqual(icon[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(struct.unpack(">II", icon[16:24]), (1024, 1024))
+        self.assertEqual(self.image_file("ITunesStoreLogo").read_bytes(), icon)
+        script = (ROOT / "scripts" / "prepare_itunes_store_assets.py").read_text()
+        self.assertNotIn("urllib", script)
+        self.assertNotIn("supabase", script.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()
