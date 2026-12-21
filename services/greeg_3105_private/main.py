@@ -60,7 +60,7 @@ SUPPORTED_SLOTS = frozenset({
 CATALOG_OPTIONAL_SLOTS = frozenset()
 CATALOG_REQUIRED_SLOTS = SUPPORTED_SLOTS
 
-app = FastAPI(title="ITUNES STORE Protected Delivery", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Protected Private Package Delivery", docs_url=None, redoc_url=None, openapi_url=None)
 
 def _audit_render_antenna_pairs() -> None:
     """Audit only the Render disk on startup; never log paths, hashes or payloads."""
@@ -195,7 +195,7 @@ class ClientAttestationProof(BaseModel):
 class LicenseRequest(BaseModel):
     key: str = Field(min_length=1, max_length=256)
     device_id: str = Field(min_length=1, max_length=128)
-    app_id: Literal["3105", "3106"]
+    app_id: Literal["3105", "3106", "LUCIO"]
     attestation: ClientAttestationProof | None = None
 
 
@@ -361,7 +361,7 @@ def private_catalog() -> tuple[Path, dict]:
 
 
 @app.get("/nexus-ui")
-async def nexus_ui(app_id: Literal["3105", "3106"] = "3105") -> Response:
+async def nexus_ui(app_id: Literal["3105", "3106", "LUCIO"] = "3105") -> Response:
     """Serve the visual shell; protected data/actions remain behind the signed API."""
     return render_nexus_ui(app_id)
 
@@ -401,7 +401,7 @@ def _require_private_admin(http_request: Request) -> None:
 
 
 @app.put("/internal/private-storage/{app_id}/catalog")
-async def upload_private_catalog(app_id: Literal["3105", "3106"], http_request: Request) -> dict:
+async def upload_private_catalog(app_id: Literal["3105", "3106", "LUCIO"], http_request: Request) -> dict:
     """Admin-only catalog upload to the Render persistent disk."""
     _require_private_admin(http_request)
     raw = await http_request.body()
@@ -415,7 +415,7 @@ async def upload_private_catalog(app_id: Literal["3105", "3106"], http_request: 
 
 @app.put("/internal/private-storage/{app_id}/packages/{slot}")
 async def upload_private_package(
-    app_id: Literal["3105", "3106"], slot: str, http_request: Request
+    app_id: Literal["3105", "3106", "LUCIO"], slot: str, http_request: Request
 ) -> dict:
     """Admin-only package upload; bytes are written only below /var/data."""
     _require_private_admin(http_request)
@@ -448,7 +448,7 @@ async def upload_private_package(
 
 
 @app.get("/internal/private-storage/{app_id}/status")
-async def private_storage_status(app_id: Literal["3105", "3106"], http_request: Request) -> dict:
+async def private_storage_status(app_id: Literal["3105", "3106", "LUCIO"], http_request: Request) -> dict:
     """Admin-only inventory status; never returns file paths or package hashes."""
     _require_private_admin(http_request)
     try:
