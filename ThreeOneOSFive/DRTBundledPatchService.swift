@@ -162,13 +162,13 @@ enum DRTPrivatePatchMetadata {
         }
 
         private func isValid(_ manifest: Catalog) -> Bool {
-            // Debe coincidir exactamente con los 25 paquetes .3105 habilitados
-            // en catalog_assets. Las imágenes de vista previa no son paquetes.
+            // Perfil ITUNES STORE: 8 opciones AIM y 5 hologramas obligatorios.
+            // Debe coincidir con CORE_REQUIRED_SLOTS del servidor three_holograms.
             let requiredSlots: Set<String> = [
                 "head", "neck", "chest", "drag",
                 "head_antena", "body_antena", "neck_antena", "drag_antena",
-                "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-                "holo_verde", "holo_relieve", "holo_plasmatic", "holo_neblusa", "holo_tocino"
+                "holo_relieve", "holo_neblusa", "holo_tocino",
+                "holo_marihuana", "holo_fantasmas"
             ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
