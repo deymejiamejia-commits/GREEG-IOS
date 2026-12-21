@@ -1848,7 +1848,8 @@ struct DRTSelectionWorkflow: View {
 
     private var holograms: [DRTBundledPatchSlot] {
         [.bubbles, .nexusLogo, .holoPersonaje, .pablo,
-         .holoGreggLogo, .holoMorty, .holoBichoRaro, .mencho]
+         .holoGreggLogo, .holoMorty, .holoBichoRaro, .mencho,
+         .holoRelieve, .holoPlasmatic, .holoBorde, .neblusa, .tocino]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {
