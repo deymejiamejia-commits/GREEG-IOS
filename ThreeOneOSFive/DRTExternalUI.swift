@@ -1747,7 +1747,6 @@ private struct VMCharacterModelView: UIViewRepresentable {
 
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
-        scene.background.color = UIColor.clear
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 37
