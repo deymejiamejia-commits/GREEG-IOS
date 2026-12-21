@@ -63,7 +63,7 @@ app.get("/healthz", async (_req, res) => {
 
 app.get("/v1/catalog", requireDb, requireAppToken, async (_req, res) => {
   const result = await pool.query(
-    "SELECT slug, name, image_url AS \"imageUrl\", package_sha256 AS \"packageSha256\", package_size AS \"packageSize\", updated_at AS \"updatedAt\" FROM holograms WHERE enabled = TRUE ORDER BY sort_order, name"
+    "SELECT slug, name, category, image_url AS \"imageUrl\", package_sha256 AS \"packageSha256\", package_size AS \"packageSize\", updated_at AS \"updatedAt\" FROM holograms WHERE enabled = TRUE ORDER BY category, sort_order, name"
   );
   res.set("Cache-Control", "no-store").json({ items: result.rows });
 });
