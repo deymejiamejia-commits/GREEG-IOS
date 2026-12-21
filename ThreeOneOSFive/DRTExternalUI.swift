@@ -4432,7 +4432,21 @@ private struct DRTExternalPanel: View {
 
     private func lucioHologramTint(_ choice: DRTHologramChoice) -> Color {
         switch choice {
-        case .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho, .holoGreggLogo, .holoMorty, .holoBichoRaro:
+        case .bubbles:
+            return Color(red: 0.70, green: 0.30, blue: 1.0)
+        case .nexusLogo:
+            return Color(red: 0.70, green: 0.30, blue: 1.0)
+        case .holoPersonaje:
+            return Color(red: 0.70, green: 0.30, blue: 1.0)
+        case .pablo:
+            return Color(red: 0.70, green: 0.30, blue: 1.0)
+        case .holoGreggLogo:
+            return Color(red: 0.70, green: 0.30, blue: 1.0)
+        case .holoMorty:
+            return Color(red: 0.70, green: 0.30, blue: 1.0)
+        case .holoBichoRaro:
+            return Color(red: 0.70, green: 0.30, blue: 1.0)
+        case .mencho:
             return Color(red: 0.70, green: 0.30, blue: 1.0)
         }
     }
