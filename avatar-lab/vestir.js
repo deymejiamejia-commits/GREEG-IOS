@@ -3,7 +3,7 @@ import {OrbitControls} from './lib/OrbitControls.js';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {GLTFExporter} from './lib/GLTFExporter.js';
 const $=id=>document.getElementById(id), box=$('stage'), render=new T.WebGLRenderer({antialias:true,alpha:true}), scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.01,10);
-box.append(render.domElement);render.setPixelRatio(Math.min(2,devicePixelRatio));
+box.append(render.domElement);render.setPixelRatio(Math.min(2,devicePixelRatio));render.setClearColor(0x000000,0);scene.background=null;
 cam.position.set(0,.56,2.12);
 const ctrl=new OrbitControls(cam,render.domElement);ctrl.target.set(0,.5,0);ctrl.minDistance=.45;ctrl.maxDistance=4;ctrl.enablePan=false;ctrl.update();
 scene.add(new T.HemisphereLight(0xffffff,0xcad8fa,1.9));
