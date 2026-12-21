@@ -4631,7 +4631,10 @@ private struct DRTExternalPanel: View {
             // Los IDs del catálogo Render se resuelven por su clave canónica,
             // sin mantener nombres visibles ni opciones holográficas ficticias.
             slot = DRTBundledPatchSlot.allCases.first {
-                $0.group == .hologram && $0.privateCatalogKey == name
+                $0.group == .hologram &&
+                    $0.privateCatalogKey.caseInsensitiveCompare(
+                        name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    ) == .orderedSame
             }
         }
         guard let slot else { return }
