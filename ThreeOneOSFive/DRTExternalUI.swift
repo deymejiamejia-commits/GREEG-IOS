@@ -2505,21 +2505,35 @@ private struct NexusNativeHome: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Color.black.opacity(0.88))
-                if let current, let previewURL = appearance.artwork(current.id) {
-                    AsyncImage(url: previewURL) { phase in
-                        if let image = phase.image {
-                            image.resizable().interpolation(.high).scaledToFit()
-                                .padding(3)
-                        } else if phase.error != nil {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 23, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.68))
-                        } else {
-                            ProgressView().tint(.white.opacity(0.8))
+                if let current {
+                    if let localArtwork = ITunesBundledArtwork.hologram(current.id) {
+                        Image(localArtwork)
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFit()
+                            .padding(3)
+                            .frame(width: 88, height: 52)
+                            .clipped()
+                    } else if let previewURL = appearance.artwork(current.id) {
+                        AsyncImage(url: previewURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().interpolation(.high).scaledToFit()
+                                    .padding(3)
+                            } else if phase.error != nil {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 23, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.68))
+                            } else {
+                                ProgressView().tint(.white.opacity(0.8))
+                            }
                         }
+                        .frame(width: 88, height: 52)
+                        .clipped()
+                    } else {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 25, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.68))
                     }
-                    .frame(width: 88, height: 52)
-                    .clipped()
                 } else {
                     Image(systemName: "sparkles")
                         .font(.system(size: 25, weight: .medium))
