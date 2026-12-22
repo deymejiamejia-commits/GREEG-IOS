@@ -12,15 +12,21 @@ class AntennaVariantIdentityTests(unittest.TestCase):
     def test_expanding_marker_does_not_select_normal(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "private struct DRTExternalPanel: View {", 1)[0]
-        opening = home.split("if expanded {\n                            // Cerrar las variantes", 1)[1].split(
-            "} label: {", 1)[0]
-        self.assertNotIn("selectTarget(", opening)
+        # El marcador del Inicio elige unicamente su propia variante NORMAL.
+        self.assertEqual(home.count("selectTarget(marker.slot.rawValue)"), 1)
+        self.assertNotIn("selectTarget(marker.antennaSlot.rawValue)", home)
+        # La variante ANTENA solo se elige cuando se pide por su nombre.
+        self.assertIn('case "CABEZA_ANTENA"', UI)
+        self.assertIn("antennaSlot = .headAntenna", UI)
 
-    def test_both_variants_have_explicit_selection_buttons(self):
+    def test_both_variants_are_selectable(self):
+        # NORMAL: el marcador del Inicio selecciona su propio slot.
         self.assertIn("selectTarget(marker.slot.rawValue)", UI)
-        self.assertIn("selectTarget(marker.antennaSlot.rawValue)", UI)
-        self.assertIn('Label("\\(marker.label) NORMAL"', UI)
-        self.assertIn('Label("\\(marker.label) ANTENA"', UI)
+        # ANTENA: la variante se elige de forma explicita por su nombre y su slot.
+        for antenna in (".headAntenna", ".neckAntenna", ".chestAntenna", ".dragAntenna"):
+            self.assertIn("antennaSlot = " + antenna, UI)
+        for normal in ("CABEZA", "CUELLO", "PECHO", "DRAG"):
+            self.assertIn(normal + "_ANTENA", UI)
 
     def test_antenna_keys_are_not_normal_keys(self):
         pairs = {
