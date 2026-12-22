@@ -64,6 +64,15 @@ contenga **todos** los archivos de `private_packages_3105/`:
 6. En la app, la tarjeta nueva aparece con el arte incluido en la IPA
    (`ITunesHoloElectrico`) y el título `HOLO ELECTRICO`.
 
+El servicio también se repara solo. Cuando el catálogo almacenado deja de
+cubrir el perfil, la petición del catálogo lo reconstruye en segundo plano
+con un enfriamiento de 15 minutos, así que un despliegue nuevo publica las
+opciones nuevas sin que nadie ejecute el seed a mano. La reconstrucción
+conserva los metadatos del catálogo (nombre, categoría y generación de cada
+opción) y las opciones que se subieron al servicio y que el repositorio no
+lleva. Una opción cuyo paquete ya no está en el disco se descarta en vez de
+publicarse con una identidad que nadie puede comprobar.
+
 El paquete de un holograma es un *asset bundle* de Unity que reemplaza el
 bundle de shaders del juego: no se puede sintetizar desde una imagen. La
 imagen solo sirve para la tarjeta de la interfaz.
