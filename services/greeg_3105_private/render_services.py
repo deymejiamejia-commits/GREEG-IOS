@@ -10,7 +10,9 @@ from services.greeg_3105_private.attestation_store import client_attestation_req
 
 KEY_PATTERN = re.compile(r"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
 BOLSA_KEY_PATTERN = re.compile(r"^BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
-LUCIO_KEY_PATTERN = re.compile(r"^LUCIO EXTERNAL GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
+# El emisor de LUCIO (lucio-key-service) emite "LUCIO CHEATS PROYECTO V2 " + 6
+# caracteres de su alfabeto; cualquier otro formato lo rechaza con 403.
+LUCIO_KEY_PATTERN = re.compile(r"^LUCIO CHEATS PROYECTO V2 [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$")
 DEFAULT_LUCIO_LICENSE_API = "https://lucio-exclusive-keys-api.onrender.com"
 DEFAULT_LICENSE_API = "https://itunes-store-keys-bot.onrender.com"
 DEFAULT_BOLSA_LICENSE_API = "https://x-terminio-gregg-bot-new.onrender.com"

@@ -241,7 +241,7 @@ def _license_fingerprint(key: str, claims: dict | None = None) -> str:
     """Keep each license system's fingerprint namespace independent."""
     normalized_text = " ".join(key.strip().upper().split())
     if (re.fullmatch(r"BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text)
-            or re.fullmatch(r"LUCIO EXTERNAL GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text)):
+            or re.fullmatch(r"LUCIO CHEATS PROYECTO V2 [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}", normalized_text)):
         # BOLSA and LUCIO each return their own issuer-scoped HMAC fingerprint.
         fingerprint = claims.get("license_hash") if isinstance(claims, dict) else None
         if not isinstance(fingerprint, str) or re.fullmatch(r"[a-f0-9]{64}", fingerprint) is None:
