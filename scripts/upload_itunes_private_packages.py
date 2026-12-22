@@ -39,6 +39,10 @@ def request(url: str, token: str, method: str, data: bytes | None = None,
             raw = response.read()
     except urllib.error.HTTPError as exc:
         detail = exc.read(2048).decode("utf-8", "replace")
+        if exc.code == 401:
+            raise RuntimeError(
+                f"HTTP 401: the admin token is not valid for {url}. "
+                "Every service has its own ITUNES_STORE_PRIVATE_ADMIN_TOKEN.") from exc
         raise RuntimeError(f"HTTP {exc.code}: {detail}") from exc
     try:
         return json.loads(raw.decode("utf-8"))
@@ -51,7 +55,9 @@ def main() -> int:
     parser.add_argument("--app-id", choices=("3105", "3106"), required=True)
     parser.add_argument("--catalog", type=Path, required=True)
     parser.add_argument("--packages-dir", type=Path, required=True)
-    parser.add_argument("--api-url", default="https://itunes-store-private-api.onrender.com")
+    # The app reads the private packages from the same service the
+    # pipelines publish, so the upload has to land on that one.
+    parser.add_argument("--api-url", default="https://catalgo-de-itunes.onrender.com")
     args = parser.parse_args()
 
     token = os.environ.get("ITUNES_STORE_PRIVATE_ADMIN_TOKEN", "").strip()

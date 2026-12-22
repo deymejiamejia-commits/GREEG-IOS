@@ -657,8 +657,8 @@ async def _seed_private_storage_from_github_impl() -> dict:
         "holo_electrico": "HOLO ELECTRICO.3105",
         "holo_neblusa": "HOLO NEBLUSA.3105",
         "holo_tocino": "HOLO TOCINO.3105",
-        "holo_marihuana": "Holo Marihuana.3105",
-        "holo_fantasmas": "Holo Fantasma.3105",
+        "holo_marihuana": "HOLO MARIHUANA.3105",
+        "holo_fantasmas": "HOLO FANTASMA.3105",
     }
     if not THREE_HOLOGRAM_PROFILE:
         # The legacy profile still requires the six holograms it always
@@ -673,6 +673,9 @@ async def _seed_private_storage_from_github_impl() -> dict:
         })
     timeout = httpx.Timeout(180.0, connect=20.0)
     verified: dict[str, tuple[bytes, str, str]] = {}
+    # What the source knows about each package: the file it came from and
+    # its size. The catalog publishes it next to the identity.
+    source_details: dict[str, dict[str, object]] = {}
     absent: list[str] = []
     # The catalog that is stored on disk is the fallback for the packages the
     # repository does not carry.
@@ -705,6 +708,10 @@ async def _seed_private_storage_from_github_impl() -> dict:
                         raise ValueError(f"Incorrect authenticated AIM variant for {slot}: {variant}.")
                     digest = hashlib.sha256(package).hexdigest()
                     verified[slot] = (package, package_id, digest)
+                    source_details[slot] = {
+                        "source_filename": filename,
+                        "size_bytes": len(package),
+                    }
             for slot, filename in holo_files.items():
                 response = await client.get(base_url + filename.replace(" ", "%20"))
                 if response.status_code == 404:
@@ -723,6 +730,10 @@ async def _seed_private_storage_from_github_impl() -> dict:
                 package_id = validate_package_envelope(package, package_id)
                 digest = hashlib.sha256(package).hexdigest()
                 verified[slot] = (package, package_id, digest)
+                source_details[slot] = {
+                    "source_filename": filename,
+                    "size_bytes": len(package),
+                }
         if set(verified) | set(absent) != set(BASE_REQUIRED_SLOTS) | set(holo_files):
             raise ValueError("Source files do not cover the exact approved catalog slots.")
         # Options that the source does not carry keep the identity and the
@@ -748,6 +759,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
             stored_slots,
             CATALOG_REQUIRED_SLOTS,
             lambda slot, digest: digest in available_digests,
+            source_details,
         )
         if missing:
             raise ValueError(

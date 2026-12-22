@@ -5,6 +5,9 @@ The service rebuilds its catalog when the stored one no longer covers the
 profile. The rebuild reads the packages from a pinned commit of the
 repository and keeps the packages the commit does not carry, so a source
 that hosts only part of the profile never takes the catalog down.
+
+The rebuild also has to keep the metadata of the catalog: the client only
+lists an option when the catalog carries its name and its category.
 """
 from __future__ import annotations
 
@@ -13,7 +16,7 @@ import re
 import unittest
 
 from services.greeg_3105_private.catalog_merge import (
-    merge_seed_catalog, valid_slot_entry,
+    merge_seed_catalog, slot_metadata, valid_slot_entry,
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -49,7 +52,8 @@ class CatalogMergeTests(unittest.TestCase):
     def test_the_packages_of_the_source_are_published(self):
         published, missing = merge_seed_catalog(
             {"head": entry()}, {}, {"head"}, lambda slot, digest: False)
-        self.assertEqual(published, {"head": entry()})
+        self.assertEqual(published["head"]["packageID"], PACKAGE_ID)
+        self.assertEqual(published["head"]["sha256"], DIGEST)
         self.assertEqual(missing, [])
 
     def test_an_uploaded_package_the_source_does_not_carry_is_preserved(self):
@@ -59,7 +63,7 @@ class CatalogMergeTests(unittest.TestCase):
             {"head"},
             lambda slot, digest: digest == OTHER_DIGEST)
         self.assertIn("holo_marihuana", published)
-        self.assertEqual(published["holo_marihuana"], entry(OTHER_PACKAGE_ID, OTHER_DIGEST))
+        self.assertEqual(published["holo_marihuana"]["packageID"], OTHER_PACKAGE_ID)
         self.assertEqual(missing, [])
 
     def test_an_uploaded_package_that_is_no_longer_on_disk_is_dropped(self):
@@ -85,7 +89,8 @@ class CatalogMergeTests(unittest.TestCase):
             {"head": entry(OTHER_PACKAGE_ID, OTHER_DIGEST)},
             {"head"},
             lambda slot, digest: True)
-        self.assertEqual(published["head"], entry(PACKAGE_ID, DIGEST))
+        self.assertEqual(published["head"]["packageID"], PACKAGE_ID)
+        self.assertEqual(published["head"]["sha256"], DIGEST)
 
     def test_the_missing_required_slots_are_reported(self):
         published, missing = merge_seed_catalog(
@@ -98,6 +103,51 @@ class CatalogMergeTests(unittest.TestCase):
         self.assertIsNone(valid_slot_entry({"packageID": PACKAGE_ID, "sha256": "zz"}))
         self.assertIsNone(valid_slot_entry("not-an-entry"))
         self.assertEqual(valid_slot_entry(entry()), entry())
+
+    def test_the_metadata_of_the_stored_catalog_is_kept(self):
+        # The client only lists an option when the catalog carries its name
+        # and its category, so a rebuild cannot drop them.
+        published, _ = merge_seed_catalog(
+            {"holo_electrico": entry()},
+            {"holo_electrico": dict(entry(), displayName="HOLO ELECTRICO",
+                                   category="hologram", generation=3)},
+            {"holo_electrico"},
+            lambda slot, digest: False)
+        self.assertEqual(published["holo_electrico"]["displayName"], "HOLO ELECTRICO")
+        self.assertEqual(published["holo_electrico"]["category"], "hologram")
+        self.assertEqual(published["holo_electrico"]["generation"], 3)
+
+    def test_an_option_without_metadata_gets_the_name_of_the_server(self):
+        published, _ = merge_seed_catalog(
+            {"holo_electrico": entry()}, {}, {"holo_electrico"},
+            lambda slot, digest: False)
+        self.assertEqual(published["holo_electrico"]["displayName"], "HOLO ELECTRICO")
+        self.assertEqual(published["holo_electrico"]["category"], "hologram")
+
+    def test_every_published_option_is_listable_by_the_client(self):
+        published, _ = merge_seed_catalog(
+            {"head": entry(), "holo_electrico": entry()}, {}, set(),
+            lambda slot, digest: False)
+        for slot, value in published.items():
+            with self.subTest(slot=slot):
+                self.assertIn(value.get("category"), ("control", "hologram"))
+                self.assertTrue(value.get("displayName"))
+
+    def test_the_source_publishes_the_file_it_came_from(self):
+        published, _ = merge_seed_catalog(
+            {"holo_electrico": entry()}, {}, set(),
+            lambda slot, digest: False,
+            {"holo_electrico": {"source_filename": "HOLO ELECTRICO.3105",
+                                "size_bytes": 1652410}})
+        self.assertEqual(published["holo_electrico"]["source_filename"],
+                         "HOLO ELECTRICO.3105")
+        self.assertEqual(published["holo_electrico"]["size_bytes"], 1652410)
+
+    def test_the_metadata_of_a_slot_never_carries_the_identity(self):
+        metadata = slot_metadata("head", {"head": dict(entry(), displayName="AIM CABEZA")})
+        self.assertNotIn("packageID", metadata)
+        self.assertNotIn("sha256", metadata)
+        self.assertEqual(metadata["displayName"], "AIM CABEZA")
 
 
 class CatalogRebuildTests(unittest.TestCase):
@@ -115,9 +165,28 @@ class CatalogRebuildTests(unittest.TestCase):
         # A hologram file that exists in the repository has to be requested
         # with the same name, or the seed downloads a 404.
         requested = set(seed_filenames())
-        for path in sorted(PACKAGES.glob("HOLO*.3105")):
+        seeded = sorted(list(PACKAGES.glob("HOLO*.3105")) + list(PACKAGES.glob("AIM *.3105")))
+        for path in seeded:
             with self.subTest(package=path.name):
                 self.assertIn(path.name, requested)
+
+    def test_every_package_the_seed_requests_is_in_the_repository(self):
+        # A file that the seed asks for and the repository does not have is
+        # a 404: the option would fall back to the copy on the disk.
+        for name in seed_filenames():
+            with self.subTest(package=name):
+                self.assertTrue((PACKAGES / name).is_file(),
+                                "%s is not in the repository" % name)
+
+    def test_every_hologram_of_the_profile_is_in_the_repository(self):
+        # The seed publishes the profile from the repository. A hologram that
+        # is not committed has to be uploaded to the service by hand.
+        for name in ("HOLO RELIEVE.3105", "HOLO NEBLUSA.3105", "HOLO TOCINO.3105",
+                     "HOLO MARIHUANA.3105", "HOLO FANTASMA.3105",
+                     "HOLO ELECTRICO.3105"):
+            with self.subTest(package=name):
+                self.assertTrue((PACKAGES / name).is_file(),
+                                "%s is not in the repository" % name)
 
     def test_a_package_the_source_does_not_carry_is_preserved(self):
         self.assertIn("absent", SERVER)
@@ -135,6 +204,12 @@ class CatalogRebuildTests(unittest.TestCase):
         self.assertIn("merge_seed_catalog(", SERVER)
         self.assertIn("CATALOG_REQUIRED_SLOTS,", SERVER)
         self.assertIn('"slots": published', SERVER)
+
+    def test_the_upload_goes_to_the_service_the_app_reads(self):
+        script = (ROOT / "scripts" / "upload_itunes_private_packages.py").read_text(
+            encoding="utf-8")
+        self.assertIn("https://catalgo-de-itunes.onrender.com", script)
+        self.assertNotIn("https://itunes-store-private-api.onrender.com", script)
 
 
 if __name__ == "__main__":
