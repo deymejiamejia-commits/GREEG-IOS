@@ -24,6 +24,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from services.greeg_3105_private.render_services import client_attestation_request, license_validate
 from services.greeg_3105_private import app_attest
 from services.greeg_3105_private import local_storage
+from services.greeg_3105_private.catalog_merge import merge_seed_catalog, valid_slot_entry
 from services.greeg_3105_private.package_validation import (
     validate_package_envelope, validate_antenna_variant, ANTENNA_NORMAL_PAIRS,
     resolve_render_slot_sources, logical_render_catalog, classify_native_package_variant,
@@ -724,30 +725,33 @@ async def _seed_private_storage_from_github_impl() -> dict:
                 verified[slot] = (package, package_id, digest)
         if set(verified) | set(absent) != set(BASE_REQUIRED_SLOTS) | set(holo_files):
             raise ValueError("Source files do not cover the exact approved catalog slots.")
-        # Packages that the source does not carry keep the identity and the
-        # bytes that were validated when they were uploaded. A package that is
-        # no longer on disk is dropped instead of being published.
-        preserved: dict[str, dict] = {}
-        for slot in absent:
-            entry = stored_slots.get(slot)
-            if not isinstance(entry, dict):
-                raise ValueError(f"GitHub source unavailable for {slot} and no uploaded package is available.")
-            package_id = str(entry.get("packageID", ""))
-            digest = str(entry.get("sha256", ""))
-            if re.fullmatch(r"[0-9a-fA-F-]{36}", package_id) is None or re.fullmatch(r"[a-f0-9]{64}", digest) is None:
-                raise ValueError(f"The uploaded package for {slot} has no valid identity.")
+        # Options that the source does not carry keep the identity and the
+        # bytes that were validated when they were uploaded: the repository
+        # does not host every package of the profile. The bytes of an uploaded
+        # package are checked before the merge, so the event loop is never
+        # blocked and an option whose package is gone is dropped instead of
+        # being published with an identity nobody can check.
+        available_digests: set[str] = set()
+        for slot, entry in stored_slots.items():
+            identity = valid_slot_entry(entry)
+            if identity is None:
+                continue
             try:
-                await asyncio.to_thread(local_storage.load_package, app_id, slot, digest)
+                await asyncio.to_thread(
+                    local_storage.load_package, app_id, slot, identity["sha256"])
             except (OSError, ValueError, RuntimeError):
-                raise ValueError(f"The uploaded package for {slot} is no longer on disk.")
-            preserved[slot] = {"packageID": package_id, "sha256": digest}
-        published = {
-            slot: {"packageID": package_id, "sha256": digest}
-            for slot, (_, package_id, digest) in verified.items()
-        }
-        published.update(preserved)
-        if not CATALOG_REQUIRED_SLOTS.issubset(published):
-            raise ValueError("The catalog does not cover every required slot.")
+                continue
+            available_digests.add(identity["sha256"])
+        published, missing = merge_seed_catalog(
+            {slot: {"packageID": package_id, "sha256": digest}
+             for slot, (_, package_id, digest) in verified.items()},
+            stored_slots,
+            CATALOG_REQUIRED_SLOTS,
+            lambda slot, digest: digest in available_digests,
+        )
+        if missing:
+            raise ValueError(
+                "The catalog does not cover every required slot: %s" % ", ".join(missing))
         catalog = {
             "app_id": app_id,
             "version": 2,
