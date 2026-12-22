@@ -146,6 +146,20 @@ def main():
         check("%s calls the policy-aware gate" % source.name,
               "FFWorseQueryVersionSupportedWithPolicy" in body)
 
+    # The facade lives in two places: the standalone access backend and the
+    # Xcode target. A third copy is a stale duplicate whose edits are ignored,
+    # and it is where a stale implementation of the container lookup hides.
+    canonical_facades = {
+        gen.ROOT / "FFWorseQuery.m",
+        gen.ROOT / "ThreeOneOSFive" / "exploit" / "FFWorseQuery.m",
+    }
+    duplicates = sorted(
+        str(path.relative_to(ROOT))
+        for path in ROOT.rglob("FFWorseQuery.m")
+        if path not in canonical_facades
+    )
+    check("no stale copies of the access facade", not duplicates, ", ".join(duplicates))
+
     print("container lookup")
     for source in [gen.ROOT / "FFWorseQuery.m", gen.ROOT / "ThreeOneOSFive" / "exploit" / "FFWorseQuery.m"]:
         body = read(source)
