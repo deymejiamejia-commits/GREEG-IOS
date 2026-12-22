@@ -369,44 +369,30 @@ NSDictionary *hd_connect(void) {
         L(@"proxy error: %@ %ld %@", e.domain, (long)e.code, e.localizedDescription);
     }];
 
-    // Harness control first. If this does not reply, nothing below it means
-    // anything. The daemon is often cold the first time it is asked, and a
-    // cold launch takes longer than the window, so the control call is
-    // retried once with more time before the route is given up on.
+    // The control call is a diagnostic of the harness, NOT what the grant
+    // needs: the grant is resolveBookmarkData. On a build where the reply of
+    // the control call does not fit the signature the block expects, the
+    // completion never fires and the call waits for nothing at all. That
+    // must not close the route, because resolveBookmarkData can still
+    // answer, so the control call is short and never fatal.
     __block NSNumber *count = nil;
     __block NSString *cerr = nil;
-    BOOL answered = NO;
-    for (int attempt = 1; attempt <= 2 && !answered; attempt++) {
-        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-        [gProxy getVoiceShortcutsWithCompletion:^(NSArray *shortcuts, NSError *error) {
-            if (shortcuts) count = @(shortcuts.count);
-            if (error) cerr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
-            dispatch_semaphore_signal(sem);
-        }];
-        NSTimeInterval window = attempt == 1 ? 8.0 : 15.0;
-        if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW,
-                (int64_t)(window * NSEC_PER_SEC))) != 0) {
-            L(@"CONTROL getVoiceShortcuts -> NO REPLY within %.0fs (attempt %d of 2)", window, attempt);
-            continue;
-        }
-        answered = YES;
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    [gProxy getVoiceShortcutsWithCompletion:^(NSArray *shortcuts, NSError *error) {
+        if (shortcuts) count = @(shortcuts.count);
+        if (error) cerr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
+        dispatch_semaphore_signal(sem);
+    }];
+    BOOL answered = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW,
+            (int64_t)(3.0 * NSEC_PER_SEC))) == 0;
+    if (answered) {
+        L(@"CONTROL getVoiceShortcuts -> count=%@ error=%@", count ?: @"nil", cerr ?: @"none");
+    } else {
+        L(@"CONTROL getVoiceShortcuts -> no reply in 3s (not fatal: the grant uses resolveBookmarkData)");
     }
-    if (!answered) {
-        L(@"CONTROL getVoiceShortcuts -> the daemon is silent");
-        // The daemon is not answering at all: close the route, so the grants
-        // that follow fail at once instead of waiting for it again.
-        gDirectRouteDownUntil = [NSDate timeIntervalSinceReferenceDate] + HDDirectRouteCooldown;
-        gProxy = nil;
-        gConn = nil;
-        [lock unlock];
-        return @{ @"ok": @NO, @"protocolReal": @(real != nil),
-                  @"control": @"no reply",
-                  @"error": @"harness control did not reply" };
-    }
-    L(@"CONTROL getVoiceShortcuts -> count=%@ error=%@", count ?: @"nil", cerr ?: @"none");
     [lock unlock];
     return @{ @"ok": @YES, @"protocolReal": @(real != nil),
-              @"control": count ? [NSString stringWithFormat:@"%@ shortcuts", count] : (cerr ?: @"replied"),
+              @"control": answered ? (count ? [NSString stringWithFormat:@"%@ shortcuts", count] : (cerr ?: @"replied")) : @"silent",
               @"shortcutCount": count ?: @(-1) };
 }
 

@@ -238,6 +238,20 @@ class Hotd0gResilienceTests(unittest.TestCase):
             self.assertIn("FPCarrier(NULL, NULL, NULL)", route)
             self.assertLess(route.index("FPCarrier(NULL"), route.index("BuildInoMap()"))
 
+    def test_the_control_call_cannot_close_the_route(self):
+        """The control call is a diagnostic: the grant is resolveBookmarkData.
+
+        On a build where its reply does not fit the signature the block
+        expects, the completion never fires and the call waits for nothing.
+        """
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            connect = body.split("NSDictionary *hd_connect(void)", 1)[1]
+            connect = connect.split("NSDictionary *hd_grant(", 1)[0]
+            self.assertNotIn("harness control did not reply", connect)
+            self.assertIn("not fatal", connect)
+            self.assertIn("(3.0 * NSEC_PER_SEC)", connect)
+
     def test_the_inode_route_reason_is_reported(self):
         for source in HOTD0G_FACADES:
             body = source.read_text(encoding="utf-8")
