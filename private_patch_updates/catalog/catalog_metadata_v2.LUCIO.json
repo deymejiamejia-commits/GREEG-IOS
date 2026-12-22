@@ -244,5 +244,6 @@
       "source_filename": "HOLO VERDE.3105",
       "size_bytes": 1652416
     }
-  }
+  },
+  "ui_config": "{\"version\":2,\"revision\":\"brujula-lucio-catalogo-22\",\"labels\":{},\"accent\":\"B34DFF\",\"artwork\":{}}"
 }

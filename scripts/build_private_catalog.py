@@ -29,6 +29,20 @@ from pathlib import Path
 
 MAGIC = b"3105PATCH\x00"
 
+# Manifiesto de interfaz que el cliente de Brújula espera en `ui_config`.
+# Sin el, la app acepta el catalogo pero nunca rellena `catalogEntries`, y la
+# seccion de hologramas se queda en 0 disponibles. Los campos opcionales
+# (tabs, remotePages, components, artwork, labels) se omiten a proposito para
+# que el cliente use sus valores por defecto y no cambie el aspecto.
+# `accent` reproduce Neon.red (0.70, 0.30, 1.0) del cliente.
+LUCIO_UI_CONFIG = {
+    "version": 2,
+    "revision": "brujula-lucio-catalogo-22",
+    "labels": {},
+    "accent": "B34DFF",
+    "artwork": {},
+}
+
 # slot del catalogo -> (archivo de origen, nombre visible, categoria)
 SLOT_SOURCES = {
     "head": ("AIM HEAD SIN ANTENA.3105", "AIM CABEZA", "control"),
@@ -109,6 +123,8 @@ def build(root: Path, app_id: str, staging: Path | None, profile: str = "legacy"
     if missing:
         raise ValueError("Faltan slots obligatorios: " + ", ".join(sorted(missing)))
     catalog = {"app_id": app_id, "version": 2, "slots": slots}
+    if app_id == "LUCIO":
+        catalog["ui_config"] = json.dumps(LUCIO_UI_CONFIG, separators=(",", ":"))
     if profile == "three_holograms":
         catalog["slots"] = {
             slot: entry for slot, entry in slots.items()
