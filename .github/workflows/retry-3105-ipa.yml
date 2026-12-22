@@ -25,6 +25,9 @@ jobs:
     timeout-minutes: 180
     env:
       GH_TOKEN: ${{ github.token }}
+      # The job does not check the code out, so gh needs to be told the
+      # repository instead of guessing it from a git checkout.
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Ask for a build until an IPA is published
         run: |
@@ -33,40 +36,32 @@ jobs:
           BRANCH="${{ github.ref_name }}"
           SHA="${{ github.sha }}"
           RUN=""
+          find_run() {
+            gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 20 \
+              --json databaseId,headSha,event \
+              --jq ".[] | select(.event == \"workflow_dispatch\") | .databaseId" | head -1
+          }
           for _ in $(seq 1 12); do
             sleep 15
-            RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 10 \
+            RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 20 \
               --json databaseId,headSha --jq ".[] | select(.headSha == \"$SHA\") | .databaseId" \
               | head -1 || true)
             if [ -n "$RUN" ] && [ "$RUN" != "null" ]; then
               break
             fi
           done
-          # The builds of the older commits are still queued and they hold
-          # the slots of the runner pool: every commit leaves two legs
-          # waiting, and the oldest ones are cancelled only after fifteen
-          # minutes of waiting. They are of no use any more, so they are
-          # cancelled here to leave the queue free for the current commit.
-          for old in $(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH"               --status queued --limit 20 --json databaseId,headSha               --jq ".[] | select(.headSha != \"$SHA\") | .databaseId" || true); do
-            echo "cancelando el build en cola $old"
-            gh run cancel "$old" || true
-          done
           if [ -z "$RUN" ] || [ "$RUN" = "null" ]; then
             echo "the build of $SHA never appeared: asking for one"
-            gh workflow run build-3105-ipa.yml --ref "$BRANCH" || true
+            gh workflow run build-3105-ipa.yml --ref "$BRANCH"
             sleep 60
-            RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 10 \
-              --json databaseId,headSha --jq ".[] | select(.headSha == \"$SHA\") | .databaseId" \
-              | head -1 || true)
+            RUN=$(find_run || true)
           fi
-          for attempt in $(seq 1 12); do
+          for attempt in $(seq 1 40); do
             if [ -z "$RUN" ] || [ "$RUN" = "null" ]; then
               echo "no build to watch: asking for one (attempt $attempt)"
-              gh workflow run build-3105-ipa.yml --ref "$BRANCH" || true
-              sleep 60
-              RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 10 \
-                --json databaseId,headSha --jq ".[] | select(.headSha == \"$SHA\") | .databaseId" \
-                | head -1 || true)
+              gh workflow run build-3105-ipa.yml --ref "$BRANCH"
+              sleep 45
+              RUN=$(find_run || true)
               continue
             fi
             for _ in $(seq 1 80); do
@@ -82,11 +77,9 @@ jobs:
               exit 0
             fi
             echo "=== run $RUN published no IPA, asking for another one (attempt $attempt) ==="
-            gh workflow run build-3105-ipa.yml --ref "$BRANCH" || true
-            sleep 60
-            RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 10 \
-              --json databaseId,event --jq ".[] | select(.event == \"workflow_dispatch\") | .databaseId" \
-              | head -1 || true)
+            gh workflow run build-3105-ipa.yml --ref "$BRANCH"
+            sleep 45
+            RUN=$(find_run || true)
           done
           echo "no IPA was published after the retries"
           exit 1
