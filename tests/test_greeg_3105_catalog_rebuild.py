@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import subprocess
 import unittest
 
 from services.greeg_3105_private.catalog_merge import (
@@ -204,6 +205,27 @@ class CatalogRebuildTests(unittest.TestCase):
         self.assertIn("merge_seed_catalog(", SERVER)
         self.assertIn("CATALOG_REQUIRED_SLOTS,", SERVER)
         self.assertIn('"slots": published', SERVER)
+
+    def test_the_pinned_commit_carries_every_package(self):
+        # The seed reads the packages from one commit. A package that the
+        # commit does not carry is a 404 in the middle of the rebuild.
+        match = re.search(r'source_commit = "([0-9a-f]{40})"', SERVER)
+        self.assertIsNotNone(match, "the seed does not pin a source commit")
+        commit = match.group(1)
+        names = seed_filenames()
+        probe = subprocess.run(
+            ["git", "cat-file", "-e", f"{commit}:private_packages_3105"],
+            cwd=ROOT, capture_output=True)
+        if probe.returncode != 0:
+            self.skipTest("the pinned commit is not in this checkout")
+        for name in names:
+            with self.subTest(package=name):
+                result = subprocess.run(
+                    ["git", "cat-file", "-e",
+                     f"{commit}:private_packages_3105/{name}"],
+                    cwd=ROOT, capture_output=True)
+                self.assertEqual(result.returncode, 0,
+                                 "%s is not in the pinned commit" % name)
 
     def test_the_upload_goes_to_the_service_the_app_reads(self):
         script = (ROOT / "scripts" / "upload_itunes_private_packages.py").read_text(

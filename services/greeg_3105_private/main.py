@@ -185,7 +185,9 @@ async def audit_render_antenna_on_startup() -> None:
             try:
                 existing = json.loads(local_storage.load_catalog("3105"))
                 existing_slots = existing.get("slots", {}) if isinstance(existing, dict) else {}
-                needs_seed = not isinstance(existing_slots, dict) or not CATALOG_REQUIRED_SLOTS.issubset(existing_slots)
+                # The same predicate the request path uses: a catalog that
+                # no longer covers the profile is rebuilt on startup too.
+                needs_seed = _catalog_needs_rebuild(existing)
                 if not needs_seed:
                     # A catalog whose stored packages no longer match their
                     # published digest blocks every activation: re-seed it.
@@ -639,7 +641,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
     # The pinned commit carries the packages of the catalog, so it is moved
     # forward whenever a package is added to the repository. A package the
     # commit does not carry keeps the copy that was uploaded before.
-    source_commit = "5201c4b3e4ac5a3983c1d4cd02723dc260e92e66"
+    source_commit = "b021629f0b25f4e183f6657b262b688b3522a429"
     base_url = (
         "https://raw.githubusercontent.com/deymejiamejia-commits/"
         "GREEG-IOS/" + source_commit + "/private_packages_3105/"
