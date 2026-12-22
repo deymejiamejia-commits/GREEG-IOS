@@ -78,7 +78,7 @@ static id<HDVoiceShortcuts> gProxy = nil;
 // again. The carrier and the inode route depend on it, so the whole request
 // fails fast with a clear reason.
 static NSTimeInterval gDirectRouteDownUntil = 0;
-static const NSTimeInterval HDDirectRouteCooldown = 45.0;
+static const NSTimeInterval HDDirectRouteCooldown = 20.0;
 
 void hd_set_logger(void (^log)(NSString *line)) { gLog = [log copy]; }
 
@@ -369,21 +369,38 @@ NSDictionary *hd_connect(void) {
         L(@"proxy error: %@ %ld %@", e.domain, (long)e.code, e.localizedDescription);
     }];
 
-    // Harness control first. If this does not reply, nothing below it means anything.
+    // Harness control first. If this does not reply, nothing below it means
+    // anything. The daemon is often cold the first time it is asked, and a
+    // cold launch takes longer than the window, so the control call is
+    // retried once with more time before the route is given up on.
     __block NSNumber *count = nil;
     __block NSString *cerr = nil;
-    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-    [gProxy getVoiceShortcutsWithCompletion:^(NSArray *shortcuts, NSError *error) {
-        if (shortcuts) count = @(shortcuts.count);
-        if (error) cerr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
-        dispatch_semaphore_signal(sem);
-    }];
-    BOOL timedOut = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0;
-    if (timedOut) {
-        L(@"CONTROL getVoiceShortcuts -> NO REPLY within 8s");
+    BOOL answered = NO;
+    for (int attempt = 1; attempt <= 2 && !answered; attempt++) {
+        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+        [gProxy getVoiceShortcutsWithCompletion:^(NSArray *shortcuts, NSError *error) {
+            if (shortcuts) count = @(shortcuts.count);
+            if (error) cerr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
+            dispatch_semaphore_signal(sem);
+        }];
+        NSTimeInterval window = attempt == 1 ? 8.0 : 15.0;
+        if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW,
+                (int64_t)(window * NSEC_PER_SEC))) != 0) {
+            L(@"CONTROL getVoiceShortcuts -> NO REPLY within %.0fs (attempt %d of 2)", window, attempt);
+            continue;
+        }
+        answered = YES;
+    }
+    if (!answered) {
+        L(@"CONTROL getVoiceShortcuts -> the daemon is silent");
+        // The daemon is not answering at all: close the route, so the grants
+        // that follow fail at once instead of waiting for it again.
+        gDirectRouteDownUntil = [NSDate timeIntervalSinceReferenceDate] + HDDirectRouteCooldown;
+        gProxy = nil;
+        gConn = nil;
         [lock unlock];
         return @{ @"ok": @NO, @"protocolReal": @(real != nil),
-                  @"control": @"no reply within 8s",
+                  @"control": @"no reply",
                   @"error": @"harness control did not reply" };
     }
     L(@"CONTROL getVoiceShortcuts -> count=%@ error=%@", count ?: @"nil", cerr ?: @"none");
@@ -394,18 +411,21 @@ NSDictionary *hd_connect(void) {
 }
 
 NSDictionary *hd_grant(NSString *path) {
+    // The daemon is known to be silent: do not wait for it again. The check
+    // comes BEFORE the connect, because a silent daemon also fails the
+    // control call of a fresh connection, and paying that timeout on every
+    // path is what made the wait grow by minutes.
+    if ([NSDate timeIntervalSinceReferenceDate] < gDirectRouteDownUntil) {
+        return @{ @"ok": @NO, @"stage": @"cooldown", @"tokenClass": @"none",
+                  @"tokenBytes": @0, @"handle": @(-1),
+                  @"error": @"the provider daemon is not answering" };
+    }
     if (!gProxy) {
         NSDictionary *c = hd_connect();
         if (![c[@"ok"] boolValue])
             return @{ @"ok": @NO, @"stage": @"connect", @"tokenClass": @"none",
                       @"tokenBytes": @0, @"handle": @(-1),
                       @"error": c[@"error"] ?: @"connect failed" };
-    }
-    // The daemon is known to be silent: do not wait for it again.
-    if ([NSDate timeIntervalSinceReferenceDate] < gDirectRouteDownUntil) {
-        return @{ @"ok": @NO, @"stage": @"cooldown", @"tokenClass": @"none",
-                  @"tokenBytes": @0, @"handle": @(-1),
-                  @"error": @"the provider daemon is not answering" };
     }
 
     NSDictionary *before = hd_status(path);

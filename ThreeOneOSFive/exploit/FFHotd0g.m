@@ -111,6 +111,11 @@ int64_t FFHotd0gGrantPath(NSString *path, BOOL allowMissing) {
     if (FFH0GFailure.length > 320) {
         FFH0GFailure = [[FFH0GFailure substringToIndex:320] stringByAppendingString:@"..."];
     }
+    if ([FFH0GFailure containsString:@"harness control did not reply"] ||
+        [FFH0GFailure containsString:@"the provider daemon is not answering"]) {
+        FFH0GFailure = [FFH0GFailure stringByAppendingString:
+            @" (the daemon did not answer: reopen the app and activate again)"];
+    }
     if ([FFH0GFailure containsString:@"carrier"]) {
         FFH0GFailure = [FFH0GFailure stringByAppendingString:
             @" (the carrier needs iCloud Drive enabled with one file synced, and the direct route has to answer first)"];

@@ -218,8 +218,17 @@ class Hotd0gResilienceTests(unittest.TestCase):
         for source in HOTD0G_SHIMS:
             body = source.read_text(encoding="utf-8")
             self.assertIn("gDirectRouteDownUntil", body)
-            self.assertIn("HDDirectRouteCooldown = 45.0", body)
+            self.assertIn("HDDirectRouteCooldown = 20.0", body)
             self.assertIn("the provider daemon is not answering", body)
+
+    def test_the_breaker_is_checked_before_the_connection(self):
+        """A silent daemon also fails the control call of a fresh connection."""
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            grant = body.split("NSDictionary *hd_grant(NSString *path)", 1)[1]
+            grant = grant.split("NSDictionary *hd_status", 1)[0]
+            self.assertLess(grant.index("gDirectRouteDownUntil"),
+                            grant.index("hd_connect()"))
 
     def test_the_inode_route_gives_up_before_the_inode_sweep(self):
         """The sweep costs minutes and the grant needs the carrier anyway."""
