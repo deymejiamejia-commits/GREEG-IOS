@@ -13,7 +13,7 @@ class DirectActivationTests(unittest.TestCase):
     def test_release_bundle_keeps_itunes_store_identity(self):
         self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "ITUNES STORE";', PROJECT)
         self.assertIn('INFOPLIST_KEY_CFBundleName = "ITUNES STORE";', PROJECT)
-        self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "app.bronze9095.carambola558";', PROJECT)
+        self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "com.lsObP.r5WifK";', PROJECT)
 
     def test_home_places_activate_and_deactivate_below_3d_character(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
