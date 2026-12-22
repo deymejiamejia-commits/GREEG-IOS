@@ -34,12 +34,16 @@ BOOL FFHotd0gNeedsCarrier(void) {
 }
 
 BOOL FFHotd0gCarrierReady(void) {
-    // The shim builds its carrier bookmark from the device's iCloud Drive
-    // domain. If that folder is missing there is nothing to borrow and the
-    // FileProvider routes cannot run.
-    NSDictionary *probe =
-        hd_grant(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs");
-    return [probe[@"ok"] boolValue];
+    // The carrier is the iCloud Drive domain of the device. It is asked of
+    // the shim, which builds the bookmark of that domain: the photos and the
+    // inode routes need it, and it can exist without the provider daemon.
+    // The reason is recorded, because a missing carrier is the reason why
+    // those routes cannot run and the message has to say it.
+    NSDictionary *carrier = hd_carrier();
+    if (![carrier[@"ok"] boolValue]) {
+        FFH0GFailure = carrier[@"detail"] ?: @"the iCloud Drive carrier is not available";
+    }
+    return [carrier[@"ok"] boolValue];
 }
 
 BOOL FFHotd0gHasSandboxAccess(void) {

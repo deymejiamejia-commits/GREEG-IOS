@@ -72,6 +72,10 @@ static void (^gLog)(NSString *) = nil;
 static id gConn = nil;
 static id<HDVoiceShortcuts> gProxy = nil;
 
+// Whether the iCloud Drive carrier bookmark could be built, and why not.
+static BOOL gCarrierReady = NO;
+static NSString *gCarrierDetail = @"";
+
 // The provider daemon sometimes stops answering: it restarts, or it is busy
 // for a while. Every grant that follows would pay the same timeout, so the
 // direct route is closed for a cooldown instead of timing out again and
@@ -604,6 +608,15 @@ NSDictionary *hd_grant(NSString *path) {
 
 
 
+/// Whether the iCloud Drive carrier bookmark could be built. The carrier is
+/// what the photos and inode routes need, and it can exist without the
+/// provider daemon, so it is asked of the shim and not of a grant.
+NSDictionary *hd_carrier(void) {
+    NSData *bm = nil; NSString *blob = nil, *dom = nil;
+    FPCarrier(&bm, &blob, &dom);
+    return @{ @"ok": @(gCarrierReady), @"detail": gCarrierDetail ?: @"" };
+}
+
 NSDictionary *hd_identity(void) {
     struct utsname u;
     uname(&u);
@@ -1031,9 +1044,19 @@ static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) 
         if (now - lastAttempt > 5.0) {
             lastAttempt = now;
             NSData *candidate = nil; NSString *candidateBlob = nil, *candidateDom = nil;
-            hd_grant(@"/private/var/mobile/Library/Mobile Documents");
+            // The bookmark of the iCloud Drive folder is built FIRST. On some
+            // builds that path is only visible once the process holds an
+            // extension for the parent folder, so the parent is granted and
+            // the bookmark built again when the first try does not work. The
+            // other order would ask the daemon for a grant that is not needed
+            // when the path is already visible.
             NSString *e = nil;
             NSData *b = BookmarkFor(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs", &e);
+            if (!b.length) {
+                L(@"carrier: the iCloud bookmark failed (%@), granting the parent first", e ?: @"unknown");
+                hd_grant(@"/private/var/mobile/Library/Mobile Documents");
+                b = BookmarkFor(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs", &e);
+            }
             NSData *rec = BMRecordFor(b, 0x2070, NULL);
             NSString *fpid = rec ? [[NSString alloc] initWithData:rec encoding:NSUTF8StringEncoding] : nil;
             NSArray *p = [fpid componentsSeparatedByString:@"/"];
@@ -1048,6 +1071,8 @@ static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) 
         if (outBlob) *outBlob = blob;
         if (outDomain) *outDomain = dom;
     }
+    gCarrierReady = ok;
+    gCarrierDetail = ok ? @"" : @"the iCloud Drive carrier is not available";
     [lock unlock];
     return ok;
 }

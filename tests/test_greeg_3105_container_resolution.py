@@ -204,6 +204,23 @@ class Hotd0gResilienceTests(unittest.TestCase):
             self.assertIn("if (gConn == conn) { gProxy = nil; gConn = nil; }", body)
             self.assertIn("NSDictionary *c = hd_connect();", body)
 
+    def test_the_carrier_is_built_from_the_bookmark_before_the_parent_grant(self):
+        """The path of the iCloud folder can be visible without any grant."""
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            carrier = body.split("static BOOL FPCarrier(", 1)[1]
+            carrier = carrier.split(chr(10) + "}", 1)[0]
+            self.assertLess(carrier.index("BookmarkFor("), carrier.index("hd_grant("))
+            self.assertIn("granting the parent first", carrier)
+
+    def test_the_carrier_state_is_reported_to_the_facade(self):
+        for source in HOTD0G_SHIMS:
+            self.assertIn("NSDictionary *hd_carrier(void)", source.read_text(encoding="utf-8"))
+        for source in HOTD0G_FACADES:
+            body = source.read_text(encoding="utf-8")
+            self.assertIn("hd_carrier()", body)
+            self.assertIn("the iCloud Drive carrier is not available", body)
+
     def test_a_failed_carrier_is_not_cached_for_the_whole_process(self):
         """A cold daemon at startup used to kill the route for good."""
         for source in HOTD0G_SHIMS:
