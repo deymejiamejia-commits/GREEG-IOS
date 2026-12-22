@@ -104,6 +104,11 @@ class InfoScreenTests(unittest.TestCase):
         self.assertIn("showCarrierPicker", UI)
         self.assertIn("Hotd0gCarrier.save(url)", UI)
         self.assertIn("Hotd0gCarrier.restore()", UI)
+        # The folder picker does nothing on an app installed over USB, so
+        # a file can be picked as well.
+        self.assertIn("var picksFile = false", UI)
+        self.assertIn("picksFile ? [.item] : [.folder]", UI)
+        self.assertIn("carrierPicksFile = true", UI)
 
     def test_the_page_is_reachable_from_the_dock_and_the_tab_strip(self):
         self.assertIn('homeTabLabel("INFO", icon: "info.circle.fill", selected: false)', UI)

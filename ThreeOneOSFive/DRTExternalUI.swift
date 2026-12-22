@@ -3316,6 +3316,7 @@ private struct DRTExternalPanel: View {
     @State private var patchBusy = false
     @State private var patchDiagnostic: String?
     @State private var showCarrierPicker = false
+    @State private var carrierPicksFile = false
     @State private var carrierProbeCount = 0
     @State private var carrierPath: String?
     @State private var carrierError: String?
@@ -4229,7 +4230,7 @@ private struct DRTExternalPanel: View {
             }
         }
         .sheet(isPresented: $showCarrierPicker) {
-            CarrierFolderPicker { url in
+            CarrierFolderPicker(picksFile: carrierPicksFile) { url in
                 do {
                     carrierPath = try Hotd0gCarrier.save(url)
                     carrierError = nil
@@ -4380,28 +4381,51 @@ private struct DRTExternalPanel: View {
                          tint: carrier ? Color(red: 0.16, green: 0.98, blue: 0.43)
                                        : Color(red: 1.0, green: 0.72, blue: 0.30))
             }
-            Button {
-                showCarrierPicker = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: carrierPath == nil ? "folder.badge.plus" : "folder.fill")
-                        .font(.system(size: 11, weight: .bold))
-                    Text(carrierPath == nil ? "ELEGIR CARPETA DEL CARRIER" : "CAMBIAR CARPETA DEL CARRIER")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .tracking(1.0)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+            HStack(spacing: 8) {
+                Button {
+                    carrierPicksFile = false
+                    showCarrierPicker = true
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: carrierPath == nil ? "folder.badge.plus" : "folder.fill")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(carrierPath == nil ? "CARPETA" : "CAMBIAR")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(1.0)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Premium.accent)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 9)
+                    .background(Premium.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Premium.accent.opacity(0.28)))
                 }
-                .foregroundStyle(Color(red: 0.24, green: 0.86, blue: 1.0))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 9)
-                .background(Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.10),
-                            in: RoundedRectangle(cornerRadius: 11))
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(
-                    Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.28)))
+                .buttonStyle(.plain)
+
+                Button {
+                    carrierPicksFile = true
+                    showCarrierPicker = true
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "doc.badge.plus")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("ARCHIVO")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(1.0)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Premium.gold)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 9)
+                    .background(Premium.gold.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Premium.gold.opacity(0.28)))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+            Text("Elige una carpeta de En mi iPhone. Si al pulsar Abrir no pasa nada, la app está instalada por USB: usa ARCHIVO, o instálala con AltStore o SideStore.")
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(Premium.textDim)
+                .fixedSize(horizontal: false, vertical: true)
             if carrierProbeCount > 0, carrier == false, carrierPath == nil {
                 Text("SIN CARRIER: elige una carpeta de En mi iPhone")
                     .font(.system(size: 9, weight: .medium))
@@ -4557,12 +4581,16 @@ private struct DRTExternalPanel: View {
     /// works, because its bookmark already carries the FileProvider
     /// identifier the shim forges for every grant.
     private struct CarrierFolderPicker: UIViewControllerRepresentable {
+        // The stored properties keep this order so the memberwise initializer
+        // takes picksFile first and the trailing closure fills onPick.
+        var picksFile = false
         let onPick: (URL) -> Void
 
         func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
 
         func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+            let types: [UTType] = picksFile ? [.item] : [.folder]
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: false)
             picker.allowsMultipleSelection = false
             picker.delegate = context.coordinator
             return picker
