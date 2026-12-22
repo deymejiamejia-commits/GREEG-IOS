@@ -73,6 +73,7 @@ CORE_REQUIRED_SLOTS = (
 )
 # Optional packages are advertised only when metadata and package bytes exist.
 CATALOG_OPTIONAL_SLOTS = frozenset({
+    "holo_borde",
     "magic", "aim_custom", "cuadros", "morado", "celeste",
     "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
     "holo_morty", "holo_bicho_raro", "holo_gregg_logo",
