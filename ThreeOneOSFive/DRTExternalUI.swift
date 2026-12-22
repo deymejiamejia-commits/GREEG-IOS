@@ -3929,6 +3929,7 @@ private struct DRTExternalPanel: View {
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
         case .status: pageTitle = "ESTADISTICAS"
+        case .info: pageTitle = "INFO"
         }
         return ScrollView {
             VStack(alignment: .leading, spacing: 13) {
@@ -4151,9 +4152,9 @@ private struct DRTExternalPanel: View {
             ? "\(tuple.major).\(tuple.minor).\(tuple.patch)"
             : "\(tuple.major).\(tuple.minor)"
         let build = AppInfo.osBuild
+        // The hardware identifier, the same one the settings panel shows.
         let machine = AppInfo.displayMachineName
-        let model = GestaltRegionService.siriNativeModels.first { $0.id == machine }?.name
-            ?? machine
+        let model = UIDevice.current.model
         let supported = ExploitSupportPolicy.isSupported(
             major: tuple.major, minor: tuple.minor, patch: tuple.patch, build: build)
         let matched = ExploitSupportPolicy.matchingCatalogueEntry(
@@ -4188,9 +4189,14 @@ private struct DRTExternalPanel: View {
                 .font(.system(size: 27, weight: .bold, design: .rounded))
                 .tracking(-0.6)
                 .foregroundStyle(.white)
-            Text(model)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.72))
+            HStack(spacing: 6) {
+                Text(model)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.82))
+                Text(machine)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
             HStack(spacing: 6) {
                 infoChip("BUILD \(build)", tint: .white.opacity(0.62))
                 infoChip("BACKEND \(backend)", tint: Color(red: 0.24, green: 0.86, blue: 1.0))
