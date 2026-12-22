@@ -37,6 +37,8 @@ jobs:
           # not an option, so the queue is handled by the retry workflow.
           - runner: macos-latest
             artifact: Nexus-Hub-3105-IPA
+          - runner: macos-26
+            artifact: Nexus-Hub-3105-IPA-macos26
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     continue-on-error: true
