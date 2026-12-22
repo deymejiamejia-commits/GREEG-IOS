@@ -26,7 +26,7 @@ workflows:
         XCODE_SCHEME: "3105"
         IPA_NAME: "BRUJULA"
         GREEG_3105_PROTECTED_PATCHES: "1"
-        GREEG_3105_PATCH_API_URL: "https://itunes-store-private-api.onrender.com"
+        GREEG_3105_PATCH_API_URL: "https://catalogo-brujula.onrender.com"
     scripts:
       - name: "1 - Verificar proyecto y esquema"
         script: |

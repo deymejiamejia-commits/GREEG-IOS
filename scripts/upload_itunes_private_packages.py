@@ -48,7 +48,7 @@ def request(url: str, token: str, method: str, data: bytes | None = None,
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--app-id", choices=("3105", "3106"), required=True)
+    parser.add_argument("--app-id", choices=("3105", "3106", "LUCIO"), required=True)
     parser.add_argument("--catalog", type=Path, required=True)
     parser.add_argument("--packages-dir", type=Path, required=True)
     parser.add_argument("--api-url", default="https://itunes-store-private-api.onrender.com")

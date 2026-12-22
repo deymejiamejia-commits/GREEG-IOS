@@ -1,0 +1,154 @@
+{
+  "app_id": "3105",
+  "version": 2,
+  "slots": {
+    "head": {
+      "packageID": "DD4C5189-13F2-4352-8271-6C60014C4980",
+      "sha256": "d272aa83fbfab22e40961069367fe5db6d7d480f5241ef9e5556928d7bc564da",
+      "displayName": "AIM CABEZA",
+      "category": "control",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "AIM HEAD SIN ANTENA.3105",
+      "size_bytes": 47702
+    },
+    "head_antena": {
+      "packageID": "2EBB437D-2A84-4AB5-8116-E0E7CEB076AE",
+      "sha256": "6f8f0d6c580b70dc8bfc3ccce8c94758e037bd32abacba92a7c80804ac317ce6",
+      "displayName": "AIM CABEZA ANTENA",
+      "category": "control",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "AIM HEAD.3105",
+      "size_bytes": 47689
+    },
+    "neck": {
+      "packageID": "2D5154AD-8298-47E2-B227-07BEF16CE2A3",
+      "sha256": "8fa95c355747ba8ba62b4189b115303ffd812a7b8f79f3c2ef83b86866854861",
+      "displayName": "AIM CUELLO",
+      "category": "control",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "AIM CUELLO SIN ANTENA.3105",
+      "size_bytes": 47704
+    },
+    "neck_antena": {
+      "packageID": "51CAEC82-1143-49B2-B217-B66366689ECF",
+      "sha256": "3a23b760270f428f3224762fb35f4d6fa6ceda9d1872d9e331561bf195170119",
+      "displayName": "AIM CUELLO ANTENA",
+      "category": "control",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "AIM CUELLO.3105",
+      "size_bytes": 47691
+    },
+    "chest": {
+      "packageID": "7CA3CB48-B542-43A0-B817-95FDAAF256A3",
+      "sha256": "d0ed50f196493305c95150018dc8cc28ff2067fcd0e7a8a932035263d08cd2c3",
+      "displayName": "AIM PECHO",
+      "category": "control",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "AIM PECHO SIN ANTENA.3105",
+      "size_bytes": 47703
+    },
+    "body_antena": {
+      "packageID": "E6BFFFE8-961D-436C-B594-9CFD892CE6CD",
+      "sha256": "d94be5d842d619d623ec997ba99bbdd2677fd62c85f8eeb9836f6fa9f456f5ee",
+      "displayName": "AIM PECHO ANTENA",
+      "category": "control",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "AIM PECHO.3105",
+      "size_bytes": 47690
+    },
+    "drag": {
+      "packageID": "6310488F-98B2-4825-A8F7-8FCFF7EB92CD",
+      "sha256": "67b9e478b6ff4e7f778863d7e96f41f02f3b406175ffa41ec9e373a45456af2f",
+      "displayName": "AIM DRAG",
+      "category": "control",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "AIM DRAG SIN ANTENA.3105",
+      "size_bytes": 47702
+    },
+    "drag_antena": {
+      "packageID": "EFFB35D2-F17E-4B78-9B83-DF02BFBFC81C",
+      "sha256": "51d8b4cfaa9a7f493670feb81355922d61503e13e93169ea5f7e4c6da9f1c6e4",
+      "displayName": "AIM DRAG ANTENA",
+      "category": "control",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "AIM DRAG.3105",
+      "size_bytes": 47689
+    },
+    "holo_fantasmas": {
+      "packageID": "C73A0835-B2A1-43AA-BC04-BC96416AF17A",
+      "sha256": "15d2c078601a5be4a39fa9f9edbc0c02d8c8796394e21f6042f4c945b50f9fdc",
+      "displayName": "HOLO FANTASMA",
+      "category": "hologram",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "Holo Fantasma.3105",
+      "size_bytes": 1652419
+    },
+    "holo_marihuana": {
+      "packageID": "926334AE-EE5C-469E-8CD1-0F925EF674D9",
+      "sha256": "80fd3d6abe6ea4c8e0379f10ba55ea364dba85cab1cc48cc3826ea97bd06026b",
+      "displayName": "HOLO MARIHUANA",
+      "category": "hologram",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "Holo Marihuana.3105",
+      "size_bytes": 1652420
+    },
+    "holo_neblusa": {
+      "packageID": "A3AD24F1-91E7-4A2F-BFF1-23218CC15293",
+      "sha256": "ca62161ff4300dde5e0ba75ce426d5401ef6c2b28a953b2662f0ba772dc899d9",
+      "displayName": "HOLO NEBLUSA",
+      "category": "hologram",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "HOLO NEBLUSA.3105",
+      "size_bytes": 1652418
+    },
+    "holo_relieve": {
+      "packageID": "D2FF96C7-D2AC-41FA-9ABD-074FB4B449E0",
+      "sha256": "eaa4d0f9149c67cf621e50637b0dbbf8ebc07b1a26e3f208361a1f2398aac6d2",
+      "displayName": "HOLO RELIEVE",
+      "category": "hologram",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "HOLO RELIEVE.3105",
+      "size_bytes": 1652418
+    },
+    "holo_tocino": {
+      "packageID": "BFF839BC-A8B4-42D4-916F-371DC145DC0C",
+      "sha256": "cb1c86901782d5f6ac45ca7b4e1aef817fc0ffb6c119d2fad90fa4906f88ca76",
+      "displayName": "HOLO TOCINO",
+      "category": "hologram",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "HOLO TOCINO.3105",
+      "size_bytes": 1652417
+    }
+  },
+  "remote_assets": {
+    "holo_image_borde": {
+      "url": "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/836089dbb042f7976ef4d35ca3c7f8ceabc2662b/LUCIO%20BORDE.PNG"
+    }
+  }
+}
