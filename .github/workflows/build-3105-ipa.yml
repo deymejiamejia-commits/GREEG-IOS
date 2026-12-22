@@ -80,6 +80,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_display_name.py'
           python3 -m venv "$RUNNER_TEMP/3105-venv"
           "$RUNNER_TEMP/3105-venv/bin/python" -m pip install 'httpx==0.28.1' 'cryptography==46.0.3'
           "$RUNNER_TEMP/3105-venv/bin/python" -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
@@ -130,7 +131,7 @@ jobs:
           EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
           test -s "$EXTRACTED_APP/$EXECUTABLE"
           test "$(find "$EXTRACTED_APP" -type l | wc -l | tr -d '[:space:]')" = "0"
-          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --output "$OUTPUT_DIR/security-release-manifest.json"
+          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --display-name "Brújula" --output "$OUTPUT_DIR/security-release-manifest.json"
           /bin/ls -lh "$IPA_PATH"
           /usr/bin/shasum -a 256 "$IPA_PATH"
 
