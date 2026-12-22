@@ -14,7 +14,10 @@ permissions:
 # behind the oldest ones, and GitHub cancels those after fifteen minutes of
 # waiting anyway.
 concurrency:
-  group: build-3105-ipa-${{ github.ref }}
+  # The group carries the event: a build that the retry workflow dispatches
+  # must not cancel the one of the push, and two dispatched builds cancel
+  # each other so there is never more than one of them alive.
+  group: build-3105-ipa-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
