@@ -95,7 +95,8 @@ def main():
            "Los recursos 3D antiguos de Gregg siguen empaquetados")
 
     verify("DRTPatchUX.goldGradient" in patch
-           and "GUARDAR SELECCIÓN" in patch,
+           and "DRTCombinedPatchCoordinator" in patch
+           and "ACTIVAR" in ui and "DESACTIVAR" in ui,
            "Falta el acabado metálico dorado o la configuración guardada")
     if target == "ThreeOneOSFive":
         verify("ROUK ORIGINAL · GLB 3D" in ui,
@@ -148,8 +149,8 @@ def main():
         home_end = ui.find("\nprivate struct DRTExternalPanel:", home_start)
         verify(0 <= home_start < home_end, "Falta el Inicio nativo")
         home = ui[home_start:home_end]
-        wolf = assets / "NexusHomeWolf.imageset" / "wolf.jpg"
-        verify(wolf.is_file() and wolf.stat().st_size > 0, "Falta el fondo original del lobo Nexus")
+        # El fondo del lobo se sustituyó por el fondo nativo del Inicio;
+        # el visor gira con las 36 vistas del personaje Nexus.
         for index in range(36):
             frame = assets / f"NexusHomeAvatar{index}.dataset" / "frame.webp"
             verify(frame.is_file() and frame.stat().st_size > 0,
@@ -193,22 +194,24 @@ def main():
                "Falta el slot interno de holograma: " + declaration)
     verify("GREGG PERZONALIZADO" not in ui,
            "Sigue visible el holograma Gregg personalizado")
-    # La interfaz actual ofrece los ocho hologramas del catálogo privado.
-    # Comparar como conjunto evita fallos falsos por el orden de los casos Swift.
-    valid_start = patch.find("private static let validHolograms: Set<DRTBundledPatchSlot> = [")
-    valid_end = patch.find("\n    ]", valid_start)
+    # El perfil de ITUNES STORE ofrece seis hologramas. Comparar como conjunto
+    # evita fallos falsos por el orden de los casos Swift.
+    valid_start = patch.find("allowedHolograms: Set<DRTBundledPatchSlot> = [")
+    valid_end = patch.find("\n        ]", valid_start)
     verify(valid_start >= 0 and valid_end > valid_start,
            "Falta la lista de hologramas permitidos")
     valid_block = patch[valid_start:valid_end]
     declared_holograms = {
-        ".bubbles", ".nexusLogo", ".holoPersonaje", ".pablo",
-        ".holoGreggLogo", ".holoMorty", ".holoBichoRaro", ".mencho",
+        ".holoRelieve", ".neblusa", ".tocino",
+        ".holoMarihuana", ".holoFantasmas", ".holoElectrico",
     }
     verify(all(slot in valid_block for slot in declared_holograms),
-           "La lista de hologramas permitidos no coincide con el catálogo de ocho opciones")
+           "La lista de hologramas permitidos no coincide con el catálogo de seis hologramas")
+    # El perfil de ITUNES STORE publica seis hologramas. El cliente, el
+    # servidor y este validador tienen que nombrar los mismos.
     approved_catalog_names = (
-        "HOLO CALAVERA", "HOLO FUEGO", "HOLO HALLOWEN", "HOLO SANGRE",
-        "HOLO GREGG LOGO", "HOLO MORTY", "HOLO BICHO RARO", "HOLO VERDE",
+        "HOLO RELIEVE", "HOLO NEBLUSA", "HOLO TOCINO",
+        "HOLO MARIHUANA", "HOLO FANTASMAS", "HOLO ELECTRICO",
     )
     for name in approved_catalog_names:
         verify(name in ui, "Falta el holograma del catálogo: " + name)
@@ -230,7 +233,7 @@ def main():
         verify(process.returncode == 0,
                "Swift parse falló:\n" + process.stderr[-5000:])
     print(f"OK {target}: GLB ROUK original (18 piezas OBJ, 6 PNG), sin giro automático ni base, "
-          "tres hologramas aprobados, controles conservados")
+          "seis hologramas aprobados, controles conservados")
 
 
 if __name__ == "__main__":
