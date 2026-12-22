@@ -1539,6 +1539,10 @@ private enum ITunesBundledArtwork {
         case "holo_plasmatic": return "ITunesHoloPlasmatic"
         case "holo_verde": return "ITunesHoloVerde"
         case "holo_borde": return "ITunesHoloBorde"
+        case "holo_morty": return "ITunesHoloMorty"
+        case "holo_bicho_raro": return "ITunesHoloBichoRaro"
+        case "holo_fantasmas": return "ITunesHoloFantasmas"
+        case "holo_marihuana": return "ITunesHoloMarihuana"
         default: return nil
         }
     }
@@ -2485,7 +2489,6 @@ private struct NexusNativeHome: View {
 
     private var hologramPicker: some View {
         let choices = appearance.hologramOptions
-        let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
         return VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Text("HOLOGRAMAS").font(.system(size: 12, weight: .black, design: .rounded))
@@ -2500,55 +2503,62 @@ private struct NexusNativeHome: View {
                     .frame(maxWidth: .infinity, minHeight: 76).multilineTextAlignment(.center)
                     .background(glass, in: RoundedRectangle(cornerRadius: 15))
             } else {
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(choices) { option in
-                        let selected = selectedHologramSlot?.privateCatalogKey.caseInsensitiveCompare(option.id) == .orderedSame
-                        Button {
-                            selectHologram(option.id)
-                            UISelectionFeedbackGenerator().selectionChanged()
-                        } label: {
-                            VStack(spacing: 8) {
-                                ZStack {
-                                    Color.black
-                                    if let previewURL = appearance.artwork(option.id) {
-                                        AsyncImage(url: previewURL) { phase in
-                                            if let image = phase.image {
-                                                image.resizable().interpolation(.high).scaledToFit().padding(5)
-                                            } else if phase.error != nil {
-                                                catalogFallbackArtwork(option.id)
-                                            } else {
-                                                ProgressView().tint(.white.opacity(0.8))
+                // Carrusel horizontal: los hologramas se deslizan hacia los lados.
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 10) {
+                        ForEach(choices) { option in
+                            let selected = selectedHologramSlot?.privateCatalogKey.caseInsensitiveCompare(option.id) == .orderedSame
+                            Button {
+                                selectHologram(option.id)
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            } label: {
+                                VStack(spacing: 8) {
+                                    ZStack {
+                                        Color.black
+                                        if let previewURL = appearance.artwork(option.id) {
+                                            AsyncImage(url: previewURL) { phase in
+                                                if let image = phase.image {
+                                                    image.resizable().interpolation(.high).scaledToFit().padding(5)
+                                                } else if phase.error != nil {
+                                                    catalogFallbackArtwork(option.id)
+                                                } else {
+                                                    ProgressView().tint(.white.opacity(0.8))
+                                                }
                                             }
+                                        } else if let asset = ITunesBundledArtwork.hologram(option.id) {
+                                            Image(asset).resizable().interpolation(.high).scaledToFit().padding(5)
+                                        } else {
+                                            catalogFallbackArtwork(option.id)
                                         }
-                                    } else if let asset = ITunesBundledArtwork.hologram(option.id) {
-                                        Image(asset).resizable().interpolation(.high).scaledToFit().padding(5)
-                                    } else {
-                                        catalogFallbackArtwork(option.id)
                                     }
+                                    .frame(height: 112).clipShape(RoundedRectangle(cornerRadius: 12))
+                                    Text(option.title.uppercased())
+                                        .font(.system(size: 11, weight: .black, design: .rounded))
+                                        .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.78)
+                                        .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 30)
+                                    Label(selected ? "SELECCIONADO" : "SELECCIONAR",
+                                          systemImage: selected ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                                        .foregroundStyle(selected ? ruby : .white.opacity(0.70))
                                 }
-                                .frame(height: 112).clipShape(RoundedRectangle(cornerRadius: 12))
-                                Text(option.title.uppercased())
-                                    .font(.system(size: 11, weight: .black, design: .rounded))
-                                    .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.78)
-                                    .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 30)
-                                Label(selected ? "SELECCIONADO" : "SELECCIONAR",
-                                      systemImage: selected ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                                    .foregroundStyle(selected ? ruby : .white.opacity(0.70))
+                                .padding(8).background(glass, in: RoundedRectangle(cornerRadius: 16))
+                                .overlay(RoundedRectangle(cornerRadius: 16)
+                                    .strokeBorder(selected ? ruby : Color.white.opacity(0.13), lineWidth: selected ? 1.8 : 1))
+                                .frame(width: 168)
                             }
-                            .padding(8).background(glass, in: RoundedRectangle(cornerRadius: 16))
-                            .overlay(RoundedRectangle(cornerRadius: 16)
-                                .strokeBorder(selected ? ruby : Color.white.opacity(0.13), lineWidth: selected ? 1.8 : 1))
+                            .buttonStyle(.plain).disabled(isWorking)
+                            .accessibilityLabel(option.title)
+                            .accessibilityValue(selected ? "Seleccionado" : "Sin seleccionar")
                         }
-                        .buttonStyle(.plain).disabled(isWorking)
-                        .accessibilityLabel(option.title)
-                        .accessibilityValue(selected ? "Seleccionado" : "Sin seleccionar")
                     }
+                    .padding(.horizontal, 2)
                 }
+                .frame(height: 204)
             }
         }
         .padding(11).background(glass, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(ruby.opacity(0.38), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 18)
+            .strokeBorder(ruby.opacity(0.38), lineWidth: 1))
     }
 
     private func catalogFallbackArtwork(_ id: String) -> some View {
