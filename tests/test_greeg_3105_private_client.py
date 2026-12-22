@@ -72,7 +72,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         # Compare the client's mandatory slots to CORE_REQUIRED_SLOTS,
         # not SUPPORTED_SLOTS (which also contains optional compatibility keys).
         base_match = re.search(r"BASE_REQUIRED_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
-        holo_match = re.search(r"THREE_HOLOGRAM_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
+        holo_match = re.search(r"REQUIRED_HOLOGRAM_SLOTS = frozenset\(\{(.*?)\}\)", server, re.DOTALL)
         client_match = re.search(r"let requiredSlots: Set<String> = \[(.*?)\]", SOURCE, re.DOTALL)
         self.assertIsNotNone(base_match)
         self.assertIsNotNone(holo_match)
@@ -81,13 +81,23 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         hologram_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', holo_match.group(1)))
         server_slots = base_slots | hologram_slots
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
-        # The three-hologram profile publishes one option more than the
-        # client requires: HOLO ELECTRICO is an additional catalog entry, so
-        # the client stays compatible with catalogs that do not carry it.
-        self.assertEqual(len(server_slots), 14)
+        # The mandatory slots of both sides are the same thirteen: the
+        # hologram that arrived later is published as an optional option, so
+        # a catalog that does not carry it yet stays valid for the app.
+        self.assertEqual(len(server_slots), 13)
         self.assertEqual(len(client_slots), 13)
-        self.assertTrue(client_slots.issubset(server_slots))
-        self.assertEqual(server_slots - client_slots, {"holo_electrico"})
+        self.assertEqual(server_slots, client_slots)
+        self.assertNotIn("holo_electrico", server_slots)
+
+    def test_the_new_hologram_is_published_as_an_optional_option(self):
+        server = (ROOT / "services/greeg_3105_private/main.py").read_text(encoding="utf-8")
+        # The catalog stored on disk may come from the previous release: the
+        # server has to accept it and rebuild it in the background.
+        self.assertIn('"holo_electrico",', server)
+        self.assertIn("EXTRA_PUBLISHED_SLOTS", server)
+        self.assertIn("_catalog_needs_rebuild", server)
+        self.assertIn("_schedule_catalog_rebuild", server)
+        self.assertIn("CATALOG_REBUILD_COOLDOWN_SECONDS", server)
 
     def test_three_hologram_profile_slots_are_allowed_for_activation(self):
         allowed = SOURCE.split(

@@ -55,7 +55,17 @@ BASE_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
 })
-THREE_HOLOGRAM_SLOTS = frozenset({"holo_electrico", "holo_relieve", "holo_neblusa", "holo_tocino", "holo_marihuana", "holo_fantasmas"})
+# The five holograms the client requires. HOLO ELECTRICO was added later
+# and is published as an additional option: a catalog that does not carry it
+# yet stays valid, so the app keeps working until the catalog is rebuilt.
+REQUIRED_HOLOGRAM_SLOTS = frozenset({
+    "holo_relieve", "holo_neblusa", "holo_tocino",
+    "holo_marihuana", "holo_fantasmas",
+})
+THREE_HOLOGRAM_SLOTS = REQUIRED_HOLOGRAM_SLOTS | frozenset({"holo_electrico"})
+# Published by the seed in addition to the required slots. The app does not
+# require them, but the catalog is rebuilt when they are missing.
+EXTRA_PUBLISHED_SLOTS = frozenset({"holo_electrico"})
 LEGACY_HOLOGRAM_SLOTS = frozenset({
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
     "holo_verde", "holo_plasmatic",
@@ -67,15 +77,16 @@ THREE_HOLOGRAM_PROFILE = (
     == "three_holograms"
 )
 CORE_REQUIRED_SLOTS = (
-    BASE_REQUIRED_SLOTS | THREE_HOLOGRAM_SLOTS
+    BASE_REQUIRED_SLOTS | REQUIRED_HOLOGRAM_SLOTS
     if THREE_HOLOGRAM_PROFILE
-    else BASE_REQUIRED_SLOTS | THREE_HOLOGRAM_SLOTS | LEGACY_HOLOGRAM_SLOTS
+    else BASE_REQUIRED_SLOTS | REQUIRED_HOLOGRAM_SLOTS | LEGACY_HOLOGRAM_SLOTS
 )
 # Optional packages are advertised only when metadata and package bytes exist.
 CATALOG_OPTIONAL_SLOTS = frozenset({
     "magic", "aim_custom", "cuadros", "morado", "celeste",
     "goku", "gordo", "zelika_gordo", "javier_miller", "maduro_preso_2",
     "holo_morty", "holo_bicho_raro", "holo_gregg_logo",
+    "holo_electrico",
     "texture_goku", "texture_gordo", "texture_javier_miller",
     "texture_maduro_nike", "texture_maduro_preso_2", "texture_maduro_normal",
     "texture_presidente_el_salvador", "texture_zelika_gordo", "texture_zelika_normal",
@@ -624,8 +635,9 @@ async def _seed_private_storage_from_github_impl() -> dict:
     app_id = "3105"
     # Rebuild the approved manifest atomically when the profile grows; package
     # bytes are revalidated before metadata is published.
-    # The pinned commit must contain every package file of the catalog, so it
-    # is moved forward whenever a package is added to the repository.
+    # The pinned commit carries the packages of the catalog, so it is moved
+    # forward whenever a package is added to the repository. A package the
+    # commit does not carry keeps the copy that was uploaded before.
     source_commit = "5201c4b3e4ac5a3983c1d4cd02723dc260e92e66"
     base_url = (
         "https://raw.githubusercontent.com/deymejiamejia-commits/"
@@ -647,8 +659,30 @@ async def _seed_private_storage_from_github_impl() -> dict:
         "holo_marihuana": "Holo Marihuana.3105",
         "holo_fantasmas": "Holo Fantasma.3105",
     }
+    if not THREE_HOLOGRAM_PROFILE:
+        # The legacy profile still requires the six holograms it always
+        # published, so the seed has to fetch them as well.
+        holo_files.update({
+            "holo_calavera": "HOLO CALAVERA.3105",
+            "holo_fuego": "HOLO FUEGO.3105",
+            "holo_hallowen": "HOLO HALLOWEN.3105",
+            "holo_sangre": "HOLO SANGRE.3105",
+            "holo_verde": "HOLO VERDE.3105",
+            "holo_plasmatic": "HOLO PLASMATIC.3105",
+        })
     timeout = httpx.Timeout(180.0, connect=20.0)
     verified: dict[str, tuple[bytes, str, str]] = {}
+    absent: list[str] = []
+    # The catalog that is stored on disk is the fallback for the packages the
+    # repository does not carry.
+    stored_slots: dict = {}
+    try:
+        previous = json.loads(
+            await asyncio.to_thread(local_storage.load_catalog, app_id))
+        if isinstance(previous, dict) and isinstance(previous.get("slots"), dict):
+            stored_slots = previous["slots"]
+    except (OSError, ValueError, RuntimeError, TypeError):
+        stored_slots = {}
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
             for normal_file, antenna_file, normal_slot, antenna_slot in aim_pairs:
@@ -672,6 +706,12 @@ async def _seed_private_storage_from_github_impl() -> dict:
                     verified[slot] = (package, package_id, digest)
             for slot, filename in holo_files.items():
                 response = await client.get(base_url + filename.replace(" ", "%20"))
+                if response.status_code == 404:
+                    # The repository does not carry this package. The one that
+                    # was uploaded before is kept, so a source that hosts only
+                    # part of the profile does not take the catalog down.
+                    absent.append(slot)
+                    continue
                 if response.status_code != 200:
                     raise ValueError(f"GitHub source unavailable for {slot} (HTTP {response.status_code}).")
                 package = response.content
@@ -682,8 +722,32 @@ async def _seed_private_storage_from_github_impl() -> dict:
                 package_id = validate_package_envelope(package, package_id)
                 digest = hashlib.sha256(package).hexdigest()
                 verified[slot] = (package, package_id, digest)
-        if set(verified) != set(CATALOG_REQUIRED_SLOTS):
+        if set(verified) | set(absent) != set(BASE_REQUIRED_SLOTS) | set(holo_files):
             raise ValueError("Source files do not cover the exact approved catalog slots.")
+        # Packages that the source does not carry keep the identity and the
+        # bytes that were validated when they were uploaded. A package that is
+        # no longer on disk is dropped instead of being published.
+        preserved: dict[str, dict] = {}
+        for slot in absent:
+            entry = stored_slots.get(slot)
+            if not isinstance(entry, dict):
+                raise ValueError(f"GitHub source unavailable for {slot} and no uploaded package is available.")
+            package_id = str(entry.get("packageID", ""))
+            digest = str(entry.get("sha256", ""))
+            if re.fullmatch(r"[0-9a-fA-F-]{36}", package_id) is None or re.fullmatch(r"[a-f0-9]{64}", digest) is None:
+                raise ValueError(f"The uploaded package for {slot} has no valid identity.")
+            try:
+                await asyncio.to_thread(local_storage.load_package, app_id, slot, digest)
+            except (OSError, ValueError, RuntimeError):
+                raise ValueError(f"The uploaded package for {slot} is no longer on disk.")
+            preserved[slot] = {"packageID": package_id, "sha256": digest}
+        published = {
+            slot: {"packageID": package_id, "sha256": digest}
+            for slot, (_, package_id, digest) in verified.items()
+        }
+        published.update(preserved)
+        if not CATALOG_REQUIRED_SLOTS.issubset(published):
+            raise ValueError("The catalog does not cover every required slot.")
         catalog = {
             "app_id": app_id,
             "version": 2,
@@ -692,10 +756,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
                     "url": "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/836089dbb042f7976ef4d35ca3c7f8ceabc2662b/LUCIO%20BORDE.PNG"
                 }
             },
-            "slots": {
-                slot: {"packageID": package_id, "sha256": digest}
-                for slot, (_, package_id, digest) in verified.items()
-            },
+            "slots": published,
         }
         validated_catalog = _validate_private_metadata(
             json.dumps(catalog, separators=(",", ":"), sort_keys=True).encode("utf-8"),
@@ -717,6 +778,52 @@ async def _seed_private_storage_from_github_impl() -> dict:
         "packages_verified": len(verified),
         "slots": sorted(verified),
     }
+
+
+_catalog_rebuild_task: asyncio.Task | None = None
+_catalog_rebuild_attempted_at = 0.0
+CATALOG_REBUILD_COOLDOWN_SECONDS = 900.0
+
+
+def _catalog_needs_rebuild(stored: object) -> bool:
+    """True when the stored catalog does not publish every known option."""
+    slots = stored.get("slots") if isinstance(stored, dict) else None
+    if not isinstance(slots, dict):
+        return True
+    return not (CATALOG_REQUIRED_SLOTS | EXTRA_PUBLISHED_SLOTS).issubset(slots)
+
+
+async def _rebuild_catalog_in_background(app_id: str) -> None:
+    """Rebuild the stored catalog from the pinned source commit."""
+    global _catalog_rebuild_attempted_at
+    _catalog_rebuild_attempted_at = time.monotonic()
+    try:
+        await _seed_private_storage_from_github_impl()
+    except HTTPException:
+        logging.getLogger(__name__).warning(
+            "Automatic catalog rebuild failed for app_id=%s.", app_id)
+    except Exception:  # pragma: no cover - the rebuild is best effort
+        logging.getLogger(__name__).exception(
+            "Automatic catalog rebuild failed for app_id=%s.", app_id)
+
+
+def _schedule_catalog_rebuild(app_id: str) -> None:
+    """Rebuild a stale catalog once, in the background.
+
+    The catalog is written when the packages are seeded. When the profile
+    grows, the stored catalog no longer covers it, and the app would see an
+    incomplete catalog until somebody runs the seed by hand. The rebuild is
+    started in the background so the request that noticed it already
+    succeeds, and it is rate limited so a failing source never turns into a
+    loop against GitHub.
+    """
+    global _catalog_rebuild_task
+    now = time.monotonic()
+    if now - _catalog_rebuild_attempted_at < CATALOG_REBUILD_COOLDOWN_SECONDS:
+        return
+    if _catalog_rebuild_task is not None and not _catalog_rebuild_task.done():
+        return
+    _catalog_rebuild_task = asyncio.create_task(_rebuild_catalog_in_background(app_id))
 
 
 @app.post("/internal/private-storage/seed-from-github")
@@ -1009,10 +1116,19 @@ async def get_protected_catalog(
     try:
         raw = await asyncio.to_thread(local_storage.load_catalog, request.app_id)
     except (OSError, ValueError, RuntimeError):
+        _schedule_catalog_rebuild(request.app_id)
         raise HTTPException(503, "Private metadata unavailable.")
-    raw = _validate_private_metadata(raw, request.app_id)
     try:
-        stored = json.loads(raw)
+        raw = _validate_private_metadata(raw, request.app_id)
+    except HTTPException:
+        # The stored catalog does not cover the profile any more: rebuild it
+        # in the background so the next request already finds every option.
+        _schedule_catalog_rebuild(request.app_id)
+        raise
+    stored = json.loads(raw)
+    if _catalog_needs_rebuild(stored):
+        _schedule_catalog_rebuild(request.app_id)
+    try:
         sources = await asyncio.to_thread(
             resolve_render_slot_sources, request.app_id, stored,
             local_storage.load_package,
@@ -1314,6 +1430,8 @@ async def get_package(
     try:
         raw_catalog = await asyncio.to_thread(local_storage.load_catalog, request.app_id)
         stored = json.loads(_validate_private_metadata(raw_catalog, request.app_id))
+        if _catalog_needs_rebuild(stored):
+            _schedule_catalog_rebuild(request.app_id)
         sources = await asyncio.to_thread(
             resolve_render_slot_sources, request.app_id, stored,
             local_storage.load_package,
@@ -1339,7 +1457,9 @@ async def get_package(
         validate_antenna_variant(
             request.app_id, slot, contents, catalog, load_resolved_package,
         )
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.status_code == 503:
+            _schedule_catalog_rebuild(request.app_id)
         raise
     except FileNotFoundError:
         logging.getLogger(__name__).error(

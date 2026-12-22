@@ -5,7 +5,7 @@ Rama de trabajo: `feature/x-terminio-3105-vm-sync`. El proyecto
 
 ## Estado
 
-- Servicio independiente de Render: `https://greeg-3105-private-patches.onrender.com`.
+- Servicio independiente de Render: `https://catalgo-de-itunes.onrender.com`.
 - URL de validación compartida con el sistema de keys: `https://vm-store-keys.onrender.com/api/validate`, con `app_id=3105`.
 - La compilación de Codemagic activa el modo protegido (`GREEG_3105_PROTECTED_PATCHES=1`).
 - El modo protegido elimina los datasets binarios y la clave antigua del cliente
