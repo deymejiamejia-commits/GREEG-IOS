@@ -108,8 +108,10 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("selected ? emerald : Color.white.opacity(0.22)", tile)
         self.assertIn("lineWidth: selected ? 1.8 : 1", tile)
         self.assertIn("selected ? emerald.opacity(0.33)", tile)
-        self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
-        self.assertIn("antennaSelected ? " + green + " : panel", home)
+        # The selected aim and the antenna variant keep their own accent: the
+        # premium pass moved the palette to tokens, not the semantics.
+        self.assertIn("selected ? Premium.mint : Premium.text.opacity(0.92)", home)
+        self.assertIn("antennaSelected ? Premium.goldInk : Premium.text.opacity(0.92)", home)
         # No package installation may occur during selection of a card.
         selection = UI.split("private func hologramTile(", 1)[1].split(
             "private func hologramCardArtwork(", 1

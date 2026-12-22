@@ -524,6 +524,57 @@ private struct VMExternalExactLoginView: View {
 }
 
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
+/// The premium layer: a graphite base instead of pure black, surfaces with a
+/// top highlight and a gradient border, champagne for the primary action and
+/// mint for what is active. Every screen uses these tokens so the app reads
+/// as one piece.
+private enum Premium {
+    static let base = Color(red: 0.030, green: 0.038, blue: 0.058)
+    static let surface = Color(red: 0.058, green: 0.070, blue: 0.098)
+    static let surfaceHigh = Color(red: 0.090, green: 0.106, blue: 0.146)
+    static let accent = Color(red: 0.36, green: 0.78, blue: 1.00)
+    static let accentDeep = Color(red: 0.11, green: 0.33, blue: 0.62)
+    static let gold = Color(red: 0.98, green: 0.83, blue: 0.56)
+    static let goldDeep = Color(red: 0.66, green: 0.47, blue: 0.22)
+    static let goldInk = Color(red: 0.11, green: 0.08, blue: 0.04)
+    static let mint = Color(red: 0.30, green: 0.95, blue: 0.68)
+    static let text = Color.white
+    static let textDim = Color.white.opacity(0.60)
+    static let textFaint = Color.white.opacity(0.38)
+}
+
+/// A card with a top highlight, a gradient border and a soft shadow.
+private struct PremiumCard: ViewModifier {
+    var corner: CGFloat = 18
+    var accent: Color?
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                ZStack {
+                    Premium.surface
+                    LinearGradient(colors: [.white.opacity(0.07), .clear],
+                                   startPoint: .top, endPoint: .center)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [
+                        (accent ?? .white).opacity(accent == nil ? 0.24 : 0.72),
+                        .white.opacity(0.05)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+    }
+}
+
+extension View {
+    func premiumCard(corner: CGFloat = 18, accent: Color? = nil) -> some View {
+        modifier(PremiumCard(corner: corner, accent: accent))
+    }
+}
+
 private enum Neon {
     // Paleta fija de luz hielo: blanco intenso, azul eléctrico y negro profundo.
     static let red = Color(red: 0.24, green: 0.86, blue: 1.00)
@@ -2696,24 +2747,28 @@ private struct NexusNativeHome: View {
                             Text(isWorking && !progress.phase.isEmpty
                                  ? progress.phase
                                  : "Aplicar selección")
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.70))
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(Premium.goldInk.opacity(0.72))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.75)
                         }
                         Spacer(minLength: 0)
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 13)
+                    .foregroundStyle(Premium.goldInk)
+                    .padding(.horizontal, 14)
                     .frame(maxWidth: .infinity, minHeight: 58)
-                    .background(LinearGradient(colors: [
-                        Color(red: 0.12, green: 0.48, blue: 0.82),
-                        Color(red: 0.055, green: 0.20, blue: 0.38)
-                    ], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(LinearGradient(colors: [Premium.gold, Premium.goldDeep],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(LinearGradient(colors: [.white.opacity(0.30), .clear],
+                                                 startPoint: .top, endPoint: .center))
+                    }
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color(red: 0.42, green: 0.78, blue: 1.0).opacity(0.62), lineWidth: 1))
-                    .shadow(color: Color.blue.opacity(0.22), radius: 12, y: 5)
+                        .strokeBorder(LinearGradient(colors: [.white.opacity(0.62), .white.opacity(0.08)],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                    .shadow(color: Premium.gold.opacity(0.30), radius: 14, y: 6)
                 }
                 .buttonStyle(.plain)
                 .opacity(canActivate ? 1 : 0.48)
@@ -2732,12 +2787,21 @@ private struct NexusNativeHome: View {
                                 .foregroundStyle(.white.opacity(0.48))
                         }
                     }
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(Premium.text.opacity(0.90))
                     .frame(maxWidth: .infinity, minHeight: 58)
-                    .background(Color.white.opacity(0.055),
-                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background {
+                        ZStack {
+                            Premium.surface
+                            LinearGradient(colors: [.white.opacity(0.07), .clear],
+                                           startPoint: .top, endPoint: .center)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(.white.opacity(0.15), lineWidth: 1))
+                        .strokeBorder(LinearGradient(colors: [.white.opacity(0.26), .white.opacity(0.05)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing),
+                                      lineWidth: 1))
+                    .shadow(color: .black.opacity(0.40), radius: 10, y: 4)
                 }
                 .buttonStyle(.plain)
                 .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.48 : 1)
@@ -3085,15 +3149,22 @@ private struct NexusNativeHome: View {
                             Image(systemName: expanded ? "chevron.up" : "chevron.right")
                                 .foregroundStyle(color)
                         }
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
-                        .padding(.horizontal, 11)
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .tracking(0.9)
+                        .foregroundStyle(selected ? Premium.mint : Premium.text.opacity(0.92))
+                        .padding(.horizontal, 12)
                         .frame(height: 34)
-                        .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.16) : panel.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16), lineWidth: 1))
-                        
-                        .shadow(color: selected ? Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.48) : .black.opacity(0.20),
-                                radius: selected ? 10 : 2, y: 1)
+                        .background {
+                            Capsule().fill(selected ? Premium.mint.opacity(0.15) : Premium.surface.opacity(0.94))
+                            Capsule().fill(LinearGradient(colors: [.white.opacity(0.09), .clear],
+                                                         startPoint: .top, endPoint: .center))
+                        }
+                        .overlay(Capsule().strokeBorder(LinearGradient(colors: [
+                            (selected ? Premium.mint : .white).opacity(selected ? 0.75 : 0.26),
+                            .white.opacity(0.05)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                        .shadow(color: selected ? Premium.mint.opacity(0.42) : .black.opacity(0.42),
+                                radius: selected ? 12 : 6, y: selected ? 2 : 3)
                         .animation(.spring(response: 0.32, dampingFraction: 0.65), value: selected)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -3112,10 +3183,22 @@ private struct NexusNativeHome: View {
                                     .font(.system(size: 10, weight: .heavy))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
-                                    .foregroundStyle(selection == marker.slot ? Color.black : Color.white.opacity(0.9))
-                                    .frame(width: 130, height: 32)
-                                    .background(selection == marker.slot ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(selection == marker.slot ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
+                                    .foregroundStyle(selection == marker.slot ? Premium.goldInk : Premium.text.opacity(0.92))
+                                    .frame(width: 136, height: 34)
+                                    .background {
+                                        Capsule().fill(selection == marker.slot
+                                            ? AnyShapeStyle(LinearGradient(colors: [Premium.gold, Premium.goldDeep],
+                                                                           startPoint: .topLeading, endPoint: .bottomTrailing))
+                                            : AnyShapeStyle(Premium.surface.opacity(0.96)))
+                                        Capsule().fill(LinearGradient(colors: [.white.opacity(0.10), .clear],
+                                                                     startPoint: .top, endPoint: .center))
+                                    }
+                                    .overlay(Capsule().strokeBorder(LinearGradient(colors: [
+                                        (selection == marker.slot ? Color.white : Color.white).opacity(selection == marker.slot ? 0.55 : 0.24),
+                                        .white.opacity(0.05)
+                                    ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                                    .shadow(color: selection == marker.slot ? Premium.gold.opacity(0.35) : .black.opacity(0.40),
+                                            radius: selection == marker.slot ? 10 : 6, y: 2)
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                             }
@@ -3131,10 +3214,22 @@ private struct NexusNativeHome: View {
                                     .font(.system(size: 10, weight: .heavy))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
-                                    .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
-                                    .frame(width: 130, height: 32)
-                                    .background(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
+                                    .foregroundStyle(antennaSelected ? Premium.goldInk : Premium.text.opacity(0.92))
+                                    .frame(width: 136, height: 34)
+                                    .background {
+                                        Capsule().fill(antennaSelected
+                                            ? AnyShapeStyle(LinearGradient(colors: [Premium.gold, Premium.goldDeep],
+                                                                           startPoint: .topLeading, endPoint: .bottomTrailing))
+                                            : AnyShapeStyle(Premium.surface.opacity(0.96)))
+                                        Capsule().fill(LinearGradient(colors: [.white.opacity(0.10), .clear],
+                                                                     startPoint: .top, endPoint: .center))
+                                    }
+                                    .overlay(Capsule().strokeBorder(LinearGradient(colors: [
+                                        (antennaSelected ? Color.white : Color.white).opacity(antennaSelected ? 0.55 : 0.24),
+                                        .white.opacity(0.05)
+                                    ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                                    .shadow(color: antennaSelected ? Premium.gold.opacity(0.35) : .black.opacity(0.40),
+                                            radius: antennaSelected ? 10 : 6, y: 2)
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                             }
@@ -4237,13 +4332,7 @@ private struct DRTExternalPanel: View {
         }
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18).strokeBorder(LinearGradient(
-                colors: [.white.opacity(0.22),
-                         Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.38)],
-                startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-        }
+        .premiumCard(corner: 18, accent: Premium.accent)
     }
 
     /// The state of the container access right now: the route in use, whether
@@ -4330,11 +4419,7 @@ private struct DRTExternalPanel: View {
         }
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18).strokeBorder(
-                Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.28), lineWidth: 1)
-        }
+        .premiumCard(corner: 18, accent: Premium.accent)
     }
 
     private func infoChip(_ title: String, tint: Color) -> some View {
@@ -4400,12 +4485,7 @@ private struct DRTExternalPanel: View {
                 .padding(.bottom, 12)
             }
         }
-        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16).strokeBorder(
-                current ? Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.42)
-                        : .white.opacity(0.1), lineWidth: 1)
-        }
+        .premiumCard(corner: 16, accent: current ? Premium.accent : nil)
     }
 
     private func infoCatalogueRow(_ entry: ExploitSupportPolicy.CatalogueEntry) -> some View {
@@ -4449,9 +4529,11 @@ private struct DRTExternalPanel: View {
             }
         }
         .padding(.horizontal, 13)
-        .padding(.vertical, 10)
+        .padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+        .background(Premium.surfaceHigh.opacity(0.72), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(.white.opacity(0.08), lineWidth: 1))
     }
 
     /// The folder picker of the carrier: any folder under "On My iPhone"
@@ -4717,10 +4799,8 @@ private struct DRTExternalPanel: View {
                         .frame(maxWidth: .infinity, minHeight: 74).padding(.horizontal, 12)
                 }
             }
-            .font(.system(size: 13, weight: .black)).tracking(0.8).foregroundStyle(.white)
-            .background(Color(red: 0.083, green: 0.091, blue: 0.106), in: shape)
-            .overlay(shape.strokeBorder(selected ? glow.opacity(0.75) : Color.white.opacity(0.12), lineWidth: 1))
-
+            .font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(1.0).foregroundStyle(.white)
+            .premiumCard(corner: 20, accent: selected ? Premium.gold : nil)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
