@@ -29,6 +29,21 @@ func log(_ msg: String) {
     }
 }
 
+/// The phase of the running operation. The interface shows it while the app
+/// works, so a long wait reads as "doing something" and not as a freeze.
+final class PatchProgress: ObservableObject {
+    static let shared = PatchProgress()
+    @Published private(set) var phase: String = ""
+
+    func update(_ phase: String) {
+        DispatchQueue.main.async {
+            if self.phase != phase { self.phase = phase }
+        }
+    }
+
+    func clear() { update("") }
+}
+
 // Retain the pipe for the app's lifetime so stdout/stderr stay redirected.
 private var logCapturePipe: Pipe?
 

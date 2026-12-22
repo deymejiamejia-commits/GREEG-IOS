@@ -140,7 +140,7 @@ class MetadataScanTests(unittest.TestCase):
         self.assertIn("ContainerStore.readContainerMetadata(containerPath: dir)", scan)
         self.assertIn("individualGrants < maxIndividualContainerGrants", scan)
         self.assertIn("withContainerTraversalGrant(path: dir)", scan)
-        self.assertIn("static let maxIndividualContainerGrants = 6", STORE)
+        self.assertIn("static let maxIndividualContainerGrants = 2", STORE)
 
 
 class ErrorMessageTests(unittest.TestCase):
@@ -213,6 +213,22 @@ class Hotd0gResilienceTests(unittest.TestCase):
             self.assertIn("now - lastAttempt > 5.0", carrier)
             self.assertIn("CarrierLock()", carrier)
 
+    def test_a_silent_daemon_closes_the_route_instead_of_timeout_again(self):
+        """Every grant paid the same timeout: the wait grew by minutes."""
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            self.assertIn("gDirectRouteDownUntil", body)
+            self.assertIn("HDDirectRouteCooldown = 45.0", body)
+            self.assertIn("the provider daemon is not answering", body)
+
+    def test_the_inode_route_gives_up_before_the_inode_sweep(self):
+        """The sweep costs minutes and the grant needs the carrier anyway."""
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            route = body.split("NSDictionary *hd_fid_grant(", 1)[1].split(chr(10) + "}", 1)[0]
+            self.assertIn("FPCarrier(NULL, NULL, NULL)", route)
+            self.assertLess(route.index("FPCarrier(NULL"), route.index("BuildInoMap()"))
+
     def test_the_inode_route_reason_is_reported(self):
         for source in HOTD0G_FACADES:
             body = source.read_text(encoding="utf-8")
@@ -226,6 +242,21 @@ class Hotd0gResilienceTests(unittest.TestCase):
 
         bodies = [normalise(source.read_text(encoding="utf-8")) for source in HOTD0G_FACADES]
         self.assertEqual(1, len(set(bodies)))
+
+
+class PatchProgressTests(unittest.TestCase):
+    """A long wait has to say what it is doing instead of looking frozen."""
+
+    def test_the_interface_shows_the_phase_of_the_operation(self):
+        ui = (ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
+        service = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
+        device = (ROOT / "ThreeOneOSFive" / "helpers" / "DevicePatchService.swift").read_text(encoding="utf-8")
+        utils = (ROOT / "ThreeOneOSFive" / "helpers" / "Utils.swift").read_text(encoding="utf-8")
+        self.assertIn("final class PatchProgress: ObservableObject", utils)
+        self.assertIn("progress.phase", ui)
+        self.assertIn("PatchProgress.shared.update(", service)
+        self.assertIn("PatchProgress.shared.update(", device)
+        self.assertIn("PatchProgress.shared.clear()", ui)
 
 
 if __name__ == "__main__":

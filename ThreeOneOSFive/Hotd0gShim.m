@@ -72,6 +72,14 @@ static void (^gLog)(NSString *) = nil;
 static id gConn = nil;
 static id<HDVoiceShortcuts> gProxy = nil;
 
+// The provider daemon sometimes stops answering: it restarts, or it is busy
+// for a while. Every grant that follows would pay the same timeout, so the
+// direct route is closed for a cooldown instead of timing out again and
+// again. The carrier and the inode route depend on it, so the whole request
+// fails fast with a clear reason.
+static NSTimeInterval gDirectRouteDownUntil = 0;
+static const NSTimeInterval HDDirectRouteCooldown = 45.0;
+
 void hd_set_logger(void (^log)(NSString *line)) { gLog = [log copy]; }
 
 static void L(NSString *fmt, ...) {
@@ -393,6 +401,12 @@ NSDictionary *hd_grant(NSString *path) {
                       @"tokenBytes": @0, @"handle": @(-1),
                       @"error": c[@"error"] ?: @"connect failed" };
     }
+    // The daemon is known to be silent: do not wait for it again.
+    if ([NSDate timeIntervalSinceReferenceDate] < gDirectRouteDownUntil) {
+        return @{ @"ok": @NO, @"stage": @"cooldown", @"tokenClass": @"none",
+                  @"tokenBytes": @0, @"handle": @(-1),
+                  @"error": @"the provider daemon is not answering" };
+    }
 
     NSDictionary *before = hd_status(path);
     L(@"grant %@", path);
@@ -470,6 +484,9 @@ NSDictionary *hd_grant(NSString *path) {
             // The daemon may have restarted: the proxy is dead and every later
             // ask would time out too. Drop it so the retry connects again.
             if (gConn == conn) { gProxy = nil; gConn = nil; }
+            // And close the route: the next grants must fail at once instead
+            // of paying the same timeout once per path.
+            gDirectRouteDownUntil = [NSDate timeIntervalSinceReferenceDate] + HDDirectRouteCooldown;
             continue;
         }
         replied = YES;
@@ -1056,6 +1073,13 @@ static unsigned long long ResolveInodeByWalk(NSString *path);
 
 NSDictionary *hd_fid_grant(NSString *path) {
     if (!gProxy) hd_connect();
+    // The inode route resolves through the carrier as well. Without it the
+    // sweep below costs minutes and the grant would be refused anyway, so the
+    // route gives up at once.
+    if (!FPCarrier(NULL, NULL, NULL)) {
+        return @{ @"ok": @NO, @"path": path, @"stage": @"no-carrier",
+                  @"detail": @"no carrier bookmark" };
+    }
     NSDictionary<NSString *, NSNumber *> *map = BuildInoMap();
     NSNumber *ino = map[path];
     if (!ino) {

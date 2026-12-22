@@ -117,6 +117,7 @@ enum DevicePatchService {
         }
 
         for bundleID in bundleIDs {
+            PatchProgress.shared.update("Buscando el contenedor de la app…")
             guard let path = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
                   ContainerStore.isApplicationContainerPath(path) else {
                 log("patch: container resolution failed for bundleID=\(bundleID), backend=\(SandboxAccess.backend.displayName), reason=\(SandboxAccess.failureDetail)")
@@ -138,6 +139,7 @@ enum DevicePatchService {
                     throw DRTContainerAccessError.accessGrantDenied(bundleID)
                 }
                 accessGrants.append(grant)
+                PatchProgress.shared.update("Acceso concedido, escribiendo…")
             case .unsupported:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
                     log("patch: no supported sandbox backend for bundleID=\(bundleID)")

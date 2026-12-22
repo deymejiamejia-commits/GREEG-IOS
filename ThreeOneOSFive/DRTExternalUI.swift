@@ -2538,6 +2538,7 @@ private struct NexusEquippedCharacterView: UIViewRepresentable {
 
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
+    @ObservedObject private var progress = PatchProgress.shared
     @Environment(\.scenePhase) private var scenePhase
     let selection: DRTBundledPatchSlot?
     let profile: NexusFreeFireProfile?
@@ -2692,9 +2693,13 @@ private struct NexusNativeHome: View {
                             Text(isWorking ? "APLICANDO…" : "ACTIVAR")
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .tracking(0.9)
-                            Text("Aplicar selección")
+                            Text(isWorking && !progress.phase.isEmpty
+                                 ? progress.phase
+                                 : "Aplicar selección")
                                 .font(.system(size: 9, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.70))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                         }
                         Spacer(minLength: 0)
                     }
@@ -5356,6 +5361,7 @@ private struct DRTExternalPanel: View {
             }
             await MainActor.run {
                 patchBusy = false
+                PatchProgress.shared.clear()
                 switch outcome {
                 case .success:
                     UserDefaults.standard.set(trackedIDs, forKey: Self.uiActivatedSlotsKey)
@@ -5400,10 +5406,12 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
         Task.detached(priority: .userInitiated) {
             let outcome = Result<Int, Error> {
+                PatchProgress.shared.update("Restaurando los archivos originales…")
                 try DRTCombinedPatchCoordinator.deactivate(slots)
             }
             await MainActor.run {
                 patchBusy = false
+                PatchProgress.shared.clear()
                 switch outcome {
                 case .success(let restored):
                     UserDefaults.standard.removeObject(forKey: Self.uiActivatedSlotsKey)

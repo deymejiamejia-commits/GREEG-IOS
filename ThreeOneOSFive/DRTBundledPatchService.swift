@@ -1727,6 +1727,7 @@ enum DRTCombinedPatchCoordinator {
         // Render es la fuente de verdad de los slots, hashes y paquetes.
         // Actualizar el catálogo ANTES de consultar isEnabled evita rechazar una
         // opción por metadatos antiguos restaurados desde Keychain.
+        PatchProgress.shared.update("Actualizando el catálogo privado…")
         try DRTBundledPatchService.refreshRemoteCatalogNow()
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
             throw DRTBundledPatchError.optionUnavailable
@@ -1763,6 +1764,7 @@ enum DRTCombinedPatchCoordinator {
                 issues.append("\(label) (\(slot.rawValue)): falta el paquete local")
             }
             do {
+                PatchProgress.shared.update("Descargando el paquete de \(label.lowercased())…")
                 if let verified = try DRTBundledPatchService.preflightTarget(for: slot) {
                     prepared[slot] = verified
                 }
@@ -1786,6 +1788,7 @@ enum DRTCombinedPatchCoordinator {
         // Before applying the new combination, unwind any older project
         // that still owns one of the same game targets. Restoration is digest-
         // verified and fails closed if the current file is not our exact patch.
+        PatchProgress.shared.update("Escribiendo los archivos…")
         try DevicePatchService.restoreConflictingTransactions(
             for: slots.compactMap { prepared[$0]?.project }
         )

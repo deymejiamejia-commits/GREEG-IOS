@@ -200,7 +200,7 @@ enum ContainerStore {
     /// How many containers may be granted on their own while a scan runs.
     /// Every grant is a round trip to the provider daemon, and a device can
     /// hold hundreds of containers, so the fallback stays bounded.
-    static let maxIndividualContainerGrants = 6
+    static let maxIndividualContainerGrants = 2
 
     // MARK: Primary — MobileInstallation / LSApplicationWorkspace
 
