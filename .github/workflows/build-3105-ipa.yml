@@ -7,11 +7,26 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    # The macOS runner pool of GitHub is often saturated: a job that waits
+    # in the queue for more than fifteen minutes is cancelled without ever
+    # running. Two images are tried so a single push has two chances to be
+    # picked up. A leg that cannot build is not fatal, the release gate
+    # below decides whether an artifact was published at all.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            artifact: Nexus-Hub-3105-IPA
+          - runner: macos-15
+            artifact: Nexus-Hub-3105-IPA-macos15
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    continue-on-error: true
     env:
       CM_BUILD_DIR: ${{ github.workspace }}
       XCODE_PROJECT: ThreeOneOSFive.xcodeproj
@@ -165,10 +180,30 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Nexus-Hub-3105-IPA
+          name: ${{ matrix.artifact }}
           path: |
             build/ios/ipa/*.ipa
             build/ios/ipa/security-release-manifest.json
             build/ios/ipa/app_build_digest.txt
           if-no-files-found: error
           retention-days: 14
+
+
+  release-gate:
+    # The run is green when an artifact was published, whichever image built
+    # it. The legs above are allowed to fail: the macOS pool decides.
+    needs: build-ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check that the IPA was published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ARTIFACTS="$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[].name')"
+          echo "$ARTIFACTS"
+          if ! echo "$ARTIFACTS" | grep -q '^Nexus-Hub-3105-IPA'; then
+            echo "FAIL: no IPA was published for this commit." >&2
+            exit 1
+          fi
