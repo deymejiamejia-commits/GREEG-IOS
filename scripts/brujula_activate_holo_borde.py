@@ -98,7 +98,8 @@ def main() -> int:
         # Se reenvia la configuracion completa del servicio (menos el allow list,
         # que la API rechaza fuera de Enterprise) para que el cambio de rama no
         # pierda el disco, las variables de entorno ni el comando de arranque.
-        service = render("GET", f"/services/{args.service_id}").get("service")
+        payload = render("GET", f"/services/{args.service_id}")
+        service = payload.get("service", payload)
         details = copy.deepcopy(service["serviceDetails"])
         details.pop("ipAllowList", None)
         render("PATCH", f"/services/{args.service_id}",

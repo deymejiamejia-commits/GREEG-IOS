@@ -45,7 +45,8 @@ def main() -> None:
     parser.add_argument("--no-deploy", action="store_true")
     args = parser.parse_args()
 
-    service = call("GET", f"/services/{SERVICE_ID}").get("service")
+    payload = call("GET", f"/services/{SERVICE_ID}")
+    service = payload.get("service", payload)
     details = copy.deepcopy(service["serviceDetails"])
     details.pop("ipAllowList", None)
     details["envSpecificDetails"]["startCommand"] = DEFAULT_START

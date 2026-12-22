@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "intended_app_ids": [
+    "3105",
+    "3106"
+  ],
+  "purpose": "Hologram patch swap staging; packages are NOT bundled in protected IPA",
+  "slots": {
+    "mencho": {
+      "display_name": "HOLOGRAMA BICHO RARO",
+      "previous_name": "HOLOGRAMA NARCOS M",
+      "source_filename": "BICHO VERDE(1).3105",
+      "payload_file": "bicho_raro.3105",
+      "packageID": "8A11203C-A26D-4702-A379-10EEC8DEEBA8",
+      "sha256": "41737f11eddea8d068c3e017934d4de9e8e2a96b4f15440eb31f63367226e8d1",
+      "size_bytes": 1488272,
+      "relativePath": "Documents/contentcache/Optional/ios/gameassetbundles/shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D"
+    },
+    "tocino": {
+      "display_name": "HOLOGRAMA MORTY",
+      "previous_name": "HOLOGRAMA TOCINO",
+      "source_filename": "MORTY(1).3105",
+      "payload_file": "morty.3105",
+      "packageID": "D91E48BD-8344-415B-92E8-567ACDBA4D45",
+      "sha256": "002e3cf3f2ab513bd2cb9aa13f20e6dde89bcdf24f15de90451b43588ccb3f57",
+      "size_bytes": 1488266,
+      "relativePath": "Documents/contentcache/Optional/ios/gameassetbundles/shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D"
+    }
+  },
+  "deployment_note": "On each corresponding private patch server, replace payload for existing route keys mencho and tocino and refresh authorized catalog packageID and sha256. Preserve the existing legacyID (or set to the previous deployed packageID) to support old restoration receipts. Do not change the app's slot raw values."
+}
