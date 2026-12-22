@@ -34,7 +34,11 @@ DerivedData/
 /*.png
 /tasks/
 /Tests/
-/.github/
+# The workflows are part of the release: they build the IPA. Only the
+# local noise under .github is ignored, never the workflow files themselves.
+/.github/*
+!/.github/workflows/
+!/.github/workflows/*.yml
 /CONTRIBUTING.md
 /SECURITY.md
 

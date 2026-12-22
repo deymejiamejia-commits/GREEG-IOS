@@ -1,0 +1,83 @@
+name: Retry the IPA build
+
+# The macOS runner pool of GitHub is often saturated: a job that waits more
+# than fifteen minutes in the queue is cancelled without ever running, and
+# the run ends without an IPA. This job watches the build of the commit and
+# asks for another one whenever that build published nothing. The dispatched
+# builds are workflow_dispatch events, so they do not start another watcher:
+# the retries end on their own.
+
+on:
+  push:
+    branches: ["itunes-store"]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: retry-3105-ipa
+  cancel-in-progress: true
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Ask for a build until an IPA is published
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          BRANCH="${{ github.ref_name }}"
+          SHA="${{ github.sha }}"
+          RUN=""
+          for _ in $(seq 1 12); do
+            sleep 15
+            RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 10 \
+              --json databaseId,headSha --jq ".[] | select(.headSha == \"$SHA\") | .databaseId" \
+              | head -1 || true)
+            if [ -n "$RUN" ] && [ "$RUN" != "null" ]; then
+              break
+            fi
+          done
+          if [ -z "$RUN" ] || [ "$RUN" = "null" ]; then
+            echo "the build of $SHA never appeared: asking for one"
+            gh workflow run build-3105-ipa.yml --ref "$BRANCH" || true
+            sleep 60
+            RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 10 \
+              --json databaseId,headSha --jq ".[] | select(.headSha == \"$SHA\") | .databaseId" \
+              | head -1 || true)
+          fi
+          for attempt in $(seq 1 12); do
+            if [ -z "$RUN" ] || [ "$RUN" = "null" ]; then
+              echo "no build to watch: asking for one (attempt $attempt)"
+              gh workflow run build-3105-ipa.yml --ref "$BRANCH" || true
+              sleep 60
+              RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 10 \
+                --json databaseId,headSha --jq ".[] | select(.headSha == \"$SHA\") | .databaseId" \
+                | head -1 || true)
+              continue
+            fi
+            for _ in $(seq 1 80); do
+              sleep 30
+              STATUS=$(gh run view "$RUN" --json status --jq '.status' || true)
+              if [ "$STATUS" = "completed" ]; then
+                break
+              fi
+            done
+            arts=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts" --jq '.artifacts[].name' || true)
+            if echo "$arts" | grep -q '^Nexus-Hub-3105-IPA'; then
+              echo "the IPA was published by run $RUN"
+              exit 0
+            fi
+            echo "=== run $RUN published no IPA, asking for another one (attempt $attempt) ==="
+            gh workflow run build-3105-ipa.yml --ref "$BRANCH" || true
+            sleep 60
+            RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 10 \
+              --json databaseId,event --jq ".[] | select(.event == \"workflow_dispatch\") | .databaseId" \
+              | head -1 || true)
+          done
+          echo "no IPA was published after the retries"
+          exit 1
