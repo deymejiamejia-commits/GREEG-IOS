@@ -18,8 +18,9 @@ workflows:
         - $HOME/Library/Caches/org.swift.swiftpm
         - $HOME/Library/Caches/pip
     environment:
-      groups:
-        - itunes-store-3105-secrets
+      # No secret group: every value this build needs is declared below, so
+      # the configuration works as it is the moment the repository is added
+      # to Codemagic.
       xcode: "26.5"
       vars:
         XCODE_PROJECT: "ThreeOneOSFive.xcodeproj"
