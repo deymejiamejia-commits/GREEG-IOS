@@ -134,6 +134,147 @@ async def telegram_send(client: httpx.AsyncClient, chat_id: str, text: str):
     await client.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
                       json={"chat_id": chat_id, "text": text})
 
+HELP_TEXT = (
+    "LUCIO KEYS\n"
+    "• Botón «Generar key» o /key <dias> [cantidad]\n"
+    "• /revoke <key> — banea la key (también /ban)\n"
+    "• /unban <key> — levanta el baneo (también /restore)\n"
+    "• /id — te dice tu ID de Telegram\n"
+    "La key puede ir completa (LUCIO CHEATS PROYECTO V2 ABC123) o solo el sufijo (ABC123)."
+)
+REVOKE_USAGE = (
+    "Falta la key. Uso: /revoke LUCIO CHEATS PROYECTO V2 ABC123\n"
+    "También vale solo el sufijo: /revoke ABC123"
+)
+UNBAN_USAGE = (
+    "Falta la key. Uso: /unban LUCIO CHEATS PROYECTO V2 ABC123\n"
+    "También vale solo el sufijo: /unban ABC123"
+)
+
+
+def parse_command(raw_text: str) -> tuple[str, list[str]]:
+    """Devuelve (comando, argumentos) aceptando /comando@nombre_del_bot."""
+    parts = raw_text.split()
+    if not parts:
+        return "", []
+    head = parts[0].lower()
+    if head.startswith("/") and "@" in head:
+        head = head.split("@", 1)[0]
+    return head, parts[1:]
+
+
+def resolve_key_argument(text: str) -> str:
+    """Acepta la key completa o solo el sufijo de 6 caracteres."""
+    normalized = " ".join(text.strip().upper().split())
+    if not normalized.startswith(KEY_PREFIX):
+        normalized = KEY_PREFIX + normalized
+    return normalize_key(normalized)
+
+
+async def handle_update(client: httpx.AsyncClient, update: dict) -> None:
+    callback = update.get("callback_query")
+    if callback:
+        message = callback.get("message", {})
+        chat_id = str(message.get("chat", {}).get("id", ""))
+        sender = str(callback.get("from", {}).get("id", ""))
+        await client.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/answerCallbackQuery",
+            json={"callback_query_id": callback.get("id", "")},
+        )
+        if sender in ADMIN_IDS and chat_id and callback.get("data") == "generate_key":
+            PENDING_DAYS.add(chat_id)
+            await telegram_send(client, chat_id, "¿Cuántos días quieres que dure la key? Escribe un número del 1 al 3650.")
+        return
+
+    message = update.get("message", {})
+    chat_id = str(message.get("chat", {}).get("id", ""))
+    sender = str(message.get("from", {}).get("id", ""))
+    raw_text = (message.get("text") or "").strip()
+    if not chat_id or not raw_text:
+        return
+    head, args = parse_command(raw_text)
+
+    if head == "/id":
+        await telegram_send(client, chat_id, f"Tu ID de Telegram es: {sender}")
+        return
+    if sender not in ADMIN_IDS:
+        return
+
+    if head in ("/start", "/help"):
+        await client.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            json={
+                "chat_id": chat_id,
+                "text": HELP_TEXT,
+                "reply_markup": {
+                    "inline_keyboard": [[{"text": "Generar key", "callback_data": "generate_key"}]]
+                },
+            },
+        )
+    elif chat_id in PENDING_DAYS and not head.startswith("/"):
+        try:
+            days = int(raw_text)
+            if not 1 <= days <= 3650:
+                raise ValueError()
+            key = issue_key(days)
+            PENDING_DAYS.discard(chat_id)
+            await telegram_send(client, chat_id, f"KEY GENERADA\n{key}\nDuración: {days} días.")
+        except ValueError:
+            await telegram_send(client, chat_id, "Escribe un número válido de días, entre 1 y 3650.")
+    elif head == "/key":
+        try:
+            days = int(args[0]) if args else 7
+            count = min(20, max(1, int(args[1]))) if len(args) > 1 else 1
+            if not 1 <= days <= 3650:
+                raise ValueError()
+            keys = [issue_key(days) for _ in range(count)]
+            await telegram_send(client, chat_id, "\n".join(keys))
+        except ValueError:
+            await telegram_send(client, chat_id, "Uso: /key <dias entre 1 y 3650> [cantidad entre 1 y 20]")
+    elif head in ("/revoke", "/ban", "/baneo"):
+        if not args:
+            await telegram_send(client, chat_id, REVOKE_USAGE)
+            return
+        try:
+            key = resolve_key_argument(" ".join(args))
+        except HTTPException:
+            await telegram_send(client, chat_id, REVOKE_USAGE)
+            return
+        digest = key_digest(key)
+        with connect() as db:
+            result = db.execute(
+                "UPDATE lucio_licenses SET revoked_at=%s WHERE key_hash=%s AND revoked_at IS NULL",
+                (int(time.time()), digest),
+            )
+        await telegram_send(
+            client, chat_id,
+            f"Key baneada: {key}" if result.rowcount else "Key no encontrada o ya baneada.",
+        )
+    elif head in ("/unban", "/restore", "/unrevoke"):
+        if not args:
+            await telegram_send(client, chat_id, UNBAN_USAGE)
+            return
+        try:
+            key = resolve_key_argument(" ".join(args))
+        except HTTPException:
+            await telegram_send(client, chat_id, UNBAN_USAGE)
+            return
+        digest = key_digest(key)
+        with connect() as db:
+            result = db.execute(
+                "UPDATE lucio_licenses SET revoked_at=NULL WHERE key_hash=%s AND revoked_at IS NOT NULL",
+                (digest,),
+            )
+        await telegram_send(
+            client, chat_id,
+            f"Baneo levantado: {key}" if result.rowcount else "Key no encontrada o no estaba baneada.",
+        )
+    elif head.startswith("/"):
+        # Antes, un comando no reconocido se quedaba sin respuesta y parecía
+        # que el bot no funcionaba.
+        await telegram_send(client, chat_id, HELP_TEXT)
+
+
 async def telegram_loop():
     if not BOT_TOKEN:
         return
@@ -148,66 +289,22 @@ async def telegram_loop():
                 response.raise_for_status()
                 for update in response.json().get("result", []):
                     offset = max(offset, int(update["update_id"]) + 1)
-                    callback = update.get("callback_query")
-                    if callback:
-                        message = callback.get("message", {})
-                        chat_id = str(message.get("chat", {}).get("id", ""))
-                        sender = str(callback.get("from", {}).get("id", ""))
-                        await client.post(
-                            f"https://api.telegram.org/bot{BOT_TOKEN}/answerCallbackQuery",
-                            json={"callback_query_id": callback.get("id", "")},
-                        )
-                        if sender in ADMIN_IDS and chat_id and callback.get("data") == "generate_key":
-                            PENDING_DAYS.add(chat_id)
-                            await telegram_send(client, chat_id, "¿Cuántos días quieres que dure la key? Escribe un número del 1 al 3650.")
-                        continue
-                    message = update.get("message", {})
-                    chat_id = str(message.get("chat", {}).get("id", ""))
-                    sender = str(message.get("from", {}).get("id", ""))
-                    raw_text = (message.get("text") or "").strip()
-                    command = raw_text.split()
-                    if not chat_id:
-                        continue
-                    if command and command[0].lower() == "/id":
-                        await telegram_send(client, chat_id, f"Tu ID de Telegram es: {sender}")
-                        continue
-                    if sender not in ADMIN_IDS:
-                        continue
-                    if command and command[0].lower() in ("/start", "/help"):
-                        await client.post(
-                            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-                            json={
-                                "chat_id": chat_id,
-                                "text": "LUCIO KEYS\nPulsa el botón para generar una key. Después escribe cuántos días debe durar.",
-                                "reply_markup": {
-                                    "inline_keyboard": [[{"text": "Generar key", "callback_data": "generate_key"}]]
-                                },
-                            },
-                        )
-                    elif chat_id in PENDING_DAYS and not (command and command[0].startswith("/")):
-                        try:
-                            days = int(raw_text)
-                            if not 1 <= days <= 3650:
-                                raise ValueError()
-                            key = issue_key(days)
-                            PENDING_DAYS.discard(chat_id)
-                            await telegram_send(client, chat_id, f"KEY GENERADA\n{key}\nDuración: {days} días.")
-                        except ValueError:
-                            await telegram_send(client, chat_id, "Escribe un número válido de días, entre 1 y 3650.")
-                    elif command and command[0].lower() == "/key":
-                        days = int(command[1]) if len(command) > 1 else 7
-                        count = min(20, max(1, int(command[2]))) if len(command) > 2 else 1
-                        keys = [issue_key(days) for _ in range(count)]
-                        await telegram_send(client, chat_id, "\n".join(keys))
-                    elif command and command[0].lower() == "/revoke" and len(command) >= 2:
-                        key = normalize_key(" ".join(command[1:]))
-                        digest = key_digest(key)
-                        with connect() as db:
-                            result = db.execute(
-                                "UPDATE lucio_licenses SET revoked_at=%s WHERE key_hash=%s AND revoked_at IS NULL",
-                                (int(time.time()), digest),
-                            )
-                        await telegram_send(client, chat_id, "Key revocada." if result.rowcount else "Key no encontrada o ya revocada.")
+                    try:
+                        await handle_update(client, update)
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception:
+                        # Un update mal formado no puede silenciar el bot: se
+                        # responde al chat y se sigue con el siguiente.
+                        chat_id = str((update.get("message") or {}).get("chat", {}).get("id", ""))
+                        if chat_id:
+                            try:
+                                await telegram_send(
+                                    client, chat_id,
+                                    "No se pudo completar la operación. Revisa el formato de la key.",
+                                )
+                            except Exception:
+                                pass
             except asyncio.CancelledError:
                 raise
             except Exception:
