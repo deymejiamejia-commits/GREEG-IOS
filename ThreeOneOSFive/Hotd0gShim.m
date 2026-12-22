@@ -608,6 +608,8 @@ NSDictionary *hd_grant(NSString *path) {
 
 
 
+static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain);
+
 /// Whether the iCloud Drive carrier bookmark could be built. The carrier is
 /// what the photos and inode routes need, and it can exist without the
 /// provider daemon, so it is asked of the shim and not of a grant.
