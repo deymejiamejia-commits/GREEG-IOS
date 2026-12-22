@@ -466,6 +466,31 @@ static int HDLaunchServicesRecord(NSString *bundleID) {
     return -1;
 }
 
+/// An array entitlement of the running process, or nil when the signature
+/// does not carry it.
+static NSArray *HDEntitlementArray(CFStringRef key) {
+    typedef id (*CreateTaskFunc)(CFAllocatorRef);
+    typedef CFTypeRef (*CopyValueFunc)(id, CFStringRef, CFTypeRef *);
+    static CreateTaskFunc createTask = NULL;
+    static CopyValueFunc copyValue = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        createTask = (CreateTaskFunc)dlsym(RTLD_DEFAULT, "SecTaskCreateFromSelf");
+        copyValue = (CopyValueFunc)dlsym(RTLD_DEFAULT, "SecTaskCopyValueForEntitlement");
+    });
+    if (!createTask || !copyValue) return nil;
+    id task = createTask(kCFAllocatorDefault);
+    if (!task) return nil;
+    CFTypeRef value = copyValue(task, key, NULL);
+    CFRelease((__bridge CFTypeRef)task);
+    if (!value) return nil;
+    if (CFGetTypeID(value) != CFArrayGetTypeID()) {
+        CFRelease(value);
+        return nil;
+    }
+    return (__bridge_transfer NSArray *)value;
+}
+
 /// The reason the daemon would refuse this app, or nil when the signature
 /// identifies it the same way iOS installed it.
 static NSString *HDSignatureMismatch(void) {
@@ -722,6 +747,9 @@ NSDictionary *hd_identity(void) {
         @"build": build,
         @"bundleID": [NSBundle mainBundle].bundleIdentifier ?: @"",
         @"clientID": HDClientBundleID() ?: @"",
+        // worse_query grants through an App Group, so the absence of one is
+        // the reason it cannot work.
+        @"appGroups": HDEntitlementArray(CFSTR("com.apple.security.application-groups")) ?: @[],
         @"signatureMismatch": HDSignatureMismatch() ?: @"",
         @"launchServicesRecord": @(HDLaunchServicesRecord([NSBundle mainBundle].bundleIdentifier ?: @"")),
         @"pid": @(getpid()),

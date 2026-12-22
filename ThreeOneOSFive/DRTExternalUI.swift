@@ -4454,6 +4454,17 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.38).opacity(0.95))
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if activeBackend == .worseQuery {
+                let groups = identity["appGroups"] as? [String] ?? []
+                Text(groups.isEmpty
+                     ? "SIN APP GROUP EN LA FIRMA: worse_query no puede trabajar"
+                     : "APP GROUPS: \(groups.joined(separator: ", "))")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(groups.isEmpty
+                                     ? Color(red: 1.0, green: 0.42, blue: 0.38).opacity(0.95)
+                                     : Premium.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !mismatch.isEmpty {
                 Text(mismatch)
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
