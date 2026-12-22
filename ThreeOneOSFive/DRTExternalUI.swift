@@ -1877,10 +1877,159 @@ private struct NexusCareerModeButton3105: View {
     }
 }
 
+/// Headline numbers of the selected mode. This is the row that carries the
+/// premium look: four big figures, gradient numerals and tabular digits.
+private struct NexusCareerHero3105: View {
+    private struct Tile: Identifiable {
+        let id: String
+        let caption: String
+        let symbol: String
+        let value: String
+    }
+
+    let metrics: [(String, String)]
+    let tint: Color
+
+    private var tiles: [Tile] {
+        let wanted: [(String, String, String)] = [
+            ("ELIMINACIONES", "BALAS", "scope"),
+            ("K/D", "RATIO K/D", "chart.line.uptrend.xyaxis"),
+            ("VICTORIAS %", "VICTORIAS", "chart.pie"),
+            ("DAÑO POR PARTIDA", "DAÑO MEDIO", "bolt"),
+        ]
+        return wanted.compactMap { key, caption, symbol in
+            guard let value = metrics.first(where: { $0.0.uppercased() == key })?.1,
+                  !value.isEmpty else { return nil }
+            return Tile(id: key, caption: caption, symbol: symbol, value: value)
+        }
+    }
+
+    var body: some View {
+        if !tiles.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(tiles) { tile in
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 4) {
+                            Image(systemName: tile.symbol)
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(tint)
+                            Text(tile.caption)
+                                .font(.system(size: 7, weight: .heavy))
+                                .tracking(0.9)
+                                .foregroundStyle(.white.opacity(0.5))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        Text(tile.value)
+                            .font(.system(size: 19, weight: .black, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(LinearGradient(
+                                colors: [.white, tint.opacity(0.88)],
+                                startPoint: .top, endPoint: .bottom))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 11)
+                    .background(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.085), Color.white.opacity(0.022)],
+                            startPoint: .top, endPoint: .bottom),
+                        in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(colors: [tint.opacity(0.34), .white.opacity(0.07)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                lineWidth: 1))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(tile.caption + ": " + tile.value)
+                }
+            }
+        }
+    }
+}
+
+/// One metric compared across the available modes. Gives the panel a shape
+/// instead of a plain list of numbers.
+private struct NexusCareerModeCompare3105: View {
+    struct Entry: Identifiable {
+        let id: String
+        let mode: String
+        let value: Double
+        let text: String
+    }
+
+    let entries: [Entry]
+    let tint: Color
+
+    private var peak: Double {
+        max(entries.map { $0.value }.max() ?? 0, 1)
+    }
+
+    var body: some View {
+        if entries.count > 1 {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(tint)
+                    Text("COMPARATIVA POR MODO")
+                        .font(.system(size: 9, weight: .heavy))
+                        .tracking(1.2)
+                        .foregroundStyle(.white.opacity(0.52))
+                }
+                ForEach(entries) { entry in
+                    HStack(spacing: 10) {
+                        Text(entry.mode)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.82))
+                            .frame(width: 58, alignment: .leading)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.06))
+                                Capsule()
+                                    .fill(LinearGradient(
+                                        colors: [tint, tint.opacity(0.38)],
+                                        startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: max(3, geo.size.width * (entry.value / peak)))
+                            }
+                        }
+                        .frame(height: 8)
+                        Text(entry.text)
+                            .font(.system(size: 11, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .frame(width: 52, alignment: .trailing)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(entry.mode + ": " + entry.text)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .background(Color.white.opacity(0.03),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        }
+    }
+}
+
 private struct NexusCareerHologram3105: View {
     private struct Metric: Identifiable {
         let id: Int
         let key: String
+        // The provider labels arrive in mixed case ("Partidas"), the panel
+        // works with uppercase keys. Matching has to ignore the case.
+        let lookupKey: String
         let label: String
         let value: String
         let symbol: String
@@ -1903,7 +2052,7 @@ private struct NexusCareerHologram3105: View {
                                "VICTORIAS %", "MUERTES"]
 
     private func metricInfo(_ key: String) -> (String, String) {
-        switch key {
+        switch key.uppercased() {
         case "PARTIDAS": return ("PARTIDAS", "gamecontroller")
         case "VICTORIAS": return ("VICTORIAS", "trophy")
         case "ELIMINACIONES": return ("ELIMINACIONES", "scope")
@@ -1921,12 +2070,13 @@ private struct NexusCareerHologram3105: View {
     private var items: [Metric] {
         metrics.enumerated().map { index, item in
             let info = metricInfo(item.0)
-            return Metric(id: index, key: item.0, label: info.0, value: item.1, symbol: info.1)
+            return Metric(id: index, key: item.0, lookupKey: item.0.uppercased(),
+                          label: info.0, value: item.1, symbol: info.1)
         }
     }
 
     private var primary: [Metric] {
-        primaryKeys.compactMap { key in items.first { $0.key == key } }
+        primaryKeys.compactMap { key in items.first { $0.lookupKey == key } }
     }
 
     private var extra: [Metric] {
@@ -1935,7 +2085,7 @@ private struct NexusCareerHologram3105: View {
 
     private var chartValues: [(label: String, value: Double)] {
         ["PARTIDAS", "VICTORIAS", "ELIMINACIONES"].compactMap { key in
-            guard let raw = items.first(where: { $0.key == key })?.value,
+            guard let raw = items.first(where: { $0.lookupKey == key })?.value,
                   let value = Double(raw.replacingOccurrences(of: ",", with: "")
                       .replacingOccurrences(of: " ", with: "")),
                   value.isFinite, value >= 0 else { return nil }
@@ -3503,6 +3653,15 @@ private struct DRTExternalPanel: View {
             guard item.0.hasPrefix(prefix) else { return nil }
             return (String(item.0.dropFirst(prefix.count)), item.1)
         }
+        // The same headline metric across every mode, for the comparison bars.
+        let comparison: [NexusCareerModeCompare3105.Entry] = available.compactMap { mode in
+            let modePrefix = "BR · \(mode) · "
+            guard let raw = profile.statistics.first(where: { $0.0.hasPrefix(modePrefix) })?.1,
+                  let number = Double(raw.replacingOccurrences(of: ",", with: "")
+                      .replacingOccurrences(of: " ", with: "")),
+                  number.isFinite, number >= 0 else { return nil }
+            return NexusCareerModeCompare3105.Entry(id: mode, mode: mode, value: number, text: raw)
+        }
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Image(systemName: "chart.xyaxis.line")
@@ -3541,6 +3700,10 @@ private struct DRTExternalPanel: View {
                     .font(.footnote).foregroundStyle(.secondary)
                     .padding(12)
             } else {
+                NexusCareerHero3105(metrics: metrics, tint: tint)
+                if !comparison.isEmpty {
+                    NexusCareerModeCompare3105(entries: comparison, tint: tint)
+                }
                 NexusCareerHologram3105(metrics: metrics, mode: selected, tint: tint)
             }
         }
