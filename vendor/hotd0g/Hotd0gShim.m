@@ -388,6 +388,61 @@ NSDictionary *hd_connect(void) {
               @"shortcutCount": @(-1) };
 }
 
+/// The bundle id the VoiceShortcuts daemon uses to identify this app: the
+/// application-identifier of the signature with the team id removed, or the
+/// signing identifier when there is none. The daemon only answers apps it can
+/// match to an installed app, so a signer that writes another id into the
+/// signature than the one iOS installed the app under gets the connection cut
+/// off: XPC interrupted, then 4097, and the grant never arrives.
+static NSString *HDClientBundleID(void) {
+    typedef id (*CreateTaskFunc)(CFAllocatorRef);
+    typedef CFTypeRef (*CopyValueFunc)(id, CFStringRef, CFTypeRef *);
+    typedef CFStringRef (*CopySigningIdFunc)(id, CFTypeRef *);
+    static CreateTaskFunc createTask = NULL;
+    static CopyValueFunc copyValue = NULL;
+    static CopySigningIdFunc copySigning = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        createTask = (CreateTaskFunc)dlsym(RTLD_DEFAULT, "SecTaskCreateFromSelf");
+        copyValue = (CopyValueFunc)dlsym(RTLD_DEFAULT, "SecTaskCopyValueForEntitlement");
+        copySigning = (CopySigningIdFunc)dlsym(RTLD_DEFAULT, "SecTaskCopySigningIdentifier");
+    });
+    if (!createTask || !copyValue || !copySigning) return nil;
+    id task = createTask(kCFAllocatorDefault);
+    if (!task) return nil;
+    NSString *appID = nil, *signing = nil;
+    CFTypeRef value = copyValue(task, CFSTR("application-identifier"), NULL);
+    if (value && CFGetTypeID(value) == CFStringGetTypeID()) {
+        appID = (__bridge_transfer NSString *)value;
+    } else if (value) {
+        CFRelease(value);
+    }
+    CFStringRef identifier = copySigning(task, NULL);
+    if (identifier) signing = (__bridge_transfer NSString *)identifier;
+    CFRelease((__bridge CFTypeRef)task);
+    if (appID.length) {
+        NSRange dot = [appID rangeOfString:@"."];
+        if (dot.location == NSNotFound) return appID;
+        NSString *bundle = [appID substringFromIndex:NSMaxRange(dot)];
+        return bundle.length ? bundle : nil;
+    }
+    return signing.length ? signing : nil;
+}
+
+/// The reason the daemon would refuse this app, or nil when the signature
+/// identifies it the same way iOS installed it.
+static NSString *HDSignatureMismatch(void) {
+    NSString *seen = HDClientBundleID();
+    NSString *installed = [NSBundle mainBundle].bundleIdentifier ?: @"";
+    if (!seen.length) {
+        return @"the signature has neither an application-identifier nor a signing identifier: the daemon cannot identify the app";
+    }
+    if (installed.length && [seen isEqualToString:installed]) return nil;
+    return [NSString stringWithFormat:
+            @"the signature identifies the app as %@ but iOS installed it as %@: sign it again so the application-identifier matches the bundle id",
+            seen, installed.length ? installed : @"(nothing)"];
+}
+
 NSDictionary *hd_grant(NSString *path) {
     // The daemon is known to be silent: do not wait for it again. The check
     // comes BEFORE the connect, because a silent daemon also fails the
@@ -495,6 +550,13 @@ NSDictionary *hd_grant(NSString *path) {
     }
     if (!replied) {
         L(@"  resolveBookmarkData -> NO REPLY after 2 attempts");
+        NSString *mismatch = HDSignatureMismatch();
+        if (mismatch) {
+            L(@"  signature: %@", mismatch);
+            return @{ @"ok": @NO, @"stage": @"timeout", @"tokenClass": @"none",
+                      @"tokenBytes": @0, @"handle": @(-1), @"before": before, @"after": before,
+                      @"error": mismatch };
+        }
         return @{ @"ok": @NO, @"stage": @"timeout", @"tokenClass": @"none",
                   @"tokenBytes": @0, @"handle": @(-1), @"before": before, @"after": before,
                   @"error": @"no reply within 8s" };
@@ -559,6 +621,8 @@ NSDictionary *hd_identity(void) {
                 (long)v.minorVersion, (long)v.patchVersion],
         @"build": build,
         @"bundleID": [NSBundle mainBundle].bundleIdentifier ?: @"",
+        @"clientID": HDClientBundleID() ?: @"",
+        @"signatureMismatch": HDSignatureMismatch() ?: @"",
         @"pid": @(getpid()),
         @"uid": @(getuid()),
     };

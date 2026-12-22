@@ -4236,6 +4236,8 @@ private struct DRTExternalPanel: View {
         let status = FFHotd0gStatusText()
         let carrier = FFHotd0gCarrierReady()
         let failure = FFHotd0gFailureReason()
+        let identity = hd_identity() as? [String: Any] ?? [:]
+        let mismatch = identity["signatureMismatch"] as? String ?? ""
         let tint = failure == nil
             ? Color(red: 0.16, green: 0.98, blue: 0.43)
             : Color(red: 1.0, green: 0.72, blue: 0.30)
@@ -4259,6 +4261,12 @@ private struct DRTExternalPanel: View {
                 infoChip(carrier ? "CARRIER LISTO" : "SIN CARRIER",
                          tint: carrier ? Color(red: 0.16, green: 0.98, blue: 0.43)
                                        : Color(red: 1.0, green: 0.72, blue: 0.30))
+            }
+            if !mismatch.isEmpty {
+                Text(mismatch)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.38).opacity(0.95))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let failure, !failure.isEmpty {
                 Text(failure)

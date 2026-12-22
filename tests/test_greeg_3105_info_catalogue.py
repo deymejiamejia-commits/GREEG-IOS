@@ -83,6 +83,8 @@ class InfoScreenTests(unittest.TestCase):
         self.assertIn("FFHotd0gStatusText()", UI)
         self.assertIn("FFHotd0gCarrierReady()", UI)
         self.assertIn("FFHotd0gFailureReason()", UI)
+        self.assertIn("hd_identity()", UI)
+        self.assertIn("signatureMismatch", UI)
         self.assertIn("infoAccessCard", UI)
 
     def test_the_page_is_reachable_from_the_dock_and_the_tab_strip(self):
