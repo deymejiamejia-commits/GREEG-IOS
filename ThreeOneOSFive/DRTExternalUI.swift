@@ -1109,13 +1109,14 @@ struct DRTExternalRootView: View {
 }
 
 private enum NexusInterfaceTab: String, CaseIterable, Decodable {
-    case home, status, holograms
+    case home, status, holograms, info
 
     var title: String {
         switch self {
         case .home: return "INICIO"
         case .status: return "ESTADISTICAS"
         case .holograms: return "HOLOGRAMAS"
+        case .info: return "INFO"
         }
     }
 
@@ -1124,6 +1125,7 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
         case .home: return "scope"
         case .status: return "chart.bar"
         case .holograms: return "cube"
+        case .info: return "info.circle.fill"
         }
     }
 }
@@ -1235,7 +1237,10 @@ private final class NexusInterfaceAppearance: ObservableObject {
         } else {
             order = defaults
         }
-        let visible = order.filter { $0 == .home || pageEnabled($0.rawValue) }
+        // The Info page is local: the version catalogue travels with the
+        // binary, so it is available whatever the server publishes.
+        let withInfo = order.contains(.info) ? order : order + [.info]
+        let visible = withInfo.filter { $0 == .home || $0 == .info || pageEnabled($0.rawValue) }
         return visible.contains(.home) ? visible : [.home]
     }
 
@@ -2397,7 +2402,7 @@ private struct NexusCareerHologram3105: View {
     }
 }
 
-private enum NexusHomePage: String { case holograms, status }
+private enum NexusHomePage: String { case holograms, status, info }
 private struct NexusFreeFireProfile {
     let uid: String
     let avatarID: String?
@@ -2816,6 +2821,10 @@ private struct NexusNativeHome: View {
                 homeTabLabel("HOLOGRAMAS", icon: "square.grid.2x2.fill", selected: false)
             }
             .buttonStyle(.plain)
+            Button { openPage(.info) } label: {
+                homeTabLabel("INFO", icon: "info.circle.fill", selected: false)
+            }
+            .buttonStyle(.plain)
         }
         .padding(7)
         .background {
@@ -3194,6 +3203,7 @@ private struct DRTExternalPanel: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @Environment(\.accessibilityReduceMotion) private var navigationReduceMotion
     @State private var nativePage: NexusHomePage?
+    @State private var expandedCatalogueMajors: Set<Int> = []
     @State private var catalogRevealed = false
     @State private var backdropPlayer: AVQueuePlayer?
     @State private var backdropLooper: AVPlayerLooper?
@@ -4063,6 +4073,292 @@ private struct DRTExternalPanel: View {
         .task { await appearance.refresh() }
     }
 
+    // MARK: - Version catalogue
+
+    /// The catalogue of the iOS versions the application covers: the device it
+    /// runs on and, for every major release, the ranges and the builds where
+    /// it works. The data comes from the generated version matrix, so this
+    /// screen cannot drift from the policy the app actually applies.
+    private var nativeInfoPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 13) {
+                infoPageHeader
+                infoDeviceCard
+                Text("CATÁLOGO POR VERSIÓN")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1.6)
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(.top, 4)
+                ForEach(catalogueGroups) { group in
+                    infoCatalogueGroup(group)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            RadialGradient(colors: [Color(red: 0.075, green: 0.10, blue: 0.15),
+                                    Color.black], center: .topLeading,
+                           startRadius: 10, endRadius: 500)
+                .ignoresSafeArea()
+        }
+        .onAppear {
+            // The release the device runs on starts open: it is the one the
+            // user came looking for.
+            if expandedCatalogueMajors.isEmpty {
+                expandedCatalogueMajors.insert(currentIOSMajor)
+            }
+        }
+    }
+
+    private var infoPageHeader: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "square.stack.3d.up.fill")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                .frame(width: 42, height: 42)
+                .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("ITUNES STORE")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .tracking(1.6)
+                Text("CATÁLOGO DE VERSIONES")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .tracking(1.3)
+                    .foregroundStyle(.white.opacity(0.48))
+            }
+            Spacer()
+            Button { closeNativePage() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 42, height: 42)
+                    .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+                    .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.12)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cerrar")
+        }
+        .foregroundStyle(.white)
+    }
+
+    private var infoDeviceCard: some View {
+        let tuple = AppInfo.versionTuple
+        let version = tuple.patch > 0
+            ? "\(tuple.major).\(tuple.minor).\(tuple.patch)"
+            : "\(tuple.major).\(tuple.minor)"
+        let build = AppInfo.osBuild
+        let machine = AppInfo.displayMachineName
+        let model = GestaltRegionService.siriNativeModels.first { $0.id == machine }?.name
+            ?? machine
+        let supported = ExploitSupportPolicy.isSupported(
+            major: tuple.major, minor: tuple.minor, patch: tuple.patch, build: build)
+        let matched = ExploitSupportPolicy.matchingCatalogueEntry(
+            major: tuple.major, minor: tuple.minor, patch: tuple.patch, build: build)
+        let backend = SandboxAccess.backend.displayName
+        let carrier = matched?.requiresCarrier
+            ?? ExploitSupportPolicy.requiresFileProviderCarrier(
+                major: tuple.major, minor: tuple.minor, patch: tuple.patch, build: build)
+        let tint = supported
+            ? Color(red: 0.16, green: 0.98, blue: 0.43)
+            : Color(red: 1.0, green: 0.42, blue: 0.38)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "iphone.gen3")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                Text("ESTE DISPOSITIVO")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(.white.opacity(0.55))
+                Spacer(minLength: 0)
+                Text(supported ? "SOPORTADA" : "FUERA DE RANGO")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(tint.opacity(0.13), in: Capsule())
+                    .overlay(Capsule().strokeBorder(tint.opacity(0.32)))
+            }
+            Text("iOS \(version)")
+                .font(.system(size: 27, weight: .bold, design: .rounded))
+                .tracking(-0.6)
+                .foregroundStyle(.white)
+            Text(model)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.72))
+            HStack(spacing: 6) {
+                infoChip("BUILD \(build)", tint: .white.opacity(0.62))
+                infoChip("BACKEND \(backend)", tint: Color(red: 0.24, green: 0.86, blue: 1.0))
+                if carrier {
+                    infoChip("CARRIER", tint: Color(red: 1.0, green: 0.72, blue: 0.30))
+                }
+            }
+            if let matched {
+                Text("RANGO \(matched.range)")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(1.1)
+                    .foregroundStyle(.white.opacity(0.62))
+            }
+        }
+        .padding(15)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18).strokeBorder(LinearGradient(
+                colors: [.white.opacity(0.22),
+                         Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.38)],
+                startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        }
+    }
+
+    private func infoChip(_ title: String, tint: Color) -> some View {
+        Text(title)
+            .font(.system(size: 8, weight: .bold, design: .monospaced))
+            .tracking(0.9)
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(tint.opacity(0.12), in: Capsule())
+            .overlay(Capsule().strokeBorder(tint.opacity(0.28)))
+    }
+
+    private func infoCatalogueGroup(_ group: ExploitSupportPolicy.CatalogueGroup) -> some View {
+        let entries = catalogueEntries(ids: group.entryIDs)
+        let current = group.major == currentIOSMajor
+        let expanded = expandedCatalogueMajors.contains(group.major)
+        let countLabel = entries.count == 1 ? "RANGO" : "RANGOS"
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                if expanded {
+                    expandedCatalogueMajors.remove(group.major)
+                } else {
+                    expandedCatalogueMajors.insert(group.major)
+                }
+            } label: {
+                HStack(spacing: 9) {
+                    Text("iOS \(group.major)")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    if current {
+                        Text("ESTE DISPOSITIVO")
+                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                            .tracking(1.0)
+                            .foregroundStyle(Color(red: 0.16, green: 0.98, blue: 0.43))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.13),
+                                        in: Capsule())
+                    }
+                    Spacer(minLength: 0)
+                    Text("\(entries.count) \(countLabel)")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .tracking(1.0)
+                        .foregroundStyle(.white.opacity(0.48))
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("iOS \(group.major)")
+            if expanded {
+                VStack(spacing: 8) {
+                    ForEach(entries) { entry in
+                        infoCatalogueRow(entry)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+            }
+        }
+        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16).strokeBorder(
+                current ? Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.42)
+                        : .white.opacity(0.1), lineWidth: 1)
+        }
+    }
+
+    private func infoCatalogueRow(_ entry: ExploitSupportPolicy.CatalogueEntry) -> some View {
+        let verified = entry.tier == "verified"
+        let tint = verified
+            ? Color(red: 0.16, green: 0.98, blue: 0.43)
+            : Color(red: 1.0, green: 0.72, blue: 0.30)
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                Text(entry.range)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                Spacer(minLength: 0)
+                infoChip(verified ? "VERIFICADA" : "EXPERIMENTAL", tint: tint)
+            }
+            HStack(spacing: 6) {
+                infoChip(infoBackendLabel(entry.backend),
+                         tint: Color(red: 0.24, green: 0.86, blue: 1.0))
+                ForEach(entry.alsoRuns, id: \.self) { alternative in
+                    infoChip("TAMBIÉN \(infoBackendLabel(alternative))", tint: .white.opacity(0.5))
+                }
+            }
+            if !entry.builds.isEmpty {
+                HStack(spacing: 5) {
+                    ForEach(entry.builds, id: \.self) { build in
+                        Text(build)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.72))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.07),
+                                        in: RoundedRectangle(cornerRadius: 7))
+                    }
+                }
+            }
+            if entry.requiresCarrier {
+                infoChip("REQUIERE EL CARRIER DE ICLOUD DRIVE", tint: tint)
+            }
+            if !verified {
+                infoChip("SOLO CON VERSIONES NO VERIFICADAS ACTIVADAS", tint: tint)
+            }
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var catalogueGroups: [ExploitSupportPolicy.CatalogueGroup] {
+        ExploitSupportPolicy.catalogueGroups
+    }
+
+    private var currentIOSMajor: Int {
+        AppInfo.versionTuple.major
+    }
+
+    private func catalogueEntries(ids: [String]) -> [ExploitSupportPolicy.CatalogueEntry] {
+        let byID = Dictionary(
+            uniqueKeysWithValues: ExploitSupportPolicy.catalogue.map { ($0.id, $0) })
+        return ids.compactMap { byID[$0] }
+    }
+
+    private func infoBackendLabel(_ name: String) -> String {
+        // The parameter is not called "backend": the backend switch checker
+        // reads every switch over that name as a SandboxBackend switch.
+        switch name {
+        case "kernel": return "KERNEL"
+        case "badQuery": return "BAD_QUERY"
+        case "worseQuery": return "WORSE_QUERY"
+        case "hotd0g": return "HOTD0G"
+        default: return name.uppercased()
+        }
+    }
+
     private func interfaceTabs(selected: NexusInterfaceTab?, compact: Bool = false) -> some View {
         HStack(spacing: 8) {
             ForEach(appearance.tabs, id: \.self) { tab in
@@ -4075,6 +4371,7 @@ private struct DRTExternalPanel: View {
                         case .home: closeNativePage()
                         case .status: openNativePage(.status)
                         case .holograms: openNativePage(.holograms)
+                        case .info: openNativePage(.info)
                         }
                     } label: {
                         hologramTab(tab.title, icon: tab.icon, selected: false, compact: compact)
@@ -4287,6 +4584,8 @@ private struct DRTExternalPanel: View {
                 Group {
                     if nativePage == .status {
                         compactStatusPage
+                    } else if nativePage == .info {
+                        nativeInfoPage
                     } else {
                         nativeSectionsPage(nativePage)
                     }

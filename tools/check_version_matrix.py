@@ -180,6 +180,23 @@ def main():
     check("the metadata scan holds a sandbox grant while it reads",
           "withContainerTraversalGrant(path: appDataRoot)" in store)
 
+    print("version catalogue")
+    catalogue = read(gen.SWIFT_PATH)
+    catalogue_ids = re.findall(r'CatalogueEntry\(id: "([^"]+)"', catalogue)
+    check("the catalogue lists every matrix entry, in order",
+          catalogue_ids == [entry["id"] for entry in matrix["entries"]],
+          "found %d" % len(catalogue_ids))
+    floor = int(str(matrix["app"]["minimum_os"]).split(".")[0])
+    expected_majors = sorted({entry["major"] for entry in matrix["entries"]
+                              if entry["major"] >= floor})
+    group_majors = [int(value) for value in
+                     re.findall(r"CatalogueGroup\(major: ([0-9]+)", catalogue)]
+    check("the catalogue is grouped by major release, oldest first",
+          group_majors == expected_majors,
+          "found %s, expected %s" % (group_majors, expected_majors))
+    check("the catalogue can resolve the running build",
+          "matchingCatalogueEntry" in catalogue)
+
     print("user-facing ranges")
     for lang in ("en", "vi", "zh-Hans"):
         path = gen.STRINGS_PATHS[lang]

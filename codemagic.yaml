@@ -127,6 +127,7 @@ workflows:
           python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_container_access.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_container_resolution.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_info_catalogue.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
           python3 -m unittest discover -s tests -p 'test_greeg_3105_security_guard_fail_closed.py'

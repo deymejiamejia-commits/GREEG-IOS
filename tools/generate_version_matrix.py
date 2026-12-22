@@ -208,6 +208,36 @@ def render_swift(matrix):
                 "true" if "fileprovider_carrier" in entry.get("requires", []) else "false"),
         ]))
 
+    # The catalogue the Info screen shows: every range of the matrix, the
+    # builds it is limited to and the backend that serves it. It is emitted in
+    # the order of the matrix so the index of an entry matches its rule.
+    catalogue_entries = []
+    for entry in matrix["entries"]:
+        also = ", ".join('"%s"' % name for name in entry.get("also_runs", []))
+        builds = ", ".join('"%s"' % build for build in entry.get("builds", []))
+        catalogue_entries.append(NL.join([
+            '        CatalogueEntry(id: "%s", range: "%s", tier: "%s", backend: "%s",'
+            % (entry["id"], entry["range"], entry["tier"], entry.get("backend") or ""),
+            '                         alsoRuns: [%s], major: %d, builds: [%s], buildStrict: %s,'
+            % (also, entry["major"], builds,
+               "true" if entry.get("builds_strict") else "false"),
+            '                         requiresCarrier: %s),'
+            % ("true" if "fileprovider_carrier" in entry.get("requires", []) else "false"),
+        ]))
+
+    # Grouped by iOS major release, oldest first. The application itself does
+    # not run below its floor, so those ranges are not advertised.
+    group_ids = {}
+    for entry in matrix["entries"]:
+        if entry["major"] < major_min:
+            continue
+        group_ids.setdefault(entry["major"], []).append(entry["id"])
+    catalogue_groups = []
+    for major in sorted(group_ids):
+        ids = ", ".join('"%s"' % entry_id for entry_id in group_ids[major])
+        catalogue_groups.append(
+            '        CatalogueGroup(major: %d, entryIDs: [%s]),' % (major, ids))
+
     constants = []
     for entry_id, constant in RANGE_CONSTANTS.items():
         entry = next(e for e in matrix["entries"] if e["id"] == entry_id)
@@ -363,6 +393,48 @@ enum ExploitSupportPolicy {
         return nil
     }
 
+    // MARK: - Catalogue
+
+    /// One range of the version catalogue, exactly as the matrix describes it.
+    struct CatalogueEntry: Identifiable {
+        let id: String
+        let range: String
+        let tier: String
+        let backend: String
+        let alsoRuns: [String]
+        let major: Int
+        let builds: [String]
+        let buildStrict: Bool
+        let requiresCarrier: Bool
+    }
+
+    /// The catalogue grouped by iOS major release.
+    struct CatalogueGroup: Identifiable {
+        let major: Int
+        let entryIDs: [String]
+        var id: Int { major }
+    }
+
+    /// Every range of the matrix, in the order of the matrix.
+    static let catalogue: [CatalogueEntry] = [
+%(catalogue_entries)s
+    ]
+
+    /// The same catalogue grouped by iOS major release, oldest first.
+    static let catalogueGroups: [CatalogueGroup] = [
+%(catalogue_groups)s
+    ]
+
+    /// The entry that covers the running build, if the matrix covers it.
+    static func matchingCatalogueEntry(major: Int, minor: Int, patch: Int, build: String?) -> CatalogueEntry? {
+        for (index, rule) in rules.enumerated()
+        where rule.matches(major: major, minor: minor, patch: patch, build: build) {
+            guard index < catalogue.count else { return nil }
+            return catalogue[index]
+        }
+        return nil
+    }
+
     /// True when any verified backend covers this build.
     static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
         if rules.contains(where: {
@@ -417,6 +489,8 @@ enum ExploitSupportPolicy {
         "plist_key": opt_in["info_plist_key"],
         "defaults_key": opt_in["user_defaults_key"],
         "rules": NL.join(rules),
+        "catalogue_entries": NL.join(catalogue_entries),
+        "catalogue_groups": NL.join(catalogue_groups),
         "constants": NL.join(constants),
         "public_versions": public_versions,
         "public_minor_table": public_minor_table,

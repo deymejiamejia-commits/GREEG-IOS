@@ -177,6 +177,90 @@ enum ExploitSupportPolicy {
         return nil
     }
 
+    // MARK: - Catalogue
+
+    /// One range of the version catalogue, exactly as the matrix describes it.
+    struct CatalogueEntry: Identifiable {
+        let id: String
+        let range: String
+        let tier: String
+        let backend: String
+        let alsoRuns: [String]
+        let major: Int
+        let builds: [String]
+        let buildStrict: Bool
+        let requiresCarrier: Bool
+    }
+
+    /// The catalogue grouped by iOS major release.
+    struct CatalogueGroup: Identifiable {
+        let major: Int
+        let entryIDs: [String]
+        var id: Int { major }
+    }
+
+    /// Every range of the matrix, in the order of the matrix.
+    static let catalogue: [CatalogueEntry] = [
+        CatalogueEntry(id: "ios17-kernel", range: "17.0–17.7.x", tier: "verified", backend: "kernel",
+                         alsoRuns: ["hotd0g"], major: 17, builds: [], buildStrict: false,
+                         requiresCarrier: false),
+        CatalogueEntry(id: "ios18-kernel", range: "18.0–18.7.1", tier: "verified", backend: "kernel",
+                         alsoRuns: ["hotd0g"], major: 18, builds: [], buildStrict: false,
+                         requiresCarrier: false),
+        CatalogueEntry(id: "ios18-hotd0g", range: "18.7.2+", tier: "verified", backend: "hotd0g",
+                         alsoRuns: [], major: 18, builds: [], buildStrict: false,
+                         requiresCarrier: true),
+        CatalogueEntry(id: "ios26-badquery", range: "26.0–26.6.1", tier: "verified", backend: "badQuery",
+                         alsoRuns: ["worseQuery"], major: 26, builds: [], buildStrict: false,
+                         requiresCarrier: false),
+        CatalogueEntry(id: "ios26-worsquery", range: "26.6.2–26.7.2", tier: "verified", backend: "worseQuery",
+                         alsoRuns: [], major: 26, builds: [], buildStrict: false,
+                         requiresCarrier: false),
+        CatalogueEntry(id: "ios27-wq-verified", range: "27.0–27.2.1", tier: "verified", backend: "worseQuery",
+                         alsoRuns: [], major: 27, builds: [], buildStrict: false,
+                         requiresCarrier: false),
+        CatalogueEntry(id: "ios27-wq-273b1", range: "27.3 beta 1", tier: "verified", backend: "worseQuery",
+                         alsoRuns: ["hotd0g"], major: 27, builds: ["24C5037i"], buildStrict: true,
+                         requiresCarrier: false),
+        CatalogueEntry(id: "ios15-hotd0g", range: "15.0+", tier: "verified", backend: "hotd0g",
+                         alsoRuns: [], major: 15, builds: [], buildStrict: false,
+                         requiresCarrier: false),
+        CatalogueEntry(id: "ios16-hotd0g", range: "16.0+", tier: "verified", backend: "hotd0g",
+                         alsoRuns: [], major: 16, builds: [], buildStrict: false,
+                         requiresCarrier: false),
+        CatalogueEntry(id: "ios18-hotd0g-full", range: "18.0-18.7.1", tier: "verified", backend: "hotd0g",
+                         alsoRuns: [], major: 18, builds: [], buildStrict: false,
+                         requiresCarrier: true),
+        CatalogueEntry(id: "ios27-hotd0g-273", range: "27.3 beta 2+", tier: "verified", backend: "hotd0g",
+                         alsoRuns: [], major: 27, builds: ["24C5049d", "24C5049f", "24C5058a", "24C69"], buildStrict: true,
+                         requiresCarrier: true),
+        CatalogueEntry(id: "ios27-hotd0g-exp-2722", range: "27.2.2+", tier: "experimental", backend: "hotd0g",
+                         alsoRuns: [], major: 27, builds: [], buildStrict: false,
+                         requiresCarrier: true),
+        CatalogueEntry(id: "ios27-hotd0g-exp-274", range: "27.4+", tier: "experimental", backend: "hotd0g",
+                         alsoRuns: [], major: 27, builds: ["24D5036h"], buildStrict: false,
+                         requiresCarrier: true),
+    ]
+
+    /// The same catalogue grouped by iOS major release, oldest first.
+    static let catalogueGroups: [CatalogueGroup] = [
+        CatalogueGroup(major: 16, entryIDs: ["ios16-hotd0g"]),
+        CatalogueGroup(major: 17, entryIDs: ["ios17-kernel"]),
+        CatalogueGroup(major: 18, entryIDs: ["ios18-kernel", "ios18-hotd0g", "ios18-hotd0g-full"]),
+        CatalogueGroup(major: 26, entryIDs: ["ios26-badquery", "ios26-worsquery"]),
+        CatalogueGroup(major: 27, entryIDs: ["ios27-wq-verified", "ios27-wq-273b1", "ios27-hotd0g-273", "ios27-hotd0g-exp-2722", "ios27-hotd0g-exp-274"]),
+    ]
+
+    /// The entry that covers the running build, if the matrix covers it.
+    static func matchingCatalogueEntry(major: Int, minor: Int, patch: Int, build: String?) -> CatalogueEntry? {
+        for (index, rule) in rules.enumerated()
+        where rule.matches(major: major, minor: minor, patch: patch, build: build) {
+            guard index < catalogue.count else { return nil }
+            return catalogue[index]
+        }
+        return nil
+    }
+
     /// True when any verified backend covers this build.
     static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
         if rules.contains(where: {

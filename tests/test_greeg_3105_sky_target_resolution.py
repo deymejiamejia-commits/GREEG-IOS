@@ -31,7 +31,7 @@ class RemovedSkyTargetResolutionTests(unittest.TestCase):
             "VISTA PREVIA · CIELO MOD",
         ):
             self.assertNotIn(obsolete, UI)
-        self.assertIn("private enum NexusHomePage: String { case holograms, status }", UI)
+        self.assertIn("private enum NexusHomePage: String { case holograms, status, info }", UI)
         self.assertNotIn("showingTextureOptions", UI)
         self.assertNotIn("shortcutTextureSelection", UI)
 
