@@ -94,6 +94,12 @@ class HoloElectricoTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0,
                          "the pinned source commit does not contain HOLO ELECTRICO.3105")
 
+    def test_publication_procedure_is_documented(self):
+        doc = (ROOT / "docs" / "GREEG_3105_LOGIN_Y_PARCHES_PRIVADOS.md").read_text(encoding="utf-8")
+        self.assertIn("source_commit", doc)
+        self.assertIn("HOLO ELECTRICO.3105", doc)
+        self.assertIn("seed-from-github", doc)
+
     def test_builder_registers_the_slot_in_the_catalog(self):
         self.assertIn('"holo_relieve": "HOLO RELIEVE.3105"', BUILDER)
         self.assertIn("THREE_HOLOGRAM_SLOTS", BUILDER)

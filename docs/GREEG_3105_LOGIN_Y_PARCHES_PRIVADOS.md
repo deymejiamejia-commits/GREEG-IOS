@@ -39,6 +39,35 @@ Antes de publicar una IPA comprueba con una key real:
 6. Inspeccionar el `Assets.car` final: no debe contener datasets de
    parches ni archivos `.3105` accesibles directamente.
 
+## Catálogo privado y publicación de un holograma nuevo
+
+El perfil `three_holograms` publica 14 opciones: las 8 de AIM y 6 hologramas
+(`holo_relieve`, `holo_electrico`, `holo_neblusa`, `holo_tocino`,
+`holo_marihuana`, `holo_fantasmas`). El cliente exige 13 (las 8 de AIM y 5
+hologramas) y acepta los 14, de modo que un catálogo sin `holo_electrico`
+sigue siendo válido para la app.
+
+El servicio descarga los paquetes del commit fijado en `source_commit`
+(`services/greeg_3105_private/main.py`). Ese pin debe apuntar a un commit que
+contenga **todos** los archivos de `private_packages_3105/`:
+
+1. Copia el paquete en `private_packages_3105/` con el nombre exacto del
+   registro en `holo_files` (por ejemplo `HOLO ELECTRICO.3105`).
+2. Registra el slot en `THREE_HOLOGRAM_SLOTS` y en `holo_files`.
+3. Commitea el paquete y mueve `source_commit` a ese commit. Si el pin no
+   avanza, el seed falla con un archivo ausente en vez de publicar la opción.
+4. Despliega la rama `itunes-store` en Render con
+   `ITUNES_STORE_CATALOG_PROFILE=three_holograms`.
+5. Ejecuta `POST /internal/private-storage/seed-from-github` con la cabecera
+   `Authorization: Bearer <ITUNES_STORE_PRIVATE_ADMIN_TOKEN>`. El servicio
+   descarga y revalida los 14 paquetes antes de publicar el manifiesto.
+6. En la app, la tarjeta nueva aparece con el arte incluido en la IPA
+   (`ITunesHoloElectrico`) y el título `HOLO ELECTRICO`.
+
+El paquete de un holograma es un *asset bundle* de Unity que reemplaza el
+bundle de shaders del juego: no se puede sintetizar desde una imagen. La
+imagen solo sirve para la tarjeta de la interfaz.
+
 ## Limitaciones
 
 Un paquete que finalmente se utiliza en un dispositivo puede ser
