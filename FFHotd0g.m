@@ -101,8 +101,10 @@ int64_t FFHotd0gGrantPath(NSString *path, BOOL allowMissing) {
     if ([photos[@"error"] length]) {
         [failures addObject:[NSString stringWithFormat:@"photos: %@", photos[@"error"]]];
     }
-    if ([byInode[@"error"] length]) {
-        [failures addObject:[NSString stringWithFormat:@"inode: %@", byInode[@"error"]]];
+    // The inode route reports its reason in "detail", not in "error".
+    NSString *inodeReason = byInode[@"error"] ?: byInode[@"detail"];
+    if ([inodeReason length]) {
+        [failures addObject:[NSString stringWithFormat:@"inode: %@", inodeReason]];
     }
     NSString *reason = failures.count ? [failures componentsJoinedByString:@"; "] : nil;
     FFH0GFailure = reason.length ? reason : @"hotd0g could not obtain a sandbox extension";
@@ -111,7 +113,7 @@ int64_t FFHotd0gGrantPath(NSString *path, BOOL allowMissing) {
     }
     if ([FFH0GFailure containsString:@"carrier"]) {
         FFH0GFailure = [FFH0GFailure stringByAppendingString:
-            @" (the carrier needs iCloud Drive enabled with one file synced)"];
+            @" (the carrier needs iCloud Drive enabled with one file synced, and the direct route has to answer first)"];
     }
     return -1;
 }

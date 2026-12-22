@@ -189,6 +189,35 @@ class Hotd0gResilienceTests(unittest.TestCase):
             self.assertIn("inode: %@", body)
             self.assertIn("componentsJoinedByString", body)
 
+    def test_a_dead_daemon_drops_the_proxy_instead_of_reusing_it(self):
+        """A daemon that restarts leaves a dead proxy: every ask times out."""
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            self.assertIn("if (gConn == conn) { gProxy = nil; gConn = nil; }", body)
+            self.assertIn("setInterruptionHandler", body)
+            self.assertIn("setInvalidationHandler", body)
+
+    def test_a_timeout_drops_the_proxy_so_the_retry_connects_again(self):
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            self.assertIn("NSTimeInterval window = attempt == 1 ? 8.0 : 15.0;", body)
+            self.assertIn("if (gConn == conn) { gProxy = nil; gConn = nil; }", body)
+            self.assertIn("NSDictionary *c = hd_connect();", body)
+
+    def test_a_failed_carrier_is_not_cached_for_the_whole_process(self):
+        """A cold daemon at startup used to kill the route for good."""
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            carrier = body.split("static BOOL FPCarrier(", 1)[1].split(chr(10) + "}", 1)[0]
+            self.assertNotIn("dispatch_once(&once", carrier)
+            self.assertIn("now - lastAttempt > 5.0", carrier)
+            self.assertIn("CarrierLock()", carrier)
+
+    def test_the_inode_route_reason_is_reported(self):
+        for source in HOTD0G_FACADES:
+            body = source.read_text(encoding="utf-8")
+            self.assertIn('byInode[@"error"] ?: byInode[@"detail"]', body)
+
     def test_the_hotd0g_facade_copies_stay_identical(self):
         def normalise(text):
             return chr(10).join(

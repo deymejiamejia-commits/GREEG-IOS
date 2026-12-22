@@ -301,6 +301,15 @@ static NSLock *ConnectLock(void) {
     return l;
 }
 
+/// The carrier has its own lock: it calls back into hd_grant, which takes
+/// the connection lock, so the two must not be the same one.
+static NSLock *CarrierLock(void) {
+    static NSLock *l;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ l = [NSLock new]; });
+    return l;
+}
+
 NSDictionary *hd_connect(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
     NSLock *lock = ConnectLock();
@@ -333,8 +342,18 @@ NSDictionary *hd_connect(void) {
     L(real ? @"interface built from REAL VCVoiceShortcutManagerXPCInterface"
            : @"WARNING: real protocol absent, using local declaration");
     [gConn setRemoteObjectInterface:iface];
-    [gConn setInterruptionHandler:^{ L(@"!! INTERRUPTED"); }];
-    [gConn setInvalidationHandler:^{ L(@"!! INVALIDATED"); }];
+    // A daemon that restarts leaves a dead proxy behind. Every later ask
+    // would time out, and hd_connect keeps handing the dead proxy back, so
+    // the connection is dropped here and the next call builds a fresh one.
+    id conn = gConn;
+    [conn setInterruptionHandler:^{
+        L(@"!! INTERRUPTED");
+        if (gConn == conn) { gProxy = nil; gConn = nil; }
+    }];
+    [conn setInvalidationHandler:^{
+        L(@"!! INVALIDATED");
+        if (gConn == conn) { gProxy = nil; gConn = nil; }
+    }];
     [gConn resume];
     L(@"xpc_connect com.apple.siri.VoiceShortcuts.xpc -> resumed");
 
@@ -416,12 +435,21 @@ NSDictionary *hd_grant(NSString *path) {
     // the same proxy is answered. One retry turns that cold start from a hard
     // failure into a normal grant.
     for (int attempt = 1; attempt <= 2 && !replied; attempt++) {
+        if (!gProxy) {
+            NSDictionary *c = hd_connect();
+            if (![c[@"ok"] boolValue]) {
+                return @{ @"ok": @NO, @"stage": @"connect", @"tokenClass": @"none",
+                          @"tokenBytes": @0, @"handle": @(-1),
+                          @"error": c[@"error"] ?: @"connect failed" };
+            }
+        }
+        id conn = gProxy;
         __block NSData *attemptScope = nil;
         __block NSString *attemptURL = nil;
         __block NSString *attemptErr = nil;
         __block NSString *attemptClass = nil;
         dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-        [gProxy resolveBookmarkData:bm completion:^(FPSandboxingURLWrapper *w, NSData *bookmark, NSError *error) {
+        [conn resolveBookmarkData:bm completion:^(FPSandboxingURLWrapper *w, NSData *bookmark, NSError *error) {
             id wo = (id)w;
             if (wo) {
                 attemptClass = NSStringFromClass([wo class]);
@@ -435,8 +463,13 @@ NSDictionary *hd_grant(NSString *path) {
             if (error) attemptErr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
             dispatch_semaphore_signal(sem);
         }];
-        if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0) {
-            L(@"  resolveBookmarkData -> NO REPLY within 8s (attempt %d of 2)", attempt);
+        NSTimeInterval window = attempt == 1 ? 8.0 : 15.0;
+        if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW,
+                (int64_t)(window * NSEC_PER_SEC))) != 0) {
+            L(@"  resolveBookmarkData -> NO REPLY within %.0fs (attempt %d of 2)", window, attempt);
+            // The daemon may have restarted: the proxy is dead and every later
+            // ask would time out too. Drop it so the retry connects again.
+            if (gConn == conn) { gProxy = nil; gConn = nil; }
             continue;
         }
         replied = YES;
@@ -907,21 +940,37 @@ NSDictionary *hd_inode_sweep(unsigned long long maxInodes, double seconds) {
 /// prefix (ignored by the daemon but structurally required) and a REAL domain UUID.
 static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) {
     static NSData *bm; static NSString *blob, *dom;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        hd_grant(@"/private/var/mobile/Library/Mobile Documents");
-        NSString *e = nil;
-        NSData *b = BookmarkFor(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs", &e);
-        NSData *rec = BMRecordFor(b, 0x2070, NULL);
-        NSString *fpid = rec ? [[NSString alloc] initWithData:rec encoding:NSUTF8StringEncoding] : nil;
-        NSArray *p = [fpid componentsSeparatedByString:@"/"];
-        if (p.count >= 4) { bm = b; blob = p[1]; dom = p[3]; }
-    });
-    if (!bm) return NO;
-    if (outBM) *outBM = bm;
-    if (outBlob) *outBlob = blob;
-    if (outDomain) *outDomain = dom;
-    return YES;
+    static NSTimeInterval lastAttempt = 0;
+    NSLock *lock = CarrierLock();
+    [lock lock];
+    if (!bm) {
+        NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+        // A failed carrier is NOT cached. The first attempt usually happens
+        // while the provider daemon is still cold, and caching that miss would
+        // keep the photos and inode routes dead for the rest of the process,
+        // long after the daemon is able to answer again.
+        if (now - lastAttempt > 5.0) {
+            lastAttempt = now;
+            NSData *candidate = nil; NSString *candidateBlob = nil, *candidateDom = nil;
+            hd_grant(@"/private/var/mobile/Library/Mobile Documents");
+            NSString *e = nil;
+            NSData *b = BookmarkFor(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs", &e);
+            NSData *rec = BMRecordFor(b, 0x2070, NULL);
+            NSString *fpid = rec ? [[NSString alloc] initWithData:rec encoding:NSUTF8StringEncoding] : nil;
+            NSArray *p = [fpid componentsSeparatedByString:@"/"];
+            if (p.count >= 4) { candidate = b; candidateBlob = p[1]; candidateDom = p[3]; }
+            else { L(@"carrier: the iCloud Drive bookmark did not carry a provider record (%@)", e ?: @"?"); }
+            if (candidate) { bm = candidate; blob = candidateBlob; dom = candidateDom; }
+        }
+    }
+    BOOL ok = bm != nil;
+    if (ok) {
+        if (outBM) *outBM = bm;
+        if (outBlob) *outBlob = blob;
+        if (outDomain) *outDomain = dom;
+    }
+    [lock unlock];
+    return ok;
 }
 
 
