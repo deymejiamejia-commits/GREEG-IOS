@@ -4234,9 +4234,11 @@ private struct DRTExternalPanel: View {
                 do {
                     carrierPath = try Hotd0gCarrier.save(url)
                     carrierError = nil
+                    log("carrier: guardado en \(carrierPath ?? "?")")
                 } catch {
                     carrierPath = nil
                     carrierError = error.localizedDescription
+                    log("carrier: fallo al guardar: \(error.localizedDescription)")
                 }
             }
             .ignoresSafeArea()
@@ -4384,6 +4386,7 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 8) {
                 Button {
                     carrierPicksFile = false
+                    log("carrier: boton CARPETA pulsado")
                     showCarrierPicker = true
                 } label: {
                     HStack(spacing: 7) {
@@ -4404,6 +4407,7 @@ private struct DRTExternalPanel: View {
 
                 Button {
                     carrierPicksFile = true
+                    log("carrier: boton ARCHIVO pulsado")
                     showCarrierPicker = true
                 } label: {
                     HStack(spacing: 7) {
@@ -4589,6 +4593,7 @@ private struct DRTExternalPanel: View {
         func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
 
         func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+            log("carrier: hoja del selector presentada (archivo=\(picksFile))")
             let types: [UTType] = picksFile ? [.item] : [.folder]
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: false)
             picker.allowsMultipleSelection = false
@@ -4607,9 +4612,18 @@ private struct DRTExternalPanel: View {
 
             func documentPicker(_ controller: UIDocumentPickerViewController,
                                 didPickDocumentsAt urls: [URL]) {
-                guard !completed, let url = urls.first else { return }
+                log("carrier: el selector devolvio \(urls.count) url(s)")
+                guard !completed, let url = urls.first else {
+                    log("carrier: sin url que usar")
+                    return
+                }
                 completed = true
+                log("carrier: elegido \(url.path)")
                 onPick(url)
+            }
+
+            func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+                log("carrier: selector cancelado")
             }
         }
     }
