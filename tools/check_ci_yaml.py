@@ -23,7 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_yaml_reader import YamlSubsetError, load_yaml  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ["codemagic.yaml", ".github/workflows/build-3105-ipa.yml"]
+FILES = ["codemagic.yaml", ".github/workflows/build-3105-ipa.yml",
+         ".github/workflows/retry-3105-ipa.yml"]
 # The pattern that selects the test file of a unittest run.
 TEST_PATTERN = re.compile(r"-p '([^']+\.py)'")
 LOCAL_BUILD = ROOT / "scripts" / "build_ipa_local.sh"
