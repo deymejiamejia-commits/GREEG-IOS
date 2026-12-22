@@ -81,9 +81,13 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         hologram_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', holo_match.group(1)))
         server_slots = base_slots | hologram_slots
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
-        self.assertEqual(len(server_slots), 13)
+        # The three-hologram profile publishes one option more than the
+        # client requires: HOLO ELECTRICO is an additional catalog entry, so
+        # the client stays compatible with catalogs that do not carry it.
+        self.assertEqual(len(server_slots), 14)
         self.assertEqual(len(client_slots), 13)
-        self.assertEqual(server_slots, client_slots)
+        self.assertTrue(client_slots.issubset(server_slots))
+        self.assertEqual(server_slots - client_slots, {"holo_electrico"})
 
     def test_three_hologram_profile_slots_are_allowed_for_activation(self):
         allowed = SOURCE.split(

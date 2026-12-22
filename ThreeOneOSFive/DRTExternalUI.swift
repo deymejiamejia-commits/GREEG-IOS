@@ -1501,6 +1501,7 @@ private enum ITunesBundledArtwork {
         case "holo_neblusa": return "ITunesHoloNeblusa"
         case "holo_tocino": return "ITunesHoloTocino"
         case "holo_relieve": return "ITunesHoloRelieve"
+        case "holo_electrico": return "ITunesHoloElectrico"
         case "holo_marihuana": return "ITunesHoloMarihuana"
         case "holo_fantasmas": return "ITunesHoloFantasmas"
         case "holo_plasmatic": return "ITunesHoloPlasmatic"
@@ -4010,6 +4011,7 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
                         hologramTile(appearance.catalogTitle("holo_marihuana", fallback: "HOLO MARIHUANA"), slot: .holoMarihuana, artwork: "holo_marihuana")
                         hologramTile(appearance.catalogTitle("holo_fantasmas", fallback: "HOLO FANTASMAS"), slot: .holoFantasmas, artwork: "holo_fantasmas")
+                        hologramTile(appearance.catalogTitle("holo_electrico", fallback: "HOLO ELECTRICO"), slot: .holoElectrico, artwork: "holo_electrico")
                     }
                     .opacity(catalogRevealed ? 1 : 0)
                     .offset(y: catalogRevealed ? 0 : 22)
@@ -4986,6 +4988,10 @@ private struct DRTExternalPanel: View {
         case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
         case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA": slot = .neblusa
         case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
+        case "HOLO ELECTRICO", "HOLO_ELECTRICO", "ELECTRICO": slot = .holoElectrico
+        case "HOLO RELIEVE", "HOLO_RELIEVE": slot = .holoRelieve
+        case "HOLO MARIHUANA", "HOLO_MARIHUANA": slot = .holoMarihuana
+        case "HOLO FANTASMAS", "HOLO_FANTASMAS": slot = .holoFantasmas
         default: slot = nil
         }
         guard let slot else { return }
@@ -6039,6 +6045,7 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                 }
                 // Bundled visual fallbacks keep the UI illustrated when a slot has no private preview.
                 let fallbackAssets: [String: String] = [
+                    "holo_electrico": "ITunesHoloElectrico",
                     "bubbles": "GreggWarriorHologram",
                     "nexus_logo": "GreggWarriorHologram",
                     "holo_personaje": "GreggWarriorHologram",

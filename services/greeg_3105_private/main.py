@@ -55,7 +55,7 @@ BASE_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
     "head_antena", "body_antena", "neck_antena", "drag_antena",
 })
-THREE_HOLOGRAM_SLOTS = frozenset({"holo_relieve", "holo_neblusa", "holo_tocino", "holo_marihuana", "holo_fantasmas"})
+THREE_HOLOGRAM_SLOTS = frozenset({"holo_electrico", "holo_relieve", "holo_neblusa", "holo_tocino", "holo_marihuana", "holo_fantasmas"})
 LEGACY_HOLOGRAM_SLOTS = frozenset({
     "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
     "holo_verde", "holo_plasmatic",
@@ -639,6 +639,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
     ]
     holo_files = {
         "holo_relieve": "HOLO RELIEVE.3105",
+        "holo_electrico": "HOLO ELECTRICO.3105",
         "holo_neblusa": "HOLO NEBLUSA.3105",
         "holo_tocino": "HOLO TOCINO.3105",
         "holo_marihuana": "Holo Marihuana.3105",

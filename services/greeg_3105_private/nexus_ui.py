@@ -53,6 +53,7 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="holo" data-action="hologram" data-name="holo_marihuana"><div class="holo-art" data-image-key="holo_marihuana">MARIHUANA</div>HOLO MARIHUANA</button>
 <button class="holo" data-action="hologram" data-name="holo_fantasmas"><div class="holo-art" data-image-key="holo_fantasmas">FANTASMAS</div>HOLO FANTASMAS</button>
 <button class="holo" data-action="hologram" data-name="holo_relieve"><div class="holo-art" data-image-key="holo_relieve">RELIEVE</div>HOLO RELIEVE</button>
+<button class="holo" data-action="hologram" data-name="holo_electrico"><div class="holo-art" data-image-key="holo_electrico">ELECTRICO</div>HOLO ELECTRICO</button>
 </div></section>
 <section class="page" id="stats"><div class="section-title">ESTADÍSTICAS</div><div>Estado de la aplicación</div></section>
 </main>
