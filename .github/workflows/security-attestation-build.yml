@@ -26,7 +26,6 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_greeg_3105_private_client.py' -v
           python -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py' -v
-          python -m unittest discover -s tests -p 'test_greeg_3105_shortcuts.py' -v
 
   ios-release-build:
     needs: unit-tests

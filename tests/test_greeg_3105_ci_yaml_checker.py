@@ -6,6 +6,10 @@ and the interpreter installed by GitHub Actions have no YAML package. The
 validator therefore reads the YAML with the strict reader of the repository.
 That reader has to agree with a real YAML parser and has to reject the
 documents that break a pipeline before the runner does.
+
+The validator also checks that every test the pipeline asks for exists: a
+pipeline that runs a test that was deleted stops the runner with an empty
+test run and no explanation.
 """
 from __future__ import annotations
 
@@ -113,6 +117,14 @@ class CiYamlCheckerTests(unittest.TestCase):
                 capture_output=True, text=True, cwd=str(ROOT))
         self.assertEqual(result.returncode, 1)
         self.assertIn("invalid YAML", result.stdout)
+
+    def test_a_test_that_the_pipeline_asks_for_has_to_exist(self):
+        block = ("python3 -m unittest discover -s tests -p '%s'"
+                 % "test_greeg_3105_ci_yaml_checker.py")
+        self.assertEqual(check_ci_yaml.missing_tests([block]), [])
+        missing = "python3 -m unittest discover -s tests -p '%s'" % "test_that_does_not_exist.py"
+        self.assertEqual(check_ci_yaml.missing_tests([missing]),
+                         ["test_that_does_not_exist.py"])
 
 
 if __name__ == "__main__":

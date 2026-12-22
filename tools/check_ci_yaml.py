@@ -13,6 +13,7 @@ result is obtained on every machine, without installing anything.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -23,6 +24,8 @@ from ci_yaml_reader import YamlSubsetError, load_yaml  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ["codemagic.yaml", ".github/workflows/build-3105-ipa.yml"]
+# The pattern that selects the test file of a unittest run.
+TEST_PATTERN = re.compile(r"-p '([^']+\.py)'")
 
 
 def script_blocks(data, key_names=("script", "run")):
@@ -42,6 +45,23 @@ def script_blocks(data, key_names=("script", "run")):
 
     walk(data)
     return found
+
+
+def requested_tests(blocks):
+    """Every test file that the pipeline asks the runner to execute."""
+    names = []
+    for block in blocks:
+        names.extend(TEST_PATTERN.findall(block))
+    return names
+
+
+def missing_tests(blocks):
+    """The test files that the pipeline asks for and that do not exist."""
+    missing = []
+    for name in requested_tests(blocks):
+        if not (ROOT / "tests" / name).is_file():
+            missing.append(name)
+    return missing
 
 
 def main() -> int:
@@ -74,6 +94,15 @@ def main() -> int:
                     % (rel, index, result.stderr.strip()[:160])
                 )
         print("  ok   %s: %d shell blocks parse" % (rel, len(blocks)))
+
+        # A pipeline that asks for a test that does not exist fails on the
+        # runner with an empty test run. The tests of the repository are
+        # checked here instead.
+        if rel in FILES:
+            for name in missing_tests(blocks):
+                failures.append(
+                    "%s: the pipeline asks for a test that does not exist: %s"
+                    % (rel, name))
 
     for failure in failures:
         print("  FAIL " + failure)
