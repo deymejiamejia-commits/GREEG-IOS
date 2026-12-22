@@ -28,6 +28,7 @@ FILES = ["codemagic.yaml", ".github/workflows/build-3105-ipa.yml"]
 TEST_PATTERN = re.compile(r"-p '([^']+\.py)'")
 LOCAL_BUILD = ROOT / "scripts" / "build_ipa_local.sh"
 PIPELINE = ROOT / ".github" / "workflows" / "build-3105-ipa.yml"
+DOWNLOADER = ROOT / "scripts" / "get_ipa.ps1"
 
 
 def script_blocks(data, key_names=("script", "run")):
@@ -93,6 +94,24 @@ def local_build_drift():
     return problems
 
 
+def downloader_drift():
+    """The Windows downloader has to ask for the artifact the pipeline publishes."""
+    if not DOWNLOADER.is_file():
+        return ["the Windows downloader is missing"]
+    body = DOWNLOADER.read_text(encoding="utf-8")
+    pipeline = PIPELINE.read_text(encoding="utf-8")
+    problems = []
+    for line in pipeline.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("name: Nexus-Hub"):
+            name = stripped.split(":", 1)[1].strip()
+            if name not in body:
+                problems.append("it does not ask for the artifact " + name)
+    if "actions/artifacts" not in body:
+        problems.append("it does not download the artifact")
+    return problems
+
+
 def main() -> int:
     failures = []
     # The pipeline files are checked by default; other paths can be passed to
@@ -135,6 +154,8 @@ def main() -> int:
         if rel == FILES[1]:
             for problem in local_build_drift():
                 failures.append("scripts/build_ipa_local.sh: " + problem)
+            for problem in downloader_drift():
+                failures.append("scripts/get_ipa.ps1: " + problem)
 
     for failure in failures:
         print("  FAIL " + failure)
