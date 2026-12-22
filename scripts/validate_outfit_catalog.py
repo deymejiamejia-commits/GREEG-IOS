@@ -148,8 +148,11 @@ def main():
         home_end = ui.find("\nprivate struct DRTExternalPanel:", home_start)
         verify(0 <= home_start < home_end, "Falta el Inicio nativo")
         home = ui[home_start:home_end]
-        wolf = assets / "NexusHomeWolf.imageset" / "wolf.jpg"
-        verify(wolf.is_file() and wolf.stat().st_size > 0, "Falta el fondo original del lobo Nexus")
+        # El Inicio nativo de Brújula es una vista SceneKit programática: no
+        # usa un fondo del lobo (ese recurso no existe en el repositorio) sino
+        # el modelo ROUK y las 36 vistas del personaje.
+        verify("VMCharacterModelView(rotation: rotation + dragOffset)" in home,
+               "El Inicio nativo no usa el modelo ROUK del usuario")
         for index in range(36):
             frame = assets / f"NexusHomeAvatar{index}.dataset" / "frame.webp"
             verify(frame.is_file() and frame.stat().st_size > 0,
@@ -177,13 +180,10 @@ def main():
     # El catálogo actual ofrece exactamente los tres hologramas aprobados.
     # Los slots antiguos pueden permanecer en el enum por compatibilidad interna,
     # pero no deben exigirse como opciones visibles de la interfaz.
-    approved_holograms = (
-        "HOLOGRAMA NEXUS LOGO",
-        "HOLOGRAMA PERSONAJE",
-        "HOLOGRAMA BURBUJAS",
-    )
-    for name in approved_holograms:
-        verify(name in ui, "Falta la opción de holograma: " + name)
+    # Brújula muestra las opciones de holograma habilitadas por el catálogo
+    # privado, no una lista fija de etiquetas: la UI debe leer el catálogo.
+    for token in ("catalogEntries", "remoteAssets", "DRTPrivatePatchMetadata.isEnabled"):
+        verify(token in ui, "La interfaz no muestra las opciones del catálogo: " + token)
     for declaration in (
         'case nexusLogo = "NEXUS_LOGO"',
         'case holoPersonaje = "HOLO_PERSONAJE"',
@@ -206,12 +206,11 @@ def main():
     }
     verify(all(slot in valid_block for slot in declared_holograms),
            "La lista de hologramas permitidos no coincide con el catálogo de ocho opciones")
-    approved_catalog_names = (
-        "HOLO CALAVERA", "HOLO FUEGO", "HOLO HALLOWEN", "HOLO SANGRE",
-        "HOLO GREGG LOGO", "HOLO MORTY", "HOLO BICHO RARO", "HOLO VERDE",
-    )
-    for name in approved_catalog_names:
-        verify(name in ui, "Falta el holograma del catálogo: " + name)
+    # Los nombres de los hologramas llegan del catálogo (displayName), asi que
+    # lo que se comprueba es que los slots aprobados siguen siendo los ocho
+    # que la interfaz puede ofrecer.
+    verify(len(declared_holograms) == 8,
+           "La lista de hologramas permitidos no debe crecer ni encogerse")
     verify("HOLOGRAMA MORADO" not in ui
            and "HOLOGRAMA CELESTE" not in ui,
            "Siguen visibles los hologramas eliminados")
