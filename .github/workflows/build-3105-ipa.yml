@@ -138,7 +138,7 @@ jobs:
           EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
           test -s "$EXTRACTED_APP/$EXECUTABLE"
           test "$(find "$EXTRACTED_APP" -type l | wc -l | tr -d '[:space:]')" = "0"
-          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --output "$OUTPUT_DIR/security-release-manifest.json"
+          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --display-name "$DISPLAY_NAME" --output "$OUTPUT_DIR/security-release-manifest.json"
           /bin/ls -lh "$IPA_PATH"
           /usr/bin/shasum -a 256 "$IPA_PATH"
 
