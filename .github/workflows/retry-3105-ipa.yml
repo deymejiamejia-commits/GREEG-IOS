@@ -42,6 +42,15 @@ jobs:
               break
             fi
           done
+          # The builds of the older commits are still queued and they hold
+          # the slots of the runner pool: every commit leaves two legs
+          # waiting, and the oldest ones are cancelled only after fifteen
+          # minutes of waiting. They are of no use any more, so they are
+          # cancelled here to leave the queue free for the current commit.
+          for old in $(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH"               --status queued --limit 20 --json databaseId,headSha               --jq ".[] | select(.headSha != \"$SHA\") | .databaseId" || true); do
+            echo "cancelando el build en cola $old"
+            gh run cancel "$old" || true
+          done
           if [ -z "$RUN" ] || [ "$RUN" = "null" ]; then
             echo "the build of $SHA never appeared: asking for one"
             gh workflow run build-3105-ipa.yml --ref "$BRANCH" || true

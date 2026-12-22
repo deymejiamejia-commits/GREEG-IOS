@@ -24,6 +24,8 @@ jobs:
             artifact: Nexus-Hub-3105-IPA
           - runner: macos-15
             artifact: Nexus-Hub-3105-IPA-macos15
+          - runner: macos-14
+            artifact: Nexus-Hub-3105-IPA-macos14
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     continue-on-error: true
