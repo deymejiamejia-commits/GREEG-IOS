@@ -17,7 +17,7 @@ Generated from `version-matrix.json` (schema 2, updated 2026-12-21) by
 | 15.0+ | verified | hotd0g | - | - | hotd0g covers iOS 15.0 upward and needs no carrier there, but the 3105 interface itself requires iOS 16. |
 | 16.0+ | verified | hotd0g | - | - | On iOS 16 hotd0g is the only route: no kernel offsets and no carrier needed. |
 | 18.0-18.7.1 | verified | hotd0g | - | fileprovider_carrier | The kernel chain is preferred here; hotd0g is the fallback and needs the carrier bookmark (iCloud Drive enabled with one file synced). |
-| 27.3 beta 2+ | verified | hotd0g | 24C5049d, 24C5049f, 24C5058a, 24C69 | fileprovider_carrier | Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs the carrier bookmark on iOS 27. |
+| 27.3 beta 2+ | verified | hotd0g | 24C5049d, 24C5049f, 24C5058a, 24C69 | fileprovider_carrier | Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs the carrier bookmark on iOS 27. Device-verified on iOS 27.3: the container lookup no longer depends on worse_query. |
 | 27.2.2+ | experimental | hotd0g | - | fileprovider_carrier | Not covered by the upstream build list; only attempted when unverified versions are enabled. Needs the carrier bookmark. |
 | 27.4+ | experimental | hotd0g | 24D5036h | fileprovider_carrier | hotd0g is reported working on 27.4 beta 1, but upstream has not confirmed the range. Needs the carrier bookmark. |
 

@@ -148,13 +148,27 @@ enum ContainerStore {
             log("patch: metadata scan unavailable — no containers enumerated")
             return nil
         }
+        var individualGrants = 0
         for dir in dirs {
             guard UUID(uuidString: (dir as NSString).lastPathComponent) != nil else { continue }
-            guard let metadata = readContainerMetadataWithGrant(containerPath: dir),
-                  metadata.bundleID == bundleID else { continue }
+            var metadata = ContainerStore.readContainerMetadata(containerPath: dir)
+            if metadata == nil, individualGrants < maxIndividualContainerGrants {
+                // The grant for the app-data root does not always cover the
+                // container's own directory. Asking for the container itself
+                // is slow, so it is bounded: one grant per container would
+                // mean one round trip per installed application.
+                individualGrants += 1
+                metadata = withContainerTraversalGrant(path: dir) {
+                    ContainerStore.readContainerMetadata(containerPath: dir)
+                }
+            }
+            guard let metadata = metadata, metadata.bundleID == bundleID else { continue }
             let canonical = ContainerDiscoveryMerger.canonicalPath(dir)
             guard isApplicationContainerPath(canonical) else { continue }
             return canonical
+        }
+        if individualGrants > 0 {
+            log("patch: metadata scan read \(individualGrants) container(s) with their own grant")
         }
         return nil
     }
@@ -183,17 +197,10 @@ enum ContainerStore {
         return enumerateDirectories(path: appDataRoot)
     }
 
-    /// Reads a container's metadata plist. The grant for the app-data root
-    /// does not always cover the container's own directory, so the container
-    /// is granted on its own when the first read comes back empty.
-    private static func readContainerMetadataWithGrant(containerPath: String) -> ContainerMetadata? {
-        if let metadata = ContainerStore.readContainerMetadata(containerPath: containerPath) {
-            return metadata
-        }
-        return withContainerTraversalGrant(path: containerPath) {
-            ContainerStore.readContainerMetadata(containerPath: containerPath)
-        }
-    }
+    /// How many containers may be granted on their own while a scan runs.
+    /// Every grant is a round trip to the provider daemon, and a device can
+    /// hold hundreds of containers, so the fallback stays bounded.
+    static let maxIndividualContainerGrants = 6
 
     // MARK: Primary — MobileInstallation / LSApplicationWorkspace
 

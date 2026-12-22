@@ -405,27 +405,48 @@ NSDictionary *hd_grant(NSString *path) {
     }
     L(@"  bookmark built: %lu B", (unsigned long)bm.length);
 
-    __block NSData *scope = nil;
-    __block NSString *resolved = nil;
-    __block NSString *xerr = nil;
-    __block NSString *wrapperClass = nil;
-    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-    [gProxy resolveBookmarkData:bm completion:^(FPSandboxingURLWrapper *w, NSData *bookmark, NSError *error) {
-        id wo = (id)w;
-        if (wo) {
-            wrapperClass = NSStringFromClass([wo class]);
-            @try {
-                scope = [wo valueForKey:@"scope"];
-                resolved = [[wo valueForKey:@"url"] path];
-            } @catch (NSException *ex) {
-                xerr = [NSString stringWithFormat:@"KVC on wrapper: %@", ex.reason];
+    NSData *scope = nil;
+    NSString *resolved = nil;
+    NSString *xerr = nil;
+    NSString *wrapperClass = nil;
+    BOOL replied = NO;
+    // The VoiceShortcuts daemon is often cold the first time it is asked to
+    // resolve a bookmark: the call is accepted and then nothing comes back
+    // inside the window. The XPC connection stays warm, so the second ask on
+    // the same proxy is answered. One retry turns that cold start from a hard
+    // failure into a normal grant.
+    for (int attempt = 1; attempt <= 2 && !replied; attempt++) {
+        __block NSData *attemptScope = nil;
+        __block NSString *attemptURL = nil;
+        __block NSString *attemptErr = nil;
+        __block NSString *attemptClass = nil;
+        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+        [gProxy resolveBookmarkData:bm completion:^(FPSandboxingURLWrapper *w, NSData *bookmark, NSError *error) {
+            id wo = (id)w;
+            if (wo) {
+                attemptClass = NSStringFromClass([wo class]);
+                @try {
+                    attemptScope = [wo valueForKey:@"scope"];
+                    attemptURL = [[wo valueForKey:@"url"] path];
+                } @catch (NSException *ex) {
+                    attemptErr = [NSString stringWithFormat:@"KVC on wrapper: %@", ex.reason];
+                }
             }
+            if (error) attemptErr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
+            dispatch_semaphore_signal(sem);
+        }];
+        if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0) {
+            L(@"  resolveBookmarkData -> NO REPLY within 8s (attempt %d of 2)", attempt);
+            continue;
         }
-        if (error) xerr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
-        dispatch_semaphore_signal(sem);
-    }];
-    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0) {
-        L(@"  resolveBookmarkData -> NO REPLY within 8s");
+        replied = YES;
+        scope = attemptScope;
+        resolved = attemptURL;
+        xerr = attemptErr;
+        wrapperClass = attemptClass;
+    }
+    if (!replied) {
+        L(@"  resolveBookmarkData -> NO REPLY after 2 attempts");
         return @{ @"ok": @NO, @"stage": @"timeout", @"tokenClass": @"none",
                   @"tokenBytes": @0, @"handle": @(-1), @"before": before, @"after": before,
                   @"error": @"no reply within 8s" };

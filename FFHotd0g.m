@@ -91,8 +91,24 @@ int64_t FFHotd0gGrantPath(NSString *path, BOOL allowMissing) {
         return FFH0GHandle(byInode);
     }
 
-    NSString *reason = direct[@"error"] ?: photos[@"error"] ?: byInode[@"error"];
+    // Every route's reason, not just the first one. The direct route is the
+    // one that usually times out, so on its own it hides what the other two
+    // had to say about the same grant.
+    NSMutableArray *failures = [NSMutableArray array];
+    if ([direct[@"error"] length]) {
+        [failures addObject:[NSString stringWithFormat:@"direct: %@", direct[@"error"]]];
+    }
+    if ([photos[@"error"] length]) {
+        [failures addObject:[NSString stringWithFormat:@"photos: %@", photos[@"error"]]];
+    }
+    if ([byInode[@"error"] length]) {
+        [failures addObject:[NSString stringWithFormat:@"inode: %@", byInode[@"error"]]];
+    }
+    NSString *reason = failures.count ? [failures componentsJoinedByString:@"; "] : nil;
     FFH0GFailure = reason.length ? reason : @"hotd0g could not obtain a sandbox extension";
+    if (FFH0GFailure.length > 320) {
+        FFH0GFailure = [[FFH0GFailure substringToIndex:320] stringByAppendingString:@"..."];
+    }
     if ([FFH0GFailure containsString:@"carrier"]) {
         FFH0GFailure = [FFH0GFailure stringByAppendingString:
             @" (the carrier needs iCloud Drive enabled with one file synced)"];

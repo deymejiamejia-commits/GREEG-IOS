@@ -308,8 +308,8 @@
       "range": "27.3 beta 2+",
       "readme_en": "27.3 beta 2 or later (hotd0g)",
       "readme_vi": "27.3 beta 2 tro diai (hotd0g)",
-      "note_en": "Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs the carrier bookmark on iOS 27.",
-      "note_vi": "Apple da va worse_query tu 27.3 beta 2 (build 24C5049d), nen tu do dung hotd0g. Can carrier tren 27."
+      "note_en": "Apple patched worse_query in 27.3 beta 2 (build 24C5049d), so hotd0g is the route from there on. Needs the carrier bookmark on iOS 27. Device-verified on iOS 27.3: the container lookup no longer depends on worse_query.",
+      "note_vi": "Apple da va worse_query tu 27.3 beta 2 (build 24C5049d), nen tu do dung hotd0g. Can carrier tren 27. Da kiem chung tren iOS 27.3: tra cua container khong con phu thuoc worse_query."
     },
     {
       "id": "ios27-hotd0g-exp-2722",

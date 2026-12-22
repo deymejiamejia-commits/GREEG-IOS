@@ -30,6 +30,14 @@ FACADE_SOURCES = [
     ROOT / "FFWorseQuery.m",
     ROOT / "ThreeOneOSFive" / "exploit" / "FFWorseQuery.m",
 ]
+HOTD0G_FACADES = [
+    ROOT / "FFHotd0g.m",
+    ROOT / "ThreeOneOSFive" / "exploit" / "FFHotd0g.m",
+]
+HOTD0G_SHIMS = [
+    ROOT / "vendor" / "hotd0g" / "Hotd0gShim.m",
+    ROOT / "ThreeOneOSFive" / "Hotd0gShim.m",
+]
 
 STORE = (ROOT / "ThreeOneOSFive" / "helpers" / "ContainerStore.swift").read_text(encoding="utf-8")
 SERVICE = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
@@ -116,7 +124,7 @@ class MetadataScanTests(unittest.TestCase):
             STORE, "static func resolveAppContainerPathByMetadataScan(bundleID: String)"
         )
         self.assertIn("withContainerTraversalGrant(path: appDataRoot)", scan)
-        self.assertIn("readContainerMetadataWithGrant(containerPath: dir)", scan)
+        self.assertIn("ContainerStore.readContainerMetadata(containerPath: dir)", scan)
 
     def test_the_traversal_grant_is_released_after_the_scan(self):
         helper = function_body(
@@ -125,13 +133,14 @@ class MetadataScanTests(unittest.TestCase):
         )
         self.assertIn("defer { SandboxAccess.release(handle) }", helper)
 
-    def test_the_scan_reads_the_metadata_with_its_own_grant_as_a_fallback(self):
-        helper = function_body(
-            STORE,
-            "private static func readContainerMetadataWithGrant(containerPath: String) -> ContainerMetadata?",
+    def test_the_individual_container_grants_are_bounded(self):
+        scan = function_body(
+            STORE, "static func resolveAppContainerPathByMetadataScan(bundleID: String)"
         )
-        self.assertIn("ContainerStore.readContainerMetadata(containerPath: containerPath)", helper)
-        self.assertIn("withContainerTraversalGrant(path: containerPath)", helper)
+        self.assertIn("ContainerStore.readContainerMetadata(containerPath: dir)", scan)
+        self.assertIn("individualGrants < maxIndividualContainerGrants", scan)
+        self.assertIn("withContainerTraversalGrant(path: dir)", scan)
+        self.assertIn("static let maxIndividualContainerGrants = 6", STORE)
 
 
 class ErrorMessageTests(unittest.TestCase):
@@ -156,6 +165,38 @@ class ErrorMessageTests(unittest.TestCase):
             if BROKEN_INTERPOLATION in text:
                 offenders.append(str(path.relative_to(ROOT)))
         self.assertEqual([], offenders)
+
+
+class Hotd0gResilienceTests(unittest.TestCase):
+    def test_the_bookmark_resolve_is_retried_on_a_cold_daemon(self):
+        """The provider daemon misses the first window when it is cold."""
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            self.assertIn("for (int attempt = 1; attempt <= 2 && !replied; attempt++)", body)
+            self.assertIn("attempt %d of 2", body)
+            self.assertIn("NO REPLY after 2 attempts", body)
+
+    def test_the_shim_copies_stay_identical(self):
+        bodies = [source.read_text(encoding="utf-8") for source in HOTD0G_SHIMS]
+        self.assertEqual(1, len(set(bodies)))
+
+    def test_every_failed_route_is_reported(self):
+        """The direct route times out first and hides the other two."""
+        for source in HOTD0G_FACADES:
+            body = source.read_text(encoding="utf-8")
+            self.assertIn("direct: %@", body)
+            self.assertIn("photos: %@", body)
+            self.assertIn("inode: %@", body)
+            self.assertIn("componentsJoinedByString", body)
+
+    def test_the_hotd0g_facade_copies_stay_identical(self):
+        def normalise(text):
+            return chr(10).join(
+                line for line in text.splitlines() if not line.startswith("#import")
+            )
+
+        bodies = [normalise(source.read_text(encoding="utf-8")) for source in HOTD0G_FACADES]
+        self.assertEqual(1, len(set(bodies)))
 
 
 if __name__ == "__main__":
