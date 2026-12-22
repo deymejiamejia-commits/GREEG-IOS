@@ -32,20 +32,20 @@ jobs:
       - name: Ask for a build until an IPA is published
         run: |
           set -euo pipefail
-          REPO="${{ github.repository }}"
-          BRANCH="${{ github.ref_name }}"
-          SHA="${{ github.sha }}"
-          RUN=""
+          export REPO="${{ github.repository }}"
+          export BRANCH="${{ github.ref_name }}"
+          export SHA="${{ github.sha }}"
           find_run() {
             gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 20 \
-              --json databaseId,headSha,event \
-              --jq ".[] | select(.event == \"workflow_dispatch\") | .databaseId" | head -1
+              --json databaseId,event \
+              --jq '.[] | select(.event == "workflow_dispatch") | .databaseId' | head -1
           }
+          RUN=""
           for _ in $(seq 1 12); do
             sleep 15
             RUN=$(gh run list --workflow build-3105-ipa.yml --branch "$BRANCH" --limit 20 \
-              --json databaseId,headSha --jq ".[] | select(.headSha == \"$SHA\") | .databaseId" \
-              | head -1 || true)
+              --json databaseId,headSha \
+              --jq '.[] | select(.headSha == env.SHA) | .databaseId' | head -1 || true)
             if [ -n "$RUN" ] && [ "$RUN" != "null" ]; then
               break
             fi
