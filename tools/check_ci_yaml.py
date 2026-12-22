@@ -4,6 +4,12 @@
 A broken YAML stops every build before it starts, and a broken shell block
 fails halfway through packaging. Both are checked here so they are caught
 before the commit reaches the runner.
+
+The pipelines run on macOS, where the system Python has no PyYAML and the
+setup-python interpreter of GitHub Actions does not ship it either. The
+checker therefore loads the YAML with the strict reader in
+tools/ci_yaml_reader.py instead of a third-party package, so the same
+result is obtained on every machine, without installing anything.
 """
 from __future__ import annotations
 
@@ -11,7 +17,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from ci_yaml_reader import YamlSubsetError, load_yaml  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ["codemagic.yaml", ".github/workflows/build-3105-ipa.yml"]
@@ -38,14 +46,19 @@ def script_blocks(data, key_names=("script", "run")):
 
 def main() -> int:
     failures = []
-    for rel in FILES:
-        path = ROOT / rel
+    # The pipeline files are checked by default; other paths can be passed to
+    # validate a copy of a pipeline without touching the repository.
+    if len(sys.argv) > 1:
+        targets = [(arg, Path(arg)) for arg in sys.argv[1:]]
+    else:
+        targets = [(rel, ROOT / rel) for rel in FILES]
+    for rel, path in targets:
         if not path.exists():
             failures.append("%s: missing" % rel)
             continue
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except Exception as exc:
+            data = load_yaml(path.read_text(encoding="utf-8"))
+        except YamlSubsetError as exc:
             failures.append("%s: invalid YAML: %s" % (rel, str(exc)[:160]))
             continue
         print("  ok   %s: YAML parses" % rel)
