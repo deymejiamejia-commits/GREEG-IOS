@@ -367,33 +367,25 @@ NSDictionary *hd_connect(void) {
 
     gProxy = [gConn remoteObjectProxyWithErrorHandler:^(NSError *e) {
         L(@"proxy error: %@ %ld %@", e.domain, (long)e.code, e.localizedDescription);
+        // The message could not be delivered, so the connection is no longer
+        // trustworthy: the next call has to reconnect instead of reusing it.
+        gProxy = nil;
+        gConn = nil;
     }];
 
-    // The control call is a diagnostic of the harness, NOT what the grant
-    // needs: the grant is resolveBookmarkData. On a build where the reply of
-    // the control call does not fit the signature the block expects, the
-    // completion never fires and the call waits for nothing at all. That
-    // must not close the route, because resolveBookmarkData can still
-    // answer, so the control call is short and never fatal.
-    __block NSNumber *count = nil;
-    __block NSString *cerr = nil;
-    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-    [gProxy getVoiceShortcutsWithCompletion:^(NSArray *shortcuts, NSError *error) {
-        if (shortcuts) count = @(shortcuts.count);
-        if (error) cerr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
-        dispatch_semaphore_signal(sem);
-    }];
-    BOOL answered = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW,
-            (int64_t)(3.0 * NSEC_PER_SEC))) == 0;
-    if (answered) {
-        L(@"CONTROL getVoiceShortcuts -> count=%@ error=%@", count ?: @"nil", cerr ?: @"none");
-    } else {
-        L(@"CONTROL getVoiceShortcuts -> no reply in 3s (not fatal: the grant uses resolveBookmarkData)");
-    }
+    // NEVER make the control call (getVoiceShortcutsWithCompletion:).
+    //
+    // That call is gated by com.apple.developer.siri AND by Apple's own
+    // signing. A sideloaded build that merely carries the entitlement is
+    // answered with 4097 and the XPC connection is interrupted, which then
+    // breaks resolveBookmarkData too, the method the grant actually uses.
+    // The call is not a harmless probe: it takes the route down with it.
+    // The first real resolve decides whether the connection works.
     [lock unlock];
+    L(@"connect: ready (the gated control call is skipped on purpose)");
     return @{ @"ok": @YES, @"protocolReal": @(real != nil),
-              @"control": answered ? (count ? [NSString stringWithFormat:@"%@ shortcuts", count] : (cerr ?: @"replied")) : @"silent",
-              @"shortcutCount": count ?: @(-1) };
+              @"control": @"skipped",
+              @"shortcutCount": @(-1) };
 }
 
 NSDictionary *hd_grant(NSString *path) {
