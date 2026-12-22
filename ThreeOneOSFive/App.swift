@@ -164,7 +164,7 @@ class AppState: ObservableObject {
                 await MainActor.run {
                     guard !ready else { return }
                     let message = "hotd0g necesita iCloud Drive activado con un archivo sincronizado (carrier)"
-                    exploitStatus = .unsupported(message)
+                    self.exploitStatus = .unsupported(message)
                     log("app: \(message)")
                 }
             }
@@ -184,7 +184,7 @@ class AppState: ObservableObject {
         guard KernelExploit.requiresSandboxEscape else { return }
         Task.detached(priority: .userInitiated) {
             let active = KernelExploit.hasSandboxAccess()
-            await MainActor.run { applySandboxAccessState(active) }
+            await MainActor.run { self.applySandboxAccessState(active) }
         }
     }
 
