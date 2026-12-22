@@ -208,7 +208,7 @@ class Hotd0gResilienceTests(unittest.TestCase):
         """The path of the iCloud folder can be visible without any grant."""
         for source in HOTD0G_SHIMS:
             body = source.read_text(encoding="utf-8")
-            carrier = body.split("static BOOL FPCarrier(", 1)[1]
+            carrier = body.split("static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) {", 1)[1]
             carrier = carrier.split(chr(10) + "}", 1)[0]
             self.assertLess(carrier.index("BookmarkFor("), carrier.index("hd_grant("))
             self.assertIn("granting the parent first", carrier)
@@ -225,7 +225,7 @@ class Hotd0gResilienceTests(unittest.TestCase):
         """A cold daemon at startup used to kill the route for good."""
         for source in HOTD0G_SHIMS:
             body = source.read_text(encoding="utf-8")
-            carrier = body.split("static BOOL FPCarrier(", 1)[1].split(chr(10) + "}", 1)[0]
+            carrier = body.split("static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) {", 1)[1].split(chr(10) + "}", 1)[0]
             self.assertNotIn("dispatch_once(&once", carrier)
             self.assertIn("now - lastAttempt > 5.0", carrier)
             self.assertIn("CarrierLock()", carrier)
