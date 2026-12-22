@@ -95,7 +95,7 @@ def main():
            "Los recursos 3D antiguos de Gregg siguen empaquetados")
 
     verify("DRTPatchUX.goldGradient" in patch
-           and "GUARDAR SELECCIÓN" in patch,
+           and "DRTSavedPatchProfile" in patch,
            "Falta el acabado metálico dorado o la configuración guardada")
     if target == "ThreeOneOSFive":
         verify("ROUK ORIGINAL · GLB 3D" in ui,

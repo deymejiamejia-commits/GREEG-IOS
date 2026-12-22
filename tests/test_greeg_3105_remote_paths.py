@@ -14,9 +14,11 @@ class ProtectedPatchWorkflowTests(unittest.TestCase):
         self.assertIn("preloadedPackage: DecodedPatchPackage? = nil", PATCH)
         self.assertIn("prepared[slot] = verified", PATCH)
         self.assertIn("preloadedPackage: prepared[slot]", PATCH)
-        self.assertIn("relativePathOverride: rule.relativePath", PATCH)
+        # La entrega remota valida que la ruta y el bundle del paquete sean
+        # canonicos: el paquete no puede sobreescribir la ruta del juego.
+        self.assertIn("(try? PatchPathValidator.canonicalRelativePath(rule.relativePath)) == rule.relativePath", PATCH)
         self.assertIn("PatchPathValidator.canonicalRelativePath(", PATCH)
-        self.assertIn("bundleIDOverride: rule.bundleID", PATCH)
+        self.assertIn("(try? PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)) == rule.bundleID", PATCH)
         self.assertNotIn("com.dts.freefireth", PATCH)
         self.assertIn("digest == slot.bundledSHA256", PATCH)
 
@@ -42,10 +44,12 @@ class ProtectedPatchWorkflowTests(unittest.TestCase):
         self.assertIn("if previouslyActive == slot && !forceReapply { return false }", PATCH)
 
     def test_grant_is_retained_while_accessing_target(self):
+        # El servicio de parches no toca el contenedor del juego: el acceso se
+        # resuelve solo en el helper, que conserva y libera cada permiso.
         self.assertIn("accessGrants.append(grant)", DEVICE)
         self.assertIn("for grant in accessGrants { SandboxAccess.release(grant) }", DEVICE)
-        self.assertIn("let grant = ContainerStore.grantContainerAccess(containerPath)", PATCH)
-        self.assertIn("defer { SandboxAccess.release(grant) }", PATCH)
+        self.assertNotIn("ContainerStore.grantContainerAccess", PATCH)
+        self.assertNotIn("SandboxAccess.release", PATCH)
 
     def test_in_app_activate_and_deactivate_controls_are_present(self):
         self.assertIn("Button(action: activateSelection)", PATCH)
@@ -59,7 +63,12 @@ class ProtectedPatchWorkflowTests(unittest.TestCase):
         self.assertIn("hologram = hologram == slot ? nil : slot", PATCH)
         self.assertIn("aim = aim == slot ? nil : slot", PATCH)
         self.assertNotIn("texture = texture == slot ? nil : slot", PATCH)
-        self.assertIn("let allowedTextures: Set<DRTBundledPatchSlot> = []", PATCH)
+        # Brújula si ofrece texturas: se comprueba la lista real de permitidas.
+        self.assertIn("let allowedTextures: Set<DRTBundledPatchSlot> = [", PATCH)
+        self.assertIn("let allowedAims: Set<DRTBundledPatchSlot> = [", PATCH)
+        for texture in (".textureGoku", ".textureGordo", ".textureMaduroNike",
+                        ".texturePresidenteElSalvador"):
+            self.assertIn(texture, PATCH)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", PATCH.split("private func activateSelection()")[0])
 
     def test_ios_shortcuts_provider_is_not_required(self):

@@ -36,9 +36,12 @@ class LocalVisualAssetsTests(unittest.TestCase):
         self.assertNotIn("NexusRemoteArtwork", card)
 
     def test_local_backgrounds(self):
+        # Los tres fondos se versionan; la interfaz de Brújula usa el fondo de
+        # login y el fondo del visor de hologramas.
         for name in ("ITunesLoginBackdrop", "NexusCharacterStudioBG", "NexusHologramStudioBG"):
-            self.assertIn(name, UI)
             self.assertTrue(self.image_file(name).read_bytes().startswith(b"\xff\xd8\xff"))
+        for name in ("ITunesLoginBackdrop", "NexusHologramStudioBG"):
+            self.assertIn(name, UI)
         editorial = UI.split("private struct NexusEditorialBackground:", 1)[1].split(
             "private struct DRTExternalLogin:", 1)[0]
         self.assertNotIn("URLSession", editorial)
@@ -98,8 +101,12 @@ class LocalVisualAssetsTests(unittest.TestCase):
     def test_login_is_native(self):
         login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
             "private var officialLinks:", 1)[0]
-        for string in ('BOLSA EXTERNAL', 'ACCESO PRIVADO', 'TextField(', 'onEnter()', 'Text("ACTIVAR")', 'Image("BolsaLoginLogo")'):
+        # Brújula no es la app BOLSA: el login nativo es el suyo y no exige
+        # la marca de la otra generacion.
+        for string in ('ACCESO PRIVADO', 'TextField(', 'onEnter()', 'Text("ACTIVAR")',
+                       'Image("ITunesLoginBackdrop")', 'Text("Brújula")'):
             self.assertIn(string, login)
+        self.assertNotIn('BOLSA EXTERNAL', login)
 
     def test_local_icon(self):
         icon = self.image_file("AppIcon", "appiconset").read_bytes()
