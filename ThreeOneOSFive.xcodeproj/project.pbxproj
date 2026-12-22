@@ -607,7 +607,7 @@
 					"-Wl,-U,_sandbox_extension_consume",
 					"-Wl,-U,_sandbox_extension_release",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "app.bronze9095.carambola558";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lsObP.r5WifK";
 				PRODUCT_NAME = 3105;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "ThreeOneOSFive/ThreeOneOSFive-Bridging-Header.h";
@@ -652,7 +652,7 @@
 					"-Wl,-U,_sandbox_extension_consume",
 					"-Wl,-U,_sandbox_extension_release",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "app.bronze9095.carambola558";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lsObP.r5WifK";
 				PRODUCT_NAME = 3105;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "ThreeOneOSFive/ThreeOneOSFive-Bridging-Header.h";
