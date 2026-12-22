@@ -43,5 +43,8 @@ NSString *FFHotd0gStatusText(void);
 
 /// Last failure reason, or nil when the last grant succeeded.
 NSString * _Nullable FFHotd0gFailureReason(void);
+// Cached, non blocking variants for the interface.
+BOOL FFHotd0gCarrierCached(void);
+NSString *FFHotd0gStatusTextCached(void);
 
 NS_ASSUME_NONNULL_END

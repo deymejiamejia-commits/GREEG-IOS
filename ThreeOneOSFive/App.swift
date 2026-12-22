@@ -155,15 +155,19 @@ class AppState: ObservableObject {
             return
         }
 
-        // hotd0g needs a carrier bookmark on iOS 18 and 27. It is taken from
-        // the device's iCloud Drive domain, so iCloud Drive has to be enabled
-        // with one file synced. Say it in the status instead of failing later.
-        if SandboxAccess.backend == .hotd0g,
-           FFHotd0gNeedsCarrier(),
-           !FFHotd0gCarrierReady() {
-            let message = "hotd0g necesita iCloud Drive activado con un archivo sincronizado (carrier)"
-            exploitStatus = .unsupported(message)
-            log("app: \(message)")
+        // hotd0g needs a carrier bookmark on iOS 18 and 27. Probing it waits
+        // for the provider daemon, so it runs off the main thread: this
+        // function is called from the interface.
+        if SandboxAccess.backend == .hotd0g, FFHotd0gNeedsCarrier() {
+            Task.detached(priority: .userInitiated) {
+                let ready = FFHotd0gCarrierReady()
+                await MainActor.run {
+                    guard !ready else { return }
+                    let message = "hotd0g necesita iCloud Drive activado con un archivo sincronizado (carrier)"
+                    exploitStatus = .unsupported(message)
+                    log("app: \(message)")
+                }
+            }
             return
         }
 
@@ -175,17 +179,24 @@ class AppState: ObservableObject {
         guard !kernelExploitRunning else { return }
 
         // iOS < 26: kernel R/W success persists (no sandbox probe)
-        // iOS >= 26: verify full sandbox escape is still active
-        if KernelExploit.requiresSandboxEscape {
-            if KernelExploit.hasSandboxAccess() {
-                if !exploitStatus.isSuccess {
-                    exploitStatus = .success(method: backendMethod)
-                    log("app: existing sandbox access is still active; skipping kernel exploit")
-                }
-            } else if exploitStatus.isSuccess {
-                exploitStatus = .notStarted
-                log("app: sandbox access is no longer active")
+        // iOS >= 26: verify full sandbox escape is still active. The probe
+        // waits for the provider daemon, so it never runs on the main thread.
+        guard KernelExploit.requiresSandboxEscape else { return }
+        Task.detached(priority: .userInitiated) {
+            let active = KernelExploit.hasSandboxAccess()
+            await MainActor.run { applySandboxAccessState(active) }
+        }
+    }
+
+    private func applySandboxAccessState(_ active: Bool) {
+        if active {
+            if !exploitStatus.isSuccess {
+                exploitStatus = .success(method: backendMethod)
+                log("app: existing sandbox access is still active; skipping kernel exploit")
             }
+        } else if exploitStatus.isSuccess {
+            exploitStatus = .notStarted
+            log("app: sandbox access is no longer active")
         }
     }
 

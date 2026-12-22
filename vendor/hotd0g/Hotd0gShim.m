@@ -640,6 +640,13 @@ NSDictionary *hd_carrier_status(void) {
     return info;
 }
 
+/// The state of the carrier as it was left by the last build attempt. It
+/// costs nothing, so the interface can ask for it without blocking: building
+/// the carrier can wait for the provider daemon for several seconds.
+BOOL hd_carrier_cached(void) {
+    return gCarrierReady;
+}
+
 /// Whether the carrier bookmark could be built. The carrier is
 /// what the photos and inode routes need, and it can exist without the
 /// provider daemon, so it is asked of the shim and not of a grant.

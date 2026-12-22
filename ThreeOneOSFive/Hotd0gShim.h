@@ -44,6 +44,8 @@ NSDictionary *hd_carrier(void);
 void hd_set_carrier(NSData * _Nullable bookmark);
 BOOL hd_has_carrier(void);
 NSDictionary *hd_carrier_status(void);
+// The last known state of the carrier, without building it.
+BOOL hd_carrier_cached(void);
 
 NSDictionary *hd_fid_grant(NSString *path);     // LocalStorage route, fid=<inode>
 NSDictionary *hd_photos_grant(NSString *path);  // PhotosFileProvider route, relative traversal

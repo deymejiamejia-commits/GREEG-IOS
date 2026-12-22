@@ -80,12 +80,20 @@ class InfoScreenTests(unittest.TestCase):
 
     def test_the_page_shows_the_state_of_the_container_access(self):
         self.assertIn("ESTADO DEL ACCESO", UI)
-        self.assertIn("FFHotd0gStatusText()", UI)
-        self.assertIn("FFHotd0gCarrierReady()", UI)
+        self.assertIn("FFHotd0gStatusTextCached()", UI)
+        self.assertIn("FFHotd0gCarrierCached()", UI)
         self.assertIn("FFHotd0gFailureReason()", UI)
         self.assertIn("hd_identity()", UI)
         self.assertIn("signatureMismatch", UI)
         self.assertIn("infoAccessCard", UI)
+
+    def test_the_carrier_probe_never_runs_on_the_main_thread(self):
+        """Building the carrier waits for the provider daemon for seconds."""
+        self.assertIn("Task.detached", UI)
+        self.assertNotIn("let carrier = FFHotd0gCarrierReady()", UI)
+        self.assertNotIn("let status = FFHotd0gStatusText()", UI)
+        app = (ROOT / "ThreeOneOSFive" / "App.swift").read_text(encoding="utf-8")
+        self.assertIn("Task.detached", app)
 
     def test_the_carrier_can_be_chosen_from_a_folder(self):
         utils = (ROOT / "ThreeOneOSFive" / "helpers" / "Utils.swift").read_text(encoding="utf-8")

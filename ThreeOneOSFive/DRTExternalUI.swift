@@ -3316,6 +3316,7 @@ private struct DRTExternalPanel: View {
     @State private var patchBusy = false
     @State private var patchDiagnostic: String?
     @State private var showCarrierPicker = false
+    @State private var carrierProbeCount = 0
     @State private var carrierPath: String?
     @State private var carrierError: String?
     @State private var showingHologramWeapons = false
@@ -4219,6 +4220,13 @@ private struct DRTExternalPanel: View {
             if expandedCatalogueMajors.isEmpty {
                 expandedCatalogueMajors.insert(currentIOSMajor)
             }
+            // The carrier probe blocks on the provider daemon, so it runs off
+            // the main thread and the cached state it leaves is what the card
+            // above reads.
+            Task.detached(priority: .userInitiated) {
+                _ = FFHotd0gCarrierReady()
+                await MainActor.run { carrierProbeCount += 1 }
+            }
         }
         .sheet(isPresented: $showCarrierPicker) {
             CarrierFolderPicker { url in
@@ -4340,8 +4348,11 @@ private struct DRTExternalPanel: View {
     /// information the shim prints in the log, in a place that does not need
     /// a debugger.
     private var infoAccessCard: some View {
-        let status = FFHotd0gStatusText()
-        let carrier = FFHotd0gCarrierReady()
+        // Everything here is the cached state: building the carrier can wait
+        // for the provider daemon for seconds, and a view body must never
+        // do that. The real probe runs in the background, on appear.
+        let status = FFHotd0gStatusTextCached()
+        let carrier = FFHotd0gCarrierCached()
         let failure = FFHotd0gFailureReason()
         let identity = hd_identity() as? [String: Any] ?? [:]
         let mismatch = identity["signatureMismatch"] as? String ?? ""
@@ -4391,6 +4402,12 @@ private struct DRTExternalPanel: View {
                     Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.28)))
             }
             .buttonStyle(.plain)
+            if carrierProbeCount > 0, carrier == false, carrierPath == nil {
+                Text("SIN CARRIER: elige una carpeta de En mi iPhone")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Color(red: 1.0, green: 0.72, blue: 0.30).opacity(0.92))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let carrierPath {
                 Text(carrierPath)
                     .font(.system(size: 8, weight: .medium, design: .monospaced))

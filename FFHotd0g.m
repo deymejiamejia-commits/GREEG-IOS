@@ -142,6 +142,21 @@ NSString *FFHotd0gStatusText(void) {
     return FFH0GLastHandle >= 0 ? @"HOTD0G GRANTS ACTIVE" : @"HOTD0G READY TO QUERY";
 }
 
+/// The state of the carrier as the last attempt left it. Safe to call from
+/// the interface: FFHotd0gCarrierReady can block on the provider daemon.
+BOOL FFHotd0gCarrierCached(void) {
+    return hd_carrier_cached();
+}
+
+/// The status text built from what is already known, without probing.
+NSString *FFHotd0gStatusTextCached(void) {
+    if (FFHotd0gNeedsCarrier() && !FFHotd0gCarrierCached()) {
+        return @"HOTD0G NEEDS ICLOUD DRIVE CARRIER";
+    }
+    if (FFH0GFailure.length) return @"HOTD0G FAILED";
+    return FFH0GLastHandle >= 0 ? @"HOTD0G GRANTS ACTIVE" : @"HOTD0G READY TO QUERY";
+}
+
 NSString * _Nullable FFHotd0gFailureReason(void) {
     return FFH0GFailure;
 }
