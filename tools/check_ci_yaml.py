@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = ["codemagic.yaml", ".github/workflows/build-3105-ipa.yml"]
 # The pattern that selects the test file of a unittest run.
 TEST_PATTERN = re.compile(r"-p '([^']+\.py)'")
+LOCAL_BUILD = ROOT / "scripts" / "build_ipa_local.sh"
+PIPELINE = ROOT / ".github" / "workflows" / "build-3105-ipa.yml"
 
 
 def script_blocks(data, key_names=("script", "run")):
@@ -62,6 +64,33 @@ def missing_tests(blocks):
         if not (ROOT / "tests" / name).is_file():
             missing.append(name)
     return missing
+
+
+def local_build_drift():
+    """The local build must compile the same app the pipeline compiles.
+
+    A developer who builds the IPA on their own Mac has to get the same
+    project, scheme, configuration and delivery host as the runner, or the
+    IPA is not the one the release was tested with.
+    """
+    if not LOCAL_BUILD.is_file():
+        return ["the local build script is missing"]
+    body = LOCAL_BUILD.read_text(encoding="utf-8")
+    pipeline = PIPELINE.read_text(encoding="utf-8")
+    problems = []
+    values = {}
+    for line in pipeline.splitlines():
+        stripped = line.strip()
+        for key in ("XCODE_PROJECT", "XCODE_SCHEME", "GREEG_3105_PATCH_API_URL"):
+            if stripped.startswith(key + ":"):
+                values[key] = stripped.split(":", 1)[1].strip().strip(chr(34))
+    for key, value in values.items():
+        if value not in body:
+            problems.append("it does not use %s=%s" % (key, value))
+    for needle in ("-configuration Release", "-sdk iphoneos", "CODE_SIGNING_ALLOWED=NO"):
+        if needle not in body:
+            problems.append("it does not use " + needle)
+    return problems
 
 
 def main() -> int:
@@ -103,6 +132,9 @@ def main() -> int:
                 failures.append(
                     "%s: the pipeline asks for a test that does not exist: %s"
                     % (rel, name))
+        if rel == FILES[1]:
+            for problem in local_build_drift():
+                failures.append("scripts/build_ipa_local.sh: " + problem)
 
     for failure in failures:
         print("  FAIL " + failure)
