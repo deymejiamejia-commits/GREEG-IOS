@@ -229,8 +229,7 @@ workflows:
           if [ -n "$BUILD_DIGEST" ]; then
             echo "APP_BUILD_DIGEST=$BUILD_DIGEST"
             mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
-            printf '%s
-' "$BUILD_DIGEST" > "$CM_BUILD_DIR/build/ios/ipa/app_build_digest.txt"
+            echo "$BUILD_DIGEST" > "$CM_BUILD_DIR/build/ios/ipa/app_build_digest.txt" "$BUILD_DIGEST" > "$CM_BUILD_DIR/build/ios/ipa/app_build_digest.txt"
           else
             echo "AVISO: no se pudo calcular el digest del build (se omite la comprobacion del servidor)"
           fi

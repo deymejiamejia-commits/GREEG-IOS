@@ -151,8 +151,7 @@ jobs:
           if [ -n "$DIGEST" ]; then
             echo "APP_BUILD_DIGEST=$DIGEST"
             mkdir -p build/ios/ipa
-            printf '%s
-' "$DIGEST" > build/ios/ipa/app_build_digest.txt
+            echo "$DIGEST" > build/ios/ipa/app_build_digest.txt "$DIGEST" > build/ios/ipa/app_build_digest.txt
           else
             echo "AVISO: no se pudo calcular el digest del build"
           fi

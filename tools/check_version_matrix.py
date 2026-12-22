@@ -240,6 +240,14 @@ def main():
     check("every switch over a known enum is exhaustive", result.returncode == 0,
           "; ".join(failures[:3]))
 
+    print("ci pipelines")
+    import subprocess
+    yaml_check = gen.ROOT / "tools" / "check_ci_yaml.py"
+    result = subprocess.run([sys.executable, str(yaml_check)], capture_output=True, text=True)
+    failures = [line for line in result.stdout.splitlines() if "FAIL" in line]
+    check("the CI pipelines parse and their shell blocks are valid",
+          result.returncode == 0, "; ".join(failures[:3]))
+
     print("client release metadata")
     import subprocess
     metadata_check = gen.ROOT / "tools" / "check_client_release_metadata.py"
