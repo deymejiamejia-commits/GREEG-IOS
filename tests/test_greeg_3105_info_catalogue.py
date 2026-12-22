@@ -87,6 +87,16 @@ class InfoScreenTests(unittest.TestCase):
         self.assertIn("signatureMismatch", UI)
         self.assertIn("infoAccessCard", UI)
 
+    def test_the_carrier_can_be_chosen_from_a_folder(self):
+        utils = (ROOT / "ThreeOneOSFive" / "helpers" / "Utils.swift").read_text(encoding="utf-8")
+        self.assertIn("enum Hotd0gCarrier", utils)
+        self.assertIn("hd_set_carrier", utils)
+        self.assertIn("hd_carrier_status()", utils)
+        self.assertIn("CarrierFolderPicker", UI)
+        self.assertIn("showCarrierPicker", UI)
+        self.assertIn("Hotd0gCarrier.save(url)", UI)
+        self.assertIn("Hotd0gCarrier.restore()", UI)
+
     def test_the_page_is_reachable_from_the_dock_and_the_tab_strip(self):
         self.assertIn('homeTabLabel("INFO", icon: "info.circle.fill", selected: false)', UI)
         self.assertIn("openPage(.info)", UI)

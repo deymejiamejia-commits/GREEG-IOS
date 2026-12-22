@@ -40,6 +40,10 @@ NSDictionary *hd_read(NSString *path, unsigned long long offset, unsigned long l
 NSDictionary *hd_identity(void);
 // Whether the iCloud Drive carrier bookmark could be built, and why not.
 NSDictionary *hd_carrier(void);
+// The carrier of a folder the user picked under "On My iPhone".
+void hd_set_carrier(NSData * _Nullable bookmark);
+BOOL hd_has_carrier(void);
+NSDictionary *hd_carrier_status(void);
 
 NSDictionary *hd_fid_grant(NSString *path);     // LocalStorage route, fid=<inode>
 NSDictionary *hd_photos_grant(NSString *path);  // PhotosFileProvider route, relative traversal

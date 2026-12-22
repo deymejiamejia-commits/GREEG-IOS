@@ -72,9 +72,16 @@ static void (^gLog)(NSString *) = nil;
 static id gConn = nil;
 static id<HDVoiceShortcuts> gProxy = nil;
 
-// Whether the iCloud Drive carrier bookmark could be built, and why not.
+// Whether the carrier bookmark could be built, and why not.
 static BOOL gCarrierReady = NO;
 static NSString *gCarrierDetail = @"";
+
+// The carrier bookmark of a folder the user picked under "On My iPhone". It
+// is a security-scoped bookmark that already carries the FileProvider
+// identifier, so it needs neither iCloud Drive nor a grant from the daemon:
+// this is the route for the devices where the iCloud folder cannot be
+// reached from the app.
+static NSData *gCarrier = nil;
 
 // The provider daemon sometimes stops answering: it restarts, or it is busy
 // for a while. Every grant that follows would pay the same timeout, so the
@@ -610,7 +617,28 @@ NSDictionary *hd_grant(NSString *path) {
 
 static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain);
 
-/// Whether the iCloud Drive carrier bookmark could be built. The carrier is
+/// The carrier bookmark of a folder the user picked, or nil to go back to the
+/// iCloud Drive domain.
+void hd_set_carrier(NSData *bookmark) {
+    gCarrier = [bookmark copy];
+}
+
+BOOL hd_has_carrier(void) {
+    return gCarrier.length > 0;
+}
+
+/// What the carrier is made of, for the setup screen and the log.
+NSDictionary *hd_carrier_status(void) {
+    NSMutableDictionary *info = [NSMutableDictionary dictionary];
+    info[@"set"] = @(gCarrier.length > 0);
+    info[@"length"] = @(gCarrier.length);
+    if (!gCarrier.length) return info;
+    NSData *record = BMRecordFor(gCarrier, 0x2070, NULL);
+    info[@"hasFpid"] = @(record.length > 0);
+    return info;
+}
+
+/// Whether the carrier bookmark could be built. The carrier is
 /// what the photos and inode routes need, and it can exist without the
 /// provider daemon, so it is asked of the shim and not of a grant.
 NSDictionary *hd_carrier(void) {
@@ -1037,6 +1065,25 @@ static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) 
     static NSTimeInterval lastAttempt = 0;
     NSLock *lock = CarrierLock();
     [lock lock];
+    if (gCarrier.length) {
+        // A folder the user picked wins: its bookmark already carries the
+        // FileProvider identifier, so the carrier needs no iCloud Drive and
+        // no grant from the provider daemon.
+        NSData *rec = BMRecordFor(gCarrier, 0x2070, NULL);
+        NSString *fpid = rec ? [[NSString alloc] initWithData:rec encoding:NSUTF8StringEncoding] : nil;
+        NSArray *p = [fpid componentsSeparatedByString:@"/"];
+        if (p.count >= 4) {
+            bm = gCarrier;
+            blob = p[1];
+            dom = p[3];
+            L(@"carrier: using the folder the user picked");
+        } else {
+            L(@"carrier: the picked folder carries no FileProvider identifier");
+            bm = nil;
+            blob = nil;
+            dom = nil;
+        }
+    }
     if (!bm) {
         NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
         // A failed carrier is NOT cached. The first attempt usually happens

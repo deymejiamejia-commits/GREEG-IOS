@@ -3220,6 +3220,9 @@ private struct DRTExternalPanel: View {
     @State private var activeAvatarSlot: DRTBundledPatchSlot?
     @State private var patchBusy = false
     @State private var patchDiagnostic: String?
+    @State private var showCarrierPicker = false
+    @State private var carrierPath: String?
+    @State private var carrierError: String?
     @State private var showingHologramWeapons = false
     @State private var showingDiagnostics = false
     @State private var showingLucioInfo = false
@@ -4074,6 +4077,9 @@ private struct DRTExternalPanel: View {
             withAnimation(navigationReduceMotion ? nil : .easeOut(duration: 0.18)) {
                 catalogRevealed = true
             }
+            // The carrier of a previous session has to be back before the
+            // first grant: it is what the photos and inode routes need.
+            carrierPath = Hotd0gCarrier.restore()
         }
         .onDisappear { catalogRevealed = false }
         .task { await appearance.refresh() }
@@ -4118,6 +4124,18 @@ private struct DRTExternalPanel: View {
             if expandedCatalogueMajors.isEmpty {
                 expandedCatalogueMajors.insert(currentIOSMajor)
             }
+        }
+        .sheet(isPresented: $showCarrierPicker) {
+            CarrierFolderPicker { url in
+                do {
+                    carrierPath = try Hotd0gCarrier.save(url)
+                    carrierError = nil
+                } catch {
+                    carrierPath = nil
+                    carrierError = error.localizedDescription
+                }
+            }
+            .ignoresSafeArea()
         }
     }
 
@@ -4262,6 +4280,41 @@ private struct DRTExternalPanel: View {
                          tint: carrier ? Color(red: 0.16, green: 0.98, blue: 0.43)
                                        : Color(red: 1.0, green: 0.72, blue: 0.30))
             }
+            Button {
+                showCarrierPicker = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: carrierPath == nil ? "folder.badge.plus" : "folder.fill")
+                        .font(.system(size: 11, weight: .bold))
+                    Text(carrierPath == nil ? "ELEGIR CARPETA DEL CARRIER" : "CAMBIAR CARPETA DEL CARRIER")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .tracking(1.0)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                }
+                .foregroundStyle(Color(red: 0.24, green: 0.86, blue: 1.0))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .background(Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.10),
+                            in: RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(
+                    Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.28)))
+            }
+            .buttonStyle(.plain)
+            if let carrierPath {
+                Text(carrierPath)
+                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            if let carrierError {
+                Text(carrierError)
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.38).opacity(0.95))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !mismatch.isEmpty {
                 Text(mismatch)
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
@@ -4399,6 +4452,39 @@ private struct DRTExternalPanel: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// The folder picker of the carrier: any folder under "On My iPhone"
+    /// works, because its bookmark already carries the FileProvider
+    /// identifier the shim forges for every grant.
+    private struct CarrierFolderPicker: UIViewControllerRepresentable {
+        let onPick: (URL) -> Void
+
+        func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+        func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+            picker.allowsMultipleSelection = false
+            picker.delegate = context.coordinator
+            return picker
+        }
+
+        func updateUIViewController(_ uiViewController: UIDocumentPickerViewController,
+                                    context: Context) {}
+
+        final class Coordinator: NSObject, UIDocumentPickerDelegate {
+            private let onPick: (URL) -> Void
+            private var completed = false
+
+            init(onPick: @escaping (URL) -> Void) { self.onPick = onPick }
+
+            func documentPicker(_ controller: UIDocumentPickerViewController,
+                                didPickDocumentsAt urls: [URL]) {
+                guard !completed, let url = urls.first else { return }
+                completed = true
+                onPick(url)
+            }
+        }
     }
 
     private var catalogueGroups: [ExploitSupportPolicy.CatalogueGroup] {

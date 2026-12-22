@@ -29,6 +29,68 @@ func log(_ msg: String) {
     }
 }
 
+/// The carrier of hotd0g: a folder the user picks once under "On My iPhone".
+///
+/// Its security-scoped bookmark already carries the FileProvider identifier
+/// the shim forges for every grant, so the carrier needs neither iCloud Drive
+/// nor a grant from the provider daemon. This is the route for the devices
+/// where the iCloud folder cannot be reached from the app.
+enum Hotd0gCarrier {
+    private static let defaultsKey = "ITUNES_STORE.carrier.v1"
+
+    /// Restores the carrier of a previous session, when it is still valid.
+    @discardableResult
+    static func restore() -> String? {
+        guard let data = UserDefaults.standard.data(forKey: defaultsKey) else { return nil }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: data, options: [],
+                                 relativeTo: nil, bookmarkDataIsStale: &stale), !stale else {
+            clear()
+            return nil
+        }
+        _ = url.startAccessingSecurityScopedResource()
+        hd_set_carrier(data)
+        guard hasFpid else {
+            clear()
+            return nil
+        }
+        return url.path
+    }
+
+    /// Creates and persists the bookmark of the folder the user picked.
+    @discardableResult
+    static func save(_ url: URL) throws -> String {
+        guard url.startAccessingSecurityScopedResource() else {
+            throw NSError(domain: "Hotd0gCarrier", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "No se pudo abrir la carpeta."])
+        }
+        let bookmark = try url.bookmarkData(options: [],
+                                            includingResourceValuesForKeys: nil,
+                                            relativeTo: nil)
+        UserDefaults.standard.set(bookmark, forKey: defaultsKey)
+        hd_set_carrier(bookmark)
+        guard hasFpid else {
+            clear()
+            url.stopAccessingSecurityScopedResource()
+            throw NSError(domain: "Hotd0gCarrier", code: 2, userInfo: [
+                NSLocalizedDescriptionKey:
+                    "Esa carpeta no es de un proveedor de Archivos. Elige una dentro de En mi iPhone."])
+        }
+        return url.path
+    }
+
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: defaultsKey)
+        hd_set_carrier(nil)
+    }
+
+    static var isSet: Bool { hd_has_carrier() }
+
+    static var hasFpid: Bool {
+        (hd_carrier_status()["hasFpid"] as? NSNumber)?.boolValue ?? false
+    }
+}
+
 /// The phase of the running operation. The interface shows it while the app
 /// works, so a long wait reads as "doing something" and not as a freeze.
 final class PatchProgress: ObservableObject {

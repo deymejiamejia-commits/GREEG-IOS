@@ -213,6 +213,17 @@ class Hotd0gResilienceTests(unittest.TestCase):
             self.assertLess(carrier.index("BookmarkFor("), carrier.index("hd_grant("))
             self.assertIn("granting the parent first", carrier)
 
+    def test_a_folder_the_user_picked_can_be_the_carrier(self):
+        """Its bookmark already carries the FileProvider identifier."""
+        for source in HOTD0G_SHIMS:
+            body = source.read_text(encoding="utf-8")
+            self.assertIn("void hd_set_carrier(NSData *bookmark)", body)
+            self.assertIn("BOOL hd_has_carrier(void)", body)
+            self.assertIn("using the folder the user picked", body)
+            carrier = body.split("static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) {", 1)[1]
+            carrier = carrier.split(chr(10) + "}", 1)[0]
+            self.assertIn("gCarrier.length", carrier)
+
     def test_the_carrier_state_is_reported_to_the_facade(self):
         for source in HOTD0G_SHIMS:
             self.assertIn("NSDictionary *hd_carrier(void)", source.read_text(encoding="utf-8"))
