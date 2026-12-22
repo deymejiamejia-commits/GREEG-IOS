@@ -79,7 +79,7 @@ class HoloElectricoTests(unittest.TestCase):
             self.fail(f"HOLO ELECTRICO package is not a valid envelope: {exc}")
 
     def test_seed_points_at_a_commit_with_the_package(self):
-        match = re.search(r'source_commit = "([0-9a-f]{40})"', SERVER)
+        match = re.search(r'SEED_SOURCE_COMMIT = "([0-9a-f]{40})"', SERVER)
         self.assertIsNotNone(match, "the seed must pin a source commit")
         commit = match.group(1)
         try:

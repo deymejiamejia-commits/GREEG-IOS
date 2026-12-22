@@ -209,7 +209,7 @@ class CatalogRebuildTests(unittest.TestCase):
     def test_the_pinned_commit_carries_every_package(self):
         # The seed reads the packages from one commit. A package that the
         # commit does not carry is a 404 in the middle of the rebuild.
-        match = re.search(r'source_commit = "([0-9a-f]{40})"', SERVER)
+        match = re.search(r'SEED_SOURCE_COMMIT = "([0-9a-f]{40})"', SERVER)
         self.assertIsNotNone(match, "the seed does not pin a source commit")
         commit = match.group(1)
         names = seed_filenames()

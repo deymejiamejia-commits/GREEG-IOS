@@ -51,6 +51,9 @@ except ValueError:
     RELEASED_APP_DIGESTS = {}
 
 MAX_PACKAGE_BYTES = 32 * 1024 * 1024
+# The commit of the repository the packages of the catalog are read from.
+# It is moved forward whenever a package is added to the repository.
+SEED_SOURCE_COMMIT = "b021629f0b25f4e183f6657b262b688b3522a429"
 SLOT_NAME = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 BASE_REQUIRED_SLOTS = frozenset({
     "head", "neck", "chest", "drag",
@@ -558,7 +561,9 @@ async def nexus_ui(app_id: Literal["3105", "3106", "LUCIO"] = "3105") -> Respons
 @app.head("/health")
 @app.get("/health")
 async def health() -> dict:
-    return {"status": "ok"}
+    # The commit the packages of the catalog are read from. It moves with
+    # the deployment, so it tells which build of the service is alive.
+    return {"status": "ok", "seed_source": SEED_SOURCE_COMMIT}
 
 @app.get("/api/v1/avatar3d/preview.glb")
 async def avatar3d_preview() -> Response:
@@ -641,7 +646,7 @@ async def _seed_private_storage_from_github_impl() -> dict:
     # The pinned commit carries the packages of the catalog, so it is moved
     # forward whenever a package is added to the repository. A package the
     # commit does not carry keeps the copy that was uploaded before.
-    source_commit = "b021629f0b25f4e183f6657b262b688b3522a429"
+    source_commit = SEED_SOURCE_COMMIT
     base_url = (
         "https://raw.githubusercontent.com/deymejiamejia-commits/"
         "GREEG-IOS/" + source_commit + "/private_packages_3105/"
