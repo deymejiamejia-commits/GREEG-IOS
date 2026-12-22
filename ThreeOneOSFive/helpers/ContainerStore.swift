@@ -110,11 +110,12 @@ enum ContainerStore {
         let detail = lookupError.map(String.init) ?? "unavailable"
         log("patch: MHA-C2 could not resolve \(bundleID), detail=\(detail)")
 
-        // iOS 27.2: ask the existing worse_query bridge for a candidate path.
-        // The candidate is still validated before it is accepted.
-        if let candidate = FFWorseQueryDataContainerCandidate(bundleID) as String?,
+        // The LaunchServices lookup does not depend on worse_query, so it also
+        // works on the hotd0g builds (iOS 16, 18.7.2+, 27.3 beta 2 and later,
+        // 27.4). The candidate is still validated before it is accepted.
+        if let candidate = FFAppContainerCandidate(bundleID) as String?,
            isApplicationContainerPath(candidate) {
-            log("patch: worse_query resolved candidate for \(bundleID)")
+            log("patch: LaunchServices resolved candidate for \(bundleID)")
             return candidate
         }
 
@@ -130,25 +131,68 @@ enum ContainerStore {
     }
 
     static func resolveAppContainerPathByMetadataScan(bundleID: String) -> String? {
-        // iOS < 26: kernel R/W is enough, no need to require full sandbox escape
+        // iOS < 26: kernel R/W is enough, no need to require full sandbox escape.
+        // iOS 26/27: the escape is a sandbox grant. It has to be alive while the
+        // containers are read: worse_query keeps its grants for the whole
+        // process, but hotd0g hands them out per path and revokes them when
+        // they are released. Without the grant the listing comes back empty
+        // and the container is never resolved.
         if KernelExploit.requiresSandboxEscape, !KernelExploit.hasSandboxAccess() {
             log("patch: metadata scan skipped — sandbox access not active")
             return nil
         }
-        let dirs = enumerateDirectories(path: appDataRoot)
+        let dirs = withContainerTraversalGrant(path: appDataRoot) {
+            ContainerStore.listApplicationContainerDirectories()
+        }
         guard !dirs.isEmpty else {
             log("patch: metadata scan unavailable — no containers enumerated")
             return nil
         }
         for dir in dirs {
             guard UUID(uuidString: (dir as NSString).lastPathComponent) != nil else { continue }
-            guard let metadata = readContainerMetadata(containerPath: dir),
+            guard let metadata = readContainerMetadataWithGrant(containerPath: dir),
                   metadata.bundleID == bundleID else { continue }
             let canonical = ContainerDiscoveryMerger.canonicalPath(dir)
             guard isApplicationContainerPath(canonical) else { continue }
             return canonical
         }
         return nil
+    }
+
+    /// Runs `body` while a sandbox grant for `path` is alive.
+    ///
+    /// The grant is best-effort: without it the body still runs, because the
+    /// inode walk can reach the directory on the builds that do not hand out
+    /// a token for it.
+    static func withContainerTraversalGrant<T>(path: String, _ body: () -> T) -> T {
+        guard requiresSandboxGrant else { return body() }
+        let handle = grantContainerAccess(path)
+        guard handle >= 0 else {
+            log("patch: traversal grant failed for \(path) — continuing without it")
+            return body()
+        }
+        defer { SandboxAccess.release(handle) }
+        return body()
+    }
+
+    /// The app-data root, listed with the fastest route that works.
+    private static func listApplicationContainerDirectories() -> [String] {
+        if let names = try? FileManager.default.contentsOfDirectory(atPath: appDataRoot), !names.isEmpty {
+            return names.map { (appDataRoot as NSString).appendingPathComponent($0) }
+        }
+        return enumerateDirectories(path: appDataRoot)
+    }
+
+    /// Reads a container's metadata plist. The grant for the app-data root
+    /// does not always cover the container's own directory, so the container
+    /// is granted on its own when the first read comes back empty.
+    private static func readContainerMetadataWithGrant(containerPath: String) -> ContainerMetadata? {
+        if let metadata = ContainerStore.readContainerMetadata(containerPath: containerPath) {
+            return metadata
+        }
+        return withContainerTraversalGrant(path: containerPath) {
+            ContainerStore.readContainerMetadata(containerPath: containerPath)
+        }
     }
 
     // MARK: Primary — MobileInstallation / LSApplicationWorkspace

@@ -175,6 +175,23 @@ enum SandboxAccess {
         }
     }
 
+    /// Why the last access attempt failed. The logs and the error text use it
+    /// so the same failure is not reported as a generic permission problem.
+    static var failureDetail: String {
+        switch backend {
+        case .hotd0g:
+            return FFHotd0gFailureReason() ?? "no hotd0g failure recorded"
+        case .worseQuery:
+            return FFWorseQueryFailureReason()
+        case .kernel:
+            return "kernel sandbox escape"
+        case .badQuery:
+            return "bad_query grant"
+        case .unsupported:
+            return "no supported sandbox backend"
+        }
+    }
+
     static func grant(path: String) -> Int64 {
         let clean = path.hasSuffix("/") && path.count > 1 ? String(path.dropLast()) : path
         switch backend {

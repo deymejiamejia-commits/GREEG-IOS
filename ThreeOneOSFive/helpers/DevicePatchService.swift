@@ -119,7 +119,7 @@ enum DevicePatchService {
         for bundleID in bundleIDs {
             guard let path = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
                   ContainerStore.isApplicationContainerPath(path) else {
-                log("patch: container resolution failed for bundleID=\\(bundleID), backend=\\(SandboxAccess.backend.displayName)")
+                log("patch: container resolution failed for bundleID=\(bundleID), backend=\(SandboxAccess.backend.displayName), reason=\(SandboxAccess.failureDetail)")
                 throw DRTContainerAccessError.containerNotResolved(bundleID)
             }
 
@@ -134,13 +134,13 @@ enum DevicePatchService {
             case .badQuery, .worseQuery, .hotd0g:
                 let grant = ContainerStore.grantContainerAccess(path)
                 guard grant >= 0 else {
-                    log("patch: sandbox grant denied for bundleID=\\(bundleID), backend=\\(SandboxAccess.backend.displayName)")
+                    log("patch: sandbox grant denied for bundleID=\(bundleID), backend=\(SandboxAccess.backend.displayName), reason=\(SandboxAccess.failureDetail)")
                     throw DRTContainerAccessError.accessGrantDenied(bundleID)
                 }
                 accessGrants.append(grant)
             case .unsupported:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
-                    log("patch: no supported sandbox backend for bundleID=\\(bundleID)")
+                    log("patch: no supported sandbox backend for bundleID=\(bundleID)")
                     throw DRTContainerAccessError.accessGrantDenied(bundleID)
                 }
             }

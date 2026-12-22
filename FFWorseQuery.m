@@ -228,8 +228,15 @@ NSString *FFWorseQueryFailureReason(void) {
     return result;
 }
 
-NSString *FFWorseQueryDataContainerCandidate(NSString *identifier) {
-    if (!identifier.length || !FFWorseQueryPrepare()) return nil;
+// Backend-independent container lookup.
+//
+// The lookup itself is plain LaunchServices (LSApplicationProxy), so it does
+// not need worse_query. It used to sit behind FFWorseQueryPrepare(), which only
+// succeeds on the builds where worse_query runs. That skipped the lookup on
+// every hotd0g build (iOS 16, 18.7.2+, 27.3 beta 2 and later, 27.4) and left
+// those builds without any bundle-identifier to container mapping at all.
+NSString *FFAppContainerCandidate(NSString *identifier) {
+    if (!identifier.length) return nil;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices", RTLD_LAZY);
@@ -248,4 +255,9 @@ NSString *FFWorseQueryDataContainerCandidate(NSString *identifier) {
     if (![path.stringByDeletingLastPathComponent isEqualToString:@"/private/var/mobile/Containers/Data/Application"] ||
         ![[NSUUID alloc] initWithUUIDString:path.lastPathComponent]) return nil;
     return path;
+}
+
+NSString *FFWorseQueryDataContainerCandidate(NSString *identifier) {
+    if (!identifier.length || !FFWorseQueryPrepare()) return nil;
+    return FFAppContainerCandidate(identifier);
 }

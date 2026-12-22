@@ -146,6 +146,26 @@ def main():
         check("%s calls the policy-aware gate" % source.name,
               "FFWorseQueryVersionSupportedWithPolicy" in body)
 
+    print("container lookup")
+    for source in [gen.ROOT / "FFWorseQuery.m", gen.ROOT / "ThreeOneOSFive" / "exploit" / "FFWorseQuery.m"]:
+        body = read(source)
+        signature = "NSString *FFAppContainerCandidate(NSString *identifier)"
+        check("%s exposes the backend-independent candidate" % source.name,
+              signature in body)
+        if signature not in body:
+            continue
+        candidate = body.split(signature, 1)[1]
+        candidate = candidate.split("NSString *FFWorseQueryDataContainerCandidate", 1)[0]
+        check("%s does not gate the candidate behind worse_query" % source.name,
+              "FFWorseQueryPrepare()" not in candidate)
+    store = read(gen.ROOT / "ThreeOneOSFive" / "helpers" / "ContainerStore.swift")
+    check("the resolver uses the backend-independent candidate",
+          "FFAppContainerCandidate(bundleID)" in store)
+    check("the resolver no longer depends on the worse_query candidate",
+          "FFWorseQueryDataContainerCandidate" not in store)
+    check("the metadata scan holds a sandbox grant while it reads",
+          "withContainerTraversalGrant(path: appDataRoot)" in store)
+
     print("user-facing ranges")
     for lang in ("en", "vi", "zh-Hans"):
         path = gen.STRINGS_PATHS[lang]

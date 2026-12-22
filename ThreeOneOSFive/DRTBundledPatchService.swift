@@ -328,7 +328,7 @@ enum GREEGProtectedPatchDelivery {
             case .forbidden: return "La key no está autorizada para descargar este paquete."
             case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
             case .packageNotPrepared: return "Abre la app y vuelve a guardar la combinación para preparar los paquetes privados antes de activar desde la app."
-            case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \\(reason)"
+            case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \(reason)"
             case .httpStatus(let status): return "El servidor privado devolvió HTTP \(status)."
             }
         }
@@ -893,12 +893,24 @@ enum DRTContainerAccessError: LocalizedError {
     case containerNotResolved(String)
     case accessGrantDenied(String)
 
+    /// The backend that was in use and why it could not grant the access.
+    /// The plain message is not enough to act on: the same failure means a
+    /// missing App Group on worse_query and a missing iCloud Drive carrier
+    /// on hotd0g.
+    private static var backendDetail: String {
+        let backend = SandboxAccess.backend
+        guard backend == .hotd0g, let reason = FFHotd0gFailureReason() else {
+            return "backend: \(backend.displayName)"
+        }
+        return "backend: \(backend.displayName) — \(reason)"
+    }
+
     var errorDescription: String? {
         switch self {
         case .containerNotResolved(let bundleID):
-            return "No se pudo identificar el contenedor autorizado para la aplicación (\\(bundleID)). Comprueba que la aplicación esté instalada y que el paquete use su identificador correcto."
+            return "No se pudo identificar el contenedor autorizado para la aplicación (\(bundleID)). \(DRTContainerAccessError.backendDetail). No se modificó ningún archivo."
         case .accessGrantDenied(let bundleID):
-            return "iOS no concedió permiso para acceder al contenedor de la aplicación (\\(bundleID)). Comprueba que el acceso de la app esté preparado para esta versión de iOS. No se modificó ningún archivo."
+            return "iOS no concedió permiso para acceder al contenedor de la aplicación (\(bundleID)). \(DRTContainerAccessError.backendDetail). No se modificó ningún archivo."
         }
     }
 }
@@ -930,7 +942,7 @@ enum DRTBundledPatchError: LocalizedError {
         case .catalogRejected(let reason):
             return "El catálogo privado no es válido: \(reason). No se aplicó ningún cambio."
         case .packageDigestMismatch(let slot, let expected, let actual):
-            return "El paquete de \(slot) no coincide con el catálogo (esperado \(expected), recibido \(actual)). El catalogo cambio o el paquete se re-sembro. No se aplico ningun cambio.ron archivos; corrige el paquete ANTENA en el catálogo privado."
+            return "El paquete de \(slot) no coincide con el catálogo (esperado \(expected), recibido \(actual)). El catálogo cambió o el paquete se re-sembró. No se aplicó ningún cambio."
         }
     }
 }
