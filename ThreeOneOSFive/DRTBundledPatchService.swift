@@ -899,10 +899,16 @@ enum DRTContainerAccessError: LocalizedError {
     /// on hotd0g.
     private static var backendDetail: String {
         let backend = SandboxAccess.backend
-        guard backend == .hotd0g, let reason = FFHotd0gFailureReason() else {
-            return "backend: \(backend.displayName)"
+        if backend == .hotd0g, let reason = FFHotd0gFailureReason(), !reason.isEmpty {
+            return "backend: \(backend.displayName) — \(reason)"
         }
-        return "backend: \(backend.displayName) — \(reason)"
+        if backend == .worseQuery {
+            let reason = FFWorseQueryFailureReason()
+            if !reason.isEmpty {
+                return "backend: \(backend.displayName) — \(reason)"
+            }
+        }
+        return "backend: \(backend.displayName)"
     }
 
     var errorDescription: String? {

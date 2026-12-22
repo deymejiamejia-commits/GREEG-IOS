@@ -4356,7 +4356,12 @@ private struct DRTExternalPanel: View {
         // do that. The real probe runs in the background, on appear.
         let status = FFHotd0gStatusTextCached()
         let carrier = FFHotd0gCarrierCached()
-        let failure = FFHotd0gFailureReason()
+        // The card shows the reason of the backend that is in use: on 26/27
+        // without hotd0g it is worse_query, and its reason was invisible.
+        let activeBackend = SandboxAccess.backend
+        let failure = activeBackend == .worseQuery
+            ? (FFWorseQueryFailureReason().isEmpty ? nil : FFWorseQueryFailureReason())
+            : FFHotd0gFailureReason()
         let identity = hd_identity() as? [String: Any] ?? [:]
         let mismatch = identity["signatureMismatch"] as? String ?? ""
         let tint = failure == nil
