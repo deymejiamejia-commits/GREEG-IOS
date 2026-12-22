@@ -4090,6 +4090,7 @@ private struct DRTExternalPanel: View {
             VStack(alignment: .leading, spacing: 13) {
                 infoPageHeader
                 infoDeviceCard
+                infoAccessCard
                 Text("CATÁLOGO POR VERSIÓN")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .tracking(1.6)
@@ -4224,6 +4225,54 @@ private struct DRTExternalPanel: View {
                 colors: [.white.opacity(0.22),
                          Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.38)],
                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        }
+    }
+
+    /// The state of the container access right now: the route in use, whether
+    /// the carrier is there and why the last attempt failed. It is the same
+    /// information the shim prints in the log, in a place that does not need
+    /// a debugger.
+    private var infoAccessCard: some View {
+        let status = FFHotd0gStatusText()
+        let carrier = FFHotd0gCarrierReady()
+        let failure = FFHotd0gFailureReason()
+        let tint = failure == nil
+            ? Color(red: 0.16, green: 0.98, blue: 0.43)
+            : Color(red: 1.0, green: 0.72, blue: 0.30)
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                Text("ESTADO DEL ACCESO")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(.white.opacity(0.55))
+                Spacer(minLength: 0)
+                Text(SandboxAccess.backend.displayName.uppercased())
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(Color(red: 0.24, green: 0.86, blue: 1.0))
+            }
+            HStack(spacing: 6) {
+                infoChip(status, tint: tint)
+                infoChip(carrier ? "CARRIER LISTO" : "SIN CARRIER",
+                         tint: carrier ? Color(red: 0.16, green: 0.98, blue: 0.43)
+                                       : Color(red: 1.0, green: 0.72, blue: 0.30))
+            }
+            if let failure, !failure.isEmpty {
+                Text(failure)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Color(red: 1.0, green: 0.72, blue: 0.30).opacity(0.92))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(15)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18).strokeBorder(
+                Color(red: 0.24, green: 0.86, blue: 1.0).opacity(0.28), lineWidth: 1)
         }
     }
 

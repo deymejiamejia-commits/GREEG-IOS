@@ -78,6 +78,13 @@ class InfoScreenTests(unittest.TestCase):
         self.assertIn("entry.requiresCarrier", UI)
         self.assertIn("entry.tier", UI)
 
+    def test_the_page_shows_the_state_of_the_container_access(self):
+        self.assertIn("ESTADO DEL ACCESO", UI)
+        self.assertIn("FFHotd0gStatusText()", UI)
+        self.assertIn("FFHotd0gCarrierReady()", UI)
+        self.assertIn("FFHotd0gFailureReason()", UI)
+        self.assertIn("infoAccessCard", UI)
+
     def test_the_page_is_reachable_from_the_dock_and_the_tab_strip(self):
         self.assertIn('homeTabLabel("INFO", icon: "info.circle.fill", selected: false)', UI)
         self.assertIn("openPage(.info)", UI)
