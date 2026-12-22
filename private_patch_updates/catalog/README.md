@@ -125,6 +125,19 @@ modo que su catalogo no dependa del de iTunes.
   vez, rota la clave del dispositivo y se inscribe sola en el registro nuevo
   (`DRTClientAttestation.attestedPayload`).
 
+## Scripts de operacion
+
+| Script | Que hace |
+| --- | --- |
+| `scripts/build_private_catalog.py` | regenera el catalogo de cualquier namespace y perfil |
+| `scripts/upload_itunes_private_packages.py` | publica catalogo y paquetes (acepta `LUCIO`) |
+| `scripts/brujula_create_catalog_service.py` | crea el servicio Render de Brújula con su disco y su token |
+| `scripts/brujula_activate_holo_borde.py` | apunta el servicio a la rama con el fix y publica los 22 slots |
+| `scripts/brujula_restore_start_command.py` | deja el arranque original cuando la rama real este publicada |
+| `scripts/brujula_catalog_smoke_test.sh` | salud, catalogo, NEXUS y emisor de keys |
+| `scripts/brujula_verify_client_contract.py` | compara lo servido con los slots que exige el cliente |
+| `scripts/brujula_push_branches.sh` | sube las dos ramas con un PAT fine-grained |
+
 ## Notas
 
 - Los slots que el gateway no admite (`magic`, `aim_custom`, `cuadros`,
