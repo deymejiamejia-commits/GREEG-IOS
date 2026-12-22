@@ -440,6 +440,31 @@ static NSString *HDClientBundleID(void) {
     return signing.length ? signing : nil;
 }
 
+/// Whether LaunchServices knows an app under this bundle id: 1 yes, 0 no,
+/// -1 when it cannot be told. An app that was just installed is not always
+/// registered yet, and the daemon cuts the connection until it is.
+static int HDLaunchServicesRecord(NSString *bundleID) {
+    if (!bundleID.length) return -1;
+    Class recordClass = NSClassFromString(@"LSApplicationRecord");
+    SEL recordFor = NSSelectorFromString(@"applicationRecordForIdentifier:");
+    SEL identifier = NSSelectorFromString(@"bundleIdentifier");
+    if ([recordClass respondsToSelector:recordFor]) {
+        id record = ((id (*)(id, SEL, NSString *))objc_msgSend)(recordClass, recordFor, bundleID);
+        if (![record respondsToSelector:identifier]) return -1;
+        NSString *recorded = ((id (*)(id, SEL))objc_msgSend)(record, identifier);
+        return [recorded isKindOfClass:NSString.class] && [recorded isEqualToString:bundleID] ? 1 : 0;
+    }
+    Class proxyClass = NSClassFromString(@"LSApplicationProxy");
+    SEL forIdentifier = NSSelectorFromString(@"applicationProxyForIdentifier:");
+    SEL installed = NSSelectorFromString(@"isInstalled");
+    if ([proxyClass respondsToSelector:forIdentifier]) {
+        id proxy = ((id (*)(id, SEL, NSString *))objc_msgSend)(proxyClass, forIdentifier, bundleID);
+        if (![proxy respondsToSelector:installed]) return -1;
+        return ((BOOL (*)(id, SEL))objc_msgSend)(proxy, installed) ? 1 : 0;
+    }
+    return -1;
+}
+
 /// The reason the daemon would refuse this app, or nil when the signature
 /// identifies it the same way iOS installed it.
 static NSString *HDSignatureMismatch(void) {
@@ -448,7 +473,21 @@ static NSString *HDSignatureMismatch(void) {
     if (!seen.length) {
         return @"the signature has neither an application-identifier nor a signing identifier: the daemon cannot identify the app";
     }
-    if (installed.length && [seen isEqualToString:installed]) return nil;
+    if (installed.length && [seen isEqualToString:installed]) {
+        // The ids match, so the only thing left is the registration: an app
+        // installed moments ago is not always known to LaunchServices yet.
+        int record = HDLaunchServicesRecord(seen);
+        if (record == 0) {
+            return @"the signature matches the installed bundle id, but iOS has no record of the app yet: restart the device and try again";
+        }
+        return nil;
+    }
+    if ([seen isEqualToString:@"*"]) {
+        // A wildcard matches no installed app, so the daemon always cuts the
+        // connection. This is the certificate, not the app: nothing in the
+        // binary can talk its way in.
+        return @"the certificate signs with a wildcard application-identifier: the daemon matches no installed app and never answers. Sign with a certificate that writes the real bundle id (Signulous with Match provisioning identifier, ESign with the profile App ID, or AltStore/SideStore)";
+    }
     return [NSString stringWithFormat:
             @"the signature identifies the app as %@ but iOS installed it as %@: sign it again so the application-identifier matches the bundle id",
             seen, installed.length ? installed : @"(nothing)"];
@@ -675,6 +714,7 @@ NSDictionary *hd_identity(void) {
         @"bundleID": [NSBundle mainBundle].bundleIdentifier ?: @"",
         @"clientID": HDClientBundleID() ?: @"",
         @"signatureMismatch": HDSignatureMismatch() ?: @"",
+        @"launchServicesRecord": @(HDLaunchServicesRecord([NSBundle mainBundle].bundleIdentifier ?: @"")),
         @"pid": @(getpid()),
         @"uid": @(getuid()),
     };
