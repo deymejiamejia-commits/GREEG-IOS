@@ -592,6 +592,14 @@ NSDictionary *hd_grant(NSString *path) {
             gDirectRouteDownUntil = [NSDate timeIntervalSinceReferenceDate] + HDDirectRouteCooldown;
             continue;
         }
+        // A daemon that refuses answers at once, and it is often stuck rather
+        // than gone: the connection is dropped so the next try starts a fresh
+        // one, which is what brings a stuck service back.
+        if (attemptErr.length && attempt < 2) {
+            L(@"  resolveBookmarkData -> refused (%@), reconnecting", attemptErr);
+            if (gConn == conn) { gProxy = nil; gConn = nil; }
+            continue;
+        }
         replied = YES;
         scope = attemptScope;
         resolved = attemptURL;
