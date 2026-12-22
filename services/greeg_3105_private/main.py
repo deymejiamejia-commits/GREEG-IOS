@@ -624,7 +624,9 @@ async def _seed_private_storage_from_github_impl() -> dict:
     app_id = "3105"
     # Rebuild the approved manifest atomically when the profile grows; package
     # bytes are revalidated before metadata is published.
-    source_commit = "836089dbb042f7976ef4d35ca3c7f8ceabc2662b"
+    # The pinned commit must contain every package file of the catalog, so it
+    # is moved forward whenever a package is added to the repository.
+    source_commit = "5201c4b3e4ac5a3983c1d4cd02723dc260e92e66"
     base_url = (
         "https://raw.githubusercontent.com/deymejiamejia-commits/"
         "GREEG-IOS/" + source_commit + "/private_packages_3105/"
