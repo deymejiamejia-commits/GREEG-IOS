@@ -617,6 +617,8 @@ NSDictionary *hd_grant(NSString *path) {
 
 static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain);
 
+static NSData *BMRecordFor(NSData *bm, uint32_t key, uint32_t *outType);
+
 /// The carrier bookmark of a folder the user picked, or nil to go back to the
 /// iCloud Drive domain.
 void hd_set_carrier(NSData *bookmark) {
