@@ -115,8 +115,8 @@ jobs:
           fi
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
           BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
-          test "$DISPLAY_NAME" = "Nexus Hub"
-          case "$BUNDLE_NAME" in 3105|"Nexus Hub") ;; *) exit 1 ;; esac
+          test "$DISPLAY_NAME" = "ITUNES STORE"
+          case "$BUNDLE_NAME" in 3105|"ITUNES STORE") ;; *) exit 1 ;; esac
           OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
           mkdir -p "$OUTPUT_DIR/Payload"
           python3 -c 'import plistlib,sys; p=sys.argv[1]; x=plistlib.load(open(p,"rb")); raw=open(p,"rb").read(); assert "E0" not in x and "E1" not in x; assert sys.argv[2].encode() not in raw; assert b"VM_STORE_LICENSE_URL" not in raw' "$APP_PATH/Info.plist" "${GREEG_3105_PATCH_API_URL%/}"
