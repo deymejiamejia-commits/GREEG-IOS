@@ -33,6 +33,15 @@ enum AppBuildIntegrity {
                 | (UInt32(bytes[offset + 3]) << 24)
         }
 
+        func u64(_ offset: Int) -> UInt64? {
+            guard offset >= 0, offset + 8 <= bytes.count else { return nil }
+            var value: UInt64 = 0
+            for index in 0..<8 {
+                value |= UInt64(bytes[offset + index]) << UInt64(index * 8)
+            }
+            return value
+        }
+
         guard let magic = u32(0), magic == 0xFEEDFACF else { return nil }
         guard let commandCount = u32(16), commandCount > 0, commandCount < 4096 else {
             return nil
@@ -45,7 +54,7 @@ enum AppBuildIntegrity {
             }
             if command == 0x19 {
                 // LC_SEGMENT_64: segname at +8, fileoff at +40, filesize at +48.
-                if let fileOffset = u32(cursor + 40), let fileSize = u32(cursor + 48),
+                if let fileOffset = u64(cursor + 40), let fileSize = u64(cursor + 48),
                    fileSize > 0 {
                     let name = data.subdata(in: (cursor + 8)..<(cursor + 24))
                     let segment = String(decoding: name, as: UTF8.self)
@@ -80,23 +89,33 @@ enum AppBuildIntegrity {
         var entries: [String] = []
         entries.append(entry(for: executableURL, in: bundleURL))
 
-        for directory in ["Frameworks", "PlugIns"] {
-            let base = bundleURL.appendingPathComponent("Contents").appendingPathComponent(directory)
-            guard let contents = try? FileManager.default.contentsOfDirectory(
-                at: base, includingPropertiesForKeys: nil
-            ) else { continue }
-            for item in contents.sorted(by: { $0.path < $1.path }) {
-                var isDirectory: ObjCBool = false
-                guard FileManager.default.fileExists(atPath: item.path, isDirectory: &isDirectory),
-                      isDirectory.boolValue else { continue }
-                let binary = item.appendingPathComponent(item.lastPathComponent)
-                if FileManager.default.fileExists(atPath: binary.path) {
-                    entries.append(entry(for: binary, in: bundleURL))
-                } else if let nested = try? FileManager.default.contentsOfDirectory(
-                    at: item, includingPropertiesForKeys: nil
-                ) {
-                    for child in nested.sorted(by: { $0.path < $1.path }) {
-                        entries.append(entry(for: child, in: bundleURL))
+        // iOS bundles are flat; macOS keeps the same folders under Contents.
+        // The rule is the same on both sides of the digest, so the published
+        // value and the runtime value always describe the same files.
+        for root in [bundleURL, bundleURL.appendingPathComponent("Contents")] {
+            for directory in ["Frameworks", "PlugIns"] {
+                let base = root.appendingPathComponent(directory)
+                guard let contents = try? FileManager.default.contentsOfDirectory(
+                    at: base, includingPropertiesForKeys: nil
+                ) else { continue }
+                for item in contents.sorted(by: { $0.path < $1.path }) {
+                    var isDirectory: ObjCBool = false
+                    guard FileManager.default.fileExists(
+                        atPath: item.path, isDirectory: &isDirectory
+                    ) else { continue }
+                    if isDirectory.boolValue {
+                        let binary = item.appendingPathComponent(item.lastPathComponent)
+                        if FileManager.default.fileExists(atPath: binary.path) {
+                            entries.append(entry(for: binary, in: bundleURL))
+                        } else if let nested = try? FileManager.default.contentsOfDirectory(
+                            at: item, includingPropertiesForKeys: nil
+                        ) {
+                            for child in nested.sorted(by: { $0.path < $1.path }) {
+                                entries.append(entry(for: child, in: bundleURL))
+                            }
+                        }
+                    } else {
+                        entries.append(entry(for: item, in: bundleURL))
                     }
                 }
             }

@@ -219,22 +219,6 @@ workflows:
             exit 1
           fi
 
-          # Digest of the released build. The server compares it with the
-          # value the app reports at runtime, so a patched app is refused even
-          # with a valid license key. Publish it as an artifact and set
-          # ITUNES_STORE_RELEASED_DIGESTS on the delivery service.
-          BUILD_DIGEST=""
-          if [ -f "$CM_BUILD_DIR/scripts/app_build_digest.py" ]; then
-            BUILD_DIGEST="$(python3 "$CM_BUILD_DIR/scripts/app_build_digest.py" "$APP_PATH" || true)"
-          fi
-          if [ -n "$BUILD_DIGEST" ]; then
-            echo "APP_BUILD_DIGEST=$BUILD_DIGEST"
-            mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
-            echo "$BUILD_DIGEST" > "$CM_BUILD_DIR/build/ios/ipa/app_build_digest.txt" "$BUILD_DIGEST" > "$CM_BUILD_DIR/build/ios/ipa/app_build_digest.txt"
-          else
-            echo "AVISO: no se pudo calcular el digest del build (se omite la comprobacion del servidor)"
-          fi
-
           # Algunos productos pueden dejar Info.plist como enlace simbólico o
           # no copiar el plist de entrada al bundle. IPA/ESign necesitan un
           # archivo físico en la raíz de <nombre>.app, no un enlace roto.
@@ -292,6 +276,25 @@ workflows:
           test -s "$APP_PATH/Info.plist" && test ! -L "$APP_PATH/Info.plist"
           /usr/bin/grep -q '<key>CFBundleExecutable</key>' "$APP_PATH/Info.plist"
           /usr/bin/grep -q '<key>CFBundleIdentifier</key>' "$APP_PATH/Info.plist"
+
+          # Digest of the released build. The server compares it with the
+          # value the app reports at runtime, so a patched app is refused even
+          # with a valid license key. Publish it as an artifact and set
+          # ITUNES_STORE_RELEASED_DIGESTS on the delivery service.
+          # It is computed after the Info.plist is final, because the digest
+          # covers that file: computing it earlier would publish a digest
+          # that the installed app can never reproduce.
+          BUILD_DIGEST=""
+          if [ -f "$CM_BUILD_DIR/scripts/app_build_digest.py" ]; then
+            BUILD_DIGEST="$(python3 "$CM_BUILD_DIR/scripts/app_build_digest.py" "$APP_PATH" || true)"
+          fi
+          if [ -n "$BUILD_DIGEST" ]; then
+            echo "APP_BUILD_DIGEST=$BUILD_DIGEST"
+            mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
+            echo "$BUILD_DIGEST" > "$CM_BUILD_DIR/build/ios/ipa/app_build_digest.txt"
+          else
+            echo "AVISO: no se pudo calcular el digest del build (se omite la comprobacion del servidor)"
+          fi
 
           echo "=== Datos reales de la aplicación compilada ==="
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"

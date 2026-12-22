@@ -73,6 +73,20 @@ def authorization_header() -> str:
     return "Bearer %s.%s" % (signing_input, _b64(raw))
 
 
+def _apple_client_data_hash(body_sha256: str) -> str:
+    """Apple expects the client data hash in base64.
+
+    The wire format of the attestation is the hexadecimal digest of the
+    request body; the app signs the raw bytes of that digest, so the
+    hexadecimal form is converted here before the request reaches Apple.
+    """
+    try:
+        raw = bytes.fromhex((body_sha256 or "").strip())
+    except ValueError:
+        raw = b""
+    return base64.b64encode(raw).decode("ascii")
+
+
 def _post(url: str, body: dict[str, Any]) -> dict[str, Any]:
     response = httpx.post(
         url,
@@ -98,7 +112,7 @@ def validate_assertion(
     """True when Apple confirms the assertion comes from the genuine app."""
     body = {
         "assertion": assertion,
-        "clientDataHash": client_data_hash,
+        "clientDataHash": _apple_client_data_hash(client_data_hash),
         "challenge": challenge,
         "deviceId": device_id,
         "keyId": key_id or _env("APP_ATTEST_KEY_ID"),
@@ -115,7 +129,7 @@ def validate_attestation(
     """Validate an attestation and return the certificate chain, base64."""
     body = {
         "attestation": attestation,
-        "clientDataHash": client_data_hash,
+        "clientDataHash": _apple_client_data_hash(client_data_hash),
         "challenge": challenge,
         "deviceId": device_id,
         "keyId": key_id or _env("APP_ATTEST_KEY_ID"),

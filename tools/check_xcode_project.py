@@ -28,11 +28,18 @@ else:
     for build_id in ids:
         if build_id not in build_files:
             errors.append("sources phase -> unknown build file %s" % build_id)
-    for required in ("HD000001", "HD000002"):
+    # A build file that is declared but never listed in the phase is never
+    # compiled, so the symbols of that file are missing when the app links.
+    for build_id, (name, ref_id) in build_files.items():
+        if build_id not in ids:
+            errors.append(
+                "%s (%s) is declared but not compiled in the sources phase"
+                % (build_id, name))
+    for required in ("HD000001", "HD000002", "HD100001", "HD200001"):
         if required not in ids:
             errors.append("%s is not compiled" % required)
     print("sources phase entries: %d" % len(ids))
-    for required in ("HD000001", "HD000002"):
+    for required in ("HD000001", "HD000002", "HD100001", "HD200001"):
         print("  %s -> %s" % (required, build_files.get(required, ("?",))[0]))
 
 # Groups must reference the new file refs.

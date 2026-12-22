@@ -106,6 +106,12 @@ enum DRTClientAttestation {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Raw digest bytes. Apple App Attest signs the hash of the request body
+    /// as bytes, never as its hexadecimal representation.
+    private static func sha256Data(_ data: Data) -> Data {
+        Data(SHA256.hash(data: data))
+    }
+
     private static func sign(_ message: String, reason: String) throws -> String {
         let signature = try DRTSecureEnclaveDeviceKey.sign(Data(message.utf8), reason: reason)
         guard signature.count == 64 else { throw AttestationError.invalidSignatureEncoding }
@@ -234,7 +240,8 @@ enum DRTClientAttestation {
             base["app_digest"] = digest
         }
         let canonicalBody = try JSONSerialization.data(withJSONObject: base, options: [.sortedKeys])
-        let bodyHash = sha256(canonicalBody)
+        let bodyHashData = sha256Data(canonicalBody)
+        let bodyHash = bodyHashData.map { String(format: "%02x", $0) }.joined()
         let sentAt = Int64(Date().timeIntervalSince1970 * 1000)
         let message = ([
             "VMSTORE-CLIENT-REQUEST-V1", appID, sha256(Data(license.utf8)),
@@ -258,14 +265,14 @@ enum DRTClientAttestation {
         // Apple App Attest: the server validates this assertion with Apple, so
         // it learns whether the app is the released one from Apple and not
         // from the app. The assertion covers the request body hash.
-        if let assertion = AppAttestBridge.assertion(clientDataHash: bodyHash),
+        if let assertion = AppAttestBridge.assertion(clientDataHash: bodyHashData),
            let keyIdentifier = AppAttestBridge.keyIdentifier {
             proof["appattest_assertion"] = assertion
             proof["appattest_key_id"] = keyIdentifier
             // The first request also carries the attestation, so the server
             // can register this key with Apple before trusting assertions.
             if AppAttestBridge.needsEnrolment,
-               let attestation = AppAttestBridge.attestation(clientDataHash: bodyHash) {
+               let attestation = AppAttestBridge.attestation(clientDataHash: bodyHashData) {
                 proof["appattest_attestation"] = attestation
             }
         }

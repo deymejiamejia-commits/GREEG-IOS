@@ -29,19 +29,30 @@ enum AppAttestBridge {
     static var keyIdentifier: String? {
         guard isSupported else { return nil }
         if let stored = read(account: keyIdentifierAccount) { return stored }
-        let identifier = service.generateKey()
-        guard let identifier, !identifier.isEmpty else { return nil }
+        // generateKey is asynchronous since iOS 14: it reports the key id
+        // through a completion handler, so the flow is bridged with the same
+        // semaphore used for the attestation calls.
+        let identifier = perform { done in
+            service.generateKey { keyId, error in
+                if let keyId, !keyId.isEmpty {
+                    done(keyId)
+                } else {
+                    log("appattest: key generation failed - \(error?.localizedDescription ?? "unknown")")
+                    done(nil)
+                }
+            }
+        }
+        guard let identifier else { return nil }
         store(identifier, account: keyIdentifierAccount)
         return identifier
     }
 
     /// Attestation for the enrolment: the app proves to Apple which key it owns.
     /// The server validates it once and keeps the certificate.
-    static func attestation(clientDataHash: String) -> String? {
+    static func attestation(clientDataHash: Data) -> String? {
         guard isSupported, let identifier = keyIdentifier else { return nil }
-        let hash = Data(base64Encoded: clientDataHash) ?? Data()
         return perform { done in
-            service.attestKey(identifier, clientDataHash: hash) { data, error in
+            service.attestKey(identifier, clientDataHash: clientDataHash) { data, error in
                 if let data {
                     done(data.base64EncodedString())
                 } else {
@@ -54,11 +65,10 @@ enum AppAttestBridge {
 
     /// Assertion over the request body. The server validates it with Apple on
     /// every protected request.
-    static func assertion(clientDataHash: String) -> String? {
+    static func assertion(clientDataHash: Data) -> String? {
         guard isSupported, let identifier = keyIdentifier else { return nil }
-        let hash = Data(base64Encoded: clientDataHash) ?? Data()
         return perform { done in
-            service.generateAssertion(identifier, clientDataHash: hash) { data, error in
+            service.generateAssertion(identifier, clientDataHash: clientDataHash) { data, error in
                 if let data {
                     done(data.base64EncodedString())
                 } else {

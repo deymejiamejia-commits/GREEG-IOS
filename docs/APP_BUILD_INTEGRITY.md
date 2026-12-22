@@ -15,7 +15,11 @@ delivers them only to the released build, bound to the device.
    (\`ITUNES_STORE_RELEASED_DIGESTS\`) and refuses the request when it does
    not match. See \`services/greeg_3105_private/main.py\`.
 4. The CI computes the same digest with \`scripts/app_build_digest.py\` and
-   publishes it as \`app_build_digest.txt\` next to the IPA.
+   publishes it as \`app_build_digest.txt\` next to the IPA. The script reads the
+   Mach-O header itself, so it needs no third-party package on the build
+   machine, and it runs once the \`Info.plist\` is the definitive one: the digest
+   covers that file, so computing it earlier would publish a value that the
+   installed app can never reproduce.
 
 Only the \`__TEXT\` segment is hashed: a legitimate re-sign rewrites the code
 signature, never the instructions, so the digest survives signing and stays
