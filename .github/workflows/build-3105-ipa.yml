@@ -20,12 +20,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Only the image with Xcode 26 can build the app: GLTFKit2 is a
+          # binary target released with a recent toolchain and an older
+          # swift-frontend cannot read its interface. The other images are
+          # not an option, so the queue is handled by the retry workflow.
           - runner: macos-latest
             artifact: Nexus-Hub-3105-IPA
-          - runner: macos-15
-            artifact: Nexus-Hub-3105-IPA-macos15
-          - runner: macos-14
-            artifact: Nexus-Hub-3105-IPA-macos14
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     continue-on-error: true
