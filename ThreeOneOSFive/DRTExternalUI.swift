@@ -5407,7 +5407,7 @@ private struct DRTExternalPanel: View {
         Task.detached(priority: .userInitiated) {
             let outcome = Result<Int, Error> {
                 PatchProgress.shared.update("Restaurando los archivos originales…")
-                try DRTCombinedPatchCoordinator.deactivate(slots)
+                return try DRTCombinedPatchCoordinator.deactivate(slots)
             }
             await MainActor.run {
                 patchBusy = false
