@@ -9,6 +9,14 @@ permissions:
   contents: read
   actions: read
 
+# Only one build of the branch is alive at a time. The macOS runner pool is
+# served in order, so a pile of queued builds would delay the newest commit
+# behind the oldest ones, and GitHub cancels those after fifteen minutes of
+# waiting anyway.
+concurrency:
+  group: build-3105-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ios:
     # The macOS runner pool of GitHub is often saturated: a job that waits
