@@ -285,7 +285,7 @@ class DirectActivationTests(unittest.TestCase):
 
     def test_home_exposes_normal_and_antenna_choices_for_all_four_targets(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
-            "\\nprivate struct DRTExternalPanel: View {", 1
+            "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         self.assertIn("Menu {", home)
         self.assertIn("selectTarget(marker.antennaSlot.rawValue)", home)
