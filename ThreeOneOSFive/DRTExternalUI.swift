@@ -2799,7 +2799,8 @@ private struct NexusNativeHome: View {
                 .accessibilityHidden(true)
 
                 ForEach(markers, id: \.title) { marker in
-                    let selected = activeSlot == marker.slot || selection == marker.slot
+                    let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot ||
+                        selection == marker.slot || selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(58, marker.button.y * size.height)
                     let color = selected ? mint : Color.white.opacity(0.48)
@@ -2807,12 +2808,12 @@ private struct NexusNativeHome: View {
                         Button {
                             selectTarget(marker.slot.rawValue)
                         } label: {
-                            Label("NORMAL · \\(marker.label)", systemImage: selection == marker.slot ? "checkmark.circle.fill" : "circle")
+                            Label("NORMAL · \(marker.label)", systemImage: selection == marker.slot ? "checkmark.circle.fill" : "circle")
                         }
                         Button {
                             selectTarget(marker.antennaSlot.rawValue)
                         } label: {
-                            Label("ANTENA · \\(marker.label)", systemImage: selection == marker.antennaSlot ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
+                            Label("ANTENA · \(marker.label)", systemImage: selection == marker.antennaSlot ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
                         }
                     } label: {
                         HStack(spacing: 6) {
@@ -2833,7 +2834,6 @@ private struct NexusNativeHome: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
-                    .disabled(isWorking)
                     .disabled(isWorking)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .position(x: x, y: y)
