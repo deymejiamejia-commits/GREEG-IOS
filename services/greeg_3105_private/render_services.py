@@ -11,6 +11,7 @@ from services.greeg_3105_private.attestation_store import client_attestation_req
 KEY_PATTERN = re.compile(r"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
 BOLSA_KEY_PATTERN = re.compile(r"^BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
 LUCIO_KEY_PATTERN = re.compile(r"^LUCIO EXTERNAL GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
+BLAZED_X_KEY_PATTERN = re.compile(r"^BLAZED-INYECTOR-PREMIUN-[A-Z0-9]{5}(?:-[A-Z0-9]{5}){2}$")
 DEFAULT_LUCIO_LICENSE_API = "https://lucio-exclusive-keys-api.onrender.com"
 DEFAULT_LICENSE_API = "https://itunes-store-keys-bot.onrender.com"
 DEFAULT_BOLSA_LICENSE_API = "https://x-terminio-gregg-bot-new.onrender.com"
@@ -42,6 +43,8 @@ def license_validate(app_id: str, key: str, device_id: str) -> dict:
         base = os.environ.get("LUCIO_LICENSE_API_URL", DEFAULT_LUCIO_LICENSE_API).rstrip("/")
     elif BOLSA_KEY_PATTERN.fullmatch(normalized):
         base = os.environ.get("BOLSA_LICENSE_API_URL", DEFAULT_BOLSA_LICENSE_API).rstrip("/")
+    elif BLAZED_X_KEY_PATTERN.fullmatch(normalized):
+        base = os.environ.get("BLAZED_LICENSE_API_URL", "https://blazedx-license-api.onrender.com").rstrip("/")
     elif KEY_PATTERN.fullmatch(normalized):
         base = os.environ.get("ITUNES_STORE_KEYS_API_URL", DEFAULT_LICENSE_API).rstrip("/")
     else:
@@ -49,8 +52,9 @@ def license_validate(app_id: str, key: str, device_id: str) -> dict:
 
     if not base.startswith("https://"):
         raise RuntimeError("The Render license API must use HTTPS.")
+    validate_path = "/v1/licenses/validate" if BLAZED_X_KEY_PATTERN.fullmatch(normalized) else "/v1/keys/validate"
     response = httpx.post(
-        base + "/v1/keys/validate",
+        base + validate_path,
         json={"key": normalized, "app_id": app_id, "device_id": device_id},
         headers={"Cache-Control": "no-store"},
         timeout=(5.0, 12.0),
