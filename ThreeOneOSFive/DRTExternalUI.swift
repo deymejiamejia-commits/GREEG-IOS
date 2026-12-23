@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import Charts
 import WebKit
@@ -2381,8 +2382,6 @@ private struct NexusNativeHome: View {
     let isWorking: Bool
     let editProfileID: () -> Void
     @State private var characterLoaded = false
-    @State private var ambientPulse = false
-    @State private var introVisible = false
     @State private var expandedMarker: String?
     @State private var antennaPreview: String?
 
@@ -2411,67 +2410,115 @@ private struct NexusNativeHome: View {
 
     private var markers: [Marker] { [
         Marker(title: "HEAD", label: "CABEZA", slot: .head, button: CGPoint(x: appearance.number("home.markers.head.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.head.y", fallback: 0.21, minimum: 0.02, maximum: 0.98)),
+                                y: appearance.number("home.markers.head.y", fallback: 0.30, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.head.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.head.y", fallback: 0.18, minimum: 0.02, maximum: 0.98))),
         Marker(title: "NECK", label: "CUELLO", slot: .neck, button: CGPoint(x: appearance.number("home.markers.neck.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.neck.y", fallback: 0.36, minimum: 0.02, maximum: 0.98)),
+                                y: appearance.number("home.markers.neck.y", fallback: 0.38, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.neck.x", fallback: 0.52, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.neck.y", fallback: 0.26, minimum: 0.02, maximum: 0.98))),
-        Marker(title: "CHEST", label: "PECHO", slot: .chest, button: CGPoint(x: appearance.number("home.markers.chest.x", fallback: 0.18, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.chest.y", fallback: 0.52, minimum: 0.02, maximum: 0.98)),
+        Marker(title: "CHEST", label: "PECHO", slot: .chest, button: CGPoint(x: appearance.number("home.markers.chest.x", fallback: 0.79, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.markers.chest.y", fallback: 0.60, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.chest.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.chest.y", fallback: 0.38, minimum: 0.02, maximum: 0.98))),
-        Marker(title: "DRAG", label: "DRAG", slot: .drag, button: CGPoint(x: appearance.number("home.markers.drag.x", fallback: 0.82, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.drag.y", fallback: 0.09, minimum: 0.02, maximum: 0.98)),
+        Marker(title: "DRAG", label: "DRAG", slot: .drag, button: CGPoint(x: appearance.number("home.markers.drag.x", fallback: 0.19, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.markers.drag.y", fallback: 0.46, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.drag.x", fallback: 0.51, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.drag.y", fallback: 0.14, minimum: 0.02, maximum: 0.98)))
     ]
     }
 
+    @State private var tab = 0
+    @State private var picker: PhotosPickerItem?
+    @AppStorage("blazed.portrait") private var portrait = Data()
+    @AppStorage("blazed.art") private var savedArt = 0
+    private var art: Int { min(2, max(0, savedArt)) }
+    private let effects = ["ÓRBITA", "PRISMA", "ECLIPSE"]
+    private let tones: [Color] = [.cyan, .purple, .orange]
+    private let titles = ["Inicio", "Stats", "Ajustes"]
+    private let icons = ["house.fill", "chart.bar.fill", "gearshape.fill"]
+
+    private var avatar: some View {
+        Group {
+            if let photo = UIImage(data: portrait) ?? profile?.avatarImage {
+                Image(uiImage: photo).resizable().scaledToFill()
+            } else {
+                Image(systemName: "person.crop.circle.fill").resizable()
+            }
+        }.frame(width: 36, height: 36).clipShape(Circle())
+    }
+
+    private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 14, content: content)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.08)))
+    }
+
     var body: some View {
-        GeometryReader { viewport in
-            ScrollView {
-                VStack(spacing: 14) {
-                    header
-                        .offset(y: introVisible ? 0 : -12)
-                        .opacity(introVisible ? 1 : 0)
-                    characterStage
-                        .frame(height: min(620, max(360, min(viewport.size.height - 200,
-                                                               (viewport.size.width - 24) * 1.34))))
-                        .scaleEffect(introVisible ? 1 : 0.96)
-                        .opacity(introVisible ? 1 : 0)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if tab == 0 {
+                    characterStage.aspectRatio(0.8, contentMode: .fit)
+                    holoTile
                     if activeSlot != nil || activeHologramSlot != nil {
                         activeCombinationCard
+                        Button("Desactivar", action: deactivateSelection).disabled(isWorking)
+                    } else {
+                        card {
+                            Text("●  DESACTIVADO").font(.caption2.bold())
+                            Text("Gira el personaje y toca un marcador para ver sus opciones.")
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    homeActionDock
+                } else if tab == 1 {
+                    dashboard
+                } else {
+                    Text("Ajustes").font(.largeTitle.bold())
+                    card {
+                        PhotosPicker(selection: $picker, matching: .images) {
+                            HStack { avatar; Text("Elegir foto de perfil") }
+                        }
+                        if !portrait.isEmpty {
+                            Button("Restablecer foto") { portrait = Data() }
+                        }
+                        Divider()
+                        Button("Editar ID de jugador", action: editProfileID)
+                    }
+                    card {
+                        Text("Diseño del holograma").bold()
+                        Picker("Diseño", selection: $savedArt) {
+                            ForEach(effects.indices, id: \.self) { i in Text(effects[i]).tag(i) }
+                        }.pickerStyle(.segmented)
+                        Text("El diseño solo cambia la ilustración de Inicio.").font(.caption)
+                    }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
-            }
+            }.padding(14).frame(maxWidth: 600)
+        }.id(tab)
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                ForEach(titles.indices, id: \.self) { i in
+                    Button { tab = i } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: icons[i]).font(.headline)
+                            Text(titles[i]).font(.caption2.bold())
+                        }.frame(maxWidth: .infinity, minHeight: 52)
+                        .background(.white.opacity(tab == i ? 0.15 : 0), in: Capsule())
+                        .opacity(tab == i ? 1 : 0.55)
+                    }.accessibilityAddTraits(tab == i ? .isSelected : [])
+                }
+            }.padding(6).background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.15)))
+            .padding(.horizontal, 22).padding(.bottom, 4)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            homeTabDock
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
-                .background(.ultraThinMaterial)
-        }
-        .background {
-            LinearGradient(colors: [Color(red: 0.035, green: 0.065, blue: 0.12), .black, Color(red: 0.012, green: 0.025, blue: 0.055)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
-        }
-        .onAppear {
-            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.20)) {
-                introVisible = true
-            }
-            if !UIAccessibility.isReduceMotionEnabled {
-                ambientPulse = true
-            }
+        .foregroundStyle(.white).buttonStyle(.plain)
+        .background(Color(white: 0.035).ignoresSafeArea())
+        .task(id: picker) {
+            guard let item = picker, let data = try? await item.loadTransferable(type: Data.self),
+                  let photo = UIImage(data: data),
+                  let thumb = await photo.byPreparingThumbnail(ofSize: CGSize(width: 300, height: 300)),
+                  !Task.isCancelled else { return }
+            if let jpeg = thumb.jpegData(compressionQuality: 0.85) { portrait = jpeg }
         }
         .task {
             while !Task.isCancelled {
@@ -2482,79 +2529,127 @@ private struct NexusNativeHome: View {
         }
     }
 
-    private var homeActionDock: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                Image(systemName: "bolt.shield.fill")
-                    .foregroundStyle(Color(red: 0.18, green: 0.88, blue: 0.40))
-                Text("PANEL DE CONTROL")
-                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                    .tracking(1.5)
-                    .foregroundStyle(.white.opacity(0.65))
-                Spacer()
+    private var holoTile: some View {
+        card {
+            HStack(spacing: 16) {
+                ZStack {
+                    ForEach(0..<6, id: \.self) { n in
+                        Ellipse().stroke(tones[art].gradient, lineWidth: 1.5)
+                            .frame(width: 76, height: CGFloat(14 + art * 9))
+                            .rotationEffect(.degrees(Double(n * (art + 1) * 10)))
+                    }
+                    Image(systemName: ["sparkle", "diamond.fill", "moon.fill"][art])
+                }.frame(width: 86, height: 74).shadow(color: tones[art], radius: 6)
+                VStack(alignment: .leading) {
+                    Text("HOLO " + effects[art]).font(.headline.weight(.black))
+                    Text("BLAZED X    /    0\(art + 1)").font(.caption2.monospaced()).opacity(0.6)
+                }
             }
-            HStack(spacing: 10) {
+            HStack {
                 Button(action: activateSelection) {
-                    Label(isWorking ? "APLICANDO…" : "ACTIVAR", systemImage: "bolt.fill")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(0.6)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(
-                            LinearGradient(
-                                colors: [Color(red: 0.10, green: 0.70, blue: 0.30),
-                                         Color(red: 0.025, green: 0.055, blue: 0.15)],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            ),
-                            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        )
-                        .overlay(RoundedRectangle(cornerRadius: 15)
-                            .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.55)))
+                    Label(isWorking ? "ESPERA" : "ACTIVAR", systemImage: "play.fill")
+                        .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(.black)
+                        .background(LinearGradient(colors: [.white, Color(white: 0.72), .white],
+                            startPoint: .top, endPoint: .bottom), in: Capsule())
+                }.disabled(!canActivate || isWorking).opacity(canActivate ? 1 : 0.5)
+                Button { openPage(.holograms) } label: {
+                    Label("ATAJOS", systemImage: "bolt.fill")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(.white.opacity(0.05), in: Capsule())
                 }
-                .opacity(canActivate ? 1 : 0.52)
-                .disabled(isWorking || !canActivate)
-                Button(action: deactivateSelection) {
-                    Label(isWorking ? "RESTAURANDO…" : "DESACTIVAR", systemImage: "arrow.uturn.backward")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .tracking(0.3)
-                        .foregroundStyle(.white.opacity(0.90))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.white.opacity(0.06),
-                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(.white.opacity(0.17)))
-                }
-                .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
-                .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
-            }
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: activeSlot == nil && activeHologramSlot == nil ?
-                      "circle" : "checkmark.circle.fill")
-                    .foregroundStyle(activeSlot == nil && activeHologramSlot == nil ?
-                        Color.white.opacity(0.55) :
-                        Color(red: 0.18, green: 0.94, blue: 0.43))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(activeSlot == nil && activeHologramSlot == nil ?
-                         "DESACTIVADO" : "COMBINACIÓN ACTIVA")
-                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                        .tracking(1.2)
-                        .foregroundStyle(.white.opacity(0.85))
-                    Text(activeSlot == nil && activeHologramSlot == nil ?
-                         "Selecciona un AIM o un holograma y pulsa ACTIVAR." :
-                         "Los paquetes aplicados se restauran con DESACTIVAR.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.62))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.top, 3)
+            }.font(.caption.bold())
         }
-        .padding(14)
-        .background(Color(red: 0.025, green: 0.045, blue: 0.095).opacity(0.96),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.26)))
+    }
+
+    private var dashboard: some View {
+        Group {
+            Text("FREE FIRE   ·   PERFIL").font(.caption2.monospaced()).opacity(0.6)
+            Text("Estadísticas").font(.largeTitle.weight(.black))
+            if let p = profile {
+                card {
+                    HStack {
+                        avatar
+                        VStack(alignment: .leading) {
+                            Text(p.nickname).bold()
+                            Text("UID \(p.uid) · \(p.region)").font(.caption)
+                        }
+                        Spacer()
+                        Text("NV. " + p.level).bold()
+                    }
+                }
+                HStack {
+                    rankTile("RANGO BR", p.rank, p.rankPoints)
+                    rankTile("RANGO CS", p.csRank, p.csRankPoints)
+                }
+                tactical(p)
+                Text("RENDIMIENTO").font(.caption.monospaced().bold())
+                let metrics = p.statistics
+                if metrics.isEmpty { Text("Sin estadísticas disponibles") }
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    ForEach(metrics.indices, id: \.self) { i in
+                        card {
+                            Text(metrics[i].0.uppercased()).font(.caption2).foregroundStyle(.secondary)
+                            Text(metrics[i].1).font(.title3.bold())
+                            if metrics[i].1.hasSuffix("%"), let v = Double(metrics[i].1.dropLast()) {
+                                ProgressView(value: min(100, max(0, v)), total: 100).tint(.white)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Button("Vincular ID de jugador", action: editProfileID)
+            }
+        }
+    }
+
+    private func rankTile(_ title: String, _ rank: String, _ points: String) -> some View {
+        card {
+            Text(title).font(.caption2.bold())
+            Image(systemName: "shield.fill").font(.largeTitle).foregroundStyle(.orange.gradient)
+            Text(rank).bold()
+            Text(points + " PTS").font(.caption.monospaced())
+        }
+    }
+
+    private func tactical(_ p: NexusFreeFireProfile) -> some View {
+        let fields = [("Nivel", p.level, 100.0), ("BR", p.rankPoints, 10000.0),
+                      ("CS", p.csRankPoints, 100.0), ("Crédito", p.creditScore, 100.0),
+                      ("Clan", p.clanLevel, 10.0), ("Likes", p.likes, 10000.0)]
+        let values = fields.compactMap { item -> Double? in
+            guard let n = Double(item.1.replacingOccurrences(of: ",", with: "")), n.isFinite else { return nil }
+            return min(1, max(0, n / item.2))
+        }
+        return Group {
+            if values.count == 6 {
+                card {
+                    Text("PERFIL TÁCTICO").font(.caption.bold())
+                    Canvas { ctx, size in
+                        func polygon(_ scale: Double, data: Bool = false) -> Path {
+                            var path = Path()
+                            for i in 0..<6 {
+                                let a = Double(i) * .pi / 3 - .pi / 2
+                                let r = min(size.width, size.height) * 0.47 * scale * (data ? values[i] : 1)
+                                let point = CGPoint(x: size.width/2 + cos(a)*r, y: size.height/2 + sin(a)*r)
+                                if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                            }
+                            path.closeSubpath()
+                            return path
+                        }
+                        for n in 1...4 {
+                            ctx.stroke(polygon(Double(n)/4), with: .color(.white.opacity(0.15)), lineWidth: 1)
+                        }
+                        ctx.fill(polygon(1, data: true), with: .color(.white.opacity(0.09)))
+                        ctx.stroke(polygon(1, data: true), with: .color(.white), lineWidth: 1.5)
+                    }.frame(height: 208)
+                    Text("Desde arriba, en sentido horario · valor / escala").font(.caption2)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
+                        ForEach(fields.indices, id: \.self) { i in
+                            Text("\(fields[i].0)  \(fields[i].1) / \(Int(fields[i].2))").font(.caption2.monospaced())
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var activeCombinationCard: some View {
@@ -2587,120 +2682,43 @@ private struct NexusNativeHome: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var homeTabDock: some View {
-        HStack(spacing: 5) {
-            homeTabLabel("INICIO", icon: "house.fill", selected: true)
-            Button { openPage(.holograms) } label: {
-                homeTabLabel("HOLOGRAMAS", icon: "square.grid.2x2", selected: false)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(5)
-        .background(Color(red: 0.045, green: 0.06, blue: 0.09), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-    }
-
-    private func homeTabLabel(_ title: String, icon: String, selected: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 13, weight: .semibold))
-            Text(title).font(.system(size: 12, weight: .semibold)).tracking(0.8)
-        }
-        .foregroundStyle(selected ? Color.black : Color.white.opacity(0.66))
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
-        .contentShape(RoundedRectangle(cornerRadius: 11))
-    }
-
-    private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Bolsa")
-                    .foregroundStyle(.white)
-                    .font(.system(size: 28, weight: .semibold))
-                    .tracking(-0.8)
-                Text("CATÁLOGO PRIVADO")
-                    .font(.system(size: 10, weight: .medium))
-                    .tracking(1.8)
-                    .foregroundStyle(Color(red: 0.60, green: 0.73, blue: 0.88))
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Menu {
-                Button("ID") { editProfileID() }
-                Button("ESTADISTICAS") { openPage(.status) }
-                EmptyView()
-                Divider()
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 19, weight: .semibold))
-                    .frame(width: 48, height: 48)
-                    .background(panel, in: RoundedRectangle(cornerRadius: 13))
-            }
-            .accessibilityLabel("Más secciones")
-        }
-        .foregroundStyle(.white)
-    }
-
     private var characterStage: some View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                Color(red: 0.025, green: 0.055, blue: 0.15)
-                NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")
-                    .frame(width: size.width, height: size.height)
-                    .clipped()
-                    .overlay {
-                        LinearGradient(colors: [.black.opacity(0.22), .clear, .black.opacity(0.28)],
-                                       startPoint: .top, endPoint: .bottom)
+                Color(white: 0.045)
+                Canvas { ctx, size in
+                    var lines = Path()
+                    for x in stride(from: CGFloat.zero, to: size.width, by: 20) {
+                        lines.move(to: CGPoint(x: x, y: 0))
+                        lines.addLine(to: CGPoint(x: x, y: size.height))
                     }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                RadialGradient(
-                    colors: [Color(red: 0.10, green: 0.70, blue: 0.30).opacity(ambientPulse ? 0.18 : 0.10),
-                             Color(red: 0.025, green: 0.055, blue: 0.15).opacity(0.18), .clear],
-                    center: .init(x: 0.50, y: 0.34),
-                    startRadius: 8,
-                    endRadius: size.width * (ambientPulse ? 0.96 : 0.68)
-                )
-                .animation(.easeInOut(duration: 2.7).repeatForever(autoreverses: true),
-                           value: ambientPulse)
-                RadialGradient(
-                    colors: [Color.white.opacity(0.035), .clear],
-                    center: .init(x: 0.08, y: 0.82),
-                    startRadius: 0,
-                    endRadius: size.width * 0.58
-                )
-                RadialGradient(
-                    colors: [Color.white.opacity(0.025), .clear],
-                    center: .init(x: 0.94, y: 0.78),
-                    startRadius: 0,
-                    endRadius: size.width * 0.54
-                )
-                // Character studio: cinematic blue lighting remains behind all
-                // existing interactive AIM markers and the live 3D model.
-                Ellipse()
-                    .strokeBorder(Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.85),
-                                  lineWidth: 2)
-                    .frame(width: size.width * 0.74, height: 66)
-                    .shadow(color: Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.25), radius: 8)
-                    .position(x: size.width * 0.5, y: size.height * 0.89)
-                    .allowsHitTesting(false)
-                HStack {
-                    Label("3D LIVE", systemImage: "cube.transparent")
-                        .foregroundStyle(Color(red: 0.18, green: 0.88, blue: 0.40))
-                    Spacer()
-                    Label("CHARACTER", systemImage: "person.crop.rectangle")
-                        .foregroundStyle(.white.opacity(0.83))
+                    for y in stride(from: CGFloat.zero, to: size.height, by: 20) {
+                        lines.move(to: CGPoint(x: 0, y: y))
+                        lines.addLine(to: CGPoint(x: size.width, y: y))
+                    }
+                    ctx.stroke(lines, with: .color(.white.opacity(0.055)), lineWidth: 0.6)
                 }
-                .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                .tracking(1.1)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background(Color.black.opacity(0.15))
-                .frame(maxHeight: .infinity, alignment: .top)
-                .allowsHitTesting(false)
+                Ellipse()
+                    .strokeBorder(Color.white.opacity(0.85),
+                                  lineWidth: 0.5)
+                    .frame(width: size.width * 0.74, height: 54)
+                    .shadow(color: Color.white.opacity(0.25), radius: 8)
+                    .position(x: size.width * 0.5, y: size.height * 0.82)
+                    .allowsHitTesting(false)
+                VStack {
+                    HStack {
+                        Text("● PATCH CONTROL").padding(10).background(.black, in: Capsule())
+                        Spacer()
+                        avatar
+                    }
+                    Spacer()
+                    HStack {
+                        Text("SCAN 360°")
+                        Spacer()
+                        Text(profile?.nickname ?? "BLAZED X")
+                    }
+                }.font(.system(size: 10, weight: .bold, design: .monospaced)).padding(14)
                 ZStack {
                     if !characterLoaded {
                         ProgressView().tint(blue)
@@ -2736,7 +2754,7 @@ private struct NexusNativeHome: View {
                         line.addLine(to: target)
                         let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot ||
                             selection == marker.slot || selection == marker.antennaSlot
-                        context.stroke(line, with: .color((selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.78) : Color.white.opacity(0.16))),
+                        context.stroke(line, with: .color((selected ? Color.white.opacity(0.78) : Color.white.opacity(0.16))),
                                        lineWidth: selected ? 1.15 : 0.8)
                     }
                 }
@@ -2749,7 +2767,7 @@ private struct NexusNativeHome: View {
                     let antennaSelected = activeSlot == marker.antennaSlot || selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(70, marker.button.y * size.height)
-                    let color = selected || antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.48)
+                    let color = selected || antennaSelected ? Color.white : Color.white.opacity(0.48)
                     Button {
                         if expanded {
                             // Cerrar las variantes no debe cambiar ni borrar la opción elegida.
@@ -2770,13 +2788,13 @@ private struct NexusNativeHome: View {
                                 .foregroundStyle(color)
                         }
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
+                        .foregroundStyle(selected ? Color.white : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
                         .frame(height: 34)
-                        .background(selected ? Color(red: 0.22, green: 0.84, blue: 0.44).opacity(0.16) : panel.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16), lineWidth: 1))
+                        .background(selected ? Color.white.opacity(0.16) : panel.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? Color.white : Color.white.opacity(0.16), lineWidth: 1))
                         
-                        .shadow(color: selected ? Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.48) : .black.opacity(0.20),
+                        .shadow(color: selected ? Color.white.opacity(0.48) : .black.opacity(0.20),
                                 radius: selected ? 10 : 2, y: 1)
                         .animation(.spring(response: 0.32, dampingFraction: 0.65), value: selected)
                         .frame(minHeight: 44)
@@ -2798,8 +2816,8 @@ private struct NexusNativeHome: View {
                                     .minimumScaleFactor(0.8)
                                     .foregroundStyle(selection == marker.slot ? Color.black : Color.white.opacity(0.9))
                                     .frame(width: 130, height: 32)
-                                    .background(selection == marker.slot ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(selection == marker.slot ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
+                                    .background(selection == marker.slot ? Color.white : panel, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(selection == marker.slot ? Color.white : Color.white.opacity(0.16)))
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                             }
@@ -2817,8 +2835,8 @@ private struct NexusNativeHome: View {
                                     .minimumScaleFactor(0.8)
                                     .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
                                     .frame(width: 130, height: 32)
-                                    .background(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : panel, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(antennaSelected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.16)))
+                                    .background(antennaSelected ? Color.white : panel, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(antennaSelected ? Color.white : Color.white.opacity(0.16)))
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                             }
@@ -2834,57 +2852,7 @@ private struct NexusNativeHome: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22)
-                .strokeBorder(
-                    LinearGradient(colors: [Color(red: 0.18, green: 0.88, blue: 0.40).opacity(0.82), Color(red: 0.10, green: 0.70, blue: 0.30).opacity(0.48)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 1.6
-                )
-                .allowsHitTesting(false)
-        }
-        
-    }
-
-    private var profileCard: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(appearance.label("FREE FIRE INFO")).font(.system(size: 11, weight: .black)).tracking(1.2)
-                .accessibilityAddTraits(.isHeader)
-            if let profile {
-                Text(profile.nickname).font(.headline.weight(.black))
-                let hasClan = profile.clanName != "Sin clan"
-                Label(hasClan ? "Clan: \(profile.clanName)" : "Sin clan", systemImage: "person.3.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(blue)
-                if hasClan {
-                    Text("NIVEL DEL CLAN \(profile.clanLevel)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                Text("VERSIÓN DEL JUEGO \(profile.gameVersion)")
-                    .font(.caption2.weight(.heavy))
-            } else {
-                Text("Vincula tu UID desde ESTADO para mostrar el perfil.")
-                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
-            }
-        }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
-         .background(Color.black, in: RoundedRectangle(cornerRadius: 16))
-         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(blue.opacity(0.75), lineWidth: 1.2))
-         
-
-    }
-
-    private func navigationLabel(_ title: String, icon: String, active: Bool) -> some View {
-        VStack(spacing: 5) {
-            Image(systemName: icon).font(.system(size: 18))
-            Text(title).font(.system(size: 12, weight: .semibold))
-        }
-        .foregroundStyle(active ? blue : .white.opacity(0.66))
-        .frame(maxWidth: .infinity, minHeight: 60)
-        .background(panel, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12)
-            .strokeBorder(blue.opacity(active ? 0.65 : 0.22), lineWidth: 1))
-        
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.14)))
     }
 }
 
