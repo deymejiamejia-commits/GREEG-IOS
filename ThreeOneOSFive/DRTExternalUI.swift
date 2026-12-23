@@ -2540,7 +2540,12 @@ private enum IndependentCatalogMode: Equatable {
         }
     }
 
-    var label: String {\n        switch self {\n        case .normal: return "Free Fire Normal"\n        case .max: return "Free Fire MAX"\n        }\n    }
+    var label: String {
+        switch self {
+        case .normal: return "Free Fire Normal"
+        case .max: return "Free Fire MAX"
+        }
+    }
 }
 
 private struct IndependentCatalogEnvelope: Decodable { let packages: [IndependentCatalogPackage] }
