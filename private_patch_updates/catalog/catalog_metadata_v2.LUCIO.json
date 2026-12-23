@@ -101,6 +101,17 @@
       "source_filename": "HOLO CALAVERA.3105",
       "size_bytes": 1652419
     },
+    "holo_fantasmas": {
+      "packageID": "C73A0835-B2A1-43AA-BC04-BC96416AF17A",
+      "sha256": "15d2c078601a5be4a39fa9f9edbc0c02d8c8796394e21f6042f4c945b50f9fdc",
+      "displayName": "HOLO FANTASMA",
+      "category": "hologram",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "Holo Fantasma.3105",
+      "size_bytes": 1652419
+    },
     "holo_fuego": {
       "packageID": "6517BED3-C54E-4B62-BE21-EDBF4F2CF567",
       "sha256": "c4a8e38b47f799631afd6d94565d3f266741fecadff8d07c7dd8d84a17e666ea",
@@ -122,6 +133,17 @@
       "generation": 1,
       "source_filename": "HOLO HALLOWEN.3105",
       "size_bytes": 1652419
+    },
+    "holo_marihuana": {
+      "packageID": "926334AE-EE5C-469E-8CD1-0F925EF674D9",
+      "sha256": "80fd3d6abe6ea4c8e0379f10ba55ea364dba85cab1cc48cc3826ea97bd06026b",
+      "displayName": "HOLO MARIHUANA",
+      "category": "hologram",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "Holo Marihuana.3105",
+      "size_bytes": 1652420
     },
     "holo_neblusa": {
       "packageID": "A3AD24F1-91E7-4A2F-BFF1-23218CC15293",
@@ -188,6 +210,17 @@
       "generation": 1,
       "source_filename": "HOLO RELIEVE.3105",
       "size_bytes": 1652418
+    },
+    "holo_sangre": {
+      "packageID": "E65A842E-FEDF-4F2C-9BA4-7423A10342E8",
+      "sha256": "1574531f64877edd52aa90303bef60dd7a2a7b2cbab4b3f233074287af348682",
+      "displayName": "HOLO SANGRE",
+      "category": "hologram",
+      "enabled": true,
+      "deleted": false,
+      "generation": 1,
+      "source_filename": "HOLO SANGRE.3105",
+      "size_bytes": 1652417
     },
     "holo_tocino": {
       "packageID": "BFF839BC-A8B4-42D4-916F-371DC145DC0C",
