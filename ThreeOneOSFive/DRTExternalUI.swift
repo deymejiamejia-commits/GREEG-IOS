@@ -3181,7 +3181,7 @@ private struct DRTExternalPanel: View {
             ("Recopilando métricas de carrera", "chart.bar.xaxis"),
             ("Preparando el panel", "rectangle.grid.2x2")
         ]
-        let accent = Color(red: 0.22, green: 0.68, blue: 0.66)
+        let accent = BlazedRed.light
         let progress = min(1.0, max(0.0, Double(freeFireLoadPhase + 1) / Double(stages.count)))
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
@@ -3261,8 +3261,8 @@ private struct DRTExternalPanel: View {
     }
 
     private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
-        let cyan = Color(red: 0.43, green: 0.76, blue: 0.79)
-        let violet = Color(red: 0.65, green: 0.70, blue: 0.78)
+        let cyan = BlazedRed.light
+        let violet = BlazedRed.raised
         let green = Color(red: 0.20, green: 0.68, blue: 0.47)
         let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
             profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
@@ -3568,9 +3568,9 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 12) {
                 Image(systemName: "waveform.path.ecg.rectangle.fill")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.43, green: 0.76, blue: 0.79))
+                    .foregroundStyle(BlazedRed.light)
                     .frame(width: 46, height: 46)
-                    .background(Color(red: 0.43, green: 0.76, blue: 0.79).opacity(0.10),
+                    .background(BlazedRed.light.opacity(0.10),
                                 in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(appearance.label("ESTADO"))
