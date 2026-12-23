@@ -4132,38 +4132,130 @@ private struct DRTExternalPanel: View {
         .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.10)))
     }
 
-    private func careerValue(_ profile: NexusFreeFireProfile, matching terms: [String]) -> String {
-        // Los proveedores suelen anidar las métricas dentro de brCareer_solo/duo/squad
-        // y usan nombres distintos para K/D y supervivencia. No descartamos esas rutas.
-        func normalized(_ value: String) -> String {
-            value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-                .filter { $0.isLetter || $0.isNumber }
-        }
-        let aliases = terms.flatMap { term -> [String] in
-            switch normalized(term) {
-            case "kd", "kdratio":
-                return ["kd", "kdratio", "killdeathratio", "killdeath", "killsdeath",
-                        "killsperdeath", "eliminacionesmuertes"]
-            case "survival", "supervivencia":
-                return ["survival", "supervivencia", "survivalrate", "survivaltime",
-                        "survivability", "tiemposupervivencia", "tiempodesupervivencia", "tiempovivo",
-                        "averagesurvival", "averagesurvivaltime", "survivalduration"]
-            case "headshot", "precision", "eliminacionesdecabeza":
-                return ["headshot", "headshots", "headshotrate", "precision",
-                        "eliminacionesdecabeza", "headshotkills"]
-            case "averagedamage", "daniomedio", "danioporpartida", "damage":
-                return ["averagedamage", "damagepermatch", "danioporpartida",
-                        "daniomedio", "damagematch", "damage"]
-            case "winrate", "victoria%":
-                return ["winrate", "victoryrate", "victorias", "victoriaporcentaje"]
-            default:
-                return [normalized(term)]
+    private func normalizedCareerKey(_ value: String) -> String {
+        value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .filter { $0.isLetter || $0.isNumber }
+    }
+
+    private func careerStat(_ profile: NexusFreeFireProfile, suffixes: [String]) -> (String, String)? {
+        for suffix in suffixes {
+            let wanted = normalizedCareerKey(suffix)
+            if let item = profile.statistics.first(where: {
+                normalizedCareerKey($0.0).hasSuffix(wanted)
+            }) {
+                return item
             }
         }
-        return profile.statistics.first { item in
-            let key = normalized(item.0)
-            return aliases.contains { alias in !alias.isEmpty && key.contains(alias) }
-        }?.1 ?? "—"
+        return nil
+    }
+
+    private func careerNumber(_ value: String?) -> Double? {
+        guard let value else { return nil }
+        let cleaned = value.replacingOccurrences(of: "%", with: "")
+            .replacingOccurrences(of: ",", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let number = Double(cleaned), number.isFinite, number >= 0 else { return nil }
+        return number
+    }
+
+    private func careerValue(_ profile: NexusFreeFireProfile, matching terms: [String]) -> String {
+        // Buscar primero el nombre exacto de la métrica derivada para no confundir
+        // porcentajes con contadores como HEADSHOTKILLS o daño total.
+        for term in terms {
+            let wanted = normalizedCareerKey(term)
+            if let item = profile.statistics.first(where: {
+                normalizedCareerKey($0.0).hasSuffix(wanted)
+            }) {
+                return item.1
+            }
+        }
+        func aliases(for term: String) -> [String] {
+            switch normalizedCareerKey(term) {
+            case "kd", "kdratio":
+                return ["kdratio", "killdeathratio", "killsperdeath"]
+            case "survival", "supervivencia":
+                return ["survivalrate", "averagesurvival", "survival", "survivaltime",
+                        "averagesurvivaltime", "survivalduration", "tiempodesupervivencia"]
+            case "headshot", "precision", "eliminacionesdecabeza":
+                return ["headshotrate", "headshotpercentage", "precision",
+                        "eliminacionesdecabezaporcentaje"]
+            case "averagedamage", "daniomedio", "danioporpartida", "damage":
+                return ["damagepermatch", "averagedamage", "danioporpartida", "daniomedio"]
+            case "winrate", "victoria%":
+                return ["winrate", "victoryrate", "victoriasporcentaje"]
+            default:
+                return [normalizedCareerKey(term)]
+            }
+        }
+        for term in terms {
+            for alias in aliases(for: term) {
+                if let item = profile.statistics.first(where: {
+                    normalizedCareerKey($0.0).hasSuffix(alias)
+                }) {
+                    return item.1
+                }
+            }
+        }
+        return "—"
+    }
+
+    private func careerPrecision(_ profile: NexusFreeFireProfile) -> String {
+        if let metric = careerStat(profile, suffixes: [
+            "eliminaciones de cabeza %", "headshot rate", "headshot percentage",
+            "precision percentage", "headshot%"
+        ]), let percent = careerNumber(metric.1) {
+            return String(format: "%.0f %%", min(100, percent))
+        }
+        let headshots = careerStat(profile, suffixes: [
+            "headshotkills", "headshots", "eliminaciones de cabeza"
+        ]).flatMap { careerNumber($0.1) }
+        let eliminations = careerStat(profile, suffixes: [
+            "eliminaciones", "kills"
+        ]).filter {
+            !normalizedCareerKey($0.0).contains("headshot")
+        }.flatMap { careerNumber($0.1) }
+        guard let headshots, let eliminations, eliminations > 0 else { return "—" }
+        let percent = min(100, max(0, headshots / eliminations * 100))
+        return String(format: "%.0f %%", percent)
+    }
+
+    private func careerDamagePerMatch(_ profile: NexusFreeFireProfile) -> String {
+        if let metric = careerStat(profile, suffixes: [
+            "daño por partida", "damage per match", "average damage", "daño medio"
+        ]), let amount = careerNumber(metric.1) {
+            return String(format: "%.0f", amount)
+        }
+        let totalDamage = careerStat(profile, suffixes: ["daño total", "total damage", "damage"])
+            .flatMap { careerNumber($0.1) }
+        let matches = careerStat(profile, suffixes: ["partidas", "matches", "gamesplayed"])
+            .flatMap { careerNumber($0.1) }
+        guard let totalDamage, let matches, matches > 0 else { return "—" }
+        return String(format: "%.0f", totalDamage / matches)
+    }
+
+    private func careerSurvival(_ profile: NexusFreeFireProfile) -> (display: String, fraction: Double)? {
+        if let rate = careerStat(profile, suffixes: ["survivalrate", "supervivencia %"]),
+           let percent = careerNumber(rate.1) {
+            let bounded = min(100, percent)
+            return (String(format: "%.0f %%", bounded), bounded / 100)
+        }
+        guard let raw = careerStat(profile, suffixes: [
+            "survivaltime", "tiempo de supervivencia", "average survival time",
+            "average survival", "survivalduration"
+        ]) else { return nil }
+        let seconds: Double?
+        if raw.1.contains(":") {
+            let parts = raw.1.split(separator: ":").compactMap { Double($0) }
+            if parts.count == 2 { seconds = parts[0] * 60 + parts[1] }
+            else if parts.count == 3 { seconds = parts[0] * 3600 + parts[1] * 60 + parts[2] }
+            else { seconds = nil }
+        } else {
+            seconds = careerNumber(raw.1)
+        }
+        guard let seconds, seconds >= 0 else { return (raw.1, 0) }
+        let minutes = Int(seconds) / 60
+        let remainder = Int(seconds) % 60
+        return (String(format: "%d:%02d", minutes, remainder), min(1, seconds / 1800))
     }
 
     private func careerFraction(_ value: String, scale: Double = 100) -> Double {
@@ -4195,11 +4287,19 @@ private struct DRTExternalPanel: View {
 
     private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
         let kd = careerValue(profile, matching: ["K/D", "KD RATIO"])
-        let winRate = careerValue(profile, matching: ["WIN RATE", "VICTORIA %"])
-        let survival = careerValue(profile, matching: ["SURVIVAL", "SUPERVIVENCIA"])
-        let headshot = careerValue(profile, matching: ["HEADSHOT", "PRECISIÓN"])
-        let damage = careerValue(profile, matching: ["AVERAGE DAMAGE", "DAÑO POR PARTIDA", "DAÑO MEDIO"])
-        let combat = careerValue(profile, matching: ["COMBAT INDEX", "ÍNDICE DE COMBATE"])
+        let winRate = careerValue(profile, matching: ["WIN RATE", "VICTORIAS %"])
+        let survivalMetric = careerSurvival(profile)
+        let survival = survivalMetric?.display ?? "—"
+        let headshot = careerPrecision(profile)
+        let damage = careerDamagePerMatch(profile)
+        let scoreParts: [Double] = [
+            winRate == "—" ? -1 : careerFraction(winRate),
+            kd == "—" ? -1 : careerFraction(kd, scale: 5),
+            survivalMetric?.fraction ?? -1,
+            headshot == "—" ? -1 : careerFraction(headshot),
+            damage == "—" ? -1 : careerFraction(damage, scale: 5000)
+        ].filter { $0 >= 0 }
+        let combat = scoreParts.isEmpty ? "—" : String(Int((scoreParts.reduce(0, +) / Double(scoreParts.count) * 100).rounded()))
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         return VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 8) {
@@ -4271,7 +4371,7 @@ private struct DRTExternalPanel: View {
                 VStack(spacing: 13) {
                     careerBar("Eficiencia", value: winRate)
                     careerBar("Letalidad", value: kd, scale: 5)
-                    careerBar("Supervivencia", value: survival)
+                    careerBar("Supervivencia", value: survival, scale: survivalMetric?.display.contains("%") == true ? 100 : 1800)
                     careerBar("Precisión", value: headshot)
                     careerBar("Daño por partida", value: damage, scale: 5000)
                 }
@@ -4371,13 +4471,19 @@ private struct DRTExternalPanel: View {
     }
 
     private func tacticalProfile(_ profile: NexusFreeFireProfile) -> some View {
+        let survivalMetric = careerSurvival(profile)
+        let precision = careerPrecision(profile)
+        let damage = careerDamagePerMatch(profile)
+        let efficiency = careerValue(profile, matching: ["WIN RATE", "VICTORIAS %"])
+        let lethality = careerValue(profile, matching: ["K/D", "KD RATIO"])
+        let matches = careerValue(profile, matching: ["MATCHES", "PARTIDAS"])
         let metrics: [(String, String, Double)] = [
-            ("EFICIENCIA", careerValue(profile, matching: ["WIN RATE", "VICTORIA %"]), 100),
-            ("LETALIDAD", careerValue(profile, matching: ["K/D", "KD RATIO"]), 5),
-            ("SUPERVIVENCIA", careerValue(profile, matching: ["SURVIVAL", "SUPERVIVENCIA"]), 100),
-            ("PRECISIÓN", careerValue(profile, matching: ["HEADSHOT", "PRECISIÓN"]), 100),
-            ("DAÑO", careerValue(profile, matching: ["AVERAGE DAMAGE", "DAÑO MEDIO"]), 5000),
-            ("ACTIVIDAD", careerValue(profile, matching: ["MATCHES", "PARTIDAS"]), 1000)
+            ("EFICIENCIA", efficiency, careerFraction(efficiency)),
+            ("LETALIDAD", lethality, careerFraction(lethality, scale: 5)),
+            ("SUPERVIVENCIA", survivalMetric?.display ?? "—", survivalMetric?.fraction ?? 0),
+            ("PRECISIÓN", precision, careerFraction(precision)),
+            ("DAÑO", damage, careerFraction(damage, scale: 5000)),
+            ("ACTIVIDAD", matches, careerFraction(matches, scale: 1000))
         ]
         return VStack(spacing: 14) {
             GeometryReader { geometry in
@@ -4399,7 +4505,7 @@ private struct DRTExternalPanel: View {
                     for index in 0...6 {
                         let metric = metrics[index % 6]
                         let angle = Double(index) * .pi / 3 - .pi / 2
-                        let distance = radius * CGFloat(careerFraction(metric.1, scale: metric.2))
+                        let distance = radius * CGFloat(metric.2)
                         let point = CGPoint(x: center.x + CGFloat(cos(angle)) * distance,
                                             y: center.y + CGFloat(sin(angle)) * distance)
                         if index == 0 { polygon.move(to: point) } else { polygon.addLine(to: point) }
