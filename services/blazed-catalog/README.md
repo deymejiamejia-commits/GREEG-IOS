@@ -4,7 +4,7 @@ This service is intentionally isolated from the existing 3105 patch catalog and 
 
 ## Scope
 - Independent PostgreSQL table and API namespace.
-- Metadata listing and package detail endpoints.
+- Metadata listing and package detail endpoints protected by the existing 3105 license validation service and per-installation device ID.
 - Upload/download of catalog assets and application packages (50 MB maximum).
 - SHA-256 integrity verification before downloads.
 - Admin-only upload and deletion via the `X-Catalog-Admin` header.
@@ -18,10 +18,10 @@ The service only stores and serves files. It never installs or executes them.
 
 ## API
 - `GET /healthz`
-- `GET /v1/catalog`
-- `GET /v1/catalog?category=...`
-- `GET /v1/packages/{package_id}`
-- `GET /v1/packages/{package_id}/download`
+- `GET /v1/catalog` (requires `X-License-Key` and `X-Device-ID`)
+- `GET /v1/catalog?category=...` (requires `X-License-Key` and `X-Device-ID`)
+- `GET /v1/packages/{package_id}` (requires `X-License-Key` and `X-Device-ID`)
+- `GET /v1/packages/{package_id}/download` (requires `X-License-Key` and `X-Device-ID`)
 - `POST /v1/admin/packages` (multipart form; admin header required)
 - `DELETE /v1/admin/packages/{package_id}` (admin header required)
 
@@ -38,4 +38,4 @@ Before running that workflow, configure these repository Actions secrets:
 
 Then open Actions, select `Seed BLAZED X independent catalog`, and choose Run workflow.
 
-**Access note:** catalog listing, package detail, and download routes are currently public. Do not upload confidential material until read access is integrated with the app's license/session authorization. Administrative upload and deletion remain protected by `CATALOG_ADMIN_TOKEN`.
+**Access note:** read and download routes validate the 3105 key and device ID against the existing license service. Administrative upload and deletion remain protected by `CATALOG_ADMIN_TOKEN`.
