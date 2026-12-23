@@ -4209,11 +4209,9 @@ private struct DRTExternalPanel: View {
         let headshots = careerStat(profile, suffixes: [
             "headshotkills", "headshots", "eliminaciones de cabeza"
         ]).flatMap { careerNumber($0.1) }
-        let eliminations = careerStat(profile, suffixes: [
-            "eliminaciones", "kills"
-        ]).filter {
-            !normalizedCareerKey($0.0).contains("headshot")
-        }.flatMap { careerNumber($0.1) }
+        let eliminationStat = careerStat(profile, suffixes: ["eliminaciones", "kills"])
+            .flatMap { normalizedCareerKey($0.0).contains("headshot") ? nil : $0 }
+        let eliminations = eliminationStat.flatMap { careerNumber($0.1) }
         guard let headshots, let eliminations, eliminations > 0 else { return "—" }
         let percent = min(100, max(0, headshots / eliminations * 100))
         return String(format: "%.0f %%", percent)
