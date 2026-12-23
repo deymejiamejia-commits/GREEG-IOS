@@ -2906,6 +2906,66 @@ private struct IndependentCatalogView: View {
     }
 }
 
+
+private struct BlazedIOSVersionCatalog: View {
+    @State private var expandedVersion: String? = nil
+
+    private var versions: [(name: String, range: String)] {
+        [
+            ("iOS 16", "Versión mínima de la interfaz"),
+            ("iOS 17", ExploitSupportPolicy.verifiedIOS17Range),
+            ("iOS 18", ExploitSupportPolicy.verifiedIOS18Range),
+            ("iOS 26", "\(ExploitSupportPolicy.verifiedIOS26BadQueryRange) · \(ExploitSupportPolicy.verifiedIOS26WorseQueryRange)"),
+            ("iOS 27", ExploitSupportPolicy.ios27PublicTestVersions.joined(separator: " · "))
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .foregroundStyle(BlazedRed.line)
+                Text("CATÁLOGO DE VERSIONES iOS")
+                    .font(.system(size: 12, weight: .black, design: .monospaced))
+                    .tracking(1)
+                Spacer()
+            }
+            ForEach(versions, id: \.name) { item in
+                let isExpanded = expandedVersion == item.name
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        expandedVersion = isExpanded ? nil : item.name
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Text(item.name)
+                            .font(.system(size: 15, weight: .black))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        if isExpanded {
+                            Text(item.range)
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(BlazedRed.line)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundStyle(BlazedRed.line)
+                    }
+                    .padding(14)
+                    .background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(BlazedRed.border))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(16)
+        .background(BlazedRed.surface.opacity(0.72), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(BlazedRed.border))
+    }
+}
+
 private enum NexusHomePage: String { case holograms, status, catalog, info }
 private struct NexusFreeFireProfile {
     let uid: String
@@ -4617,6 +4677,7 @@ private struct DRTExternalPanel: View {
                     .padding(20)
                     .background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 24))
                     .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(BlazedRed.border))
+                    BlazedIOSVersionCatalog()
                 }
                 .padding(.bottom, 12)
             }
