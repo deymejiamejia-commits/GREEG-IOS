@@ -203,7 +203,7 @@ enum VMFixedCharacterRenderer {
         guard let rawName = asset.fileName,
               rawName.range(of: "^[A-Za-z0-9][A-Za-z0-9 _().-]{0,127}$", options: .regularExpression) != nil,
               !rawName.contains(".."),
-              let url = URL(string: asset.url),
+              let rawURL = asset.url, let url = URL(string: rawURL),
               url.scheme?.lowercased() == "https", url.host != nil else { return nil }
 
         let destination = directory.appendingPathComponent(rawName)
