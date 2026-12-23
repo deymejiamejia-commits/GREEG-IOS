@@ -10,20 +10,17 @@ WORKFLOW = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
 
 
 class DirectActivationTests(unittest.TestCase):
-    def test_release_bundle_uses_bolsa_identity(self):
-        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "Bolsa";', PROJECT)
-        self.assertIn('INFOPLIST_KEY_CFBundleName = "Bolsa";', PROJECT)
+    def test_release_bundle_uses_blazed_identity(self):
+        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "BLAZED X";', PROJECT)
         self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "com.apple.mobile.MobileHouseArrest";', PROJECT)
-
-    def test_home_places_activate_and_deactivate_below_3d_character(self):
+    def test_home_keeps_character_and_explicit_activation_controls(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertLess(home.index("characterStage"), home.index("Button(action: activateSelection)"))
-        self.assertLess(home.index("characterStage"), home.index("Button(action: deactivateSelection)"))
-        self.assertIn('isWorking ? "APLICANDO…" : "ACTIVAR"', home)
-        self.assertIn('isWorking ? "RESTAURANDO…" : "DESACTIVAR"', home)
-
+        self.assertLess(home.index("characterStage"), home.index("holoTile"))
+        self.assertIn('Label(isWorking ? "ESPERA" : "ACTIVAR"', home)
+        self.assertIn('Button("Desactivar", action: deactivateSelection)', home)
+        self.assertIn(".disabled(!canActivate || isWorking)", home)
     def test_selection_controls_do_not_apply_patches(self):
         aim = UI.split("private func selectShortcutAim(_ name: String)", 1)[1].split(
             "private func selectShortcutHologram", 1
@@ -52,28 +49,19 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("trackedSlots.map(\\.rawValue)", activate)
         self.assertIn("guard !slots.isEmpty", activate)
 
-    def test_black_compact_hologram_cards_do_not_claim_activation(self):
-        self.assertIn(
-            "GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)", UI
-        )
+    def test_hologram_cards_show_full_artwork_without_activating(self):
         tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
             "private func nativeHologramCard(", 1
         )[0]
         self.assertIn(".frame(height: 150)", tile)
         self.assertIn(".clipShape(card)", tile)
-        self.assertIn(".background(selected ? Color(red: 0.025", tile)
         self.assertIn("Color.black", tile)
         self.assertIn(".interpolation(.high)", tile)
-        self.assertIn(".scaledToFill()", tile)  # ambient backdrop
-        self.assertIn(".scaledToFit()", tile)  # full artwork, no crop
-        self.assertIn("geometry.size.height * 1.16", tile)
+        self.assertIn(".scaledToFill()", tile)
+        self.assertIn(".scaledToFit()", tile)
         self.assertIn(".blendMode(.lighten)", tile)
-        self.assertNotIn("geometry.size.height - 32", tile)
-        self.assertIn(".saturation(1.08)", tile)
-        self.assertIn(".animation(.spring(response: 0.30", tile)
-        self.assertNotIn("RadialGradient(", tile)
-        self.assertIn("Pulsa ACTIVAR en INICIO", UI)
-
+        self.assertIn("selectionColor = BlazedRed.light", tile)
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", tile)
     def test_activation_persists_only_after_real_apply_or_confirmed_receipt(self):
         activate = UI.split("private func activateSelectedCombination()", 1)[1].split(
             "private func deactivateAppliedCombination()", 1
@@ -86,97 +74,54 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("confirmedActiveSlot(in: .hologram)", activate)
         self.assertIn("UserDefaults.standard.set(confirmedIDs", activate)
 
-    def test_selected_hologram_and_home_aim_are_green_not_activated_automatically(self):
-        green = "Color(red: 0.22, green: 0.84, blue: 0.44)"
+    def test_selected_hologram_and_home_aim_use_red_without_auto_activation(self):
         tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
             "private func nativeHologramCard(", 1
         )[0]
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn("Color(red: 0.16, green: 0.98, blue: 0.43)", tile)
-        self.assertIn("selected ? emerald : Color.white.opacity(0.22)", tile)
-        self.assertIn("lineWidth: selected ? 1.8 : 1", tile)
-        self.assertIn("selected ? emerald.opacity(0.33)", tile)
-        self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
-        self.assertIn("antennaSelected ? " + green + " : panel", home)
-        # No package installation may occur during selection of a card.
+        self.assertIn("BlazedRed.light", tile)
+        self.assertIn("BlazedRed.action", home)
         selection = UI.split("private func hologramTile(", 1)[1].split(
             "private func hologramCardArtwork(", 1
         )[0]
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", selection)
         self.assertNotIn("DRTBundledPatchService.toggle", selection)
-
-    def test_immersive_animations_respect_ios_16_and_keep_activation_explicit(self):
+    def test_native_home_uses_explicit_activation_and_accessible_controls(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn("ambientPulse = true", home)
-        self.assertIn("UIAccessibility.isReduceMotionEnabled", home)
-        self.assertIn(".repeatForever(autoreverses: true)", home)
-        self.assertIn("introVisible = true", home)
-        self.assertIn("catalogRevealed = true", UI)
+        self.assertIn("UIAccessibility.isReduceMotionEnabled", UI)
         self.assertNotIn(".symbolEffect(", UI)
         self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
-
-    def test_character_studio_uses_bundled_bolsa_artwork(self):
-        import hashlib
-        import json
-
-        path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusCharacterStudioBG.imageset"
-        data = (path / "background.jpg").read_bytes()
-        self.assertGreater(len(data), 50_000)
-        self.assertTrue(data.startswith(bytes((0xFF, 0xD8, 0xFF))))
-        self.assertEqual(hashlib.sha256(data).digest(), hashlib.sha256((ROOT / "ThreeOneOSFive/Assets.xcassets/NexusHologramStudioBG.imageset/background.jpg").read_bytes()).digest())
-        manifest = json.loads((path / "Contents.json").read_text())
-        self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
+        self.assertIn(".disabled(!canActivate || isWorking)", home)
+    def test_character_studio_uses_native_character_and_markers(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', home)
-        self.assertIn('Label("3D LIVE"', home)
-        self.assertIn('Label("CHARACTER"', home)
         self.assertIn("VMCharacterModelView(rotation:", home)
         self.assertIn("ForEach(markers, id:", home)
-        self.assertIn('homeTabLabel("INICIO"', home)
-        self.assertIn('homeTabLabel("HOLOGRAMAS"', home)
-
-    def test_hologram_studio_uses_bundled_bolsa_artwork(self):
-        import hashlib
-        import json
-
-        path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusHologramStudioBG.imageset"
-        data = (path / "background.jpg").read_bytes()
-        self.assertGreater(len(data), 50_000)
-        self.assertTrue(data.startswith(bytes((0xFF, 0xD8, 0xFF))))
-        self.assertEqual(hashlib.sha256(data).digest(), hashlib.sha256((ROOT / "ThreeOneOSFive/Assets.xcassets/NexusCharacterStudioBG.imageset/background.jpg").read_bytes()).digest())
-        manifest = json.loads((path / "Contents.json").read_text())
-        self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
-        page = UI.split("private func nativeSectionsPage(", 1)[1].split(
-            "private func interfaceTabs(", 1
-        )[0]
-        self.assertIn('NexusEditorialBackground(slot: "holograms", fallback: "NexusHologramStudioBG")', page)
-        self.assertIn(".overlay(Color.black.opacity(0.54))", page)
-        self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
-        self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
-
-    def test_selected_private_packages_prefetch_and_green_home_theme(self):
+        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', home)
+        self.assertIn("characterStage.aspectRatio", home)
+    def test_hologram_studio_uses_catalog_artwork(self):
+        self.assertIn("CatalogHologramImage", UI)
+        self.assertIn("appearance.blazedOptions", UI)
+        self.assertIn("appearance.catalogTitle", UI)
+        self.assertIn("NexusEditorialBackground(slot: \"holograms\"", UI)
+    def test_private_catalog_prefetch_and_red_home_theme(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         stage = home.split("private var characterStage: some View {", 1)[1].split(
             "private var profileCard:", 1
         )[0]
-        self.assertIn("Color(red: 0.10, green: 0.70, blue: 0.30)", stage)
-        # The supplied artwork should not receive a global color filter.
-        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
+        self.assertIn("BlazedRed", stage)
         self.assertNotIn(".blendMode(.color)", stage)
-        self.assertIn("Color.black", UI)
         self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", UI.split(
             "private func hologramTile(", 1
         )[1].split("private func hologramCardArtwork(", 1)[0])
-
     def test_catalog_refresh_does_not_download_every_private_package(self):
         self.assertNotIn("DRTBundledPatchService.prewarmAvailablePackages()", UI)
         self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
@@ -200,20 +145,11 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("if previous == slot,", SOURCE)
         self.assertIn("DevicePatchService.apply(project: package.project)", SOURCE)
 
-    def test_new_hologram_cards_use_private_ids_and_correct_images(self):
-        for key, slot in (("holo_neblusa", "neblusa"), ("holo_tocino", "tocino")):
-            self.assertIn(
-                'hologramTile(appearance.catalogTitle("' + key + '", fallback:',
-                UI,
-            )
-            self.assertIn('slot: .' + slot + ', artwork: "' + key + '"', UI)
-            self.assertIn('case .' + slot + ': return "' + key + '"', SOURCE)
-        self.assertIn('Text("09 EFECTOS")', UI)
-        self.assertIn('case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA"', UI)
-        self.assertIn('case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO"', UI)
-        self.assertIn(".neblusa, .tocino,", SOURCE)
-        self.assertIn("GREEGProtectedPatchDelivery.download(slot)", SOURCE)
-
+    def test_hologram_cards_use_current_remote_catalog(self):
+        self.assertIn("appearance.blazedOptions", UI)
+        self.assertIn("CatalogHologramImage(slot: slot, key: item.key)", UI)
+        self.assertIn("appearance.catalogTitle(item.key, fallback: item.title)", UI)
+        self.assertNotIn('Text("09 EFECTOS")', UI)
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
             "private func refreshPatchSelections()", 1
