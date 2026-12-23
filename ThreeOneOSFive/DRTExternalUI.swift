@@ -42,6 +42,19 @@ private struct NexusFireBorder<S: Shape>: View {
     ]
 
     var body: some View {
+        Group {
+            if busy {
+                BLAZEDXValidationLoadingView()
+            } else {
+                loginForm
+            }
+        }
+        .background(.black)
+        .ignoresSafeArea(.container)
+        .preferredColorScheme(.dark)
+    }
+
+    private var loginForm: some View {
         GeometryReader { geometry in
             let size = geometry.size
             if size.width > 12, size.height > 12 {
@@ -306,6 +319,86 @@ private struct VMGoldVIPPanelBackground: View {
     }
 }
 
+
+/// Pantalla de espera a pantalla completa mientras el emisor confirma la licencia.
+private struct BLAZEDXValidationLoadingView: View {
+    @State private var rotating = false
+
+    private let red = Color(red: 1.0, green: 0.055, blue: 0.075)
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            RadialGradient(
+                colors: [red.opacity(0.16), .clear],
+                center: .center,
+                startRadius: 12,
+                endRadius: 260
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 22) {
+                Text("BLAZED X")
+                    .font(.system(size: 27, weight: .black, design: .rounded))
+                    .tracking(2.4)
+                    .foregroundStyle(.white)
+                    .shadow(color: red.opacity(0.65), radius: 15)
+
+                ZStack {
+                    Circle()
+                        .stroke(.white.opacity(0.10), lineWidth: 5)
+                        .frame(width: 92, height: 92)
+
+                    Circle()
+                        .trim(from: 0.08, to: 0.78)
+                        .stroke(
+                            AngularGradient(
+                                colors: [red.opacity(0.12), red, Color.white.opacity(0.95)],
+                                center: .center
+                            ),
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round)
+                        )
+                        .frame(width: 92, height: 92)
+                        .rotationEffect(.degrees(rotating ? 360 : 0))
+                        .animation(.linear(duration: 1.05).repeatForever(autoreverses: false), value: rotating)
+
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 25, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.92))
+                }
+                .accessibilityHidden(true)
+
+                VStack(spacing: 8) {
+                    Text("ESPERANDO VALIDACIÓN")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .tracking(1.8)
+                        .foregroundStyle(.white)
+
+                    Text("Estamos comprobando tu KEY…")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.58))
+                }
+                .multilineTextAlignment(.center)
+
+                HStack(spacing: 7) {
+                    Circle().fill(red).frame(width: 5, height: 5)
+                    Text("CONEXIÓN SEGURA")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .tracking(1.6)
+                        .foregroundStyle(.white.opacity(0.42))
+                }
+                .padding(.top, 3)
+            }
+            .padding(28)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { rotating = true }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("BLAZED X. Esperando validación. Estamos comprobando tu KEY.")
+    }
+}
+
 /// Login nativo: fondo local y formulario SwiftUI con la validación existente.
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
@@ -363,9 +456,6 @@ private struct VMExternalExactLoginView: View {
             }
             .frame(width: width, height: height)
         }
-        .background(.black)
-        .ignoresSafeArea(.container)
-        .preferredColorScheme(.dark)
     }
 
     private func loginBackdrop(width: CGFloat, height: CGFloat) -> some View {
