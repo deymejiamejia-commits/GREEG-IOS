@@ -1,7 +1,10 @@
 import hashlib
+import json
 import hmac
 import os
 import re
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -16,6 +19,32 @@ ADMIN_TOKEN = os.environ.get("CATALOG_ADMIN_TOKEN", "")
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".3105", ".zip", ".ipa", ".glb", ".png", ".jpg", ".jpeg", ".webp", ".json"}
 ID_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
+LICENSE_VALIDATION_URL = "https://blazedx-license-api.onrender.com/v1/licenses/validate"
+
+
+def require_license(license_key: Optional[str], device_id: Optional[str]):
+    key = (license_key or "").strip().upper()
+    device = (device_id or "").strip()
+    if not key or not device or len(device) > 128:
+        raise HTTPException(status_code=401, detail="A valid app license session is required")
+    payload = json.dumps({"key": key, "device_id": device, "app_id": "3105"}).encode("utf-8")
+    request = urllib.request.Request(
+        LICENSE_VALIDATION_URL,
+        data=payload,
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            result = json.loads(response.read(64_000).decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            raise HTTPException(status_code=401, detail="License rejected")
+        raise HTTPException(status_code=503, detail="License service unavailable")
+    except Exception:
+        raise HTTPException(status_code=503, detail="License service unavailable")
+    if not isinstance(result, dict) or result.get("valid") is not True:
+        raise HTTPException(status_code=401, detail="License rejected")
 
 
 def db():
@@ -69,7 +98,12 @@ def health():
 
 
 @app.get("/v1/catalog")
-def list_catalog(category: Optional[str] = None):
+def list_catalog(
+    category: Optional[str] = None,
+    x_license_key: Optional[str] = Header(default=None),
+    x_device_id: Optional[str] = Header(default=None),
+):
+    require_license(x_license_key, x_device_id)
     with db() as conn:
         if category:
             rows = conn.execute("""
@@ -91,7 +125,12 @@ def list_catalog(category: Optional[str] = None):
 
 
 @app.get("/v1/packages/{package_id}")
-def package_detail(package_id: str):
+def package_detail(
+    package_id: str,
+    x_license_key: Optional[str] = Header(default=None),
+    x_device_id: Optional[str] = Header(default=None),
+):
+    require_license(x_license_key, x_device_id)
     with db() as conn:
         row = conn.execute("""
             SELECT package_id, name, version, category, description, filename,
@@ -104,7 +143,12 @@ def package_detail(package_id: str):
 
 
 @app.get("/v1/packages/{package_id}/download")
-def download_package(package_id: str):
+def download_package(
+    package_id: str,
+    x_license_key: Optional[str] = Header(default=None),
+    x_device_id: Optional[str] = Header(default=None),
+):
+    require_license(x_license_key, x_device_id)
     with db() as conn:
         row = conn.execute("""
             SELECT filename, media_type, payload, sha256
