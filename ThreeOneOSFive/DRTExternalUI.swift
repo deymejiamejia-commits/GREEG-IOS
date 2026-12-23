@@ -1297,11 +1297,17 @@ private struct BLAZEDXMaxInterface: View {
     @StateObject private var catalogStore = IndependentCatalogStore.shared
     private let red = BlazedRed.light
     private let panel = BlazedRed.raised
-    private let markers: [(id: String, label: String, button: CGPoint, anchor: CGPoint)] = [
-        ("HEAD", "CABEZA", CGPoint(x: 0.18, y: 0.30), CGPoint(x: 0.49, y: 0.18)),
-        ("NECK", "CUELLO", CGPoint(x: 0.82, y: 0.38), CGPoint(x: 0.52, y: 0.26)),
-        ("CHEST", "PECHO", CGPoint(x: 0.79, y: 0.60), CGPoint(x: 0.49, y: 0.38)),
-        ("DRAG", "DRAG", CGPoint(x: 0.19, y: 0.46), CGPoint(x: 0.51, y: 0.14))
+    private struct MaxMarker: Identifiable {
+        let id: String
+        let label: String
+        let button: CGPoint
+        let anchor: CGPoint
+    }
+    private let markers: [MaxMarker] = [
+        MaxMarker(id: "HEAD", label: "CABEZA", button: CGPoint(x: 0.18, y: 0.30), anchor: CGPoint(x: 0.49, y: 0.18)),
+        MaxMarker(id: "NECK", label: "CUELLO", button: CGPoint(x: 0.82, y: 0.38), anchor: CGPoint(x: 0.52, y: 0.26)),
+        MaxMarker(id: "CHEST", label: "PECHO", button: CGPoint(x: 0.79, y: 0.60), anchor: CGPoint(x: 0.49, y: 0.38)),
+        MaxMarker(id: "DRAG", label: "DRAG", button: CGPoint(x: 0.19, y: 0.46), anchor: CGPoint(x: 0.51, y: 0.14))
     ]
     private var canActivate: Bool {
         !selectedTargets.isEmpty && selectedTargets.allSatisfy { catalogStore.hasPackage(for: $0) }
