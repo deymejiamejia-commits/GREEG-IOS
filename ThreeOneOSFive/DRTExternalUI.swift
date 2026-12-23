@@ -144,9 +144,9 @@ private struct VMFixedCharacterPanel: View {
 }
 
     private enum VMStoreTheme {
-    static let gold = Color(red: 0.91, green: 0.70, blue: 0.28)
+    static let gold = Color(red: 0.95, green: 0.035, blue: 0.07)
     static let goldLight = Color.white
-    static let purple = Color(red: 0.52, green: 0.34, blue: 0.92)
+    static let purple = Color(red: 0.62, green: 0.015, blue: 0.045)
     static let dark = Color(red: 0.012, green: 0.014, blue: 0.025)
     static let goldGradient = LinearGradient(
         colors: [.white, gold, .white],
@@ -337,12 +337,21 @@ private struct VMExternalExactLoginView: View {
                             .frame(height: keyFocused
                                    ? 16 : max(16, min(height * 0.29, height - 420)))
                             .accessibilityHidden(true)
-                        Image("BolsaLoginLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: min(width - 76, 310), height: keyFocused ? 100 : 175)
-                            .clipped()
-                            .accessibilityHidden(true)
+                        VStack(spacing: 9) {
+                            Text("BLAZED X")
+                                .font(.system(size: 38, weight: .black, design: .rounded))
+                                .tracking(1.8)
+                                .foregroundStyle(Color(red: 1.0, green: 0.12, blue: 0.12))
+                                .shadow(color: Color.red.opacity(0.75), radius: 16)
+                                .accessibilityAddTraits(.isHeader)
+                            Text("Mejora tu experiencia de juego con el external BLAZED X.")
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(Color(red: 1.0, green: 0.38, blue: 0.38))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: min(width - 48, 360))
+                        .padding(.bottom, 24)
                         loginPanel(width: width)
                         Spacer(minLength: 28)
                     }
@@ -360,39 +369,15 @@ private struct VMExternalExactLoginView: View {
     }
 
     private func loginBackdrop(width: CGFloat, height: CGFloat) -> some View {
-        ZStack {
-            Color.black
-            if width / max(height, 1) > 0.64 {
-                Image("ITunesLoginBackdrop")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: width, height: height)
-                    .clipped()
-                    .blur(radius: 22)
-                    .overlay(Color.black.opacity(0.48))
-                Image("ITunesLoginBackdrop")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: width, height: height)
-            } else {
-                Image("ITunesLoginBackdrop")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .frame(width: width, height: height)
-                    .clipped()
-            }
-        }
-        .frame(width: width, height: height)
-        .clipped()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        Color.black
+            .frame(width: width, height: height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private func loginPanel(width: CGFloat) -> some View {
         let panel = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        let red = Color(red: 0.91, green: 0.70, blue: 0.28)
+        let red = Color(red: 1.0, green: 0.055, blue: 0.075)
 
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
@@ -408,10 +393,10 @@ private struct VMExternalExactLoginView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .accessibilityAddTraits(.isHeader)
-                Text("ACCESO PRIVADO")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .tracking(1.8)
-                    .foregroundStyle(.white.opacity(0.72))
+                Text("ACCESO EXTERNAL")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(Color(red: 1.0, green: 0.34, blue: 0.34))
             }
 
             HStack(spacing: 12) {
@@ -465,7 +450,7 @@ private struct VMExternalExactLoginView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(
-                    LinearGradient(colors: [red, Color(red: 0.035, green: 0.30, blue: 0.12)],
+                    LinearGradient(colors: [Color(red: 1.0, green: 0.08, blue: 0.10), Color(red: 0.42, green: 0.0, blue: 0.025)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 13)
                 )
@@ -479,7 +464,7 @@ private struct VMExternalExactLoginView: View {
             if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color(red: 1, green: 0.63, blue: 0.64))
+                    .foregroundStyle(Color(red: 1, green: 0.28, blue: 0.32))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Error: " + errorMessage)
             }
@@ -529,7 +514,7 @@ private struct VMExternalExactLoginView: View {
                     title: "TIKTOK",
                     caption: "@GREGG_TOP",
                     symbol: "music.note",
-                    accent: Color(red: 1.0, green: 0.08, blue: 0.97),
+                    accent: Color(red: 1.0, green: 0.06, blue: 0.09),
                     destination: URL(string: "https://www.tiktok.com/@gregg_top")!,
                     accessibilityText: "Abrir perfil oficial de TikTok gregg_top"
                 )
@@ -537,7 +522,7 @@ private struct VMExternalExactLoginView: View {
                     title: "WHATSAPP",
                     caption: "CONTACTO DIRECTO",
                     symbol: "message.fill",
-                    accent: Color(red: 0.05, green: 1.0, blue: 0.39),
+                    accent: Color(red: 0.88, green: 0.04, blue: 0.08),
                     destination: URL(string: "https://wa.me/51918681029?text=Hola%2C%20quiero%20comprar%20una%20key%20de%20X%20TERMINIO")!,
                     accessibilityText: "Abrir WhatsApp para consultar por una key al más cincuenta y uno, nueve uno ocho seis ocho uno cero dos nueve"
                 )
@@ -551,14 +536,14 @@ private struct VMExternalExactLoginView: View {
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
     // Paleta fija de luz hielo: blanco intenso, azul eléctrico y negro profundo.
-    static let red = Color(red: 0.88, green: 0.63, blue: 0.22)
-    static let pink = Color(red: 0.58, green: 0.39, blue: 0.96)
-    static let cyan = Color(red: 0.22, green: 0.68, blue: 1.00)
-    static let blue = Color(red: 0.08, green: 0.28, blue: 0.58)
-    static let green = Color(red: 0.25, green: 0.78, blue: 0.58)
-    static let electricBlue = Color(red: 0.18, green: 0.58, blue: 1.00)
-    static let gold = Color.white
-    static let purple = Color(red: 0.58, green: 0.36, blue: 0.96)
+    static let red = Color(red: 1.0, green: 0.045, blue: 0.065)
+    static let pink = Color(red: 0.86, green: 0.025, blue: 0.075)
+    static let cyan = Color(red: 1.0, green: 0.12, blue: 0.15)
+    static let blue = Color(red: 0.58, green: 0.0, blue: 0.025)
+    static let green = Color(red: 0.78, green: 0.015, blue: 0.045)
+    static let electricBlue = Color(red: 1.0, green: 0.025, blue: 0.045)
+    static let gold = Color(red: 1.0, green: 0.16, blue: 0.18)
+    static let purple = Color(red: 0.68, green: 0.0, blue: 0.04)
     static let ink = Color(red: 0.006, green: 0.008, blue: 0.018)
     static let panel = Color(red: 0.018, green: 0.022, blue: 0.045)
 }
