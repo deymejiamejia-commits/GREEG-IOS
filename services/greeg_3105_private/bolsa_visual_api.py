@@ -284,6 +284,32 @@ def _siambhau_career_stats(payload: object, uid: str) -> dict:
             "Daño total": details.get("damage"),
         }
         metrics = {label: value for label, value in counters.items() if type(value) is int and value >= 0}
+
+        # Provider field names vary by region/version. Read only known survival
+        # metrics when present; never synthesize a survival value from unrelated data.
+        def normalized_key(value):
+            return re.sub(r"[^a-z0-9]", "", str(value).lower())
+
+        survival_aliases = {
+            "survival", "survivalrate", "survivaltime", "survivability",
+            "averagesurvival", "averagesurvivaltime", "survivalduration",
+            "survivaltimeavg", "survivaltimeaverage",
+        }
+        for source in (details, mode):
+            for key, value in source.items():
+                if normalized_key(key) not in survival_aliases:
+                    continue
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+                    label = "Supervivencia" if "rate" in normalized_key(key) else "Tiempo de supervivencia"
+                    metrics[label] = value
+                    break
+                if isinstance(value, str) and value.strip():
+                    label = "Supervivencia" if "rate" in normalized_key(key) else "Tiempo de supervivencia"
+                    metrics[label] = value.strip()
+                    break
+            if "Supervivencia" in metrics or "Tiempo de supervivencia" in metrics:
+                break
+
         for label, numerator, denominator, percent in (
             ("Victorias %", "Victorias", "Partidas", True),
             ("K/D", "Eliminaciones", "Muertes", False),
