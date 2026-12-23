@@ -295,7 +295,9 @@ async def limit_untrusted_api_calls(request: Request, call_next):
     if request.url.path.startswith("/api/v1/") or request.url.path == "/api/validate":
         client = request.client.host if request.client is not None else "unknown"
         ip_fingerprint = hashlib.sha256(client.encode("utf-8")).hexdigest()
-        if not _private_request_limiter.allow("ip:" + ip_fingerprint, limit=120):
+        # Scope IP throttling per endpoint so one noisy route cannot block all API routes.
+        ip_bucket = "ip:" + ip_fingerprint + ":" + request.url.path
+        if not _private_request_limiter.allow(ip_bucket, limit=120):
             return JSONResponse(
                 status_code=429,
                 content={"error": "rate_limited"},
