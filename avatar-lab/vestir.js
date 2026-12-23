@@ -268,7 +268,22 @@ function list(){
  }
  if(rows.length>limit){let b=document.createElement('button');b.textContent='Ver más';b.onclick=()=>{limit+=50;list()};$('list').append(b)}
 }
+function baseOutfitFor(sex){
+ const prefix=sex==='F'?'creator':'basic',w={};
+ for(const slot of ['head','hair','top','bottom','shoe'])w[slot]=items.find(item=>item.key===prefix+slot);
+ return w
+}
+function wornSex(w){
+ if(w.head?.key?.startsWith('creator'))return 'F';
+ if(w.head?.key?.startsWith('basic'))return 'M';
+ return Object.values(w).find(item=>item?.sex)?.sex||'M'
+}
 function equip(x){let w={...worn};
+ if(x.sex&&x.sex!==wornSex(w)){
+  const compatible=Object.values(w).filter(item=>item?.sex===x.sex);
+  w=baseOutfitFor(x.sex);
+  for(const item of compatible)w[item.s]=item;
+ }
  if(x.paint)w.head=face;
  if(x.s==='head'&&x!==face)delete w.paint;
  if(x.s==='head'&&w.head===x)delete w.paint;
