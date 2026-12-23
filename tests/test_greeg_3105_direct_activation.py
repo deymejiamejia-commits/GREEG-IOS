@@ -101,8 +101,10 @@ class DirectActivationTests(unittest.TestCase):
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         self.assertIn("VMCharacterModelView(rotation:", home)
-        self.assertIn("ForEach(markers, id:", home)
-        self.assertIn("RadialGradient(colors: [BlazedRed.raised, BlazedRed.base]", home)
+        self.assertIn("ForEach(markers, id: \.title)", home)
+        # The current matte character stage uses a neutral charcoal radial
+        # gradient rather than the retired BlazedRed raised/base gradient.
+        self.assertIn("RadialGradient(colors: [Color(red: 0.055, green: 0.055, blue: 0.062)", home)
         self.assertIn("Canvas { ctx, size in", home)
         self.assertIn("characterStage.aspectRatio", home)
     def test_hologram_studio_uses_catalog_artwork(self):
@@ -191,8 +193,12 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("VMCharacterModelView(rotation: rotation + dragOffset)", stage)
         self.assertIn("column(Array(primary.prefix(4)), side: -1)", stage)
         self.assertIn("column(Array(primary.dropFirst(4)), side: 1)", stage)
-        self.assertIn(".rotation3DEffect", stage)
-        self.assertIn("projectionTable", stage)
+        # The current implementation projects the cards and floor with Canvas;
+        # it does not use SwiftUI's per-card rotation3DEffect modifier.
+        self.assertIn("private var projectionTable: some View", stage)
+        self.assertIn("Canvas { context, size in", stage)
+        self.assertIn("context.fill(floor", stage)
+        self.assertIn("context.stroke(grid", stage)
         self.assertIn(".frame(height: 456)", stage)
 
     def test_native_navigation_uses_short_fades_and_respects_reduced_motion(self):
