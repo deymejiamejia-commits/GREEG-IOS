@@ -139,6 +139,23 @@ def initialize():
             except Exception as error:
                 print(f"CATALOG_SEED_FAILED {filename}: {error}")
 
+        # Repair rows uploaded by older seed scripts that stored FF Max assets
+        # under General. These exact IDs are the four MAX options in the iOS UI.
+        max_packages = [
+            ("aim-cuello-ff-max", "Aim Cuello FF Max", "Aim Cuello FF Max.3105"),
+            ("aim-drag-ff-max", "Aim Drag FF Max", "Aim Drag FF Max.3105"),
+            ("aim-head-ff-max", "Aim Head FF Max", "Aim Head FF Max.3105"),
+            ("aim-pecho-ff-max", "Aim Pecho FF Max", "Aim Pecho FF Max.3105"),
+        ]
+        for package_id, name, filename in max_packages:
+            conn.execute("""
+                UPDATE blazed_catalog_packages
+                SET name = %s, category = 'Free Fire MAX',
+                    description = 'Paquete BLAZED X 3105 · Free Fire MAX',
+                    filename = %s, updated_at = NOW()
+                WHERE package_id = %s
+            """, (name, filename, package_id))
+
 
 @app.get("/healthz")
 def health():
