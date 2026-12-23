@@ -23,9 +23,13 @@ enum DRTPrivatePatchMetadata {
     }
 
     struct RemoteAsset: Codable {
-        let displayName: String
-        let category: String
-        let url: String
+        // The private API redacts external asset URLs before returning the
+        // catalog. Some metadata-only assets therefore arrive as empty objects.
+        // Optional fields keep the catalog decodable without weakening package
+        // identity, SHA-256, or native package validation.
+        let displayName: String?
+        let category: String?
+        let url: String?
         let contentType: String?
         let fileName: String?
         let materialAssetKey: String?
