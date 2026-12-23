@@ -3859,7 +3859,9 @@ private struct DRTExternalPanel: View {
     }
 
     private func chooseHomeHologram(_ slot: DRTBundledPatchSlot?) {
-        guard !patchBusy, appearance.blazedOptions.contains(where: { $0.slot == slot }) else { return }
+        // La selección del catálogo es local: no debe bloquearse por una descarga
+        // pendiente ni por el estado temporal de activación del paquete.
+        guard appearance.blazedOptions.contains(where: { $0.slot == slot }) else { return }
         // La selección visual es independiente del permiso de descarga.
         // El servidor sigue siendo quien autoriza o deniega la activación.
         withAnimation(.spring(response: 0.34, dampingFraction: 0.65)) {
@@ -3900,45 +3902,19 @@ private struct DRTExternalPanel: View {
 
                 if let artwork, let slot {
                     CatalogHologramImage(slot: slot, key: artwork) { image in
-                        ZStack {
-                            // Full-bleed artwork extends beyond the edges before blurring,
-                            // so the rounded card never exposes a separate letterbox band.
-                            image.resizable()
-                                .interpolation(.high)
-                                .scaledToFill()
-                                .frame(width: geometry.size.width * 1.16,
-                                       height: geometry.size.height * 1.16)
-                                .clipped()
-                                .blur(radius: 9)
-                                .saturation(1.10)
-                                .overlay(Color.black.opacity(0.24))
-                                .accessibilityHidden(true)
-
-                            // Preserve the complete weapon silhouette on top of the
-                            // full-bleed layer. Feather and lighten the dark source edges
-                            // instead of showing a hard rectangular strip.
-                            image.resizable()
-                                .interpolation(.high)
-                                .antialiased(true)
-                                .scaledToFit()
-                                .mask {
-                                    LinearGradient(stops: [
-                                        .init(color: .clear, location: 0),
-                                        .init(color: .white, location: 0.06),
-                                        .init(color: .white, location: 0.94),
-                                        .init(color: .clear, location: 1)
-                                    ], startPoint: .top, endPoint: .bottom)
-                                }
-                                .frame(width: geometry.size.width,
-                                       height: geometry.size.height)
-                                .saturation(1.08)
-                                .contrast(1.03)
-                                .blendMode(.lighten)
-                        }
-                        .compositingGroup()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
+                        image.resizable()
+                            .interpolation(.high)
+                            .antialiased(true)
+                            .scaledToFill()
+                            .frame(width: geometry.size.width,
+                                   height: geometry.size.height)
+                            .clipped()
+                            .saturation(1.14)
+                            .contrast(1.12)
+                            .overlay(Color.black.opacity(0.06))
+                            .accessibilityHidden(true)
                     }
+                    .allowsHitTesting(false)
                 } else {
                     Image(systemName: "circle.slash")
                         .font(.system(size: 27, weight: .light))
@@ -4749,7 +4725,8 @@ private struct DRTExternalPanel: View {
         default: slot = nil
         }
         guard let slot, appearance.blazedOptions.contains(where: { $0.slot == slot }) else { return }
-        if DRTPrivatePatchMetadata.recentlyUpdated(), !DRTPrivatePatchMetadata.isEnabled(slot) { return }
+        // Permitir preparar cualquier opción visible; la autorización del servidor
+        // se comprueba al activar, no al tocar la tarjeta.
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
         UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
         UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
