@@ -136,13 +136,17 @@ function desc(x){return local.has(x.id)?'GLB local':x.paint?'Pintura sobre Maxim
 async function profile(){
  const query=new URLSearchParams(location.search), supplied=query.get('clothes');
  const ids=supplied===null?['203001089','204000103','205000070','211000168','211000303','214000053']:supplied.split(',').filter(id=>/^[0-9]{9}$/.test(id)).slice(0,24);
- const w={head:face};
+ const equipped=ids.map(id=>items.find(x=>x.id===id)).filter(Boolean);
+ const femaleOnly=equipped.some(x=>x.variants?.F&&!x.variants?.M),maleOnly=equipped.some(x=>x.variants?.M&&!x.variants?.F);
+ const profileSex=femaleOnly&&!maleOnly?'F':maleOnly&&!femaleOnly?'M':'auto';
+ $('side').value=profileSex;syncSide();
+ const w=profileSex==='F'?baseOutfitFor('F'):{head:face};
  const missing=[];
  for(const id of ids){
   const x=items.find(x=>x.id===id);if(x&&x.key)w[x.s]=x
   else missing.push(id)
  }
- $('side').value='auto';syncSide();await show(w);if(worn!==w)return;info('UID 11807385 · Vista parcial de la última consulta. Pantalón y máscara con ajuste estimado. Pintura aplicada sobre Maxim.')
+ await show(w);if(worn!==w)return;info('UID 11807385 · Vista parcial de la última consulta. Pantalón y máscara con ajuste estimado. Pintura aplicada sobre Maxim.')
  if(supplied!==null)info((query.get('uid')?'UID '+query.get('uid')+' · ':'')+(missing.length?'Sin modelo para '+missing.join(', '):'Equipamiento cargado del perfil'));
 }
 $('profile').onclick=profile;
