@@ -179,11 +179,11 @@ def _verify(app_id: str, p: dict) -> dict:
                 "challenge_id", "challenge", "request_scope", "method", "path",
                 "body_sha256", "sent_at_ms", "client_signature")
     if any(k not in p for k in required):
-        return {"attested": False}
+        return {"attested": False, "reason": "missing_fields"}
     now = int(time.time())
     if (p["method"] != "POST" or p["path"] != p["request_scope"] or
         not isinstance(p["sent_at_ms"], int) or abs(int(time.time()*1000)-p["sent_at_ms"]) > 60_000):
-        return {"attested": False}
+        return {"attested": False, "reason": "request_metadata_mismatch"}
     with _connect() as db:
         db.execute("BEGIN IMMEDIATE")
         challenge = db.execute("""
@@ -194,14 +194,14 @@ def _verify(app_id: str, p: dict) -> dict:
               p["request_scope"], p["key_id"], now)).fetchone()
         if not challenge or challenge["challenge_hash"] != hashlib.sha256(p["challenge"].encode()).hexdigest():
             db.rollback()
-            return {"attested": False}
+            return {"attested": False, "reason": "challenge_mismatch_or_replay"}
         client_key = db.execute("""
             SELECT * FROM client_attestation_keys WHERE app_id=? AND license_hash=?
               AND device_hash=? AND key_id=? AND revoked_at IS NULL AND expires_at>?
         """, (app_id, p["license_hash"], p["device_hash"], p["key_id"], now)).fetchone()
         if not client_key:
             db.rollback()
-            return {"attested": False}
+            return {"attested": False, "reason": "device_key_not_registered"}
         message = "\n".join([
             "VMSTORE-CLIENT-REQUEST-V1", app_id, p["license_signing_hash"],
             p["device_hash"], p["challenge_id"], p["challenge"], p["request_scope"],
@@ -209,10 +209,10 @@ def _verify(app_id: str, p: dict) -> dict:
         ])
         if not _verify_p256(client_key["public_key_b64"], p["client_signature"], message):
             db.rollback()
-            return {"attested": False}
+            return {"attested": False, "reason": "signature_invalid"}
         if not _consume(db, p["challenge_id"], now):
             db.rollback()
-            return {"attested": False}
+            return {"attested": False, "reason": "challenge_replayed"}
         db.execute("""
             UPDATE client_attestation_keys SET last_used_at=?
             WHERE app_id=? AND license_hash=? AND device_hash=? AND key_id=?
