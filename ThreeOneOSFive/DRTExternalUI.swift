@@ -3100,6 +3100,10 @@ private struct NexusNativeHome: View {
                                 y: appearance.number("home.markers.chest.y", fallback: 0.60, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.chest.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.chest.y", fallback: 0.38, minimum: 0.02, maximum: 0.98))),
+        Marker(title: "DRAG", label: "DRAG", slot: .drag, button: CGPoint(x: appearance.number("home.markers.drag.x", fallback: 0.19, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.markers.drag.y", fallback: 0.46, minimum: 0.02, maximum: 0.98)),
+               anchor: CGPoint(x: appearance.number("home.anchors.drag.x", fallback: 0.51, minimum: 0.02, maximum: 0.98),
+                                y: appearance.number("home.anchors.drag.y", fallback: 0.14, minimum: 0.02, maximum: 0.98)))
     ]
     }
 
@@ -4963,7 +4967,7 @@ private struct DRTExternalPanel: View {
         let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
         return lucioCard {
             VStack(spacing: 12) {
-                lucioSectionTitle("OPCIONES", subtitle: "Selecciona una opción para el personaje", symbol: "scope")
+                lucioSectionTitle("AIMBOTS", subtitle: "Personaje fijo y opciones debajo", symbol: "scope")
                 VMCharacterModelView()
                     .frame(maxWidth: .infinity).frame(height: 320)
                     .background {
