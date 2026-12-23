@@ -1300,6 +1300,7 @@ private struct BLAZEDXInterfaceSelector: View {
 private struct BLAZEDXMaxInterface: View {
     let onBack: () -> Void
     @State private var selectedTargets: Set<String> = []
+    @StateObject private var catalogStore = IndependentCatalogStore.shared
 
     private let red = Color(red: 1.0, green: 0.055, blue: 0.075)
     private let targets = ["HEAD", "NECK", "CHEST", "DRAG"]
@@ -1376,7 +1377,21 @@ private struct BLAZEDXMaxInterface: View {
                 }
                 .padding(.horizontal, 14)
 
-                Text("Estos controles solo cambian su estado visual dentro de BLAZED X.")
+                if catalogStore.isAutoDelivering {
+                    ProgressView("PREPARANDO PAQUETES FREE FIRE MAX…")
+                        .font(.system(size: 10, weight: .bold))
+                        .tint(red)
+                        .foregroundStyle(.white.opacity(0.72))
+                        .padding(.top, 5)
+                } else if let delivery = catalogStore.deliverySummary {
+                    Text(delivery)
+                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .foregroundStyle(delivery.hasPrefix("4 de 4") ? .green : .orange)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                }
+
+                Text("Los controles solo cambian su estado visual. Los paquetes se guardan dentro de BLAZED X; no modifican el juego.")
                     .font(.system(size: 9, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.38))
                     .multilineTextAlignment(.center)
@@ -1385,6 +1400,7 @@ private struct BLAZEDXMaxInterface: View {
             }
             .frame(maxWidth: 520)
         }
+        .task { await catalogStore.deliverMaxPackages() }
         .preferredColorScheme(.dark)
     }
 }
@@ -2511,6 +2527,22 @@ private struct NexusCareerHologram3105: View {
 }
 
 
+private enum IndependentCatalogMode {
+    case normal
+    case max
+
+    func includes(category: String) -> Bool {
+        switch self {
+        case .normal:
+            return ["AIM", "Hologramas"].contains { $0.caseInsensitiveCompare(category) == .orderedSame }
+        case .max:
+            return "Free Fire MAX".caseInsensitiveCompare(category) == .orderedSame
+        }
+    }
+
+    var label: String { self == .max ? "Free Fire MAX" : "Free Fire Normal" }
+}
+
 private struct IndependentCatalogEnvelope: Decodable { let packages: [IndependentCatalogPackage] }
 private struct IndependentCatalogPackage: Decodable, Identifiable {
     let packageID, name, version, category, description, filename, mediaType, sha256: String
@@ -2533,10 +2565,14 @@ private final class IndependentCatalogStore: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var saved: Set<String> = []
     @Published private(set) var busy: Set<String> = []
+    @Published private(set) var isAutoDelivering = false
+    @Published private(set) var deliverySummary: String?
+    private var currentMode: IndependentCatalogMode = .normal
     private init() {}
 
-    func refresh() async {
+    func refresh(mode: IndependentCatalogMode = .normal) async {
         guard !isLoading else { return }
+        currentMode = mode
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
@@ -2548,8 +2584,9 @@ private final class IndependentCatalogStore: ObservableObject {
             catalogRequest.setValue(DeviceIdentityStore.identifier(), forHTTPHeaderField: "X-Device-ID")
             let (data, response) = try await URLSession.shared.data(for: catalogRequest)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            packages = try JSONDecoder().decode(IndependentCatalogEnvelope.self, from: data).packages.sorted {
-                $0.category == $1.category ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : $0.category.localizedCaseInsensitiveCompare($1.category) == .orderedAscending
+            let allPackages = try JSONDecoder().decode(IndependentCatalogEnvelope.self, from: data).packages
+            packages = allPackages.filter { mode.includes(category: $0.category) }.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             let names = Set((try? FileManager.default.contentsOfDirectory(atPath: directory().path)) ?? [])
             saved = Set(packages.filter { names.contains($0.filename) }.map { $0.id })
@@ -2558,7 +2595,31 @@ private final class IndependentCatalogStore: ObservableObject {
         }
     }
 
+    func deliverMaxPackages() async {
+        guard !isAutoDelivering else { return }
+        isAutoDelivering = true
+        deliverySummary = nil
+        defer { isAutoDelivering = false }
+        await refresh(mode: .max)
+        guard !packages.isEmpty else {
+            deliverySummary = "No se pudo cargar el catálogo de Free Fire MAX."
+            return
+        }
+        let expected = packages.count
+        for item in packages where !saved.contains(item.id) {
+            await download(item)
+        }
+        let delivered = packages.filter { saved.contains($0.id) }.count
+        deliverySummary = delivered == expected
+            ? "\(delivered) de \(expected) paquetes MAX guardados en BLAZED X."
+            : "Guardados \(delivered) de \(expected) paquetes MAX. Revisa la conexión e inténtalo de nuevo."
+    }
+
     func download(_ item: IndependentCatalogPackage) async {
+        guard currentMode.includes(category: item.category) else {
+            errorMessage = "Este paquete no corresponde a la interfaz seleccionada."
+            return
+        }
         guard !busy.contains(item.id) else { return }
         busy.insert(item.id)
         defer { busy.remove(item.id) }
