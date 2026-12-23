@@ -883,7 +883,7 @@ enum AccessKeyStore {
     static var localSessionStatus: String {
         guard hasSavedKey else { return "Sin sesión" }
         if hasExpired() { return "Key expirada" }
-        if lastValidatedDate() != nil { return "Key guardada · validación registrada" }
+        if lastValidatedDate() != nil { return "Key guardada · última validación registrada" }
         return "Key guardada · validación pendiente"
     }
 
