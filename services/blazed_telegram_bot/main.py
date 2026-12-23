@@ -138,11 +138,29 @@ async def _edit(chat_id: int, message_id: int, text: str, reply_markup: dict[str
     payload: dict[str, Any] = {"chat_id": chat_id, "message_id": message_id, "text": text, "disable_web_page_preview": True}
     if reply_markup:
         payload["reply_markup"] = reply_markup
-    await _telegram("editMessageText", payload)
+    try:
+        await _telegram("editMessageText", payload)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 400:
+            raise
+        # Telegram can reject edits to old, inaccessible, or unchanged messages.
+        # Keep the bot usable by sending the requested screen as a fresh message.
+        try:
+            detail = exc.response.json().get("description", "bad_request")
+        except Exception:
+            detail = "bad_request"
+        print("telegram_edit_fallback: " + str(detail)[:160])
+        await _send(chat_id, text, reply_markup)
 
 
 async def _answer_callback(callback_id: str, text: str = "") -> None:
-    await _telegram("answerCallbackQuery", {"callback_query_id": callback_id, "text": text})
+    try:
+        await _telegram("answerCallbackQuery", {"callback_query_id": callback_id, "text": text})
+    except httpx.HTTPStatusError as exc:
+        # An expired callback must not turn a recoverable UI issue into HTTP 500.
+        if exc.response.status_code != 400:
+            raise
+        print("telegram_callback_ack_expired")
 
 
 @app.get("/health")
@@ -181,6 +199,7 @@ async def telegram_webhook(
         if not isinstance(chat_id, int) or not isinstance(message_id, int):
             await _answer_callback(callback.get("id", ""))
             return JSONResponse({"ok": True})
+        await _answer_callback(callback.get("id", ""))
         try:
             if data == "panel:home":
                 await _edit(chat_id, message_id, "🟦 BLAZED X · PANEL DE ADMINISTRACIÓN\n\nSelecciona una sección:", _panel_keyboard())
@@ -198,7 +217,6 @@ async def telegram_webhook(
                 keys = result.get("keys", [])
                 body = "✅ BLAZED X · KEYS GENERADAS\n\nDuración: " + str(days) + " días\nCantidad: " + str(len(keys)) + "\n\n" + "\n".join(keys)
                 await _edit(chat_id, message_id, body, {"inline_keyboard": [[{"text": "🔑 Generar más", "callback_data": "panel:generate"}], [{"text": "🏠 Panel principal", "callback_data": "panel:home"}]]})
-                await _answer_callback(callback.get("id", ""), "Keys creadas")
                 return JSONResponse({"ok": True})
             elif data == "panel:manage":
                 await _edit(chat_id, message_id, "🗂 GESTIÓN DE LICENCIAS\n\nElige la operación:", _manage_keyboard())
@@ -222,9 +240,8 @@ async def telegram_webhook(
             else:
                 await _answer_callback(callback.get("id", ""), "Opción no reconocida")
                 return JSONResponse({"ok": True})
-            await _answer_callback(callback.get("id", ""))
         except (ValueError, httpx.HTTPError, RuntimeError) as exc:
-            await _answer_callback(callback.get("id", ""), "No se pudo completar la operación")
+            print("telegram_callback_operation_failed: " + type(exc).__name__)
             await _send(chat_id, "No se pudo completar la operación. Comprueba la conexión del emisor BLAZED X.")
         return JSONResponse({"ok": True})
 
