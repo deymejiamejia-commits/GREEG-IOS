@@ -3049,10 +3049,10 @@ private extension NexusInterfaceAppearance {
 
 private enum BlazedRed {
     static let base = Color(red: 0.025, green: 0.026, blue: 0.032)
-    static let surface = Color(red: 0.075, green: 0.077, blue: 0.084)
-    static let raised = Color(red: 0.14, green: 0.145, blue: 0.155)
-    static let action = Color(red: 0.32, green: 0.325, blue: 0.34)
-    static let light = Color.white
+    static let surface = Color(red: 0.15, green: 0.018, blue: 0.028)
+    static let raised = Color(red: 0.28, green: 0.025, blue: 0.045)
+    static let action = Color(red: 0.72, green: 0.045, blue: 0.09)
+    static let light = Color(red: 1.0, green: 0.23, blue: 0.30)
     static let border = Color(red: 0.85, green: 0.11, blue: 0.17).opacity(0.72)
     static let line = Color(red: 0.91, green: 0.12, blue: 0.18)
 }
