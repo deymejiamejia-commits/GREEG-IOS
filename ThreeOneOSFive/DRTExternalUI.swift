@@ -2527,7 +2527,7 @@ private struct NexusCareerHologram3105: View {
 }
 
 
-private enum IndependentCatalogMode {
+private enum IndependentCatalogMode: Equatable {
     case normal
     case max
 
@@ -2540,7 +2540,7 @@ private enum IndependentCatalogMode {
         }
     }
 
-    var label: String { self == .max ? "Free Fire MAX" : "Free Fire Normal" }
+    var label: String {\n        switch self {\n        case .normal: return "Free Fire Normal"\n        case .max: return "Free Fire MAX"\n        }\n    }
 }
 
 private struct IndependentCatalogEnvelope: Decodable { let packages: [IndependentCatalogPackage] }
@@ -2572,6 +2572,10 @@ private final class IndependentCatalogStore: ObservableObject {
 
     func refresh(mode: IndependentCatalogMode = .normal) async {
         guard !isLoading else { return }
+        if currentMode != mode {
+            packages = []
+            saved = []
+        }
         currentMode = mode
         isLoading = true
         errorMessage = nil
@@ -2673,7 +2677,7 @@ private struct IndependentCatalogView: View {
                         Button(action: onClose) {
                             Image(systemName: "chevron.left").foregroundStyle(.white).frame(width: 42, height: 42).background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 13))
                         }
-                        Button { Task { await store.refresh() } } label: {
+                        Button { Task { await store.refresh(mode: .normal) } } label: {
                             Image(systemName: "arrow.clockwise").foregroundStyle(.white).frame(width: 42, height: 42).background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 13))
                         }.disabled(store.isLoading)
                     }
@@ -2730,7 +2734,7 @@ private struct IndependentCatalogView: View {
                         .font(.system(size: 10)).foregroundStyle(.white.opacity(0.42)).fixedSize(horizontal: false, vertical: true)
                 }.padding(18).frame(maxWidth: 620).frame(maxWidth: .infinity)
             }
-        }.task { await store.refresh() }.preferredColorScheme(.dark)
+        }.task { await store.refresh(mode: .normal) }.preferredColorScheme(.dark)
     }
 }
 
