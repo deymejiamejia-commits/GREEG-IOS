@@ -51,7 +51,6 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="holo" data-action="hologram" data-name="holo_calavera"><div class="holo-art" data-image-key="holo_calavera">CALAVERA</div>HOLO CALAVERA</button>
 <button class="holo" data-action="hologram" data-name="holo_fuego"><div class="holo-art" data-image-key="holo_fuego">FUEGO</div>HOLO FUEGO</button>
 <button class="holo" data-action="hologram" data-name="holo_hallowen"><div class="holo-art" data-image-key="holo_hallowen">HALLOWEN</div>HOLO HALLOWEN</button>
-<button class="holo" data-action="hologram" data-name="holo_sangre"><div class="holo-art" data-image-key="holo_sangre">SANGRE</div>HOLO SANGRE</button>
 <button class="holo" data-action="hologram" data-name="holo_morty"><div class="holo-art" data-image-key="holo_morty">MORTY</div>HOLO MORTY</button>
 <button class="holo" data-action="hologram" data-name="holo_bicho_raro"><div class="holo-art" data-image-key="holo_bicho_raro">BICHO RARO</div>HOLO BICHO RARO</button>
 <button class="holo" data-action="hologram" data-name="holo_verde"><div class="holo-art" data-image-key="holo_verde">VERDE</div>HOLO VERDE</button>
@@ -71,6 +70,8 @@ document.getElementById("dots").addEventListener("click",()=>document.getElement
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 function selectOnly(selector,element){const was=element.classList.contains("selected");document.querySelectorAll(selector).forEach(item=>item.classList.remove("selected"));if(!was)element.classList.add("selected");return !was}
 document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const action=el.dataset.action;const selector=action==="toggle"?".target":".holo";const selected=selectOnly(selector,el);send(action,selected?el.dataset.name:"")}));
+function hideLucioRestrictedHolograms(){const blocked=/sangre|marihuana|fantasma/i;document.querySelectorAll('#holograms [data-action="hologram"]').forEach(card=>{const identity=[card.dataset.name||"",card.textContent||"",card.querySelector("[data-image-key]")?.dataset.imageKey||""].join(" ");if(blocked.test(identity))card.remove();});}
+hideLucioRestrictedHolograms();
 function applyHologramImages(){const images=window.NEXUS_PATCH_IMAGES||{};document.querySelectorAll(".holo-art[data-image-key]").forEach(el=>{const src=images[el.dataset.imageKey];if(!src)return;el.textContent="";el.style.backgroundImage='linear-gradient(180deg,#02081422,#02081466),url("'+src+'")';el.style.backgroundSize="cover";el.style.backgroundPosition="center";});}
 window.addEventListener("nexus-patch-images-ready",applyHologramImages);
 applyHologramImages();
