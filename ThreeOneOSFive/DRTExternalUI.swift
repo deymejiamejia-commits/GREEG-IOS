@@ -42,16 +42,7 @@ private struct NexusFireBorder<S: Shape>: View {
     ]
 
     var body: some View {
-        Group {
-            if busy {
-                BLAZEDXValidationLoadingView()
-            } else {
-                loginForm
-            }
-        }
-        .background(.black)
-        .ignoresSafeArea(.container)
-        .preferredColorScheme(.dark)
+        loginForm
     }
 
     private var loginForm: some View {
@@ -2643,8 +2634,8 @@ private final class IndependentCatalogStore: ObservableObject {
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let data = try Data(contentsOf: temp, options: .mappedIfSafe)
             let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            guard hash.caseInsensitiveCompare(item.sha256) == .orderedSame else { throw URLError(.dataCorrupted) }
-            let target = directory().appendingPathComponent(item.filename.replacingOccurrences(of: "/", with: "_"))
+            guard hash.caseInsensitiveCompare(item.sha256) == .orderedSame else { throw CocoaError(.fileReadCorruptFile) }
+            let target = try directory().appendingPathComponent(item.filename.replacingOccurrences(of: "/", with: "_"))
             if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
             try FileManager.default.moveItem(at: temp, to: target)
             saved.insert(item.id)
