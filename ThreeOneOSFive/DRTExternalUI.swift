@@ -3206,16 +3206,23 @@ private struct NexusNativeHome: View {
             VStack(alignment: .leading, spacing: 16) {
                 if tab == 0 {
                     HStack(spacing: 10) {
-                        Image(systemName: "bolt.shield.fill")
-                            .font(.system(size: 24, weight: .black))
-                            .foregroundStyle(BlazedRed.line)
+                        Image("AppIcon")
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFit()
+                            .frame(width: 34, height: 34)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8))
+                            .shadow(color: BlazedRed.line.opacity(0.48), radius: 8, y: 2)
+                            .accessibilityHidden(true)
                         Text("BLAZED X")
                             .font(.custom("AvenirNext-Heavy", size: 29, relativeTo: .largeTitle))
                             .tracking(3.2)
-                            .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.7), .white],
+                            .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.82), .white],
                                                             startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
-                    .shadow(color: BlazedRed.line.opacity(0.35), radius: 11)
+                    .shadow(color: BlazedRed.line.opacity(0.42), radius: 12)
                     .accessibilityAddTraits(.isHeader)
                     characterStage.aspectRatio(0.72, contentMode: .fit)
                     holoTile
