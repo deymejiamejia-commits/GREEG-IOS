@@ -917,6 +917,7 @@ private struct KeyResponse: Decodable {
     let valid: Bool
     let state: String?
     let error: String?
+    let message: String?
     let expires_at: String?
     let package_key: String?
     let package_key_version: Int?
