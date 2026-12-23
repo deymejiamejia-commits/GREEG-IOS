@@ -364,12 +364,18 @@ class AttestationRegistrationRequest(LicenseRequest):
     client_signature: str
 
 
-async def authorize(request: LicenseRequest, http_request: Request = None) -> dict:
+async def authorize(
+    request: LicenseRequest, http_request: Request = None,
+    rate_scope: str | None = None,
+) -> dict:
     if os.environ.get("VM_SECURITY_LOCKDOWN") == "1":
         raise HTTPException(503, "Service temporarily suspended.")
     subject = f"{request.app_id}:{request.device_id}:{request.key}"
     fingerprint = hashlib.sha256(subject.encode("utf-8")).hexdigest()
-    if not _private_request_limiter.allow("key:" + fingerprint, limit=45):
+    # A retry storm on one endpoint must not exhaust the license budget for
+    # unrelated protected endpoints (catalog, profile, challenge, downloads).
+    scope = http_request.url.path if http_request is not None else (rate_scope or "license")
+    if not _private_request_limiter.allow("key:" + fingerprint + ":" + scope, limit=45):
         raise HTTPException(status_code=429, detail="Rate limit exceeded.",
                             headers={"Retry-After": "60"})
     private_fingerprint: str | None = None
@@ -1056,7 +1062,10 @@ async def require_resource_quota(request: LicenseRequest, kind: str) -> None:
 async def create_client_attestation_challenge(
     request: AttestationChallengeRequest
 ) -> dict:
-    claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
+    claims = await authorize(
+        LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id),
+        rate_scope="/api/v1/attestation/challenge",
+    )
     if request.purpose == "enroll":
         if request.key_id is not None or request.request_scope != "register":
             raise HTTPException(400, "Invalid enrollment challenge.")
@@ -1103,7 +1112,10 @@ async def create_client_attestation_challenge(
 async def register_client_attestation_key(
     request: AttestationRegistrationRequest
 ) -> dict:
-    claims = await authorize(LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id))
+    claims = await authorize(
+        LicenseRequest(key=request.key, device_id=request.device_id, app_id=request.app_id),
+        rate_scope="/api/v1/attestation/register",
+    )
     metadata = {
         "license_hash": _license_fingerprint(request.key, claims),
         "license_signing_hash": hashlib.sha256(request.key.encode("utf-8")).hexdigest(),
@@ -1170,7 +1182,7 @@ async def get_protected_catalog(
     try:
         sources = await asyncio.to_thread(
             resolve_render_slot_sources, request.app_id, stored,
-            local_storage.load_package, requested_slot=slot,
+            local_storage.load_package, requested_slot=None,
         )
         logical = logical_render_catalog(stored, sources)
         raw = json.dumps(logical, separators=(",", ":"), sort_keys=True).encode("utf-8")
