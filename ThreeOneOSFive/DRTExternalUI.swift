@@ -3844,7 +3844,8 @@ private struct DRTExternalPanel: View {
 
     private func chooseHomeHologram(_ slot: DRTBundledPatchSlot?) {
         guard !patchBusy, appearance.blazedOptions.contains(where: { $0.slot == slot }) else { return }
-        if let slot, !DRTPrivatePatchMetadata.isEnabled(slot) { return }
+        // La selección visual es independiente del permiso de descarga.
+        // El servidor sigue siendo quien autoriza o deniega la activación.
         withAnimation(.spring(response: 0.34, dampingFraction: 0.65)) {
             selectedHologramPreviewID = nil
             shortcutHologramSelection = slot
@@ -4857,8 +4858,7 @@ private struct DRTExternalPanel: View {
 
     private func refreshPatchSelections() {
         if let pending = shortcutHologramSelection,
-           !appearance.blazedOptions.contains(where: { $0.slot == pending }) ||
-           (DRTPrivatePatchMetadata.recentlyUpdated() && !DRTPrivatePatchMetadata.isEnabled(pending)) {
+           !appearance.blazedOptions.contains(where: { $0.slot == pending }) {
             shortcutHologramSelection = nil
             UserDefaults.standard.set("__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
         }
