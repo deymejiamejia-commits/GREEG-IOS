@@ -200,6 +200,26 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("case .home: closeNativePage()", UI)
         self.assertNotIn(".transition(.opacity.combined(with: .move(edge: .trailing)))", UI)
 
+    def test_home_shows_holograms_inline_in_a_horizontal_catalog(self):
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        catalog = home.split("private var holoTile: some View {", 1)[1].split(
+            "private var dashboard: some View {", 1
+        )[0]
+        self.assertIn('Text("HOLOGRAMAS")', catalog)
+        self.assertIn("ScrollView(.horizontal", catalog)
+        self.assertIn("CatalogHologramImage", catalog)
+        self.assertIn("chooseHolo(item.slot)", catalog)
+        self.assertNotIn('Label("ATAJOS"', catalog)
+
+    def test_character_scene_disables_bloom_glow(self):
+        model = UI.split("private struct VMCharacterModelView:", 1)[1].split(
+            "private struct NexusCareerModeButton3105", 1
+        )[0]
+        self.assertIn("bloomIntensity = 0", model)
+        self.assertIn("bloomBlurRadius = 0", model)
+
 
 if __name__ == "__main__":
     unittest.main()
