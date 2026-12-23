@@ -271,5 +271,36 @@ class DirectActivationTests(unittest.TestCase):
         self.assertNotIn(".transition(.opacity.combined(with: .move(edge: .trailing)))", UI)
 
 
+    def test_lucio_hides_three_holograms_without_removing_catalog_assets(self):
+        remote = UI.split("var remoteOptions:", 1)[1].split("func catalogTitle", 1)[0]
+        preview = UI.split("var previewHolograms:", 1)[1].split("func label(", 1)[0]
+        for key in ("holo_sangre", "holo_marihuana", "holo_fantasmas"):
+            self.assertIn(key.upper(), remote)
+            self.assertIn(key, preview)
+        page = UI.split("private func nativeSectionsPage(", 1)[1].split(
+            "private func interfaceTabs(", 1
+        )[0]
+        for key in ("holo_sangre", "holo_marihuana", "holo_fantasmas"):
+            self.assertNotIn('hologramTile(appearance.catalogTitle("' + key + '"', page)
+
+    def test_home_exposes_normal_and_antenna_choices_for_all_four_targets(self):
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertIn("Menu {", home)
+        self.assertIn("selectTarget(marker.antennaSlot.rawValue)", home)
+        self.assertIn("selection == marker.antennaSlot", home)
+        aim = UI.split("private func selectShortcutAim(_ name: String)", 1)[1].split(
+            "private func selectShortcutHologram", 1
+        )[0]
+        for key in ("HEAD_ANTENA", "NECK_ANTENA", "BODY_ANTENA", "DRAG_ANTENA"):
+            self.assertIn('"' + key + '"', aim)
+        activate = UI.split("private func activateSelectedCombination()", 1)[1].split(
+            "private func deactivateAppliedCombination()", 1
+        )[0]
+        self.assertIn("shortcutAimSelection", activate)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", activate)
+
+
 if __name__ == "__main__":
     unittest.main()
