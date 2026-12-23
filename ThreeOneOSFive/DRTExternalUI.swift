@@ -1293,128 +1293,121 @@ private struct BLAZEDXMaxInterface: View {
     @State private var selectedTargets: Set<String> = []
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
-    @State private var interfaceActive = false
+    @State private var packageFeedback: String?
     @StateObject private var catalogStore = IndependentCatalogStore.shared
-
     private let red = Color(red: 1.0, green: 0.055, blue: 0.075)
     private let targets = ["HEAD", "NECK", "CHEST", "DRAG"]
-
+    private var canActivate: Bool {
+        !selectedTargets.isEmpty && selectedTargets.allSatisfy { catalogStore.hasPackage(for: $0) }
+    }
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            RadialGradient(colors: [red.opacity(0.14), .clear],
-                           center: .center, startRadius: 8, endRadius: 340)
-                .ignoresSafeArea()
-            VStack(spacing: 14) {
+            RadialGradient(colors: [red.opacity(0.14), .clear], center: .center, startRadius: 8, endRadius: 340).ignoresSafeArea()
+            VStack(spacing: 12) {
                 HStack {
                     Button(action: onBack) {
-                        Label("VOLVER", systemImage: "chevron.left")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                        Label("VOLVER", systemImage: "chevron.left").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     }
                     Spacer()
-                    Text("FREE FIRE MAX")
-                        .font(.system(size: 13, weight: .black, design: .rounded))
-                        .tracking(1.1)
-                        .foregroundStyle(red)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-
-                Text("PERSONAJE 3D")
-                    .font(.system(size: 15, weight: .black, design: .rounded))
-                    .tracking(1.3)
-                    .foregroundStyle(.white)
-
+                    Text("FREE FIRE MAX").font(.system(size: 13, weight: .black, design: .rounded)).tracking(1.1).foregroundStyle(red)
+                }.padding(.horizontal, 20).padding(.top, 10)
+                Text("PERSONAJE 3D").font(.system(size: 15, weight: .black, design: .rounded)).tracking(1.3).foregroundStyle(.white)
                 GeometryReader { stage in
-                    let w = stage.size.width
-                    let h = stage.size.height
+                    let w = stage.size.width, h = stage.size.height
                     ZStack {
-                        RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.035))
-                        RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.16), lineWidth: 1)
+                        Canvas { context, size in
+                            let links: [(CGPoint, CGPoint)] = [
+                                (CGPoint(x: 0.205, y: 0.255), CGPoint(x: 0.425, y: 0.255)),
+                                (CGPoint(x: 0.795, y: 0.345), CGPoint(x: 0.575, y: 0.345)),
+                                (CGPoint(x: 0.205, y: 0.650), CGPoint(x: 0.425, y: 0.565)),
+                                (CGPoint(x: 0.795, y: 0.705), CGPoint(x: 0.575, y: 0.690))
+                            ]
+                            for (from, to) in links {
+                                var path = Path()
+                                let p1 = CGPoint(x: size.width * from.x, y: size.height * from.y)
+                                let p2 = CGPoint(x: size.width * to.x, y: size.height * to.y)
+                                path.move(to: p1)
+                                path.addLine(to: CGPoint(x: (p1.x + p2.x) / 2, y: p1.y))
+                                path.addLine(to: p2)
+                                context.stroke(path, with: .color(red.opacity(0.88)), style: StrokeStyle(lineWidth: 1.7, lineCap: .square, lineJoin: .round))
+                                context.fill(Path(ellipseIn: CGRect(x: p2.x - 3.2, y: p2.y - 3.2, width: 6.4, height: 6.4)), with: .color(red))
+                            }
+                        }.allowsHitTesting(false)
                         VMCharacterModelView(rotation: rotation + dragOffset)
-                            .frame(width: w * 0.66, height: h * 0.92)
-                            .position(x: w * 0.50, y: h * 0.50)
-                            .allowsHitTesting(false)
+                            .frame(width: w * 0.66, height: h * 0.94).position(x: w * 0.50, y: h * 0.50).allowsHitTesting(false)
                         ForEach(targets, id: \.self) { target in
                             let selected = selectedTargets.contains(target)
+                            let active = catalogStore.maxActiveTargets.contains(target)
+                            let packageReady = catalogStore.hasPackage(for: target)
                             let left = target == "HEAD" || target == "CHEST"
                             let upper = target == "HEAD" || target == "NECK"
                             Button {
-                                if selected { selectedTargets.remove(target) }
-                                else { selectedTargets.insert(target) }
+                                if selected { selectedTargets.remove(target) } else { selectedTargets.insert(target) }
                             } label: {
-                                VStack(spacing: 4) {
-                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    Text(target).font(.system(size: 10, weight: .black, design: .rounded))
-                                    Text(selected ? "ON" : "OFF").font(.system(size: 8, weight: .heavy, design: .monospaced))
+                                VStack(spacing: 3) {
+                                    Text(target).font(.system(size: 10, weight: .black, design: .rounded)).tracking(0.3)
+                                    Text(active ? "ACTIVO" : (packageReady ? "PAQUETE OK" : "SIN PAQUETE"))
+                                        .font(.system(size: 7, weight: .heavy, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.7)
                                 }
-                                .foregroundStyle(selected ? .white : red)
-                                .frame(width: min(76, w * 0.21), height: 58)
-                                .background(selected ? red.opacity(0.30) : Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 12))
-                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? red : .white.opacity(0.30), lineWidth: 1))
+                                .foregroundStyle(.white).frame(width: min(76, w * 0.22), height: 52)
+                                .background((selected || active) ? red.opacity(0.72) : Color.black.opacity(0.90))
+                                .overlay(Rectangle().stroke(red.opacity((selected || active) ? 1 : 0.78), lineWidth: (selected || active) ? 2 : 1.2))
+                                .shadow(color: red.opacity((selected || active) ? 0.55 : 0.20), radius: 8).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .position(x: left ? w * 0.13 : w * 0.87, y: upper ? h * 0.29 : h * 0.68)
+                            .position(x: left ? w * 0.12 : w * 0.88, y: upper ? h * 0.255 : h * (target == "CHEST" ? 0.65 : 0.705))
+                            .accessibilityIdentifier("blazed.max.target.\(target.lowercased())")
                         }
-                        Color.clear.contentShape(Rectangle())
-                            .frame(width: w * 0.48, height: h * 0.84)
-                            .position(x: w * 0.50, y: h * 0.50)
+                        Color.clear.contentShape(Rectangle()).frame(width: w * 0.42, height: h * 0.84).position(x: w * 0.50, y: h * 0.50)
                             .gesture(DragGesture(minimumDistance: 5)
                                 .updating($dragOffset) { value, angle, _ in angle = Double(value.translation.width) * 0.012 }
                                 .onEnded { value in rotation = (rotation + Double(value.translation.width) * 0.012).truncatingRemainder(dividingBy: 2 * .pi) })
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 22))
-                }
-                .frame(height: 390)
-                .padding(.horizontal, 12)
-
+                }.frame(height: 390).padding(.horizontal, 8)
                 HStack(spacing: 10) {
-                    Button { if !selectedTargets.isEmpty { interfaceActive = true } } label: {
-                        Label("ACTIVAR", systemImage: "play.fill")
-                            .font(.system(size: 12, weight: .black))
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .foregroundStyle(.white).background(red.opacity(0.88), in: Capsule())
-                    }
-                    .disabled(selectedTargets.isEmpty)
-                    .opacity(selectedTargets.isEmpty ? 0.48 : 1)
-                    Button { interfaceActive = false; selectedTargets.removeAll() } label: {
-                        Label("DESACTIVAR", systemImage: "power")
-                            .font(.system(size: 12, weight: .black))
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .foregroundStyle(.white).background(Color.white.opacity(0.12), in: Capsule())
+                    Button {
+                        do {
+                            try catalogStore.activateMaxTargets(selectedTargets)
+                            packageFeedback = "Paquetes activados dentro de BLAZED X. No se modificó ningún archivo del juego."
+                        } catch { packageFeedback = error.localizedDescription }
+                    } label: {
+                        Label("ACTIVAR", systemImage: "play.fill").font(.system(size: 12, weight: .black))
+                            .frame(maxWidth: .infinity, minHeight: 46).foregroundStyle(.white).background(red.opacity(0.88), in: Capsule())
+                    }.disabled(!canActivate).opacity(canActivate ? 1 : 0.48).accessibilityIdentifier("blazed.max.activate")
+                    Button {
+                        let targetsToDeactivate = selectedTargets.isEmpty ? catalogStore.maxActiveTargets : selectedTargets
+                        catalogStore.deactivateMaxTargets(targetsToDeactivate)
+                        packageFeedback = "Estado de los paquetes desactivado dentro de BLAZED X."
+                    } label: {
+                        Label("DESACTIVAR", systemImage: "power").font(.system(size: 12, weight: .black))
+                            .frame(maxWidth: .infinity, minHeight: 46).foregroundStyle(.white).background(Color.white.opacity(0.12), in: Capsule())
                             .overlay(Capsule().stroke(.white.opacity(0.24)))
-                    }
-                }
-                .padding(.horizontal, 14)
-                Text(interfaceActive ? "INTERFAZ ACTIVA · ESTADO LOCAL" : "Desliza para girar el personaje y selecciona HEAD, NECK, CHEST o DRAG.")
+                    }.disabled(catalogStore.maxActiveTargets.isEmpty).opacity(catalogStore.maxActiveTargets.isEmpty ? 0.48 : 1)
+                        .accessibilityIdentifier("blazed.max.deactivate")
+                }.padding(.horizontal, 14)
+                Text(catalogStore.maxActiveTargets.isEmpty ? "GIRA EL PERSONAJE Y SELECCIONA HEAD, NECK, CHEST O DRAG." : "PAQUETES ACTIVOS EN BLAZED X · ESTADO LOCAL")
                     .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundStyle(interfaceActive ? .green : .white.opacity(0.55))
+                    .foregroundStyle(catalogStore.maxActiveTargets.isEmpty ? .white.opacity(0.55) : .green)
                     .multilineTextAlignment(.center).padding(.horizontal, 18)
-
                 if catalogStore.isAutoDelivering {
-                    ProgressView("PREPARANDO PAQUETES FREE FIRE MAX…")
-                        .font(.system(size: 10, weight: .bold))
-                        .tint(red)
-                        .foregroundStyle(.white.opacity(0.72))
-                        .padding(.top, 5)
+                    ProgressView("PREPARANDO PAQUETES FREE FIRE MAX…").font(.system(size: 10, weight: .bold)).tint(red).foregroundStyle(.white.opacity(0.72)).padding(.top, 3)
                 } else if let delivery = catalogStore.deliverySummary {
-                    Text(delivery)
-                        .font(.system(size: 9, weight: .semibold, design: .rounded))
-                        .foregroundStyle(delivery.hasPrefix("4 de 4") ? .green : .orange)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 20)
+                    Text(delivery).font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .foregroundStyle(delivery.hasPrefix("4 de 4") ? .green : .orange).multilineTextAlignment(.center).padding(.horizontal, 20)
                 }
-
-                Text("Los controles solo cambian su estado visual. Los paquetes se guardan dentro de BLAZED X; no modifican el juego.")
-                    .font(.system(size: 9, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.38))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
-                Spacer(minLength: 8)
-            }
-            .frame(maxWidth: 520)
+                if let error = catalogStore.errorMessage {
+                    Text(error).font(.system(size: 9, weight: .medium)).foregroundStyle(.orange).multilineTextAlignment(.center).padding(.horizontal, 16)
+                }
+                Text("Los paquetes se guardan y activan únicamente dentro de BLAZED X. No se leen ni modifican archivos de Free Fire MAX.")
+                    .font(.system(size: 9, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42))
+                    .multilineTextAlignment(.center).padding(.horizontal, 20)
+                Spacer(minLength: 4)
+            }.frame(maxWidth: 520)
         }
+        .alert("PAQUETES FREE FIRE MAX", isPresented: Binding(get: { packageFeedback != nil }, set: { if !$0 { packageFeedback = nil } })) {
+            Button("ACEPTAR", role: .cancel) { packageFeedback = nil }
+        } message: { Text(packageFeedback ?? "") }
         .task { await catalogStore.deliverMaxPackages() }
         .preferredColorScheme(.dark)
     }
@@ -2580,6 +2573,7 @@ private struct IndependentCatalogPackage: Decodable, Identifiable {
 private final class IndependentCatalogStore: ObservableObject {
     static let shared = IndependentCatalogStore()
     private let baseURL = URL(string: "https://blazed-x-independent-catalog-18ih.onrender.com")!
+    private let maxActivationKey = "blazed.max.activePackages.v1"
     @Published private(set) var packages: [IndependentCatalogPackage] = []
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
@@ -2587,33 +2581,35 @@ private final class IndependentCatalogStore: ObservableObject {
     @Published private(set) var busy: Set<String> = []
     @Published private(set) var isAutoDelivering = false
     @Published private(set) var deliverySummary: String?
+    @Published private(set) var maxActiveTargets: Set<String> = []
     private var currentMode: IndependentCatalogMode = .normal
-    private init() {}
+
+    private init() {
+        let stored = UserDefaults.standard.dictionary(forKey: maxActivationKey) as? [String: String] ?? [:]
+        maxActiveTargets = Set(stored.keys)
+    }
 
     func refresh(mode: IndependentCatalogMode = .normal) async {
         guard !isLoading else { return }
-        if currentMode != mode {
-            packages = []
-            saved = []
-        }
+        if currentMode != mode { packages = []; saved = [] }
         currentMode = mode
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
         do {
             guard let license = AccessKeyStore.load() else { throw URLError(.userAuthenticationRequired) }
-            var catalogRequest = URLRequest(url: baseURL.appendingPathComponent("v1/catalog"))
-            catalogRequest.timeoutInterval = 25
-            catalogRequest.setValue(license.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), forHTTPHeaderField: "X-License-Key")
-            catalogRequest.setValue(DeviceIdentityStore.identifier(), forHTTPHeaderField: "X-Device-ID")
-            let (data, response) = try await URLSession.shared.data(for: catalogRequest)
+            var request = URLRequest(url: baseURL.appendingPathComponent("v1/catalog"))
+            request.timeoutInterval = 25
+            request.setValue(license.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), forHTTPHeaderField: "X-License-Key")
+            request.setValue(DeviceIdentityStore.identifier(), forHTTPHeaderField: "X-Device-ID")
+            let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let allPackages = try JSONDecoder().decode(IndependentCatalogEnvelope.self, from: data).packages
             packages = allPackages.filter { mode.includes(category: $0.category) }.sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             let names = Set((try? FileManager.default.contentsOfDirectory(atPath: directory().path)) ?? [])
-            saved = Set(packages.filter { names.contains($0.filename) }.map { $0.id })
+            saved = Set(packages.filter { names.contains($0.filename.replacingOccurrences(of: "/", with: "_")) }.map { $0.id })
         } catch {
             errorMessage = "No se pudo conectar. El servidor independiente debe estar desplegado."
         }
@@ -2625,36 +2621,79 @@ private final class IndependentCatalogStore: ObservableObject {
         deliverySummary = nil
         defer { isAutoDelivering = false }
         await refresh(mode: .max)
-        guard !packages.isEmpty else {
-            deliverySummary = "No se pudo cargar el catálogo de Free Fire MAX."
-            return
-        }
+        guard !packages.isEmpty else { deliverySummary = "No se pudo cargar el catálogo de Free Fire MAX."; return }
         let expected = packages.count
-        for item in packages where !saved.contains(item.id) {
-            await download(item)
-        }
+        for item in packages where !saved.contains(item.id) { await download(item) }
         let delivered = packages.filter { saved.contains($0.id) }.count
         deliverySummary = delivered == expected
             ? "\(delivered) de \(expected) paquetes MAX guardados en BLAZED X."
             : "Guardados \(delivered) de \(expected) paquetes MAX. Revisa la conexión e inténtalo de nuevo."
     }
 
-    func download(_ item: IndependentCatalogPackage) async {
-        guard currentMode.includes(category: item.category) else {
-            errorMessage = "Este paquete no corresponde a la interfaz seleccionada."
-            return
+    func hasPackage(for target: String) -> Bool {
+        guard let item = package(for: target), saved.contains(item.id), let folder = try? directory() else { return false }
+        return FileManager.default.fileExists(atPath: folder.appendingPathComponent(item.filename.replacingOccurrences(of: "/", with: "_")).path)
+    }
+
+    private func package(for target: String) -> IndependentCatalogPackage? {
+        let aliases: [String: [String]] = [
+            "HEAD": ["head", "cabeza"], "NECK": ["neck", "cuello"],
+            "CHEST": ["chest", "pecho", "body", "torso"], "DRAG": ["drag"]
+        ]
+        guard currentMode == .max, let tokens = aliases[target] else { return nil }
+        let matches = packages.filter { item in
+            let identity = (item.name + " " + item.filename + " " + item.description)
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            return tokens.contains { identity.contains($0) }
         }
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    /// Registra activación solo dentro de BLAZED X; nunca abre ni escribe en el contenedor del juego.
+    func activateMaxTargets(_ targets: Set<String>) throws {
+        guard currentMode == .max, !targets.isEmpty else {
+            throw NSError(domain: "BLAZEDMAX", code: 1, userInfo: [NSLocalizedDescriptionKey: "Selecciona al menos una opción MAX."])
+        }
+        var assignments: [String: String] = [:]
+        let folder = try directory()
+        for target in targets {
+            guard let item = package(for: target), saved.contains(item.id) else {
+                throw NSError(domain: "BLAZEDMAX", code: 2, userInfo: [NSLocalizedDescriptionKey: "No hay un paquete único asignado a \(target) en el catálogo MAX."])
+            }
+            let file = folder.appendingPathComponent(item.filename.replacingOccurrences(of: "/", with: "_"))
+            let data = try Data(contentsOf: file, options: .mappedIfSafe)
+            let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            guard digest.caseInsensitiveCompare(item.sha256) == .orderedSame else {
+                throw NSError(domain: "BLAZEDMAX", code: 3, userInfo: [NSLocalizedDescriptionKey: "El paquete de \(target) no supera la verificación SHA-256."])
+            }
+            assignments[target] = item.id
+        }
+        var active = UserDefaults.standard.dictionary(forKey: maxActivationKey) as? [String: String] ?? [:]
+        for (target, packageID) in assignments { active[target] = packageID }
+        UserDefaults.standard.set(active, forKey: maxActivationKey)
+        maxActiveTargets = Set(active.keys)
+    }
+
+    func deactivateMaxTargets(_ targets: Set<String>) {
+        var active = UserDefaults.standard.dictionary(forKey: maxActivationKey) as? [String: String] ?? [:]
+        for target in targets { active.removeValue(forKey: target) }
+        UserDefaults.standard.set(active, forKey: maxActivationKey)
+        maxActiveTargets = Set(active.keys)
+    }
+
+    func download(_ item: IndependentCatalogPackage) async {
+        guard currentMode.includes(category: item.category) else { errorMessage = "Este paquete no corresponde a la interfaz seleccionada."; return }
         guard !busy.contains(item.id) else { return }
         busy.insert(item.id)
         defer { busy.remove(item.id) }
         do {
             let url = baseURL.appendingPathComponent("v1/packages").appendingPathComponent(item.packageID).appendingPathComponent("download")
             guard let license = AccessKeyStore.load() else { throw URLError(.userAuthenticationRequired) }
-            var downloadRequest = URLRequest(url: url)
-            downloadRequest.timeoutInterval = 120
-            downloadRequest.setValue(license.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), forHTTPHeaderField: "X-License-Key")
-            downloadRequest.setValue(DeviceIdentityStore.identifier(), forHTTPHeaderField: "X-Device-ID")
-            let (temp, response) = try await URLSession.shared.download(for: downloadRequest)
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 120
+            request.setValue(license.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), forHTTPHeaderField: "X-License-Key")
+            request.setValue(DeviceIdentityStore.identifier(), forHTTPHeaderField: "X-Device-ID")
+            let (temp, response) = try await URLSession.shared.download(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let data = try Data(contentsOf: temp, options: .mappedIfSafe)
             let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -2663,9 +2702,7 @@ private final class IndependentCatalogStore: ObservableObject {
             if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
             try FileManager.default.moveItem(at: temp, to: target)
             saved.insert(item.id)
-        } catch {
-            errorMessage = "No se pudo guardar " + item.name + ": " + error.localizedDescription
-        }
+        } catch { errorMessage = "No se pudo guardar " + item.name + ": " + error.localizedDescription }
     }
 
     private func directory() throws -> URL {
