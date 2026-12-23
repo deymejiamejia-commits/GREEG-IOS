@@ -154,6 +154,7 @@ enum VMFixedCharacterRenderer {
         }
         let model = loadedScene.rootNode.clone()
         model.name = "nexus-remote-character"
+        applyMatteMaterials(to: model)
         let bounds = model.boundingBox
         let minimum = bounds.min
         let maximum = bounds.max
@@ -248,6 +249,23 @@ enum VMFixedCharacterRenderer {
         }
     }
 
+    /// Reduce el acabado plástico conservando las texturas originales del personaje.
+    private static func applyMatteMaterials(to root: SCNNode) {
+        root.enumerateChildNodes { node, _ in
+            guard let geometry = node.geometry else { return }
+            for material in geometry.materials {
+                material.lightingModel = .physicallyBased
+                material.roughness.contents = 0.94
+                material.metalness.contents = 0.0
+                material.specular.contents = UIColor.black
+                material.reflective.contents = nil
+                material.emission.contents = UIColor.black
+                material.shininess = 0
+                material.fresnelExponent = 0
+            }
+        }
+    }
+
     private static func packagedCharacter() -> SCNNode? {
         // Prioridad: modelo GLB original entregado para Inicio. GLTFKit2 conserva
         // las mallas, materiales y texturas embebidas del archivo.
@@ -255,6 +273,7 @@ enum VMFixedCharacterRenderer {
             if let glbScene = loadGLTFScene(from: glbURL) {
                 let model = glbScene.rootNode.clone()
                 model.name = "conjunto-user-glb"
+                applyMatteMaterials(to: model)
                 let bounds = model.boundingBox
                 let minimum = bounds.min
                 let maximum = bounds.max
