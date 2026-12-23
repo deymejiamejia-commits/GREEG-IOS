@@ -2,6 +2,11 @@ name: Seed BLAZED X independent catalog
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - BLAZED-X
+    paths:
+      - .github/workflows/seed-blazed-catalog.yml
 
 permissions:
   contents: read
