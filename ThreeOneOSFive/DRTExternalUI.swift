@@ -3991,7 +3991,6 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(4)
                 .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-            }
             if metrics.isEmpty {
                 Text("El proveedor no entregó estadísticas detalladas para este modo.")
                     .font(.footnote).foregroundStyle(.secondary)
