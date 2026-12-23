@@ -146,13 +146,20 @@ workflows:
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
+
+          # 2.75 optimizes images; restore the canonical App Store PNG after
+          # optimization so this step never depends on a stale/lowercase asset.
+          ICON_DIR="ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset"
+          ICON="$ICON_DIR/AppIcon-1024.PNG"
+          test -s "blazed-x-icon.png"
+          mkdir -p "$ICON_DIR"
+          cp "blazed-x-icon.png" "$ICON"
+          git show HEAD:ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/Contents.json > "$ICON_DIR/Contents.json"
+
           python3 scripts/prepare_itunes_store_assets.py --root "$CM_BUILD_DIR" --app 3105
           python3 -m unittest discover -s tests -p 'test_itunes_local_visual_assets.py'
 
           # Confirmar PNG cuadrado y 1024x1024 antes de compilar.
-          # Convertirlo de verdad a PNG y al tamaño obligatorio del App Store.
-          ICON="ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
-          test -s "$ICON"
           TMP="$CM_BUILD_DIR/AppIcon-1024-fixed.png"
           sips -s format png -z 1024 1024 "$ICON" --out "$TMP" >/dev/null
           INFO="$(sips -g format -g pixelWidth -g pixelHeight "$TMP")"
