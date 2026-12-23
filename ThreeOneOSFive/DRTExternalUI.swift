@@ -148,9 +148,10 @@ private struct VMFixedCharacterPanel: View {
 }
 
     private enum VMStoreTheme {
-    static let gold = Color(red: 0.95, green: 0.035, blue: 0.07)
-    static let goldLight = Color.white
-    static let purple = Color(red: 0.62, green: 0.015, blue: 0.045)
+    // Acento rojo rubí: saturado y luminoso sobre negro, sin acabado apagado.
+    static let gold = Color(red: 1.0, green: 0.035, blue: 0.105)
+    static let goldLight = Color(red: 1.0, green: 0.34, blue: 0.42)
+    static let purple = Color(red: 0.48, green: 0.0, blue: 0.075)
     static let dark = Color(red: 0.012, green: 0.014, blue: 0.025)
     static let goldGradient = LinearGradient(
         colors: [.white, gold, .white],
@@ -598,14 +599,14 @@ private struct VMExternalExactLoginView: View {
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
     // Paleta fija de luz hielo: blanco intenso, azul eléctrico y negro profundo.
-    static let red = Color(red: 1.0, green: 0.045, blue: 0.065)
-    static let pink = Color(red: 0.86, green: 0.025, blue: 0.075)
-    static let cyan = Color(red: 1.0, green: 0.12, blue: 0.15)
-    static let blue = Color(red: 0.58, green: 0.0, blue: 0.025)
-    static let green = Color(red: 0.78, green: 0.015, blue: 0.045)
-    static let electricBlue = Color(red: 1.0, green: 0.025, blue: 0.045)
-    static let gold = Color(red: 1.0, green: 0.16, blue: 0.18)
-    static let purple = Color(red: 0.68, green: 0.0, blue: 0.04)
+    static let red = Color(red: 1.0, green: 0.025, blue: 0.085)
+    static let pink = Color(red: 1.0, green: 0.16, blue: 0.30)
+    static let cyan = Color(red: 1.0, green: 0.22, blue: 0.34)
+    static let blue = Color(red: 0.42, green: 0.0, blue: 0.075)
+    static let green = Color(red: 0.12, green: 0.86, blue: 0.42)
+    static let electricBlue = Color(red: 1.0, green: 0.035, blue: 0.12)
+    static let gold = Color(red: 1.0, green: 0.20, blue: 0.28)
+    static let purple = Color(red: 0.55, green: 0.0, blue: 0.11)
     static let ink = Color(red: 0.006, green: 0.008, blue: 0.018)
     static let panel = Color(red: 0.018, green: 0.022, blue: 0.045)
 }
@@ -4053,9 +4054,29 @@ private struct DRTExternalPanel: View {
     }
 
     private func careerValue(_ profile: NexusFreeFireProfile, matching terms: [String]) -> String {
-        profile.statistics.first { item in
-            !item.0.hasPrefix("BR · ") &&
-            terms.contains { item.0.localizedCaseInsensitiveContains($0) }
+        // Los proveedores suelen anidar las métricas dentro de brCareer_solo/duo/squad
+        // y usan nombres distintos para K/D y supervivencia. No descartamos esas rutas.
+        func normalized(_ value: String) -> String {
+            value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                .filter { $0.isLetter || $0.isNumber }
+        }
+        let aliases = terms.flatMap { term -> [String] in
+            switch normalized(term) {
+            case "kd", "kdratio":
+                return ["kd", "kdratio", "killdeathratio", "killdeath", "killsdeath",
+                        "killsperdeath", "eliminacionesmuertes"]
+            case "survival", "supervivencia":
+                return ["survival", "supervivencia", "survivalrate", "survivaltime",
+                        "survivability", "tiemposupervivencia", "tiempovivo"]
+            case "winrate", "victoria%":
+                return ["winrate", "victoryrate", "victorias", "victoriaporcentaje"]
+            default:
+                return [normalized(term)]
+            }
+        }
+        return profile.statistics.first { item in
+            let key = normalized(item.0)
+            return aliases.contains { alias in !alias.isEmpty && key.contains(alias) }
         }?.1 ?? "—"
     }
 
@@ -4136,8 +4157,8 @@ private struct DRTExternalPanel: View {
             .overlay(shape.strokeBorder(BlazedRed.border))
             HStack(spacing: 9) {
                 profileStatChip("K/D", value: kd)
+                profileStatChip("SUPERVIVENCIA", value: survival)
                 profileStatChip("LIKES", value: profile.likes)
-                profileStatChip("TEMPORADA", value: profile.seasonId)
             }
             HStack {
                 Text("ÍNDICE DE COMBATE").font(.system(size: 11, weight: .black, design: .monospaced))
