@@ -1249,7 +1249,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
                   let title = entry.displayName, !title.isEmpty,
                   !hiddenLabels.contains(key.uppercased()),
                   !hiddenLabels.contains(title.uppercased()),
-                  true else { return nil }
+                  !hiddenLabels.contains(title.uppercased()) else { return nil }
             // Los destinos de los hologramas viajan dentro del paquete privado cifrado.
             // Los controles remotos requieren target_path del catálogo.
             return NexusRemoteOption(id: key, title: title, category: category)
