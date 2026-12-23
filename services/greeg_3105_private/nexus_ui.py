@@ -17,7 +17,7 @@ body{background:radial-gradient(ellipse at 50% 12%,#102d4e 0,#071323 38%,#02060d
 header{height:42px;display:flex;align-items:center;justify-content:space-between;flex:none}
 .brand{font-weight:1000;letter-spacing:.7px;font-size:17px}.brand span{color:#2b9dff;text-shadow:0 0 12px #148dff}
 .dots{width:38px;height:38px;border:1px solid #1c5685;border-radius:12px;background:#07111f;color:white;font-size:23px}
-main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px}main::-webkit-scrollbar{display:none}#holograms{visibility:hidden}
+main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px}main::-webkit-scrollbar{display:none}
 .page{display:none;min-height:100%}.page.active{display:block}#home,#holograms{padding-top:12px}
 .hero{position:relative;min-height:min(66vh,640px);height:100%;border:1px solid var(--line);border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#184d7d 0,#09213d 35%,#030b17 76%);box-shadow:0 0 18px #0879d855,inset 0 0 30px #0a67aa33}
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 18% 18%,#168dff55,transparent 35%),radial-gradient(ellipse at 85% 80%,#0c5dbb66,transparent 40%),repeating-linear-gradient(135deg,transparent 0 23px,#2e9cff0c 24px 26px)}
@@ -70,9 +70,6 @@ document.getElementById("dots").addEventListener("click",()=>document.getElement
 document.querySelectorAll("#menu button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 function selectOnly(selector,element){const was=element.classList.contains("selected");document.querySelectorAll(selector).forEach(item=>item.classList.remove("selected"));if(!was)element.classList.add("selected");return !was}
 document.querySelectorAll("[data-action]").forEach(el=>el.addEventListener("click",()=>{const action=el.dataset.action;const selector=action==="toggle"?".target":".holo";const selected=selectOnly(selector,el);send(action,selected?el.dataset.name:"")}));
-function hideLucioRestrictedHolograms(){const blocked=/(^|[^a-z])(sangre|marihuana|fantasma)([^a-z]|$)/i;const root=document.getElementById("holograms");if(!root)return;root.querySelectorAll('[data-action="hologram"],.holo,[data-image-key]').forEach(card=>{const identity=[card.dataset.name||"",card.dataset.imageKey||"",card.textContent||""].join(" ").normalize("NFD").replace(/[\\u0300-\\u036f]/g," ").replace(/[_-]+/g," ");if(blocked.test(identity)){const tile=card.closest('[data-action="hologram"],.holo')||card;tile.remove();}});}
-hideLucioRestrictedHolograms();document.getElementById("holograms")?.style.setProperty("visibility","visible");
-const holoRoot=document.getElementById("holograms");if(holoRoot&&"MutationObserver"in window){new MutationObserver(()=>hideLucioRestrictedHolograms()).observe(holoRoot,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["data-name","data-image-key"]});}
 function applyHologramImages(){const images=window.NEXUS_PATCH_IMAGES||{};document.querySelectorAll(".holo-art[data-image-key]").forEach(el=>{const src=images[el.dataset.imageKey];if(!src)return;el.textContent="";el.style.backgroundImage='linear-gradient(180deg,#02081422,#02081466),url("'+src+'")';el.style.backgroundSize="cover";el.style.backgroundPosition="center";});}
 window.addEventListener("nexus-patch-images-ready",applyHologramImages);
 applyHologramImages();
