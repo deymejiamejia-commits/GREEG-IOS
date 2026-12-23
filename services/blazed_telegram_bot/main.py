@@ -19,6 +19,35 @@ app = FastAPI(title="BLAZED X Telegram Bot", docs_url=None, redoc_url=None)
 TELEGRAM_API = "https://api.telegram.org"
 
 
+@app.on_event("startup")
+async def register_webhook_on_startup() -> None:
+    """Register Telegram delivery automatically after each Render deploy."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    secret = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+    if not token or not secret:
+        print("telegram_webhook_registration_skipped: missing_configuration")
+        return
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(
+                f"{TELEGRAM_API}/bot{token}/setWebhook",
+                json={
+                    "url": "https://blazed-x-telegram-bot.onrender.com/telegram/webhook",
+                    "secret_token": secret,
+                    "allowed_updates": ["message"],
+                    "drop_pending_updates": False,
+                },
+            )
+            response.raise_for_status()
+            result = response.json()
+        if result.get("ok"):
+            print("telegram_webhook_registration: success")
+        else:
+            print("telegram_webhook_registration: rejected_by_telegram")
+    except Exception as exc:
+        print(f"telegram_webhook_registration_failed: {type(exc).__name__}")
+
+
 def _token() -> str:
     return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 
