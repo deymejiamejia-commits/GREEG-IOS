@@ -3206,16 +3206,26 @@ private struct NexusNativeHome: View {
             VStack(alignment: .leading, spacing: 16) {
                 if tab == 0 {
                     HStack(spacing: 10) {
-                        Image("AppIcon")
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .frame(width: 34, height: 34)
-                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8))
-                            .shadow(color: BlazedRed.line.opacity(0.48), radius: 8, y: 2)
-                            .accessibilityHidden(true)
+                        Group {
+                            if let appIcon = UIImage(named: "AppIcon") {
+                                Image(uiImage: appIcon)
+                                    .resizable()
+                                    .interpolation(.high)
+                                    .scaledToFit()
+                            } else {
+                                Image(systemName: "bolt.shield.fill")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .padding(6)
+                                    .foregroundStyle(BlazedRed.line)
+                            }
+                        }
+                        .frame(width: 34, height: 34)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8))
+                        .shadow(color: BlazedRed.line.opacity(0.48), radius: 8, y: 2)
+                        .accessibilityHidden(true)
                         Text("BLAZED X")
                             .font(.custom("AvenirNext-Heavy", size: 29, relativeTo: .largeTitle))
                             .tracking(3.2)
