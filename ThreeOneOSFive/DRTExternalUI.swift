@@ -4456,6 +4456,14 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
+    // Compatibilidad con las tarjetas nativas antiguas que envían solo el ID.
+    private func selectShortcutHologram(_ name: String) {
+        let title = NexusInterfaceAppearance.shared.hologramOptions.first(where: {
+            $0.id.caseInsensitiveCompare(name) == .orderedSame
+        })?.title ?? name.replacingOccurrences(of: "_", with: " ").capitalized
+        selectShortcutHologram(name, title: title)
+    }
+
     private func selectShortcutHologram(_ name: String, title: String) {
         let catalogKey = name.trimmingCharacters(in: .whitespacesAndNewlines)
         // La UI entrega el ID canónico publicado por Render.
