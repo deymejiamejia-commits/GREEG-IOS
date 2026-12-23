@@ -710,7 +710,8 @@ async def freefire_profile(request: FreeFireLookupRequest, claims: dict = Depend
                 raise HTTPException(404, "Free Fire player was not found.")
 
             region = str(basic.get("region") or fallback_region or lookup_region)
-            stats_params = {**params, "region": lookup_region}
+            # Usar la región canónica devuelta por el perfil al consultar estadísticas.
+            stats_params = {"uid": request.uid, "region": region}
 
             async def load_stats():
                 stats = await _load_siambhau_career(client, request.uid, region)
