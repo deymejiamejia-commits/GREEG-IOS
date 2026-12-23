@@ -326,7 +326,7 @@ private struct VMExternalExactLoginView: View {
             let width = geometry.size.width
             let height = geometry.size.height
             ZStack {
-                loginBackdrop(width: width, height: height)
+                Color.black
 
                 ScrollView {
                     VStack(spacing: 0) {
@@ -394,17 +394,18 @@ private struct VMExternalExactLoginView: View {
                     .frame(width: 38, height: 3)
                     .shadow(color: red.opacity(0.75), radius: 7)
                     .accessibilityHidden(true)
-                Text("Brújula")
-                    .font(.system(size: 25, weight: .heavy))
-                    .tracking(-0.6)
+                Text("LUCIO CHEATS")
+                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .tracking(1.2)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .accessibilityAddTraits(.isHeader)
-                Text("ACCESO PRIVADO")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .tracking(1.8)
+                Text("Personaliza tu forma de jugar con Lucio Cheats")
+                    .font(.system(size: 13, weight: .medium))
+                    .tracking(0.15)
                     .foregroundStyle(.white.opacity(0.72))
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack(spacing: 12) {
@@ -412,7 +413,7 @@ private struct VMExternalExactLoginView: View {
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(red)
                     .accessibilityHidden(true)
-                TextField("Escribe o pega tu key", text: $key)
+                TextField("ESCRIBE TU KEY", text: $key)
                     .font(.system(size: 16, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white)
                     .tint(red)
