@@ -2653,11 +2653,11 @@ private struct NexusNativeHome: View {
                     HStack {
                         avatar
                         VStack(alignment: .leading) {
-                            Text(p.nickname).bold()
-                            Text("UID \(p.uid) · \(p.region)").font(.caption)
+                            Text(p.nickname).bold().foregroundStyle(.white)
+                            Text("UID \(p.uid) · \(p.region)").font(.caption).foregroundStyle(.white)
                         }
                         Spacer()
-                        Text("NV. " + p.level).bold()
+                        Text("NV. " + p.level).bold().foregroundStyle(.white)
                     }
                 }
                 HStack {
@@ -2674,7 +2674,7 @@ private struct NexusNativeHome: View {
                             Text(metrics[i].0.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(.white)
                             Text(metrics[i].1).font(.title3.bold()).foregroundStyle(.white)
                             if metrics[i].1.hasSuffix("%"), let v = Double(metrics[i].1.dropLast()) {
-                                ProgressView(value: min(100, max(0, v)), total: 100).tint(BlazedRed.light)
+                                ProgressView(value: min(100, max(0, v)), total: 100).tint(.white)
                             }
                         }
                     }
