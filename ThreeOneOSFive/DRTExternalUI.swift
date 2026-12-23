@@ -1347,8 +1347,9 @@ private struct BLAZEDXMaxInterface: View {
                                 line.addLine(to: to)
                                 let selected = selectedTargets.contains(marker.id) ||
                                     catalogStore.maxActiveTargets.contains(marker.id)
-                                context.stroke(line, with: .color(selected ? red : BlazedRed.border),
-                                               lineWidth: selected ? 1.15 : 0.8)
+                                context.stroke(line, with: .color(selected ? red : red.opacity(0.62)),
+                                               style: StrokeStyle(lineWidth: selected ? 1.55 : 1.0,
+                                                                  lineCap: .round, dash: [5, 4]))
                             }
                         }.allowsHitTesting(false)
 
@@ -1370,9 +1371,9 @@ private struct BLAZEDXMaxInterface: View {
                         ForEach(markers, id: \.id) { marker in
                             let selected = selectedTargets.contains(marker.id) ||
                                 catalogStore.maxActiveTargets.contains(marker.id)
+                            let active = catalogStore.maxActiveTargets.contains(marker.id)
                             let x = marker.button.x * size.width
                             let y = max(70, marker.button.y * size.height)
-                            let color = selected ? Color.white : red.opacity(0.8)
                             Button {
                                 if selectedTargets.contains(marker.id) {
                                     selectedTargets.remove(marker.id)
@@ -1380,22 +1381,30 @@ private struct BLAZEDXMaxInterface: View {
                                     selectedTargets.insert(marker.id)
                                 }
                             } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: marker.id == "DRAG" ? "arrow.up" : "scope")
-                                        .foregroundStyle(color).frame(width: 17, height: 17)
+                                HStack(spacing: 7) {
+                                    Image(systemName: marker.id == "DRAG" ? "arrow.up.left.and.arrow.down.right" : "scope")
+                                        .font(.system(size: 12, weight: .bold))
                                     Text(verbatim: marker.label)
-                                    if catalogStore.maxActiveTargets.contains(marker.id) {
-                                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                        .font(.system(size: 10, weight: .bold, design: .default))
+                                        .tracking(1.0)
+                                    if active {
+                                        Circle().fill(Color.green).frame(width: 6, height: 6)
                                     }
                                 }
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(selected ? Color.white : Color.white.opacity(0.9))
-                                .padding(.horizontal, 11).frame(height: 34)
-                                .background(selected ? BlazedRed.action : panel.opacity(0.96), in: Capsule())
-                                .overlay(Capsule().strokeBorder(selected ? red : BlazedRed.border, lineWidth: 1))
-                                .shadow(color: selected ? red.opacity(0.8) : .black.opacity(0.20),
-                                        radius: selected ? 10 : 2, y: 1)
-                                .frame(minHeight: 44).contentShape(Rectangle())
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 13).frame(height: 38)
+                                .background {
+                                    Capsule().fill(LinearGradient(
+                                        colors: selected
+                                            ? [Color(red: 0.92, green: 0.08, blue: 0.12), Color(red: 0.38, green: 0.015, blue: 0.035)]
+                                            : [Color(red: 0.12, green: 0.12, blue: 0.15), Color.black.opacity(0.96)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                                }
+                                .overlay(Capsule().strokeBorder(
+                                    selected ? red.opacity(0.95) : .white.opacity(0.16), lineWidth: 1))
+                                .shadow(color: selected ? red.opacity(0.42) : .black.opacity(0.32),
+                                        radius: selected ? 12 : 5, y: 3)
+                                .frame(minHeight: 46).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .position(x: x, y: y)
@@ -1403,59 +1412,62 @@ private struct BLAZEDXMaxInterface: View {
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 22))
-                    .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(BlazedRed.border))
+                    .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(red.opacity(0.42), lineWidth: 1))
+                    .shadow(color: red.opacity(0.10), radius: 18, y: 0)
                 }
                 .frame(height: 390).padding(.horizontal, 12)
 
-                VStack(spacing: 7) {
-                    ForEach(markers, id: \.id) { marker in
-                        HStack {
-                            Text(marker.label).font(.system(size: 10, weight: .heavy))
-                            Spacer()
-                            Text(catalogStore.packageTitle(for: marker.id) ?? "PAQUETE NO ENCONTRADO")
-                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                                .foregroundStyle(catalogStore.hasPackage(for: marker.id) ? .green : .orange)
-                        }
-                    }
-                }.padding(.horizontal, 22)
-
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Button {
                         do {
                             try catalogStore.activateMaxTargets(selectedTargets)
-                            packageFeedback = "Paquetes registrados como activos dentro de BLAZED X. No se modificó el juego."
+                            packageFeedback = "Opciones activadas dentro de BLAZED X."
                         } catch { packageFeedback = error.localizedDescription }
                     } label: {
-                        Label("ACTIVAR", systemImage: "play.fill")
-                            .font(.system(size: 12, weight: .black))
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .foregroundStyle(.white).background(BlazedRed.action, in: Capsule())
-                    }.disabled(!canActivate).opacity(canActivate ? 1 : 0.45)
+                        Label("ACTIVAR", systemImage: "bolt.fill")
+                            .font(.system(size: 12, weight: .bold, design: .default))
+                            .tracking(1.1)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .foregroundStyle(.white)
+                            .background(LinearGradient(
+                                colors: [Color(red: 1.0, green: 0.16, blue: 0.19),
+                                         Color(red: 0.55, green: 0.015, blue: 0.045)],
+                                startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                .strokeBorder(.white.opacity(0.22), lineWidth: 1))
+                            .shadow(color: red.opacity(0.32), radius: 12, y: 5)
+                    }.disabled(!canActivate).opacity(canActivate ? 1 : 0.48)
                         .accessibilityIdentifier("blazed.max.activate")
 
                     Button {
                         let targetsToDeactivate = selectedTargets.isEmpty ? catalogStore.maxActiveTargets : selectedTargets
                         catalogStore.deactivateMaxTargets(targetsToDeactivate)
-                        packageFeedback = "Estado local desactivado dentro de BLAZED X."
+                        packageFeedback = "Opciones desactivadas dentro de BLAZED X."
                     } label: {
                         Label("DESACTIVAR", systemImage: "power")
-                            .font(.system(size: 12, weight: .black))
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .foregroundStyle(.white).background(panel, in: Capsule())
-                            .overlay(Capsule().strokeBorder(BlazedRed.border))
+                            .font(.system(size: 12, weight: .bold, design: .default))
+                            .tracking(0.8)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .foregroundStyle(.white.opacity(0.94))
+                            .background(LinearGradient(
+                                colors: [Color.white.opacity(0.12), Color.white.opacity(0.045)],
+                                startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                .strokeBorder(.white.opacity(0.19), lineWidth: 1))
                     }.disabled(catalogStore.maxActiveTargets.isEmpty)
-                        .opacity(catalogStore.maxActiveTargets.isEmpty ? 0.45 : 1)
+                        .opacity(catalogStore.maxActiveTargets.isEmpty ? 0.42 : 1)
                         .accessibilityIdentifier("blazed.max.deactivate")
-                }.padding(.horizontal, 14)
+                }.padding(.horizontal, 16)
 
                 if catalogStore.isAutoDelivering {
-                    ProgressView("PREPARANDO LOS 4 PAQUETES MAX…")
-                        .font(.system(size: 10, weight: .bold)).tint(red).foregroundStyle(.white)
-                } else if let delivery = catalogStore.deliverySummary {
-                    Text(delivery).font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(delivery.hasPrefix("4 de 4") ? .green : .orange)
-                        .multilineTextAlignment(.center)
+                    HStack(spacing: 9) {
+                        ProgressView().tint(red)
+                        Text("PREPARANDO INTERFAZ…")
+                            .font(.system(size: 9, weight: .semibold))
+                            .tracking(1.0).foregroundStyle(.white.opacity(0.72))
+                    }
                 }
                 if let error = catalogStore.errorMessage {
                     Text(error).font(.system(size: 9, weight: .medium))
