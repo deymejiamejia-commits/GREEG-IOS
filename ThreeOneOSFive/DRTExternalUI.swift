@@ -1733,10 +1733,11 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 37
-        camera.camera?.wantsHDR = true
-        camera.camera?.bloomIntensity = 1.25
-        camera.camera?.bloomThreshold = 0.58
-        camera.camera?.bloomBlurRadius = 9.0
+        // Evita el halo/bloom dorado alrededor del personaje 3D.
+        camera.camera?.wantsHDR = false
+        camera.camera?.bloomIntensity = 0
+        camera.camera?.bloomThreshold = 1
+        camera.camera?.bloomBlurRadius = 0
         camera.camera?.zNear = 0.1
         camera.camera?.zFar = 60
         camera.position = SCNVector3(0, 0, 5.0)
@@ -2470,12 +2471,10 @@ private struct NexusNativeHome: View {
     @AppStorage("blazed.portrait") private var portrait = Data()
     let selectedHolo: DRTBundledPatchSlot?
     let chooseHolo: (DRTBundledPatchSlot?) -> Void
+    // El catálogo visual muestra todas las opciones locales aunque un paquete no esté habilitado.
+    // La disponibilidad real se valida al seleccionar; esta vista no aplica cambios.
     private var slides: [BlazedHologram] {
-        let all = appearance.blazedOptions
-        return all.filter { item in
-            guard let slot = item.slot else { return true }
-            return DRTPrivatePatchMetadata.isEnabled(slot) || slot == selectedHolo
-        }
+        appearance.blazedOptions
     }
     private let titles = ["Inicio", "Stats", "Ajustes"]
     private let icons = ["house.fill", "chart.bar.fill", "gearshape.fill"]
@@ -2566,70 +2565,93 @@ private struct NexusNativeHome: View {
 
     private var holoTile: some View {
         let items = slides
-        let index = items.firstIndex { $0.slot == selectedHolo } ?? 0
-        let item = items[index]
-        let title = item.slot == nil ? item.title : appearance.catalogTitle(item.key, fallback: item.title)
-        func move(_ step: Int) {
-            guard !isWorking, items.count > 1 else { return }
-            chooseHolo(items[(index + step + items.count) % items.count].slot)
-        }
         return card {
-            HStack(spacing: 0) {
-                Button { move(-1) } label: {
-                    Image(systemName: "chevron.left").frame(width: 36, height: 56)
-                }.accessibilityLabel("Holograma anterior")
-                HStack(spacing: 10) {
-                    Group {
-                        if let slot = item.slot {
-                            CatalogHologramImage(slot: slot, key: item.key) { image in
-                                image.resizable().scaledToFit()
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("HOLOGRAMAS")
+                        .font(.system(size: 13, weight: .black, design: .rounded))
+                    Spacer()
+                    Text("DESLIZA PARA VER MÁS")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 11) {
+                        ForEach(items, id: \.key) { item in
+                            let selected = item.slot == selectedHolo
+                            let available = item.slot.map { DRTPrivatePatchMetadata.isEnabled($0) } ?? true
+                            Button {
+                                guard !isWorking else { return }
+                                chooseHolo(item.slot)
+                            } label: {
+                                VStack(spacing: 7) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 13)
+                                            .fill(BlazedRed.raised)
+                                        if let slot = item.slot {
+                                            CatalogHologramImage(slot: slot, key: item.key) { image in
+                                                image.resizable()
+                                                    .interpolation(.high)
+                                                    .scaledToFit()
+                                                    .padding(5)
+                                            }
+                                        } else {
+                                            Image(systemName: "circle.slash")
+                                                .font(.system(size: 28, weight: .light))
+                                                .foregroundStyle(.white.opacity(0.75))
+                                        }
+                                    }
+                                    .frame(width: 126, height: 92)
+                                    .clipShape(RoundedRectangle(cornerRadius: 13))
+
+                                    Text(item.slot == nil ? item.title :
+                                            appearance.catalogTitle(item.key, fallback: item.title))
+                                        .font(.system(size: 10, weight: .black, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.center)
+                                        .frame(width: 126, height: 28)
+
+                                    HStack(spacing: 4) {
+                                        Image(systemName: selected ? "checkmark.circle.fill" :
+                                                (available ? "circle" : "lock.fill"))
+                                        Text(selected ? "SELECCIONADO" :
+                                                (available ? "SELECCIONAR" : "NO DISPONIBLE"))
+                                    }
+                                    .font(.system(size: 8, weight: .heavy))
+                                    .foregroundStyle(selected ? BlazedRed.light : .white.opacity(0.72))
+                                }
+                                .padding(8)
+                                .frame(width: 144, height: 157)
+                                .background(BlazedRed.base,
+                                            in: RoundedRectangle(cornerRadius: 17))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 17)
+                                        .stroke(selected ? BlazedRed.light : BlazedRed.border.opacity(0.45),
+                                                lineWidth: selected ? 1.8 : 0.8)
+                                }
                             }
-                        } else {
-                            Image(systemName: "circle.slash").font(.title2)
+                            .buttonStyle(.plain)
+                            .disabled(isWorking || !available)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
-                    .frame(width: 80, height: 76)
-                    .background(BlazedRed.raised, in: RoundedRectangle(cornerRadius: 14))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: title).font(.headline.weight(.black))
-                            .lineLimit(2).minimumScaleFactor(0.7)
-                        Text("\(index + 1) / \(items.count)  ·  DESLIZA")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    }
+                    .padding(.vertical, 3)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .id(item.key).transition(.opacity)
-                .accessibilityElement(children: .combine)
-                .accessibilityAdjustableAction { direction in
-                    if direction == .increment { move(1) }
-                    if direction == .decrement { move(-1) }
-                }
-                Button { move(1) } label: {
-                    Image(systemName: "chevron.right").frame(width: 36, height: 56)
-                }.accessibilityLabel("Holograma siguiente")
-            }
-            .disabled(isWorking || items.count < 2)
-            .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture(minimumDistance: 18).onEnded { drag in
-                let delta = drag.translation
-                guard abs(delta.width) > 32, abs(delta.width) > abs(delta.height) * 1.4 else { return }
-                move(delta.width > 0 ? 1 : -1)
-            })
-            HStack {
+
                 Button(action: activateSelection) {
                     Label(isWorking ? "ESPERA" : "ACTIVAR", systemImage: "play.fill")
-                        .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(.white)
-                        .background(LinearGradient(colors: [BlazedRed.action, BlazedRed.raised],
-                            startPoint: .top, endPoint: .bottom), in: Capsule())
-                }.disabled(!canActivate || isWorking).opacity(canActivate ? 1 : 0.5)
-                Button { openPage(.holograms) } label: {
-                    Label("ATAJOS", systemImage: "bolt.fill")
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(BlazedRed.raised, in: Capsule())
+                        .foregroundStyle(.white)
+                        .background(LinearGradient(colors: [BlazedRed.action, BlazedRed.raised],
+                                                   startPoint: .top, endPoint: .bottom),
+                                    in: Capsule())
                 }
-            }.font(.caption.bold())
+                .disabled(!canActivate || isWorking)
+                .opacity(canActivate ? 1 : 0.5)
+                .font(.caption.bold())
+            }
         }
     }
 
