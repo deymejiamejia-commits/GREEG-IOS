@@ -2493,7 +2493,6 @@ private struct NexusNativeHome: View {
                     holoTile
                     if activeSlot != nil || activeHologramSlot != nil {
                         activeCombinationCard
-                        Button("Desactivar", action: deactivateSelection).disabled(isWorking)
                     } else {
                         card {
                             Text("●  DESACTIVADO").font(.caption2.bold())
@@ -2501,6 +2500,15 @@ private struct NexusNativeHome: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    Button(action: deactivateSelection) {
+                        Label("DESACTIVAR", systemImage: "power")
+                            .font(.system(size: 12, weight: .black, design: .rounded))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(.white)
+                            .background(Color.red.opacity(0.78), in: Capsule())
+                    }
+                    .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
+                    .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.55 : 1)
                 } else if tab == 1 {
                     dashboard
                 } else {
@@ -2605,8 +2613,8 @@ private struct NexusNativeHome: View {
                                     HStack(spacing: 4) {
                                         Image(systemName: selected ? "checkmark.circle.fill" :
                                                 (available ? "circle" : "lock.fill"))
-                                        Text(selected ? "SELECCIONADO" :
-                                                (available ? "SELECCIONAR" : "NO DISPONIBLE"))
+                                        Text(selected ? (available ? "SELECCIONADO" : "SELECCIONADO · SIN PERMISO") :
+                                                (available ? "SELECCIONAR" : "VISTA · PAQUETE BLOQUEADO"))
                                     }
                                     .font(.system(size: 8, weight: .heavy))
                                     .foregroundStyle(selected ? BlazedRed.light : .white.opacity(0.72))
@@ -2622,7 +2630,8 @@ private struct NexusNativeHome: View {
                                 }
                             }
                             .buttonStyle(.plain)
-                            .disabled(isWorking || !available)
+                            .disabled(isWorking)
+                            .accessibilityHint(available ? "Selecciona esta vista previa; la activación requiere autorización del servidor." : "Puedes seleccionar la vista previa, pero el servidor debe autorizar el paquete para activarlo.")
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
@@ -3793,7 +3802,7 @@ private struct DRTExternalPanel: View {
 
     private func interfaceTabs(selected: NexusInterfaceTab?, compact: Bool = false) -> some View {
         HStack(spacing: 8) {
-            ForEach(appearance.tabs, id: \.self) { tab in
+            ForEach(appearance.tabs.filter { selected != .status || $0 != .holograms }, id: \.self) { tab in
                 if selected == tab {
                     hologramTab(tab.title, icon: tab.icon, selected: true, compact: compact)
                         .accessibilityAddTraits(.isSelected)
@@ -3851,18 +3860,17 @@ private struct DRTExternalPanel: View {
 
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
         let available = slot.map { DRTPrivatePatchMetadata.isEnabled($0) } ?? true
-        let selected = available && selectedHologramPreviewID == nil && shortcutHologramSelection == slot
+        let selected = selectedHologramPreviewID == nil && shortcutHologramSelection == slot
         return Button {
-            guard available else { return }
             chooseHomeHologram(selected ? nil : slot)
         } label: {
             hologramCardArtwork(title, slot: slot, artwork: artwork, selected: selected, available: available)
         }
         .buttonStyle(.plain)
-        .disabled(!available)
+        .disabled(false)
         .opacity(available ? 1 : 0.78)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en BLAZED X")
+        .accessibilityHint(available ? "Seleccionar holograma" : "Vista previa seleccionable; la activación requiere permiso del servidor")
     }
 
     private func hologramCardArtwork(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?, selected: Bool, available: Bool) -> some View {
