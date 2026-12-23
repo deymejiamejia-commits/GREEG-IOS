@@ -437,9 +437,11 @@ async def freefire_profile(request: FreeFireLookupRequest, incoming: Request) ->
             stats_params = {**params, "region": lookup_region}
 
             async def load_stats():
-                stats = await _load_siambhau_career(client, request.uid, region)
-                if stats:
-                    return stats
+                # Combine both independent public-stat providers so a partial
+                # SiamBhau response cannot hide survival/accuracy/damage fields
+                # available from Free Fire Community.
+                siam_stats = await _load_siambhau_career(client, request.uid, region)
+                community_stats = {}
                 try:
                     response = await client.get(
                         "https://developers.freefirecommunity.com/api/v1/stats",
@@ -448,13 +450,27 @@ async def freefire_profile(request: FreeFireLookupRequest, incoming: Request) ->
                     if response.status_code == 200:
                         payload = response.json()
                         if isinstance(payload, dict):
-                            return payload
-                    logging.getLogger(__name__).warning(
-                        "Free Fire detailed stats unavailable (HTTP %s)", response.status_code
-                    )
+                            community_stats = payload
+                    else:
+                        logging.getLogger(__name__).warning(
+                            "Free Fire detailed stats unavailable (HTTP %s)", response.status_code
+                        )
                 except (httpx.HTTPError, ValueError):
                     logging.getLogger(__name__).warning("Free Fire detailed stats unavailable")
-                return {}
+
+                def merge_missing(primary, secondary):
+                    if not isinstance(primary, dict):
+                        return secondary if secondary not in (None, {}) else primary
+                    merged = dict(primary)
+                    if isinstance(secondary, dict):
+                        for key, value in secondary.items():
+                            if key not in merged or merged[key] in (None, "", {}):
+                                merged[key] = value
+                            elif isinstance(merged[key], dict) and isinstance(value, dict):
+                                merged[key] = merge_missing(merged[key], value)
+                    return merged
+
+                return merge_missing(siam_stats, community_stats)
 
             async def load_ban_status():
                 try:
