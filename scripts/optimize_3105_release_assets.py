@@ -44,6 +44,10 @@ def replace_filename(value, old: str, new: str) -> None:
 def optimize_images(assets: Path) -> tuple[int, int, int]:
     before = after = changed = 0
     for manifest in assets.rglob("Contents.json"):
+        if manifest.parent.name == "AppIcon.appiconset":
+            # Xcode/App Store require the original 1024x1024 PNG. Never convert
+            # this catalog entry to JPEG or rewrite its filename during optimization.
+            continue
         if manifest.parent.suffix != ".imageset": continue
         try: data = json.loads(manifest.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError): continue
