@@ -19,7 +19,8 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertLess(home.index("characterStage"), home.index("holoTile"))
         self.assertIn('Label(isWorking ? "ESPERA" : "ACTIVAR"', home)
-        self.assertIn('Button("Desactivar", action: deactivateSelection)', home)
+        self.assertIn('Label("DESACTIVAR", systemImage: "power")', home)
+        self.assertIn(".disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))", home)
         self.assertIn(".disabled(!canActivate || isWorking)", home)
     def test_selection_controls_do_not_apply_patches(self):
         aim = UI.split("private func selectShortcutAim(_ name: String)", 1)[1].split(
@@ -225,6 +226,26 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertIn("bloomIntensity = 0", model)
         self.assertIn("bloomBlurRadius = 0", model)
+
+
+    def test_stats_navigation_hides_hologram_tab_and_keeps_deactivate_visible(self):
+        tabs = UI.split("private func interfaceTabs(", 1)[1].split(
+            "private func hologramTab(", 1
+        )[0]
+        self.assertIn("selected != .status || $0 != .holograms", tabs)
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertIn('Label("DESACTIVAR", systemImage: "power")', home)
+
+    def test_hologram_preview_selection_is_separate_from_server_authorization(self):
+        choose = UI.split("private func chooseHomeHologram(", 1)[1].split(
+            "private func hologramTile(", 1
+        )[0]
+        self.assertNotIn("DRTPrivatePatchMetadata.isEnabled", choose)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
+        self.assertIn("DRTPrivatePatchMetadata.isEnabled($0)", SOURCE)
+
 
 
 if __name__ == "__main__":
