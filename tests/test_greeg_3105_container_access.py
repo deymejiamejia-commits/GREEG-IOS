@@ -29,12 +29,14 @@ class ContainerAccessTests(unittest.TestCase):
         self.assertIn("case accessGrantDenied(String)", SERVICE)
         self.assertIn('issues.append("\\(label): " + error.localizedDescription)', SERVICE)
 
-    def test_activation_refreshes_render_catalog_before_checking_option_availability(self):
+    def test_activation_reuses_fresh_render_catalog_before_checking_option_availability(self):
         coordinator = SERVICE.split("enum DRTCombinedPatchCoordinator", 1)[1]
-        refresh = coordinator.index("refreshRemoteCatalogNow()")
+        refresh = coordinator.index("refreshRemoteCatalogIfNeeded()")
         availability = coordinator.index("DRTPrivatePatchMetadata.isEnabled")
         self.assertLess(refresh, availability)
-        self.assertIn("refreshCatalog(force: true)", SERVICE)
+        refresh_method = SERVICE.split("static func refreshRemoteCatalogIfNeeded()", 1)[1].split("\n    }", 1)[0]
+        self.assertIn("refreshCatalog(force: false)", refresh_method)
+        self.assertNotIn("refreshRemoteCatalogNow()", coordinator)
 
     def test_activation_target_path_is_read_from_the_server_delivered_package(self):
         preflight = SERVICE.split("fileprivate static func preflightTarget", 1)[1].split(
