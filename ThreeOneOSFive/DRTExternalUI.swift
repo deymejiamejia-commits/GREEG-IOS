@@ -380,25 +380,6 @@ private struct VMExternalExactLoginView: View {
         let red = Color(red: 1.0, green: 0.055, blue: 0.075)
 
         return VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Capsule()
-                    .fill(red)
-                    .frame(width: 38, height: 3)
-                    .shadow(color: red.opacity(0.75), radius: 7)
-                    .accessibilityHidden(true)
-                Text("BLAZED X")
-                    .font(.system(size: 25, weight: .heavy))
-                    .tracking(-0.6)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                    .accessibilityAddTraits(.isHeader)
-                Text("ACCESO EXTERNAL")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(1.5)
-                    .foregroundStyle(Color(red: 1.0, green: 0.34, blue: 0.34))
-            }
-
             HStack(spacing: 12) {
                 Image(systemName: "key.horizontal")
                     .font(.system(size: 16, weight: .medium))
