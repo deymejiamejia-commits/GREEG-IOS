@@ -1307,7 +1307,6 @@ private struct BLAZEDXMaxInterface: View {
         MaxMarker(id: "HEAD", label: "CABEZA", button: CGPoint(x: 0.18, y: 0.30), anchor: CGPoint(x: 0.49, y: 0.18)),
         MaxMarker(id: "NECK", label: "CUELLO", button: CGPoint(x: 0.82, y: 0.38), anchor: CGPoint(x: 0.52, y: 0.26)),
         MaxMarker(id: "CHEST", label: "PECHO", button: CGPoint(x: 0.79, y: 0.60), anchor: CGPoint(x: 0.49, y: 0.38)),
-        MaxMarker(id: "DRAG", label: "DRAG", button: CGPoint(x: 0.19, y: 0.46), anchor: CGPoint(x: 0.51, y: 0.14))
     ]
     private var canActivate: Bool {
         !selectedTargets.isEmpty && selectedTargets.allSatisfy { catalogStore.hasPackage(for: $0) }
@@ -1353,7 +1352,7 @@ private struct BLAZEDXMaxInterface: View {
                         }.allowsHitTesting(false)
 
                         VMCharacterModelView(rotation: rotation + dragOffset)
-                            .frame(width: size.width * 0.78, height: size.height * 0.78)
+                            .frame(width: size.width * 0.86, height: size.height * 0.86)
                             .position(x: size.width / 2, y: size.height * 0.46)
                             .allowsHitTesting(false)
 
@@ -1414,7 +1413,7 @@ private struct BLAZEDXMaxInterface: View {
                     .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(red.opacity(0.42), lineWidth: 1))
                     .shadow(color: red.opacity(0.10), radius: 18, y: 0)
                 }
-                .frame(height: 390).padding(.horizontal, 12)
+                .frame(height: 420).padding(.horizontal, 12)
 
                 HStack(spacing: 12) {
                     Button {
@@ -3040,10 +3039,10 @@ private extension NexusInterfaceAppearance {
 
 private enum BlazedRed {
     static let base = Color(red: 0.12, green: 0.008, blue: 0.018)
-    static let surface = Color(red: 0.24, green: 0.016, blue: 0.035)
-    static let raised = Color(red: 0.39, green: 0.025, blue: 0.052)
-    static let action = Color(red: 0.78, green: 0.035, blue: 0.085)
-    static let light = Color(red: 1, green: 0.34, blue: 0.36)
+    static let surface = Color(red: 0.27, green: 0.008, blue: 0.025)
+    static let raised = Color(red: 0.48, green: 0.012, blue: 0.045)
+    static let action = Color(red: 0.96, green: 0.012, blue: 0.055)
+    static let light = Color(red: 1, green: 0.12, blue: 0.18)
     static let border = light.opacity(0.48)
 }
 
@@ -3101,10 +3100,6 @@ private struct NexusNativeHome: View {
                                 y: appearance.number("home.markers.chest.y", fallback: 0.60, minimum: 0.02, maximum: 0.98)),
                anchor: CGPoint(x: appearance.number("home.anchors.chest.x", fallback: 0.49, minimum: 0.02, maximum: 0.98),
                                 y: appearance.number("home.anchors.chest.y", fallback: 0.38, minimum: 0.02, maximum: 0.98))),
-        Marker(title: "DRAG", label: "DRAG", slot: .drag, button: CGPoint(x: appearance.number("home.markers.drag.x", fallback: 0.19, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.markers.drag.y", fallback: 0.46, minimum: 0.02, maximum: 0.98)),
-               anchor: CGPoint(x: appearance.number("home.anchors.drag.x", fallback: 0.51, minimum: 0.02, maximum: 0.98),
-                                y: appearance.number("home.anchors.drag.y", fallback: 0.14, minimum: 0.02, maximum: 0.98)))
     ]
     }
 
@@ -3150,7 +3145,7 @@ private struct NexusNativeHome: View {
                             startPoint: .leading, endPoint: .trailing
                         ))
                         .frame(maxWidth: .infinity)
-                    characterStage.aspectRatio(0.8, contentMode: .fit)
+                    characterStage.aspectRatio(0.72, contentMode: .fit)
                     holoTile
                     if activeSlot != nil || activeHologramSlot != nil {
                         activeCombinationCard
