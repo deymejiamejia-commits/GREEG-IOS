@@ -14,7 +14,7 @@ app = FastAPI(title="BLAZED X Independent Catalog", version="1.0.0")
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 ADMIN_TOKEN = os.environ.get("CATALOG_ADMIN_TOKEN", "")
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
-ALLOWED_EXTENSIONS = {".zip", ".ipa", ".glb", ".png", ".jpg", ".jpeg", ".webp", ".json"}
+ALLOWED_EXTENSIONS = {".3105", ".zip", ".ipa", ".glb", ".png", ".jpg", ".jpeg", ".webp", ".json"}
 ID_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
 
 
