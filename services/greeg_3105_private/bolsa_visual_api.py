@@ -258,56 +258,86 @@ def verify_request(subject: str, request: AttestedRequest, scope: str):
 def _siambhau_career_stats(payload: object, uid: str) -> dict:
     if not isinstance(payload, dict) or payload.get("success") is not True:
         return {}
-    if str(payload.get("uid")) != uid or payload.get("gamemode") != "br" or payload.get("matchmode") != "CAREER":
+    if payload.get("uid") is not None and str(payload.get("uid")) != uid:
         return {}
+    if payload.get("gamemode") not in (None, "br") or payload.get("matchmode") not in (None, "CAREER"):
+        return {}
+
+    def normalized_key(value):
+        return re.sub(r"[^a-z0-9]", "", str(value).lower())
+
+    def read_field(source, *names):
+        if not isinstance(source, dict):
+            return None
+        wanted = {normalized_key(name) for name in names}
+        for key, value in source.items():
+            if normalized_key(key) in wanted and value is not None:
+                return value
+        return None
+
     source = payload.get("stats")
     if not isinstance(source, dict):
-        return {}
+        source = payload
 
     result = {}
-    for source_mode, target_mode in (
-        ("solostats", "brCareer_solo"),
-        ("duostats", "brCareer_duo"),
-        ("quadstats", "brCareer_squad"),
+    for source_names, target_mode in (
+        (("solostats", "soloStats", "brCareer_solo"), "brCareer_solo"),
+        (("duostats", "duoStats", "brCareer_duo"), "brCareer_duo"),
+        (("quadstats", "squadStats", "brCareer_squad"), "brCareer_squad"),
     ):
-        mode = source.get(source_mode)
-        if not isinstance(mode, dict) or str(mode.get("accountid")) != uid:
+        mode = read_field(source, *source_names)
+        if not isinstance(mode, dict):
             continue
-        details = mode.get("detailedstats")
+        account_id = read_field(mode, "accountid", "accountId", "uid")
+        if account_id is not None and str(account_id) != uid:
+            continue
+        details = read_field(mode, "detailedstats", "detailedStats")
         details = details if isinstance(details, dict) else {}
+
+        games = read_field(mode, "gamesplayed", "gamesPlayed", "matches")
+        wins = read_field(mode, "wins", "victories")
+        kills = read_field(mode, "kills", "eliminations")
+        deaths = read_field(details, "deaths") or read_field(mode, "deaths")
+        headshot_kills = read_field(details, "headshotkills", "headshotKills")
+        if headshot_kills is None:
+            headshot_kills = read_field(details, "headshots", "headshotCount")
+        damage = read_field(details, "damage", "totalDamage")
+        if damage is None:
+            damage = read_field(mode, "damage", "totalDamage")
+
         counters = {
-            "Partidas": mode.get("gamesplayed"),
-            "Victorias": mode.get("wins"),
-            "Eliminaciones": mode.get("kills"),
-            "Muertes": details.get("deaths"),
-            "Eliminaciones de cabeza": details.get("headshotkills"),
-            "Daño total": details.get("damage"),
+            "Partidas": games,
+            "Victorias": wins,
+            "Eliminaciones": kills,
+            "Muertes": deaths,
+            "Eliminaciones de cabeza": headshot_kills,
+            "Daño total": damage,
         }
-        metrics = {label: value for label, value in counters.items() if type(value) is int and value >= 0}
+        metrics = {
+            label: value for label, value in counters.items()
+            if type(value) is int and value >= 0
+        }
 
-        # Provider field names vary by region/version. Read only known survival
-        # metrics when present; never synthesize a survival value from unrelated data.
-        def normalized_key(value):
-            return re.sub(r"[^a-z0-9]", "", str(value).lower())
-
-        survival_aliases = {
+        # Survival is returned as a provider metric (commonly survivalTime).
+        # Keep its original value and label its meaning; never invent a value.
+        survival_aliases = (
             "survival", "survivalrate", "survivaltime", "survivability",
             "averagesurvival", "averagesurvivaltime", "survivalduration",
             "survivaltimeavg", "survivaltimeaverage",
-        }
-        for source in (details, mode):
-            for key, value in source.items():
-                if normalized_key(key) not in survival_aliases:
-                    continue
-                if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
-                    label = "Supervivencia" if "rate" in normalized_key(key) else "Tiempo de supervivencia"
-                    metrics[label] = value
-                    break
-                if isinstance(value, str) and value.strip():
-                    label = "Supervivencia" if "rate" in normalized_key(key) else "Tiempo de supervivencia"
-                    metrics[label] = value.strip()
-                    break
-            if "Supervivencia" in metrics or "Tiempo de supervivencia" in metrics:
+        )
+        for candidate in (details, mode):
+            survival = read_field(candidate, *survival_aliases)
+            if isinstance(survival, (int, float)) and not isinstance(survival, bool) and survival >= 0:
+                survival_key = next(
+                    (key for key, value in candidate.items()
+                     if value == survival and normalized_key(key) in survival_aliases),
+                    "survivaltime",
+                )
+                label = "Supervivencia" if "rate" in normalized_key(survival_key) else "Tiempo de supervivencia"
+                metrics[label] = survival
+                break
+            if isinstance(survival, str) and survival.strip():
+                metrics["Tiempo de supervivencia"] = survival.strip()
                 break
 
         for label, numerator, denominator, percent in (
@@ -322,7 +352,6 @@ def _siambhau_career_stats(payload: object, uid: str) -> dict:
         if metrics:
             result[target_mode] = metrics
     return result
-
 
 async def _load_siambhau_career(client: httpx.AsyncClient, uid: str, region: str) -> dict:
     key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
