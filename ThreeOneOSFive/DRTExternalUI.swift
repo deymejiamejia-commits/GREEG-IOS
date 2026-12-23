@@ -3493,7 +3493,7 @@ private struct NexusNativeHome: View {
                         characterLoaded = true
                     }
                 }
-                .frame(width: size.width * 0.78, height: size.height * 0.78)
+                .frame(width: size.width * 0.86, height: size.height * 0.86)
                 .position(x: size.width / 2, y: size.height * 0.46)
                 .allowsHitTesting(false)
                 .accessibilityLabel("Personaje GREGG")
