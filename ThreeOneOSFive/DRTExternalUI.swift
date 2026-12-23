@@ -4263,7 +4263,7 @@ private struct DRTExternalPanel: View {
         return min(1, max(0, number / scale))
     }
 
-    private func careerBar(_ label: String, value: String, scale: Double = 100) -> some View {
+    private func careerBar(_ label: String, value: String, scale: Double = 100, fraction: Double? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(label.uppercased())
@@ -4276,7 +4276,7 @@ private struct DRTExternalPanel: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.09))
                     Capsule().fill(Color.white.opacity(0.9))
-                        .frame(width: proxy.size.width * careerFraction(value, scale: scale))
+                        .frame(width: proxy.size.width * min(1, max(0, fraction ?? careerFraction(value, scale: scale))))
                 }
             }
             .frame(height: 6)
@@ -4369,7 +4369,7 @@ private struct DRTExternalPanel: View {
                 VStack(spacing: 13) {
                     careerBar("Eficiencia", value: winRate)
                     careerBar("Letalidad", value: kd, scale: 5)
-                    careerBar("Supervivencia", value: survival, scale: survivalMetric?.display.contains("%") == true ? 100 : 1800)
+                    careerBar("Supervivencia", value: survival, fraction: survivalMetric?.fraction)
                     careerBar("Precisión", value: headshot)
                     careerBar("Daño por partida", value: damage, scale: 5000)
                 }
