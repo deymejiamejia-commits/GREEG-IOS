@@ -237,7 +237,7 @@ struct SettingsView: View {
              "La política separa iOS 26.0–26.6.1 y 26.7–26.7.2 en dos rutas de diagnóstico distintas. La ficha no contiene los códigos Build individuales.",
              "square.stack.3d.up.fill"),
             ("iOS 27", ExploitSupportPolicy.ios27PublicTestVersions.joined(separator: " · "), "PRUEBAS PÚBLICAS",
-             "Versiones públicas listadas: iOS 27.0, 27.1, 27.2 y 27.3. La interfaz puede mostrarse, pero el acceso avanzado no se considera verificado por esta ficha.",
+             "Versiones públicas listadas: iOS 27.0, 27.1, 27.2 y 27.3. La política contempla la ruta worse_query hasta 27.3; los identificadores Build individuales no están enumerados.",
              "flask.fill")
         ]
         return VStack(spacing: 10) {
@@ -260,7 +260,8 @@ struct SettingsView: View {
             }
             .padding(.bottom, 3)
 
-            ForEach(versions, id: \.name) { item in
+            ForEach(Array(versions.enumerated()), id: \.offset) { entry in
+                let item = entry.element
                 let expanded = expandedIOSVersion == item.name
                 VStack(spacing: 0) {
                     Button {
