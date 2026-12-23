@@ -5485,7 +5485,7 @@ private struct DRTOfflineWorkshopView: View {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
                             .font(.system(size: 18, weight: .black, design: .rounded))
                             .foregroundStyle(violet)
-                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en Bolsa y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
+                        Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en BLAZED X y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.88))
 
