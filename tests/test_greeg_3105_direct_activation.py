@@ -92,7 +92,7 @@ class DirectActivationTests(unittest.TestCase):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn("UIAccessibility.isReduceMotionEnabled", UI)
+        self.assertIn("navigationReduceMotion", UI)
         self.assertNotIn(".symbolEffect(", UI)
         self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
         self.assertIn(".disabled(!canActivate || isWorking)", home)
