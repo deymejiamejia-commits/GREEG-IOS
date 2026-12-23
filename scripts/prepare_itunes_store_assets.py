@@ -31,7 +31,7 @@ def main() -> None:
 
     project = "ThreeOneOSFive" if args.app == "3105" else "ThreeOneOSSix"
     assets = args.root.resolve() / project / "Assets.xcassets"
-    app_icon = assets / "AppIcon.appiconset" / "AppIcon-1024.png"
+    app_icon = assets / "AppIcon.appiconset" / "AppIcon-1024.PNG"
     # AppIcon-1024.png is the canonical user-supplied icon. Never replace it
     # with an image from the legacy branding folder during a release build.
     if not app_icon.is_file() or png_dimensions(app_icon.read_bytes()) != (1024, 1024):

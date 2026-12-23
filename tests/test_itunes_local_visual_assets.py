@@ -116,6 +116,7 @@ class LocalVisualAssetsTests(unittest.TestCase):
         self.assertNotIn("supabase", script.lower())
         self.assertNotIn("supplied_icon =", script)
         self.assertNotIn("str(supplied_icon)", script)
+        self.assertIn('AppIcon-1024.PNG"\n', script)
         self.assertIn("AppIcon-1024.png is the canonical user-supplied icon", script)
 
 
