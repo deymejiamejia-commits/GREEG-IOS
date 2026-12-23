@@ -99,7 +99,8 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("lineWidth: selected ? 1.8 : 1", tile)
         self.assertIn("selected ? emerald.opacity(0.33)", tile)
         self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
-        self.assertIn("activeSlot == marker.slot || selection == marker.slot", home)
+        self.assertIn("activeSlot == marker.slot || activeSlot == marker.antennaSlot", home)
+        self.assertIn("selection == marker.slot || selection == marker.antennaSlot", home)
         self.assertIn("selected ? " + green + " : Color.white.opacity(0.9)", home)
         # No package installation may occur during selection of a card.
         selection = UI.split("private func hologramTile(", 1)[1].split(
