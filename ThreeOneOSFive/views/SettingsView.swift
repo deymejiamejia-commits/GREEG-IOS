@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var workspaceProbeResult = "Sin ejecutar"
     @State private var settingsDidAppear = false
     @State private var logoGlow = false
+    @State private var expandedIOSVersion: String? = "iOS 16"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
