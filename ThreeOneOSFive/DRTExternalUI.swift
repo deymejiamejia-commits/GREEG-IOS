@@ -1209,13 +1209,14 @@ struct DRTExternalRootView: View {
 }
 
 private enum NexusInterfaceTab: String, CaseIterable, Decodable {
-    case home, status, holograms
+    case home, status, holograms, catalog
 
     var title: String {
         switch self {
         case .home: return "INICIO"
         case .status: return "ESTADISTICAS"
         case .holograms: return "HOLOGRAMAS"
+        case .catalog: return "CATÁLOGO"
         }
     }
 
@@ -1224,6 +1225,7 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
         case .home: return "scope"
         case .status: return "chart.bar"
         case .holograms: return "cube"
+        case .catalog: return "shippingbox"
         }
     }
 }
@@ -1327,7 +1329,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
     }
 
     var tabs: [NexusInterfaceTab] {
-        let defaults: [NexusInterfaceTab] = [.home, .holograms]
+        let defaults: [NexusInterfaceTab] = [.home, .holograms, .catalog]
         let order: [NexusInterfaceTab]
         if let configured = manifest?.tabs, configured.count == defaults.count,
            Set(configured) == Set(defaults) {
@@ -2327,7 +2329,156 @@ private struct NexusCareerHologram3105: View {
     }
 }
 
-private enum NexusHomePage: String { case holograms, status }
+
+private struct IndependentCatalogEnvelope: Decodable { let packages: [IndependentCatalogPackage] }
+private struct IndependentCatalogPackage: Decodable, Identifiable {
+    let packageID, name, version, category, description, filename, mediaType, sha256: String
+    let sizeBytes: Int64
+    var id: String { packageID }
+    enum CodingKeys: String, CodingKey {
+        case packageID = "package_id"
+        case name, version, category, description, filename, sha256
+        case mediaType = "media_type"
+        case sizeBytes = "size_bytes"
+    }
+}
+
+@MainActor
+private final class IndependentCatalogStore: ObservableObject {
+    static let shared = IndependentCatalogStore()
+    private let baseURL = URL(string: "https://blazed-x-independent-catalog-18ih.onrender.com")!
+    @Published private(set) var packages: [IndependentCatalogPackage] = []
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var saved: Set<String> = []
+    @Published private(set) var busy: Set<String> = []
+    private init() {}
+
+    func refresh() async {
+        guard !isLoading else { return }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            let (data, response) = try await URLSession.shared.data(from: baseURL.appendingPathComponent("v1/catalog"))
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            packages = try JSONDecoder().decode(IndependentCatalogEnvelope.self, from: data).packages.sorted {
+                $0.category == $1.category ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : $0.category.localizedCaseInsensitiveCompare($1.category) == .orderedAscending
+            }
+            let names = Set((try? FileManager.default.contentsOfDirectory(atPath: directory().path)) ?? [])
+            saved = Set(packages.filter { names.contains($0.filename) }.map { $0.id })
+        } catch {
+            errorMessage = "No se pudo conectar. El servidor independiente debe estar desplegado."
+        }
+    }
+
+    func download(_ item: IndependentCatalogPackage) async {
+        guard !busy.contains(item.id) else { return }
+        busy.insert(item.id)
+        defer { busy.remove(item.id) }
+        do {
+            let url = baseURL.appendingPathComponent("v1/packages").appendingPathComponent(item.packageID).appendingPathComponent("download")
+            let (temp, response) = try await URLSession.shared.download(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let data = try Data(contentsOf: temp, options: .mappedIfSafe)
+            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            guard hash.caseInsensitiveCompare(item.sha256) == .orderedSame else { throw URLError(.dataCorrupted) }
+            let target = directory().appendingPathComponent(item.filename.replacingOccurrences(of: "/", with: "_"))
+            if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+            try FileManager.default.moveItem(at: temp, to: target)
+            saved.insert(item.id)
+        } catch {
+            errorMessage = "No se pudo guardar " + item.name + ": " + error.localizedDescription
+        }
+    }
+
+    private func directory() throws -> URL {
+        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let folder = base.appendingPathComponent("BLAZEDCatalog", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+}
+
+private struct IndependentCatalogView: View {
+    @StateObject private var store = IndependentCatalogStore.shared
+    @State private var category = "Todos"
+    private var categories: [String] { ["Todos"] + Array(Set(store.packages.map { $0.category })).sorted() }
+    private var visible: [IndependentCatalogPackage] { category == "Todos" ? store.packages : store.packages.filter { $0.category == category } }
+
+    var body: some View {
+        ZStack {
+            BlazedRed.base.ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("BLAZED X").font(.system(size: 12, weight: .heavy)).tracking(1.7).foregroundStyle(BlazedRed.light)
+                            Text("CATÁLOGO INDEPENDIENTE").font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
+                        }
+                        Spacer()
+                        Button { Task { await store.refresh() } } label: {
+                            Image(systemName: "arrow.clockwise").foregroundStyle(.white).frame(width: 42, height: 42).background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 13))
+                        }.disabled(store.isLoading)
+                    }
+                    Text("Paquetes del servidor independiente. Guárdalos dentro del espacio privado de BLAZED X.")
+                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.62))
+                    if !store.packages.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(categories, id: \.self) { value in
+                                    Button { category = value } label: {
+                                        Text(value.uppercased()).font(.system(size: 10, weight: .bold)).padding(.horizontal, 12).padding(.vertical, 9)
+                                            .foregroundStyle(category == value ? .white : .white.opacity(0.6))
+                                            .background(category == value ? BlazedRed.action : BlazedRed.surface, in: Capsule())
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    if store.isLoading && store.packages.isEmpty {
+                        ProgressView("Conectando con el catálogo…").tint(BlazedRed.light).foregroundStyle(.white).frame(maxWidth: .infinity).padding(35)
+                    } else if store.packages.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "shippingbox").font(.system(size: 32)).foregroundStyle(BlazedRed.light)
+                            Text("Catálogo esperando al servidor").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            Text(store.errorMessage ?? "Actualiza cuando el servicio esté disponible.").font(.system(size: 11)).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.58))
+                            Button("INTENTAR DE NUEVO") { Task { await store.refresh() } }.font(.system(size: 11, weight: .bold)).foregroundStyle(.white).padding(12).background(BlazedRed.action, in: Capsule())
+                        }.frame(maxWidth: .infinity).padding(24).background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 18))
+                    } else {
+                        Text(String(visible.count) + " PAQUETES").font(.system(size: 10, weight: .heavy, design: .monospaced)).foregroundStyle(.white.opacity(0.55))
+                        ForEach(visible) { item in
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Image(systemName: item.category.lowercased().contains("holo") ? "sparkles" : "scope").foregroundStyle(BlazedRed.light).frame(width: 38, height: 38).background(BlazedRed.light.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(item.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                                        Text(item.category.uppercased() + " · v" + item.version + " · " + ByteCountFormatter.string(fromByteCount: item.sizeBytes, countStyle: .file))
+                                            .font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
+                                    }
+                                    Spacer()
+                                }
+                                Button { Task { await store.download(item) } } label: {
+                                    HStack {
+                                        if store.busy.contains(item.id) { ProgressView().tint(.white) }
+                                        else { Image(systemName: store.saved.contains(item.id) ? "checkmark.circle.fill" : "arrow.down.circle.fill") }
+                                        Text(store.busy.contains(item.id) ? "GUARDANDO…" : store.saved.contains(item.id) ? "GUARDADO EN LA APP" : "GUARDAR EN LA APP")
+                                    }.font(.system(size: 10, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 40)
+                                        .background(store.saved.contains(item.id) ? Color.green.opacity(0.22) : BlazedRed.action, in: RoundedRectangle(cornerRadius: 10))
+                                }.buttonStyle(.plain).disabled(store.busy.contains(item.id))
+                            }.padding(13).background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
+                    if let error = store.errorMessage { Text(error).font(.system(size: 11)).foregroundStyle(.orange) }
+                    Text("Los archivos se guardan en BLAZED X. Esta pantalla no instala, ejecuta ni aplica paquetes a juegos.")
+                        .font(.system(size: 10)).foregroundStyle(.white.opacity(0.42)).fixedSize(horizontal: false, vertical: true)
+                }.padding(18).frame(maxWidth: 620).frame(maxWidth: .infinity)
+            }
+        }.task { await store.refresh() }.preferredColorScheme(.dark)
+    }
+}
+
+private enum NexusHomePage: String { case holograms, status, catalog }
 private struct NexusFreeFireProfile {
     let uid: String
     let nickname: String
@@ -3784,8 +3935,13 @@ private struct DRTExternalPanel: View {
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
         case .status: pageTitle = "ESTADISTICAS"
+        case .catalog: pageTitle = "CATÁLOGO"
         }
-        return ScrollView {
+        return Group {
+        if page == .catalog {
+            IndependentCatalogView()
+        } else {
+        ScrollView {
             VStack(alignment: .leading, spacing: 13) {
                 HStack(spacing: 12) {
                     Image(systemName: "square.stack.3d.up.fill")
@@ -3923,6 +4079,8 @@ private struct DRTExternalPanel: View {
         }
         .onDisappear { catalogRevealed = false }
         .task { await appearance.refresh() }
+        }
+        }
     }
 
     private func interfaceTabs(selected: NexusInterfaceTab?, compact: Bool = false) -> some View {
@@ -3940,6 +4098,7 @@ private struct DRTExternalPanel: View {
                         case .home: closeNativePage()
                         case .status: openNativePage(.status)
                         case .holograms: openNativePage(.holograms)
+                        case .catalog: openNativePage(.catalog)
                         }
                     } label: {
                         hologramTab(tab.title, icon: tab.icon, selected: false, compact: compact)
