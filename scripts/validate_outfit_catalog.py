@@ -156,8 +156,11 @@ def main():
         home_end = ui.find("\nprivate struct DRTExternalPanel:", home_start)
         verify(0 <= home_start < home_end, "Falta el Inicio nativo")
         home = ui[home_start:home_end]
-        wolf = assets / "NexusHomeWolf.imageset" / "wolf.jpg"
-        verify(wolf.is_file() and wolf.stat().st_size > 0, "Falta el fondo original del lobo Nexus")
+        verify('Text("BLAZED X")' in home
+               and home.find('Text("BLAZED X")') < home.find("characterStage.aspectRatio"),
+               "El título BLAZED X debe quedar fuera y encima del cuadro del personaje")
+        verify("RadialGradient" in home and "Canvas" in home,
+               "Falta el escenario nativo del personaje")
         for index in range(36):
             frame = assets / f"NexusHomeAvatar{index}.dataset" / "frame.webp"
             verify(frame.is_file() and frame.stat().st_size > 0,

@@ -2503,6 +2503,14 @@ private struct NexusNativeHome: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if tab == 0 {
+                    Text("BLAZED X")
+                        .font(.system(size: 26, weight: .black, design: .rounded))
+                        .tracking(3.2)
+                        .foregroundStyle(LinearGradient(
+                            colors: [.white, BlazedRed.light],
+                            startPoint: .leading, endPoint: .trailing
+                        ))
+                        .frame(maxWidth: .infinity)
                     characterStage.aspectRatio(0.8, contentMode: .fit)
                     holoTile
                     if activeSlot != nil || activeHologramSlot != nil {
@@ -2836,18 +2844,6 @@ private struct NexusNativeHome: View {
                         Spacer()
                         avatar
                     }
-                    Text("BLAZED X")
-                        .font(.system(size: 26, weight: .black, design: .rounded))
-                        .tracking(3.2)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [.white, BlazedRed.light],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
                     Spacer()
                     HStack {
                         Text("SCAN 360°")
