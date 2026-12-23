@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>VM_STORE_LICENSE_URL</key>
-	<string>https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate</string>
+	<string>https://blazedx-license-api.onrender.com/v1/licenses/activate</string>
     <key>CFBundleDisplayName</key>
 	<string>BLAZED X</string>
 	<key>CFBundleExecutable</key>
