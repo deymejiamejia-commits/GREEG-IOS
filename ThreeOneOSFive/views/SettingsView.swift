@@ -29,7 +29,7 @@ struct SettingsView: View {
                             .scaleEffect(settingsDidAppear && !reduceMotion ? 1.035 : 1)
 
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("X TERMINIO IOS").font(.headline)
+                            Text("BLAZED X").font(.headline.weight(.black))
                             Text(language.text("common.version", appVersion))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -118,28 +118,11 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Interfaz X TERMINIO IOS", value: "Disponible en iOS compatibles")
-                    LabeledContent("Acceso a archivos externos", value: "Requiere permisos verificados")
-                    LabeledContent("Versiones públicas para diagnóstico", value:
-                        ExploitSupportPolicy.ios27PublicTestVersions.joined(separator: ", "))
-                    Text("Estas compilaciones están catalogadas; no implican permisos adicionales sobre otras aplicaciones.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    DisclosureGroup("Versiones iOS 27 catalogadas") {
-                        ForEach(ExploitSupportPolicy.ios27PublicTestVersions, id: \.self) { version in
-                            Text(version)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    LabeledContent("iOS 17", value: ExploitSupportPolicy.verifiedIOS17Range)
-                    LabeledContent("iOS 18", value: ExploitSupportPolicy.verifiedIOS18Range)
-                    LabeledContent("iOS 26 · bad_query", value: ExploitSupportPolicy.verifiedIOS26BadQueryRange)
-                    LabeledContent("iOS 26 · worse_query", value: ExploitSupportPolicy.verifiedIOS26WorseQueryRange)
+                    iosCompatibilityCatalog
                 } header: {
-                    Text(language.text("settings.verified_versions"))
+                    Text("CATÁLOGO DE VERSIONES iOS")
                 } footer: {
-                    Text(language.text("settings.supported_versions_footer"))
+                    Text("Los rangos muestran versiones catalogadas, no una promesa de compatibilidad con cada compilación. El catálogo no concede permisos adicionales sobre otras aplicaciones.")
                 }
 
                 Section {
@@ -236,6 +219,134 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+
+    private var iosCompatibilityCatalog: some View {
+        let versions: [(name: String, range: String, status: String, detail: String, symbol: String)] = [
+            ("iOS 16", "Versión mínima de la interfaz", "BASE COMPATIBLE",
+             "La app declara iOS 16 como versión mínima. La política actual no especifica identificadores de compilación avanzada para esta versión.",
+             "iphone"),
+            ("iOS 17", ExploitSupportPolicy.verifiedIOS17Range, "RANGO VERIFICADO",
+             "Rango de versión registrado en la política de compatibilidad: iOS 17.0 a 17.7.x. Los identificadores Build individuales no están enumerados en el catálogo.",
+             "checkmark.seal.fill"),
+            ("iOS 18", ExploitSupportPolicy.verifiedIOS18Range, "RANGO VERIFICADO",
+             "Rango de versión registrado en la política de compatibilidad: iOS 18.0 a 18.7.1. Los identificadores Build individuales no están enumerados en el catálogo.",
+             "checkmark.seal.fill"),
+            ("iOS 26", "\(ExploitSupportPolicy.verifiedIOS26BadQueryRange) · \(ExploitSupportPolicy.verifiedIOS26WorseQueryRange)", "RANGOS CATALOGADOS",
+             "La política separa iOS 26.0–26.6.1 y 26.7–26.7.2 en dos rutas de diagnóstico distintas. La ficha no contiene los códigos Build individuales.",
+             "square.stack.3d.up.fill"),
+            ("iOS 27", ExploitSupportPolicy.ios27PublicTestVersions.joined(separator: " · "), "PRUEBAS PÚBLICAS",
+             "Versiones públicas listadas: iOS 27.0, 27.1, 27.2 y 27.3. La interfaz puede mostrarse, pero el acceso avanzado no se considera verificado por esta ficha.",
+             "flask.fill")
+        ]
+        return VStack(spacing: 10) {
+            HStack(spacing: 9) {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(AppTheme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("COMPATIBILIDAD DEL SISTEMA")
+                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .tracking(1.1)
+                    Text("Selecciona una versión para ver su ficha")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Text("\(versions.count) FICHAS")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(AppTheme.accent)
+            }
+            .padding(.bottom, 3)
+
+            ForEach(versions, id: \.name) { item in
+                let expanded = expandedIOSVersion == item.name
+                VStack(spacing: 0) {
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                            expandedIOSVersion = expanded ? nil : item.name
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: item.symbol)
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 42, height: 42)
+                                .background(AppTheme.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 13))
+                                .overlay(RoundedRectangle(cornerRadius: 13)
+                                    .strokeBorder(AppTheme.accent.opacity(0.42), lineWidth: 1))
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 7) {
+                                    Text(item.name)
+                                        .font(.system(size: 16, weight: .black))
+                                        .foregroundStyle(.primary)
+                                    Text(item.status)
+                                        .font(.system(size: 8, weight: .heavy, design: .monospaced))
+                                        .tracking(0.4)
+                                        .foregroundStyle(AppTheme.accent)
+                                }
+                                Text(item.range)
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 12, weight: .black))
+                                .foregroundStyle(AppTheme.accent)
+                                .frame(width: 28, height: 28)
+                                .background(AppTheme.accent.opacity(0.10), in: Circle())
+                        }
+                        .padding(12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if expanded {
+                        VStack(alignment: .leading, spacing: 9) {
+                            Text(item.detail)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Divider().overlay(AppTheme.accent.opacity(0.25))
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "number")
+                                    .foregroundStyle(AppTheme.accent)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("BUILD INSTALADA EN ESTE IPHONE")
+                                        .font(.system(size: 8, weight: .black, design: .monospaced))
+                                        .tracking(0.7)
+                                        .foregroundStyle(.secondary)
+                                    Text("\(AppInfo.osVersion) · \(AppInfo.osBuild)")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(.primary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            Text("No se muestran códigos Build de otras versiones cuando no están definidos en la política del proyecto.")
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 13)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .background {
+                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        .fill(LinearGradient(colors: [
+                            AppTheme.accent.opacity(expanded ? 0.13 : 0.075),
+                            Color.primary.opacity(0.025)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+                .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .strokeBorder(AppTheme.accent.opacity(expanded ? 0.48 : 0.20), lineWidth: 1))
+                .shadow(color: AppTheme.accent.opacity(expanded ? 0.13 : 0.04), radius: expanded ? 12 : 4, y: 3)
+            }
+        }
+        .padding(.vertical, 6)
     }
 
     private var diagnosticSummary: String {
