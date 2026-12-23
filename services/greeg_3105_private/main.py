@@ -477,6 +477,12 @@ async def authorize(request: LicenseRequest, http_request: Request = None) -> di
         except (httpx.HTTPError, ValueError, RuntimeError):
             raise HTTPException(503, "Client attestation service unavailable.")
         if result.get("attested") is not True:
+            # Log only a fixed reason code; never log the key, device ID,
+            # challenge, signature, or request body.
+            logging.warning(
+                "client attestation rejected reason=%s app_id=%s path=%s",
+                result.get("reason", "unknown"), request.app_id, http_request.url.path,
+            )
             raise HTTPException(403, "Client attestation rejected.")
         encryption_public_key_b64 = result.get("encryption_public_key_b64")
         if not isinstance(encryption_public_key_b64, str) or not encryption_public_key_b64:
