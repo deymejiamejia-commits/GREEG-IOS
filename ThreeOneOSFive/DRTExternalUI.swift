@@ -3991,12 +3991,11 @@ private struct DRTExternalPanel: View {
                 }
                 .padding(4)
                 .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+            NexusCareerHologram3105(metrics: metrics, mode: selected, tint: tint)
             if metrics.isEmpty {
-                Text("El proveedor no entregó estadísticas detalladas para este modo.")
+                Text("El proveedor no entregó estadísticas detalladas para este modo; el modelo 3D permanece visible.")
                     .font(.footnote).foregroundStyle(.secondary)
                     .padding(12)
-            } else {
-                NexusCareerHologram3105(metrics: metrics, mode: selected, tint: tint)
             }
         }
         .padding(14)
