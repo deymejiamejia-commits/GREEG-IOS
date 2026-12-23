@@ -86,6 +86,37 @@ struct SettingsView: View {
                     LabeledContent(language.text("settings.ios_version"), value: "\(AppInfo.osVersion) (\(AppInfo.osBuild))")
                 }
 
+                Section("LICENCIA Y SESIÓN") {
+                    TimelineView(.periodic(from: .now, by: 60)) { timeline in
+                        let expiration = AccessKeyStore.expirationDate()
+                        let remainingDays = expiration.map {
+                            max(0, Int(ceil($0.timeIntervalSince(timeline.date) / 86_400)))
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                Image(systemName: AccessKeyStore.hasSavedKey && !AccessKeyStore.hasExpired() ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                                    .foregroundStyle(AccessKeyStore.hasSavedKey && !AccessKeyStore.hasExpired() ? AppPalette.success : AppPalette.warning)
+                                Text(AccessKeyStore.localSessionStatus)
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            if let remainingDays {
+                                LabeledContent("Tiempo restante", value: "\(remainingDays) días")
+                                if let expiration {
+                                    LabeledContent("Fecha de vencimiento", value: expiration.formatted(date: .abbreviated, time: .shortened))
+                                }
+                            } else {
+                                LabeledContent("Vencimiento", value: "No disponible desde el servidor")
+                            }
+                            if let lastValidated = AccessKeyStore.lastValidatedDate() {
+                                LabeledContent("Última validación", value: lastValidated.formatted(date: .abbreviated, time: .shortened))
+                            } else {
+                                LabeledContent("Última validación", value: "Pendiente")
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+
                 Section {
                     LabeledContent("Interfaz X TERMINIO IOS", value: "Disponible en iOS compatibles")
                     LabeledContent("Acceso a archivos externos", value: "Requiere permisos verificados")
