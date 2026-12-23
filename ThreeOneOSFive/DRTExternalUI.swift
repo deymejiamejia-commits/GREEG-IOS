@@ -1033,6 +1033,12 @@ struct DRTExternalRootView: View {
         guard !authorizationNotified else { return }
         authorizationNotified = true
         onAuthorized()
+        // Despertar el gateway y dejar el catálogo privado caliente justo
+        // después de validar la licencia; las opciones guardadas se precargan
+        // en el panel y ACTIVAR no paga el arranque en frío de Render.
+        Task.detached(priority: .utility) {
+            try? DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
+        }
     }
 
     @MainActor private func restore() async {
