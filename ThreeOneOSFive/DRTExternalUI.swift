@@ -1295,118 +1295,176 @@ private struct BLAZEDXMaxInterface: View {
     @GestureState private var dragOffset = 0.0
     @State private var packageFeedback: String?
     @StateObject private var catalogStore = IndependentCatalogStore.shared
-    private let red = Color(red: 1.0, green: 0.055, blue: 0.075)
-    private let targets = ["HEAD", "NECK", "CHEST", "DRAG"]
+    private let red = BlazedRed.light
+    private let panel = BlazedRed.raised
+    private let markers: [(id: String, label: String, button: CGPoint, anchor: CGPoint)] = [
+        ("HEAD", "CABEZA", CGPoint(x: 0.18, y: 0.30), CGPoint(x: 0.49, y: 0.18)),
+        ("NECK", "CUELLO", CGPoint(x: 0.82, y: 0.38), CGPoint(x: 0.52, y: 0.26)),
+        ("CHEST", "PECHO", CGPoint(x: 0.79, y: 0.60), CGPoint(x: 0.49, y: 0.38)),
+        ("DRAG", "DRAG", CGPoint(x: 0.19, y: 0.46), CGPoint(x: 0.51, y: 0.14))
+    ]
     private var canActivate: Bool {
         !selectedTargets.isEmpty && selectedTargets.allSatisfy { catalogStore.hasPackage(for: $0) }
     }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            RadialGradient(colors: [red.opacity(0.14), .clear], center: .center, startRadius: 8, endRadius: 340).ignoresSafeArea()
             VStack(spacing: 12) {
                 HStack {
                     Button(action: onBack) {
-                        Label("VOLVER", systemImage: "chevron.left").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        Label("VOLVER", systemImage: "chevron.left")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
                     }
                     Spacer()
-                    Text("FREE FIRE MAX").font(.system(size: 13, weight: .black, design: .rounded)).tracking(1.1).foregroundStyle(red)
+                    Text("FREE FIRE MAX")
+                        .font(.system(size: 13, weight: .black, design: .rounded))
+                        .tracking(1.1).foregroundStyle(red)
                 }.padding(.horizontal, 20).padding(.top, 10)
-                Text("PERSONAJE 3D").font(.system(size: 15, weight: .black, design: .rounded)).tracking(1.3).foregroundStyle(.white)
-                GeometryReader { stage in
-                    let w = stage.size.width, h = stage.size.height
+
+                GeometryReader { geometry in
+                    let size = geometry.size
                     ZStack {
-                        Canvas { context, size in
-                            let links: [(CGPoint, CGPoint)] = [
-                                (CGPoint(x: 0.205, y: 0.255), CGPoint(x: 0.425, y: 0.255)),
-                                (CGPoint(x: 0.795, y: 0.345), CGPoint(x: 0.575, y: 0.345)),
-                                (CGPoint(x: 0.205, y: 0.650), CGPoint(x: 0.425, y: 0.565)),
-                                (CGPoint(x: 0.795, y: 0.705), CGPoint(x: 0.575, y: 0.690))
-                            ]
-                            for (from, to) in links {
-                                var path = Path()
-                                let p1 = CGPoint(x: size.width * from.x, y: size.height * from.y)
-                                let p2 = CGPoint(x: size.width * to.x, y: size.height * to.y)
-                                path.move(to: p1)
-                                path.addLine(to: CGPoint(x: (p1.x + p2.x) / 2, y: p1.y))
-                                path.addLine(to: p2)
-                                context.stroke(path, with: .color(red.opacity(0.88)), style: StrokeStyle(lineWidth: 1.7, lineCap: .square, lineJoin: .round))
-                                context.fill(Path(ellipseIn: CGRect(x: p2.x - 3.2, y: p2.y - 3.2, width: 6.4, height: 6.4)), with: .color(red))
+                        RadialGradient(colors: [Color(red: 0.055, green: 0.055, blue: 0.062),
+                                                Color(red: 0.012, green: 0.013, blue: 0.018)],
+                                       center: .center, startRadius: 0, endRadius: size.width * 0.72)
+                        Canvas { context, canvasSize in
+                            for marker in markers {
+                                let from = CGPoint(x: marker.button.x * canvasSize.width,
+                                                   y: max(70, marker.button.y * canvasSize.height))
+                                let to = CGPoint(x: marker.anchor.x * canvasSize.width,
+                                                 y: marker.anchor.y * canvasSize.height)
+                                var line = Path()
+                                line.move(to: from)
+                                line.addLine(to: to)
+                                let selected = selectedTargets.contains(marker.id) ||
+                                    catalogStore.maxActiveTargets.contains(marker.id)
+                                context.stroke(line, with: .color(selected ? red : BlazedRed.border),
+                                               lineWidth: selected ? 1.15 : 0.8)
                             }
                         }.allowsHitTesting(false)
+
                         VMCharacterModelView(rotation: rotation + dragOffset)
-                            .frame(width: w * 0.66, height: h * 0.94).position(x: w * 0.50, y: h * 0.50).allowsHitTesting(false)
-                        ForEach(targets, id: \.self) { target in
-                            let selected = selectedTargets.contains(target)
-                            let active = catalogStore.maxActiveTargets.contains(target)
-                            let packageReady = catalogStore.hasPackage(for: target)
-                            let assignedPackage = catalogStore.packageTitle(for: target)
-                            let left = target == "HEAD" || target == "CHEST"
-                            let upper = target == "HEAD" || target == "NECK"
-                            Button {
-                                if selected { selectedTargets.remove(target) } else { selectedTargets.insert(target) }
-                            } label: {
-                                VStack(spacing: 3) {
-                                    Text(target).font(.system(size: 10, weight: .black, design: .rounded)).tracking(0.3)
-                                    Text(active ? "ACTIVO" : (packageReady ? (assignedPackage ?? "PAQUETE OK") : (assignedPackage == nil ? "SIN PAQUETE" : "PENDIENTE")))
-                                        .font(.system(size: 6.5, weight: .heavy, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.55)
+                            .frame(width: size.width * 0.78, height: size.height * 0.78)
+                            .position(x: size.width / 2, y: size.height * 0.46)
+                            .allowsHitTesting(false)
+
+                        Rectangle().fill(.clear).contentShape(Rectangle()).accessibilityHidden(true)
+                            .gesture(DragGesture(minimumDistance: 8)
+                                .updating($dragOffset) { value, angle, _ in
+                                    angle = Double(value.translation.width) * 0.012
                                 }
-                                .foregroundStyle(.white).frame(width: min(76, w * 0.22), height: 52)
-                                .background((selected || active) ? red.opacity(0.72) : Color.black.opacity(0.90))
-                                .overlay(Rectangle().stroke(red.opacity((selected || active) ? 1 : 0.78), lineWidth: (selected || active) ? 2 : 1.2))
-                                .shadow(color: red.opacity((selected || active) ? 0.55 : 0.20), radius: 8).contentShape(Rectangle())
+                                .onEnded { value in
+                                    rotation = (rotation + Double(value.translation.width) * 0.012)
+                                        .truncatingRemainder(dividingBy: 2 * .pi)
+                                })
+
+                        ForEach(markers, id: \.id) { marker in
+                            let selected = selectedTargets.contains(marker.id) ||
+                                catalogStore.maxActiveTargets.contains(marker.id)
+                            let x = marker.button.x * size.width
+                            let y = max(70, marker.button.y * size.height)
+                            let color = selected ? Color.white : red.opacity(0.8)
+                            Button {
+                                if selectedTargets.contains(marker.id) {
+                                    selectedTargets.remove(marker.id)
+                                } else {
+                                    selectedTargets.insert(marker.id)
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: marker.id == "DRAG" ? "arrow.up" : "scope")
+                                        .foregroundStyle(color).frame(width: 17, height: 17)
+                                    Text(verbatim: marker.label)
+                                    if catalogStore.maxActiveTargets.contains(marker.id) {
+                                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                    }
+                                }
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(selected ? Color.white : Color.white.opacity(0.9))
+                                .padding(.horizontal, 11).frame(height: 34)
+                                .background(selected ? BlazedRed.action : panel.opacity(0.96), in: Capsule())
+                                .overlay(Capsule().strokeBorder(selected ? red : BlazedRed.border, lineWidth: 1))
+                                .shadow(color: selected ? red.opacity(0.8) : .black.opacity(0.20),
+                                        radius: selected ? 10 : 2, y: 1)
+                                .frame(minHeight: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .position(x: left ? w * 0.12 : w * 0.88, y: upper ? h * 0.255 : h * (target == "CHEST" ? 0.65 : 0.705))
-                            .accessibilityIdentifier("blazed.max.target.\(target.lowercased())")
+                            .position(x: x, y: y)
+                            .accessibilityIdentifier("blazed.max.target.\(marker.id.lowercased())")
                         }
-                        Color.clear.contentShape(Rectangle()).frame(width: w * 0.42, height: h * 0.84).position(x: w * 0.50, y: h * 0.50)
-                            .gesture(DragGesture(minimumDistance: 5)
-                                .updating($dragOffset) { value, angle, _ in angle = Double(value.translation.width) * 0.012 }
-                                .onEnded { value in rotation = (rotation + Double(value.translation.width) * 0.012).truncatingRemainder(dividingBy: 2 * .pi) })
                     }
-                }.frame(height: 390).padding(.horizontal, 8)
+                    .clipShape(RoundedRectangle(cornerRadius: 22))
+                    .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(BlazedRed.border))
+                }
+                .frame(height: 390).padding(.horizontal, 12)
+
+                VStack(spacing: 7) {
+                    ForEach(markers, id: \.id) { marker in
+                        HStack {
+                            Text(marker.label).font(.system(size: 10, weight: .heavy))
+                            Spacer()
+                            Text(catalogStore.packageTitle(for: marker.id) ?? "PAQUETE NO ENCONTRADO")
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .foregroundStyle(catalogStore.hasPackage(for: marker.id) ? .green : .orange)
+                        }
+                    }
+                }.padding(.horizontal, 22)
+
                 HStack(spacing: 10) {
                     Button {
                         do {
                             try catalogStore.activateMaxTargets(selectedTargets)
-                            packageFeedback = "Paquetes activados dentro de BLAZED X. No se modificó ningún archivo del juego."
+                            packageFeedback = "Paquetes registrados como activos dentro de BLAZED X. No se modificó el juego."
                         } catch { packageFeedback = error.localizedDescription }
                     } label: {
-                        Label("ACTIVAR", systemImage: "play.fill").font(.system(size: 12, weight: .black))
-                            .frame(maxWidth: .infinity, minHeight: 46).foregroundStyle(.white).background(red.opacity(0.88), in: Capsule())
-                    }.disabled(!canActivate).opacity(canActivate ? 1 : 0.48).accessibilityIdentifier("blazed.max.activate")
+                        Label("ACTIVAR", systemImage: "play.fill")
+                            .font(.system(size: 12, weight: .black))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(.white).background(BlazedRed.action, in: Capsule())
+                    }.disabled(!canActivate).opacity(canActivate ? 1 : 0.45)
+                        .accessibilityIdentifier("blazed.max.activate")
+
                     Button {
                         let targetsToDeactivate = selectedTargets.isEmpty ? catalogStore.maxActiveTargets : selectedTargets
                         catalogStore.deactivateMaxTargets(targetsToDeactivate)
-                        packageFeedback = "Estado de los paquetes desactivado dentro de BLAZED X."
+                        packageFeedback = "Estado local desactivado dentro de BLAZED X."
                     } label: {
-                        Label("DESACTIVAR", systemImage: "power").font(.system(size: 12, weight: .black))
-                            .frame(maxWidth: .infinity, minHeight: 46).foregroundStyle(.white).background(Color.white.opacity(0.12), in: Capsule())
-                            .overlay(Capsule().stroke(.white.opacity(0.24)))
-                    }.disabled(catalogStore.maxActiveTargets.isEmpty).opacity(catalogStore.maxActiveTargets.isEmpty ? 0.48 : 1)
+                        Label("DESACTIVAR", systemImage: "power")
+                            .font(.system(size: 12, weight: .black))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(.white).background(panel, in: Capsule())
+                            .overlay(Capsule().strokeBorder(BlazedRed.border))
+                    }.disabled(catalogStore.maxActiveTargets.isEmpty)
+                        .opacity(catalogStore.maxActiveTargets.isEmpty ? 0.45 : 1)
                         .accessibilityIdentifier("blazed.max.deactivate")
                 }.padding(.horizontal, 14)
-                Text(catalogStore.maxActiveTargets.isEmpty ? "GIRA EL PERSONAJE Y SELECCIONA HEAD, NECK, CHEST O DRAG." : "PAQUETES ACTIVOS EN BLAZED X · ESTADO LOCAL")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundStyle(catalogStore.maxActiveTargets.isEmpty ? .white.opacity(0.55) : .green)
-                    .multilineTextAlignment(.center).padding(.horizontal, 18)
+
                 if catalogStore.isAutoDelivering {
-                    ProgressView("PREPARANDO PAQUETES FREE FIRE MAX…").font(.system(size: 10, weight: .bold)).tint(red).foregroundStyle(.white.opacity(0.72)).padding(.top, 3)
+                    ProgressView("PREPARANDO LOS 4 PAQUETES MAX…")
+                        .font(.system(size: 10, weight: .bold)).tint(red).foregroundStyle(.white)
                 } else if let delivery = catalogStore.deliverySummary {
-                    Text(delivery).font(.system(size: 9, weight: .semibold, design: .rounded))
-                        .foregroundStyle(delivery.hasPrefix("4 de 4") ? .green : .orange).multilineTextAlignment(.center).padding(.horizontal, 20)
+                    Text(delivery).font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(delivery.hasPrefix("4 de 4") ? .green : .orange)
+                        .multilineTextAlignment(.center)
                 }
                 if let error = catalogStore.errorMessage {
-                    Text(error).font(.system(size: 9, weight: .medium)).foregroundStyle(.orange).multilineTextAlignment(.center).padding(.horizontal, 16)
+                    Text(error).font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.orange).multilineTextAlignment(.center)
                 }
-                Text("Los paquetes se guardan y activan únicamente dentro de BLAZED X. No se leen ni modifican archivos de Free Fire MAX.")
-                    .font(.system(size: 9, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42))
+                Text("Los paquetes se almacenan y gestionan solo en BLAZED X. No se leen ni modifican archivos del juego.")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.42))
                     .multilineTextAlignment(.center).padding(.horizontal, 20)
                 Spacer(minLength: 4)
             }.frame(maxWidth: 520)
         }
-        .alert("PAQUETES FREE FIRE MAX", isPresented: Binding(get: { packageFeedback != nil }, set: { if !$0 { packageFeedback = nil } })) {
+        .alert("PAQUETES FREE FIRE MAX", isPresented: Binding(
+            get: { packageFeedback != nil },
+            set: { if !$0 { packageFeedback = nil } }
+        )) {
             Button("ACEPTAR", role: .cancel) { packageFeedback = nil }
         } message: { Text(packageFeedback ?? "") }
         .task { await catalogStore.deliverMaxPackages() }
@@ -2641,17 +2699,16 @@ private final class IndependentCatalogStore: ObservableObject {
     }
 
     private func package(for target: String) -> IndependentCatalogPackage? {
-        let aliases: [String: [String]] = [
-            "HEAD": ["head", "cabeza"], "NECK": ["neck", "cuello"],
-            "CHEST": ["chest", "pecho", "body", "torso"], "DRAG": ["drag"]
+        // IDs exactos generados por el catálogo independiente a partir de los
+        // cuatro nombres seed: Aim Head/Neck/Chest/Drag FF Max.
+        let packageIDs: [String: String] = [
+            "HEAD": "aim-head-ff-max",
+            "NECK": "aim-cuello-ff-max",
+            "CHEST": "aim-pecho-ff-max",
+            "DRAG": "aim-drag-ff-max"
         ]
-        guard currentMode == .max, let tokens = aliases[target] else { return nil }
-        let matches = packages.filter { item in
-            let identity = (item.name + " " + item.filename)
-                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            let nameTokens = Set(identity.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty })
-            return tokens.contains { nameTokens.contains($0) }
-        }
+        guard currentMode == .max, let packageID = packageIDs[target] else { return nil }
+        let matches = packages.filter { $0.packageID == packageID && $0.category.caseInsensitiveCompare("Free Fire MAX") == .orderedSame }
         return matches.count == 1 ? matches.first : nil
     }
 
