@@ -1339,10 +1339,25 @@ private struct BLAZEDXMaxInterface: View {
                 GeometryReader { geometry in
                     let size = geometry.size
                     ZStack {
-                        RadialGradient(colors: [Color(red: 0.055, green: 0.055, blue: 0.062),
-                                                Color(red: 0.012, green: 0.013, blue: 0.018)],
+                        RadialGradient(colors: [Color(red: 0.14, green: 0.025, blue: 0.035),
+                                                Color(red: 0.025, green: 0.008, blue: 0.012)],
                                        center: .center, startRadius: 0, endRadius: size.width * 0.72)
+                        VMCharacterModelView(rotation: rotation + dragOffset)
+                            .frame(width: size.width * 0.86, height: size.height * 0.86)
+                            .position(x: size.width / 2, y: size.height * 0.46)
+                            .allowsHitTesting(false)
+
                         Canvas { context, canvasSize in
+                            var grid = Path()
+                            for x in stride(from: CGFloat(0), through: canvasSize.width, by: 24) {
+                                grid.move(to: CGPoint(x: x, y: 0))
+                                grid.addLine(to: CGPoint(x: x, y: canvasSize.height))
+                            }
+                            for y in stride(from: CGFloat(0), through: canvasSize.height, by: 24) {
+                                grid.move(to: CGPoint(x: 0, y: y))
+                                grid.addLine(to: CGPoint(x: canvasSize.width, y: y))
+                            }
+                            context.stroke(grid, with: .color(red.opacity(0.17)), lineWidth: 0.65)
                             for marker in markers {
                                 let from = CGPoint(x: marker.button.x * canvasSize.width,
                                                    y: max(70, marker.button.y * canvasSize.height))
@@ -1359,10 +1374,6 @@ private struct BLAZEDXMaxInterface: View {
                             }
                         }.allowsHitTesting(false)
 
-                        VMCharacterModelView(rotation: rotation + dragOffset)
-                            .frame(width: size.width * 0.86, height: size.height * 0.86)
-                            .position(x: size.width / 2, y: size.height * 0.46)
-                            .allowsHitTesting(false)
 
                         Rectangle().fill(.clear).contentShape(Rectangle()).accessibilityHidden(true)
                             .gesture(DragGesture(minimumDistance: 8)
@@ -1418,7 +1429,7 @@ private struct BLAZEDXMaxInterface: View {
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 22))
-                    .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(red.opacity(0.42), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(red.opacity(0.85), lineWidth: 1.4))
                     .shadow(color: red.opacity(0.10), radius: 18, y: 0)
                 }
                 .frame(height: 420).padding(.horizontal, 12)
@@ -1457,7 +1468,7 @@ private struct BLAZEDXMaxInterface: View {
                             .frame(maxWidth: .infinity, minHeight: 52)
                             .foregroundStyle(.white.opacity(0.94))
                             .background(LinearGradient(
-                                colors: [Color.white.opacity(0.12), Color.white.opacity(0.045)],
+                                colors: [BlazedRed.raised, BlazedRed.surface],
                                 startPoint: .topLeading, endPoint: .bottomTrailing),
                                 in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
