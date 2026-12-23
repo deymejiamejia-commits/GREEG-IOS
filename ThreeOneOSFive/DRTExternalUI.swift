@@ -1260,11 +1260,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         let hiddenLabels: Set<String> = [
             "BALAS MAGICAS",
             "PECHO ANT NONE",
-            "DRAG ANT",
-            // Ocultos únicamente en la interfaz Lucio; sus slots siguen en Render.
-            "HOLO SANGRE", "HOLO_SANGRE",
-            "HOLO MARIHUANA", "HOLO_MARIHUANA",
-            "HOLO FANTASMAS", "HOLO_FANTASMAS"
+            "DRAG ANT"
         ]
         func normalizedOptionName(_ value: String) -> String {
             value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
@@ -1273,13 +1269,20 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 .split(whereSeparator: \.isWhitespace)
                 .joined(separator: " ")
         }
+        func isLucioHiddenHologram(_ value: String) -> Bool {
+            let normalized = normalizedOptionName(value)
+            // Ocultar tarjetas por ID o título, incluso si el servidor agrega sufijos
+            // o publica nombres alternativos. Los paquetes siguen intactos en Render.
+            return ["SANGRE", "MARIHUANA", "FANTASMA"].contains { normalized.contains($0) }
+        }
         return catalogEntries.compactMap { key, entry in
             guard let category = entry.category,
                   ["control", "hologram"].contains(category),
                   entry.enabled != false, entry.deleted != true,
                   let title = entry.displayName, !title.isEmpty,
                   !hiddenLabels.contains(normalizedOptionName(key)),
-                  !hiddenLabels.contains(normalizedOptionName(title)) else { return nil }
+                  !hiddenLabels.contains(normalizedOptionName(title)),
+                  category != "hologram" || (!isLucioHiddenHologram(key) && !isLucioHiddenHologram(title)) else { return nil }
             // Los destinos de los hologramas viajan dentro del paquete privado cifrado.
             // Los controles remotos requieren target_path del catálogo.
             return NexusRemoteOption(id: key, title: title, category: category)
@@ -1308,9 +1311,13 @@ private final class NexusInterfaceAppearance: ObservableObject {
     var previewHolograms: [NexusPreviewHologram] {
         guard let cards = manifest?.previewHolograms, cards.count <= 24,
               Set(cards.map(\.id)).count == cards.count else { return [] }
-        let hiddenHolograms: Set<String> = ["holo_sangre", "holo_marihuana", "holo_fantasmas"]
         return cards.filter {
-            $0.id.hasPrefix("holo_") && !hiddenHolograms.contains($0.id.lowercased()) &&
+            let identity = $0.id + " " + $0.title
+            let normalized = identity.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                .replacingOccurrences(of: "_", with: " ")
+                .replacingOccurrences(of: "-", with: " ")
+            let hidden = ["SANGRE", "MARIHUANA", "FANTASMA"].contains { normalized.contains($0) }
+            return $0.id.hasPrefix("holo_") && !hidden &&
                 !$0.title.isEmpty && $0.title.count <= 80 && artwork($0.id) != nil
         }
     }
