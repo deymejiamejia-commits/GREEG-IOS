@@ -2806,11 +2806,12 @@ private struct NexusNativeHome: View {
                         lines.move(to: CGPoint(x: 0, y: y))
                         lines.addLine(to: CGPoint(x: size.width, y: y))
                     }
-                    ctx.stroke(lines, with: .color(Color.white.opacity(0.055)), lineWidth: 0.6)
+                    ctx.stroke(lines, with: .color(BlazedRed.light.opacity(0.16)), lineWidth: 0.65)
                 }
                 Ellipse()
-                    .strokeBorder(Color.white.opacity(0.14),
-                                  lineWidth: 0.5)
+                    .strokeBorder(BlazedRed.light.opacity(0.38),
+                                  lineWidth: 0.65)
+                    .shadow(color: BlazedRed.light.opacity(0.12), radius: 3)
                     .frame(width: size.width * 0.74, height: 54)
                     .shadow(color: Color.black.opacity(0.12), radius: 2)
                     .position(x: size.width * 0.5, y: size.height * 0.82)
