@@ -1132,6 +1132,15 @@ private struct NexusPreviewHologram: Decodable, Identifiable {
     let title: String
 }
 
+private func isLucioRestrictedHologram(_ value: String) -> Bool {
+    let normalized = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        .replacingOccurrences(of: "_", with: " ")
+        .replacingOccurrences(of: "-", with: " ")
+        .split(whereSeparator: \\.isWhitespace)
+        .joined(separator: " ")
+    return ["SANGRE", "MARIHUANA", "FANTASMA"].contains { normalized.contains($0) }
+}
+
 private final class NexusInterfaceAppearance: ObservableObject {
     private struct Manifest: Decodable {
         let version: Int
@@ -1232,27 +1241,15 @@ private final class NexusInterfaceAppearance: ObservableObject {
             "PECHO ANT NONE",
             "DRAG ANT"
         ]
-        func normalizedOptionName(_ value: String) -> String {
-            value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-                .replacingOccurrences(of: "_", with: " ")
-                .replacingOccurrences(of: "-", with: " ")
-                .split(whereSeparator: \.isWhitespace)
-                .joined(separator: " ")
-        }
-        func isLucioHiddenHologram(_ value: String) -> Bool {
-            let normalized = normalizedOptionName(value)
-            // Ocultar tarjetas por ID o título, incluso si el servidor agrega sufijos
-            // o publica nombres alternativos. Los paquetes siguen intactos en Render.
-            return ["SANGRE", "MARIHUANA", "FANTASMA"].contains { normalized.contains($0) }
-        }
+        // Filtro aplicado antes de que SwiftUI reciba opciones del catálogo.
         return catalogEntries.compactMap { key, entry in
             guard let category = entry.category,
                   ["control", "hologram"].contains(category),
                   entry.enabled != false, entry.deleted != true,
                   let title = entry.displayName, !title.isEmpty,
-                  !hiddenLabels.contains(normalizedOptionName(key)),
-                  !hiddenLabels.contains(normalizedOptionName(title)),
-                  category != "hologram" || (!isLucioHiddenHologram(key) && !isLucioHiddenHologram(title)) else { return nil }
+                  !hiddenLabels.contains(key.uppercased()),
+                  !hiddenLabels.contains(title.uppercased()),
+                  category != "hologram" || (!isLucioRestrictedHologram(key) && !isLucioRestrictedHologram(title)) else { return nil }
             // Los destinos de los hologramas viajan dentro del paquete privado cifrado.
             // Los controles remotos requieren target_path del catálogo.
             return NexusRemoteOption(id: key, title: title, category: category)
@@ -1286,7 +1283,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
             let normalized = identity.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
                 .replacingOccurrences(of: "_", with: " ")
                 .replacingOccurrences(of: "-", with: " ")
-            let hidden = ["SANGRE", "MARIHUANA", "FANTASMA"].contains { normalized.contains($0) }
+            let hidden = isLucioRestrictedHologram(identity)
             return $0.id.hasPrefix("holo_") && !hidden &&
                 !$0.title.isEmpty && $0.title.count <= 80 && artwork($0.id) != nil
         }
