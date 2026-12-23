@@ -8,7 +8,7 @@ import shutil
 import struct
 from pathlib import Path
 
-PNG_SIGNATURE = b"\\x89PNG\\r\\n\\x1a\\n"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 CONTENTS = {
     "images": [
         {"filename": "itunes_store_icon.png", "idiom": "universal", "scale": "1x"}
