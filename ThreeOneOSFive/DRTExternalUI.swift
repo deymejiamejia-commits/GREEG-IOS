@@ -2821,6 +2821,18 @@ private struct NexusNativeHome: View {
                         Spacer()
                         avatar
                     }
+                    Text("BLAZED X")
+                        .font(.system(size: 26, weight: .black, design: .rounded))
+                        .tracking(3.2)
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [.white, BlazedRed.light],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
                     Spacer()
                     HStack {
                         Text("SCAN 360°")
