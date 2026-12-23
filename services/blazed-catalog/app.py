@@ -26,13 +26,15 @@ LICENSE_VALIDATION_URL = "https://blazedx-license-api.onrender.com/v1/licenses/v
 # assets. This avoids GitHub Actions and does not require an admin token.
 SEED_SOURCE_BASE = (
     "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/"
-    "4db2a09926beb2f76037498667b58697bd5c58a7/private_packages_3105/"
+    "ca3b8daf5739fa7fe61d5367ed35f4b00dcabb35/private_packages_3105/"
 )
 SEED_PACKAGE_NAMES = [
     "AIM CUELLO SIN ANTENA.3105", "AIM CUELLO.3105",
     "AIM DRAG SIN ANTENA.3105", "AIM DRAG.3105",
     "AIM HEAD SIN ANTENA.3105", "AIM HEAD.3105",
     "AIM PECHO SIN ANTENA.3105", "AIM PECHO.3105",
+    "Aim Cuello FF Max.3105", "Aim Drag FF Max.3105",
+    "Aim Head FF Max.3105", "Aim Pecho FF Max.3105",
     "HOLO CALAVERA.3105", "HOLO FUEGO.3105", "HOLO HALLOWEN.3105",
     "HOLO NEBLUSA.3105", "HOLO PLASMATIC.3105", "HOLO RELIEVE.3105",
     "HOLO SANGRE.3105", "HOLO TOCINO.3105", "HOLO VERDE.3105",
@@ -119,7 +121,10 @@ def initialize():
                 if not payload or len(payload) > MAX_UPLOAD_BYTES:
                     print(f"CATALOG_SEED_SKIPPED {filename}: invalid size")
                     continue
-                category = "AIM" if stem.upper().startswith("AIM ") else "Hologramas"
+                if "FF MAX" in stem.upper():
+                    category = "Free Fire MAX"
+                else:
+                    category = "AIM" if stem.upper().startswith("AIM ") else "Hologramas"
                 digest = hashlib.sha256(payload).hexdigest()
                 conn.execute("""
                     INSERT INTO blazed_catalog_packages
