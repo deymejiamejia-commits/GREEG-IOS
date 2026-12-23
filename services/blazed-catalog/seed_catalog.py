@@ -26,7 +26,14 @@ uploaded = 0
 for path in files:
     stem = path.stem
     package_id = re.sub(r"[^a-z0-9._-]+", "-", stem.lower()).strip("-")
-    category = "AIM" if stem.upper().startswith("AIM ") else "Hologramas" if stem.upper().startswith("HOLO ") else "General"
+    if "FF MAX" in stem.upper():
+        category = "Free Fire MAX"
+    elif stem.upper().startswith("AIM "):
+        category = "AIM"
+    elif stem.upper().startswith("HOLO "):
+        category = "Hologramas"
+    else:
+        category = "General"
     data = {
         "name": stem,
         "package_id": package_id,
