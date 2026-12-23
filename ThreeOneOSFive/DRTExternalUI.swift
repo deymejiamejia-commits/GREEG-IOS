@@ -1249,7 +1249,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
                   let title = entry.displayName, !title.isEmpty,
                   !hiddenLabels.contains(key.uppercased()),
                   !hiddenLabels.contains(title.uppercased()),
-                  category != "hologram" || (!isLucioRestrictedHologram(key) && !isLucioRestrictedHologram(title)) else { return nil }
+                  true else { return nil }
             // Los destinos de los hologramas viajan dentro del paquete privado cifrado.
             // Los controles remotos requieren target_path del catálogo.
             return NexusRemoteOption(id: key, title: title, category: category)
@@ -1279,12 +1279,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         guard let cards = manifest?.previewHolograms, cards.count <= 24,
               Set(cards.map(\.id)).count == cards.count else { return [] }
         return cards.filter {
-            let identity = $0.id + " " + $0.title
-            let normalized = identity.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-                .replacingOccurrences(of: "_", with: " ")
-                .replacingOccurrences(of: "-", with: " ")
-            let hidden = isLucioRestrictedHologram(identity)
-            return $0.id.hasPrefix("holo_") && !hidden &&
+            return $0.id.hasPrefix("holo_") &&
                 !$0.title.isEmpty && $0.title.count <= 80 && artwork($0.id) != nil
         }
     }
