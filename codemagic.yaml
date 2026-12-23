@@ -154,20 +154,22 @@ workflows:
           test -s "blazed-x-icon.png"
           mkdir -p "$ICON_DIR"
           cp "blazed-x-icon.png" "$ICON"
-          git show HEAD:ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/Contents.json > "$ICON_DIR/Contents.json"
 
-          python3 scripts/prepare_itunes_store_assets.py --root "$CM_BUILD_DIR" --app 3105
-          python3 -m unittest discover -s tests -p 'test_itunes_local_visual_assets.py'
-
-          # Confirmar PNG cuadrado y 1024x1024 antes de compilar.
+          # El PNG fuente puede tener más de 1024 px. Normalizarlo ANTES de
+          # ejecutar el preparador, que exige un AppIcon final de 1024x1024.
           TMP="$CM_BUILD_DIR/AppIcon-1024-fixed.png"
           sips -s format png -z 1024 1024 "$ICON" --out "$TMP" >/dev/null
-          INFO="$(sips -g format -g pixelWidth -g pixelHeight "$TMP")"
+          mv "$TMP" "$ICON"
+          git show HEAD:ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/Contents.json > "$ICON_DIR/Contents.json"
+
+          INFO="$(sips -g format -g pixelWidth -g pixelHeight "$ICON")"
           printf '%s\n' "$INFO"
           printf '%s\n' "$INFO" | grep -q 'format: png'
           printf '%s\n' "$INFO" | grep -q 'pixelWidth: 1024'
           printf '%s\n' "$INFO" | grep -q 'pixelHeight: 1024'
-          mv "$TMP" "$ICON"
+
+          python3 scripts/prepare_itunes_store_assets.py --root "$CM_BUILD_DIR" --app 3105
+          python3 -m unittest discover -s tests -p 'test_itunes_local_visual_assets.py'
 
 
       - name: "3 - Compilar IPA sin firma"
