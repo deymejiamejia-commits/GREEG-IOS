@@ -114,6 +114,8 @@ class LocalVisualAssetsTests(unittest.TestCase):
         script = (ROOT / "scripts" / "prepare_itunes_store_assets.py").read_text()
         self.assertNotIn("urllib", script)
         self.assertNotIn("supabase", script.lower())
+        self.assertNotIn("BolsaOriginal.jpg", script)
+        self.assertIn("AppIcon-1024.png is the canonical user-supplied icon", script)
 
 
 if __name__ == "__main__":

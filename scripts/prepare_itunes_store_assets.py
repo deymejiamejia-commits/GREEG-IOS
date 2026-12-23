@@ -33,17 +33,8 @@ def main() -> None:
     project = "ThreeOneOSFive" if args.app == "3105" else "ThreeOneOSSix"
     assets = args.root.resolve() / project / "Assets.xcassets"
     app_icon = assets / "AppIcon.appiconset" / "AppIcon-1024.png"
-    supplied_icon = args.root.resolve() / "branding" / "BolsaOriginal.jpg"
-    if args.app == "3105":
-        if not supplied_icon.is_file():
-            raise SystemExit(f"Falta el icono original de Bolsa: {supplied_icon}")
-        # Rebuild the icon from the user's chart artwork instead of the
-        # generic icon that shipped with the original iTunes application.
-        subprocess.run(
-            ["sips", "-s", "format", "png", "-z", "1024", "1024",
-             str(supplied_icon), "--out", str(app_icon)],
-            check=True, stdout=subprocess.DEVNULL
-        )
+    # AppIcon-1024.png is the canonical user-supplied icon. Never replace it
+    # with the legacy BolsaOriginal.jpg during a release build.
     if not app_icon.is_file() or png_dimensions(app_icon.read_bytes()) != (1024, 1024):
         raise SystemExit(f"Falta el icono local PNG 1024x1024: {app_icon}")
 
