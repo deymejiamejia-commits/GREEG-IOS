@@ -122,7 +122,7 @@ private struct VMFixedCharacterPanel: View {
     private let glow = Color(red: 0.78, green: 0.80, blue: 0.84)
     var body: some View {
         VStack(spacing: 10) {
-            Text("PERSONAJE 3D").font(.system(size: 14, weight: .black, design: .rounded))
+            Text("PERSONAJE 3D").font(.system(size: 14, weight: .black, design: .default))
                 .foregroundStyle(.white).shadow(color: glow, radius: 12)
             VMCharacterModelView()
                 .frame(maxWidth: .infinity).frame(height: 370)
@@ -140,7 +140,7 @@ private struct VMFixedCharacterPanel: View {
                 .shadow(color: glow.opacity(0.98), radius: 26)
                 .shadow(color: .white.opacity(0.52), radius: 11)
                 .accessibilityLabel("Personaje 3D fijo sin plataforma")
-            Text("ROPA BLAZED · GLB 3D").font(.system(size: 10, weight: .heavy, design: .rounded))
+            Text("ROPA BLAZED · GLB 3D").font(.system(size: 10, weight: .heavy, design: .default))
                 .tracking(0.65).foregroundStyle(.white).shadow(color: glow.opacity(0.85), radius: 8)
                 .multilineTextAlignment(.center)
         }.padding(.horizontal, 12)
@@ -178,7 +178,7 @@ private struct VMOfficialPurchaseButton: View {
                     .shadow(color: accent.opacity(0.94), radius: 7)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.custom("AvenirNextCondensed-Heavy", size: 19, relativeTo: .headline))
+                        .font(.custom("AvenirNext-DemiBold", size: 19, relativeTo: .headline))
                         .tracking(0.4)
                         .foregroundStyle(LinearGradient(
                             colors: [.white, Color(red: 0.72, green: 0.76, blue: 0.83), .white],
@@ -186,7 +186,7 @@ private struct VMOfficialPurchaseButton: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(caption)
-                        .font(.system(size: 8, weight: .bold, design: .rounded))
+                        .font(.system(size: 8, weight: .bold, design: .default))
                         .tracking(0.3)
                         .foregroundColor(accent)
                     .shadow(color: accent.opacity(0.50), radius: 5)
@@ -331,7 +331,7 @@ private struct BLAZEDXValidationLoadingView: View {
 
             VStack(spacing: 22) {
                 Text("BLAZED X")
-                    .font(.system(size: 27, weight: .black, design: .rounded))
+                    .font(.system(size: 27, weight: .black, design: .default))
                     .tracking(2.4)
                     .foregroundStyle(.white)
                     .shadow(color: red.opacity(0.65), radius: 15)
@@ -362,12 +362,12 @@ private struct BLAZEDXValidationLoadingView: View {
 
                 VStack(spacing: 8) {
                     Text("ESPERANDO VALIDACIÓN")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 14, weight: .bold, design: .default))
                         .tracking(1.8)
                         .foregroundStyle(.white)
 
                     Text("Estamos comprobando tu KEY…")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .font(.system(size: 12, weight: .medium, design: .default))
                         .foregroundStyle(.white.opacity(0.58))
                 }
                 .multilineTextAlignment(.center)
@@ -423,13 +423,13 @@ private struct VMExternalExactLoginView: View {
                             .accessibilityHidden(true)
                         VStack(spacing: 9) {
                             Text("BLAZED X")
-                                .font(.system(size: 38, weight: .black, design: .rounded))
+                                .font(.system(size: 38, weight: .black, design: .default))
                                 .tracking(1.8)
                                 .foregroundStyle(Color(red: 1.0, green: 0.12, blue: 0.12))
                                 .shadow(color: Color.red.opacity(0.75), radius: 16)
                                 .accessibilityAddTraits(.isHeader)
                             Text("Mejora tu experiencia de juego con el external BLAZED X.")
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .font(.system(size: 13, weight: .semibold, design: .default))
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(Color(red: 1.0, green: 0.38, blue: 0.38))
                                 .fixedSize(horizontal: false, vertical: true)
@@ -556,7 +556,7 @@ private struct VMExternalExactLoginView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 1)
                 Text("COMPRAS EN MIS PERFILES OFICIALES")
-                    .font(.custom("AvenirNextCondensed-Heavy", size: 17, relativeTo: .headline))
+                    .font(.custom("AvenirNext-DemiBold", size: 17, relativeTo: .headline))
                     .tracking(0.8)
                     .foregroundStyle(LinearGradient(
                         colors: [.white, Color(red: 0.78, green: 0.80, blue: 0.86), .white],
@@ -1098,6 +1098,7 @@ struct DRTExternalRootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .environment(\.font, .system(size: 14, weight: .regular, design: .default))
         .task { await restore() }
         .onChange(of: authorizedKey) { newKey in
             if newKey != nil { notifyAuthorized() }
@@ -1225,12 +1226,12 @@ private struct BLAZEDXInterfaceSelector: View {
             VStack(spacing: 22) {
                 VStack(spacing: 7) {
                     Text("BLAZED X")
-                        .font(.system(size: 30, weight: .black, design: .rounded))
+                        .font(.system(size: 30, weight: .black, design: .default))
                         .tracking(2.2)
                         .foregroundStyle(.white)
                         .shadow(color: red.opacity(0.8), radius: 16)
                     Text("SELECCIONA TU INTERFAZ")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(.system(size: 12, weight: .bold, design: .default))
                         .tracking(1.8)
                         .foregroundStyle(.white.opacity(0.68))
                 }
@@ -1243,7 +1244,7 @@ private struct BLAZEDXInterfaceSelector: View {
                               symbol: "sparkles",
                               action: onMax)
                 Text("Puedes volver al selector desde el modo MAX.")
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .font(.system(size: 10, weight: .medium, design: .default))
                     .foregroundStyle(.white.opacity(0.42))
             }
             .padding(.horizontal, 22)
@@ -1263,11 +1264,11 @@ private struct BLAZEDXInterfaceSelector: View {
                     .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(title)
-                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .font(.system(size: 15, weight: .black, design: .default))
                         .tracking(0.6)
                         .foregroundStyle(.white)
                     Text(subtitle)
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .font(.system(size: 11, weight: .medium, design: .default))
                         .foregroundStyle(.white.opacity(0.58))
                 }
                 Spacer(minLength: 4)
@@ -1320,12 +1321,12 @@ private struct BLAZEDXMaxInterface: View {
                 HStack {
                     Button(action: onBack) {
                         Label("VOLVER", systemImage: "chevron.left")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(.system(size: 11, weight: .bold, design: .default))
                             .foregroundStyle(.white)
                     }
                     Spacer()
                     Text("FREE FIRE MAX")
-                        .font(.system(size: 13, weight: .black, design: .rounded))
+                        .font(.system(size: 13, weight: .black, design: .default))
                         .tracking(1.1).foregroundStyle(red)
                 }.padding(.horizontal, 20).padding(.top, 10)
 
@@ -3137,7 +3138,7 @@ private struct NexusNativeHome: View {
             VStack(alignment: .leading, spacing: 16) {
                 if tab == 0 {
                     Text("BLAZED X")
-                        .font(.system(size: 26, weight: .black, design: .rounded))
+                        .font(.system(size: 26, weight: .black, design: .default))
                         .tracking(3.2)
                         .foregroundStyle(LinearGradient(
                             colors: [.white, BlazedRed.light],
@@ -3157,7 +3158,7 @@ private struct NexusNativeHome: View {
                     }
                     Button(action: deactivateSelection) {
                         Label("DESACTIVAR", systemImage: "power")
-                            .font(.system(size: 12, weight: .black, design: .rounded))
+                            .font(.system(size: 12, weight: .black, design: .default))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .foregroundStyle(.white)
                             .background(Color.red.opacity(0.78), in: Capsule())
@@ -3221,7 +3222,7 @@ private struct NexusNativeHome: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("HOLOGRAMAS")
-                        .font(.system(size: 13, weight: .black, design: .rounded))
+                        .font(.system(size: 13, weight: .black, design: .default))
                     Spacer()
                     Text("DESLIZA PARA VER MÁS")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -3259,7 +3260,7 @@ private struct NexusNativeHome: View {
 
                                     Text(item.slot == nil ? item.title :
                                             appearance.catalogTitle(item.key, fallback: item.title))
-                                        .font(.system(size: 10, weight: .black, design: .rounded))
+                                        .font(.system(size: 10, weight: .black, design: .default))
                                         .foregroundStyle(.white)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.center)
@@ -3891,7 +3892,7 @@ private struct DRTExternalPanel: View {
                     .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("CENTRO DE ANÁLISIS")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(.system(size: 13, weight: .bold, design: .default))
                         .tracking(1.1)
                     Text("Consulta segura · UID \(freeFireUID)")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
@@ -3899,7 +3900,7 @@ private struct DRTExternalPanel: View {
                 }
                 Spacer(minLength: 0)
                 Text("\(Int(progress * 100))%")
-                    .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 15, weight: .bold, design: .default).monospacedDigit())
                     .foregroundStyle(accent)
             }
             VStack(alignment: .leading, spacing: 7) {
@@ -4331,7 +4332,7 @@ private struct DRTExternalPanel: View {
                         .background(BlazedRed.light.opacity(0.165), in: RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("BLAZED X")
-                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .font(.system(size: 12, weight: .heavy, design: .default))
                             .tracking(1.6)
                         Text("COLECCIÓN PRIVADA")
                             .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -4496,7 +4497,7 @@ private struct DRTExternalPanel: View {
                 .font(.system(size: compact ? 17 : 19, weight: .semibold))
                 .frame(height: 22)
             Text(appearance.label(title))
-                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .font(.system(size: 10, weight: .bold, design: .default))
                 .tracking(1)
                 .lineLimit(1)
         }
@@ -4942,7 +4943,7 @@ private struct DRTExternalPanel: View {
                 .frame(width: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 17, weight: .black, design: .rounded))
+                    .font(.system(size: 17, weight: .black, design: .default))
                     .foregroundStyle(.white)
                 Text(subtitle)
                     .font(.system(size: 10, weight: .medium))
@@ -5037,7 +5038,7 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .black))
                     .foregroundStyle(.white).frame(width: 24)
-                Text(target.spokenName).font(.system(size: 12, weight: .black, design: .rounded))
+                Text(target.spokenName).font(.system(size: 12, weight: .black, design: .default))
                     .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
                 Circle().fill(.white).frame(width: 7, height: 7)
@@ -5106,7 +5107,7 @@ private struct DRTExternalPanel: View {
                 } label: {
                     Label(active ? "SELECCIONADO" : "SELECCIONAR",
                           systemImage: active ? "checkmark.circle.fill" : "sparkles")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .font(.system(size: 12, weight: .heavy, design: .default))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 45)
@@ -5205,7 +5206,7 @@ private struct DRTExternalPanel: View {
                 .frame(height: 88)
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.12), lineWidth: 1))
 
-                Text(choice.rawValue).font(.system(size: 11, weight: .black, design: .rounded))
+                Text(choice.rawValue).font(.system(size: 11, weight: .black, design: .default))
                     .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.72)
                     .frame(width: 139, height: 30).multilineTextAlignment(.center)
 
@@ -5729,7 +5730,7 @@ private struct DRTExternalPanel: View {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 19, weight: .heavy))
                     .foregroundStyle(.white).frame(width: 23).shadow(color: glow, radius: 10)
-                Text(target.spokenName).font(.system(size: 11, weight: .black, design: .rounded))
+                Text(target.spokenName).font(.system(size: 11, weight: .black, design: .default))
                     .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.82).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Circle().fill(.white).frame(width: 7, height: 7).shadow(color: glow, radius: 8)
@@ -5901,7 +5902,7 @@ private struct DRTHologramWeaponsSheet: View {
                                     .foregroundStyle(violet)
                                 Text("HOLOGRAMA\nARMAS")
                                     .font(.system(size: min(40, geo.size.width * 0.095),
-                                                  weight: .black, design: .rounded))
+                                                  weight: .black, design: .default))
                                     .tracking(0.4)
                                     .foregroundStyle(.white)
                                     .shadow(color: violet.opacity(0.95), radius: 13)
@@ -5928,7 +5929,7 @@ private struct DRTHologramWeaponsSheet: View {
                                 .foregroundStyle(violet)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("SELECCIONA UN HOLOGRAMA")
-                                    .font(.system(size: 13, weight: .black, design: .rounded))
+                                    .font(.system(size: 13, weight: .black, design: .default))
                                     .tracking(0.7)
                                     .foregroundStyle(.white)
                                 Text("Selecciona una opción y pulsa ACTIVAR")
@@ -6005,7 +6006,7 @@ private struct DRTHologramWeaponsSheet: View {
                         .tracking(1.5)
                         .foregroundStyle(violet)
                     Text(choice.rawValue)
-                        .font(.system(size: 17, weight: .black, design: .rounded))
+                        .font(.system(size: 17, weight: .black, design: .default))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(selected ? "SELECCIONADO" : "SELECCIONAR")
@@ -6129,7 +6130,7 @@ private struct DRTOfflineWorkshopView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 19) {
                         Label("ALTERNATIVA PARA iOS 27", systemImage: "folder.badge.plus")
-                            .font(.system(size: 18, weight: .black, design: .rounded))
+                            .font(.system(size: 18, weight: .black, design: .default))
                             .foregroundStyle(violet)
                         Text("Importa un archivo desde Archivos, prepara una copia con el paquete incluido en BLAZED X y guarda el resultado. No requiere acceso al contenedor privado de Free Fire.")
                             .font(.subheadline)
