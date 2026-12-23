@@ -119,11 +119,35 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    iosCompatibilityCatalog
+                    NavigationLink {
+                        IOSVersionCatalogView()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "square.stack.3d.up.fill")
+                                .font(.system(size: 19, weight: .bold))
+                                .foregroundStyle(AppTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(AppTheme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("CATÁLOGO DE VERSIONES iOS")
+                                    .font(.system(size: 13, weight: .black))
+                                    .foregroundStyle(.primary)
+                                Text("iOS 16 · 17 · 18 · 26 · 27")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("ABRIR")
+                                .font(.system(size: 10, weight: .black, design: .monospaced))
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
                 } header: {
-                    Text("CATÁLOGO DE VERSIONES iOS")
+                    Text("COMPATIBILIDAD")
                 } footer: {
-                    Text("Los rangos muestran versiones catalogadas, no una promesa de compatibilidad con cada compilación. El catálogo no concede permisos adicionales sobre otras aplicaciones.")
+                    Text("Consulta las versiones catalogadas y sus rangos de compatibilidad.")
                 }
 
                 Section {
@@ -223,7 +247,128 @@ struct SettingsView: View {
     }
 
 
-    private var iosCompatibilityCatalog: some View {
+
+    private var diagnosticSummary: String {
+        [
+            "BLAZED X — diagnóstico local",
+            "iOS: \(AppInfo.osVersion)",
+            "Build: \(AppInfo.osBuild)",
+            "Modelo: \(AppInfo.machineName)",
+            "Interfaz: disponible",
+            "Acceso avanzado: activo",
+            "Escritura en archivos propios: \(workspaceProbeResult)",
+            "App Groups: habilitado"
+        ].joined(separator: "\n")
+    }
+
+    private func probeOwnWorkspace() -> String {
+        guard let folder = FileManager.default.urls(for: .cachesDirectory,
+                                                    in: .userDomainMask).first else {
+            return "Falló: no se encontró Caches propio"
+        }
+        let temporaryFile = folder.appendingPathComponent(
+            "xterminio-probe-\(UUID().uuidString).tmp"
+        )
+        defer { try? FileManager.default.removeItem(at: temporaryFile) }
+        do {
+            let expected = Data("BLAZED X local probe".utf8)
+            try expected.write(to: temporaryFile, options: .atomic)
+            let received = try Data(contentsOf: temporaryFile)
+            return received == expected ? "Correcta" : "Falló: verificación"
+        } catch {
+            let diagnostic = error as NSError
+            return "Falló: \(diagnostic.domain) / \(diagnostic.code)"
+        }
+    }
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            ?? "1.0"
+    }
+
+    private func versionLabel(
+        _ version: (beta: Int, publicBeta: Int?, build: String)
+    ) -> String {
+        if let publicBeta = version.publicBeta {
+            return language.text(
+                "settings.developer_public_beta_build",
+                Int64(version.beta),
+                Int64(publicBeta),
+                version.build
+            )
+        }
+        return language.text(
+            "settings.developer_beta_build",
+            Int64(version.beta),
+            version.build
+        )
+    }
+
+    @ViewBuilder
+    private func creditsRow(name: String, role: String, url: String) -> some View {
+        if let destination = URL(string: url) {
+            Link(destination: destination) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(name)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        Text(role)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(AppTheme.accent)
+                        .frame(width: 28, height: 28)
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(language.text("accessibility.open_profile", name))
+        }
+    }
+}
+
+
+private struct IOSVersionCatalogView: View {
+    @State private var expandedIOSVersion: String? = "iOS 17"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("CATÁLOGO iOS")
+                        .font(.system(size: 25, weight: .black, design: .rounded))
+                    Text("Selecciona una versión principal para consultar las versiones menores admitidas y su estado.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                catalogContent
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("BUILD DEL DISPOSITIVO")
+                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                        .foregroundStyle(AppTheme.accent)
+                    Text("\(AppInfo.osVersion) · \(AppInfo.osBuild)")
+                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    Text("El identificador Build mostrado corresponde al iPhone actual. No se asignan Build inventados a otras versiones.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppTheme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+            }
+            .padding(18)
+        }
+        .background(AppTheme.pageBackground.ignoresSafeArea())
+        .navigationTitle("Versiones iOS")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var catalogContent: some View {
         let versions: [(name: String, range: String, status: String, detail: String, symbol: String)] = [
             ("iOS 16", "Versión mínima de la interfaz", "BASE COMPATIBLE",
              "La app declara iOS 16 como versión mínima. La política actual no especifica identificadores de compilación avanzada para esta versión.",
@@ -351,85 +496,4 @@ struct SettingsView: View {
         .padding(.vertical, 6)
     }
 
-    private var diagnosticSummary: String {
-        [
-            "BLAZED X — diagnóstico local",
-            "iOS: \(AppInfo.osVersion)",
-            "Build: \(AppInfo.osBuild)",
-            "Modelo: \(AppInfo.machineName)",
-            "Interfaz: disponible",
-            "Acceso avanzado: activo",
-            "Escritura en archivos propios: \(workspaceProbeResult)",
-            "App Groups: habilitado"
-        ].joined(separator: "\n")
-    }
-
-    private func probeOwnWorkspace() -> String {
-        guard let folder = FileManager.default.urls(for: .cachesDirectory,
-                                                    in: .userDomainMask).first else {
-            return "Falló: no se encontró Caches propio"
-        }
-        let temporaryFile = folder.appendingPathComponent(
-            "xterminio-probe-\(UUID().uuidString).tmp"
-        )
-        defer { try? FileManager.default.removeItem(at: temporaryFile) }
-        do {
-            let expected = Data("BLAZED X local probe".utf8)
-            try expected.write(to: temporaryFile, options: .atomic)
-            let received = try Data(contentsOf: temporaryFile)
-            return received == expected ? "Correcta" : "Falló: verificación"
-        } catch {
-            let diagnostic = error as NSError
-            return "Falló: \(diagnostic.domain) / \(diagnostic.code)"
-        }
-    }
-
-    private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
-            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            ?? "1.0"
-    }
-
-    private func versionLabel(
-        _ version: (beta: Int, publicBeta: Int?, build: String)
-    ) -> String {
-        if let publicBeta = version.publicBeta {
-            return language.text(
-                "settings.developer_public_beta_build",
-                Int64(version.beta),
-                Int64(publicBeta),
-                version.build
-            )
-        }
-        return language.text(
-            "settings.developer_beta_build",
-            Int64(version.beta),
-            version.build
-        )
-    }
-
-    @ViewBuilder
-    private func creditsRow(name: String, role: String, url: String) -> some View {
-        if let destination = URL(string: url) {
-            Link(destination: destination) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(name)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        Text(role)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(AppTheme.accent)
-                        .frame(width: 28, height: 28)
-                }
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel(language.text("accessibility.open_profile", name))
-        }
-    }
 }
