@@ -32,7 +32,7 @@ class LocalVisualAssetsTests(unittest.TestCase):
             self.assertTrue(self.image_file(asset).read_bytes().startswith(b"\xff\xd8\xff"))
         card = UI.split("private func hologramCardArtwork(", 1)[1].split(
             "private func nativeHologramCard(", 1)[0]
-        self.assertIn("ITunesBundledArtwork.hologram(artwork)", card)
+        self.assertIn("CatalogHologramImage(slot: slot, key: artwork)", card)
         self.assertNotIn("NexusRemoteArtwork", card)
 
     def test_local_backgrounds(self):
@@ -98,7 +98,7 @@ class LocalVisualAssetsTests(unittest.TestCase):
     def test_login_is_native(self):
         login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
             "private var officialLinks:", 1)[0]
-        for string in ('BOLSA EXTERNAL', 'ACCESO PRIVADO', 'TextField(', 'onEnter()', 'Text("ACTIVAR")', 'Image("BolsaLoginLogo")'):
+        for string in ('Text("BLAZED X")', 'TextField(', 'onEnter()', 'Text("ACTIVAR")', 'Color.black'):
             self.assertIn(string, login)
 
     def test_local_icon(self):
