@@ -4963,7 +4963,7 @@ private struct DRTExternalPanel: View {
         let glow = Color(red: 0.51, green: 0.84, blue: 0.80)
         return lucioCard {
             VStack(spacing: 12) {
-                lucioSectionTitle("AIMBOTS", subtitle: "Personaje fijo y opciones debajo", symbol: "scope")
+                lucioSectionTitle("OPCIONES", subtitle: "Selecciona una opción para el personaje", symbol: "scope")
                 VMCharacterModelView()
                     .frame(maxWidth: .infinity).frame(height: 320)
                     .background {
