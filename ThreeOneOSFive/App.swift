@@ -206,9 +206,9 @@ class AppState: ObservableObject {
 }
 
 
-// MARK: - Bolsa IOS compass experience
+// MARK: - BLAZED X iOS experience
 // Visual navigation control. Coordinates are shown only with location permission.
-// Brújula Lucio Cheats: rumbo físico del iPhone; servicios 3105 intactos.
+// BLAZED X: experiencia nativa del iPhone; servicios de la app intactos.
 final class CompassHeadingObserver: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var locationDescription = "Ubicación desactivada"
     @Published private(set) var coordinatesDescription = "Activa la ubicación para ver tu posición"
@@ -358,7 +358,7 @@ struct CompassEntryGate: View {
                 .frame(width: 55, height: 55)
                 .padding(.top, 5)
                 .padding(.trailing, 9)
-                .accessibilityLabel("Logo Bolsa")
+                .accessibilityLabel("Logo BLAZED X")
         }
         .preferredColorScheme(.dark)
         .onAppear { location.start() }
@@ -434,7 +434,7 @@ struct CompassEntryGate: View {
 
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Brújula interactiva")
+        .accessibilityLabel("BLAZED X interactivo")
         .accessibilityValue("\(degrees) grados")
         .accessibilityHint("Gira físicamente el iPhone para mover la brújula")
     }
@@ -463,7 +463,7 @@ private struct VMStoreStartupView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .white.opacity(0.4), radius: 13)
 
-                Text("Bolsa")
+                Text("BLAZED X")
                     .font(.system(size: 36, weight: .black, design: .rounded))
                     .tracking(2.6)
                     .foregroundStyle(
@@ -497,7 +497,7 @@ private struct VMStoreStartupView: View {
                 }
                 .animation(.easeInOut(duration: 2.15), value: animating)
                 Spacer()
-                Text("Bolsa  •  iOS")
+                Text("BLAZED X  •  iOS")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.40))
@@ -505,15 +505,15 @@ private struct VMStoreStartupView: View {
             }
         }
         .onAppear { animating = true }
-        .accessibilityLabel("Bolsa iniciando")
+        .accessibilityLabel("BLAZED X iniciando")
     }
 }
 
 
 @available(iOS 16.0, *)
 struct ITunesStoreActivateVoiceIntent: AppIntent {
-    static var title: LocalizedStringResource = "Activar Bolsa"
-    static var description = IntentDescription("Aplica las opciones que dejaste seleccionadas en Bolsa.")
+    static var title: LocalizedStringResource = "Activar BLAZED X"
+    static var description = IntentDescription("Aplica las opciones que dejaste seleccionadas en BLAZED X.")
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -524,7 +524,7 @@ struct ITunesStoreActivateVoiceIntent: AppIntent {
         let slots = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
         guard !slots.isEmpty, slots.count == ids.count,
               Set(slots.map { String(describing: $0.group) }).count == slots.count else {
-            return .result(dialog: "Abre Bolsa y selecciona primero tus opciones. Después di: activar Bolsa.")
+            return .result(dialog: "Abre BLAZED X y selecciona primero tus opciones. Después di: activar BLAZED X.")
         }
         do {
             let previousIDs = UserDefaults.standard.stringArray(forKey: "greeg.3105.ui-activated-slots.v1") ?? []
@@ -533,16 +533,16 @@ struct ITunesStoreActivateVoiceIntent: AppIntent {
                 .filter { !selectedGroups.contains(String(describing: $0.group)) }
             try DRTCombinedPatchCoordinator.apply(slots)
             UserDefaults.standard.set((retained + slots).map(\.rawValue), forKey: "greeg.3105.ui-activated-slots.v1")
-            return .result(dialog: "Bolsa activado correctamente.")
+            return .result(dialog: "BLAZED X activado correctamente.")
         } catch {
-            return .result(dialog: "No se pudo activar Bolsa: \(error.localizedDescription)")
+            return .result(dialog: "No se pudo activar BLAZED X: \(error.localizedDescription)")
         }
     }
 }
 
 @available(iOS 16.0, *)
 struct ITunesStoreDeactivateVoiceIntent: AppIntent {
-    static var title: LocalizedStringResource = "Desactivar Bolsa"
+    static var title: LocalizedStringResource = "Desactivar BLAZED X"
     static var description = IntentDescription("Restaura los archivos originales de la última combinación activada.")
     static var openAppWhenRun: Bool = false
 
@@ -550,14 +550,14 @@ struct ITunesStoreDeactivateVoiceIntent: AppIntent {
         let ids = UserDefaults.standard.stringArray(forKey: "greeg.3105.ui-activated-slots.v1") ?? []
         let slots = ids.compactMap { DRTBundledPatchSlot(rawValue: $0) }
         guard !slots.isEmpty, slots.count == ids.count else {
-            return .result(dialog: "No hay una combinación de Bolsa registrada como activada.")
+            return .result(dialog: "No hay una combinación de BLAZED X registrada como activada.")
         }
         do {
             let restored = try DRTCombinedPatchCoordinator.deactivate(slots)
             UserDefaults.standard.removeObject(forKey: "greeg.3105.ui-activated-slots.v1")
-            return .result(dialog: "Bolsa desactivado. Elementos restaurados: \(restored).")
+            return .result(dialog: "BLAZED X desactivado. Elementos restaurados: \(restored).")
         } catch {
-            return .result(dialog: "No se pudo desactivar Bolsa: \(error.localizedDescription)")
+            return .result(dialog: "No se pudo desactivar BLAZED X: \(error.localizedDescription)")
         }
     }
 }
