@@ -257,6 +257,17 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn('iOS 16 o superior', info)
         self.assertIn('String($0.suffix(4))', info)
 
+    def test_stats_uses_video_sections_without_career_mode_picker(self):
+        stats = UI.split('private func freeFireStatusDashboard(', 1)[1].split(
+            'private static let freeFireRankNames', 1
+        )[0]
+        self.assertIn('Text("CLASIFICATORIA")', stats)
+        self.assertIn('Text("PERFIL TÁCTICO · 6 EJES")', stats)
+        self.assertIn('tacticalProfile(profile)', stats)
+        self.assertIn('Text("RENDIMIENTO")', stats)
+        self.assertNotIn('NexusCareerModeButton3105(', stats)
+        self.assertNotIn('freeFireCareerMode', stats)
+
     def test_hologram_preview_selection_is_separate_from_server_authorization(self):
         choose = UI.split("private func chooseHomeHologram(", 1)[1].split(
             "private func hologramTile(", 1

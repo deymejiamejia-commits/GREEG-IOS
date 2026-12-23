@@ -3733,8 +3733,6 @@ private struct DRTExternalPanel: View {
     @State private var showingProfileID = false
     @State private var draftProfileID = ""
     @State private var draftProfileRegion = "br"
-    @State private var freeFireCareerMode = "ESCUADRA"
-    @State private var expandedCareerStats = false
     @State private var freeFireBusy = false
     @State private var freeFireLoadPhase = 0
     @State private var freeFireError: String?
@@ -4030,6 +4028,7 @@ private struct DRTExternalPanel: View {
 
     private func careerValue(_ profile: NexusFreeFireProfile, matching terms: [String]) -> String {
         profile.statistics.first { item in
+            !item.0.hasPrefix("BR · ") &&
             terms.contains { item.0.localizedCaseInsensitiveContains($0) }
         }?.1 ?? "—"
     }
@@ -4109,6 +4108,11 @@ private struct DRTExternalPanel: View {
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(BlazedRed.surface.opacity(0.9), in: shape)
             .overlay(shape.strokeBorder(BlazedRed.border))
+            HStack(spacing: 9) {
+                profileStatChip("K/D", value: kd)
+                profileStatChip("LIKES", value: profile.likes)
+                profileStatChip("TEMPORADA", value: profile.seasonId)
+            }
             HStack {
                 Text("ÍNDICE DE COMBATE").font(.system(size: 11, weight: .black, design: .monospaced))
                     .tracking(2)
@@ -4147,18 +4151,31 @@ private struct DRTExternalPanel: View {
                                  points: profile.csRankPoints, peak: profile.csMaxRank,
                                  tint: .white, symbol: "crown.fill")
             }
+            Text("CLASIFICATORIA")
+                .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(2)
+            HStack(spacing: 10) {
+                classificationCard("BATTLE ROYALE", rank: profile.rank,
+                                   points: profile.rankPoints, icon: "trophy.fill")
+                classificationCard("DUELO DE ESCUADRAS", rank: profile.csRank,
+                                   points: profile.csRankPoints, icon: "shield.fill")
+            }
             Text("PERFIL TÁCTICO · 6 EJES")
                 .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(2)
-            freeFireCareerReport(profile, tint: .white)
+            tacticalProfile(profile)
             Text("RENDIMIENTO")
                 .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(2)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(0..<min(6, profile.statistics.count), id: \.self) { index in
+                ForEach(0..<6, id: \.self) { index in
+                    let values: [(String, String)] = [
+                        ("K/D", kd), ("VICTORIAS", winRate),
+                        ("SUPERVIVENCIA", survival), ("PRECISIÓN", headshot),
+                        ("LIKES", profile.likes), ("CRÉDITO", profile.creditScore)
+                    ]
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(profile.statistics[index].0)
+                        Text(values[index].0)
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .lineLimit(2).foregroundStyle(.white.opacity(0.55))
-                        Text(profile.statistics[index].1)
+                        Text(values[index].1)
                             .font(.system(size: 23, weight: .black))
                             .lineLimit(1).minimumScaleFactor(0.6)
                         Capsule().fill(Color.white.opacity(0.65)).frame(height: 5)
@@ -4174,56 +4191,107 @@ private struct DRTExternalPanel: View {
         .foregroundStyle(.white)
     }
 
-    private func freeFireCareerReport(_ profile: NexusFreeFireProfile, tint: Color) -> some View {
-        let modes = ["SOLO", "DÚO", "ESCUADRA"]
-        let selected = modes.contains(freeFireCareerMode) ? freeFireCareerMode : "SOLO"
-        let prefix = "BR · \(selected) · "
-        let metrics = profile.statistics.compactMap { item -> (String, String)? in
-            guard item.0.hasPrefix(prefix) else { return nil }
-            return (String(item.0.dropFirst(prefix.count)), item.1)
-        }
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "chart.xyaxis.line")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 38, height: 38)
-                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("RENDIMIENTO DE CARRERA")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("BR · SIAMBHAU + FREE FIRE COMMUNITY")
-                        .font(.system(size: 9, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.56))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
+    private func classificationCard(_ title: String, rank: String,
+                                    points: String, icon: String) -> some View {
+        let details = freeFireRankDetails(rank)
+        let rankCode = Int(rank)
+        let progress = rankCode.map { min(1, max(0, Double($0 - 300) / 36)) } ?? 0
+        return HStack(spacing: 10) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.1), lineWidth: 5)
+                Circle().trim(from: 0, to: progress)
+                    .stroke(BlazedRed.line, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: icon).font(.system(size: 15, weight: .bold))
+            }.frame(width: 45, height: 45)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 8, weight: .black, design: .monospaced))
+                    .tracking(0.5).foregroundStyle(.white.opacity(0.55))
+                Text(details.name).font(.system(size: 11, weight: .bold))
+                    .lineLimit(2).minimumScaleFactor(0.7)
+                Text(points == "—" ? "—" : "\(points) PTS")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.55))
             }
-            HStack(spacing: 5) {
-                    ForEach(modes, id: \.self) { mode in
-                        NexusCareerModeButton3105(title: mode,
-                                                  selected: mode == selected,
-                                                  tint: tint) {
-                            freeFireCareerMode = mode
-                            expandedCareerStats = false
+            Spacer(minLength: 0)
+        }
+        .padding(12).frame(maxWidth: .infinity, minHeight: 78)
+        .background(BlazedRed.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(BlazedRed.border))
+    }
+
+    private func profileStatChip(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.5))
+            Text(value).font(.system(size: 15, weight: .black, design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+        .padding(10)
+        .background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(BlazedRed.border))
+    }
+
+    private func tacticalProfile(_ profile: NexusFreeFireProfile) -> some View {
+        let metrics: [(String, String, Double)] = [
+            ("EFICIENCIA", careerValue(profile, matching: ["WIN RATE", "VICTORIA %"]), 100),
+            ("LETALIDAD", careerValue(profile, matching: ["K/D", "KD RATIO"]), 5),
+            ("SUPERVIVENCIA", careerValue(profile, matching: ["SURVIVAL", "SUPERVIVENCIA"]), 100),
+            ("PRECISIÓN", careerValue(profile, matching: ["HEADSHOT", "PRECISIÓN"]), 100),
+            ("DAÑO", careerValue(profile, matching: ["AVERAGE DAMAGE", "DAÑO MEDIO"]), 5000),
+            ("ACTIVIDAD", careerValue(profile, matching: ["MATCHES", "PARTIDAS"]), 1000)
+        ]
+        return VStack(spacing: 14) {
+            GeometryReader { geometry in
+                let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                let radius = min(geometry.size.width, geometry.size.height) * 0.31
+                Canvas { context, _ in
+                    for ring in 1...4 {
+                        var grid = Path()
+                        for index in 0...6 {
+                            let angle = Double(index) * .pi / 3 - .pi / 2
+                            let factor = CGFloat(ring) / 4
+                            let point = CGPoint(x: center.x + CGFloat(cos(angle)) * radius * factor,
+                                                y: center.y + CGFloat(sin(angle)) * radius * factor)
+                            if index == 0 { grid.move(to: point) } else { grid.addLine(to: point) }
                         }
+                        context.stroke(grid, with: .color(BlazedRed.border), lineWidth: 0.8)
                     }
+                    var polygon = Path()
+                    for index in 0...6 {
+                        let metric = metrics[index % 6]
+                        let angle = Double(index) * .pi / 3 - .pi / 2
+                        let distance = radius * CGFloat(careerFraction(metric.1, scale: metric.2))
+                        let point = CGPoint(x: center.x + CGFloat(cos(angle)) * distance,
+                                            y: center.y + CGFloat(sin(angle)) * distance)
+                        if index == 0 { polygon.move(to: point) } else { polygon.addLine(to: point) }
+                    }
+                    context.fill(polygon, with: .color(BlazedRed.line.opacity(0.25)))
+                    context.stroke(polygon, with: .color(BlazedRed.line), lineWidth: 2)
                 }
-                .padding(4)
-                .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-            NexusCareerHologram3105(metrics: metrics, mode: selected, tint: tint)
-            if metrics.isEmpty {
-                Text("El proveedor no entregó estadísticas detalladas para este modo; el modelo 3D permanece visible.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .padding(12)
+                ForEach(0..<6, id: \.self) { index in
+                    let metric = metrics[index]
+                    let angle = Double(index) * .pi / 3 - .pi / 2
+                    VStack(spacing: 2) {
+                        Text(metric.0).font(.system(size: 8, weight: .black, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.55))
+                        Text(metric.1).font(.system(size: 10, weight: .bold, design: .monospaced))
+                    }
+                    .frame(width: 92)
+                    .position(x: center.x + CGFloat(cos(angle)) * radius * 1.36,
+                              y: center.y + CGFloat(sin(angle)) * radius * 1.31)
+                }
             }
+            .frame(height: 255)
+            Text("Datos disponibles del perfil actual")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.5))
         }
-        .padding(14)
-        .background(BlazedRed.surface.opacity(0.9),
-                    in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.11)))
+        .frame(maxWidth: .infinity)
+        .padding(16)
+        .background(BlazedRed.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(BlazedRed.border))
     }
 
     private static let freeFireRankNames = [
