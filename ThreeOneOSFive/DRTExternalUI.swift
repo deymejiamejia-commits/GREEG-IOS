@@ -2367,6 +2367,36 @@ private struct NexusSpaceBackdrop: View {
         .allowsHitTesting(false)
     }
 }
+private struct CatalogHologramImage<Content: View>: View {
+    @ObservedObject private var appearance = NexusInterfaceAppearance.shared
+    let slot: DRTBundledPatchSlot
+    let key: String
+    let content: (Image) -> Content
+
+    private var sources: [URL] {
+        let candidates = [DRTPrivatePatchMetadata.imageURL(for: slot), appearance.artwork(key)]
+        var urls: [URL] = []
+        for case let url? in candidates where url.scheme?.lowercased() == "https" && url.host != nil {
+            if !urls.contains(url) { urls.append(url) }
+        }
+        return urls
+    }
+
+    var body: some View {
+        NexusRemoteArtwork(urls: sources) { remote, loading in
+            if let remote {
+                content(remote)
+            } else if loading {
+                ProgressView().tint(.white)
+            } else if let name = ITunesBundledArtwork.hologram(key), let photo = UIImage(named: name) {
+                content(Image(uiImage: photo))
+            } else {
+                Image(systemName: "photo").accessibilityLabel("Imagen no disponible")
+            }
+        }
+    }
+}
+
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -2559,13 +2589,12 @@ private struct NexusNativeHome: View {
                 }.accessibilityLabel("Holograma anterior")
                 HStack(spacing: 10) {
                     Group {
-                        if item.slot == nil {
-                            Image(systemName: "circle.slash").font(.title2)
-                        } else if let name = ITunesBundledArtwork.hologram(item.key),
-                                  let photo = UIImage(named: name) {
-                            Image(uiImage: photo).resizable().scaledToFit()
+                        if let slot = item.slot {
+                            CatalogHologramImage(slot: slot, key: item.key) { image in
+                                image.resizable().scaledToFit()
+                            }
                         } else {
-                            Image(systemName: "photo").accessibilityLabel("Imagen no disponible")
+                            Image(systemName: "circle.slash").font(.title2)
                         }
                     }
                     .frame(width: 80, height: 76)
@@ -3814,7 +3843,7 @@ private struct DRTExternalPanel: View {
             guard available else { return }
             chooseHomeHologram(selected ? nil : slot)
         } label: {
-            hologramCardArtwork(title, artwork: artwork, selected: selected, available: available)
+            hologramCardArtwork(title, slot: slot, artwork: artwork, selected: selected, available: available)
         }
         .buttonStyle(.plain)
         .disabled(!available)
@@ -3823,7 +3852,7 @@ private struct DRTExternalPanel: View {
         .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en Bolsa")
     }
 
-    private func hologramCardArtwork(_ title: String, artwork: String?, selected: Bool, available: Bool) -> some View {
+    private func hologramCardArtwork(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?, selected: Bool, available: Bool) -> some View {
         let card = RoundedRectangle(cornerRadius: 20, style: .continuous)
         let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
 
@@ -3831,51 +3860,47 @@ private struct DRTExternalPanel: View {
             ZStack(alignment: .bottomLeading) {
                 Color.black
 
-                if let artwork, let name = ITunesBundledArtwork.hologram(artwork) {
-                    let image = Image(name)
-                    ZStack {
-                        // Full-bleed artwork extends beyond the edges before blurring,
-                        // so the rounded card never exposes a separate letterbox band.
-                        image.resizable()
-                            .interpolation(.high)
-                            .scaledToFill()
-                            .frame(width: geometry.size.width * 1.16,
-                                   height: geometry.size.height * 1.16)
-                            .clipped()
-                            .blur(radius: 9)
-                            .saturation(1.10)
-                            .overlay(Color.black.opacity(0.24))
-                            .accessibilityHidden(true)
+                if let artwork, let slot {
+                    CatalogHologramImage(slot: slot, key: artwork) { image in
+                        ZStack {
+                            // Full-bleed artwork extends beyond the edges before blurring,
+                            // so the rounded card never exposes a separate letterbox band.
+                            image.resizable()
+                                .interpolation(.high)
+                                .scaledToFill()
+                                .frame(width: geometry.size.width * 1.16,
+                                       height: geometry.size.height * 1.16)
+                                .clipped()
+                                .blur(radius: 9)
+                                .saturation(1.10)
+                                .overlay(Color.black.opacity(0.24))
+                                .accessibilityHidden(true)
 
-                        // Preserve the complete weapon silhouette on top of the
-                        // full-bleed layer. Feather and lighten the dark source edges
-                        // instead of showing a hard rectangular strip.
-                        image.resizable()
-                            .interpolation(.high)
-                            .antialiased(true)
-                            .scaledToFit()
-                            .mask {
-                                LinearGradient(stops: [
-                                    .init(color: .clear, location: 0),
-                                    .init(color: .white, location: 0.06),
-                                    .init(color: .white, location: 0.94),
-                                    .init(color: .clear, location: 1)
-                                ], startPoint: .top, endPoint: .bottom)
-                            }
-                            .frame(width: geometry.size.width,
-                                   height: geometry.size.height)
-                            .saturation(1.08)
-                            .contrast(1.03)
-                            .blendMode(.lighten)
+                            // Preserve the complete weapon silhouette on top of the
+                            // full-bleed layer. Feather and lighten the dark source edges
+                            // instead of showing a hard rectangular strip.
+                            image.resizable()
+                                .interpolation(.high)
+                                .antialiased(true)
+                                .scaledToFit()
+                                .mask {
+                                    LinearGradient(stops: [
+                                        .init(color: .clear, location: 0),
+                                        .init(color: .white, location: 0.06),
+                                        .init(color: .white, location: 0.94),
+                                        .init(color: .clear, location: 1)
+                                    ], startPoint: .top, endPoint: .bottom)
+                                }
+                                .frame(width: geometry.size.width,
+                                       height: geometry.size.height)
+                                .saturation(1.08)
+                                .contrast(1.03)
+                                .blendMode(.lighten)
+                        }
+                        .compositingGroup()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
                     }
-                    .compositingGroup()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
-                } else if artwork != nil {
-                    Image(systemName: "photo")
-                        .font(.system(size: 19, weight: .light))
-                        .foregroundStyle(.white.opacity(0.36))
-                        .accessibilityLabel("Imagen no disponible")
                 } else {
                     Image(systemName: "circle.slash")
                         .font(.system(size: 27, weight: .light))
@@ -3943,8 +3968,9 @@ private struct DRTExternalPanel: View {
                 if let asset {
                     HStack(spacing: 12) {
                         Group {
-                            if let name = ITunesBundledArtwork.hologram(asset) { Image(name).resizable().scaledToFit() }
-                            else { Image(systemName: "sparkles").font(.title).foregroundStyle(glow) }
+                            CatalogHologramImage(slot: slot, key: asset) { image in
+                                image.resizable().scaledToFit()
+                            }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .aspectRatio(imageAspect, contentMode: .fit)
