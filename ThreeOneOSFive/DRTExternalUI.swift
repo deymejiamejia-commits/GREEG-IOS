@@ -1747,21 +1747,21 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let key = SCNNode()
         key.light = SCNLight()
         key.light?.type = .omni
-        key.light?.intensity = 550
+        key.light?.intensity = 260
         key.position = SCNVector3(2.3, 3.0, 4.0)
         scene.rootNode.addChildNode(key)
 
         let fill = SCNNode()
         fill.light = SCNLight()
         fill.light?.type = .omni
-        fill.light?.intensity = 180
+        fill.light?.intensity = 75
         fill.position = SCNVector3(-2.0, 1.2, 2.5)
         scene.rootNode.addChildNode(fill)
 
         let cyanRim = SCNNode()
         cyanRim.light = SCNLight()
         cyanRim.light?.type = .omni
-        cyanRim.light?.intensity = 420
+        cyanRim.light?.intensity = 0
         cyanRim.light?.color = UIColor.cyan
         cyanRim.position = SCNVector3(-2.8, 1.4, -2.2)
         scene.rootNode.addChildNode(cyanRim)
@@ -1769,7 +1769,7 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let magentaRim = SCNNode()
         magentaRim.light = SCNLight()
         magentaRim.light?.type = .omni
-        magentaRim.light?.intensity = 320
+        magentaRim.light?.intensity = 0
         magentaRim.light?.color = UIColor.magenta
         magentaRim.position = SCNVector3(2.6, 0.9, -2.0)
         scene.rootNode.addChildNode(magentaRim)
@@ -1777,8 +1777,8 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let ambient = SCNNode()
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
-        ambient.light?.intensity = 130
-        ambient.light?.color = UIColor.white
+        ambient.light?.intensity = 90
+        ambient.light?.color = UIColor(white: 0.82, alpha: 1)
         scene.rootNode.addChildNode(ambient)
 
         view.scene = scene
@@ -2108,19 +2108,19 @@ private struct NexusCareerHologram3105: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 3) {
                     Image(systemName: metric.symbol)
-                        .font(.system(size: compact ? 8 : 12, weight: .medium))
-                        .foregroundStyle(tint.opacity(0.82))
+                        .font(.system(size: compact ? 8 : 12, weight: .semibold))
+                        .foregroundStyle(Color.white)
                         .accessibilityHidden(true)
                     Text(metric.label)
                         .font(.system(size: compact ? 9 : 11, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.73))
+                        .foregroundStyle(Color.white)
                         .lineLimit(2)
                         .minimumScaleFactor(0.78)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
                 Text(metric.value)
-                    .font(.system(size: compact ? 20 : 24, weight: .medium))
+                    .font(.system(size: compact ? 20 : 24, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .lineLimit(1)
@@ -2130,20 +2130,19 @@ private struct NexusCareerHologram3105: View {
             }
             .padding(compact ? 8 : 12)
             .frame(maxWidth: .infinity, minHeight: compact ? 76 : 80, alignment: .leading)
-            .background(LinearGradient(colors: [Color(red: 0.055, green: 0.12, blue: 0.17),
-                                                 Color(red: 0.018, green: 0.047, blue: 0.077)],
+            .background(LinearGradient(colors: [Color(red: 0.68, green: 0.025, blue: 0.055),
+                                                 Color(red: 0.34, green: 0.008, blue: 0.025)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: shape)
-            .overlay(shape.strokeBorder(LinearGradient(colors: [tint.opacity(0.75), tint.opacity(0.12), tint.opacity(0.42)],
-                                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+            .overlay(shape.strokeBorder(Color(red: 1, green: 0.30, blue: 0.32).opacity(0.82), lineWidth: 1))
             .overlay(alignment: .bottomLeading) {
-                Capsule().fill(tint.opacity(0.75))
+                Capsule().fill(Color.white.opacity(0.92))
                     .frame(width: 16, height: 2)
                     .padding(.leading, 8)
                     .padding(.bottom, 3)
                     .accessibilityHidden(true)
             }
-            .shadow(color: Color.black.opacity(0.45), radius: 6, y: 4)
+            .shadow(color: Color.black.opacity(0.24), radius: 3, y: 2)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -2660,7 +2659,7 @@ private struct NexusNativeHome: View {
             Text("FREE FIRE   ·   PERFIL").font(.caption2.monospaced()).opacity(0.6)
             Text("Estadísticas").font(.largeTitle.weight(.black))
             if let p = profile {
-                card {
+                statsCard {
                     HStack {
                         avatar
                         VStack(alignment: .leading) {
@@ -2681,9 +2680,9 @@ private struct NexusNativeHome: View {
                 if metrics.isEmpty { Text("Sin estadísticas disponibles") }
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(metrics.indices, id: \.self) { i in
-                        card {
-                            Text(metrics[i].0.uppercased()).font(.caption2).foregroundStyle(.secondary)
-                            Text(metrics[i].1).font(.title3.bold())
+                        statsCard {
+                            Text(metrics[i].0.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(.white)
+                            Text(metrics[i].1).font(.title3.bold()).foregroundStyle(.white)
                             if metrics[i].1.hasSuffix("%"), let v = Double(metrics[i].1.dropLast()) {
                                 ProgressView(value: min(100, max(0, v)), total: 100).tint(BlazedRed.light)
                             }
@@ -2696,12 +2695,27 @@ private struct NexusNativeHome: View {
         }
     }
 
+    private func statsCard<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return VStack(alignment: .leading, spacing: 12, content: content)
+            .padding(15)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                LinearGradient(colors: [Color(red: 0.62, green: 0.018, blue: 0.045),
+                                        Color(red: 0.30, green: 0.006, blue: 0.022)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: shape
+            )
+            .overlay(shape.strokeBorder(Color.white.opacity(0.32), lineWidth: 0.9))
+            .shadow(color: Color.black.opacity(0.22), radius: 4, y: 2)
+    }
+
     private func rankTile(_ title: String, _ rank: String, _ points: String) -> some View {
-        card {
-            Text(title).font(.caption2.bold())
-            Image(systemName: "shield.fill").font(.largeTitle).foregroundStyle(BlazedRed.light.gradient)
-            Text(rank).bold()
-            Text(points + " PTS").font(.caption.monospaced())
+        statsCard {
+            Text(title).font(.caption2.bold()).foregroundStyle(.white)
+            Image(systemName: "shield.fill").font(.largeTitle).foregroundStyle(.white)
+            Text(rank).bold().foregroundStyle(.white)
+            Text(points + " PTS").font(.caption.monospaced()).foregroundStyle(.white)
         }
     }
 
@@ -2715,8 +2729,8 @@ private struct NexusNativeHome: View {
         }
         return Group {
             if values.count == 6 {
-                card {
-                    Text("PERFIL TÁCTICO").font(.caption.bold())
+                statsCard {
+                    Text("PERFIL TÁCTICO").font(.caption.bold()).foregroundStyle(.white)
                     Canvas { ctx, size in
                         func polygon(_ scale: Double, data: Bool = false) -> Path {
                             var path = Path()
@@ -2735,10 +2749,10 @@ private struct NexusNativeHome: View {
                         ctx.fill(polygon(1, data: true), with: .color(BlazedRed.action.opacity(0.44)))
                         ctx.stroke(polygon(1, data: true), with: .color(BlazedRed.light), lineWidth: 1.5)
                     }.frame(height: 208)
-                    Text("Desde arriba, en sentido horario · valor / escala").font(.caption2)
+                    Text("Desde arriba, en sentido horario · valor / escala").font(.caption2).foregroundStyle(.white)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
                         ForEach(fields.indices, id: \.self) { i in
-                            Text("\(fields[i].0)  \(fields[i].1) / \(Int(fields[i].2))").font(.caption2.monospaced())
+                            Text("\(fields[i].0)  \(fields[i].1) / \(Int(fields[i].2))").font(.caption2.monospaced()).foregroundStyle(.white)
                         }
                     }
                 }
