@@ -189,7 +189,9 @@ def validate_antenna_variant(
         raise PackageEnvelopeError("Antenna replacement matches normal replacement")
 
 
-def resolve_render_slot_sources(app_id: str, catalog: dict, load_package) -> dict[str, str]:
+def resolve_render_slot_sources(
+    app_id: str, catalog: dict, load_package, requested_slot: str | None = None,
+) -> dict[str, str]:
     """Resolve mislabeled Render disk paths without moving or rewriting originals.
 
     The December 2026 disk audit verified that files stored at *_antena have
@@ -202,6 +204,10 @@ def resolve_render_slot_sources(app_id: str, catalog: dict, load_package) -> dic
     mapping: dict[str, str] = {}
     entries = catalog.get("slots", {})
     for antenna, normal in ANTENNA_NORMAL_PAIRS.items():
+        # Package delivery validates only the requested pair. A damaged
+        # antenna pair must not block unrelated holograms, textures, or aims.
+        if requested_slot is not None and requested_slot not in {antenna, normal}:
+            continue
         a_entry, n_entry = entries.get(antenna), entries.get(normal)
         if not isinstance(a_entry, dict) or not isinstance(n_entry, dict):
             raise PackageEnvelopeError("Required Render option missing")
