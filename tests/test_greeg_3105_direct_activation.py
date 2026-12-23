@@ -58,9 +58,13 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn(".clipShape(card)", tile)
         self.assertIn("Color.black", tile)
         self.assertIn(".interpolation(.high)", tile)
+        # Artwork fills the card edge-to-edge; a second fit layer or
+        # lighten blend reintroduces letterboxing and the washed-out look.
         self.assertIn(".scaledToFill()", tile)
-        self.assertIn(".scaledToFit()", tile)
-        self.assertIn(".blendMode(.lighten)", tile)
+        self.assertNotIn(".scaledToFit()", tile)
+        self.assertNotIn(".blendMode(.lighten)", tile)
+        self.assertIn(".clipped()", tile)
+        self.assertIn(".allowsHitTesting(false)", tile)
         self.assertIn("selectionColor = BlazedRed.light", tile)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", tile)
     def test_activation_persists_only_after_real_apply_or_confirmed_receipt(self):
@@ -232,7 +236,10 @@ class DirectActivationTests(unittest.TestCase):
         tabs = UI.split("private func interfaceTabs(", 1)[1].split(
             "private func hologramTab(", 1
         )[0]
-        self.assertIn("selected != .status || $0 != .holograms", tabs)
+        # Statistics exposes only Home; the Holograms tab is hidden there.
+        self.assertIn("selected == .status", tabs)
+        self.assertIn("$0 == .home", tabs)
+        self.assertNotIn("hologramTab(tab.title", tabs.split("if selected == tab", 1)[0])
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\\nprivate struct DRTExternalPanel: View {", 1
         )[0]
