@@ -37,8 +37,13 @@ class LocalVisualAssetsTests(unittest.TestCase):
 
     def test_local_backgrounds(self):
         for name in ("ITunesLoginBackdrop", "NexusCharacterStudioBG", "NexusHologramStudioBG"):
-            self.assertIn(name, UI)
             self.assertTrue(self.image_file(name).read_bytes().startswith(b"\xff\xd8\xff"))
+        editorial = UI.split("private struct NexusEditorialBackground:", 1)[1].split(
+            "private struct DRTExternalLogin:", 1
+        )[0]
+        self.assertIn("Image(name)", editorial)
+        self.assertNotIn("URLSession", editorial)
+        self.assertNotIn("https://", editorial)
         editorial = UI.split("private struct NexusEditorialBackground:", 1)[1].split(
             "private struct DRTExternalLogin:", 1)[0]
         self.assertNotIn("URLSession", editorial)
