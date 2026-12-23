@@ -1337,7 +1337,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         } else {
             order = defaults
         }
-        let visible = order.filter { $0 == .home || pageEnabled($0.rawValue) }
+        let visible = order.filter { $0 == .home || $0 == .catalog || pageEnabled($0.rawValue) }
         return visible.contains(.home) ? visible : [.home]
     }
 
@@ -2401,6 +2401,7 @@ private final class IndependentCatalogStore: ObservableObject {
 }
 
 private struct IndependentCatalogView: View {
+    let onClose: () -> Void
     @StateObject private var store = IndependentCatalogStore.shared
     @State private var category = "Todos"
     private var categories: [String] { ["Todos"] + Array(Set(store.packages.map { $0.category })).sorted() }
@@ -2417,6 +2418,9 @@ private struct IndependentCatalogView: View {
                             Text("CATÁLOGO INDEPENDIENTE").font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
                         }
                         Spacer()
+                        Button(action: onClose) {
+                            Image(systemName: "chevron.left").foregroundStyle(.white).frame(width: 42, height: 42).background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 13))
+                        }
                         Button { Task { await store.refresh() } } label: {
                             Image(systemName: "arrow.clockwise").foregroundStyle(.white).frame(width: 42, height: 42).background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 13))
                         }.disabled(store.isLoading)
@@ -3939,7 +3943,7 @@ private struct DRTExternalPanel: View {
         }
         return Group {
         if page == .catalog {
-            IndependentCatalogView()
+            IndependentCatalogView(onClose: closeNativePage)
         } else {
         ScrollView {
             VStack(alignment: .leading, spacing: 13) {
@@ -4044,7 +4048,7 @@ private struct DRTExternalPanel: View {
             .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            interfaceTabs(selected: page == .holograms ? .holograms : nil, compact: true)
+            interfaceTabs(selected: page == .holograms ? .holograms : page == .catalog ? .catalog : nil, compact: true)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: 600)
