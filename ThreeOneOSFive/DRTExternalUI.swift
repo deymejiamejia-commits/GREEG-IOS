@@ -2429,6 +2429,15 @@ private extension NexusInterfaceAppearance {
     }
 }
 
+private enum BlazedRed {
+    static let base = Color(red: 0.12, green: 0.008, blue: 0.018)
+    static let surface = Color(red: 0.24, green: 0.016, blue: 0.035)
+    static let raised = Color(red: 0.39, green: 0.025, blue: 0.052)
+    static let action = Color(red: 0.78, green: 0.035, blue: 0.085)
+    static let light = Color(red: 1, green: 0.34, blue: 0.36)
+    static let border = light.opacity(0.48)
+}
+
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -2450,8 +2459,8 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
-    private let blue = Color(red: 0.78, green: 0.80, blue: 0.84)
-    private let panel = Color(red: 0.075, green: 0.078, blue: 0.084)
+    private let blue = BlazedRed.light
+    private let panel = BlazedRed.raised
 
     private struct Marker {
         let title: String
@@ -2518,8 +2527,8 @@ private struct NexusNativeHome: View {
     private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 14, content: content)
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.08)))
+            .background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(BlazedRed.border))
     }
 
     var body: some View {
@@ -2563,16 +2572,16 @@ private struct NexusNativeHome: View {
                             Image(systemName: icons[i]).font(.headline)
                             Text(titles[i]).font(.caption2.bold())
                         }.frame(maxWidth: .infinity, minHeight: 52)
-                        .background(.white.opacity(tab == i ? 0.15 : 0), in: Capsule())
+                        .background(BlazedRed.action.opacity(tab == i ? 1 : 0), in: Capsule())
                         .opacity(tab == i ? 1 : 0.55)
                     }.accessibilityAddTraits(tab == i ? .isSelected : [])
                 }
-            }.padding(6).background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().stroke(.white.opacity(0.15)))
+            }.padding(6).background(BlazedRed.surface, in: Capsule())
+            .overlay(Capsule().stroke(BlazedRed.border))
             .padding(.horizontal, 22).padding(.bottom, 4)
         }
-        .foregroundStyle(.white).buttonStyle(.plain)
-        .background(Color(white: 0.035).ignoresSafeArea())
+        .foregroundStyle(.white).tint(BlazedRed.light).buttonStyle(.plain)
+        .background(BlazedRed.base.ignoresSafeArea())
         .task(id: picker) {
             guard let item = picker, let data = try? await item.loadTransferable(type: Data.self),
                   let photo = UIImage(data: data),
@@ -2614,7 +2623,7 @@ private struct NexusNativeHome: View {
                         }
                     }
                     .frame(width: 80, height: 76)
-                    .background(.black, in: RoundedRectangle(cornerRadius: 14))
+                    .background(BlazedRed.raised, in: RoundedRectangle(cornerRadius: 14))
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: title).font(.headline.weight(.black))
@@ -2645,14 +2654,14 @@ private struct NexusNativeHome: View {
             HStack {
                 Button(action: activateSelection) {
                     Label(isWorking ? "ESPERA" : "ACTIVAR", systemImage: "play.fill")
-                        .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(.black)
-                        .background(LinearGradient(colors: [.white, Color(white: 0.72), .white],
+                        .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(.white)
+                        .background(LinearGradient(colors: [BlazedRed.action, BlazedRed.raised],
                             startPoint: .top, endPoint: .bottom), in: Capsule())
                 }.disabled(!canActivate || isWorking).opacity(canActivate ? 1 : 0.5)
                 Button { openPage(.holograms) } label: {
                     Label("ATAJOS", systemImage: "bolt.fill")
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(.white.opacity(0.05), in: Capsule())
+                        .background(BlazedRed.raised, in: Capsule())
                 }
             }.font(.caption.bold())
         }
@@ -2688,7 +2697,7 @@ private struct NexusNativeHome: View {
                             Text(metrics[i].0.uppercased()).font(.caption2).foregroundStyle(.secondary)
                             Text(metrics[i].1).font(.title3.bold())
                             if metrics[i].1.hasSuffix("%"), let v = Double(metrics[i].1.dropLast()) {
-                                ProgressView(value: min(100, max(0, v)), total: 100).tint(.white)
+                                ProgressView(value: min(100, max(0, v)), total: 100).tint(BlazedRed.light)
                             }
                         }
                     }
@@ -2702,7 +2711,7 @@ private struct NexusNativeHome: View {
     private func rankTile(_ title: String, _ rank: String, _ points: String) -> some View {
         card {
             Text(title).font(.caption2.bold())
-            Image(systemName: "shield.fill").font(.largeTitle).foregroundStyle(.orange.gradient)
+            Image(systemName: "shield.fill").font(.largeTitle).foregroundStyle(BlazedRed.light.gradient)
             Text(rank).bold()
             Text(points + " PTS").font(.caption.monospaced())
         }
@@ -2733,10 +2742,10 @@ private struct NexusNativeHome: View {
                             return path
                         }
                         for n in 1...4 {
-                            ctx.stroke(polygon(Double(n)/4), with: .color(.white.opacity(0.15)), lineWidth: 1)
+                            ctx.stroke(polygon(Double(n)/4), with: .color(BlazedRed.border), lineWidth: 1)
                         }
-                        ctx.fill(polygon(1, data: true), with: .color(.white.opacity(0.09)))
-                        ctx.stroke(polygon(1, data: true), with: .color(.white), lineWidth: 1.5)
+                        ctx.fill(polygon(1, data: true), with: .color(BlazedRed.action.opacity(0.44)))
+                        ctx.stroke(polygon(1, data: true), with: .color(BlazedRed.light), lineWidth: 1.5)
                     }.frame(height: 208)
                     Text("Desde arriba, en sentido horario · valor / escala").font(.caption2)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
@@ -2766,15 +2775,15 @@ private struct NexusNativeHome: View {
             .font(.subheadline.weight(.semibold))
             Spacer(minLength: 0)
             Image(systemName: "waveform.path")
-                .foregroundStyle(Color(red: 0.16, green: 0.98, blue: 0.43))
+                .foregroundStyle(BlazedRed.light)
                 .font(.system(size: 20, weight: .semibold))
         }
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(red: 0.015, green: 0.11, blue: 0.06),
+        .background(BlazedRed.raised,
                     in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18)
-            .strokeBorder(Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.44)))
+            .strokeBorder(BlazedRed.light.opacity(0.44)))
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .accessibilityElement(children: .combine)
     }
@@ -2783,7 +2792,7 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                Color(white: 0.045)
+                RadialGradient(colors: [BlazedRed.raised, BlazedRed.base], center: .center, startRadius: 0, endRadius: size.width * 0.72)
                 Canvas { ctx, size in
                     var lines = Path()
                     for x in stride(from: CGFloat.zero, to: size.width, by: 20) {
@@ -2794,10 +2803,10 @@ private struct NexusNativeHome: View {
                         lines.move(to: CGPoint(x: 0, y: y))
                         lines.addLine(to: CGPoint(x: size.width, y: y))
                     }
-                    ctx.stroke(lines, with: .color(.white.opacity(0.055)), lineWidth: 0.6)
+                    ctx.stroke(lines, with: .color(BlazedRed.light.opacity(0.20)), lineWidth: 0.6)
                 }
                 Ellipse()
-                    .strokeBorder(Color.white.opacity(0.85),
+                    .strokeBorder(BlazedRed.light,
                                   lineWidth: 0.5)
                     .frame(width: size.width * 0.74, height: 54)
                     .shadow(color: Color.white.opacity(0.25), radius: 8)
@@ -2805,7 +2814,7 @@ private struct NexusNativeHome: View {
                     .allowsHitTesting(false)
                 VStack {
                     HStack {
-                        Text("● PATCH CONTROL").padding(10).background(.black, in: Capsule())
+                        Text("● PATCH CONTROL").padding(10).background(BlazedRed.raised, in: Capsule())
                         Spacer()
                         avatar
                     }
@@ -2851,7 +2860,7 @@ private struct NexusNativeHome: View {
                         line.addLine(to: target)
                         let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot ||
                             selection == marker.slot || selection == marker.antennaSlot
-                        context.stroke(line, with: .color((selected ? Color.white.opacity(0.78) : Color.white.opacity(0.16))),
+                        context.stroke(line, with: .color((selected ? BlazedRed.light : BlazedRed.border)),
                                        lineWidth: selected ? 1.15 : 0.8)
                     }
                 }
@@ -2864,7 +2873,7 @@ private struct NexusNativeHome: View {
                     let antennaSelected = activeSlot == marker.antennaSlot || selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(70, marker.button.y * size.height)
-                    let color = selected || antennaSelected ? Color.white : Color.white.opacity(0.48)
+                    let color = selected || antennaSelected ? Color.white : BlazedRed.light.opacity(0.8)
                     Button {
                         if expanded {
                             // Cerrar las variantes no debe cambiar ni borrar la opción elegida.
@@ -2888,10 +2897,10 @@ private struct NexusNativeHome: View {
                         .foregroundStyle(selected ? Color.white : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
                         .frame(height: 34)
-                        .background(selected ? Color.white.opacity(0.16) : panel.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? Color.white : Color.white.opacity(0.16), lineWidth: 1))
+                        .background(selected ? BlazedRed.action : panel.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? BlazedRed.light : BlazedRed.border, lineWidth: 1))
                         
-                        .shadow(color: selected ? Color.white.opacity(0.48) : .black.opacity(0.20),
+                        .shadow(color: selected ? BlazedRed.light.opacity(0.8) : .black.opacity(0.20),
                                 radius: selected ? 10 : 2, y: 1)
                         .animation(.spring(response: 0.32, dampingFraction: 0.65), value: selected)
                         .frame(minHeight: 44)
@@ -2911,10 +2920,10 @@ private struct NexusNativeHome: View {
                                     .font(.system(size: 10, weight: .heavy))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
-                                    .foregroundStyle(selection == marker.slot ? Color.black : Color.white.opacity(0.9))
+                                    .foregroundStyle(selection == marker.slot ? Color.white : Color.white.opacity(0.9))
                                     .frame(width: 130, height: 32)
-                                    .background(selection == marker.slot ? Color.white : panel, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(selection == marker.slot ? Color.white : Color.white.opacity(0.16)))
+                                    .background(selection == marker.slot ? BlazedRed.action : panel, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(selection == marker.slot ? BlazedRed.light : BlazedRed.border))
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                             }
@@ -2930,10 +2939,10 @@ private struct NexusNativeHome: View {
                                     .font(.system(size: 10, weight: .heavy))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
-                                    .foregroundStyle(antennaSelected ? Color.black : Color.white.opacity(0.9))
+                                    .foregroundStyle(antennaSelected ? Color.white : Color.white.opacity(0.9))
                                     .frame(width: 130, height: 32)
-                                    .background(antennaSelected ? Color.white : panel, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(antennaSelected ? Color.white : Color.white.opacity(0.16)))
+                                    .background(antennaSelected ? BlazedRed.action : panel, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(antennaSelected ? BlazedRed.light : BlazedRed.border))
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                             }
@@ -2949,7 +2958,7 @@ private struct NexusNativeHome: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.14)))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(BlazedRed.border))
     }
 }
 
@@ -3653,9 +3662,9 @@ private struct DRTExternalPanel: View {
                 HStack(spacing: 12) {
                     Image(systemName: "square.stack.3d.up.fill")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                        .foregroundStyle(BlazedRed.light)
                         .frame(width: 42, height: 42)
-                        .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+                        .background(BlazedRed.light.opacity(0.165), in: RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Bolsa")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
@@ -3673,7 +3682,7 @@ private struct DRTExternalPanel: View {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 18, weight: .bold))
                             .frame(width: 42, height: 42)
-                            .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+                            .background(BlazedRed.light.opacity(0.165), in: RoundedRectangle(cornerRadius: 13))
                             .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.12)))
                     }
                     .accessibilityLabel("Más secciones")
@@ -3695,7 +3704,7 @@ private struct DRTExternalPanel: View {
                             .foregroundStyle(.white.opacity(0.78))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .background(Color.white.opacity(0.07), in: Capsule())
+                            .background(BlazedRed.light.opacity(0.17), in: Capsule())
                             .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
                     }
                 }
@@ -3705,9 +3714,9 @@ private struct DRTExternalPanel: View {
                     HStack(spacing: 11) {
                         Image(systemName: shortcutHologramSelection == nil ? "hand.tap" : "checkmark.circle.fill")
                             .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.56, green: 0.88, blue: 0.84))
+                            .foregroundStyle(BlazedRed.light)
                             .frame(width: 36, height: 36)
-                            .background(Color(red: 0.56, green: 0.88, blue: 0.84).opacity(0.11),
+                            .background(BlazedRed.light.opacity(0.11),
                                         in: RoundedRectangle(cornerRadius: 11))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(shortcutHologramSelection == nil ? "Elige un holograma" : "Selección preparada")
@@ -3724,7 +3733,7 @@ private struct DRTExternalPanel: View {
                             .foregroundStyle(.white.opacity(0.40))
                     }
                     .padding(12)
-                    .background(Color.white.opacity(0.045),
+                    .background(BlazedRed.light.opacity(0.145),
                                 in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .strokeBorder(.white.opacity(0.10)))
@@ -3756,18 +3765,18 @@ private struct DRTExternalPanel: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: 600)
                 .frame(maxWidth: .infinity)
-                .background(Color.black.opacity(0.98))
+                .background(BlazedRed.surface)
         }
         .buttonStyle(.plain)
         .background {
             GeometryReader { proxy in
                 ZStack {
-                    Color.black
+                    BlazedRed.base
                     if page == .holograms {
                         NexusEditorialBackground(slot: "holograms", fallback: "NexusHologramStudioBG")
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .clipped()
-                            .overlay(Color.black.opacity(0.54))
+                            .overlay(BlazedRed.base.opacity(0.84))
                             .accessibilityHidden(true)
                     }
                     LinearGradient(
@@ -3811,7 +3820,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
-        let accent = Color(red: 0.22, green: 0.84, blue: 0.44)
+        let accent = BlazedRed.light
         return VStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.system(size: compact ? 17 : 19, weight: .semibold))
@@ -3823,10 +3832,10 @@ private struct DRTExternalPanel: View {
         }
         .foregroundStyle(selected ? accent : Color.white.opacity(0.52))
         .frame(maxWidth: .infinity, minHeight: compact ? 56 : 64)
-        .background(selected ? accent.opacity(0.11) : Color.white.opacity(0.035),
+        .background(selected ? accent.opacity(0.11) : BlazedRed.light.opacity(0.135),
                     in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-            .strokeBorder(selected ? accent.opacity(0.70) : Color.white.opacity(0.09),
+            .strokeBorder(selected ? accent.opacity(0.70) : BlazedRed.light.opacity(0.19),
                           lineWidth: 1))
     }
 
@@ -3864,7 +3873,7 @@ private struct DRTExternalPanel: View {
 
     private func hologramCardArtwork(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?, selected: Bool, available: Bool) -> some View {
         let card = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let emerald = Color(red: 0.16, green: 0.98, blue: 0.43)
+        let selectionColor = BlazedRed.light
 
         return GeometryReader { geometry in
             ZStack(alignment: .bottomLeading) {
@@ -3933,7 +3942,7 @@ private struct DRTExternalPanel: View {
                         .minimumScaleFactor(0.82)
                     Spacer(minLength: 0)
                     if selected {
-                        Circle().fill(emerald).frame(width: 7, height: 7)
+                        Circle().fill(selectionColor).frame(width: 7, height: 7)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -3947,18 +3956,18 @@ private struct DRTExternalPanel: View {
             if selected {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(emerald)
+                    .foregroundStyle(selectionColor)
                     .shadow(color: .black.opacity(0.5), radius: 4)
                     .padding(8)
             }
         }
-        .background(selected ? Color(red: 0.025, green: 0.10, blue: 0.045) : Color(red: 0.045, green: 0.06, blue: 0.09), in: card)
+        .background(selected ? BlazedRed.raised : BlazedRed.surface, in: card)
         .overlay(card.strokeBorder(
-            selected ? emerald : Color.white.opacity(0.22),
+            selected ? selectionColor : BlazedRed.border,
             lineWidth: selected ? 1.8 : 1
         ))
 
-        .shadow(color: selected ? emerald.opacity(0.33) : .clear,
+        .shadow(color: selected ? selectionColor.opacity(0.33) : .clear,
                 radius: selected ? 6 : 0, y: 3)
         .scaleEffect(selected ? 0.98 : 1)
         .animation(.spring(response: 0.30, dampingFraction: 0.70), value: selected)
