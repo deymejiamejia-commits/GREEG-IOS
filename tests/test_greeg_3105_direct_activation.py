@@ -202,7 +202,7 @@ class DirectActivationTests(unittest.TestCase):
 
     def test_home_shows_holograms_inline_in_a_horizontal_catalog(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
-            "\\nprivate struct DRTExternalPanel: View {", 1
+            "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         catalog = home.split("private var holoTile: some View {", 1)[1].split(
             "private var dashboard: some View {", 1
