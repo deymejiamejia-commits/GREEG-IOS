@@ -313,7 +313,7 @@ enum GREEGProtectedPatchDelivery {
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
         case mainThreadRequest, requestTimedOut, transportFailure
-        case forbidden, invalidPayload, packageNotPrepared
+        case forbidden, deviceVerificationFailed, invalidPayload, packageNotPrepared
         case decryptionFailed(String)
         case httpStatus(Int)
 
@@ -325,7 +325,8 @@ enum GREEGProtectedPatchDelivery {
             case .mainThreadRequest: return "La descarga protegida debe realizarse fuera del hilo principal."
             case .requestTimedOut: return "El servidor privado tardó demasiado en responder."
             case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
-            case .forbidden: return "La key no está autorizada para descargar este paquete."
+            case .forbidden: return "El servidor no autorizó esta key para este paquete."
+            case .deviceVerificationFailed: return "El servidor rechazó la firma de este dispositivo. Vuelve a registrar el dispositivo en la app o contacta al soporte de tu cuenta."
             case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
             case .packageNotPrepared: return "Abre la app y vuelve a guardar la combinación para preparar los paquetes privados antes de activar desde la app."
             case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \(reason)"
@@ -687,6 +688,13 @@ enum GREEGProtectedPatchDelivery {
         if error != nil { throw DeliveryError.transportFailure }
         guard let response = response as? HTTPURLResponse else {
             throw DeliveryError.transportFailure
+        }
+        if response.statusCode == 403,
+           let data,
+           let errorBody = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let detail = errorBody["detail"] as? String,
+           detail == "Client attestation rejected." {
+            throw DeliveryError.deviceVerificationFailed
         }
         if response.statusCode == 401 || response.statusCode == 403 {
             throw DeliveryError.forbidden
