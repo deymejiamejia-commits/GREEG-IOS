@@ -275,9 +275,11 @@ class DirectActivationTests(unittest.TestCase):
     def test_lucio_hides_three_holograms_without_removing_catalog_assets(self):
         remote = UI.split("var remoteOptions:", 1)[1].split("func catalogTitle", 1)[0]
         preview = UI.split("var previewHolograms:", 1)[1].split("func label(", 1)[0]
-        for key in ("holo_sangre", "holo_marihuana", "holo_fantasmas"):
-            self.assertIn(key.upper(), remote)
-            self.assertIn(key, preview)
+        for token in ("SANGRE", "MARIHUANA", "FANTASMA"):
+            self.assertIn(token, remote)
+            self.assertIn(token, preview)
+        self.assertIn('category != "hologram" || (!isLucioHiddenHologram(key) && !isLucioHiddenHologram(title))', remote)
+        self.assertIn('let identity = $0.id + " " + $0.title', preview)
         page = UI.split("private func nativeSectionsPage(", 1)[1].split(
             "private func interfaceTabs(", 1
         )[0]
