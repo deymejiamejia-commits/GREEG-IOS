@@ -36,9 +36,9 @@ enum AppPalette {
     static let textSecondary = adaptive(dark: 0x9AA3B2, light: 0x5A6472)
     static let textTertiary = adaptive(dark: 0x6B7484, light: 0x8A93A2)
 
-    static let accent = adaptive(dark: 0x3DDCC4, light: 0x0B9E8B)
-    static let accentSecondary = adaptive(dark: 0x8B7BFF, light: 0x6A5AE0)
-    static let accentSoft = adaptive(dark: 0x3DDCC4, light: 0x0B9E8B, darkAlpha: 0.16, lightAlpha: 0.12)
+    static let accent = adaptive(dark: 0xE7B84D, light: 0x9A6A12)
+    static let accentSecondary = adaptive(dark: 0x8B6BDB, light: 0x6240B8)
+    static let accentSoft = adaptive(dark: 0xE7B84D, light: 0x9A6A12, darkAlpha: 0.16, lightAlpha: 0.12)
 
     static let success = adaptive(dark: 0x4ADE80, light: 0x128A4B)
     static let warning = adaptive(dark: 0xFBBF24, light: 0xB47405)
@@ -352,11 +352,23 @@ struct AppPrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppType.bodyStrong)
-            .foregroundStyle(.black.opacity(0.86))
+            .foregroundStyle(LinearGradient(colors: [.white, Color(red: 0.96, green: 0.84, blue: 0.56)], startPoint: .top, endPoint: .bottom))
             .padding(.horizontal, AppSpacing.xl)
-            .frame(minHeight: 46)
-            .background(AppPalette.brandGradient, in: Capsule())
-            .opacity(configuration.isPressed ? 0.84 : 1)
+            .frame(minHeight: 50)
+            .background {
+                Capsule().fill(LinearGradient(
+                    colors: [Color(red: 0.15, green: 0.14, blue: 0.17), Color(red: 0.035, green: 0.035, blue: 0.05)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
+            }
+            .overlay {
+                Capsule().strokeBorder(LinearGradient(
+                    colors: [Color.white.opacity(0.88), AppPalette.accent, AppPalette.accentSecondary.opacity(0.85)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ), lineWidth: 1.5)
+            }
+            .shadow(color: AppPalette.accent.opacity(configuration.isPressed ? 0.18 : 0.32), radius: configuration.isPressed ? 5 : 12, y: 4)
+            .opacity(configuration.isPressed ? 0.90 : 1)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
