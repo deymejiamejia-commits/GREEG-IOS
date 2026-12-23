@@ -144,10 +144,10 @@ private struct VMFixedCharacterPanel: View {
 }
 
     private enum VMStoreTheme {
-    static let gold = Color(red: 0.12, green: 0.92, blue: 0.42)
+    static let gold = Color(red: 0.91, green: 0.70, blue: 0.28)
     static let goldLight = Color.white
-    static let purple = Color(red: 0.12, green: 0.92, blue: 0.42)
-    static let dark = Color(red: 0.004, green: 0.020, blue: 0.012)
+    static let purple = Color(red: 0.52, green: 0.34, blue: 0.92)
+    static let dark = Color(red: 0.012, green: 0.014, blue: 0.025)
     static let goldGradient = LinearGradient(
         colors: [.white, gold, .white],
         startPoint: .topLeading, endPoint: .bottomTrailing
@@ -392,7 +392,7 @@ private struct VMExternalExactLoginView: View {
 
     private func loginPanel(width: CGFloat) -> some View {
         let panel = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        let red = Color(red: 0.12, green: 0.90, blue: 0.38)
+        let red = Color(red: 0.91, green: 0.70, blue: 0.28)
 
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
@@ -401,7 +401,7 @@ private struct VMExternalExactLoginView: View {
                     .frame(width: 38, height: 3)
                     .shadow(color: red.opacity(0.75), radius: 7)
                     .accessibilityHidden(true)
-                Text("BOLSA EXTERNAL")
+                Text("BLAZED X")
                     .font(.system(size: 25, weight: .heavy))
                     .tracking(-0.6)
                     .foregroundStyle(.white)
@@ -551,16 +551,16 @@ private struct VMExternalExactLoginView: View {
 // DRT IOS EXTERNAL: interfaz nativa. No modifica los servicios de parche existentes.
 private enum Neon {
     // Paleta fija de luz hielo: blanco intenso, azul eléctrico y negro profundo.
-    static let red = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let pink = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let cyan = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let blue = Color(red: 0.06, green: 0.35, blue: 0.18)
-    static let green = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let electricBlue = Color(red: 0.12, green: 0.92, blue: 0.420)
+    static let red = Color(red: 0.88, green: 0.63, blue: 0.22)
+    static let pink = Color(red: 0.58, green: 0.39, blue: 0.96)
+    static let cyan = Color(red: 0.22, green: 0.68, blue: 1.00)
+    static let blue = Color(red: 0.08, green: 0.28, blue: 0.58)
+    static let green = Color(red: 0.25, green: 0.78, blue: 0.58)
+    static let electricBlue = Color(red: 0.18, green: 0.58, blue: 1.00)
     static let gold = Color.white
-    static let purple = Color(red: 0.12, green: 0.92, blue: 0.420)
-    static let ink = Color(red: 0.004, green: 0.020, blue: 0.012)
-    static let panel = Color(red: 0.008, green: 0.038, blue: 0.025)
+    static let purple = Color(red: 0.58, green: 0.36, blue: 0.96)
+    static let ink = Color(red: 0.006, green: 0.008, blue: 0.018)
+    static let panel = Color(red: 0.018, green: 0.022, blue: 0.045)
 }
 
 /// Plasma rojo continuo en el cuadro entero y electricidad dorada en las acciones.
@@ -1590,7 +1590,7 @@ private struct DRTExternalLogin: View {
                     message = "" // Solo anuncio de voz; no se muestra texto bajo ENTER.
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                announcer.announce("Bolsa, acceso autorizado")
+                announcer.announce("BLAZED X, acceso autorizado")
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 if !onAccepted(cleaned, result.expires_at, result.package_key) {
                     granted = false
@@ -3611,7 +3611,7 @@ private struct DRTExternalPanel: View {
                         .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Bolsa · INFORMACIÓN DEL PERFIL")
+                    Text("BLAZED X · INFORMACIÓN DEL PERFIL")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .tracking(0.7)
                         .foregroundStyle(.white.opacity(0.55))
@@ -3666,7 +3666,7 @@ private struct DRTExternalPanel: View {
                         .frame(width: 42, height: 42)
                         .background(BlazedRed.light.opacity(0.165), in: RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Bolsa")
+                        Text("BLAZED X")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .tracking(1.6)
                         Text("COLECCIÓN PRIVADA")
@@ -3868,7 +3868,7 @@ private struct DRTExternalPanel: View {
         .disabled(!available)
         .opacity(available ? 1 : 0.78)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en Bolsa")
+        .accessibilityHint(available ? "Seleccionar holograma" : "Paquete no disponible en BLAZED X")
     }
 
     private func hologramCardArtwork(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?, selected: Bool, available: Bool) -> some View {
@@ -4045,7 +4045,7 @@ private struct DRTExternalPanel: View {
             }
 
         }
-        .alert("Bolsa", isPresented: Binding(
+        .alert("BLAZED X", isPresented: Binding(
             get: { patchDiagnostic != nil },
             set: { if !$0 { patchDiagnostic = nil } }
         )) {
@@ -4113,10 +4113,10 @@ private struct DRTExternalPanel: View {
                 .accessibilityLabel("Cerrar herramientas 3105")
             }.preferredColorScheme(.dark)
         }
-        .alert("Bolsa", isPresented: $showingLucioInfo) {
+        .alert("BLAZED X", isPresented: $showingLucioInfo) {
             Button("Cerrar", role: .cancel) {}
         } message: {
-            Text("Bolsa 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
+            Text("BLAZED X 3105. Solo se confirma una opción cuando la operación finaliza. iOS: \(AppInfo.osVersion).")
         }
     }
 
@@ -4189,7 +4189,7 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(VMStoreTheme.goldGradient)
                     .frame(width: 33, height: 33)
 
-                Text("Bolsa")
+                Text("BLAZED X")
                     .font(.system(size: 22, weight: .black, design: .serif))
                     .tracking(1.2)
                 Text("EXTERNAL")
@@ -4937,7 +4937,7 @@ private struct DRTExternalPanel: View {
             switch packageError {
             case .targetAppUnavailable:
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. Bolsa no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
+                    return "iOS 27: no se pudo abrir el contenedor de Free Fire. BLAZED X no tiene verificado el acceso a archivos de otras aplicaciones. Revisa el registro MHA-C2; cambiar la lista de versiones no concede permisos."
                 }
                 return "No se pudo abrir el contenedor de Free Fire. Reconocer la versión de iOS no concede acceso a los archivos de otra app. Revisa el registro MHA-C2 y confirma que el juego esté instalado."
             case .unsafeTargetPath, .invalidProject:
@@ -5249,7 +5249,7 @@ private struct DRTHologramWeaponsSheet: View {
                     VStack(alignment: .leading, spacing: 21) {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Bolsa")
+                                Text("BLAZED X")
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .tracking(2.3)
                                     .foregroundStyle(violet)
