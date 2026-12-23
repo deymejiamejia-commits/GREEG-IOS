@@ -113,7 +113,7 @@ def _challenge(app_id: str, p: dict) -> dict:
             (id,app_id,license_hash,device_hash,purpose,request_scope,key_id,challenge_hash,expires_at)
             VALUES(?,?,?,?,?,?,?,?,?)
         """, (challenge_id, app_id, p["license_hash"], p["device_hash"],
-              p["purpose"], scope, key_id, hashlib.sha256(challenge.encode()).hexdigest(), now + 60))
+              p["purpose"], scope, key_id, hashlib.sha256(challenge.encode()).hexdigest(), now + 300))
     return {"challenge_id": challenge_id, "challenge": challenge}
 
 
@@ -182,7 +182,7 @@ def _verify(app_id: str, p: dict) -> dict:
         return {"attested": False}
     now = int(time.time())
     if (p["method"] != "POST" or p["path"] != p["request_scope"] or
-        not isinstance(p["sent_at_ms"], int) or abs(int(time.time()*1000)-p["sent_at_ms"]) > 60_000):
+        not isinstance(p["sent_at_ms"], int) or abs(int(time.time()*1000)-p["sent_at_ms"]) > 300_000):
         return {"attested": False}
     with _connect() as db:
         db.execute("BEGIN IMMEDIATE")

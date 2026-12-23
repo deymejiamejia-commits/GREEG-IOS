@@ -926,10 +926,7 @@ private enum AccessAPI {
 
     private static func request(_ key: String, activating: Bool) async throws -> KeyResponse {
         let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard normalizedKey.range(
-            of: #"^BOLSA EXTERNAL STORE GREGG [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$"#,
-            options: .regularExpression
-        ) != nil else { throw ValidationError.licenseDenied }
+        guard isCurrentKey(normalizedKey) else { throw ValidationError.licenseDenied }
         // El Release build inyecta la URL validada y ofuscada en este símbolo.
         // No leer Info.plist: minimize_release_surface.py elimina esa clave del IPA.
         let configured = DRTObfuscatedEndpoints.licenseValidationURL
@@ -937,7 +934,8 @@ private enum AccessAPI {
             of: "/activate", with: "/validate"
         )
         guard let url = URL(string: endpoint), url.scheme == "https",
-              url.host == "x-terminio-gregg-bot-new.onrender.com" else {
+              url.host == "blazedx-license-api.onrender.com",
+              url.path == (activating ? "/v1/licenses/activate" : "/v1/licenses/validate") else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
@@ -957,6 +955,13 @@ private enum AccessAPI {
         if http.statusCode == 401 || http.statusCode == 403 { throw ValidationError.licenseDenied }
         guard http.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(KeyResponse.self, from: data)
+    }
+
+    static func isCurrentKey(_ key: String) -> Bool {
+        key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().range(
+            of: #"^BLAZED-INYECTOR-PREMIUN-[A-Z0-9]{5}(?:-[A-Z0-9]{5}){2}$"#,
+            options: .regularExpression
+        ) != nil
     }
 
     static func activate(_ key: String) async throws -> KeyResponse {
@@ -1036,6 +1041,10 @@ struct DRTExternalRootView: View {
             return
         }
         guard let key = AccessKeyStore.load() else { return }
+        guard AccessAPI.isCurrentKey(key) else {
+            logout()
+            return
+        }
         do {
             let response = try await AccessAPI.validate(key)
             guard response.valid, !AccessKeyStore.hasExpired() else {
@@ -1064,6 +1073,10 @@ struct DRTExternalRootView: View {
 
     @MainActor private func revalidate() async {
         guard !validationInProgress, let key = authorizedKey else { return }
+        guard AccessAPI.isCurrentKey(key) else {
+            logout()
+            return
+        }
         if AccessKeyStore.hasExpired() {
             logout()
             return
@@ -1569,11 +1582,11 @@ private struct DRTExternalLogin: View {
                 case "expired": message = "Esta KEY ha vencido."
                 case "device_mismatch": message = "Esta KEY ya está vinculada a otro iPhone."
                 case "device_required": message = "Actualiza la app para verificar este dispositivo."
-                default: message = result.error ?? "La KEY no es válida."
+                default: message = result.message ?? result.error ?? "La KEY no es válida."
                 }
             }
         } catch is AccessAPI.ValidationError {
-            message = "La KEY fue revocada, vencida o no está autorizada. Ingresa otra KEY."
+            message = "La KEY no pertenece al emisor BLAZED X actual, fue revocada o venció. Ingresa una KEY nueva."
         } catch {
             // No conceder acceso sin confirmación del bot de licencias.
             granted = false

@@ -21,8 +21,8 @@ main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:8px
 .page{display:none;min-height:100%}.page.active{display:block}#home,#holograms{padding-top:12px}
 .hero{position:relative;min-height:min(66vh,640px);height:100%;border:1px solid var(--line);border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#184d7d 0,#09213d 35%,#030b17 76%);box-shadow:0 0 18px #0879d855,inset 0 0 30px #0a67aa33}
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 18% 18%,#168dff55,transparent 35%),radial-gradient(ellipse at 85% 80%,#0c5dbb66,transparent 40%),repeating-linear-gradient(135deg,transparent 0 23px,#2e9cff0c 24px 26px)}
-.hero-art{position:absolute;inset:4% 2% 3%;display:flex;align-items:center;justify-content:center}
-.hero-art:before{content:"ITUNES STORE";position:absolute;top:4%;font-size:clamp(24px,8vw,42px);font-weight:1000;letter-spacing:5px;color:#d7eaff;text-shadow:0 0 8px #168cff,0 0 24px #8b35ff;opacity:.82}
+.hero-art{position:absolute;inset:15% 2% 3%;display:flex;align-items:center;justify-content:center}
+.hero:after{content:"BLAZED X";position:absolute;top:12px;left:14px;right:14px;text-align:center;font-size:clamp(20px,7vw,34px);font-weight:1000;letter-spacing:4px;color:#d7eaff;text-shadow:0 0 8px #168cff,0 0 24px #8b35ff;opacity:.92;pointer-events:none}
 .hero-placeholder{color:#a9d9ff;font-weight:900;letter-spacing:3px;text-align:center}
 .target{position:absolute;min-width:90px;padding:9px 11px;border-radius:22px;background:#06101def;border:1.5px solid #51c9ff;box-shadow:0 0 10px #138dff88;color:#fff;font-size:10px;font-weight:900;letter-spacing:.8px}
 .target.selected,.holo.selected{border-color:var(--green);box-shadow:0 0 15px #00f58a99;color:#b9ffdf;background:#05251b}
