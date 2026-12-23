@@ -1340,6 +1340,7 @@ private struct BLAZEDXMaxInterface: View {
                             let selected = selectedTargets.contains(target)
                             let active = catalogStore.maxActiveTargets.contains(target)
                             let packageReady = catalogStore.hasPackage(for: target)
+                            let assignedPackage = catalogStore.packageTitle(for: target)
                             let left = target == "HEAD" || target == "CHEST"
                             let upper = target == "HEAD" || target == "NECK"
                             Button {
@@ -1347,8 +1348,8 @@ private struct BLAZEDXMaxInterface: View {
                             } label: {
                                 VStack(spacing: 3) {
                                     Text(target).font(.system(size: 10, weight: .black, design: .rounded)).tracking(0.3)
-                                    Text(active ? "ACTIVO" : (packageReady ? "PAQUETE OK" : "SIN PAQUETE"))
-                                        .font(.system(size: 7, weight: .heavy, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.7)
+                                    Text(active ? "ACTIVO" : (packageReady ? (assignedPackage ?? "PAQUETE OK") : (assignedPackage == nil ? "SIN PAQUETE" : "PENDIENTE")))
+                                        .font(.system(size: 6.5, weight: .heavy, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.55)
                                 }
                                 .foregroundStyle(.white).frame(width: min(76, w * 0.22), height: 52)
                                 .background((selected || active) ? red.opacity(0.72) : Color.black.opacity(0.90))
@@ -2635,6 +2636,10 @@ private final class IndependentCatalogStore: ObservableObject {
         return FileManager.default.fileExists(atPath: folder.appendingPathComponent(item.filename.replacingOccurrences(of: "/", with: "_")).path)
     }
 
+    func packageTitle(for target: String) -> String? {
+        package(for: target)?.name
+    }
+
     private func package(for target: String) -> IndependentCatalogPackage? {
         let aliases: [String: [String]] = [
             "HEAD": ["head", "cabeza"], "NECK": ["neck", "cuello"],
@@ -2642,9 +2647,10 @@ private final class IndependentCatalogStore: ObservableObject {
         ]
         guard currentMode == .max, let tokens = aliases[target] else { return nil }
         let matches = packages.filter { item in
-            let identity = (item.name + " " + item.filename + " " + item.description)
+            let identity = (item.name + " " + item.filename)
                 .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            return tokens.contains { identity.contains($0) }
+            let nameTokens = Set(identity.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty })
+            return tokens.contains { nameTokens.contains($0) }
         }
         return matches.count == 1 ? matches.first : nil
     }
