@@ -1154,7 +1154,7 @@ async def get_protected_catalog(
     try:
         sources = await asyncio.to_thread(
             resolve_render_slot_sources, request.app_id, stored,
-            local_storage.load_package,
+            local_storage.load_package, requested_slot=slot,
         )
         logical = logical_render_catalog(stored, sources)
         raw = json.dumps(logical, separators=(",", ":"), sort_keys=True).encode("utf-8")
