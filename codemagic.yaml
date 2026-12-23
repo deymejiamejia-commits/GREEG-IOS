@@ -339,10 +339,10 @@ workflows:
           # La ruta del artefacto solo se crea después de verificar el ZIP completo.
           CHECK_DIR="$(/usr/bin/mktemp -d)"
           trap 'rm -rf "$CHECK_DIR"; rm -f "$STAGED_ZIP"' EXIT
-          # Empaquetar con ditto: conserva los enlaces simbólicos y los modos
-          # Unix del bundle .app (zip puede aplanarlos o alterar metadatos).
-          # --keepParent deja Payload/ como única carpeta de nivel superior.
-          /usr/bin/ditto -c -k --keepParent "$OUTPUT_DIR/Payload" "$STAGED_ZIP"
+          # Usar el mismo ZIP estándar que el flujo de GitHub Actions. Algunos
+          # instaladores externos no reconocen el contenedor ZIP de ditto.
+          # -X omite metadatos de macOS y Payload/ queda en la raíz de la IPA.
+          (cd "$OUTPUT_DIR" && /usr/bin/zip -q -r -X -9 "$STAGED_ZIP" Payload)
           test -s "$STAGED_ZIP"
           /usr/bin/unzip -tq "$STAGED_ZIP"
           echo "=== Estructura real del archivo IPA ==="
