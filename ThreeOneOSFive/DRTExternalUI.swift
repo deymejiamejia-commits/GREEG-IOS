@@ -1071,6 +1071,7 @@ struct DRTExternalRootView: View {
     @State private var restoring = true
     @State private var authorizationNotified = false
     @State private var validationInProgress = false
+    @State private var selectedInterface: String?
 
     init(onAuthorized: @escaping () -> Void) {
         self.onAuthorized = onAuthorized
@@ -1082,7 +1083,16 @@ struct DRTExternalRootView: View {
     var body: some View {
         Group {
             if authorizedKey != nil {
-                DRTExternalPanel()
+                if selectedInterface == "max" {
+                    BLAZEDXMaxInterface(onBack: { selectedInterface = nil })
+                } else if selectedInterface == "normal" {
+                    DRTExternalPanel()
+                } else {
+                    BLAZEDXInterfaceSelector(
+                        onNormal: { selectedInterface = "normal" },
+                        onMax: { selectedInterface = "max" }
+                    )
+                }
             } else if restoring {
                 ZStack {
                     Color.black.ignoresSafeArea()
@@ -1204,7 +1214,178 @@ struct DRTExternalRootView: View {
     @MainActor private func logout() {
         AccessKeyStore.remove()
         authorizedKey = nil
+        selectedInterface = nil
         authorizationNotified = false
+    }
+}
+
+private struct BLAZEDXInterfaceSelector: View {
+    let onNormal: () -> Void
+    let onMax: () -> Void
+
+    private let red = Color(red: 1.0, green: 0.055, blue: 0.075)
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            RadialGradient(colors: [red.opacity(0.20), .clear],
+                           center: .center, startRadius: 10, endRadius: 330)
+                .ignoresSafeArea()
+            VStack(spacing: 22) {
+                VStack(spacing: 7) {
+                    Text("BLAZED X")
+                        .font(.system(size: 30, weight: .black, design: .rounded))
+                        .tracking(2.2)
+                        .foregroundStyle(.white)
+                        .shadow(color: red.opacity(0.8), radius: 16)
+                    Text("SELECCIONA TU INTERFAZ")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .tracking(1.8)
+                        .foregroundStyle(.white.opacity(0.68))
+                }
+                interfaceCard(title: "FREE FIRE NORMAL",
+                              subtitle: "Panel completo y catálogo habitual",
+                              symbol: "gamecontroller.fill",
+                              action: onNormal)
+                interfaceCard(title: "FREE FIRE MAX",
+                              subtitle: "Personaje 3D y controles visuales",
+                              symbol: "sparkles",
+                              action: onMax)
+                Text("Puedes volver al selector desde el modo MAX.")
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.42))
+            }
+            .padding(.horizontal, 22)
+            .frame(maxWidth: 480)
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func interfaceCard(title: String, subtitle: String,
+                               symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 15) {
+                Image(systemName: symbol)
+                    .font(.system(size: 25, weight: .bold))
+                    .foregroundStyle(red)
+                    .frame(width: 48, height: 48)
+                    .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title)
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .tracking(0.6)
+                        .foregroundStyle(.white)
+                    Text(subtitle)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.58))
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .black))
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            .padding(17)
+            .frame(maxWidth: .infinity, minHeight: 88)
+            .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18)
+                .stroke(LinearGradient(colors: [red.opacity(0.95), .white.opacity(0.18)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 1.4))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct BLAZEDXMaxInterface: View {
+    let onBack: () -> Void
+    @State private var selectedTargets: Set<String> = []
+
+    private let red = Color(red: 1.0, green: 0.055, blue: 0.075)
+    private let targets = ["HEAD", "NECK", "CHEST", "DRAG"]
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            RadialGradient(colors: [red.opacity(0.14), .clear],
+                           center: .center, startRadius: 8, endRadius: 340)
+                .ignoresSafeArea()
+            VStack(spacing: 14) {
+                HStack {
+                    Button(action: onBack) {
+                        Label("VOLVER", systemImage: "chevron.left")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer()
+                    Text("FREE FIRE MAX")
+                        .font(.system(size: 13, weight: .black, design: .rounded))
+                        .tracking(1.1)
+                        .foregroundStyle(red)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+
+                Text("PERSONAJE 3D")
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .tracking(1.3)
+                    .foregroundStyle(.white)
+
+                VMCharacterModelView()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 390)
+                    .background(Color.white.opacity(0.035),
+                                in: RoundedRectangle(cornerRadius: 22))
+                    .overlay(RoundedRectangle(cornerRadius: 22)
+                        .stroke(.white.opacity(0.16), lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 22))
+                    .padding(.horizontal, 14)
+
+                Text("CONTROLES DE INTERFAZ")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .tracking(1.5)
+                    .foregroundStyle(.white.opacity(0.58))
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                          spacing: 11) {
+                    ForEach(targets, id: \.self) { target in
+                        let isSelected = selectedTargets.contains(target)
+                        Button {
+                            if isSelected { selectedTargets.remove(target) }
+                            else { selectedTargets.insert(target) }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                Text(target)
+                                    .font(.system(size: 13, weight: .black, design: .rounded))
+                                Spacer(minLength: 0)
+                                Text(isSelected ? "ON" : "OFF")
+                                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                            }
+                            .foregroundStyle(isSelected ? red : .white.opacity(0.78))
+                            .padding(14)
+                            .frame(maxWidth: .infinity)
+                            .background(isSelected ? red.opacity(0.12) : Color.white.opacity(0.045),
+                                        in: RoundedRectangle(cornerRadius: 13))
+                            .overlay(RoundedRectangle(cornerRadius: 13)
+                                .stroke(isSelected ? red.opacity(0.85) : .white.opacity(0.13),
+                                        lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 14)
+
+                Text("Estos controles solo cambian su estado visual dentro de BLAZED X.")
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.38))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                Spacer(minLength: 8)
+            }
+            .frame(maxWidth: 520)
+        }
+        .preferredColorScheme(.dark)
     }
 }
 
