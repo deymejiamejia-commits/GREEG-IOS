@@ -2431,10 +2431,31 @@ private struct NexusNativeHome: View {
     @State private var tab = 0
     @State private var picker: PhotosPickerItem?
     @AppStorage("blazed.portrait") private var portrait = Data()
-    @AppStorage("blazed.art") private var savedArt = 0
-    private var art: Int { min(2, max(0, savedArt)) }
-    private let effects = ["ÓRBITA", "PRISMA", "ECLIPSE"]
-    private let tones: [Color] = [.cyan, .purple, .orange]
+    let selectedHolo: DRTBundledPatchSlot?
+    let chooseHolo: (DRTBundledPatchSlot?) -> Void
+    private struct Slide {
+        let slot: DRTBundledPatchSlot?
+        let key: String
+        let title: String
+    }
+    private var slides: [Slide] {
+        let all: [Slide] = [
+            Slide(slot: nil, key: "", title: "Sin holograma"),
+            Slide(slot: .bubbles, key: "holo_calavera", title: "HOLO CALAVERA"),
+            Slide(slot: .nexusLogo, key: "holo_fuego", title: "HOLO FUEGO"),
+            Slide(slot: .holoPersonaje, key: "holo_hallowen", title: "HOLO HALLOWEN"),
+            Slide(slot: .pablo, key: "holo_sangre", title: "HOLO SANGRE"),
+            Slide(slot: .holoRelieve, key: "holo_relieve", title: "HOLO RELIEVE"),
+            Slide(slot: .holoPlasmatic, key: "holo_plasmatic", title: "HOLO PLASMATIC"),
+            Slide(slot: .mencho, key: "holo_verde", title: "HOLO VERDE"),
+            Slide(slot: .neblusa, key: "holo_neblusa", title: "HOLO NEBLUSA"),
+            Slide(slot: .tocino, key: "holo_tocino", title: "HOLO TOCINO"),
+        ]
+        return all.filter { item in
+            guard let slot = item.slot else { return true }
+            return DRTPrivatePatchMetadata.isEnabled(slot) || slot == selectedHolo
+        }
+    }
     private let titles = ["Inicio", "Stats", "Ajustes"]
     private let icons = ["house.fill", "chart.bar.fill", "gearshape.fill"]
 
@@ -2485,13 +2506,6 @@ private struct NexusNativeHome: View {
                         Divider()
                         Button("Editar ID de jugador", action: editProfileID)
                     }
-                    card {
-                        Text("Diseño del holograma").bold()
-                        Picker("Diseño", selection: $savedArt) {
-                            ForEach(effects.indices, id: \.self) { i in Text(effects[i]).tag(i) }
-                        }.pickerStyle(.segmented)
-                        Text("El diseño solo cambia la ilustración de Inicio.").font(.caption)
-                    }
                 }
             }.padding(14).frame(maxWidth: 600)
         }.id(tab)
@@ -2530,21 +2544,59 @@ private struct NexusNativeHome: View {
     }
 
     private var holoTile: some View {
-        card {
-            HStack(spacing: 16) {
-                ZStack {
-                    ForEach(0..<6, id: \.self) { n in
-                        Ellipse().stroke(tones[art].gradient, lineWidth: 1.5)
-                            .frame(width: 76, height: CGFloat(14 + art * 9))
-                            .rotationEffect(.degrees(Double(n * (art + 1) * 10)))
+        let items = slides
+        let index = items.firstIndex { $0.slot == selectedHolo } ?? 0
+        let item = items[index]
+        let title = item.slot == nil ? item.title : appearance.catalogTitle(item.key, fallback: item.title)
+        func move(_ step: Int) {
+            guard !isWorking, items.count > 1 else { return }
+            chooseHolo(items[(index + step + items.count) % items.count].slot)
+        }
+        return card {
+            HStack(spacing: 0) {
+                Button { move(-1) } label: {
+                    Image(systemName: "chevron.left").frame(width: 36, height: 56)
+                }.accessibilityLabel("Holograma anterior")
+                HStack(spacing: 10) {
+                    Group {
+                        if item.slot == nil {
+                            Image(systemName: "circle.slash").font(.title2)
+                        } else if let name = ITunesBundledArtwork.hologram(item.key),
+                                  let photo = UIImage(named: name) {
+                            Image(uiImage: photo).resizable().scaledToFit()
+                        } else {
+                            Image(systemName: "photo").accessibilityLabel("Imagen no disponible")
+                        }
                     }
-                    Image(systemName: ["sparkle", "diamond.fill", "moon.fill"][art])
-                }.frame(width: 86, height: 74).shadow(color: tones[art], radius: 6)
-                VStack(alignment: .leading) {
-                    Text("HOLO " + effects[art]).font(.headline.weight(.black))
-                    Text("BLAZED X    /    0\(art + 1)").font(.caption2.monospaced()).opacity(0.6)
+                    .frame(width: 80, height: 76)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 14))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: title).font(.headline.weight(.black))
+                            .lineLimit(2).minimumScaleFactor(0.7)
+                        Text("\(index + 1) / \(items.count)  ·  DESLIZA")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(item.key).transition(.opacity)
+                .accessibilityElement(children: .combine)
+                .accessibilityAdjustableAction { direction in
+                    if direction == .increment { move(1) }
+                    if direction == .decrement { move(-1) }
+                }
+                Button { move(1) } label: {
+                    Image(systemName: "chevron.right").frame(width: 36, height: 56)
+                }.accessibilityLabel("Holograma siguiente")
             }
+            .disabled(isWorking || items.count < 2)
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 18).onEnded { drag in
+                let delta = drag.translation
+                guard abs(delta.width) > 32, abs(delta.width) > abs(delta.height) * 1.4 else { return }
+                move(delta.width > 0 ? 1 : -1)
+            })
             HStack {
                 Button(action: activateSelection) {
                     Label(isWorking ? "ESPERA" : "ACTIVAR", systemImage: "play.fill")
@@ -3739,22 +3791,28 @@ private struct DRTExternalPanel: View {
                           lineWidth: 1))
     }
 
+    private func chooseHomeHologram(_ slot: DRTBundledPatchSlot?) {
+        guard !patchBusy else { return }
+        if let slot, !DRTPrivatePatchMetadata.isEnabled(slot) { return }
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.65)) {
+            selectedHologramPreviewID = nil
+            shortcutHologramSelection = slot
+        }
+        UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
+        UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
+        patchDiagnostic = nil
+        if let chosen = shortcutHologramSelection {
+            GREEGProtectedPatchDelivery.prefetchSelected(chosen)
+        }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
     private func hologramTile(_ title: String, slot: DRTBundledPatchSlot?, artwork: String?) -> some View {
         let available = slot.map { DRTPrivatePatchMetadata.isEnabled($0) } ?? true
         let selected = available && selectedHologramPreviewID == nil && shortcutHologramSelection == slot
         return Button {
             guard available else { return }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.65)) {
-                selectedHologramPreviewID = nil
-                shortcutHologramSelection = selected ? nil : slot
-            }
-            UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
-            UserDefaults.standard.set([shortcutAimSelection?.rawValue, shortcutHologramSelection?.rawValue].compactMap { $0 }, forKey: "nexus.3105.voice.selection.v1")
-            patchDiagnostic = nil
-            if let chosen = shortcutHologramSelection {
-                GREEGProtectedPatchDelivery.prefetchSelected(chosen)
-            }
-            UISelectionFeedbackGenerator().selectionChanged()
+            chooseHomeHologram(selected ? nil : slot)
         } label: {
             hologramCardArtwork(title, artwork: artwork, selected: selected, available: available)
         }
@@ -3936,7 +3994,8 @@ private struct DRTExternalPanel: View {
                                 activateSelection: activateSelectedCombination,
                                 deactivateSelection: deactivateAppliedCombination,
                                 isWorking: patchBusy,
-                                editProfileID: editFreeFireID)
+                                editProfileID: editFreeFireID,
+                                selectedHolo: shortcutHologramSelection, chooseHolo: chooseHomeHologram)
                     .transition(.opacity)
             }
 
