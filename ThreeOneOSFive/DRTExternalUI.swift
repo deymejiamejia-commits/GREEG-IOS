@@ -2397,6 +2397,38 @@ private struct CatalogHologramImage<Content: View>: View {
     }
 }
 
+private struct BlazedHologram {
+    let slot: DRTBundledPatchSlot?
+    let key: String
+    let title: String
+
+    static let options: [BlazedHologram] = [
+        BlazedHologram(slot: nil, key: "", title: "Sin holograma"),
+        BlazedHologram(slot: .bubbles, key: "holo_calavera", title: "HOLO CALAVERA"),
+        BlazedHologram(slot: .nexusLogo, key: "holo_fuego", title: "HOLO FUEGO"),
+        BlazedHologram(slot: .holoRelieve, key: "holo_relieve", title: "HOLO RELIEVE"),
+        BlazedHologram(slot: .holoPlasmatic, key: "holo_plasmatic", title: "HOLO PLASMATIC"),
+        BlazedHologram(slot: .neblusa, key: "holo_neblusa", title: "HOLO NEBLUSA"),
+        BlazedHologram(slot: .tocino, key: "holo_tocino", title: "HOLO TOCINO"),
+    ]
+
+    static func allows(_ slot: DRTBundledPatchSlot) -> Bool {
+        options.contains { $0.slot == slot }
+    }
+}
+
+private extension NexusInterfaceAppearance {
+    var blazedOptions: [BlazedHologram] {
+        BlazedHologram.options.filter { item in
+            guard item.slot != nil else { return true }
+            let title = catalogTitle(item.key, fallback: item.title)
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es"))
+                .lowercased()
+            return !["marihuana", "marijuana", "fantasma", "sangre"].contains { title.contains($0) }
+        }
+    }
+}
+
 private struct NexusNativeHome: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -2463,24 +2495,8 @@ private struct NexusNativeHome: View {
     @AppStorage("blazed.portrait") private var portrait = Data()
     let selectedHolo: DRTBundledPatchSlot?
     let chooseHolo: (DRTBundledPatchSlot?) -> Void
-    private struct Slide {
-        let slot: DRTBundledPatchSlot?
-        let key: String
-        let title: String
-    }
-    private var slides: [Slide] {
-        let all: [Slide] = [
-            Slide(slot: nil, key: "", title: "Sin holograma"),
-            Slide(slot: .bubbles, key: "holo_calavera", title: "HOLO CALAVERA"),
-            Slide(slot: .nexusLogo, key: "holo_fuego", title: "HOLO FUEGO"),
-            Slide(slot: .holoPersonaje, key: "holo_hallowen", title: "HOLO HALLOWEN"),
-            Slide(slot: .pablo, key: "holo_sangre", title: "HOLO SANGRE"),
-            Slide(slot: .holoRelieve, key: "holo_relieve", title: "HOLO RELIEVE"),
-            Slide(slot: .holoPlasmatic, key: "holo_plasmatic", title: "HOLO PLASMATIC"),
-            Slide(slot: .mencho, key: "holo_verde", title: "HOLO VERDE"),
-            Slide(slot: .neblusa, key: "holo_neblusa", title: "HOLO NEBLUSA"),
-            Slide(slot: .tocino, key: "holo_tocino", title: "HOLO TOCINO"),
-        ]
+    private var slides: [BlazedHologram] {
+        let all = appearance.blazedOptions
         return all.filter { item in
             guard let slot = item.slot else { return true }
             return DRTPrivatePatchMetadata.isEnabled(slot) || slot == selectedHolo
@@ -2742,7 +2758,7 @@ private struct NexusNativeHome: View {
                     Text(appearance.catalogTitle(slot.privateCatalogKey,
                                                  fallback: slot.rawValue.replacingOccurrences(of: "_", with: " ")))
                 }
-                if let hologram = activeHologramSlot {
+                if let hologram = activeHologramSlot, slides.contains(where: { $0.slot == hologram }) {
                     Text(appearance.catalogTitle(hologram.privateCatalogKey,
                                                  fallback: hologram.privateCatalogKey.replacingOccurrences(of: "_", with: " ").capitalized))
                 }
@@ -3717,16 +3733,10 @@ private struct DRTExternalPanel: View {
 
                 if page == .holograms {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
-                        hologramTile("Sin holograma", slot: nil, artwork: nil)
-                        hologramTile(appearance.catalogTitle("holo_calavera", fallback: "HOLO CALAVERA"), slot: .bubbles, artwork: "holo_calavera")
-                        hologramTile(appearance.catalogTitle("holo_fuego", fallback: "HOLO FUEGO"), slot: .nexusLogo, artwork: "holo_fuego")
-                        hologramTile(appearance.catalogTitle("holo_hallowen", fallback: "HOLO HALLOWEN"), slot: .holoPersonaje, artwork: "holo_hallowen")
-                        hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
-                        hologramTile(appearance.catalogTitle("holo_relieve", fallback: "HOLO RELIEVE"), slot: .holoRelieve, artwork: "holo_relieve")
-                        hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLASMATIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
-                        hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
-                        hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
-                        hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
+                        ForEach(appearance.blazedOptions, id: \.key) { item in
+                            hologramTile(item.slot == nil ? item.title : appearance.catalogTitle(item.key, fallback: item.title),
+                                         slot: item.slot, artwork: item.slot == nil ? nil : item.key)
+                        }
                     }
                     .opacity(catalogRevealed ? 1 : 0)
                     .offset(y: catalogRevealed ? 0 : 22)
@@ -3821,7 +3831,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func chooseHomeHologram(_ slot: DRTBundledPatchSlot?) {
-        guard !patchBusy else { return }
+        guard !patchBusy, appearance.blazedOptions.contains(where: { $0.slot == slot }) else { return }
         if let slot, !DRTPrivatePatchMetadata.isEnabled(slot) { return }
         withAnimation(.spring(response: 0.34, dampingFraction: 0.65)) {
             selectedHologramPreviewID = nil
@@ -4391,12 +4401,12 @@ private struct DRTExternalPanel: View {
     }
 
     private var weaponsSection: some View {
-        let all = DRTHologramChoice.allCases
+        let all = DRTHologramChoice.visibleChoices
         let choice = all[min(max(weaponIndex, 0), all.count - 1)]
         let active = shortcutHologramSelection == choice.slot
         return lucioCard {
             VStack(spacing: 10) {
-                lucioSectionTitle("ARMAS", subtitle: "Fotos de los seis efectos",
+                lucioSectionTitle("ARMAS", subtitle: "Efectos disponibles",
                                   symbol: "scope")
                 HStack(spacing: 7) {
                     Button {
@@ -4505,7 +4515,7 @@ private struct DRTExternalPanel: View {
                                   symbol: "person.3.fill")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
+                        ForEach(DRTHologramChoice.visibleChoices, id: \.self) { choice in
                             lucioHologramButton(choice)
                         }
                     }
@@ -4710,7 +4720,7 @@ private struct DRTExternalPanel: View {
         case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
         default: slot = nil
         }
-        guard let slot else { return }
+        guard let slot, appearance.blazedOptions.contains(where: { $0.slot == slot }) else { return }
         if DRTPrivatePatchMetadata.recentlyUpdated(), !DRTPrivatePatchMetadata.isEnabled(slot) { return }
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
         UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
@@ -4835,9 +4845,9 @@ private struct DRTExternalPanel: View {
     }
 
     private func refreshPatchSelections() {
-        if DRTPrivatePatchMetadata.recentlyUpdated(),
-           let pending = shortcutHologramSelection,
-           !DRTPrivatePatchMetadata.isEnabled(pending) {
+        if let pending = shortcutHologramSelection,
+           !appearance.blazedOptions.contains(where: { $0.slot == pending }) ||
+           (DRTPrivatePatchMetadata.recentlyUpdated() && !DRTPrivatePatchMetadata.isEnabled(pending)) {
             shortcutHologramSelection = nil
             UserDefaults.standard.set("__NONE__", forKey: "nexus.3105.shortcut.hologram.selection.v1")
         }
@@ -4849,10 +4859,10 @@ private struct DRTExternalPanel: View {
         } else {
             activeTargets = []
         }
-        activeHologram = DRTHologramChoice.allCases.first { $0.slot == hologram }
+        activeHologram = DRTHologramChoice.visibleChoices.first { $0.slot == hologram }
 
         if let activeHologram,
-           let index = DRTHologramChoice.allCases.firstIndex(of: activeHologram) {
+           let index = DRTHologramChoice.visibleChoices.firstIndex(of: activeHologram) {
             weaponIndex = index
         }
     }
@@ -5159,6 +5169,8 @@ private enum DRTHologramChoice: String, CaseIterable {
     case mencho = "Mencho"
     case gregg = "Gregg"
 
+    static var visibleChoices: [Self] { allCases.filter { BlazedHologram.allows($0.slot) } }
+
     var previewAssetName: String? {
         self == .bubbles ? "HologramaBurbujas" : nil
     }
@@ -5276,7 +5288,7 @@ private struct DRTHologramWeaponsSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 18).stroke(violet, lineWidth: 1.8))
 
                         VStack(spacing: 18) {
-                            ForEach(DRTHologramChoice.allCases, id: \.self) { choice in
+                            ForEach(DRTHologramChoice.visibleChoices, id: \.self) { choice in
                                 hologramCard(choice)
                             }
                         }
@@ -5312,7 +5324,7 @@ private struct DRTHologramWeaponsSheet: View {
         .preferredColorScheme(.dark)
         .onAppear {
             let currentHologram = DRTBundledPatchService.confirmedActiveSlot(in: .hologram)
-            activeHologram = DRTHologramChoice.allCases.first { Optional($0.slot) == currentHologram }
+            activeHologram = DRTHologramChoice.visibleChoices.first { Optional($0.slot) == currentHologram }
         }
     }
 
@@ -5386,7 +5398,7 @@ private struct DRTHologramWeaponsSheet: View {
                 await MainActor.run {
                     withAnimation(.easeOut(duration: 0.22)) {
                         activeHologram = enabled
-                            ? DRTHologramChoice.allCases.first { $0.slot == slot }
+                            ? DRTHologramChoice.visibleChoices.first { $0.slot == slot }
                             : nil
                     }
                     isWorking = false
@@ -5400,7 +5412,7 @@ private struct DRTHologramWeaponsSheet: View {
                 let explanation = DRTExternalPanel.patchFailureDescription(error)
                 await MainActor.run {
                     isWorking = false
-                    activeHologram = DRTHologramChoice.allCases.first {
+                    activeHologram = DRTHologramChoice.visibleChoices.first {
                         Optional($0.slot) == currentHologram
                     }
                     patchError = "No se pudo cambiar \(spokenName). " + explanation
