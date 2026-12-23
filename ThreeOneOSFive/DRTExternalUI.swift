@@ -136,7 +136,7 @@ private struct VMFixedCharacterPanel: View {
                 .shadow(color: glow.opacity(0.98), radius: 26)
                 .shadow(color: .white.opacity(0.52), radius: 11)
                 .accessibilityLabel("Personaje 3D fijo sin plataforma")
-            Text("ROUK ORIGINAL · GLB 3D").font(.system(size: 10, weight: .heavy, design: .rounded))
+            Text("ROPA BLAZED · GLB 3D").font(.system(size: 10, weight: .heavy, design: .rounded))
                 .tracking(0.65).foregroundStyle(.white).shadow(color: glow.opacity(0.85), radius: 8)
                 .multilineTextAlignment(.center)
         }.padding(.horizontal, 12)

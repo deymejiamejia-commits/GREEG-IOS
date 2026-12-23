@@ -269,10 +269,10 @@ enum VMFixedCharacterRenderer {
     private static func packagedCharacter() -> SCNNode? {
         // Prioridad: modelo GLB original entregado para Inicio. GLTFKit2 conserva
         // las mallas, materiales y texturas embebidas del archivo.
-        if let glbURL = Bundle.main.url(forResource: "Conjunto", withExtension: "glb") {
+        if let glbURL = Bundle.main.url(forResource: "ROPA BLAZED", withExtension: "glb") {
             if let glbScene = loadGLTFScene(from: glbURL) {
                 let model = glbScene.rootNode.clone()
-                model.name = "conjunto-user-glb"
+                model.name = "ropa-blazed-user-glb"
                 applyMatteMaterials(to: model)
                 let bounds = model.boundingBox
                 let minimum = bounds.min
@@ -287,12 +287,12 @@ enum VMFixedCharacterRenderer {
                         -0.5 * (minimum.y + maximum.y) * scale,
                         -0.5 * (minimum.z + maximum.z) * scale
                     )
-                    NSLog("NEXUS: Conjunto.glb cargado desde el bundle")
+                    NSLog("NEXUS: ROPA BLAZED.glb cargado desde el bundle")
                     return model
                 }
-                NSLog("NEXUS: Conjunto.glb tiene dimensiones no válidas; se usará el modelo de respaldo")
+                NSLog("NEXUS: ROPA BLAZED.glb tiene dimensiones no válidas; se usará el modelo de respaldo")
             } else {
-                NSLog("NEXUS: no se pudo abrir Conjunto.glb; se usará el modelo de respaldo")
+                NSLog("NEXUS: no se pudo abrir ROPA BLAZED.glb; se usará el modelo de respaldo")
             }
         }
 
