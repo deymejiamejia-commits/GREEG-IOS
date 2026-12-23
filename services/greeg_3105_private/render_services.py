@@ -8,8 +8,8 @@ import httpx
 
 from services.greeg_3105_private.attestation_store import client_attestation_request as _attest
 
-KEY_PATTERN = re.compile(r"^ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
-DEFAULT_LICENSE_API = "https://itunes-store-keys-bot.onrender.com"
+KEY_PATTERN = re.compile(r"^BLAZED-INYECTOR-PREMIUN-[A-Z0-9]{5}(?:-[A-Z0-9]{5}){2}$")
+DEFAULT_LICENSE_API = "https://blazedx-license-api.onrender.com"
 
 
 def client_attestation_request(app_id: str, operation: str, metadata: dict) -> dict:
@@ -27,15 +27,15 @@ def client_attestation_request(app_id: str, operation: str, metadata: dict) -> d
 
 
 def license_validate(app_id: str, key: str, device_id: str) -> dict:
-    """Validate a key against the Render-hosted ITUNES STORE license service."""
+    """Activate/check a BLAZED X bot-issued key against its license issuer."""
     normalized = " ".join(key.strip().upper().split())
     if app_id not in ("3105", "3106") or not KEY_PATTERN.fullmatch(normalized):
-        raise RuntimeError("The license key was not issued by the current ITUNES STORE bot.")
-    base = os.environ.get("ITUNES_STORE_KEYS_API_URL", DEFAULT_LICENSE_API).rstrip("/")
+        raise RuntimeError("The license key was not issued by the current BLAZED X bot.")
+    base = os.environ.get("BLAZED_X_LICENSE_API_URL", DEFAULT_LICENSE_API).rstrip("/")
     if not base.startswith("https://"):
         raise RuntimeError("The Render license API must use HTTPS.")
     response = httpx.post(
-        base + "/v1/keys/validate",
+        base + "/v1/licenses/activate",
         json={"key": normalized, "app_id": app_id, "device_id": device_id},
         headers={"Cache-Control": "no-store"},
         timeout=(5.0, 12.0),

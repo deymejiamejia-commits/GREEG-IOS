@@ -67,8 +67,8 @@ _private_request_limiter = SlidingWindowLimiter()
 def _license_fingerprint(key: str) -> str:
     """Use the same private HMAC fingerprint for every license validation path."""
     normalized_text = " ".join(key.strip().upper().split())
-    if not re.fullmatch(r"ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
-        raise HTTPException(403, "La key no fue generada por el bot ITUNES STORE actual.")
+    if not re.fullmatch(r"BLAZED-INYECTOR-PREMIUN-[A-Z0-9]{5}(?:-[A-Z0-9]{5}){2}", normalized_text):
+        raise HTTPException(403, "La key no fue generada por el bot BLAZED X actual.")
     secret = (
         os.environ.get("ITUNES_STORE_LICENSE_HASH_SECRET", "")
         or os.environ.get("NEXUS_LICENSE_HASH_SECRET", "")
@@ -400,6 +400,7 @@ async def validate_license(request: LicenseRequest) -> dict:
         "valid": True,
         "state": "active",
         "expires_at": claims.get("expires_at"),
+        "days_remaining": claims.get("days_remaining"),
     }
 
 
