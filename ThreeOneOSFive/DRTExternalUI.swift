@@ -3207,11 +3207,13 @@ private struct NexusNativeHome: View {
                 if tab == 0 {
                     HStack(spacing: 10) {
                         Group {
-                            if let appIcon = UIImage(named: "AppIcon") {
+                            if let appIcon = UIImage(named: "AppIcon")
+                                ?? UIImage(named: "AppIcon-1024")
+                                ?? UIImage(named: "ITunesStoreLogo") {
                                 Image(uiImage: appIcon)
                                     .resizable()
                                     .interpolation(.high)
-                                    .scaledToFit()
+                                    .scaledToFill()
                             } else {
                                 Image(systemName: "bolt.shield.fill")
                                     .resizable()
@@ -3220,7 +3222,7 @@ private struct NexusNativeHome: View {
                                     .foregroundStyle(BlazedRed.line)
                             }
                         }
-                        .frame(width: 34, height: 34)
+                        .frame(width: 36, height: 36)
                         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8))
@@ -4084,7 +4086,14 @@ private struct DRTExternalPanel: View {
                         "killsperdeath", "eliminacionesmuertes"]
             case "survival", "supervivencia":
                 return ["survival", "supervivencia", "survivalrate", "survivaltime",
-                        "survivability", "tiemposupervivencia", "tiempovivo"]
+                        "survivability", "tiemposupervivencia", "tiempovivo",
+                        "averagesurvival", "averagesurvivaltime", "survivalduration"]
+            case "headshot", "precision", "eliminacionesdecabeza":
+                return ["headshot", "headshots", "headshotrate", "precision",
+                        "eliminacionesdecabeza", "headshotkills"]
+            case "averagedamage", "daniomedio", "danioporpartida", "damage":
+                return ["averagedamage", "damagepermatch", "danioporpartida",
+                        "daniomedio", "damagematch", "damage"]
             case "winrate", "victoria%":
                 return ["winrate", "victoryrate", "victorias", "victoriaporcentaje"]
             default:
@@ -4129,6 +4138,7 @@ private struct DRTExternalPanel: View {
         let winRate = careerValue(profile, matching: ["WIN RATE", "VICTORIA %"])
         let survival = careerValue(profile, matching: ["SURVIVAL", "SUPERVIVENCIA"])
         let headshot = careerValue(profile, matching: ["HEADSHOT", "PRECISIÓN"])
+        let damage = careerValue(profile, matching: ["AVERAGE DAMAGE", "DAÑO POR PARTIDA", "DAÑO MEDIO"])
         let combat = careerValue(profile, matching: ["COMBAT INDEX", "ÍNDICE DE COMBATE"])
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         return VStack(alignment: .leading, spacing: 20) {
@@ -4172,10 +4182,11 @@ private struct DRTExternalPanel: View {
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(BlazedRed.surface.opacity(0.9), in: shape)
             .overlay(shape.strokeBorder(BlazedRed.border))
-            HStack(spacing: 9) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 profileStatChip("K/D", value: kd)
                 profileStatChip("SUPERVIVENCIA", value: survival)
-                profileStatChip("LIKES", value: profile.likes)
+                profileStatChip("PRECISIÓN", value: headshot)
+                profileStatChip("DAÑO / PARTIDA", value: damage)
             }
             HStack {
                 Text("ÍNDICE DE COMBATE").font(.system(size: 11, weight: .black, design: .monospaced))
@@ -4202,6 +4213,7 @@ private struct DRTExternalPanel: View {
                     careerBar("Letalidad", value: kd, scale: 5)
                     careerBar("Supervivencia", value: survival)
                     careerBar("Precisión", value: headshot)
+                    careerBar("Daño por partida", value: damage, scale: 5000)
                 }
             }
             .padding(18).frame(maxWidth: .infinity)
@@ -4229,11 +4241,12 @@ private struct DRTExternalPanel: View {
             Text("RENDIMIENTO")
                 .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(2)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(0..<6, id: \.self) { index in
+                ForEach(0..<8, id: \.self) { index in
                     let values: [(String, String)] = [
                         ("K/D", kd), ("VICTORIAS", winRate),
                         ("SUPERVIVENCIA", survival), ("PRECISIÓN", headshot),
-                        ("LIKES", profile.likes), ("CRÉDITO", profile.creditScore)
+                        ("DAÑO / PARTIDA", damage), ("LIKES", profile.likes),
+                        ("CRÉDITO", profile.creditScore), ("ELIMINACIONES", careerValue(profile, matching: ["KILLS", "ELIMINACIONES"]))
                     ]
                     VStack(alignment: .leading, spacing: 8) {
                         Text(values[index].0)
