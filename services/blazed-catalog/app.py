@@ -176,6 +176,8 @@ def list_catalog(
                 WHERE enabled = TRUE
                 ORDER BY category, name
             """).fetchall()
+    for row in rows:
+        row["preview_url"] = f"/v1/packages/{row['package_id']}/preview"
     return {"schema_version": 1, "catalog": "blazed-x-independent", "packages": rows}
 
 
@@ -194,7 +196,46 @@ def package_detail(
         """, (package_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Package not found")
+    row["preview_url"] = f"/v1/packages/{package_id}/preview"
     return row
+
+
+@app.get("/v1/packages/{package_id}/preview")
+def preview_package(
+    package_id: str,
+    x_license_key: Optional[str] = Header(default=None),
+    x_device_id: Optional[str] = Header(default=None),
+):
+    """Return authenticated preview metadata without exposing or altering the package."""
+    require_license(x_license_key, x_device_id)
+    with db() as conn:
+        row = conn.execute("""
+            SELECT package_id, name, version, category, description, filename,
+                   media_type, size_bytes, sha256, payload
+            FROM blazed_catalog_packages WHERE package_id = %s AND enabled = TRUE
+        """, (package_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Package not found")
+    payload = bytes(row["payload"])
+    digest = hashlib.sha256(payload).hexdigest()
+    if digest != row["sha256"]:
+        raise HTTPException(status_code=500, detail="Stored package integrity check failed")
+    return {
+        "ok": True,
+        "preview_available": True,
+        "package": {
+            "package_id": row["package_id"],
+            "name": row["name"],
+            "version": row["version"],
+            "category": row["category"],
+            "description": row["description"],
+            "filename": row["filename"],
+            "media_type": row["media_type"],
+            "size_bytes": row["size_bytes"],
+            "sha256": digest,
+            "download_url": f"/v1/packages/{package_id}/download",
+        },
+    }
 
 
 @app.get("/v1/packages/{package_id}/download")
