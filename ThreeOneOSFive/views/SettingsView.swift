@@ -139,7 +139,7 @@ struct SettingsView: View {
                               systemImage: "square.and.arrow.up")
                     }
                 } header: {
-                    Text("Diagnóstico X TERMINIO IOS")
+                    Text("Diagnóstico BLAZED X")
                 } footer: {
                     Text("Diagnóstico del dispositivo y de los permisos disponibles.")
                 }
@@ -352,7 +352,7 @@ struct SettingsView: View {
 
     private var diagnosticSummary: String {
         [
-            "X TERMINIO IOS — diagnóstico local",
+            "BLAZED X — diagnóstico local",
             "iOS: \(AppInfo.osVersion)",
             "Build: \(AppInfo.osBuild)",
             "Modelo: \(AppInfo.machineName)",
@@ -373,7 +373,7 @@ struct SettingsView: View {
         )
         defer { try? FileManager.default.removeItem(at: temporaryFile) }
         do {
-            let expected = Data("X TERMINIO IOS local probe".utf8)
+            let expected = Data("BLAZED X local probe".utf8)
             try expected.write(to: temporaryFile, options: .atomic)
             let received = try Data(contentsOf: temporaryFile)
             return received == expected ? "Correcta" : "Falló: verificación"
