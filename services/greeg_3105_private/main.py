@@ -264,10 +264,13 @@ def _license_fingerprint(key: str, claims: dict | None = None) -> str:
             raise HTTPException(503, "Private license fingerprint unavailable.")
         return fingerprint
     if re.fullmatch(r"BLAZED-INYECTOR-PREMIUN-[A-Z0-9]{5}(?:-[A-Z0-9]{5}){2}", normalized_text):
-        secret = os.environ.get("BLAZED_LICENSE_HASH_SECRET", "")
+        secret = (os.environ.get("ITUNES_STORE_LICENSE_HASH_SECRET", "")
+                  or os.environ.get("NEXUS_LICENSE_HASH_SECRET", "")
+                  or os.environ.get("KEY_HASH_SECRET", ""))
         if not secret:
             raise HTTPException(503, "BLAZED X license fingerprint service unavailable.")
-        return hmac.new(secret.encode("utf-8"), normalized_text.encode("utf-8"), hashlib.sha256).hexdigest()
+        scoped = ("BLAZED_X\\n" + normalized_text).encode("utf-8")
+        return hmac.new(secret.encode("utf-8"), scoped, hashlib.sha256).hexdigest()
     if not re.fullmatch(r"ITUNES STORE EXTERNAL TMVM [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}", normalized_text):
         raise HTTPException(403, "La key no pertenece a un emisor autorizado.")
     # The issuer already returns the exact HMAC fingerprint used by its
