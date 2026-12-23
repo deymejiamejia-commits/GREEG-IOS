@@ -272,19 +272,30 @@ class DirectActivationTests(unittest.TestCase):
         self.assertNotIn(".transition(.opacity.combined(with: .move(edge: .trailing)))", UI)
 
 
-    def test_lucio_hides_three_holograms_without_removing_catalog_assets(self):
+    def test_lucio_replacement_holograms_keep_cards_and_use_uploaded_artwork(self):
         remote = UI.split("var remoteOptions:", 1)[1].split("func catalogTitle", 1)[0]
         preview = UI.split("var previewHolograms:", 1)[1].split("func label(", 1)[0]
-        for token in ("SANGRE", "MARIHUANA", "FANTASMA"):
-            self.assertIn(token, remote)
-            self.assertIn(token, preview)
-        self.assertIn('category != "hologram" || (!isLucioHiddenHologram(key) && !isLucioHiddenHologram(title))', remote)
-        self.assertIn('let identity = $0.id + " " + $0.title', preview)
-        page = UI.split("private func nativeSectionsPage(", 1)[1].split(
-            "private func interfaceTabs(", 1
+        self.assertNotIn("isLucioHiddenHologram", remote)
+        self.assertNotIn("isLucioRestrictedHologram", remote)
+        self.assertNotIn("isLucioRestrictedHologram", preview)
+
+        bundled = UI.split("private enum ITunesBundledArtwork", 1)[1].split(
+            "private struct NexusEditorialBackground", 1
         )[0]
-        for key in ("holo_sangre", "holo_marihuana", "holo_fantasmas"):
-            self.assertNotIn('hologramTile(appearance.catalogTitle("' + key + '"', page)
+        assets = {
+            "holo_sangre": "ITunesHoloSangre",
+            "holo_marihuana": "ITunesHoloMarihuana",
+            "holo_fantasmas": "ITunesHoloFantasmas",
+        }
+        for key, asset in assets.items():
+            self.assertIn(f'case "{key}": return "{asset}"', bundled)
+            image_dir = ROOT / "ThreeOneOSFive" / "Assets.xcassets" / f"{asset}.imageset"
+            self.assertTrue((image_dir / "artwork.jpg").is_file(), str(image_dir / "artwork.jpg"))
+            self.assertTrue((image_dir / "Contents.json").is_file(), str(image_dir / "Contents.json"))
+
+        remote_ui = (ROOT / "services" / "greeg_3105_private" / "nexus_ui.py").read_text(encoding="utf-8")
+        self.assertNotIn("hideLucioRestrictedHolograms", remote_ui)
+        self.assertNotIn("#holograms{visibility:hidden}", remote_ui)
 
     def test_home_exposes_normal_and_antenna_choices_for_all_four_targets(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
