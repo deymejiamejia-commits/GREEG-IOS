@@ -124,6 +124,8 @@ def build(root: Path, app_id: str, staging: Path | None, profile: str = "legacy"
         raise ValueError("Faltan slots obligatorios: " + ", ".join(sorted(missing)))
     catalog = {"app_id": app_id, "version": 2, "slots": slots}
     if app_id == "LUCIO":
+        for slot in ("holo_marihuana", "holo_fantasmas", "holo_sangre"):
+            catalog["slots"].pop(slot, None)
         catalog["ui_config"] = json.dumps(LUCIO_UI_CONFIG, separators=(",", ":"))
     if profile == "three_holograms":
         catalog["slots"] = {
