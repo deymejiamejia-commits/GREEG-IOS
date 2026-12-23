@@ -352,37 +352,6 @@ private struct VMExternalExactLoginView: View {
         .preferredColorScheme(.dark)
     }
 
-    private func loginBackdrop(width: CGFloat, height: CGFloat) -> some View {
-        ZStack {
-            Color.black
-            if width / max(height, 1) > 0.64 {
-                Image("ITunesLoginBackdrop")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: width, height: height)
-                    .clipped()
-                    .blur(radius: 22)
-                    .overlay(Color.black.opacity(0.48))
-                Image("ITunesLoginBackdrop")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: width, height: height)
-            } else {
-                Image("ITunesLoginBackdrop")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .frame(width: width, height: height)
-                    .clipped()
-            }
-        }
-        .frame(width: width, height: height)
-        .clipped()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
     private func loginPanel(width: CGFloat) -> some View {
         let panel = RoundedRectangle(cornerRadius: 24, style: .continuous)
         let red = Color(red: 0.68, green: 0.30, blue: 1.0)
