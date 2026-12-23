@@ -161,7 +161,9 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertIn('NexusEditorialBackground(slot: "holograms", fallback: "NexusHologramStudioBG")', page)
         self.assertIn(".overlay(Color.black.opacity(0.54))", page)
-        self.assertIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
+        # The artwork mapping and catalog package stay bundled, but Lucio must not expose this tile.
+        self.assertIn('case "holo_sangre": return "ITunesHoloSangre"', UI)
+        self.assertNotIn('hologramTile(appearance.catalogTitle("holo_sangre"', page)
         self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
 
     def test_selected_private_packages_prefetch_and_green_home_theme(self):
