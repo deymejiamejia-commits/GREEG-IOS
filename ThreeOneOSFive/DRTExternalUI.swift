@@ -3039,12 +3039,38 @@ private extension NexusInterfaceAppearance {
 }
 
 private enum BlazedRed {
-    static let base = Color(red: 0.12, green: 0.008, blue: 0.018)
-    static let surface = Color(red: 0.27, green: 0.008, blue: 0.025)
-    static let raised = Color(red: 0.48, green: 0.012, blue: 0.045)
-    static let action = Color(red: 0.96, green: 0.012, blue: 0.055)
-    static let light = Color(red: 1, green: 0.12, blue: 0.18)
-    static let border = light.opacity(0.48)
+    static let base = Color(red: 0.025, green: 0.026, blue: 0.032)
+    static let surface = Color(red: 0.075, green: 0.077, blue: 0.084)
+    static let raised = Color(red: 0.14, green: 0.145, blue: 0.155)
+    static let action = Color(red: 0.32, green: 0.325, blue: 0.34)
+    static let light = Color.white
+    static let border = Color.white.opacity(0.18)
+}
+
+private struct BlazedGridBackdrop: View {
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                BlazedRed.base
+                Canvas { context, size in
+                    var grid = Path()
+                    for x in stride(from: CGFloat.zero, through: size.width, by: 33) {
+                        grid.move(to: CGPoint(x: x, y: 0))
+                        grid.addLine(to: CGPoint(x: x, y: size.height))
+                    }
+                    for y in stride(from: CGFloat.zero, through: size.height, by: 33) {
+                        grid.move(to: CGPoint(x: 0, y: y))
+                        grid.addLine(to: CGPoint(x: size.width, y: y))
+                    }
+                    context.stroke(grid, with: .color(.white.opacity(0.055)), lineWidth: 0.6)
+                }
+                RadialGradient(colors: [.white.opacity(0.065), .clear], center: .top,
+                               startRadius: 0, endRadius: geometry.size.height * 0.8)
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
 }
 
 private struct NexusNativeHome: View {
@@ -3118,8 +3144,8 @@ private struct NexusNativeHome: View {
     private var slides: [BlazedHologram] {
         appearance.blazedOptions
     }
-    private let titles = ["Inicio", "Stats", "Ajustes"]
-    private let icons = ["house.fill", "chart.bar.fill", "gearshape.fill"]
+    private let titles = ["Inicio", "Panel", "Stats", "Tienda", "Ajustes"]
+    private let icons = ["house.fill", "square.grid.2x2.fill", "chart.bar.fill", "bag.fill", "gearshape.fill"]
 
     private var avatar: some View {
         Group {
@@ -3134,7 +3160,7 @@ private struct NexusNativeHome: View {
     private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 14, content: content)
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 24))
+            .background(BlazedRed.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 24))
             .overlay(RoundedRectangle(cornerRadius: 24).stroke(BlazedRed.border))
     }
 
@@ -3142,35 +3168,10 @@ private struct NexusNativeHome: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if tab == 0 {
-                    Text("BLAZED X")
-                        .font(.system(size: 26, weight: .black, design: .default))
-                        .tracking(3.2)
-                        .foregroundStyle(LinearGradient(
-                            colors: [.white, BlazedRed.light],
-                            startPoint: .leading, endPoint: .trailing
-                        ))
-                        .frame(maxWidth: .infinity)
                     characterStage.aspectRatio(0.72, contentMode: .fit)
                     holoTile
-                    if activeSlot != nil || activeHologramSlot != nil {
-                        activeCombinationCard
-                    } else {
-                        card {
-                            Text("●  DESACTIVADO").font(.caption2.bold())
-                            Text("Gira el personaje y toca un marcador para ver sus opciones.")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Button(action: deactivateSelection) {
-                        Label("DESACTIVAR", systemImage: "power")
-                            .font(.system(size: 12, weight: .black, design: .default))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .foregroundStyle(.white)
-                            .background(Color.red.opacity(0.78), in: Capsule())
-                    }
-                    .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
-                    .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.55 : 1)
-                } else if tab == 1 {
+                    homeStatusCard
+                } else if tab == 2 {
                     dashboard
                 } else {
                     Text("Ajustes").font(.largeTitle.bold())
@@ -3185,26 +3186,37 @@ private struct NexusNativeHome: View {
                         Button("Editar ID de jugador", action: editProfileID)
                     }
                 }
-            }.padding(14).frame(maxWidth: 600)
+            }.padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 24).frame(maxWidth: 600)
         }.id(tab)
         .safeAreaInset(edge: .bottom) {
-            HStack {
+            HStack(spacing: 2) {
                 ForEach(titles.indices, id: \.self) { i in
-                    Button { tab = i } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: icons[i]).font(.headline)
-                            Text(titles[i]).font(.caption2.bold())
-                        }.frame(maxWidth: .infinity, minHeight: 52)
-                        .background(BlazedRed.action.opacity(tab == i ? 1 : 0), in: Capsule())
-                        .opacity(tab == i ? 1 : 0.55)
+                    Button {
+                        switch i {
+                        case 1: openPage(.holograms)
+                        case 2: openPage(.status)
+                        case 3: openPage(.catalog)
+                        default: tab = i
+                        }
+                    } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: icons[i]).font(.system(size: 18, weight: .semibold))
+                            Text(titles[i]).font(.system(size: 10, weight: .semibold))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .foregroundStyle(tab == i ? Color.white : Color.white.opacity(0.47))
+                        .background(tab == i ? Color.white.opacity(0.12) : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 22))
+                        .overlay(RoundedRectangle(cornerRadius: 22)
+                            .strokeBorder(tab == i ? Color.white.opacity(0.45) : .clear))
                     }.accessibilityAddTraits(tab == i ? .isSelected : [])
                 }
-            }.padding(6).background(BlazedRed.surface, in: Capsule())
-            .overlay(Capsule().stroke(BlazedRed.border))
-            .padding(.horizontal, 22).padding(.bottom, 4)
+            }.padding(6).background(Color(red: 0.16, green: 0.16, blue: 0.17), in: Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.20)))
+            .padding(.horizontal, 22).padding(.bottom, 8)
         }
         .foregroundStyle(.white).tint(BlazedRed.light).buttonStyle(.plain)
-        .background(BlazedRed.base.ignoresSafeArea())
+        .background(BlazedGridBackdrop().ignoresSafeArea())
         .task(id: picker) {
             guard let item = picker, let data = try? await item.loadTransferable(type: Data.self),
                   let photo = UIImage(data: data),
@@ -3221,95 +3233,126 @@ private struct NexusNativeHome: View {
         }
     }
 
-    private var holoTile: some View {
-        let items = slides
+    private var homeStatusCard: some View {
+        let active = activeSlot != nil || activeHologramSlot != nil
         return card {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("HOLOGRAMAS")
-                        .font(.system(size: 13, weight: .black, design: .default))
-                    Spacer()
-                    Text("DESLIZA PARA VER MÁS")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.secondary)
+            HStack {
+                Label(active ? "ACTIVADO" : "DESACTIVADO", systemImage: "circle.fill")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1.6).foregroundStyle(.white.opacity(0.55))
+                Spacer()
+                Label("REGISTRO", systemImage: "list.bullet.rectangle")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.65))
+            }
+            Text(active ? "Combinación confirmada por la app." :
+                    "Elige un holograma desde su tarjeta y una opción desde el personaje.")
+                .font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("AIM").font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.5))
+                    Text(selection?.rawValue.replacingOccurrences(of: "_", with: " ").uppercased() ?? "SIN ELEGIR")
+                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .lineLimit(1)
                 }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 11) {
-                        ForEach(items, id: \.key) { item in
-                            let selected = item.slot == selectedHolo
-                            let available = item.slot.map { DRTPrivatePatchMetadata.isEnabled($0) } ?? true
-                            Button {
-                                guard !isWorking else { return }
-                                chooseHolo(item.slot)
-                            } label: {
-                                VStack(spacing: 7) {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 13)
-                                            .fill(BlazedRed.raised)
-                                        if let slot = item.slot {
-                                            CatalogHologramImage(slot: slot, key: item.key) { image in
-                                                image.resizable()
-                                                    .interpolation(.high)
-                                                    .scaledToFit()
-                                                    .padding(5)
-                                            }
-                                        } else {
-                                            Image(systemName: "circle.slash")
-                                                .font(.system(size: 28, weight: .light))
-                                                .foregroundStyle(.white.opacity(0.75))
-                                        }
-                                    }
-                                    .frame(width: 126, height: 92)
-                                    .clipShape(RoundedRectangle(cornerRadius: 13))
-
-                                    Text(item.slot == nil ? item.title :
-                                            appearance.catalogTitle(item.key, fallback: item.title))
-                                        .font(.system(size: 10, weight: .black, design: .default))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.center)
-                                        .frame(width: 126, height: 28)
-
-                                    HStack(spacing: 4) {
-                                        Image(systemName: selected ? "checkmark.circle.fill" :
-                                                (available ? "circle" : "lock.fill"))
-                                        Text(selected ? (available ? "SELECCIONADO" : "SELECCIONADO · SIN PERMISO") :
-                                                (available ? "SELECCIONAR" : "VISTA · PAQUETE BLOQUEADO"))
-                                    }
-                                    .font(.system(size: 8, weight: .heavy))
-                                    .foregroundStyle(selected ? BlazedRed.light : .white.opacity(0.72))
-                                }
-                                .padding(8)
-                                .frame(width: 144, height: 157)
-                                .background(BlazedRed.base,
-                                            in: RoundedRectangle(cornerRadius: 17))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 17)
-                                        .stroke(selected ? BlazedRed.light : BlazedRed.border.opacity(0.45),
-                                                lineWidth: selected ? 1.8 : 0.8)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isWorking)
-                            .accessibilityHint(available ? "Selecciona esta vista previa; la activación requiere autorización del servidor." : "Puedes seleccionar la vista previa, pero el servidor debe autorizar el paquete para activarlo.")
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }
-                    .padding(.vertical, 3)
+                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                .padding(10).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 17))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("HOLO").font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.5))
+                    Text(slides.first { $0.slot == selectedHolo }?.title ?? "SIN ELEGIR")
+                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .lineLimit(1)
                 }
-
+                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                .padding(10).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 17))
+            }
+            HStack(spacing: 10) {
                 Button(action: activateSelection) {
-                    Label(isWorking ? "ESPERA" : "ACTIVAR", systemImage: "play.fill")
+                    Text("● AIM · \(selection?.rawValue.replacingOccurrences(of: "_", with: " ").uppercased() ?? "ELEGIR")")
+                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(.white)
-                        .background(LinearGradient(colors: [BlazedRed.action, BlazedRed.raised],
-                                                   startPoint: .top, endPoint: .bottom),
-                                    in: Capsule())
+                        .foregroundStyle(.black).background(.white, in: Capsule())
                 }
                 .disabled(!canActivate || isWorking)
                 .opacity(canActivate ? 1 : 0.5)
-                .font(.caption.bold())
+                Button(action: deactivateSelection) {
+                    Text("DESACTIVAR")
+                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                        .frame(minWidth: 105, minHeight: 44)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.15)))
+                }
+                .disabled(isWorking || !active)
+                .opacity(active ? 1 : 0.45)
+            }
+        }
+    }
+
+    private var holoTile: some View {
+        let featured = slides.first { $0.slot == selectedHolo } ?? slides[0]
+        let title = featured.slot == nil ? featured.title :
+            appearance.catalogTitle(featured.key, fallback: featured.title)
+        return card {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 17).fill(Color.black.opacity(0.55))
+                    if let slot = featured.slot {
+                        CatalogHologramImage(slot: slot, key: featured.key) { image in
+                            image.resizable().interpolation(.high).scaledToFit().padding(7)
+                        }
+                    } else {
+                        Image(systemName: "circle.slash")
+                            .font(.system(size: 30, weight: .light))
+                            .foregroundStyle(.white.opacity(0.65))
+                    }
+                }
+                .frame(width: 112, height: 78)
+                .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.white.opacity(0.11)))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        Text(title).font(.system(size: 21, weight: .black))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(featured.slot == nil ? "—" : "LISTO")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.2)))
+                    }
+                    Text("NORMAL · VELOCIDAD 1.0× · INTENSIDAD 1.0×")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                Button(action: activateSelection) {
+                    Label(isWorking ? "ESPERA" : "ACTIVAR", systemImage: "play.fill")
+                        .font(.system(size: 12, weight: .black, design: .monospaced))
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .foregroundStyle(.black)
+                        .background(Color.white, in: Capsule())
+                }
+                .disabled(!canActivate || isWorking)
+                .opacity(canActivate ? 1 : 0.5)
+                Menu {
+                    ForEach(slides, id: \.key) { item in
+                        Button(item.slot == nil ? item.title :
+                            appearance.catalogTitle(item.key, fallback: item.title)) {
+                            chooseHolo(item.slot)
+                        }
+                    }
+                    Button("Ver catálogo") { openPage(.holograms) }
+                } label: {
+                    Label("ATAJOS", systemImage: "sparkles")
+                        .font(.system(size: 12, weight: .black, design: .monospaced))
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .foregroundStyle(.white)
+                        .background(Color.white.opacity(0.06), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.15)))
+                }
             }
         }
     }
@@ -3965,103 +4008,150 @@ private struct DRTExternalPanel: View {
         .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.10)))
     }
 
-    private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
-        let cyan = BlazedRed.light
-        let violet = BlazedRed.raised
-        let green = Color(red: 0.20, green: 0.68, blue: 0.47)
-        let accountTint: Color = profile.banStatus == "CUENTA SUSPENDIDA" ? .red :
-            profile.banStatus == "SIN SUSPENSIÓN REPORTADA" ? green : .gray
-        return VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    Group {
-                        if let avatar = profile.avatarImage {
-                            Image(uiImage: avatar).resizable().scaledToFill()
-                        } else {
-                            Image(systemName: "person.crop.square.fill")
-                                .resizable().scaledToFit().padding(12)
-                                .foregroundStyle(cyan)
-                        }
-                    }
-                    .frame(width: 54, height: 54)
-                    .background(.black, in: RoundedRectangle(cornerRadius: 15))
-                    .clipShape(RoundedRectangle(cornerRadius: 15))
-                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(profile.nickname).font(.system(size: 21, weight: .semibold)).lineLimit(1)
-                        Text("UID \(profile.uid)  ·  NIVEL \(profile.level)")
-                            .font(.system(size: 10, weight: .heavy)).foregroundStyle(cyan)
-                        Text("REGIÓN \(profile.region.uppercased())  ·  \(profile.likes) LIKES")
-                            .font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.78))
-                    }
-                    Spacer(minLength: 0)
-                }.padding(12)
-            }
-            .frame(minHeight: 100, alignment: .bottomLeading)
-            .background {
-                GeometryReader { geometry in
-                    if let banner = profile.bannerImage {
-                        Image(uiImage: banner).resizable().interpolation(.high).saturation(0.72).scaledToFill()
-                            .frame(width: geometry.size.width, height: geometry.size.height)
-                            .clipped()
-                            .overlay {
-                                LinearGradient(colors: [.clear, .black.opacity(0.84)],
-                                               startPoint: .top, endPoint: .bottom)
-                            }
-                            .accessibilityHidden(true)
-                    } else {
-                        Color(red: 0.035, green: 0.07, blue: 0.12)
-                    }
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.12)))
+    private func careerValue(_ profile: NexusFreeFireProfile, matching terms: [String]) -> String {
+        profile.statistics.first { item in
+            terms.contains { item.0.localizedCaseInsensitiveContains($0) }
+        }?.1 ?? "—"
+    }
 
-            HStack(spacing: 9) {
-                freeFireRankCard(title: "BR · CLASIFICATORIA", rank: profile.rank,
-                                 points: profile.rankPoints, peak: profile.maxRank,
-                                 tint: cyan, symbol: "trophy.fill")
-                freeFireRankCard(title: "CS · CLASIFICATORIA", rank: profile.csRank,
-                                 points: profile.csRankPoints, peak: profile.csMaxRank,
-                                 tint: violet, symbol: "crown.fill")
-            }
+    private func careerFraction(_ value: String, scale: Double = 100) -> Double {
+        let cleaned = value.replacingOccurrences(of: "%", with: "")
+            .replacingOccurrences(of: ",", with: "")
+        guard let number = Double(cleaned), number.isFinite else { return 0 }
+        return min(1, max(0, number / scale))
+    }
 
-            freeFireCareerReport(profile, tint: cyan)
-
-            HStack(spacing: 8) {
-                Image(systemName: profile.banStatus == "CUENTA SUSPENDIDA" ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(accountTint)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("ESTADO DE CUENTA").font(.system(size: 10, weight: .black)).tracking(0.8)
-                    Text(profile.banStatus).font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(accountTint)
-                    Text("PUNTUACIÓN DE CRÉDITO: \(profile.creditScore)")
-                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.76))
-                }
+    private func careerBar(_ label: String, value: String, scale: Double = 100) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label.uppercased())
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(1.1).foregroundStyle(.white.opacity(0.52))
                 Spacer()
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text("TEMPORADA").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white.opacity(0.55))
-                    Text(profile.seasonId).font(.system(size: 13, weight: .black)).foregroundStyle(cyan)
+                Text(value).font(.system(size: 11, weight: .bold, design: .monospaced))
+            }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.09))
+                    Capsule().fill(Color.white.opacity(0.9))
+                        .frame(width: proxy.size.width * careerFraction(value, scale: scale))
                 }
             }
-            .padding(12)
-            .background(Color(red: 0.055, green: 0.074, blue: 0.105), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.10)))
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("INFORMACIÓN DEL PERFIL").font(.system(size: 10, weight: .black)).foregroundStyle(violet)
-                HStack { Text("CLAN"); Spacer(); Text(profile.clanName).bold() }
-                HStack { Text("NIVEL DEL CLAN"); Spacer(); Text(profile.clanLevel).bold() }
-                HStack { Text("VERSIÓN"); Spacer(); Text(profile.gameVersion).bold() }
-            }
-            .font(.system(size: 11, weight: .medium))
-            .padding(12)
-            .background(Color(red: 0.055, green: 0.074, blue: 0.105), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.10)))
+            .frame(height: 6)
         }
-        .padding(10)
-        .background(Color.clear)
+    }
+
+    private func freeFireStatusDashboard(_ profile: NexusFreeFireProfile) -> some View {
+        let kd = careerValue(profile, matching: ["K/D", "KD RATIO"])
+        let winRate = careerValue(profile, matching: ["WIN RATE", "VICTORIA %"])
+        let survival = careerValue(profile, matching: ["SURVIVAL", "SUPERVIVENCIA"])
+        let headshot = careerValue(profile, matching: ["HEADSHOT", "PRECISIÓN"])
+        let combat = careerValue(profile, matching: ["COMBAT INDEX", "ÍNDICE DE COMBATE"])
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        return VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 8) {
+                Circle().fill(Color.white).frame(width: 6, height: 6)
+                Text("ENLACE ACTIVO")
+                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                    .tracking(2)
+                Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1)
+                Text(profile.region.uppercased())
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+            HStack(spacing: 14) {
+                Group {
+                    if let avatar = profile.avatarImage {
+                        Image(uiImage: avatar).resizable().scaledToFill()
+                    } else {
+                        Image(systemName: "person.crop.circle.fill").resizable().scaledToFit()
+                    }
+                }
+                .frame(width: 76, height: 76).clipShape(Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.8), lineWidth: 1.4))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("FREE FIRE · JUGADOR")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(1.2).foregroundStyle(.white.opacity(0.5))
+                    Text(profile.nickname).font(.system(size: 23, weight: .black))
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                    Text("UID \(profile.uid) · \(profile.region.uppercased())")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("NIVEL").font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.5))
+                    Text(profile.level).font(.system(size: 28, weight: .black))
+                }
+            }
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .background(BlazedRed.surface.opacity(0.9), in: shape)
+            .overlay(shape.strokeBorder(BlazedRed.border))
+            HStack {
+                Text("ÍNDICE DE COMBATE").font(.system(size: 11, weight: .black, design: .monospaced))
+                    .tracking(2)
+                Spacer()
+                Text("MODELO 0–100").font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+            HStack(spacing: 18) {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.1), lineWidth: 8)
+                    Circle().trim(from: 0, to: careerFraction(combat))
+                        .stroke(Color.white, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: 2) {
+                        Text(combat).font(.system(size: 35, weight: .black))
+                            .minimumScaleFactor(0.6).lineLimit(1)
+                        Text("COMBATE").font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(2).foregroundStyle(.white.opacity(0.6))
+                    }
+                }.frame(width: 135, height: 135)
+                VStack(spacing: 13) {
+                    careerBar("Eficiencia", value: winRate)
+                    careerBar("Letalidad", value: kd, scale: 5)
+                    careerBar("Supervivencia", value: survival)
+                    careerBar("Precisión", value: headshot)
+                }
+            }
+            .padding(18).frame(maxWidth: .infinity)
+            .background(BlazedRed.surface.opacity(0.9), in: shape)
+            .overlay(shape.strokeBorder(BlazedRed.border))
+            HStack(spacing: 10) {
+                freeFireRankCard(title: "RANGO BR", rank: profile.rank,
+                                 points: profile.rankPoints, peak: profile.maxRank,
+                                 tint: .white, symbol: "trophy.fill")
+                freeFireRankCard(title: "RANGO CS", rank: profile.csRank,
+                                 points: profile.csRankPoints, peak: profile.csMaxRank,
+                                 tint: .white, symbol: "crown.fill")
+            }
+            Text("PERFIL TÁCTICO · 6 EJES")
+                .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(2)
+            freeFireCareerReport(profile, tint: .white)
+            Text("RENDIMIENTO")
+                .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(2)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(0..<min(6, profile.statistics.count), id: \.self) { index in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(profile.statistics[index].0)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .lineLimit(2).foregroundStyle(.white.opacity(0.55))
+                        Text(profile.statistics[index].1)
+                            .font(.system(size: 23, weight: .black))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        Capsule().fill(Color.white.opacity(0.65)).frame(height: 5)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+                    .padding(14)
+                    .background(BlazedRed.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 20))
+                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(BlazedRed.border))
+                }
+            }
+        }
+        .padding(.vertical, 10)
+        .foregroundStyle(.white)
     }
 
     private func freeFireCareerReport(_ profile: NexusFreeFireProfile, tint: Color) -> some View {
@@ -4111,8 +4201,8 @@ private struct DRTExternalPanel: View {
             }
         }
         .padding(14)
-        .background(Color(red: 0.055, green: 0.074, blue: 0.105),
-                    in: RoundedRectangle(cornerRadius: 18))
+        .background(BlazedRed.surface.opacity(0.9),
+                    in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.11)))
     }
 
@@ -4195,8 +4285,7 @@ private struct DRTExternalPanel: View {
         }
         .frame(maxWidth: .infinity, minHeight: 88)
         .padding(10)
-        .background(LinearGradient(colors: [Color(red: 0.10, green: 0.12, blue: 0.15), Color(red: 0.045, green: 0.055, blue: 0.071)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
+        .background(BlazedRed.surface.opacity(0.9), in: shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.13)))
         .accessibilityElement(children: .combine)
     }
@@ -4264,33 +4353,32 @@ private struct DRTExternalPanel: View {
 
     private var compactStatusPage: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: "waveform.path.ecg.rectangle.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(BlazedRed.light)
-                    .frame(width: 46, height: 46)
-                    .background(BlazedRed.light.opacity(0.10),
-                                in: RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(appearance.label("ESTADO"))
-                        .font(.system(size: 27, weight: .semibold))
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("FREE FIRE · NÚCLEO EN VIVO")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(2).foregroundStyle(.white.opacity(0.55))
+                    Text("Estadísticas")
+                        .font(.system(size: 34, weight: .black))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
-                    Text("BLAZED X · INFORMACIÓN DEL PERFIL")
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .tracking(0.7)
-                        .foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer(minLength: 0)
+                Button { Task { await loadFreeFireProfile() } } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 40, height: 40)
+                        .background(Color.white.opacity(0.07), in: Circle())
+                }
+                .accessibilityLabel("Actualizar estadísticas")
                 Menu {
                     Button("ID") { editFreeFireID() }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 18, weight: .semibold))
+                    Text(freeFireProfile?.region.uppercased() ?? "ID")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .foregroundStyle(.white)
                         .frame(width: 42, height: 42)
-                        .background(Color.white.opacity(0.07),
-                                    in: RoundedRectangle(cornerRadius: 13))
+                        .background(Color.white.opacity(0.07), in: Circle())
                 }
                 .accessibilityLabel("Opciones de Estado")
             }
@@ -4308,12 +4396,7 @@ private struct DRTExternalPanel: View {
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
         .buttonStyle(.plain)
-        .background {
-            RadialGradient(colors: [Color(red: 0.075, green: 0.10, blue: 0.15),
-                                    Color.black], center: .topLeading,
-                           startRadius: 10, endRadius: 500)
-                .ignoresSafeArea()
-        }
+        .background(BlazedGridBackdrop().ignoresSafeArea())
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
@@ -4470,13 +4553,23 @@ private struct DRTExternalPanel: View {
     }
 
     private func interfaceTabs(selected: NexusInterfaceTab?, compact: Bool = false) -> some View {
-        let visibleTabs = selected == .status
-            ? appearance.tabs.filter { $0 == .home }
-            : appearance.tabs
-        return HStack(spacing: 8) {
+        let visibleTabs: [NexusInterfaceTab] = [.home, .holograms, .status, .catalog]
+        return HStack(spacing: 2) {
             ForEach(visibleTabs, id: \.self) { tab in
+                let title: String = switch tab {
+                case .home: "Inicio"
+                case .holograms: "Panel"
+                case .status: "Stats"
+                case .catalog: "Tienda"
+                }
+                let icon: String = switch tab {
+                case .home: "house.fill"
+                case .holograms: "square.grid.2x2.fill"
+                case .status: "chart.bar.fill"
+                case .catalog: "bag.fill"
+                }
                 if selected == tab {
-                    hologramTab(tab.title, icon: tab.icon, selected: true, compact: compact)
+                    hologramTab(title, icon: icon, selected: true, compact: compact)
                         .accessibilityAddTraits(.isSelected)
                 } else {
                     Button {
@@ -4487,12 +4580,19 @@ private struct DRTExternalPanel: View {
                         case .catalog: openNativePage(.catalog)
                         }
                     } label: {
-                        hologramTab(tab.title, icon: tab.icon, selected: false, compact: compact)
+                        hologramTab(title, icon: icon, selected: false, compact: compact)
                     }
                     .buttonStyle(.plain)
                 }
             }
+            Button { showingDiagnostics = true } label: {
+                hologramTab("Ajustes", icon: "gearshape.fill", selected: false, compact: compact)
+            }
+            .buttonStyle(.plain)
         }
+        .padding(6)
+        .background(Color(red: 0.16, green: 0.16, blue: 0.17), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.2)))
     }
 
     private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
@@ -4501,18 +4601,16 @@ private struct DRTExternalPanel: View {
             Image(systemName: icon)
                 .font(.system(size: compact ? 17 : 19, weight: .semibold))
                 .frame(height: 22)
-            Text(appearance.label(title))
-                .font(.system(size: 10, weight: .bold, design: .default))
-                .tracking(1)
+            Text(title)
+                .font(.system(size: 10, weight: .semibold, design: .default))
                 .lineLimit(1)
         }
         .foregroundStyle(selected ? accent : Color.white.opacity(0.52))
         .frame(maxWidth: .infinity, minHeight: compact ? 56 : 64)
-        .background(selected ? accent.opacity(0.11) : BlazedRed.light.opacity(0.135),
-                    in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-            .strokeBorder(selected ? accent.opacity(0.70) : BlazedRed.light.opacity(0.19),
-                          lineWidth: 1))
+        .background(selected ? accent.opacity(0.12) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .strokeBorder(selected ? accent.opacity(0.45) : .clear, lineWidth: 1))
     }
 
     private func chooseHomeHologram(_ slot: DRTBundledPatchSlot?) {
