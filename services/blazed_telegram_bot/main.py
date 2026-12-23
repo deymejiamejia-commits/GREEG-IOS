@@ -128,9 +128,9 @@ async def telegram_webhook(
             "Comandos disponibles:\n"
             "/id — mostrar tu identificador de Telegram\n"
             "/status — comprobar configuración del servicio\n"
-            "/key <días> [cantidad] [3105|3106|both] — generar keys (solo admin)\n"
+            "/key <días> [cantidad] — generar keys BLAZED X (solo admin)\n"
             "/ban <key> — revocar una key (solo admin)\n"
-            "/keyinfo <key> — consultar estado y app autorizada (solo admin)",
+            "/keyinfo <key> — consultar estado de una key (solo admin)",
         )
     elif command == "/id":
         await _send(chat_id, f"Tu Telegram ID: {sender_id}")
@@ -146,7 +146,7 @@ async def telegram_webhook(
                 issuer_state = "conectado"
             except httpx.HTTPError:
                 issuer_state = "sin respuesta"
-        await _send(chat_id, f"Servicio: activo\nRol: {role}\nEmisor ITUNES STORE: {issuer_state}")
+        await _send(chat_id, f"Servicio: activo\nRol: {role}\nEmisor BLAZED X: {issuer_state}")
     elif command in {"/key", "/ban", "/revoke", "/keyinfo"}:
         if sender_id not in _admins():
             await _send(chat_id, "Acceso no autorizado.")
@@ -155,17 +155,15 @@ async def telegram_webhook(
         try:
             if command == "/key":
                 if len(parts) < 2:
-                    await _send(chat_id, "Uso: /key <7|15|31|40|90> [cantidad 1-20] [3105|3106|both]")
+                    await _send(chat_id, "Uso: /key <días 1-365> [cantidad 1-20]")
                     return JSONResponse({"ok": True})
                 days = int(parts[1])
                 count = int(parts[2]) if len(parts) >= 3 else 1
-                scope = parts[3].strip().lower() if len(parts) >= 4 else "both"
-                app_id = None if scope in {"both", "ambos"} else scope
-                if days not in {7, 15, 31, 40, 90} or not 1 <= count <= 20 or app_id not in {None, "3105", "3106"}:
-                    raise ValueError("Parámetros inválidos")
-                result = await _issuer_request("POST", "/internal/admin/keys", {"days": days, "count": count, "app_id": app_id})
+                if not 1 <= days <= 365 or not 1 <= count <= 20:
+                    raise ValueError("Duración: 1-365 días. Cantidad: 1-20.")
+                result = await _issuer_request("POST", "/internal/admin/keys", {"days": days, "count": count})
                 keys = result.get("keys", [])
-                await _send(chat_id, "KEYS GENERADAS\nApp autorizada: " + (app_id or "3105 y 3106") + "\nDuración: " + str(days) + " días\n\n" + "\n".join(keys))
+                await _send(chat_id, "BLAZED X — KEYS GENERADAS\nDuración: " + str(days) + " días\nCantidad: " + str(len(keys)) + "\n\n" + "\n".join(keys))
             else:
                 if len(parts) < 2:
                     await _send(chat_id, "Uso: /ban <key completa>")
@@ -176,7 +174,7 @@ async def telegram_webhook(
                     await _send(chat_id, "KEY REVOCADA\nLa licencia ya no podrá activarse ni validarse.")
                 else:
                     result = await _issuer_request("POST", "/internal/admin/keys/status", {"key": key_value})
-                    await _send(chat_id, "ESTADO DE KEY\nEstado: " + str(result.get("status")) + "\nApp autorizada: " + str(result.get("allowed_app_id") or "3105 y 3106") + "\nApp vinculada: " + str(result.get("bound_app_id") or "sin activar") + "\nVence: " + str(result.get("expires_at") or "aún no activada"))
+                    await _send(chat_id, "ESTADO DE KEY BLAZED X\nEstado: " + str(result.get("status")) + "\nDispositivo vinculado: " + ("sí" if result.get("bound_device") else "no") + "\nVence: " + str(result.get("expires_at") or "—"))
         except (ValueError, httpx.HTTPError, RuntimeError) as exc:
             detail = "Parámetros o key no válidos." if isinstance(exc, ValueError) else "No se pudo completar la operación con el emisor. Revisa su estado y configuración."
             await _send(chat_id, detail)
