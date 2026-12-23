@@ -872,6 +872,21 @@ enum AccessKeyStore {
         return Date().timeIntervalSince1970 >= timestamp
     }
 
+    static func lastValidatedDate() -> Date? {
+        guard let timestamp = UserDefaults.standard.object(forKey: validatedAtKey) as? TimeInterval
+        else { return nil }
+        return Date(timeIntervalSince1970: timestamp)
+    }
+
+    static var hasSavedKey: Bool { load() != nil }
+
+    static var localSessionStatus: String {
+        guard hasSavedKey else { return "Sin sesión" }
+        if hasExpired() { return "Key expirada" }
+        if lastValidatedDate() != nil { return "Key guardada · validación registrada" }
+        return "Key guardada · validación pendiente"
+    }
+
     static func expirationDate() -> Date? {
         guard load() != nil,
               let timestamp = UserDefaults.standard.object(forKey: expirationKey) as? TimeInterval
