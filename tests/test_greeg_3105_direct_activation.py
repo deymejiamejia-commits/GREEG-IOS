@@ -19,8 +19,9 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertLess(home.index("characterStage"), home.index("holoTile"))
         self.assertIn('Label(isWorking ? "ESPERA" : "ACTIVAR"', home)
-        self.assertIn('Label("DESACTIVAR", systemImage: "power")', home)
-        self.assertIn(".disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))", home)
+        self.assertIn('Button(action: deactivateSelection)', home)
+        self.assertIn('Text("DESACTIVAR")', home)
+        self.assertIn('.disabled(isWorking || !active)', home)
         self.assertIn(".disabled(!canActivate || isWorking)", home)
     def test_selection_controls_do_not_apply_patches(self):
         aim = UI.split("private func selectShortcutAim(_ name: String)", 1)[1].split(
@@ -106,7 +107,7 @@ class DirectActivationTests(unittest.TestCase):
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         self.assertIn("VMCharacterModelView(rotation:", home)
-        self.assertIn("ForEach(markers, id: \.title)", home)
+        self.assertIn(r"ForEach(markers, id: \.title)", home)
         # The current matte character stage uses a neutral charcoal radial
         # gradient rather than the retired BlazedRed raised/base gradient.
         self.assertIn("RadialGradient(colors: [Color(red: 0.055, green: 0.055, blue: 0.062)", home)
@@ -155,7 +156,7 @@ class DirectActivationTests(unittest.TestCase):
 
     def test_hologram_cards_use_current_remote_catalog(self):
         self.assertIn("appearance.blazedOptions", UI)
-        self.assertIn("CatalogHologramImage(slot: slot, key: item.key)", UI)
+        self.assertIn("CatalogHologramImage(slot: slot, key: featured.key)", UI)
         self.assertIn("appearance.catalogTitle(item.key, fallback: item.title)", UI)
         native_home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
@@ -211,18 +212,18 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("case .home: closeNativePage()", UI)
         self.assertNotIn(".transition(.opacity.combined(with: .move(edge: .trailing)))", UI)
 
-    def test_home_shows_holograms_inline_in_a_horizontal_catalog(self):
+    def test_home_shows_selected_hologram_and_catalog_menu(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         catalog = home.split("private var holoTile: some View {", 1)[1].split(
             "private var dashboard: some View {", 1
         )[0]
-        self.assertIn('Text("HOLOGRAMAS")', catalog)
-        self.assertIn("ScrollView(.horizontal", catalog)
+        self.assertIn('let featured = slides.first { $0.slot == selectedHolo } ?? slides[0]', catalog)
+        self.assertIn('Button("Ver catálogo") { openPage(.holograms) }', catalog)
         self.assertIn("CatalogHologramImage", catalog)
         self.assertIn("chooseHolo(item.slot)", catalog)
-        self.assertNotIn('Label("ATAJOS"', catalog)
+        self.assertIn('Label("ATAJOS"', catalog)
 
     def test_character_scene_disables_bloom_glow(self):
         model = UI.split("private struct VMCharacterModelView:", 1)[1].split(
@@ -232,18 +233,17 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("bloomBlurRadius = 0", model)
 
 
-    def test_stats_navigation_hides_hologram_tab_and_keeps_deactivate_visible(self):
+    def test_stats_navigation_keeps_all_reference_tabs_and_deactivate_visible(self):
         tabs = UI.split("private func interfaceTabs(", 1)[1].split(
             "private func hologramTab(", 1
         )[0]
-        # Statistics exposes only Home; the Holograms tab is hidden there.
-        self.assertIn("selected == .status", tabs)
-        self.assertIn("$0 == .home", tabs)
-        self.assertNotIn("hologramTab(tab.title", tabs.split("if selected == tab", 1)[0])
+        self.assertIn('let visibleTabs: [NexusInterfaceTab] = [.home, .holograms, .status, .catalog]', tabs)
+        self.assertIn('case .status: "Stats"', tabs)
+        self.assertIn('hologramTab("Ajustes"', tabs)
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
-            "\\nprivate struct DRTExternalPanel: View {", 1
+            "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
-        self.assertIn('Label("DESACTIVAR", systemImage: "power")', home)
+        self.assertIn('Button(action: deactivateSelection)', home)
 
     def test_hologram_preview_selection_is_separate_from_server_authorization(self):
         choose = UI.split("private func chooseHomeHologram(", 1)[1].split(
