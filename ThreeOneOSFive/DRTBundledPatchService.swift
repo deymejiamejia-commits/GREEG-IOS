@@ -1656,7 +1656,7 @@ enum DRTCombinedPatchCoordinator {
         // Render es la fuente de verdad de los slots, hashes y paquetes.
         // Actualizar el catálogo ANTES de consultar isEnabled evita rechazar una
         // opción por metadatos antiguos restaurados desde Keychain.
-        try DRTBundledPatchService.refreshRemoteCatalogNow()
+        try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
         guard slots.allSatisfy({ DRTPrivatePatchMetadata.isEnabled($0) }) else {
             throw DRTBundledPatchError.optionUnavailable
         }
