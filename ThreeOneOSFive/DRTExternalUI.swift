@@ -872,6 +872,13 @@ enum AccessKeyStore {
         return Date().timeIntervalSince1970 >= timestamp
     }
 
+    static func expirationDate() -> Date? {
+        guard load() != nil,
+              let timestamp = UserDefaults.standard.object(forKey: expirationKey) as? TimeInterval
+        else { return nil }
+        return Date(timeIntervalSince1970: timestamp)
+    }
+
     static func load() -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrAccount as String: account,
@@ -1485,7 +1492,7 @@ private struct BLAZEDXMaxInterface: View {
 }
 
 private enum NexusInterfaceTab: String, CaseIterable, Decodable {
-    case home, status, holograms, catalog
+    case home, status, holograms, catalog, info
 
     var title: String {
         switch self {
@@ -1493,6 +1500,7 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
         case .status: return "ESTADISTICAS"
         case .holograms: return "HOLOGRAMAS"
         case .catalog: return "CATÁLOGO"
+        case .info: return "INFO"
         }
     }
 
@@ -1502,6 +1510,7 @@ private enum NexusInterfaceTab: String, CaseIterable, Decodable {
         case .status: return "chart.bar"
         case .holograms: return "cube"
         case .catalog: return "shippingbox"
+        case .info: return "info.circle"
         }
     }
 }
@@ -2870,7 +2879,7 @@ private struct IndependentCatalogView: View {
     }
 }
 
-private enum NexusHomePage: String { case holograms, status, catalog }
+private enum NexusHomePage: String { case holograms, status, catalog, info }
 private struct NexusFreeFireProfile {
     let uid: String
     let nickname: String
@@ -3044,7 +3053,8 @@ private enum BlazedRed {
     static let raised = Color(red: 0.14, green: 0.145, blue: 0.155)
     static let action = Color(red: 0.32, green: 0.325, blue: 0.34)
     static let light = Color.white
-    static let border = Color.white.opacity(0.18)
+    static let border = Color(red: 0.85, green: 0.11, blue: 0.17).opacity(0.72)
+    static let line = Color(red: 0.91, green: 0.12, blue: 0.18)
 }
 
 private struct BlazedGridBackdrop: View {
@@ -3144,8 +3154,8 @@ private struct NexusNativeHome: View {
     private var slides: [BlazedHologram] {
         appearance.blazedOptions
     }
-    private let titles = ["Inicio", "Panel", "Stats", "Tienda", "Ajustes"]
-    private let icons = ["house.fill", "square.grid.2x2.fill", "chart.bar.fill", "bag.fill", "gearshape.fill"]
+    private let titles = ["Inicio", "Stats", "Info"]
+    private let icons = ["house.fill", "chart.bar.fill", "info.circle.fill"]
 
     private var avatar: some View {
         Group {
@@ -3168,6 +3178,18 @@ private struct NexusNativeHome: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if tab == 0 {
+                    HStack(spacing: 10) {
+                        Image(systemName: "bolt.shield.fill")
+                            .font(.system(size: 24, weight: .black))
+                            .foregroundStyle(BlazedRed.line)
+                        Text("BLAZED X")
+                            .font(.custom("AvenirNext-Heavy", size: 29, relativeTo: .largeTitle))
+                            .tracking(3.2)
+                            .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.7), .white],
+                                                            startPoint: .topLeading, endPoint: .bottomTrailing))
+                    }
+                    .shadow(color: BlazedRed.line.opacity(0.35), radius: 11)
+                    .accessibilityAddTraits(.isHeader)
                     characterStage.aspectRatio(0.72, contentMode: .fit)
                     holoTile
                     homeStatusCard
@@ -3193,9 +3215,8 @@ private struct NexusNativeHome: View {
                 ForEach(titles.indices, id: \.self) { i in
                     Button {
                         switch i {
-                        case 1: openPage(.holograms)
-                        case 2: openPage(.status)
-                        case 3: openPage(.catalog)
+                        case 1: openPage(.status)
+                        case 2: openPage(.info)
                         default: tab = i
                         }
                     } label: {
@@ -3208,11 +3229,11 @@ private struct NexusNativeHome: View {
                         .background(tab == i ? Color.white.opacity(0.12) : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 22))
                         .overlay(RoundedRectangle(cornerRadius: 22)
-                            .strokeBorder(tab == i ? Color.white.opacity(0.45) : .clear))
+                            .strokeBorder(tab == i ? BlazedRed.line.opacity(0.8) : .clear))
                     }.accessibilityAddTraits(tab == i ? .isSelected : [])
                 }
             }.padding(6).background(Color(red: 0.16, green: 0.16, blue: 0.17), in: Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.20)))
+            .overlay(Capsule().stroke(BlazedRed.border))
             .padding(.horizontal, 22).padding(.bottom, 8)
         }
         .foregroundStyle(.white).tint(BlazedRed.light).buttonStyle(.plain)
@@ -3344,7 +3365,6 @@ private struct NexusNativeHome: View {
                             chooseHolo(item.slot)
                         }
                     }
-                    Button("Ver catálogo") { openPage(.holograms) }
                 } label: {
                     Label("ATAJOS", systemImage: "sparkles")
                         .font(.system(size: 12, weight: .black, design: .monospaced))
@@ -3488,7 +3508,7 @@ private struct NexusNativeHome: View {
         .background(BlazedRed.raised,
                     in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18)
-            .strokeBorder(BlazedRed.light.opacity(0.44)))
+            .strokeBorder(BlazedRed.line.opacity(0.7)))
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .accessibilityElement(children: .combine)
     }
@@ -3510,12 +3530,12 @@ private struct NexusNativeHome: View {
                         lines.move(to: CGPoint(x: 0, y: y))
                         lines.addLine(to: CGPoint(x: size.width, y: y))
                     }
-                    ctx.stroke(lines, with: .color(BlazedRed.light.opacity(0.16)), lineWidth: 0.65)
+                    ctx.stroke(lines, with: .color(BlazedRed.line.opacity(0.22)), lineWidth: 0.65)
                 }
                 Ellipse()
-                    .strokeBorder(BlazedRed.light.opacity(0.38),
+                    .strokeBorder(BlazedRed.line.opacity(0.62),
                                   lineWidth: 0.65)
-                    .shadow(color: BlazedRed.light.opacity(0.12), radius: 3)
+                    .shadow(color: BlazedRed.line.opacity(0.24), radius: 3)
                     .frame(width: size.width * 0.74, height: 54)
                     .shadow(color: Color.black.opacity(0.12), radius: 2)
                     .position(x: size.width * 0.5, y: size.height * 0.82)
@@ -3568,7 +3588,7 @@ private struct NexusNativeHome: View {
                         line.addLine(to: target)
                         let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot ||
                             selection == marker.slot || selection == marker.antennaSlot
-                        context.stroke(line, with: .color((selected ? BlazedRed.light : BlazedRed.border)),
+                        context.stroke(line, with: .color((selected ? BlazedRed.line : BlazedRed.border)),
                                        lineWidth: selected ? 1.15 : 0.8)
                     }
                 }
@@ -4399,12 +4419,88 @@ private struct DRTExternalPanel: View {
         .background(BlazedGridBackdrop().ignoresSafeArea())
     }
 
+    private var deviceDescription: String {
+        var system = utsname()
+        uname(&system)
+        let identifier = withUnsafeBytes(of: system.machine) { bytes in
+            String(bytes: bytes.prefix { $0 != 0 }, encoding: .utf8) ?? ""
+        }
+        return identifier.isEmpty ? UIDevice.current.model : "\(UIDevice.current.model) · \(identifier)"
+    }
+
+    private var infoPage: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("BLAZED X · CUENTA")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(2).foregroundStyle(.white.opacity(0.55))
+                Text("Info").font(.system(size: 34, weight: .black))
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    TimelineView(.periodic(from: .now, by: 60)) { timeline in
+                        let expiration = AccessKeyStore.expirationDate()
+                        let days = expiration.map {
+                            max(0, Int(ceil($0.timeIntervalSince(timeline.date) / 86_400)))
+                        }
+                        VStack(alignment: .leading, spacing: 14) {
+                            Label("LICENCIA", systemImage: "key.fill")
+                                .font(.system(size: 11, weight: .black, design: .monospaced))
+                                .tracking(1.5).foregroundStyle(BlazedRed.line)
+                            Text(days.map { "\($0) días restantes" } ?? "Vencimiento no disponible")
+                                .font(.system(size: 26, weight: .black))
+                            if let expiration {
+                                Text("Vence el \(expiration.formatted(date: .abbreviated, time: .shortened))")
+                                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                            }
+                            let key = AccessKeyStore.load()
+                            Text("KEY · \(key.map { "••••" + String($0.suffix(4)) } ?? "Sin sesión")")
+                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.72))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(20)
+                        .background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 24))
+                        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(BlazedRed.border))
+                    }
+                    VStack(alignment: .leading, spacing: 14) {
+                        infoRow("VERSIÓN DE LA APP", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
+                        infoRow("IPHONE", value: deviceDescription)
+                        infoRow("IOS INSTALADO", value: UIDevice.current.systemVersion)
+                        infoRow("COMPATIBILIDAD", value: "iOS 16 o superior · iPhone")
+                    }
+                    .padding(20)
+                    .background(BlazedRed.surface, in: RoundedRectangle(cornerRadius: 24))
+                    .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(BlazedRed.border))
+                }
+                .padding(.bottom, 12)
+            }
+            Spacer(minLength: 0)
+            interfaceTabs(selected: .info, compact: true)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .frame(maxWidth: 600).frame(maxWidth: .infinity)
+        .foregroundStyle(.white).buttonStyle(.plain)
+        .background(BlazedGridBackdrop().ignoresSafeArea())
+    }
+
+    private func infoRow(_ label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label).font(.system(size: 10, weight: .bold, design: .monospaced))
+                .tracking(1.4).foregroundStyle(.white.opacity(0.52))
+            Text(value).font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
         let pageTitle: String
         switch page {
         case .holograms: pageTitle = "HOLOGRAMAS"
         case .status: pageTitle = "ESTADISTICAS"
         case .catalog: pageTitle = "CATÁLOGO"
+        case .info: pageTitle = "INFO"
         }
         return Group {
         if page == .catalog {
@@ -4553,7 +4649,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func interfaceTabs(selected: NexusInterfaceTab?, compact: Bool = false) -> some View {
-        let visibleTabs: [NexusInterfaceTab] = [.home, .holograms, .status, .catalog]
+        let visibleTabs: [NexusInterfaceTab] = [.home, .status, .info]
         return HStack(spacing: 2) {
             ForEach(visibleTabs, id: \.self) { tab in
                 let title: String = switch tab {
@@ -4561,12 +4657,14 @@ private struct DRTExternalPanel: View {
                 case .holograms: "Panel"
                 case .status: "Stats"
                 case .catalog: "Tienda"
+                case .info: "Info"
                 }
                 let icon: String = switch tab {
                 case .home: "house.fill"
                 case .holograms: "square.grid.2x2.fill"
                 case .status: "chart.bar.fill"
                 case .catalog: "bag.fill"
+                case .info: "info.circle.fill"
                 }
                 if selected == tab {
                     hologramTab(title, icon: icon, selected: true, compact: compact)
@@ -4578,6 +4676,7 @@ private struct DRTExternalPanel: View {
                         case .status: openNativePage(.status)
                         case .holograms: openNativePage(.holograms)
                         case .catalog: openNativePage(.catalog)
+                        case .info: openNativePage(.info)
                         }
                     } label: {
                         hologramTab(title, icon: icon, selected: false, compact: compact)
@@ -4585,14 +4684,10 @@ private struct DRTExternalPanel: View {
                     .buttonStyle(.plain)
                 }
             }
-            Button { showingDiagnostics = true } label: {
-                hologramTab("Ajustes", icon: "gearshape.fill", selected: false, compact: compact)
-            }
-            .buttonStyle(.plain)
         }
         .padding(6)
         .background(Color(red: 0.16, green: 0.16, blue: 0.17), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.2)))
+        .overlay(Capsule().strokeBorder(BlazedRed.border))
     }
 
     private func hologramTab(_ title: String, icon: String, selected: Bool, compact: Bool = false) -> some View {
@@ -4610,7 +4705,7 @@ private struct DRTExternalPanel: View {
         .background(selected ? accent.opacity(0.12) : Color.clear,
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(selected ? accent.opacity(0.45) : .clear, lineWidth: 1))
+            .strokeBorder(selected ? BlazedRed.line.opacity(0.75) : .clear, lineWidth: 1))
     }
 
     private func chooseHomeHologram(_ slot: DRTBundledPatchSlot?) {
@@ -4768,13 +4863,15 @@ private struct DRTExternalPanel: View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             if let nativePage {
-                if nativePage != .holograms && nativePage != .status {
+                if nativePage != .holograms && nativePage != .status && nativePage != .info {
                     lucioAtmosphere.ignoresSafeArea()
                     NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea()
                 }
                 Group {
                     if nativePage == .status {
                         compactStatusPage
+                    } else if nativePage == .info {
+                        infoPage
                     } else {
                         nativeSectionsPage(nativePage)
                     }

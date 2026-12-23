@@ -220,7 +220,7 @@ class DirectActivationTests(unittest.TestCase):
             "private var dashboard: some View {", 1
         )[0]
         self.assertIn('let featured = slides.first { $0.slot == selectedHolo } ?? slides[0]', catalog)
-        self.assertIn('Button("Ver catálogo") { openPage(.holograms) }', catalog)
+        self.assertNotIn('Button("Ver catálogo")', catalog)
         self.assertIn("CatalogHologramImage", catalog)
         self.assertIn("chooseHolo(item.slot)", catalog)
         self.assertIn('Label("ATAJOS"', catalog)
@@ -233,17 +233,29 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("bloomBlurRadius = 0", model)
 
 
-    def test_stats_navigation_keeps_all_reference_tabs_and_deactivate_visible(self):
+    def test_navigation_shows_only_home_stats_and_info(self):
         tabs = UI.split("private func interfaceTabs(", 1)[1].split(
             "private func hologramTab(", 1
         )[0]
-        self.assertIn('let visibleTabs: [NexusInterfaceTab] = [.home, .holograms, .status, .catalog]', tabs)
+        self.assertIn('let visibleTabs: [NexusInterfaceTab] = [.home, .status, .info]', tabs)
         self.assertIn('case .status: "Stats"', tabs)
-        self.assertIn('hologramTab("Ajustes"', tabs)
+        self.assertIn('case .info: "Info"', tabs)
+        self.assertNotIn('hologramTab("Ajustes"', tabs)
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "\nprivate struct DRTExternalPanel: View {", 1
         )[0]
         self.assertIn('Button(action: deactivateSelection)', home)
+
+    def test_info_uses_saved_expiration_and_device_details(self):
+        info = UI.split('private var infoPage: some View {', 1)[1].split(
+            'private func infoRow(', 1
+        )[0]
+        self.assertIn('AccessKeyStore.expirationDate()', info)
+        self.assertIn('Bundle.main.infoDictionary?["CFBundleShortVersionString"]', info)
+        self.assertIn('UIDevice.current.systemVersion', info)
+        self.assertIn('deviceDescription', info)
+        self.assertIn('iOS 16 o superior', info)
+        self.assertIn('String($0.suffix(4))', info)
 
     def test_hologram_preview_selection_is_separate_from_server_authorization(self):
         choose = UI.split("private func chooseHomeHologram(", 1)[1].split(
