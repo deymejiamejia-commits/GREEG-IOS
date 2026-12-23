@@ -21,6 +21,22 @@ ALLOWED_EXTENSIONS = {".3105", ".zip", ".ipa", ".glb", ".png", ".jpg", ".jpeg", 
 ID_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
 LICENSE_VALIDATION_URL = "https://blazedx-license-api.onrender.com/v1/licenses/validate"
 
+# One-time bootstrap of the independent catalog from the existing 3105 package
+# assets. This avoids GitHub Actions and does not require an admin token.
+SEED_SOURCE_BASE = (
+    "https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/"
+    "4db2a09926beb2f76037498667b58697bd5c58a7/private_packages_3105/"
+)
+SEED_PACKAGE_NAMES = [
+    "AIM CUELLO SIN ANTENA.3105", "AIM CUELLO.3105",
+    "AIM DRAG SIN ANTENA.3105", "AIM DRAG.3105",
+    "AIM HEAD SIN ANTENA.3105", "AIM HEAD.3105",
+    "AIM PECHO SIN ANTENA.3105", "AIM PECHO.3105",
+    "HOLO CALAVERA.3105", "HOLO FUEGO.3105", "HOLO HALLOWEN.3105",
+    "HOLO NEBLUSA.3105", "HOLO PLASMATIC.3105", "HOLO RELIEVE.3105",
+    "HOLO SANGRE.3105", "HOLO TOCINO.3105", "HOLO VERDE.3105",
+]
+
 
 def require_license(license_key: Optional[str], device_id: Optional[str]):
     key = (license_key or "").strip().upper()
@@ -83,6 +99,39 @@ def initialize():
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS blazed_catalog_enabled_idx ON blazed_catalog_packages(enabled, category)")
+
+        # Insert only missing package IDs; never overwrite catalog entries.
+        for filename in SEED_PACKAGE_NAMES:
+            stem = filename.rsplit(".", 1)[0]
+            package_id = re.sub(r"[^a-z0-9._-]+", "-", stem.lower()).strip("-")
+            exists = conn.execute(
+                "SELECT 1 FROM blazed_catalog_packages WHERE package_id = %s",
+                (package_id,),
+            ).fetchone()
+            if exists:
+                continue
+            try:
+                url = SEED_SOURCE_BASE + urllib.parse.quote(filename)
+                request = urllib.request.Request(url, headers={"User-Agent": "BLAZED-X-Catalog/1.0"})
+                with urllib.request.urlopen(request, timeout=45) as response:
+                    payload = response.read(MAX_UPLOAD_BYTES + 1)
+                if not payload or len(payload) > MAX_UPLOAD_BYTES:
+                    print(f"CATALOG_SEED_SKIPPED {filename}: invalid size")
+                    continue
+                category = "AIM" if stem.upper().startswith("AIM ") else "Hologramas"
+                digest = hashlib.sha256(payload).hexdigest()
+                conn.execute("""
+                    INSERT INTO blazed_catalog_packages
+                        (package_id, name, version, category, description, filename,
+                         media_type, size_bytes, sha256, payload, enabled, updated_at)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE,NOW())
+                    ON CONFLICT(package_id) DO NOTHING
+                """, (package_id, stem, "3105", category,
+                      f"Paquete BLAZED X 3105 · {category}", filename,
+                      "application/octet-stream", len(payload), digest, payload))
+                print(f"CATALOG_SEED_OK {filename} {len(payload)} bytes {digest}")
+            except Exception as error:
+                print(f"CATALOG_SEED_FAILED {filename}: {error}")
 
 
 @app.get("/healthz")
