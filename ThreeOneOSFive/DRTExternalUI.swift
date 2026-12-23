@@ -1132,15 +1132,6 @@ private struct NexusPreviewHologram: Decodable, Identifiable {
     let title: String
 }
 
-private func isLucioRestrictedHologram(_ value: String) -> Bool {
-    let normalized = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-        .replacingOccurrences(of: "_", with: " ")
-        .replacingOccurrences(of: "-", with: " ")
-        .split(whereSeparator: \.isWhitespace)
-        .joined(separator: " ")
-    return ["SANGRE", "MARIHUANA", "FANTASMA"].contains { normalized.contains($0) }
-}
-
 private final class NexusInterfaceAppearance: ObservableObject {
     private struct Manifest: Decodable {
         let version: Int
