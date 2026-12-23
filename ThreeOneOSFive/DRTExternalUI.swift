@@ -1291,6 +1291,9 @@ private struct BLAZEDXInterfaceSelector: View {
 private struct BLAZEDXMaxInterface: View {
     let onBack: () -> Void
     @State private var selectedTargets: Set<String> = []
+    @State private var rotation = 0.0
+    @GestureState private var dragOffset = 0.0
+    @State private var interfaceActive = false
     @StateObject private var catalogStore = IndependentCatalogStore.shared
 
     private let red = Color(red: 1.0, green: 0.055, blue: 0.075)
@@ -1323,50 +1326,71 @@ private struct BLAZEDXMaxInterface: View {
                     .tracking(1.3)
                     .foregroundStyle(.white)
 
-                VMCharacterModelView()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 390)
-                    .background(Color.white.opacity(0.035),
-                                in: RoundedRectangle(cornerRadius: 22))
-                    .overlay(RoundedRectangle(cornerRadius: 22)
-                        .stroke(.white.opacity(0.16), lineWidth: 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 22))
-                    .padding(.horizontal, 14)
-
-                Text("CONTROLES DE INTERFAZ")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .tracking(1.5)
-                    .foregroundStyle(.white.opacity(0.58))
-
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
-                          spacing: 11) {
-                    ForEach(targets, id: \.self) { target in
-                        let isSelected = selectedTargets.contains(target)
-                        Button {
-                            if isSelected { selectedTargets.remove(target) }
-                            else { selectedTargets.insert(target) }
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                Text(target)
-                                    .font(.system(size: 13, weight: .black, design: .rounded))
-                                Spacer(minLength: 0)
-                                Text(isSelected ? "ON" : "OFF")
-                                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                GeometryReader { stage in
+                    let w = stage.size.width
+                    let h = stage.size.height
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.035))
+                        RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.16), lineWidth: 1)
+                        VMCharacterModelView(rotation: rotation + dragOffset)
+                            .frame(width: w * 0.66, height: h * 0.92)
+                            .position(x: w * 0.50, y: h * 0.50)
+                            .allowsHitTesting(false)
+                        ForEach(targets, id: \.self) { target in
+                            let selected = selectedTargets.contains(target)
+                            let left = target == "HEAD" || target == "CHEST"
+                            let upper = target == "HEAD" || target == "NECK"
+                            Button {
+                                if selected { selectedTargets.remove(target) }
+                                else { selectedTargets.insert(target) }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    Text(target).font(.system(size: 10, weight: .black, design: .rounded))
+                                    Text(selected ? "ON" : "OFF").font(.system(size: 8, weight: .heavy, design: .monospaced))
+                                }
+                                .foregroundStyle(selected ? .white : red)
+                                .frame(width: min(76, w * 0.21), height: 58)
+                                .background(selected ? red.opacity(0.30) : Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? red : .white.opacity(0.30), lineWidth: 1))
                             }
-                            .foregroundStyle(isSelected ? red : .white.opacity(0.78))
-                            .padding(14)
-                            .frame(maxWidth: .infinity)
-                            .background(isSelected ? red.opacity(0.12) : Color.white.opacity(0.045),
-                                        in: RoundedRectangle(cornerRadius: 13))
-                            .overlay(RoundedRectangle(cornerRadius: 13)
-                                .stroke(isSelected ? red.opacity(0.85) : .white.opacity(0.13),
-                                        lineWidth: 1))
+                            .buttonStyle(.plain)
+                            .position(x: left ? w * 0.13 : w * 0.87, y: upper ? h * 0.29 : h * 0.68)
                         }
-                        .buttonStyle(.plain)
+                        Color.clear.contentShape(Rectangle())
+                            .frame(width: w * 0.48, height: h * 0.84)
+                            .position(x: w * 0.50, y: h * 0.50)
+                            .gesture(DragGesture(minimumDistance: 5)
+                                .updating($dragOffset) { value, angle, _ in angle = Double(value.translation.width) * 0.012 }
+                                .onEnded { value in rotation = (rotation + Double(value.translation.width) * 0.012).truncatingRemainder(dividingBy: 2 * .pi) })
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 22))
+                }
+                .frame(height: 390)
+                .padding(.horizontal, 12)
+
+                HStack(spacing: 10) {
+                    Button { if !selectedTargets.isEmpty { interfaceActive = true } } label: {
+                        Label("ACTIVAR", systemImage: "play.fill")
+                            .font(.system(size: 12, weight: .black))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(.white).background(red.opacity(0.88), in: Capsule())
+                    }
+                    .disabled(selectedTargets.isEmpty)
+                    .opacity(selectedTargets.isEmpty ? 0.48 : 1)
+                    Button { interfaceActive = false; selectedTargets.removeAll() } label: {
+                        Label("DESACTIVAR", systemImage: "power")
+                            .font(.system(size: 12, weight: .black))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(.white).background(Color.white.opacity(0.12), in: Capsule())
+                            .overlay(Capsule().stroke(.white.opacity(0.24)))
                     }
                 }
                 .padding(.horizontal, 14)
+                Text(interfaceActive ? "INTERFAZ ACTIVA · ESTADO LOCAL" : "Desliza para girar el personaje y selecciona HEAD, NECK, CHEST o DRAG.")
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .foregroundStyle(interfaceActive ? .green : .white.opacity(0.55))
+                    .multilineTextAlignment(.center).padding(.horizontal, 18)
 
                 if catalogStore.isAutoDelivering {
                     ProgressView("PREPARANDO PAQUETES FREE FIRE MAX…")
