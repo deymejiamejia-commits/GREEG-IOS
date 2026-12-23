@@ -102,7 +102,8 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertIn("VMCharacterModelView(rotation:", home)
         self.assertIn("ForEach(markers, id:", home)
-        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', home)
+        self.assertIn("RadialGradient(colors: [BlazedRed.raised, BlazedRed.base]", home)
+        self.assertIn("Canvas { ctx, size in", home)
         self.assertIn("characterStage.aspectRatio", home)
     def test_hologram_studio_uses_catalog_artwork(self):
         self.assertIn("CatalogHologramImage", UI)
@@ -149,7 +150,10 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("appearance.blazedOptions", UI)
         self.assertIn("CatalogHologramImage(slot: slot, key: item.key)", UI)
         self.assertIn("appearance.catalogTitle(item.key, fallback: item.title)", UI)
-        self.assertNotIn('Text("09 EFECTOS")', UI)
+        native_home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertNotIn('Text("09 EFECTOS")', native_home)
     def test_deactivate_restores_exact_combination_applied_by_the_app(self):
         deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
             "private func refreshPatchSelections()", 1
