@@ -16,7 +16,8 @@ class HologramCatalogIntegration(unittest.TestCase):
 
         self.assertIn("let choices = appearance.hologramOptions", home)
         self.assertIn("ForEach(choices) { option in", home)
-        self.assertIn("selectHologram(option.id)", home)
+        self.assertIn("selectHologram(option.id, option.title)", home)
+        self.assertIn("selectedHologramTitle: String?", home)
         self.assertIn("appearance.artwork(option.id)", home)
         self.assertIn("ITunesBundledArtwork.hologram(option.id)", home)
         self.assertNotIn("DRTHologramChoice", source)
