@@ -1294,7 +1294,6 @@ private struct BLAZEDXMaxInterface: View {
     @State private var selectedTargets: Set<String> = []
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
-    @State private var packageFeedback: String?
     @StateObject private var catalogStore = IndependentCatalogStore.shared
     private let red = BlazedRed.light
     private let panel = BlazedRed.raised
@@ -1421,8 +1420,9 @@ private struct BLAZEDXMaxInterface: View {
                     Button {
                         do {
                             try catalogStore.activateMaxTargets(selectedTargets)
-                            packageFeedback = "Opciones activadas dentro de BLAZED X."
-                        } catch { packageFeedback = error.localizedDescription }
+                            } catch {
+                            // No interrumpir la interfaz con ventanas emergentes.
+                        }
                     } label: {
                         Label("ACTIVAR", systemImage: "bolt.fill")
                             .font(.system(size: 12, weight: .bold, design: .default))
@@ -1443,7 +1443,6 @@ private struct BLAZEDXMaxInterface: View {
                     Button {
                         let targetsToDeactivate = selectedTargets.isEmpty ? catalogStore.maxActiveTargets : selectedTargets
                         catalogStore.deactivateMaxTargets(targetsToDeactivate)
-                        packageFeedback = "Opciones desactivadas dentro de BLAZED X."
                     } label: {
                         Label("DESACTIVAR", systemImage: "power")
                             .font(.system(size: 12, weight: .bold, design: .default))
@@ -1480,12 +1479,6 @@ private struct BLAZEDXMaxInterface: View {
                 Spacer(minLength: 4)
             }.frame(maxWidth: 520)
         }
-        .alert("PAQUETES FREE FIRE MAX", isPresented: Binding(
-            get: { packageFeedback != nil },
-            set: { if !$0 { packageFeedback = nil } }
-        )) {
-            Button("ACEPTAR", role: .cancel) { packageFeedback = nil }
-        } message: { Text(packageFeedback ?? "") }
         .task { await catalogStore.deliverMaxPackages() }
         .preferredColorScheme(.dark)
     }
