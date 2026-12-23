@@ -6,7 +6,6 @@ import argparse
 import json
 import shutil
 import struct
-import subprocess
 from pathlib import Path
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -34,7 +33,7 @@ def main() -> None:
     assets = args.root.resolve() / project / "Assets.xcassets"
     app_icon = assets / "AppIcon.appiconset" / "AppIcon-1024.png"
     # AppIcon-1024.png is the canonical user-supplied icon. Never replace it
-    # with the legacy BolsaOriginal.jpg during a release build.
+    # with an image from the legacy branding folder during a release build.
     if not app_icon.is_file() or png_dimensions(app_icon.read_bytes()) != (1024, 1024):
         raise SystemExit(f"Falta el icono local PNG 1024x1024: {app_icon}")
 
