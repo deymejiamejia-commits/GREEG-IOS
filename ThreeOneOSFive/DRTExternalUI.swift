@@ -1664,7 +1664,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
     var remoteBackgroundURL: URL? {
         guard let key = manifest?.backgroundURL else { return nil }
         if let asset = remoteAssets[key], ["image", "video"].contains(asset.category),
-           let url = URL(string: asset.url), url.scheme == "https" { return url }
+           let rawURL = asset.url, let url = URL(string: rawURL), url.scheme == "https" { return url }
         if let url = URL(string: key), url.scheme == "https", url.host != nil { return url }
         return nil
     }
@@ -1712,7 +1712,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
             let suffix = String(id.dropFirst("holo_".count))
             if let preview = remoteAssets["holo_image_" + suffix],
                ["image", "texture_image"].contains(preview.category),
-               let url = URL(string: preview.url),
+               let rawURL = preview.url, let url = URL(string: rawURL),
                url.scheme?.lowercased() == "https", url.host != nil {
                 return url
             }
@@ -1730,7 +1730,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         }
         if let imageAsset = remoteAssets[id],
            ["image", "texture_image"].contains(imageAsset.category),
-           let url = URL(string: imageAsset.url),
+           let rawURL = imageAsset.url, let url = URL(string: rawURL),
            url.scheme?.lowercased() == "https", url.host != nil {
             return url
         }
@@ -1741,7 +1741,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         }
         if let configured, let asset = remoteAssets[configured],
            asset.category == "image",
-           let url = URL(string: asset.url), url.scheme == "https", url.host != nil {
+           let rawURL = asset.url, let url = URL(string: rawURL), url.scheme == "https", url.host != nil {
             return url
         }
         if let raw = catalogEntries[id]?.imageURL, let url = URL(string: raw),
@@ -1750,7 +1750,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         }
         if let configured, let asset = remoteAssets[configured],
            asset.category == "image",
-           let remote = URL(string: asset.url), remote.scheme == "https" {
+           let rawURL = asset.url, let remote = URL(string: rawURL), remote.scheme == "https" {
             return remote
         }
         return nil
