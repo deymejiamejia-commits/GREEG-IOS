@@ -5,8 +5,8 @@ import GLTFKit2
 import UIKit
 import Compression
 
-// El modelo base ROUK se muestra desde los recursos locales; el GLB equipado
-// del catálogo privado lo sustituye en segundo plano cuando está disponible.
+// ROPA BLAZED.glb es el modelo base local; el GLB equipado del catálogo
+// privado puede sustituirlo en segundo plano cuando está disponible.
 final class VMFixedCharacterCoordinator {
     var sceneIdentity: ObjectIdentifier?
     var retryCount = 0
@@ -181,7 +181,7 @@ enum VMFixedCharacterRenderer {
                 finished = true
                 semaphore.signal()
             } else if let error {
-                NSLog("NEXUS: error al abrir Golden Sakura GLB: %@", error.localizedDescription)
+                NSLog("NEXUS: error al abrir ROPA BLAZED.glb: %@", error.localizedDescription)
                 finished = true
                 semaphore.signal()
             } else if status == .error || status == .complete {
@@ -190,7 +190,7 @@ enum VMFixedCharacterRenderer {
             }
         }
         guard semaphore.wait(timeout: .now() + 60) == .success else {
-            NSLog("NEXUS: timeout cargando Golden Sakura GLB")
+            NSLog("NEXUS: timeout cargando ROPA BLAZED.glb")
             return nil
         }
         return result

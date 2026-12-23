@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verificar el modelo GLB ROUK empaquetado como OBJ con sus texturas originales."""
+"""Verificar el GLB ROPA BLAZED y el modelo OBJ local de respaldo."""
 from __future__ import annotations
 import hashlib
 import json
@@ -35,8 +35,8 @@ def main():
     patch = patcher.read_text(encoding="utf-8")
     pbx = project.read_text(encoding="utf-8")
 
-    # El GLB ROUK se convirtió previamente a un OBJ fragmentado para iOS.
-    # Las 18 piezas se concatenan byte a byte y usan un MTL y seis PNG originales.
+    # El GLB ROPA BLAZED es el modelo principal; el OBJ fragmentado se conserva
+    # como respaldo local para dispositivos donde el GLB no pueda cargarse.
     assets = base / "Assets.xcassets"
     object_parts = []
     for index in range(1, 19):
@@ -98,8 +98,16 @@ def main():
            and "GUARDAR SELECCIÓN" in patch,
            "Falta el acabado metálico dorado o la configuración guardada")
     if target == "ThreeOneOSFive":
-        verify("ROUK ORIGINAL · GLB 3D" in ui,
-               "El visor no identifica el modelo GLB ROUK del usuario")
+        glb = root / "ROPA BLAZED.glb"
+        verify(glb.is_file() and glb.stat().st_size > 12
+               and glb.read_bytes().startswith(b"glTF"),
+               "Falta el GLB principal ROPA BLAZED")
+        verify('Bundle.main.url(forResource: "ROPA BLAZED", withExtension: "glb")' in swift,
+               "El visor no carga ROPA BLAZED.glb desde el bundle")
+        verify("ROPA BLAZED.glb in Resources" in pbx,
+               "ROPA BLAZED.glb no está enlazado en Resources")
+        verify("ROPA BLAZED · GLB 3D" in ui,
+               "El visor no identifica el modelo ROPA BLAZED")
 
     # Los hologramas se distribuyen desde Storage privado, no dentro de Assets.xcassets.
     # Validar los paquetes reales versionados y sus metadatos contra el manifiesto.
