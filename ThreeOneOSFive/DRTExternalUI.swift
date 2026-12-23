@@ -2375,7 +2375,8 @@ private struct NexusNativeHome: View {
     let activeSlot: DRTBundledPatchSlot?
     let activeHologramSlot: DRTBundledPatchSlot?
     let selectedHologramSlot: DRTBundledPatchSlot?
-    let selectHologram: (String) -> Void
+    let selectedHologramTitle: String?
+    let selectHologram: (String, String) -> Void
     let canActivate: Bool
     let activateSelection: () -> Void
     let deactivateSelection: () -> Void
@@ -2491,7 +2492,7 @@ private struct NexusNativeHome: View {
                         ForEach(choices) { option in
                             let selected = selectedHologramSlot?.privateCatalogKey.caseInsensitiveCompare(option.id) == .orderedSame
                             Button {
-                                selectHologram(option.id)
+                                selectHologram(option.id, option.title)
                                 UISelectionFeedbackGenerator().selectionChanged()
                             } label: {
                                 VStack(spacing: 8) {
@@ -2595,7 +2596,7 @@ private struct NexusNativeHome: View {
             .padding(.top, 3)
             HStack(spacing: 8) {
                 selectionTile("AIM", icon: "scope", value: (selection ?? activeSlot)?.rawValue ?? "SIN ELEGIR")
-                selectionTile("HOLO", icon: "sparkles", value: (selectedHologramSlot ?? activeHologramSlot).map { slot in appearance.catalogTitle(slot.privateCatalogKey, fallback: slot.privateCatalogKey.replacingOccurrences(of: "_", with: " ").capitalized) } ?? "SIN HOLO")
+                selectionTile("HOLO", icon: "sparkles", value: selectedHologramTitle ?? (selectedHologramSlot ?? activeHologramSlot).map { slot in appearance.catalogTitle(slot.privateCatalogKey, fallback: slot.privateCatalogKey.replacingOccurrences(of: "_", with: " ").capitalized) } ?? "SIN HOLO")
             }
             HStack(spacing: 10) {
                 Button(action: activateSelection) {
@@ -2898,6 +2899,7 @@ private struct DRTExternalPanel: View {
     @State private var characterDragStartFrame = 0
     @State private var shortcutHologramSelection: DRTBundledPatchSlot?
     @State private var selectedHologramPreviewID: String?
+    @State private var selectedHologramDisplayTitle = UserDefaults.standard.string(forKey: "nexus.lucio.shortcut.hologram.title.v1")
     @State private var shortcutAimSelection: DRTBundledPatchSlot?
     @AppStorage("greeg.lucio.in-app-combination.v1") private var localCombination = ""
 
@@ -2947,7 +2949,7 @@ private struct DRTExternalPanel: View {
                     selectShortcutAim(name)
                 }
             case "hologram":
-                if name.isEmpty { shortcutHologramSelection = nil; patchDiagnostic = nil }
+                if name.isEmpty { shortcutHologramSelection = nil; selectedHologramDisplayTitle = nil; UserDefaults.standard.removeObject(forKey: "nexus.lucio.shortcut.hologram.title.v1"); patchDiagnostic = nil }
                 else { selectShortcutHologram(name) }
             case "stats":
                 break
@@ -3948,6 +3950,7 @@ private struct DRTExternalPanel: View {
                                 activeSlot: localActiveSlots.first { $0.group == .avatar },
                                 activeHologramSlot: localActiveSlots.first { $0.group == .hologram },
                                 selectedHologramSlot: shortcutHologramSelection,
+                                selectedHologramTitle: selectedHologramDisplayTitle,
                                 selectHologram: selectShortcutHologram,
                                 canActivate: shortcutAimSelection != nil || shortcutHologramSelection != nil,
                                 activateSelection: activateSelectedCombination,
@@ -4453,7 +4456,7 @@ private struct DRTExternalPanel: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    private func selectShortcutHologram(_ name: String) {
+    private func selectShortcutHologram(_ name: String, title: String) {
         let catalogKey = name.trimmingCharacters(in: .whitespacesAndNewlines)
         // La UI entrega el ID canónico publicado por Render.
         // Se acepta el rawValue antiguo solo para restaurar selecciones guardadas.
@@ -4464,6 +4467,8 @@ private struct DRTExternalPanel: View {
         }) else { return }
 
         shortcutHologramSelection = shortcutHologramSelection == slot ? nil : slot
+        selectedHologramDisplayTitle = shortcutHologramSelection == nil ? nil : title
+        UserDefaults.standard.set(selectedHologramDisplayTitle, forKey: "nexus.lucio.shortcut.hologram.title.v1")
         UserDefaults.standard.set(shortcutHologramSelection?.rawValue ?? "__NONE__",
                                   forKey: "nexus.lucio.shortcut.hologram.selection.v1")
         UserDefaults.standard.set(
