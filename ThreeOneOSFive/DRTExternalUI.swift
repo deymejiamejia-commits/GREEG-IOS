@@ -1260,7 +1260,11 @@ private final class NexusInterfaceAppearance: ObservableObject {
         let hiddenLabels: Set<String> = [
             "BALAS MAGICAS",
             "PECHO ANT NONE",
-            "DRAG ANT"
+            "DRAG ANT",
+            // Ocultos únicamente en la interfaz Lucio; sus slots siguen en Render.
+            "HOLO SANGRE", "HOLO_SANGRE",
+            "HOLO MARIHUANA", "HOLO_MARIHUANA",
+            "HOLO FANTASMAS", "HOLO_FANTASMAS"
         ]
         func normalizedOptionName(_ value: String) -> String {
             value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
@@ -1304,9 +1308,10 @@ private final class NexusInterfaceAppearance: ObservableObject {
     var previewHolograms: [NexusPreviewHologram] {
         guard let cards = manifest?.previewHolograms, cards.count <= 24,
               Set(cards.map(\.id)).count == cards.count else { return [] }
+        let hiddenHolograms: Set<String> = ["holo_sangre", "holo_marihuana", "holo_fantasmas"]
         return cards.filter {
-            $0.id.hasPrefix("holo_") && !$0.title.isEmpty && $0.title.count <= 80 &&
-                artwork($0.id) != nil
+            $0.id.hasPrefix("holo_") && !hiddenHolograms.contains($0.id.lowercased()) &&
+                !$0.title.isEmpty && $0.title.count <= 80 && artwork($0.id) != nil
         }
     }
 
@@ -2777,7 +2782,8 @@ private struct NexusNativeHome: View {
                         var line = Path()
                         line.move(to: CGPoint(x: marker.button.x * canvasSize.width,
                                               y: max(58, marker.button.y * canvasSize.height)))
-                        let selected = activeSlot == marker.slot || selection == marker.slot
+                        let selected = activeSlot == marker.slot || activeSlot == marker.antennaSlot ||
+                            selection == marker.slot || selection == marker.antennaSlot
                         if selected {
                             line.addQuadCurve(to: target, control: CGPoint(x: canvasSize.width * 0.68, y: target.y))
                             let ring = CGRect(x: target.x - 8, y: target.y - 8, width: 16, height: 16)
@@ -2797,14 +2803,24 @@ private struct NexusNativeHome: View {
                     let x = marker.button.x * size.width
                     let y = max(58, marker.button.y * size.height)
                     let color = selected ? mint : Color.white.opacity(0.48)
-                    Button {
-                        selectTarget(marker.slot.rawValue)
+                    Menu {
+                        Button {
+                            selectTarget(marker.slot.rawValue)
+                        } label: {
+                            Label("NORMAL · \\(marker.label)", systemImage: selection == marker.slot ? "checkmark.circle.fill" : "circle")
+                        }
+                        Button {
+                            selectTarget(marker.antennaSlot.rawValue)
+                        } label: {
+                            Label("ANTENA · \\(marker.label)", systemImage: selection == marker.antennaSlot ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
+                        }
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: selected ? "checkmark.square.fill" : "square")
                                 .foregroundStyle(color)
                                 .frame(width: 17, height: 17)
                             Text(verbatim: marker.label.capitalized)
+                            Image(systemName: "chevron.down").font(.system(size: 8, weight: .black))
                         }
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
@@ -2817,7 +2833,7 @@ private struct NexusNativeHome: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .disabled(isWorking)
                     .disabled(isWorking)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .position(x: x, y: y)
