@@ -249,6 +249,34 @@ enum VMFixedCharacterRenderer {
     }
 
     private static func packagedCharacter() -> SCNNode? {
+        // Prioridad: modelo GLB original entregado para Inicio. GLTFKit2 conserva
+        // las mallas, materiales y texturas embebidas del archivo.
+        if let glbURL = Bundle.main.url(forResource: "Conjunto", withExtension: "glb") {
+            if let glbScene = loadGLTFScene(from: glbURL) {
+                let model = glbScene.rootNode.clone()
+                model.name = "conjunto-user-glb"
+                let bounds = model.boundingBox
+                let minimum = bounds.min
+                let maximum = bounds.max
+                let span = max(maximum.x - minimum.x,
+                               max(maximum.y - minimum.y, maximum.z - minimum.z))
+                if span.isFinite, span > 0, span < 100_000 {
+                    let scale = Float(2.75) / span
+                    model.scale = SCNVector3(scale, scale, scale)
+                    model.position = SCNVector3(
+                        -0.5 * (minimum.x + maximum.x) * scale,
+                        -0.5 * (minimum.y + maximum.y) * scale,
+                        -0.5 * (minimum.z + maximum.z) * scale
+                    )
+                    NSLog("NEXUS: Conjunto.glb cargado desde el bundle")
+                    return model
+                }
+                NSLog("NEXUS: Conjunto.glb tiene dimensiones no válidas; se usará el modelo de respaldo")
+            } else {
+                NSLog("NEXUS: no se pudo abrir Conjunto.glb; se usará el modelo de respaldo")
+            }
+        }
+
         guard let directory = modelDirectory(),
               prepareModelFiles(in: directory) else { return nil }
         let objectURL = directory.appendingPathComponent("rouk-character.obj")
