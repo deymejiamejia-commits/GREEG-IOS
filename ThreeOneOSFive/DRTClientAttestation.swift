@@ -185,6 +185,16 @@ enum DRTClientAttestation {
         return current
     }
 
+    /// Discard a stale device registration and enroll a fresh Secure Enclave key pair.
+    /// Called only after the gateway explicitly reports a rejected client signature.
+    static func resetForReenrollment() throws {
+        guard !Thread.isMainThread else { throw AttestationError.mainThreadRequired }
+        lock.lock()
+        defer { lock.unlock() }
+        try DRTSecureEnclaveDeviceKey.rotate()
+        try save(State(keyID: UUID().uuidString.lowercased(), registeredAt: nil))
+    }
+
     /// Returns the exact POST body expected by the existing private gateway.
     /// The signature binds app, license, device, path, method, body and time.
     static func attestedPayload(

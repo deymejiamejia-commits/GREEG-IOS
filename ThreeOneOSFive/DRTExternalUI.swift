@@ -3089,7 +3089,7 @@ private struct DRTExternalPanel: View {
 
 
 
-    @MainActor private func loadFreeFireProfile(silent: Bool = false) async {
+    @MainActor private func loadFreeFireProfile(silent: Bool = false, attestationRetry: Bool = false) async {
         guard !freeFireBusy else { return }
         if !silent { freeFireLoadPhase = 0; freeFireBusy = true }
         freeFireError = nil
@@ -3138,6 +3138,12 @@ private struct DRTExternalPanel: View {
             guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
             guard http.statusCode == 200 else {
                 let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
+                if http.statusCode == 403, detail == "Client attestation rejected.", !attestationRetry {
+                    try DRTClientAttestation.resetForReenrollment()
+                    if !silent { freeFireBusy = false }
+                    await loadFreeFireProfile(silent: silent, attestationRetry: true)
+                    return
+                }
                 throw NSError(domain: "NexusFreeFireProfile", code: http.statusCode,
                               userInfo: [NSLocalizedDescriptionKey: detail ?? "El servidor respondió HTTP \(http.statusCode)."])
             }

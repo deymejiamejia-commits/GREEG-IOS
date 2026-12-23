@@ -280,7 +280,7 @@ enum GREEGProtectedPatchDelivery {
     enum DeliveryError: LocalizedError {
         case invalidConfiguration, missingLicense, missingDeviceID
         case mainThreadRequest, requestTimedOut, transportFailure
-        case forbidden, invalidPayload, packageNotPrepared
+        case forbidden, attestationRejected, invalidPayload, packageNotPrepared
         case decryptionFailed(String)
         case httpStatus(Int)
 
@@ -293,6 +293,7 @@ enum GREEGProtectedPatchDelivery {
             case .requestTimedOut: return "El servidor privado tardó demasiado en responder."
             case .transportFailure: return "No se pudo contactar al servidor privado de 3105."
             case .forbidden: return "La key no está autorizada para descargar este paquete."
+            case .attestationRejected: return "El dispositivo no superó la atestación de seguridad."
             case .invalidPayload: return "El servidor devolvió datos de paquete vacíos o demasiado grandes."
             case .packageNotPrepared: return "Abre la app y vuelve a guardar la combinación para preparar los paquetes privados antes de activar desde la app."
             case .decryptionFailed(let reason): return "No se pudo descifrar la respuesta privada: \\(reason)"
@@ -563,9 +564,16 @@ enum GREEGProtectedPatchDelivery {
         guard !Thread.isMainThread else { throw DeliveryError.mainThreadRequest }
         // Un 503/502/504 temporal no debe abortar la carga de catálogo a la
         // primera. Cada intento vuelve a crear el desafío de atestación.
+        var didReenroll = false
         for attempt in 0..<3 {
             do {
                 return try postOnce(to: endpoint, maximumBytes: maximumBytes)
+            } catch DeliveryError.attestationRejected where !didReenroll {
+                try DRTClientAttestation.resetForReenrollment()
+                didReenroll = true
+                continue
+            } catch DeliveryError.attestationRejected {
+                throw DeliveryError.forbidden
             } catch {
                 if let attestation = error as? DRTClientAttestation.AttestationError,
                    case .serverRejected(let status) = attestation,
@@ -655,7 +663,14 @@ enum GREEGProtectedPatchDelivery {
         guard let response = response as? HTTPURLResponse else {
             throw DeliveryError.transportFailure
         }
-        if response.statusCode == 401 || response.statusCode == 403 {
+        if response.statusCode == 403 {
+            let detail = (try? JSONSerialization.jsonObject(with: data ?? Data()) as? [String: Any])?["detail"] as? String
+            if detail == "Client attestation rejected." {
+                throw DeliveryError.attestationRejected
+            }
+            throw DeliveryError.forbidden
+        }
+        if response.statusCode == 401 {
             throw DeliveryError.forbidden
         }
         guard response.statusCode == 200 else {
