@@ -34,7 +34,7 @@ async def register_webhook_on_startup() -> None:
                 json={
                     "url": "https://blazed-x-telegram-bot.onrender.com/telegram/webhook",
                     "secret_token": secret,
-                    "allowed_updates": ["message"],
+                    "allowed_updates": ["message", "callback_query"],
                     "drop_pending_updates": False,
                 },
             )
@@ -74,19 +74,75 @@ async def _issuer_request(method: str, path: str, payload: dict | None = None) -
     return value
 
 
-async def _send(chat_id: int, text: str) -> None:
+async def _telegram(method: str, payload: dict[str, Any]) -> dict[str, Any]:
     token = _token()
     if not token:
         raise RuntimeError("telegram_not_configured")
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        response = await client.post(
-            f"{TELEGRAM_API}/bot{token}/sendMessage",
-            json={"chat_id": chat_id, "text": text, "disable_web_page_preview": True},
-        )
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        response = await client.post(f"{TELEGRAM_API}/bot{token}/{method}", json=payload)
         response.raise_for_status()
-        payload = response.json()
-        if not payload.get("ok"):
-            raise RuntimeError("telegram_send_failed")
+        result = response.json()
+    if not result.get("ok"):
+        raise RuntimeError("telegram_request_failed")
+    return result
+
+
+def _panel_keyboard() -> dict[str, Any]:
+    return {"inline_keyboard": [
+        [{"text": "🔑 GENERAR KEYS", "callback_data": "panel:generate"},
+         {"text": "🗂 GESTIONAR KEYS", "callback_data": "panel:manage"}],
+        [{"text": "📊 ESTADO DEL SISTEMA", "callback_data": "panel:status"},
+         {"text": "ℹ️ AYUDA", "callback_data": "panel:help"}]
+    ]}
+
+
+def _duration_keyboard() -> dict[str, Any]:
+    return {"inline_keyboard": [
+        [{"text": "7 días", "callback_data": "duration:7"},
+         {"text": "15 días", "callback_data": "duration:15"},
+         {"text": "30 días", "callback_data": "duration:30"}],
+        [{"text": "60 días", "callback_data": "duration:60"},
+         {"text": "90 días", "callback_data": "duration:90"},
+         {"text": "180 días", "callback_data": "duration:180"}],
+        [{"text": "365 días", "callback_data": "duration:365"}],
+        [{"text": "⬅️ Volver al panel", "callback_data": "panel:home"}]
+    ]}
+
+
+def _count_keyboard(days: int) -> dict[str, Any]:
+    return {"inline_keyboard": [
+        [{"text": "1 key", "callback_data": f"create:{days}:1"},
+         {"text": "5 keys", "callback_data": f"create:{days}:5"}],
+        [{"text": "10 keys", "callback_data": f"create:{days}:10"},
+         {"text": "20 keys", "callback_data": f"create:{days}:20"}],
+        [{"text": "⬅️ Cambiar duración", "callback_data": "panel:generate"}]
+    ]}
+
+
+def _manage_keyboard() -> dict[str, Any]:
+    return {"inline_keyboard": [
+        [{"text": "🔎 Consultar una key", "callback_data": "manage:info"}],
+        [{"text": "⛔ Revocar una key", "callback_data": "manage:revoke"}],
+        [{"text": "⬅️ Volver al panel", "callback_data": "panel:home"}]
+    ]}
+
+
+async def _send(chat_id: int, text: str, reply_markup: dict[str, Any] | None = None) -> None:
+    payload: dict[str, Any] = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    await _telegram("sendMessage", payload)
+
+
+async def _edit(chat_id: int, message_id: int, text: str, reply_markup: dict[str, Any] | None = None) -> None:
+    payload: dict[str, Any] = {"chat_id": chat_id, "message_id": message_id, "text": text, "disable_web_page_preview": True}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    await _telegram("editMessageText", payload)
+
+
+async def _answer_callback(callback_id: str, text: str = "") -> None:
+    await _telegram("answerCallbackQuery", {"callback_query_id": callback_id, "text": text})
 
 
 @app.get("/health")
@@ -111,75 +167,106 @@ async def telegram_webhook(
         raise HTTPException(status_code=403, detail="Webhook authentication failed")
 
     update = await request.json()
+    callback = update.get("callback_query")
+    if callback:
+        sender = callback.get("from") or {}
+        sender_id = str(sender.get("id", ""))
+        message = callback.get("message") or {}
+        chat = message.get("chat") or {}
+        chat_id, message_id = chat.get("id"), message.get("message_id")
+        data = str(callback.get("data", ""))
+        if sender_id not in _admins():
+            await _answer_callback(callback.get("id", ""), "Acceso no autorizado")
+            return JSONResponse({"ok": True})
+        if not isinstance(chat_id, int) or not isinstance(message_id, int):
+            await _answer_callback(callback.get("id", ""))
+            return JSONResponse({"ok": True})
+        try:
+            if data == "panel:home":
+                await _edit(chat_id, message_id, "🟦 BLAZED X · PANEL DE ADMINISTRACIÓN\n\nSelecciona una sección:", _panel_keyboard())
+            elif data == "panel:generate":
+                await _edit(chat_id, message_id, "🔑 GENERAR LICENCIAS\n\nSelecciona la duración de la key:", _duration_keyboard())
+            elif data.startswith("duration:"):
+                days = int(data.split(":")[1])
+                if not 1 <= days <= 365:
+                    raise ValueError("duration")
+                await _edit(chat_id, message_id, f"🔑 NUEVA GENERACIÓN\n\nDuración seleccionada: {days} días\n¿Cuántas keys deseas crear?", _count_keyboard(days))
+            elif data.startswith("create:"):
+                _, days_text, count_text = data.split(":")
+                days, count = int(days_text), int(count_text)
+                result = await _issuer_request("POST", "/internal/admin/keys", {"days": days, "count": count})
+                keys = result.get("keys", [])
+                body = "✅ BLAZED X · KEYS GENERADAS\n\nDuración: " + str(days) + " días\nCantidad: " + str(len(keys)) + "\n\n" + "\n".join(keys)
+                await _edit(chat_id, message_id, body, {"inline_keyboard": [[{"text": "🔑 Generar más", "callback_data": "panel:generate"}], [{"text": "🏠 Panel principal", "callback_data": "panel:home"}]]})
+                await _answer_callback(callback.get("id", ""), "Keys creadas")
+                return JSONResponse({"ok": True})
+            elif data == "panel:manage":
+                await _edit(chat_id, message_id, "🗂 GESTIÓN DE LICENCIAS\n\nElige la operación:", _manage_keyboard())
+            elif data == "manage:info":
+                await _edit(chat_id, message_id, "🔎 CONSULTAR KEY\n\nEnvía el comando:\n/keyinfo BLAZED-INYECTOR-PREMIUN-XXXXX-XXXXX-XXXXX", {"inline_keyboard": [[{"text": "⬅️ Volver", "callback_data": "panel:manage"}]]})
+            elif data == "manage:revoke":
+                await _edit(chat_id, message_id, "⛔ REVOCAR KEY\n\nEnvía el comando:\n/ban BLAZED-INYECTOR-PREMIUN-XXXXX-XXXXX-XXXXX", {"inline_keyboard": [[{"text": "⬅️ Volver", "callback_data": "panel:manage"}]]})
+            elif data == "panel:status":
+                base = os.environ.get("LICENSE_ISSUER_API", "").strip().rstrip("/")
+                issuer_state = "sin configurar"
+                try:
+                    async with httpx.AsyncClient(timeout=8.0) as client:
+                        response = await client.get(base + "/health")
+                        response.raise_for_status()
+                    issuer_state = "🟢 Conectado"
+                except Exception:
+                    issuer_state = "🔴 Sin respuesta"
+                await _edit(chat_id, message_id, "📊 ESTADO DE BLAZED X\n\nBot: 🟢 Activo\nEmisor de licencias: " + issuer_state, {"inline_keyboard": [[{"text": "🔄 Actualizar", "callback_data": "panel:status"}], [{"text": "🏠 Panel principal", "callback_data": "panel:home"}]]})
+            elif data == "panel:help":
+                await _edit(chat_id, message_id, "ℹ️ AYUDA · BLAZED X\n\nGenera keys desde el panel, consulta licencias y revoca accesos. Todas las operaciones usan exclusivamente el emisor y la base de datos de BLAZED X.", {"inline_keyboard": [[{"text": "🏠 Panel principal", "callback_data": "panel:home"}]]})
+            else:
+                await _answer_callback(callback.get("id", ""), "Opción no reconocida")
+                return JSONResponse({"ok": True})
+            await _answer_callback(callback.get("id", ""))
+        except (ValueError, httpx.HTTPError, RuntimeError) as exc:
+            await _answer_callback(callback.get("id", ""), "No se pudo completar la operación")
+            await _send(chat_id, "No se pudo completar la operación. Comprueba la conexión del emisor BLAZED X.")
+        return JSONResponse({"ok": True})
+
     message = update.get("message") or update.get("edited_message") or {}
     chat = message.get("chat") or {}
     sender = message.get("from") or {}
     chat_id = chat.get("id")
     sender_id = str(sender.get("id", ""))
     text = str(message.get("text", "")).strip()
-    if not isinstance(chat_id, int) or not text.startswith("/"):
+    if not isinstance(chat_id, int):
         return JSONResponse({"ok": True})
 
-    command = text.split(maxsplit=1)[0].split("@", 1)[0].lower()
-    if command in {"/start", "/help"}:
-        await _send(
-            chat_id,
-            "BLAZED X · Bot de administración\n"
-            "Comandos disponibles:\n"
-            "/id — mostrar tu identificador de Telegram\n"
-            "/status — comprobar configuración del servicio\n"
-            "/key <días> [cantidad] — generar keys BLAZED X (solo admin)\n"
-            "/ban <key> — revocar una key (solo admin)\n"
-            "/keyinfo <key> — consultar estado de una key (solo admin)",
-        )
+    command = text.split(maxsplit=1)[0].split("@", 1)[0].lower() if text.startswith("/") else ""
+    if command in {"/start", "/help", ""}:
+        if sender_id not in _admins():
+            await _send(chat_id, "BLAZED X · Acceso restringido.\nTu ID de Telegram: " + sender_id)
+            return JSONResponse({"ok": True})
+        await _send(chat_id, "🟦 BLAZED X · PANEL DE ADMINISTRACIÓN\n\nBienvenido. Selecciona una sección:", _panel_keyboard())
     elif command == "/id":
         await _send(chat_id, f"Tu Telegram ID: {sender_id}")
-    elif command == "/status":
-        role = "administrador" if sender_id in _admins() else "usuario"
-        issuer_state = "pendiente"
-        base = os.environ.get("LICENSE_ISSUER_API", "").strip().rstrip("/")
-        if base.startswith("https://"):
-            try:
-                async with httpx.AsyncClient(timeout=8.0) as client:
-                    response = await client.get(base + "/health")
-                    response.raise_for_status()
-                issuer_state = "conectado"
-            except httpx.HTTPError:
-                issuer_state = "sin respuesta"
-        await _send(chat_id, f"Servicio: activo\nRol: {role}\nEmisor BLAZED X: {issuer_state}")
     elif command in {"/key", "/ban", "/revoke", "/keyinfo"}:
         if sender_id not in _admins():
             await _send(chat_id, "Acceso no autorizado.")
             return JSONResponse({"ok": True})
-        parts = text.split(maxsplit=3)
+        parts = text.split(maxsplit=2)
         try:
             if command == "/key":
-                if len(parts) < 2:
-                    await _send(chat_id, "Uso: /key <días 1-365> [cantidad 1-20]")
-                    return JSONResponse({"ok": True})
-                days = int(parts[1])
-                count = int(parts[2]) if len(parts) >= 3 else 1
-                if not 1 <= days <= 365 or not 1 <= count <= 20:
-                    raise ValueError("Duración: 1-365 días. Cantidad: 1-20.")
-                result = await _issuer_request("POST", "/internal/admin/keys", {"days": days, "count": count})
-                keys = result.get("keys", [])
-                await _send(chat_id, "BLAZED X — KEYS GENERADAS\nDuración: " + str(days) + " días\nCantidad: " + str(len(keys)) + "\n\n" + "\n".join(keys))
+                await _send(chat_id, "Usa el panel principal para generar keys.", _panel_keyboard())
+            elif len(parts) < 2:
+                await _send(chat_id, "Falta la key. Ejemplo: /" + command.lstrip("/") + " BLAZED-INYECTOR-PREMIUN-XXXXX-XXXXX-XXXXX")
+            elif command in {"/ban", "/revoke"}:
+                await _issuer_request("POST", "/internal/admin/keys/revoke", {"key": parts[1]})
+                await _send(chat_id, "✅ KEY REVOCADA\nLa licencia ya no podrá activarse ni validarse.", _panel_keyboard())
             else:
-                if len(parts) < 2:
-                    await _send(chat_id, "Uso: /ban <key completa>")
-                    return JSONResponse({"ok": True})
-                key_value = text.split(maxsplit=1)[1].strip()
-                if command in {"/ban", "/revoke"}:
-                    await _issuer_request("POST", "/internal/admin/keys/revoke", {"key": key_value})
-                    await _send(chat_id, "KEY REVOCADA\nLa licencia ya no podrá activarse ni validarse.")
-                else:
-                    result = await _issuer_request("POST", "/internal/admin/keys/status", {"key": key_value})
-                    await _send(chat_id, "ESTADO DE KEY BLAZED X\nEstado: " + str(result.get("status")) + "\nDispositivo vinculado: " + ("sí" if result.get("bound_device") else "no") + "\nVence: " + str(result.get("expires_at") or "—"))
-        except (ValueError, httpx.HTTPError, RuntimeError) as exc:
-            detail = "Parámetros o key no válidos." if isinstance(exc, ValueError) else "No se pudo completar la operación con el emisor. Revisa su estado y configuración."
-            await _send(chat_id, detail)
+                result = await _issuer_request("POST", "/internal/admin/keys/status", {"key": parts[1]})
+                await _send(chat_id, "🔎 ESTADO DE KEY BLAZED X\nEstado: " + str(result.get("status")) + "\nDispositivo vinculado: " + ("sí" if result.get("bound_device") else "no") + "\nVence: " + str(result.get("expires_at") or "—"), _panel_keyboard())
+        except (ValueError, httpx.HTTPError, RuntimeError):
+            await _send(chat_id, "No se pudo completar la operación. Comprueba la key y el emisor.")
+    elif command == "/status":
+        await _send(chat_id, "Abre el panel para consultar el estado del sistema.", _panel_keyboard())
     else:
-        await _send(chat_id, "Comando no reconocido. Usa /help.")
+        await _send(chat_id, "Usa /start para abrir el panel de BLAZED X.", _panel_keyboard())
     return JSONResponse({"ok": True})
 
 
