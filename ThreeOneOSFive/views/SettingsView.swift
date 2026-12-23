@@ -10,13 +10,23 @@ struct SettingsView: View {
     @AppStorage(FeatureVisibility.developerModeStorageKey)
     private var developerModeEnabled = false
     @State private var workspaceProbeResult = "Sin ejecutar"
+    @State private var settingsDidAppear = false
+    @State private var logoGlow = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     HStack(spacing: 14) {
-                        AppLogo()
+                        AppLogo(size: 54)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .stroke(AppTheme.accent.opacity(logoGlow ? 0.85 : 0.18), lineWidth: 1.5)
+                                    .shadow(color: AppTheme.accent.opacity(logoGlow ? 0.55 : 0.08),
+                                            radius: logoGlow ? 13 : 2)
+                            }
+                            .scaleEffect(settingsDidAppear && !reduceMotion ? 1.035 : 1)
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text("X TERMINIO IOS").font(.headline)
@@ -25,7 +35,9 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 8)
+                    .opacity(settingsDidAppear ? 1 : 0)
+                    .offset(y: settingsDidAppear || reduceMotion ? 0 : 12)
                 }
 
                 Section(language.text("settings.language")) {
@@ -165,6 +177,25 @@ struct SettingsView: View {
                 }
             }
             .tint(AppTheme.accent)
+            .scrollContentBackground(.hidden)
+            .background(AppTheme.pageBackground)
+            .opacity(settingsDidAppear || reduceMotion ? 1 : 0)
+            .offset(y: settingsDidAppear || reduceMotion ? 0 : 16)
+            .animation(reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.86),
+                       value: settingsDidAppear)
+            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78),
+                       value: cleanerEnabled)
+            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78),
+                       value: developerModeEnabled)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.58, dampingFraction: 0.78).delay(0.08)) {
+                    settingsDidAppear = true
+                }
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.35).repeatForever(autoreverses: true)) {
+                    logoGlow = true
+                }
+            }
             .navigationTitle(language.text("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
