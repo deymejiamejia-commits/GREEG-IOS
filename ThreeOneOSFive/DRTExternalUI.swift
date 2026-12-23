@@ -2360,7 +2360,12 @@ private final class IndependentCatalogStore: ObservableObject {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            let (data, response) = try await URLSession.shared.data(from: baseURL.appendingPathComponent("v1/catalog"))
+            guard let license = AccessKeyStore.load() else { throw URLError(.userAuthenticationRequired) }
+            var catalogRequest = URLRequest(url: baseURL.appendingPathComponent("v1/catalog"))
+            catalogRequest.timeoutInterval = 25
+            catalogRequest.setValue(license.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), forHTTPHeaderField: "X-License-Key")
+            catalogRequest.setValue(DeviceIdentityStore.identifier(), forHTTPHeaderField: "X-Device-ID")
+            let (data, response) = try await URLSession.shared.data(for: catalogRequest)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             packages = try JSONDecoder().decode(IndependentCatalogEnvelope.self, from: data).packages.sorted {
                 $0.category == $1.category ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : $0.category.localizedCaseInsensitiveCompare($1.category) == .orderedAscending
@@ -2378,7 +2383,12 @@ private final class IndependentCatalogStore: ObservableObject {
         defer { busy.remove(item.id) }
         do {
             let url = baseURL.appendingPathComponent("v1/packages").appendingPathComponent(item.packageID).appendingPathComponent("download")
-            let (temp, response) = try await URLSession.shared.download(from: url)
+            guard let license = AccessKeyStore.load() else { throw URLError(.userAuthenticationRequired) }
+            var downloadRequest = URLRequest(url: url)
+            downloadRequest.timeoutInterval = 120
+            downloadRequest.setValue(license.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), forHTTPHeaderField: "X-License-Key")
+            downloadRequest.setValue(DeviceIdentityStore.identifier(), forHTTPHeaderField: "X-Device-ID")
+            let (temp, response) = try await URLSession.shared.download(for: downloadRequest)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let data = try Data(contentsOf: temp, options: .mappedIfSafe)
             let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
