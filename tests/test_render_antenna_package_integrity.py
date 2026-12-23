@@ -132,5 +132,23 @@ class RenderLogicalPathMappingTests(unittest.TestCase):
                 hashlib.sha256(objects[antenna]).hexdigest(),
             )
 
+
+    def test_unrelated_hologram_does_not_validate_antenna_pairs(self):
+        normal_id = "11111111-1111-4111-8111-111111111111"
+        antenna_id = "22222222-2222-4222-8222-222222222222"
+        catalog = {"slots": {
+            "head": {"packageID": normal_id, "sha256": "a" * 64},
+            "head_antena": {"packageID": antenna_id, "sha256": "b" * 64},
+        }}
+
+        def forbidden_loader(_app_id, _slot, _digest):
+            raise AssertionError("Unrelated hologram request inspected an aim pair")
+
+        source = resolve_render_slot_sources(
+            "3105", catalog, forbidden_loader, requested_slot="holo_hallowen",
+        )
+        self.assertEqual(source, {})
+
+
 if __name__ == "__main__":
     unittest.main()
