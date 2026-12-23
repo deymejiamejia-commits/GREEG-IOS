@@ -1,4 +1,4 @@
-"""Offline visual resources used by the Bolsa SwiftUI interface."""
+"""Offline visual resources used by the BLAZED X SwiftUI interface."""
 import importlib.util
 import json
 import re
@@ -29,7 +29,7 @@ class LocalVisualAssetsTests(unittest.TestCase):
         for name in NAMES:
             asset = "ITunesHolo" + name
             self.assertIn(f'"{asset}"', UI)
-            self.assertTrue(self.image_file(asset).read_bytes().startswith(b"\xff\xd8\xff"))
+            self.assertTrue(self.image_file(asset).read_bytes().startswith(b"\\xff\\xd8\\xff"))
         card = UI.split("private func hologramCardArtwork(", 1)[1].split(
             "private func nativeHologramCard(", 1)[0]
         self.assertIn("CatalogHologramImage(slot: slot, key: artwork)", card)
@@ -37,15 +37,11 @@ class LocalVisualAssetsTests(unittest.TestCase):
 
     def test_local_backgrounds(self):
         for name in ("ITunesLoginBackdrop", "NexusCharacterStudioBG", "NexusHologramStudioBG"):
-            self.assertTrue(self.image_file(name).read_bytes().startswith(b"\xff\xd8\xff"))
+            self.assertTrue(self.image_file(name).read_bytes().startswith(b"\\xff\\xd8\\xff"))
         editorial = UI.split("private struct NexusEditorialBackground:", 1)[1].split(
             "private struct DRTExternalLogin:", 1
         )[0]
         self.assertIn("Image(name)", editorial)
-        self.assertNotIn("URLSession", editorial)
-        self.assertNotIn("https://", editorial)
-        editorial = UI.split("private struct NexusEditorialBackground:", 1)[1].split(
-            "private struct DRTExternalLogin:", 1)[0]
         self.assertNotIn("URLSession", editorial)
         self.assertNotIn("https://", editorial)
 
@@ -67,15 +63,13 @@ class LocalVisualAssetsTests(unittest.TestCase):
                 destination = assets / f"{name}.imageset"
                 shutil.copytree(ASSETS / destination.name, destination)
                 original[destination / "background.jpg"] = (destination / "background.jpg").read_bytes()
-            with patch.object(optimizer, "image_dimensions", side_effect=lambda path: sizes[path.parent.stem]), \
+            with patch.object(optimizer, "image_dimensions", side_effect=lambda path: sizes[path.parent.stem]), \\
                  patch.object(optimizer, "run", side_effect=AssertionError("Local artwork must not be transcoded")):
                 before, after, changed = optimizer.optimize_images(assets)
                 self.assertEqual(before, after)
                 self.assertEqual(changed, 0)
                 for path, data in original.items():
                     self.assertEqual(path.read_bytes(), data)
-                # Dimension changes must not trigger optimizer failures or destroy
-                # user-supplied imagery; preservation, not fixed size, is required.
                 sizes["NexusCharacterStudioBG"] = (2048, 2048)
                 before, after, changed = optimizer.optimize_images(assets)
                 self.assertEqual((before, after, changed), (before, before, 0))
@@ -108,7 +102,7 @@ class LocalVisualAssetsTests(unittest.TestCase):
 
     def test_local_icon(self):
         icon = self.image_file("AppIcon", "appiconset").read_bytes()
-        self.assertEqual(icon[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(icon[:8], b"\\x89PNG\\r\\n\\x1a\\n")
         self.assertEqual(struct.unpack(">II", icon[16:24]), (1024, 1024))
         self.assertEqual(self.image_file("ITunesStoreLogo").read_bytes(), icon)
         script = (ROOT / "scripts" / "prepare_itunes_store_assets.py").read_text()
@@ -116,8 +110,9 @@ class LocalVisualAssetsTests(unittest.TestCase):
         self.assertNotIn("supabase", script.lower())
         self.assertNotIn("supplied_icon =", script)
         self.assertNotIn("str(supplied_icon)", script)
-        self.assertIn('AppIcon-1024.PNG"\n', script)
-        self.assertIn("AppIcon-1024.png is the canonical user-supplied icon", script)
+        self.assertIn('AppIcon-1024.PNG', script)
+        self.assertIn('root / "blazed-x-icon.png"', script)
+        self.assertIn("canonical BLAZED X artwork", script)
 
 
 if __name__ == "__main__":
