@@ -3814,8 +3814,11 @@ private struct DRTExternalPanel: View {
     }
 
     private func interfaceTabs(selected: NexusInterfaceTab?, compact: Bool = false) -> some View {
-        HStack(spacing: 8) {
-            ForEach(appearance.tabs.filter { selected != .status || $0 != .holograms }, id: \.self) { tab in
+        let visibleTabs = selected == .status
+            ? appearance.tabs.filter { $0 == .home }
+            : appearance.tabs
+        return HStack(spacing: 8) {
+            ForEach(visibleTabs, id: \.self) { tab in
                 if selected == tab {
                     hologramTab(tab.title, icon: tab.icon, selected: true, compact: compact)
                         .accessibilityAddTraits(.isSelected)
