@@ -160,7 +160,7 @@ enum DRTPrivatePatchMetadata {
                   let key = config["model3DURL"] as? String,
                   let asset = current?.remote_assets?[key],
                   asset.category == "model3d",
-                  let url = URL(string: asset.url),
+                  let rawURL = asset.url, let url = URL(string: rawURL),
                   url.scheme?.lowercased() == "https", url.host != nil else { return nil }
             return url
         }
