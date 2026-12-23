@@ -4086,7 +4086,7 @@ private struct DRTExternalPanel: View {
                         "killsperdeath", "eliminacionesmuertes"]
             case "survival", "supervivencia":
                 return ["survival", "supervivencia", "survivalrate", "survivaltime",
-                        "survivability", "tiemposupervivencia", "tiempovivo",
+                        "survivability", "tiemposupervivencia", "tiempodesupervivencia", "tiempovivo",
                         "averagesurvival", "averagesurvivaltime", "survivalduration"]
             case "headshot", "precision", "eliminacionesdecabeza":
                 return ["headshot", "headshots", "headshotrate", "precision",
