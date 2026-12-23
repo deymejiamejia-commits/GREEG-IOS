@@ -382,7 +382,7 @@ private struct VMExternalExactLoginView: View {
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(red)
                     .accessibilityHidden(true)
-                TextField("ESCRIBE TU KEY", text: $key)
+                TextField("Escribe o pega tu key", text: $key)
                     .font(.system(size: 16, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white)
                     .tint(red)
@@ -2595,7 +2595,7 @@ private struct NexusNativeHome: View {
             .padding(.top, 3)
             HStack(spacing: 8) {
                 selectionTile("AIM", icon: "scope", value: (selection ?? activeSlot)?.rawValue ?? "SIN ELEGIR")
-                selectionTile("HOLO", icon: "sparkles", value: (selectedHologramSlot ?? activeHologramSlot)?.rawValue ?? "SIN HOLO")
+                selectionTile("HOLO", icon: "sparkles", value: (selectedHologramSlot ?? activeHologramSlot).map { slot in appearance.catalogTitle(slot.privateCatalogKey, fallback: slot.privateCatalogKey.replacingOccurrences(of: "_", with: " ").capitalized) } ?? "SIN HOLO")
             }
             HStack(spacing: 10) {
                 Button(action: activateSelection) {
