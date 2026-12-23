@@ -36,16 +36,16 @@ enum AppPalette {
     static let textSecondary = adaptive(dark: 0x9AA3B2, light: 0x5A6472)
     static let textTertiary = adaptive(dark: 0x6B7484, light: 0x8A93A2)
 
-    static let accent = adaptive(dark: 0xE7B84D, light: 0x9A6A12)
-    static let accentSecondary = adaptive(dark: 0x8B6BDB, light: 0x6240B8)
-    static let accentSoft = adaptive(dark: 0xE7B84D, light: 0x9A6A12, darkAlpha: 0.16, lightAlpha: 0.12)
+    static let accent = adaptive(dark: 0xFF252F, light: 0xC90018)
+    static let accentSecondary = adaptive(dark: 0xB90024, light: 0x8F0018)
+    static let accentSoft = adaptive(dark: 0xFF252F, light: 0xC90018, darkAlpha: 0.18, lightAlpha: 0.12)
 
     static let success = adaptive(dark: 0x4ADE80, light: 0x128A4B)
     static let warning = adaptive(dark: 0xFBBF24, light: 0xB47405)
     static let danger = adaptive(dark: 0xFF6B6B, light: 0xC81E1E)
 
     static let brandGradient = LinearGradient(
-        colors: [accent, accentSecondary],
+        colors: [Color(red: 1.0, green: 0.08, blue: 0.12), Color(red: 0.48, green: 0.0, blue: 0.035)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -352,12 +352,12 @@ struct AppPrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppType.bodyStrong)
-            .foregroundStyle(LinearGradient(colors: [.white, Color(red: 0.96, green: 0.84, blue: 0.56)], startPoint: .top, endPoint: .bottom))
+            .foregroundStyle(LinearGradient(colors: [.white, Color(red: 1.0, green: 0.58, blue: 0.60)], startPoint: .top, endPoint: .bottom))
             .padding(.horizontal, AppSpacing.xl)
             .frame(minHeight: 50)
             .background {
                 Capsule().fill(LinearGradient(
-                    colors: [Color(red: 0.15, green: 0.14, blue: 0.17), Color(red: 0.035, green: 0.035, blue: 0.05)],
+                    colors: [Color(red: 0.32, green: 0.015, blue: 0.035), Color(red: 0.055, green: 0.0, blue: 0.008)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 ))
             }
