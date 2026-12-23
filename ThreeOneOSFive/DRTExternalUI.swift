@@ -3954,12 +3954,9 @@ private struct DRTExternalPanel: View {
 
     private func freeFireCareerReport(_ profile: NexusFreeFireProfile, tint: Color) -> some View {
         let modes = ["SOLO", "DÚO", "ESCUADRA"]
-        let available = modes.filter { mode in
-            profile.statistics.contains { $0.0.hasPrefix("BR · \(mode) · ") }
-        }
-        let selected = available.contains(freeFireCareerMode) ? freeFireCareerMode : available.first ?? ""
+        let selected = modes.contains(freeFireCareerMode) ? freeFireCareerMode : "SOLO"
         let prefix = "BR · \(selected) · "
-        let metrics = available.isEmpty ? profile.statistics : profile.statistics.compactMap { item -> (String, String)? in
+        let metrics = profile.statistics.compactMap { item -> (String, String)? in
             guard item.0.hasPrefix(prefix) else { return nil }
             return (String(item.0.dropFirst(prefix.count)), item.1)
         }
@@ -3982,9 +3979,8 @@ private struct DRTExternalPanel: View {
                 }
                 Spacer(minLength: 0)
             }
-            if available.count > 1 {
-                HStack(spacing: 5) {
-                    ForEach(available, id: \.self) { mode in
+            HStack(spacing: 5) {
+                    ForEach(modes, id: \.self) { mode in
                         NexusCareerModeButton3105(title: mode,
                                                   selected: mode == selected,
                                                   tint: tint) {
