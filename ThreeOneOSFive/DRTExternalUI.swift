@@ -1933,10 +1933,10 @@ private struct NexusCareerHologram3105: View {
                 let cardWidth = max(74, w * 0.30)
                 ZStack {
                     RoundedRectangle(cornerRadius: 20)
-                        .fill(LinearGradient(colors: [Color(red: 0.025, green: 0.055, blue: 0.082),
-                                                     Color(red: 0.009, green: 0.019, blue: 0.035)],
+                        .fill(LinearGradient(colors: [Color(red: 0.045, green: 0.047, blue: 0.055),
+                                                     Color(red: 0.012, green: 0.013, blue: 0.018)],
                                              startPoint: .top, endPoint: .bottom))
-                    RadialGradient(colors: [tint.opacity(0.20), tint.opacity(0.045), .clear],
+                    RadialGradient(colors: [tint.opacity(0.07), tint.opacity(0.018), .clear],
                                    center: .init(x: 0.5, y: 0.59),
                                    startRadius: 3, endRadius: h * 0.64)
                         .allowsHitTesting(false)
@@ -2086,18 +2086,8 @@ private struct NexusCareerHologram3105: View {
     }
 
     private func projectedCard(_ metric: Metric, index: Int, side: CGFloat) -> some View {
-        let near = index.isMultiple(of: 2)
-        let angle = reduceMotion ? 0 : Double(side) * (near ? -13 : -8)
-        let shift = side * (near ? 1 : -1)
-        let entrance = revealed ? shift : shift + side * 7
-        let animation = Animation.easeOut(duration: 0.18).delay(Double(index) * 0.025)
         return metricCard(metric, compact: true)
             .frame(height: 76)
-            .scaleEffect(near ? 1 : 0.98)
-            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.30)
-            .offset(x: entrance)
-            .opacity(revealed ? 1 : 0)
-            .animation(reduceMotion ? nil : animation, value: revealed)
     }
 
     private func metricCard(_ metric: Metric, compact: Bool) -> some View {
@@ -2794,7 +2784,9 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                RadialGradient(colors: [BlazedRed.raised, BlazedRed.base], center: .center, startRadius: 0, endRadius: size.width * 0.72)
+                RadialGradient(colors: [Color(red: 0.055, green: 0.055, blue: 0.062),
+                                        Color(red: 0.012, green: 0.013, blue: 0.018)],
+                               center: .center, startRadius: 0, endRadius: size.width * 0.72)
                 Canvas { ctx, size in
                     var lines = Path()
                     for x in stride(from: CGFloat.zero, to: size.width, by: 20) {
@@ -2805,13 +2797,13 @@ private struct NexusNativeHome: View {
                         lines.move(to: CGPoint(x: 0, y: y))
                         lines.addLine(to: CGPoint(x: size.width, y: y))
                     }
-                    ctx.stroke(lines, with: .color(BlazedRed.light.opacity(0.20)), lineWidth: 0.6)
+                    ctx.stroke(lines, with: .color(Color.white.opacity(0.055)), lineWidth: 0.6)
                 }
                 Ellipse()
-                    .strokeBorder(BlazedRed.light,
+                    .strokeBorder(Color.white.opacity(0.14),
                                   lineWidth: 0.5)
                     .frame(width: size.width * 0.74, height: 54)
-                    .shadow(color: Color.white.opacity(0.25), radius: 8)
+                    .shadow(color: Color.black.opacity(0.12), radius: 2)
                     .position(x: size.width * 0.5, y: size.height * 0.82)
                     .allowsHitTesting(false)
                 VStack {
