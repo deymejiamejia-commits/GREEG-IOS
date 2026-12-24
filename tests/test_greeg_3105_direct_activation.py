@@ -1,0 +1,279 @@
+"""Regression checks for direct in-app selection activation in 3105."""
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "ThreeOneOSFive" / "DRTBundledPatchService.swift").read_text(encoding="utf-8")
+UI = (ROOT / "ThreeOneOSFive" / "DRTExternalUI.swift").read_text(encoding="utf-8")
+PROJECT = (ROOT / "ThreeOneOSFive.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
+WORKFLOW = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
+
+
+class DirectActivationTests(unittest.TestCase):
+    def test_release_bundle_keeps_itunes_store_identity(self):
+        self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "ITUNES STORE";', PROJECT)
+        self.assertIn('INFOPLIST_KEY_CFBundleName = "ITUNES STORE";', PROJECT)
+        self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "com.apple.mobile.MobileHouseArrest";', PROJECT)
+
+    def test_home_places_activate_and_deactivate_below_3d_character(self):
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertLess(home.index("characterStage"), home.index("Button(action: activateSelection)"))
+        self.assertLess(home.index("characterStage"), home.index("Button(action: deactivateSelection)"))
+        self.assertIn('isWorking ? "APLICANDO…" : "ACTIVAR"', home)
+        self.assertIn('isWorking ? "RESTAURANDO…" : "DESACTIVAR"', home)
+
+    def test_selection_controls_do_not_apply_patches(self):
+        aim = UI.split("private func selectShortcutAim(_ name: String)", 1)[1].split(
+            "private func selectShortcutHologram", 1
+        )[0]
+        hologram = UI.split("private func selectShortcutHologram(_ name: String)", 1)[1].split(
+            "private static let uiActivatedSlotsKey", 1
+        )[0]
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", aim)
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", hologram)
+        self.assertNotIn("DRTBundledPatchService.toggle", aim)
+        self.assertNotIn("DRTBundledPatchService.toggle", hologram)
+
+    def test_activate_uses_currently_selected_categories(self):
+        activate = UI.split("private func activateSelectedCombination()", 1)[1].split(
+            "private func deactivateAppliedCombination()", 1
+        )[0]
+        self.assertIn(
+            "[shortcutAimSelection, shortcutHologramSelection].compactMap { $0 }",
+            activate,
+        )
+        self.assertNotIn("shortcutTextureSelection", activate)
+        self.assertNotIn("shortcutTextureSelection", UI)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", activate)
+        self.assertIn("uiActivatedSlotsKey", activate)
+        self.assertIn("retainedSlots + slots", activate)
+        self.assertIn("trackedSlots.map(\\.rawValue)", activate)
+        self.assertIn("guard !slots.isEmpty", activate)
+
+    def test_black_compact_hologram_cards_do_not_claim_activation(self):
+        self.assertIn(
+            "GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)", UI
+        )
+        tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
+            "private func nativeHologramCard(", 1
+        )[0]
+        self.assertIn(".frame(height: 150)", tile)
+        self.assertIn(".clipShape(card)", tile)
+        self.assertIn(".background(selected ? Color(red: 0.025", tile)
+        self.assertIn("Color.black", tile)
+        self.assertIn(".interpolation(.high)", tile)
+        self.assertIn(".scaledToFill()", tile)  # ambient backdrop
+        self.assertIn(".scaledToFit()", tile)  # full artwork, no crop
+        self.assertIn("geometry.size.height * 1.16", tile)
+        self.assertIn(".blendMode(.lighten)", tile)
+        self.assertNotIn("geometry.size.height - 32", tile)
+        self.assertIn(".saturation(1.08)", tile)
+        self.assertIn(".animation(.spring(response: 0.30", tile)
+        self.assertNotIn("RadialGradient(", tile)
+        self.assertIn("Pulsa ACTIVAR en INICIO", UI)
+
+    def test_activation_persists_only_after_real_apply_or_confirmed_receipt(self):
+        activate = UI.split("private func activateSelectedCombination()", 1)[1].split(
+            "private func deactivateAppliedCombination()", 1
+        )[0]
+        self.assertLess(
+            activate.index("DRTCombinedPatchCoordinator.apply(trackedSlots)"),
+            activate.index("UserDefaults.standard.set(trackedIDs"),
+        )
+        self.assertIn("confirmedActiveSlot(in: .avatar)", activate)
+        self.assertIn("confirmedActiveSlot(in: .hologram)", activate)
+        self.assertIn("UserDefaults.standard.set(confirmedIDs", activate)
+
+    def test_hologram_cards_are_selectable_before_private_catalog_refresh(self):
+        tile = UI.split("private func hologramTile(", 1)[1].split(
+            "private func hologramCardArtwork(", 1
+        )[0]
+        self.assertIn("let available = true", tile)
+        self.assertNotIn("DRTPrivatePatchMetadata.isEnabled", tile)
+        self.assertNotIn(".disabled(!available)", tile)
+        self.assertNotIn("guard available else", tile)
+        self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", tile)
+
+    def test_selected_hologram_and_home_aim_are_green_not_activated_automatically(self):
+        green = "Color(red: 0.22, green: 0.84, blue: 0.44)"
+        tile = UI.split("private func hologramCardArtwork(", 1)[1].split(
+            "private func nativeHologramCard(", 1
+        )[0]
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertIn("Color(red: 0.16, green: 0.98, blue: 0.43)", tile)
+        self.assertIn("selected ? emerald : Color.white.opacity(0.22)", tile)
+        self.assertIn("lineWidth: selected ? 1.8 : 1", tile)
+        self.assertIn("selected ? emerald.opacity(0.33)", tile)
+        # The selected aim and the antenna variant keep their own accent: the
+        # premium pass moved the palette to tokens, not the semantics.
+        self.assertIn("selected ? Premium.mint : Premium.text.opacity(0.92)", home)
+        self.assertIn("antennaSelected ? Premium.goldInk : Premium.text.opacity(0.92)", home)
+        # No package installation may occur during selection of a card.
+        selection = UI.split("private func hologramTile(", 1)[1].split(
+            "private func hologramCardArtwork(", 1
+        )[0]
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", selection)
+        self.assertNotIn("DRTBundledPatchService.toggle", selection)
+
+    def test_immersive_animations_respect_ios_16_and_keep_activation_explicit(self):
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertIn("ambientPulse = true", home)
+        self.assertIn("UIAccessibility.isReduceMotionEnabled", home)
+        self.assertIn(".repeatForever(autoreverses: true)", home)
+        self.assertIn("introVisible = true", home)
+        self.assertIn("catalogRevealed = true", UI)
+        self.assertNotIn(".symbolEffect(", UI)
+        self.assertIn("DRTCombinedPatchCoordinator.apply(trackedSlots)", UI)
+
+    def test_character_studio_uses_full_resolution_asset(self):
+        import hashlib
+        import json
+
+        path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusCharacterStudioBG.imageset"
+        data = (path / "background.jpg").read_bytes()
+        self.assertGreater(len(data), 300_000)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "3180cb3aef8480540df68771ea029161de885c821efcdd575a124fdd4a7b9558")
+        manifest = json.loads((path / "Contents.json").read_text())
+        self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', home)
+        self.assertIn('Label("3D LIVE"', home)
+        self.assertIn('Label("CHARACTER"', home)
+        self.assertIn("VMCharacterModelView(rotation:", home)
+        self.assertIn("ForEach(markers, id:", home)
+        self.assertIn('homeTabLabel("INICIO"', home)
+        self.assertIn('homeTabLabel("HOLOGRAMAS"', home)
+
+    def test_hologram_studio_uses_full_resolution_asset_without_altering_patches(self):
+        import hashlib
+        import json
+
+        path = ROOT / "ThreeOneOSFive/Assets.xcassets/NexusHologramStudioBG.imageset"
+        data = (path / "background.jpg").read_bytes()
+        self.assertGreater(len(data), 400_000)
+        self.assertEqual(
+            hashlib.sha256(data).hexdigest(),
+            "04588c456039fab7a7df2aefb15a4f83bc865c71084b0a6d2c7e129eeb1a74c0",
+        )
+        manifest = json.loads((path / "Contents.json").read_text())
+        self.assertEqual(manifest["images"][0]["filename"], "background.jpg")
+        page = UI.split("private func nativeSectionsPage(", 1)[1].split(
+            "private func interfaceTabs(", 1
+        )[0]
+        self.assertIn('NexusEditorialBackground(slot: "holograms", fallback: "NexusHologramStudioBG")', page)
+        self.assertIn(".overlay(Color.black.opacity(0.54))", page)
+        self.assertIn('hologramTile(appearance.catalogTitle("holo_relieve"', page)
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", page)
+
+    def test_selected_private_packages_prefetch_and_blue_home_theme(self):
+        home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
+            "\nprivate struct DRTExternalPanel: View {", 1
+        )[0]
+        stage = home.split("private var characterStage: some View {", 1)[1].split(
+            "private var profileCard:", 1
+        )[0]
+        self.assertIn("Color(red: 0.14, green: 0.56, blue: 1.0)", stage)
+        # The supplied artwork is already blue; a global color filter would recolor its gold details.
+        self.assertIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
+        self.assertNotIn(".blendMode(.color)", stage)
+        self.assertIn("Color.black", UI)
+        self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
+        self.assertNotIn("DRTCombinedPatchCoordinator.apply", UI.split(
+            "private func hologramTile(", 1
+        )[1].split("private func hologramCardArtwork(", 1)[0])
+
+    def test_catalog_refresh_does_not_download_every_private_package(self):
+        self.assertNotIn("DRTBundledPatchService.prewarmAvailablePackages()", UI)
+        self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
+        for asset in (
+            "holo_calavera", "holo_fuego", "holo_hallowen",
+            "holo_sangre", "holo_relieve", "holo_plasmatic",
+            "holo_verde", "holo_neblusa", "holo_tocino"
+        ):
+            self.assertIn('"' + asset + '"', UI)
+        self.assertIn("NexusArtwork-v2", UI)
+
+    def test_repeat_activation_skips_identical_verified_package_only(self):
+        self.assertIn(
+            "DRTBundledPatchService.confirmedActiveSlot(in: slot.group) == slot", SOURCE
+        )
+        self.assertIn(
+            "UserDefaults.standard.string(forKey: activeHashKey(for: slot)) == slot.bundledSHA256",
+            SOURCE,
+        )
+        self.assertIn("if slots.allSatisfy({ slot in", SOURCE)
+        self.assertIn("if previous == slot,", SOURCE)
+        self.assertIn("DevicePatchService.apply(project: package.project)", SOURCE)
+
+    def test_new_hologram_cards_use_private_ids_and_correct_images(self):
+        for key, slot in (("holo_neblusa", "neblusa"), ("holo_tocino", "tocino")):
+            self.assertIn(
+                'hologramTile(appearance.catalogTitle("' + key + '", fallback:',
+                UI,
+            )
+            self.assertIn('slot: .' + slot + ', artwork: "' + key + '"', UI)
+            self.assertIn('case .' + slot + ': return "' + key + '"', SOURCE)
+        self.assertIn('Text("05 HOLOGRAMAS")', UI)
+        self.assertIn('case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA"', UI)
+        self.assertIn('case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO"', UI)
+        self.assertIn(".neblusa, .tocino,", SOURCE)
+        self.assertIn("DRTLocalPatchBundle.package(for: slot)", SOURCE)
+
+    def test_deactivate_restores_exact_combination_applied_by_the_app(self):
+        deactivate = UI.split("private func deactivateAppliedCombination()", 1)[1].split(
+            "private func refreshPatchSelections()", 1
+        )[0]
+        self.assertIn("stringArray(forKey: Self.uiActivatedSlotsKey)", deactivate)
+        self.assertIn("DRTCombinedPatchCoordinator.deactivate(slots)", deactivate)
+        self.assertIn("removeObject(forKey: Self.uiActivatedSlotsKey)", deactivate)
+
+    def test_combined_coordinator_is_shared_with_the_native_screen(self):
+        self.assertIn("enum DRTCombinedPatchCoordinator {", SOURCE)
+        self.assertIn("static func apply(_ slots: [DRTBundledPatchSlot]) throws", SOURCE)
+        self.assertIn("static func deactivate(_ slots: [DRTBundledPatchSlot]) throws -> Int", SOURCE)
+        self.assertIn("DRTLocalPatchBundle.refreshCatalog()", SOURCE)
+        self.assertIn("trackedSlots.map(\\.rawValue)", SOURCE)
+
+    def test_shortcuts_are_no_longer_published_or_shown_in_the_ui(self):
+        self.assertNotIn("DRTPatchAppShortcuts", SOURCE)
+        self.assertNotIn("struct DRTPatchAppShortcuts: AppShortcutsProvider", SOURCE)
+        self.assertNotIn("ShortcutsLink", UI)
+        self.assertNotIn("OBTENER ATAJOS", UI)
+        self.assertNotIn("GUARDAR PARA ATAJOS", UI)
+        self.assertNotIn("AppShortcuts.strings", PROJECT)
+        self.assertNotIn("Atajos", SOURCE)
+        self.assertNotIn("ATAJO", SOURCE)
+
+    def test_codemagic_still_runs_the_direct_activation_regression_suite(self):
+        self.assertIn("test_greeg_3105_direct_activation.py", WORKFLOW)
+        self.assertIn("DRTExternalUI.swift", PROJECT)
+
+
+    def test_career_cards_are_projected_around_the_local_character(self):
+        stage = UI.split("private struct NexusCareerHologram3105: View {", 1)[1].split(
+            "private enum NexusHomePage:", 1
+        )[0]
+        self.assertIn("VMCharacterModelView(rotation: rotation + dragOffset)", stage)
+        self.assertIn("column(Array(primary.prefix(4)), side: -1)", stage)
+        self.assertIn("column(Array(primary.dropFirst(4)), side: 1)", stage)
+        self.assertIn(".rotation3DEffect", stage)
+        self.assertIn("projectionTable", stage)
+        self.assertIn(".frame(height: 456)", stage)
+
+    def test_native_navigation_uses_short_fades_and_respects_reduced_motion(self):
+        self.assertIn("navigationReduceMotion ? nil : .easeOut(duration: 0.20)", UI)
+        self.assertIn("case .home: closeNativePage()", UI)
+        self.assertNotIn(".transition(.opacity.combined(with: .move(edge: .trailing)))", UI)
+
+
+if __name__ == "__main__":
+    unittest.main()

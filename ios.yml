@@ -1,0 +1,48 @@
+name: Build iOS IPA (X-TERMINIO)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify project structure
+        run: |
+          ls -la
+          test -d "ThreeOneOSFive.xcodeproj"
+
+      - name: Build with Xcode (Bypassing Code Signing Restrictions)
+        run: |
+          xcodebuild \
+            -project "ThreeOneOSFive.xcodeproj" \
+            -scheme "3105" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "_DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package Payload into IPA
+        run: |
+          APP_PATH="_DerivedData/Build/Products/Release-iphoneos/3105.app"
+          test -d "$APP_PATH"
+          
+          mkdir -p build/ios/ipa/Payload
+          ditto "$APP_PATH" build/ios/ipa/Payload/3105.app
+          
+          cd build/ios/ipa
+          zip -qry X_TERMINIO_IOS27.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: X_TERMINIO_IOS27-IPA
+          path: build/ios/ipa/*.ipa

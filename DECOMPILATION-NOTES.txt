@@ -1,0 +1,27 @@
+iOS application archive
+=======================
+
+Bundle:  Payload/3105.app/  (66 files, extracted into app/)
+Images: converted 2 iOS-optimized PNGs to standard PNGs at their existing paths.
+
+Info.plist is in XML form already; info/Info.plist is the original.
+Executable: 3105 — Mach-O (arm64).
+            Objective-C and Swift metadata present
+
+Objective-C: 48 headers in headers/.
+
+Swift: type and method listing in swift/3105.swift.
+
+What this output is
+-------------------
+
+Objective-C headers are reconstructed from the metadata the ObjC runtime needs at run time: class names,
+superclasses, protocols, instance variables, properties and method signatures. They are close to the
+originals and are usually enough to understand the app's structure.
+
+The Swift listing is thinner by nature. Swift dispatches statically wherever it can, so there is no runtime
+table equivalent to the ObjC one; what remains is type metadata and mangled symbols, demangled here into
+types, fields and method signatures.
+
+Neither contains method bodies. Those are compiled ARM64 machine code, and recovering them means
+disassembly rather than a class dump.

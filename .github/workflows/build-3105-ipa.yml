@@ -1,0 +1,224 @@
+name: Build protected 3105 IPA
+
+on:
+  push:
+    branches: ["feature/x-terminio-3105-vm-sync", "redesign/3105-new-interface", "itunes-store"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# Only one build of the branch is alive at a time. The macOS runner pool is
+# served in order, so a pile of queued builds would delay the newest commit
+# behind the oldest ones, and GitHub cancels those after fifteen minutes of
+# waiting anyway.
+concurrency:
+  # The group carries the event: a build that the retry workflow dispatches
+  # must not cancel the one of the push, and two dispatched builds cancel
+  # each other so there is never more than one of them alive.
+  group: build-3105-ipa-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    # The macOS runner pool of GitHub is often saturated: a job that waits
+    # in the queue for more than fifteen minutes is cancelled without ever
+    # running. Two images are tried so a single push has two chances to be
+    # picked up. A leg that cannot build is not fatal, the release gate
+    # below decides whether an artifact was published at all.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Only the image with Xcode 26 can build the app: GLTFKit2 is a
+          # binary target released with a recent toolchain and an older
+          # swift-frontend cannot read its interface. The other images are
+          # not an option, so the queue is handled by the retry workflow.
+          - runner: macos-latest
+            artifact: Nexus-Hub-3105-IPA
+          - runner: macos-26
+            artifact: Nexus-Hub-3105-IPA-macos26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    continue-on-error: true
+    env:
+      CM_BUILD_DIR: ${{ github.workspace }}
+      XCODE_PROJECT: ThreeOneOSFive.xcodeproj
+      XCODE_SCHEME: "3105"
+      IPA_NAME: Nexus-Hub-3105
+      GREEG_3105_PROTECTED_PATCHES: "1"
+      GREEG_3105_PATCH_API_URL: https://catalgo-de-itunes.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        name: Checkout source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Verify Xcode project
+        run: |
+          set -euo pipefail
+          test -d "$XCODE_PROJECT"
+          xcodebuild -list -project "$XCODE_PROJECT"
+
+      - name: Install VM STORE icon and backgrounds
+        run: |
+          set -euo pipefail
+          test -f "VM_STORE_icono_y_7_fondos.zip"
+          /usr/bin/unzip -oq "VM_STORE_icono_y_7_fondos.zip" "Assets.xcassets/*" -d "$CM_BUILD_DIR/ThreeOneOSFive"
+          test -s "ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+          test -s "ThreeOneOSFive/Assets.xcassets/VMStoreBrand.imageset/VMStoreBrand.jpg"
+          for i in 1 2 3 4 5 6 7; do
+            test -s "ThreeOneOSFive/Assets.xcassets/VMStoreFondo${i}.imageset/VMStoreFondo${i}.jpg"
+          done
+
+      - name: Prepare app assets
+        run: |
+          set -euo pipefail
+          # El archivo ZIP heredado no debe reemplazar el icono local de ITUNES STORE.
+          git show HEAD:ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png > ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+          python3 scripts/prepare_itunes_store_assets.py --root "$CM_BUILD_DIR" --app 3105
+          bash scripts/vm_store_optimize_resources.sh "$CM_BUILD_DIR/ThreeOneOSFive"
+          ASSETS="$CM_BUILD_DIR/ThreeOneOSFive/Assets.xcassets"
+          # El diseño actual usa el fondo y el logo de ITUNES STORE. El
+          # catálogo de ropa y el login de VM Store ya no forman parte de la
+          # app, así que no se comprueban.
+          test -s "$ASSETS/ITunesLoginBackdrop.imageset/background.jpg"
+          test -s "$ASSETS/ITunesStoreLogo.imageset/itunes_store_icon.png"
+          find "$ASSETS" -maxdepth 1 -type d -name '*.imageset' ! -name 'NexusCharacterStudioBG.imageset' ! -name 'NexusHologramStudioBG.imageset' ! -name 'ITunesLoginBackdrop.imageset' ! -name 'ITunesHolo*.imageset' ! -name 'ITunesStoreLogo.imageset' -exec rm -rf {} +
+          find "$ASSETS" -maxdepth 1 -type d \( -name 'CieloMod*.dataset' -o -name 'GreggCharacterMesh.dataset' -o -name 'GreggAtlas*.dataset' \) -exec rm -rf {} +
+          python3 scripts/validate_outfit_catalog.py ThreeOneOSFive
+          python3 -m unittest discover -s tests -p 'test_itunes_local_visual_assets.py'
+
+      - name: Apply iOS compatibility patch
+        run: |
+          set -euo pipefail
+          POLICY="ThreeOneOSFive/helpers/SupportPolicy.swift"
+          if grep -q "DO NOT EDIT BY HAND" "$POLICY" 2>/dev/null; then
+            echo "SupportPolicy.swift is generated from version-matrix.json - the legacy patch is obsolete."
+            python3 tools/check_version_matrix.py
+          else
+            PATCH_PATH="3105_ios17_18_support/ios17_18_support.patch"
+            if [ -f "$PATCH_PATH" ]; then
+              git apply "$PATCH_PATH" || echo "Compatibility patch already applied or requires manual integration."
+            fi
+          fi
+
+      - name: Test and prepare protected patch delivery
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_protected_build.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_login_persistence.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_hologram_switch.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_remote_paths.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_latest_saved_selection.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_ipa_security_audit.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_private_client.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_release_integrity.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_ci_yaml_checker.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_container_access.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_container_resolution.py'
+          python3 -m unittest discover -s tests -p 'test_greeg_3105_info_catalogue.py'
+          python3 -m venv "$RUNNER_TEMP/3105-venv"
+          "$RUNNER_TEMP/3105-venv/bin/python" -m pip install 'httpx==0.28.1' 'cryptography==46.0.3'
+          "$RUNNER_TEMP/3105-venv/bin/python" -m unittest discover -s tests -p 'test_greeg_3105_security_monitor.py'
+          "$RUNNER_TEMP/3105-venv/bin/python" -m unittest discover -s tests -p 'test_greeg_3105_release_surface.py'
+          "$RUNNER_TEMP/3105-venv/bin/python" scripts/prepare_greeg_3105_protected_build.py --root . --api-url "$GREEG_3105_PATCH_API_URL" --ci-ephemeral
+          "$RUNNER_TEMP/3105-venv/bin/python" scripts/minimize_release_surface.py --root . --app 3105 --ci-ephemeral
+
+      - name: Build iOS Release
+        run: |
+          set -euo pipefail
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$CM_BUILD_DIR/_DerivedData" CODE_SIGNING_ALLOWED=NO build
+
+      - name: Package and audit protected IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$CM_BUILD_DIR/_DerivedData/Build/Products/Release-iphoneos/3105.app"
+          test -d "$APP_PATH"
+          test -s "$APP_PATH/Info.plist"
+          # AlokModel contains a local clothing catalog and CDN option URLs.
+          # Keep the source copy private; do not ship it inside the IPA.
+          rm -rf "$APP_PATH/AlokModel"
+          if find "$APP_PATH" -name "catalogo_ropa.json" -o -path "*/AlokModel/*" | grep -q .; then
+            echo "FAIL: local outfit catalog/resources remain in the IPA." >&2
+            exit 1
+          fi
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")
+          BUNDLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP_PATH/Info.plist")
+          test "$DISPLAY_NAME" = "ITUNES STORE"
+          case "$BUNDLE_NAME" in 3105|"ITUNES STORE") ;; *) exit 1 ;; esac
+          OUTPUT_DIR="$CM_BUILD_DIR/build/ios/ipa"
+          mkdir -p "$OUTPUT_DIR/Payload"
+          python3 -c 'import plistlib,sys; p=sys.argv[1]; x=plistlib.load(open(p,"rb")); raw=open(p,"rb").read(); assert "E0" not in x and "E1" not in x; assert sys.argv[2].encode() not in raw; assert b"VM_STORE_LICENSE_URL" not in raw' "$APP_PATH/Info.plist" "${GREEG_3105_PATCH_API_URL%/}"
+          xcrun --find assetutil >/dev/null
+          xcrun assetutil --info "$APP_PATH/Assets.car" > "$OUTPUT_DIR/greeg-3105-assets-audit.json"
+          if grep -E '"Name"[[:space:]]*:[[:space:]]*"(DRTVault|DRTUpdated|DRTAntenna|DRTGreggPersonalizado|DRTLocal|CieloMod)' "$OUTPUT_DIR/greeg-3105-assets-audit.json"; then exit 1; fi
+          if find "$APP_PATH" -type f -name "*.3105" | grep -q .; then exit 1; fi
+          python3 scripts/audit_protected_ipa.py --app "$APP_PATH"
+          /usr/bin/ditto "$APP_PATH" "$OUTPUT_DIR/Payload/3105.app"
+          (cd "$OUTPUT_DIR" && /usr/bin/zip -q -r -X -9 "$IPA_NAME.ipa" Payload)
+          IPA_PATH="$OUTPUT_DIR/$IPA_NAME.ipa"
+          /usr/bin/unzip -tq "$IPA_PATH"
+          /usr/bin/unzip -Z -1 "$IPA_PATH" | /usr/bin/grep -Fx 'Payload/3105.app/Info.plist'
+          CHECK_DIR="$(/usr/bin/mktemp -d)"
+          trap 'rm -rf "$CHECK_DIR"' EXIT
+          /usr/bin/unzip -qq "$IPA_PATH" -d "$CHECK_DIR"
+          EXTRACTED_APP="$CHECK_DIR/Payload/3105.app"
+          test -s "$EXTRACTED_APP/Info.plist"
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTRACTED_APP/Info.plist")
+          test -s "$EXTRACTED_APP/$EXECUTABLE"
+          test "$(find "$EXTRACTED_APP" -type l | wc -l | tr -d '[:space:]')" = "0"
+          python3 scripts/release_integrity_manifest.py --ipa "$IPA_PATH" --display-name "$DISPLAY_NAME" --output "$OUTPUT_DIR/security-release-manifest.json"
+          /bin/ls -lh "$IPA_PATH"
+          /usr/bin/shasum -a 256 "$IPA_PATH"
+
+      - name: Publish the released build digest
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find "$PWD/_DerivedData/Build/Products/Release-iphoneos" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "AVISO: no se encontró el .app para calcular el digest"
+            exit 0
+          fi
+          DIGEST="$(python3 scripts/app_build_digest.py "$APP_PATH" || true)"
+          if [ -n "$DIGEST" ]; then
+            echo "APP_BUILD_DIGEST=$DIGEST"
+            mkdir -p build/ios/ipa
+            echo "$DIGEST" > build/ios/ipa/app_build_digest.txt "$DIGEST" > build/ios/ipa/app_build_digest.txt
+          else
+            echo "AVISO: no se pudo calcular el digest del build"
+          fi
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            build/ios/ipa/*.ipa
+            build/ios/ipa/security-release-manifest.json
+            build/ios/ipa/app_build_digest.txt
+          if-no-files-found: error
+          retention-days: 14
+
+
+  release-gate:
+    # The run is green when an artifact was published, whichever image built
+    # it. The legs above are allowed to fail: the macOS pool decides.
+    needs: build-ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check that the IPA was published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ARTIFACTS="$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[].name')"
+          echo "$ARTIFACTS"
+          if ! echo "$ARTIFACTS" | grep -q '^Nexus-Hub-3105-IPA'; then
+            echo "FAIL: no IPA was published for this commit." >&2
+            exit 1
+          fi

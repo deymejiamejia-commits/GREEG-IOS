@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: lucio-exclusive-keys-api
+    runtime: python
+    plan: starter
+    region: oregon
+    branch: itunes-store
+    rootDir: lucio-key-service
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lucio-exclusive-keys-db
+          property: connectionString
+      - key: LUCIO_LICENSE_HASH_SECRET
+        generateValue: true
+      - key: LUCIO_DEVICE_HASH_SECRET
+        generateValue: true
+      - key: LUCIO_BOT_ADMIN_SECRET
+        generateValue: true
+databases:
+  - name: lucio-exclusive-keys-db
+    plan: basic-256mb
+    region: oregon
+    databaseName: lucio_exclusive_keys_db
+    user: lucio_exclusive_keys_db_user
+    postgresMajorVersion: 18
