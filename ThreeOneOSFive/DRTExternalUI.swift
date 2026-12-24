@@ -4428,7 +4428,8 @@ private struct DRTExternalPanel: View {
                     ("CRÉDITO", profile.creditScore, nil),
                     ("ELIMINACIONES", careerValue(profile, matching: ["KILLS", "ELIMINACIONES"]), nil)
                 ]
-                ForEach(Array(values.enumerated()), id: \.offset) { _, item in
+                ForEach(0..<values.count, id: \.self) { index in
+                    let item = values[index]
                     VStack(alignment: .leading, spacing: 9) {
                         Text(item.0)
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -4634,7 +4635,8 @@ private struct DRTExternalPanel: View {
                     .foregroundStyle(.white.opacity(0.38))
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
-                ForEach(Array(detailValues.enumerated()), id: \.offset) { _, item in
+                ForEach(0..<detailValues.count, id: \.self) { index in
+                    let item = detailValues[index]
                     HStack(spacing: 9) {
                         Image(systemName: item.2)
                             .font(.system(size: 12, weight: .bold))
