@@ -4199,12 +4199,18 @@ private struct DRTExternalPanel: View {
         return "—"
     }
 
-    private func careerPrecision(_ profile: NexusFreeFireProfile) -> String {
-        if let metric = careerStat(profile, suffixes: [
-            "eliminaciones de cabeza %", "headshot rate", "headshot percentage",
-            "precision percentage", "headshot%"
-        ]), let percent = careerNumber(metric.1) {
-            return String(format: "%.0f %%", min(100, percent))
+    private func careerPrecisionValue(_ profile: NexusFreeFireProfile) -> Double? {
+        let percentageKeys = [
+            "eliminacionesdecabezaporcentaje", "headshotrate",
+            "headshotpercentage", "precisionpercentage", "precision"
+        ]
+        if let item = profile.statistics.first(where: {
+            let key = normalizedCareerKey($0.0)
+            return percentageKeys.contains(where: { key == $0 || key.hasSuffix($0) })
+        }), let raw = careerNumber(item.1) {
+            // Algunos proveedores serializan el porcentaje en décimas: 869 = 86.9%.
+            let percent = raw > 100 && raw <= 1000 ? raw / 10 : (raw <= 1 ? raw * 100 : raw)
+            return min(100, max(0, percent))
         }
         let headshots = careerStat(profile, suffixes: [
             "headshotkills", "headshots", "eliminaciones de cabeza"
@@ -4212,9 +4218,13 @@ private struct DRTExternalPanel: View {
         let eliminationStat = careerStat(profile, suffixes: ["eliminaciones", "kills"])
             .flatMap { normalizedCareerKey($0.0).contains("headshot") ? nil : $0 }
         let eliminations = eliminationStat.flatMap { careerNumber($0.1) }
-        guard let headshots, let eliminations, eliminations > 0 else { return "—" }
-        let percent = min(100, max(0, headshots / eliminations * 100))
-        return String(format: "%.0f %%", percent)
+        guard let headshots, let eliminations, eliminations > 0 else { return nil }
+        return min(100, max(0, headshots / eliminations * 100))
+    }
+
+    private func careerPrecision(_ profile: NexusFreeFireProfile) -> String {
+        guard let percent = careerPrecisionValue(profile) else { return "—" }
+        return String(format: "%.1f %%", percent)
     }
 
     private func careerDamagePerMatch(_ profile: NexusFreeFireProfile) -> String {
@@ -4233,9 +4243,10 @@ private struct DRTExternalPanel: View {
 
     private func careerSurvival(_ profile: NexusFreeFireProfile) -> (display: String, fraction: Double)? {
         if let rate = careerStat(profile, suffixes: ["survivalrate", "supervivencia %"]),
-           let percent = careerNumber(rate.1) {
-            let bounded = min(100, percent)
-            return (String(format: "%.0f %%", bounded), bounded / 100)
+           let rawPercent = careerNumber(rate.1) {
+            let percent = rawPercent <= 1 ? rawPercent * 100 : rawPercent
+            let bounded = min(100, max(0, percent))
+            return (String(format: "%.1f %%", bounded), bounded / 100)
         }
         guard let raw = careerStat(profile, suffixes: [
             "survivaltime", "tiempo de supervivencia", "average survival time",
@@ -4250,10 +4261,18 @@ private struct DRTExternalPanel: View {
         } else {
             seconds = careerNumber(raw.1)
         }
-        guard let seconds, seconds >= 0 else { return (raw.1, 0) }
-        let minutes = Int(seconds) / 60
-        let remainder = Int(seconds) % 60
-        return (String(format: "%d:%02d", minutes, remainder), min(1, seconds / 1800))
+        guard let seconds, seconds >= 0 else { return nil }
+        // Índice visual normalizado contra 30 minutos; no se presenta como tasa oficial del proveedor.
+        let fraction = min(1, seconds / 1800)
+        return (String(format: "%.1f %%", fraction * 100), fraction)
+    }
+
+    private func careerActivity(_ profile: NexusFreeFireProfile) -> (display: String, fraction: Double)? {
+        guard let matches = careerStat(profile, suffixes: ["partidas", "matches", "gamesplayed"])
+            .flatMap({ careerNumber($0.1) }) else { return nil }
+        // Escala de actividad: 1,000 partidas de referencia para comparar perfiles.
+        let fraction = min(1, matches / 1000)
+        return (String(format: "%.1f %%", fraction * 100), fraction)
     }
 
     private func careerFraction(_ value: String, scale: Double = 100) -> Double {
@@ -4398,27 +4417,49 @@ private struct DRTExternalPanel: View {
             tacticalProfile(profile)
             Text("RENDIMIENTO")
                 .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(2)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(0..<8, id: \.self) { index in
-                    let values: [(String, String)] = [
-                        ("K/D", kd), ("VICTORIAS", winRate),
-                        ("SUPERVIVENCIA", survival), ("PRECISIÓN", headshot),
-                        ("DAÑO / PARTIDA", damage), ("LIKES", profile.likes),
-                        ("CRÉDITO", profile.creditScore), ("ELIMINACIONES", careerValue(profile, matching: ["KILLS", "ELIMINACIONES"]))
-                    ]
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(values[index].0)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                let values: [(String, String, Double?)] = [
+                    ("K/D", kd, kd == "—" ? nil : careerFraction(kd, scale: 5)),
+                    ("VICTORIAS", winRate, winRate == "—" ? nil : careerFraction(winRate)),
+                    ("SUPERVIVENCIA", survival, survivalMetric?.fraction),
+                    ("PRECISIÓN", headshot, careerPrecisionValue(profile).map { $0 / 100 }),
+                    ("DAÑO / PARTIDA", damage, careerNumber(damage).map { min(1, $0 / 5000) }),
+                    ("LIKES", profile.likes, nil),
+                    ("CRÉDITO", profile.creditScore, nil),
+                    ("ELIMINACIONES", careerValue(profile, matching: ["KILLS", "ELIMINACIONES"]), nil)
+                ]
+                ForEach(Array(values.enumerated()), id: \.offset) { _, item in
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text(item.0)
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .lineLimit(2).foregroundStyle(.white.opacity(0.55))
-                        Text(values[index].1)
-                            .font(.system(size: 23, weight: .black))
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                        Capsule().fill(Color.white.opacity(0.65)).frame(height: 5)
+                            .tracking(0.7).foregroundStyle(.white.opacity(0.52))
+                        Text(item.1)
+                            .font(.system(size: 25, weight: .black, design: .rounded))
+                            .lineLimit(1).minimumScaleFactor(0.62)
+                        if let fraction = item.2 {
+                            GeometryReader { proxy in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(.white.opacity(0.09))
+                                    Capsule().fill(BlazedRed.line)
+                                        .frame(width: proxy.size.width * min(1, max(0, fraction)))
+                                }
+                            }.frame(height: 5)
+                        } else {
+                            Text(item.1 == "—" ? "DATO NO DISPONIBLE" : "ESTADÍSTICA DEL PERFIL")
+                                .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.30))
+                                .lineLimit(1)
+                        }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 83, alignment: .leading)
                     .padding(14)
-                    .background(BlazedRed.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 20))
-                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(BlazedRed.border))
+                    .background(
+                        LinearGradient(colors: [BlazedRed.surface, Color.black.opacity(0.42)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    )
+                    .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        .strokeBorder(BlazedRed.border.opacity(0.85)))
                 }
             }
         }
@@ -4470,69 +4511,165 @@ private struct DRTExternalPanel: View {
 
     private func tacticalProfile(_ profile: NexusFreeFireProfile) -> some View {
         let survivalMetric = careerSurvival(profile)
+        let activityMetric = careerActivity(profile)
+        let precisionValue = careerPrecisionValue(profile)
         let precision = careerPrecision(profile)
         let damage = careerDamagePerMatch(profile)
         let efficiency = careerValue(profile, matching: ["WIN RATE", "VICTORIAS %"])
         let lethality = careerValue(profile, matching: ["K/D", "KD RATIO"])
         let matches = careerValue(profile, matching: ["MATCHES", "PARTIDAS"])
-        let metrics: [(String, String, Double)] = [
-            ("EFICIENCIA", efficiency, careerFraction(efficiency)),
-            ("LETALIDAD", lethality, careerFraction(lethality, scale: 5)),
-            ("SUPERVIVENCIA", survivalMetric?.display ?? "—", survivalMetric?.fraction ?? 0),
-            ("PRECISIÓN", precision, careerFraction(precision)),
-            ("DAÑO", damage, careerFraction(damage, scale: 5000)),
-            ("ACTIVIDAD", matches, careerFraction(matches, scale: 1000))
+        let damageValue = careerNumber(damage)
+        let efficiencyValue = efficiency == "—" ? nil : careerFraction(efficiency)
+        let lethalityValue = lethality == "—" ? nil : careerFraction(lethality, scale: 5)
+        let damageFraction = damageValue.map { min(1, max(0, $0 / 5000)) }
+        let metrics: [(String, String, Double?)] = [
+            ("EFICIENCIA", efficiency, efficiencyValue),
+            ("LETALIDAD", lethality, lethalityValue),
+            ("SUPERVIVENCIA", survivalMetric?.display ?? "—", survivalMetric?.fraction),
+            ("PRECISIÓN", precision, precisionValue.map { $0 / 100 }),
+            ("DAÑO / PARTIDA", damage, damageFraction),
+            ("ACTIVIDAD", activityMetric?.display ?? "—", activityMetric?.fraction)
         ]
-        return VStack(spacing: 14) {
+        let availableCount = metrics.filter { $0.2 != nil }.count
+
+        let detailValues: [(String, String, String)] = [
+            ("PARTIDAS", matches, "gamecontroller.fill"),
+            ("VICTORIAS", careerValue(profile, matching: ["WINS", "VICTORIAS"]), "trophy.fill"),
+            ("ELIMINACIONES", careerValue(profile, matching: ["KILLS", "ELIMINACIONES"]), "scope"),
+            ("MUERTES", careerValue(profile, matching: ["DEATHS", "MUERTES"]), "xmark.circle.fill"),
+            ("DAÑO TOTAL", careerValue(profile, matching: ["TOTAL DAMAGE", "DAÑO TOTAL"]), "flame.fill"),
+            ("LIKES", profile.likes, "hand.thumbsup.fill"),
+            ("CRÉDITO", profile.creditScore, "checkmark.seal.fill"),
+            ("NIVEL", profile.level, "star.fill"),
+            ("RANGO BR", profile.rank, "trophy"),
+            ("RANGO CS", profile.csRank, "shield.fill")
+        ]
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("ANÁLISIS DE RENDIMIENTO")
+                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                        .tracking(1.4).foregroundStyle(.white.opacity(0.62))
+                    Text("Seis indicadores normalizados")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.38))
+                }
+                Spacer()
+                Text("\(availableCount)/6")
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                    .foregroundStyle(BlazedRed.line)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(BlazedRed.line.opacity(0.12), in: Capsule())
+            }
+
             GeometryReader { geometry in
                 let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                let radius = min(geometry.size.width, geometry.size.height) * 0.31
+                let radius = min(geometry.size.width, geometry.size.height) * 0.30
                 Canvas { context, _ in
                     for ring in 1...4 {
                         var grid = Path()
-                        for index in 0...6 {
+                        for index in 0..<6 {
                             let angle = Double(index) * .pi / 3 - .pi / 2
                             let factor = CGFloat(ring) / 4
                             let point = CGPoint(x: center.x + CGFloat(cos(angle)) * radius * factor,
                                                 y: center.y + CGFloat(sin(angle)) * radius * factor)
                             if index == 0 { grid.move(to: point) } else { grid.addLine(to: point) }
                         }
-                        context.stroke(grid, with: .color(BlazedRed.border), lineWidth: 0.8)
+                        grid.closeSubpath()
+                        context.stroke(grid, with: .color(BlazedRed.border.opacity(0.9)), lineWidth: 0.8)
                     }
-                    var polygon = Path()
-                    for index in 0...6 {
-                        let metric = metrics[index % 6]
+
+                    let valid = metrics.enumerated().compactMap { index, metric -> (CGPoint, Double)? in
+                        guard let value = metric.2 else { return nil }
                         let angle = Double(index) * .pi / 3 - .pi / 2
-                        let distance = radius * CGFloat(metric.2)
-                        let point = CGPoint(x: center.x + CGFloat(cos(angle)) * distance,
-                                            y: center.y + CGFloat(sin(angle)) * distance)
-                        if index == 0 { polygon.move(to: point) } else { polygon.addLine(to: point) }
+                        let point = CGPoint(x: center.x + CGFloat(cos(angle)) * radius * CGFloat(value),
+                                            y: center.y + CGFloat(sin(angle)) * radius * CGFloat(value))
+                        return (point, value)
                     }
-                    context.fill(polygon, with: .color(BlazedRed.line.opacity(0.25)))
-                    context.stroke(polygon, with: .color(BlazedRed.line), lineWidth: 2)
+                    if valid.count == 6 {
+                        var polygon = Path()
+                        for (index, item) in valid.enumerated() {
+                            if index == 0 { polygon.move(to: item.0) } else { polygon.addLine(to: item.0) }
+                        }
+                        polygon.closeSubpath()
+                        context.fill(polygon, with: .color(BlazedRed.line.opacity(0.20)))
+                        context.stroke(polygon, with: .color(BlazedRed.line), lineWidth: 2.4)
+                    }
                 }
                 ForEach(0..<6, id: \.self) { index in
                     let metric = metrics[index]
                     let angle = Double(index) * .pi / 3 - .pi / 2
-                    VStack(spacing: 2) {
-                        Text(metric.0).font(.system(size: 8, weight: .black, design: .monospaced))
+                    VStack(spacing: 3) {
+                        Text(metric.0)
+                            .font(.system(size: 8, weight: .black, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.55))
-                        Text(metric.1).font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(metric.1)
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(metric.2 == nil ? .white.opacity(0.35) : .white)
                     }
-                    .frame(width: 92)
-                    .position(x: center.x + CGFloat(cos(angle)) * radius * 1.36,
-                              y: center.y + CGFloat(sin(angle)) * radius * 1.31)
+                    .frame(width: 94)
+                    .position(x: center.x + CGFloat(cos(angle)) * radius * 1.42,
+                              y: center.y + CGFloat(sin(angle)) * radius * 1.34)
                 }
             }
-            .frame(height: 255)
-            Text("Datos disponibles del perfil actual")
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.5))
+            .frame(height: 270)
+
+            if survivalMetric != nil || activityMetric != nil {
+                Text("SUPERVIVENCIA: índice relativo a 30 min. ACTIVIDAD: escala de referencia de 1,000 partidas.")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.38))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+            HStack {
+                Text("DATOS DEL PERFIL")
+                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                    .tracking(1.3)
+                Spacer()
+                Text("FUENTE: PERFIL ACTUAL")
+                    .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.38))
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
+                ForEach(Array(detailValues.enumerated()), id: \.offset) { _, item in
+                    HStack(spacing: 9) {
+                        Image(systemName: item.2)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(BlazedRed.line)
+                            .frame(width: 28, height: 28)
+                            .background(BlazedRed.line.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.0)
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.48))
+                                .lineLimit(1)
+                            Text(item.1)
+                                .font(.system(size: 14, weight: .black, design: .rounded))
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                                .foregroundStyle(item.1 == "—" ? .white.opacity(0.35) : .white)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 13))
+                    .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.075)))
+                }
+            }
         }
         .frame(maxWidth: .infinity)
-        .padding(16)
-        .background(BlazedRed.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(BlazedRed.border))
+        .padding(17)
+        .background(
+            LinearGradient(colors: [BlazedRed.surface, Color(red: 0.035, green: 0.012, blue: 0.018)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .strokeBorder(BlazedRed.border.opacity(0.9), lineWidth: 1))
+        .shadow(color: BlazedRed.line.opacity(0.10), radius: 18, y: 8)
     }
 
     private static let freeFireRankNames = [
