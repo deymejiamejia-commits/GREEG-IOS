@@ -4242,7 +4242,7 @@ private struct DRTExternalPanel: View {
     }
 
     private func careerSurvival(_ profile: NexusFreeFireProfile) -> (display: String, fraction: Double)? {
-        if let rate = careerStat(profile, suffixes: ["survivalrate", "supervivencia %"]),
+        if let rate = careerStat(profile, suffixes: ["survivalrate", "supervivencia %", "supervivencia", "survival"]),
            let rawPercent = careerNumber(rate.1) {
             let percent = rawPercent <= 1 ? rawPercent * 100 : rawPercent
             let bounded = min(100, max(0, percent))
