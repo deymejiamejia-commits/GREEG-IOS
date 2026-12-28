@@ -350,24 +350,41 @@ private struct VMExternalExactLoginView: View {
                     .onSubmit { submitKey() }
                     .padding(.horizontal, 14)
                     .frame(width: width * 0.82, height: max(48, height * 0.062), alignment: .leading)
-                    .background(Color.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 15))
-                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.34)))
+                    .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 15))
+                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.28)))
+                    .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(
+                        LinearGradient(colors: [.white.opacity(0.22), .clear],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
                     .position(x: width * 0.5, y: height * 0.807)
                     .accessibilityLabel("Ingresa tu KEY")
 
                 Button(action: submitKey) {
-                    Text("ACTIVAR")
-                        .font(.system(size: max(17, width * 0.045), weight: .black, design: .rounded))
-                        .tracking(2)
-                        .foregroundStyle(.white)
-                        .frame(width: width * 0.55, height: max(48, height * 0.075))
-                        .background(Color(red: 0.10, green: 0.48, blue: 0.23), in: RoundedRectangle(cornerRadius: 8))
-                        .opacity(canEnter ? 1 : 0.62)
+                    HStack(spacing: 10) {
+                        Text("ENTRAR")
+                            .font(.system(size: max(17, width * 0.045), weight: .black, design: .rounded))
+                            .tracking(2.4)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: max(15, width * 0.04), weight: .black))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.black)
+                    .frame(width: width * 0.55, height: max(50, height * 0.078))
+                    .background(
+                        LinearGradient(
+                            colors: [Color(red: 0.38, green: 0.96, blue: 0.52),
+                                     Color(red: 0.07, green: 0.55, blue: 0.25)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(.white.opacity(0.20)))
+                    .shadow(color: Color(red: 0.16, green: 0.86, blue: 0.38).opacity(canEnter ? 0.45 : 0.12),
+                            radius: 16, y: 7)
+                    .opacity(canEnter ? 1 : 0.55)
                 }
                 .buttonStyle(.plain)
                 .disabled(!canEnter)
                 .position(x: width * 0.5, y: height * 0.9)
-                .accessibilityLabel("Activar")
+                .accessibilityLabel("Entrar")
 
                 VStack(spacing: 8) {
                     if busy {
