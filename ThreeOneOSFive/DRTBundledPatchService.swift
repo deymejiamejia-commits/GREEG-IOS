@@ -244,8 +244,11 @@ enum DRTPrivatePatchMetadata {
                 insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
                 status = SecItemAdd(insert as CFDictionary, nil)
             }
-            guard status == errSecSuccess else {
-                throw DRTBundledPatchError.unexpectedContents
+            // Si el Keychain no deja guardar el catalogo (la app se re-firmo o
+            // el Keychain esta bloqueado) no se pierde nada: el catalogo queda en
+            // memoria y se vuelve a pedir al servidor en la siguiente activacion.
+            if status != errSecSuccess {
+                NSLog("%@", "catalogo del servidor: no se pudo guardar en el Keychain (\(status))")
             }
             lock.lock()
             current = parsed
