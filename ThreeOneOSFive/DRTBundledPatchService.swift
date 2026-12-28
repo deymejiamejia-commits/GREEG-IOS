@@ -179,7 +179,6 @@ enum DRTPrivatePatchMetadata {
                 "holo_fuego",
                 "holo_hallowen",
                 "holo_sangre",
-                "holo_verde",
                 "holo_relieve",
                 "holo_plasmatic",
                 "holo_neblusa",
@@ -628,7 +627,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case chestAntenna = "BODY_ANTENA"
     case dragAntenna = "DRAG_ANTENA"
     case pablo = "PABLO"
-    case mencho = "MENCHO"
     case neblusa = "NEBLUSA"
     case cuadros = "CUADROS"
     case tocino = "TOCINO"
@@ -671,7 +669,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .tocino: return "holo_tocino"
         case .neblusa: return "holo_neblusa"
         case .holoMorty: return "holo_morty"
-        case .mencho: return "holo_verde"
         case .holoBichoRaro: return "holo_bicho_raro"
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
         case .holoRelieve: return "holo_relieve"
@@ -720,7 +717,7 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     var group: DRTBundledPatchGroup {
         switch self {
         case .head, .headAntenna, .neck, .chest, .magic, .drag, .aimCustom, .neckAntenna, .chestAntenna, .dragAntenna: return .avatar
-        case .pablo, .mencho, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoGreggLogo, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
+        case .pablo, .neblusa, .cuadros, .tocino, .morado, .celeste, .greggPersonalizado, .holoGreggLogo, .holoPersonaje, .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .bubbles, .nexusLogo: return .hologram
         case .goku, .gordo, .zelikaGordo, .javierMiller, .maduroPreso2,
              .textureGoku, .textureGordo, .textureJavierMiller, .textureMaduroNike,
              .textureMaduroPreso2, .textureMaduroNormal, .texturePresidenteElSalvador, .textureZelikaGordo,
@@ -1334,7 +1331,7 @@ enum DRTCombinedPatchCoordinator {
         // cifrados ni copias de recursos en la IPA o en el almacenamiento local.
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
-            .bubbles, .nexusLogo, .holoPersonaje, .pablo, .mencho,
+            .bubbles, .nexusLogo, .holoPersonaje, .pablo,
             .neblusa, .tocino,
             .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .holoBorde,
             .greggPersonalizado, .holoGreggLogo
@@ -1549,7 +1546,7 @@ struct DRTSelectionWorkflow: View {
     private var holograms: [DRTBundledPatchSlot] {
         [.bubbles, .nexusLogo, .holoPersonaje, .pablo,
           .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .holoBorde,
-          .neblusa, .tocino, .mencho]
+          .neblusa, .tocino]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }
     private var aims: [DRTBundledPatchSlot] {

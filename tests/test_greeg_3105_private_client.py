@@ -51,7 +51,6 @@ class ProtectedClientCatalogTests(unittest.TestCase):
             'case .tocino: return "holo_tocino"',
             'case .neblusa: return "holo_neblusa"',
             'case .holoMorty: return "holo_morty"',
-            'case .mencho: return "holo_verde"',
             'case .holoBichoRaro: return "holo_bicho_raro"',
             'case .nexusLogo: return "holo_fuego"',
             'case .bubbles: return "holo_calavera"',
@@ -82,7 +81,7 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIn("envelope.v == 2", attestation)
         self.assertIn("decryptResponse(", delivery)
 
-    def test_private_gateway_source_compiles_and_matches_the_18_active_client_slots(self):
+    def test_private_gateway_source_compiles_and_matches_the_17_active_client_slots(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         gateway_path = root / "services/greeg_3105_private/main.py"
         gateway = gateway_path.read_text(encoding="utf-8")
@@ -102,14 +101,14 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         self.assertIsNotNone(client_match, "iOS slot contract not found")
         server_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', server_match.group(1)))
         client_slots = set(re.findall(r'"([a-z][a-z0-9_]*)"', client_match.group(1)))
-        self.assertEqual(len(server_slots), 18)
-        self.assertEqual(len(client_slots), 18)
+        self.assertEqual(len(server_slots), 17)
+        self.assertEqual(len(client_slots), 17)
         self.assertEqual(server_slots, client_slots)
 
     def test_keychain_catalog_is_private_to_this_device(self):
         self.assertIn("SecItemUpdate(query as CFDictionary", SOURCE)
         self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", SOURCE)
-        # 18 paquetes activos: 8 controles y 10 hologramas.
+        # 17 paquetes activos: 8 controles y 9 hologramas.
         for slot in (
             "head",
             "neck",
@@ -123,7 +122,6 @@ class ProtectedClientCatalogTests(unittest.TestCase):
             "holo_fuego",
             "holo_hallowen",
             "holo_sangre",
-            "holo_verde",
             "holo_relieve",
             "holo_plasmatic",
             "holo_neblusa",

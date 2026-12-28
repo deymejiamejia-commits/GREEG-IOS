@@ -45,7 +45,6 @@ SUPPORTED_SLOTS = frozenset({
     "holo_fuego",
     "holo_hallowen",
     "holo_sangre",
-    "holo_verde",
     "holo_relieve",
     "holo_plasmatic",
     "holo_neblusa",

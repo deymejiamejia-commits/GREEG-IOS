@@ -178,7 +178,7 @@ class DirectActivationTests(unittest.TestCase):
         for asset in (
             "holo_calavera", "holo_fuego", "holo_hallowen",
             "holo_sangre", "holo_relieve", "holo_plasmatic",
-            "holo_verde", "holo_neblusa", "holo_tocino"
+            "holo_neblusa", "holo_tocino"
         ):
             self.assertIn('"' + asset + '"', UI)
         self.assertIn("NexusArtwork-v2", UI)

@@ -1177,7 +1177,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
                 let imageIDs: Set<String> = [
                     "holo_calavera", "holo_fuego", "holo_hallowen",
                     "holo_sangre", "holo_relieve", "holo_plasmatic",
-                    "holo_verde", "holo_neblusa", "holo_tocino"
+                    "holo_neblusa", "holo_tocino"
                 ]
                 let imageURLs = Array(imageIDs).compactMap { self.artwork($0) }
                 Task.detached(priority: .utility) {
@@ -3419,7 +3419,7 @@ private struct DRTExternalPanel: View {
     @MainActor private func prefetchHologramArtwork() async {
         let ids = [
             "holo_calavera", "holo_fuego", "holo_hallowen", "holo_sangre",
-            "holo_relieve", "holo_plasmatic", "holo_verde",
+            "holo_relieve", "holo_plasmatic",
             "holo_neblusa", "holo_tocino"
         ]
         let urls = Array(Set(ids.compactMap { appearance.artwork($0) }))
@@ -3552,7 +3552,6 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_sangre", fallback: "HOLO SANGRE"), slot: .pablo, artwork: "holo_sangre")
                         hologramTile(appearance.catalogTitle("holo_relieve", fallback: "HOLO RELIEVE"), slot: .holoRelieve, artwork: "holo_relieve")
                         hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLASMATIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
-                        hologramTile(appearance.catalogTitle("holo_verde", fallback: "HOLO VERDE"), slot: .mencho, artwork: "holo_verde")
                         hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
                         hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
                         hologramTile(appearance.catalogTitle("holo_borde", fallback: "HOLO BORDE"), slot: .holoBorde, artwork: "holo_borde")
@@ -4291,7 +4290,6 @@ private struct DRTExternalPanel: View {
         case .nexusLogo: return Color(red: 1.0, green: 0.42, blue: 0.12)
         case .holoPersonaje: return Color(red: 0.95, green: 0.78, blue: 0.18)
         case .pablo: return Color(red: 0.95, green: 0.12, blue: 0.18)
-        case .mencho: return Color(red: 0.18, green: 0.90, blue: 0.34)
         case .gregg: return Color(red: 0.92, green: 0.92, blue: 1.0)
         case .borde: return Color(red: 0.16, green: 0.98, blue: 0.43)
         }
@@ -4504,7 +4502,6 @@ private struct DRTExternalPanel: View {
         case "HOLOGRAMA PERSONAJE", "HOLO HALLOWEN", "HOLO_PERSONAJE", "HOLO_HALLOWEN": slot = .holoPersonaje
         case "BURBUJAS", "HOLO CALAVERA", "HOLOGRAMA BURBUJAS", "BUBBLES", "HOLO_CALAVERA": slot = .bubbles
         case "PABLO", "HOLO SANGRE", "HOLO_SANGRE": slot = .pablo
-        case "MENCHO", "HOLO VERDE", "HOLO_VERDE": slot = .mencho
         case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA": slot = .neblusa
         case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
         case "BORDE", "HOLO BORDE", "BORDE LUCIO", "HOLO_BORDE": slot = .holoBorde
@@ -4955,7 +4952,6 @@ private enum DRTHologramChoice: String, CaseIterable {
     case nexusLogo = "Nexus Logo"
     case holoPersonaje = "Holograma Personaje"
     case pablo = "Pablo"
-    case mencho = "Mencho"
     case gregg = "Gregg"
     case borde = "Holo Borde"
 
@@ -4969,7 +4965,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .nexusLogo: return "n.square.fill"
         case .holoPersonaje: return "person.crop.rectangle.fill"
         case .pablo: return "drop.fill"
-        case .mencho: return "leaf.fill"
         case .gregg: return "g.square.fill"
         case .borde: return "square.dashed"
         }
@@ -4981,7 +4976,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .nexusLogo: return "02"
         case .holoPersonaje: return "03"
         case .pablo: return "04"
-        case .mencho: return "05"
         case .gregg: return "06"
         case .borde: return "07"
         }
@@ -4993,7 +4987,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .nexusLogo: return .nexusLogo
         case .holoPersonaje: return .holoPersonaje
         case .pablo: return .pablo
-        case .mencho: return .mencho
         case .gregg: return .holoRelieve
         case .borde: return .holoBorde
         }
@@ -5564,7 +5557,6 @@ private struct NexusRemoteWebView: UIViewRepresentable {
                     "nexus_logo": "GreggWarriorHologram",
                     "holo_personaje": "GreggWarriorHologram",
                     "pablo": "GreggWarriorHologram",
-                    "mencho": "GreggWarriorHologram",
                 ]
                 for (slot, assetName) in fallbackAssets where images[slot] == nil {
                     guard let image = UIImage(named: assetName),

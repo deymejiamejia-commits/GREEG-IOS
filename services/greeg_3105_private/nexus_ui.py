@@ -54,7 +54,6 @@ nav button.active{border-color:#54caff;color:#bcecff;background:linear-gradient(
 <button class="holo" data-action="hologram" data-name="holo_sangre"><div class="holo-art" data-image-key="holo_sangre">SANGRE</div>HOLO SANGRE</button>
 <button class="holo" data-action="hologram" data-name="holo_morty"><div class="holo-art" data-image-key="holo_morty">MORTY</div>HOLO MORTY</button>
 <button class="holo" data-action="hologram" data-name="holo_bicho_raro"><div class="holo-art" data-image-key="holo_bicho_raro">BICHO RARO</div>HOLO BICHO RARO</button>
-<button class="holo" data-action="hologram" data-name="holo_verde"><div class="holo-art" data-image-key="holo_verde">VERDE</div>HOLO VERDE</button>
 <button class="holo" data-action="hologram" data-name="holo_relieve"><div class="holo-art" data-image-key="holo_relieve">RELIEVE</div>HOLO RELIEVE</button>
 <button class="holo" data-action="hologram" data-name="holo_plasmatic"><div class="holo-art" data-image-key="holo_plasmatic">PLASMATIC</div>HOLO PLASMATIC</button>
 </div></section>
