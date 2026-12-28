@@ -1296,7 +1296,11 @@ async def freefire_profile(request: FreeFireLookupRequest, response: Response, c
             info_response = await lookup_profile(lookup_region)
             fallback_info = None
             fallback_region = None
-            if info_response.status_code == 404 and lookup_region == "br":
+            # El proveedor principal agota su cuota (HTTP 429) sin avisar.
+            # En ese caso, y cuando no encuentra el ID en Brasil, el perfil se
+            # consulta en SiamBhau, que devuelve la misma forma de respuesta.
+            primary_exhausted = info_response.status_code == 429
+            if primary_exhausted or (info_response.status_code == 404 and lookup_region == "br"):
                 key = os.environ.get("SIAMBHAU_API_KEY", "").strip()
                 if key:
                     async def lookup_south_america(region):
