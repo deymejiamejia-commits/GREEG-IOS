@@ -397,11 +397,13 @@ async def authorize(
         if private_fingerprint and os.environ.get("VM_SECURITY_AUDIT_ENABLED") == "1":
             await security_monitor.record("license_denied", private_fingerprint)
         raise HTTPException(403, "License denied.")
+    # El perfil de Free Fire no exige attestation: ITUNES STORE V2 lo consulta
+    # solo con la key, el dispositivo y el app_id, y la key se valida arriba.
+    # El catálogo, los parches y los recursos de interfaz siguen exigiéndola.
     if (http_request is not None and (
             http_request.url.path == "/api/v1/catalog"
             or http_request.url.path.startswith("/api/v1/patches/")
             or http_request.url.path.startswith("/api/v1/ui-assets/")
-            or http_request.url.path == "/api/v1/freefire/profile"
     )):
         proof = request.attestation
         if proof is None or proof.request_scope != http_request.url.path:
