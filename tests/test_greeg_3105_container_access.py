@@ -11,7 +11,7 @@ class ContainerAccessTests(unittest.TestCase):
         resolver = STORE.split("static func resolveAppContainerPath(bundleID: String)", 1)[1].split(
             "static func resolveAppContainerPathByMetadataScan", 1
         )[0]
-        catalog_lookup = resolver.index('catalog[bundleID]?["container"]')
+        catalog_lookup = resolver.index("launchServicesSnapshot()?.containerPath(forBundleID: bundleID)")
         mcm_lookup = resolver.index("MCMActivateContainerPath(2, bundleID, false, &lookupError)")
         self.assertLess(catalog_lookup, mcm_lookup)
         self.assertIn("isApplicationContainerPath(path)", resolver)
@@ -29,7 +29,7 @@ class ContainerAccessTests(unittest.TestCase):
         resolver = STORE.split("static func resolveAppContainerPath(bundleID: String)", 1)[1].split(
             "static func resolveAppContainerPathByMetadataScan", 1
         )[0]
-        self.assertIn("if shouldUseBadQuery", resolver)
+        self.assertIn("FFWorseQueryDataContainerCandidate", resolver)
         self.assertIn("isApplicationContainerPath(path)", resolver)
         self.assertIn("FileManager.default.fileExists(atPath: path)", resolver)
 

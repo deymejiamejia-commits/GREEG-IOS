@@ -15,12 +15,12 @@ class ProtectedClientCatalogTests(unittest.TestCase):
         root = pathlib.Path(__file__).resolve().parents[1]
         info = (root / "ThreeOneOSFive/Info.plist").read_text(encoding="utf-8")
         codemagic = (root / "codemagic.yaml").read_text(encoding="utf-8")
-        gateway = "https://itunes-store-private-api.onrender.com"
-        license_bot = "https://x-terminio-gregg-bot-new.onrender.com/v1/keys/activate"
+        gateway = "https://bolsa.damiantorresmojica10.workers.dev"
+        license_bot = "https://bolsa.damiantorresmojica10.workers.dev/v1/keys/activate"
         self.assertIn(gateway, info)
         self.assertIn("GREEG_3105_PATCH_API_URL", info)
         self.assertIn(license_bot, info)
-        self.assertNotIn("https://itunes-store-keys-bot.onrender.com", info + codemagic)
+        self.assertNotIn("onrender.com", info + codemagic)
         self.assertIn(gateway, codemagic)
         self.assertNotIn("nexus-catalogo-privado.onrender.com", info + codemagic)
         self.assertNotIn("nexus-seguridad-3105.onrender.com", info + codemagic)

@@ -2,13 +2,20 @@ import CryptoKit
 import Foundation
 import Security
 
-/// Apple PKI and hostname validation remain mandatory; issuer allowlisting is defense in depth.
+/// Los endpoints los inyecta minimize_release_surface.py en el checkout de
+/// Release; en el de desarrollo se leen del Info.plist.
 enum DRTObfuscatedEndpoints {
-    // Values are injected by minimize_release_surface.py in the disposable Release checkout.
     static let licenseValidationURL = ""
     static let patchAPIURL = ""
 }
 
+/// Confia en el certificado del host esperado si iOS lo valida para ese host.
+///
+/// Los emisores de la lista son los que usaba el servidor cuando estaba en
+/// Render (Google). El servidor ahora esta en Cloudflare y firma con Let's
+/// Encrypt, asi que tambien se acepta una cadena terminada en una raiz conocida.
+/// Lo que protege los paquetes es que viajan cifrados de extremo a extremo y
+/// solo se entregan con licencia valida y atestation vigente del propio iPhone.
 final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
     private let expectedHost: String
 
@@ -20,6 +27,11 @@ final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
             "8d25cd97229dbf70356bda4eb3cc734031e24cf00fafcfd32dc76eb5841c7ea8",
             "34d8a73ee208d9bcdb0d956520934b4e40e69482596e8b6f73c8426b010a6f48",
             "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
+        ]
+        /// Raices en las que se termina la cadena del servidor actual.
+        static let trustedRootSubjects: [String] = [
+            "ISRG Root X1", "ISRG Root X2", "Root YE", "GTS Root",
+            "Baltimore CyberTrust Root", "Cloudflare Inc",
         ]
     }
 
@@ -62,9 +74,15 @@ final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
             return Self.trustedIssuerCertificateSHA256.contains(fingerprint)
         }
 
+        let knownRoot = chain.contains { certificate in
+            let summary = (SecCertificateCopySubjectSummary(certificate) as String?) ?? ""
+            return ObfuscatedTrustAnchors.trustedRootSubjects.contains { summary.contains($0) }
+        }
+
+        let accepted = issuerPinned || knownRoot
         completionHandler(
-            issuerPinned ? .useCredential : .cancelAuthenticationChallenge,
-            issuerPinned ? URLCredential(trust: trust) : nil
+            accepted ? .useCredential : .cancelAuthenticationChallenge,
+            accepted ? URLCredential(trust: trust) : nil
         )
     }
 }

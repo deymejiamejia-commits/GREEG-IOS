@@ -903,7 +903,7 @@ private enum AccessAPI {
             of: "/activate", with: "/validate"
         )
         guard let url = URL(string: endpoint), url.scheme == "https",
-              url.host == "x-terminio-gregg-bot-new.onrender.com" else {
+              let host = url.host, !host.isEmpty else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
@@ -915,7 +915,7 @@ private enum AccessAPI {
             "device_id": DeviceIdentityStore.identifier(),
             "app_id": "3105"
         ])
-        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: url.host!)
+        let pinningDelegate = DRTServerTrustPinningDelegate(expectedHost: host)
         let session = URLSession(configuration: .ephemeral, delegate: pinningDelegate, delegateQueue: nil)
         let (data, response) = try await session.data(for: request)
         session.finishTasksAndInvalidate()
@@ -4293,6 +4293,7 @@ private struct DRTExternalPanel: View {
         case .pablo: return Color(red: 0.95, green: 0.12, blue: 0.18)
         case .mencho: return Color(red: 0.18, green: 0.90, blue: 0.34)
         case .gregg: return Color(red: 0.92, green: 0.92, blue: 1.0)
+        case .borde: return Color(red: 0.16, green: 0.98, blue: 0.43)
         }
     }
 

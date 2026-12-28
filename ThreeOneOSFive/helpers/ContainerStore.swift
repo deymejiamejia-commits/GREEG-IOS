@@ -97,13 +97,15 @@ enum ContainerStore {
         // The LaunchServices store pairs a bundle id with its data container
         // even when MCM activation and the metadata plist are unavailable.
         if let mapped = launchServicesSnapshot()?.containerPath(forBundleID: bundleID),
-           isApplicationContainerPath(mapped) {
+           isApplicationContainerPath(mapped),
+           FileManager.default.fileExists(atPath: mapped) {
             log("patch: LaunchServices store resolved \(bundleID)")
             return mapped
         }
         var lookupError: NSString?
         if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError),
-           isApplicationContainerPath(path) {
+           isApplicationContainerPath(path),
+           FileManager.default.fileExists(atPath: path) {
             log("patch: MHA-C2 resolved \(bundleID)")
             return path
         }
@@ -113,7 +115,8 @@ enum ContainerStore {
         // iOS 27.2: ask the existing worse_query bridge for a candidate path.
         // The candidate is still validated before it is accepted.
         if let candidate = FFWorseQueryDataContainerCandidate(bundleID) as String?,
-           isApplicationContainerPath(candidate) {
+           isApplicationContainerPath(candidate),
+           FileManager.default.fileExists(atPath: candidate) {
             log("patch: worse_query resolved candidate for \(bundleID)")
             return candidate
         }
