@@ -2,9 +2,8 @@ import CryptoKit
 import Foundation
 import Security
 
-/// Los endpoints los inyecta minimize_release_surface.py en el checkout de
-/// Release; en el de desarrollo se leen del Info.plist.
 enum DRTObfuscatedEndpoints {
+    // Values are injected by minimize_release_surface.py in the disposable Release checkout.
     static let licenseValidationURL = ""
     static let patchAPIURL = ""
 }
