@@ -117,8 +117,11 @@ enum DRTPrivatePatchMetadata {
                    let raw = item as? Data,
                    let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
                    isValid(parsed) {
+                    // Un catalogo guardado puede venir de otra version del
+                    // servidor: se usa para dibujar, pero no cuenta como fresco
+                    // para que la app lo vuelva a pedir antes de aplicar nada.
                     current = parsed
-                    refreshedAt = Date()
+                    refreshedAt = nil
                 }
             }
             guard current != nil, let refreshedAt else { return false }
@@ -454,7 +457,7 @@ enum GREEGProtectedPatchDelivery {
         guard DRTPrivatePatchMetadata.isEnabled(slot) else { throw DRTBundledPatchError.optionUnavailable }
         let key = slot.privateCatalogKey
         let sha = slot.bundledSHA256
-        return try packageMemoryCache.serializedDownload(for: key) {
+        let data = try packageMemoryCache.serializedDownload(for: key) {
             // Prefetch and the ACTIVATE action can overlap. Recheck after
             // acquiring this slot's lock so they share one authenticated
             // download instead of issuing duplicate 100-second requests.
@@ -463,6 +466,24 @@ enum GREEGProtectedPatchDelivery {
             packageMemoryCache.store(data, for: key, sha256: sha)
             return data
         }
+        // El catalogo puede venir de otra version del servidor: si el paquete
+        // no cuadra con la firma publicada, se refresca el catalogo y se
+        // vuelve a descargar una sola vez antes de rendirse.
+        guard digestHex(data) != sha else { return data }
+        try refreshCatalog(force: true)
+        guard let nueva = DRTPrivatePatchMetadata.entry(for: key)?.sha256, nueva != sha else {
+            throw DRTBundledPatchError.unexpectedContents
+        }
+        return try packageMemoryCache.serializedDownload(for: key) {
+            let nuevo = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
+            packageMemoryCache.store(nuevo, for: key, sha256: nueva)
+            return nuevo
+        }
+    }
+
+    /// El SHA-256 de unos bytes, en hexadecimal.
+    private static func digestHex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     private static func post(to endpoint: URL, maximumBytes: Int) throws -> Data {
