@@ -4758,6 +4758,10 @@ private struct DRTExternalPanel: View {
             case .changedTarget: return "El archivo del juego cambió desde la última aplicación."
             case .targetMissing: return "No se encontró el archivo real del juego en la ruta esperada. No se aplicó ningún cambio; revisa la versión y los permisos de acceso."
             case .optionUnavailable: return "Esta opción fue eliminada del catálogo. Actualiza el catálogo y selecciona otra opción antes de activar."
+            case .catalogRejected(let reason): return "El catálogo del servidor no es compatible con esta versión de la app: \(reason)."
+            case .packageSignatureMismatch(let expected, let received):
+                let exp = expected.isEmpty ? "ninguna" : String(expected.prefix(12)) + "…"
+                return "El servidor entregó un paquete con otra firma (esperada \(exp), recibida \(String(received.prefix(12)) + "…"))."
             }
         }
         if let packageError = error as? PatchPackageError {

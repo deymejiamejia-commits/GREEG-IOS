@@ -10,6 +10,10 @@ import SwiftUI
 // La app mantiene una copia en Keychain únicamente después de recibirla del
 // servidor con una key autorizada. Los bytes NO se incorporan a la IPA.
 enum DRTPrivatePatchMetadata {
+    /// Motivo por el que se rechazo el ultimo catalogo recibido: se muestra en
+    /// el diagnostico para saber que opcion falta o que formato llego.
+    static var lastRejection: String?
+
     struct Entry: Codable {
         let packageID: UUID
         let sha256: String
@@ -165,6 +169,14 @@ enum DRTPrivatePatchMetadata {
             return url
         }
 
+        /// Los slots obligatorios que el catalogo del servidor no publica.
+        private static func missingSlots(in manifest: Catalog, required: Set<String>) -> String {
+            let received = Set(manifest.slots.keys)
+            let faltan = required.subtracting(received).sorted().joined(separator: ", ")
+            if faltan.isEmpty { return "el catalogo no cumple el formato esperado" }
+            return "el catalogo no publica \(faltan)"
+        }
+
         private func isValid(_ manifest: Catalog) -> Bool {
             // ITUNES STORE vigente: 8 controles y 7 hologramas habilitados.
             // Morty y Bicho Raro son tombstones: no deben bloquear el catálogo completo.
@@ -191,11 +203,17 @@ enum DRTPrivatePatchMetadata {
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
                 $0.range(of: "^[a-z][a-z0-9_]{1,49}$", options: .regularExpression) != nil
             }
+            // El servidor puede publicar opciones heredadas que esta version de
+            // la app todavia no conoce: se admiten. La app solo activa las
+            // opciones que ya conoce y cada paquete se comprueba contra su
+            // propia firma, asi que un extra del servidor no abre la puerta.
+            // Si falta alguna obligatoria el catalogo se rechaza, pero se
+            // recuerda cual falta para no dejar un catalogo viejo bloqueando.
             guard manifest.version == 2,
                   manifest.app_id == "3105",
                   requiredSlots.isSubset(of: receivedSlots),
-                  receivedSlots.isSubset(of: requiredSlots),
                   validDynamicKeys else {
+                DRTPrivatePatchMetadata.lastRejection = Self.missingSlots(in: manifest, required: requiredSlots)
                 return false
             }
             if let rawBackground = manifest.backgroundImageURL {
@@ -228,8 +246,29 @@ enum DRTPrivatePatchMetadata {
         }
 
         func update(_ raw: Data) throws {
-            guard let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
-                  isValid(parsed) else { throw DRTBundledPatchError.unexpectedContents }
+            // Un catalogo viejo nunca debe sobrevivir a una rejection del
+            // servidor: si no, sus firmas bloquean la activacion para siempre.
+            func forget() {
+                lock.lock()
+                current = nil
+                refreshedAt = nil
+                lock.unlock()
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account
+                ]
+                SecItemDelete(query as CFDictionary)
+            }
+            guard let parsed = try? JSONDecoder().decode(Catalog.self, from: raw) else {
+                forget()
+                throw DRTBundledPatchError.catalogRejected("el servidor no devolvio un catalogo legible")
+            }
+            guard isValid(parsed) else {
+                forget()
+                throw DRTBundledPatchError.catalogRejected(
+                    DRTPrivatePatchMetadata.lastRejection ?? "el catalogo no cumple el formato esperado")
+            }
 
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
@@ -472,10 +511,13 @@ enum GREEGProtectedPatchDelivery {
         // El catalogo puede venir de otra version del servidor: si el paquete
         // no cuadra con la firma publicada, se refresca el catalogo y se
         // vuelve a descargar una sola vez antes de rendirse.
-        guard digestHex(data) != sha else { return data }
+        let recibido = digestHex(data)
+        guard recibido != sha else { return data }
         try refreshCatalog(force: true)
         guard let nueva = DRTPrivatePatchMetadata.entry(for: key)?.sha256, nueva != sha else {
-            throw DRTBundledPatchError.unexpectedContents
+            // El servidor entrego otro paquete y el catalogo sigue anunciando
+            // la misma firma: se dice cual era la esperada y cual llego.
+            throw DRTBundledPatchError.packageSignatureMismatch(expected: sha, received: recibido)
         }
         return try packageMemoryCache.serializedDownload(for: key) {
             let nuevo = try post(to: url(for: slot), maximumBytes: 32 * 1024 * 1024)
@@ -778,6 +820,8 @@ enum DRTBundledPatchError: LocalizedError {
     case changedTarget
     case targetMissing
     case optionUnavailable
+    case catalogRejected(String)
+    case packageSignatureMismatch(expected: String, received: String)
 
     var errorDescription: String? {
         switch self {
@@ -791,6 +835,12 @@ enum DRTBundledPatchError: LocalizedError {
             return "No se encontró el archivo original del juego en la ruta configurada, o iOS no permite acceder a él. Comprueba la versión del juego y los permisos; no se aplicó ningún cambio."
         case .optionUnavailable:
             return "Esta opción fue eliminada del catálogo. Selecciona otra opción antes de activar."
+        case .catalogRejected(let reason):
+            return "El catálogo del servidor no es compatible con esta versión de la app: \(reason). No se aplicó ningún cambio."
+        case .packageSignatureMismatch(let expected, let received):
+            let exp = expected.isEmpty ? "ninguna" : String(expected.prefix(12)) + "…"
+            let rec = String(received.prefix(12)) + "…"
+            return "El servidor entregó un paquete con otra firma (esperada \(exp), recibida \(rec)). No se aplicó ningún cambio."
         }
     }
 }
