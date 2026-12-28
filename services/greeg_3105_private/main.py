@@ -49,7 +49,6 @@ SUPPORTED_SLOTS = frozenset({
     "holo_plasmatic",
     "holo_neblusa",
     "holo_tocino",
-    "holo_borde"
 })
 # Only the 18 active client slots are accepted. Retired holograms are not
 # advertised or delivered by the private gateway.

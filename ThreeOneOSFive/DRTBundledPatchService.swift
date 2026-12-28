@@ -183,7 +183,6 @@ enum DRTPrivatePatchMetadata {
                 "holo_plasmatic",
                 "holo_neblusa",
                 "holo_tocino",
-                "holo_borde"
             ]
             let receivedSlots = Set(manifest.slots.keys)
             let validDynamicKeys = receivedSlots.count <= 128 && receivedSlots.allSatisfy {
@@ -644,7 +643,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
     case holoBichoRaro = "HOLO_BICHO_RARO"
     case holoRelieve = "HOLO_RELIEVE"
     case holoPlasmatic = "HOLO_PLASMATIC"
-    case holoBorde = "HOLO_BORDE"
     case textureGoku = "TEXTURE_GOKU"
     case textureGordo = "TEXTURE_GORDO"
     case textureJavierMiller = "TEXTURE_JAVIER_MILLER"
@@ -673,7 +671,6 @@ enum DRTBundledPatchSlot: String, CaseIterable {
         case .greggPersonalizado, .holoGreggLogo: return "holo_gregg_logo"
         case .holoRelieve: return "holo_relieve"
         case .holoPlasmatic: return "holo_plasmatic"
-        case .holoBorde: return "holo_borde"
         case .headAntenna: return "head_antena"
         case .neckAntenna: return "neck_antena"
         case .chestAntenna: return "body_antena"
@@ -1333,7 +1330,7 @@ enum DRTCombinedPatchCoordinator {
         let allowedHolograms: Set<DRTBundledPatchSlot> = [
             .bubbles, .nexusLogo, .holoPersonaje, .pablo,
             .neblusa, .tocino,
-            .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .holoBorde,
+            .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic,
             .greggPersonalizado, .holoGreggLogo
         ]
         let allowedAims: Set<DRTBundledPatchSlot> = [
@@ -1545,7 +1542,7 @@ struct DRTSelectionWorkflow: View {
 
     private var holograms: [DRTBundledPatchSlot] {
         [.bubbles, .nexusLogo, .holoPersonaje, .pablo,
-          .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic, .holoBorde,
+          .holoMorty, .holoBichoRaro, .holoRelieve, .holoPlasmatic,
           .neblusa, .tocino]
             .filter { DRTPrivatePatchMetadata.isEnabled($0) }
     }

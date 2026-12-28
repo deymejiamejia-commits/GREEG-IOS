@@ -3554,7 +3554,6 @@ private struct DRTExternalPanel: View {
                         hologramTile(appearance.catalogTitle("holo_plasmatic", fallback: "HOLO PLASMATIC"), slot: .holoPlasmatic, artwork: "holo_plasmatic")
                         hologramTile(appearance.catalogTitle("holo_neblusa", fallback: "HOLO NEBLUSA"), slot: .neblusa, artwork: "holo_neblusa")
                         hologramTile(appearance.catalogTitle("holo_tocino", fallback: "HOLO TOCINO"), slot: .tocino, artwork: "holo_tocino")
-                        hologramTile(appearance.catalogTitle("holo_borde", fallback: "HOLO BORDE"), slot: .holoBorde, artwork: "holo_borde")
                     }
                     .task { await loadBolsaArtwork() }
                 }
@@ -4291,7 +4290,6 @@ private struct DRTExternalPanel: View {
         case .holoPersonaje: return Color(red: 0.95, green: 0.78, blue: 0.18)
         case .pablo: return Color(red: 0.95, green: 0.12, blue: 0.18)
         case .gregg: return Color(red: 0.92, green: 0.92, blue: 1.0)
-        case .borde: return Color(red: 0.16, green: 0.98, blue: 0.43)
         }
     }
 
@@ -4504,7 +4502,6 @@ private struct DRTExternalPanel: View {
         case "PABLO", "HOLO SANGRE", "HOLO_SANGRE": slot = .pablo
         case "NEBLUSA", "HOLO NEBLUSA", "HOLO_NEBLUSA": slot = .neblusa
         case "TOCINO", "HOLO TOCINO", "HOLO_TOCINO": slot = .tocino
-        case "BORDE", "HOLO BORDE", "BORDE LUCIO", "HOLO_BORDE": slot = .holoBorde
         default: slot = nil
         }
         guard let slot else { return }
@@ -4953,7 +4950,6 @@ private enum DRTHologramChoice: String, CaseIterable {
     case holoPersonaje = "Holograma Personaje"
     case pablo = "Pablo"
     case gregg = "Gregg"
-    case borde = "Holo Borde"
 
     var previewAssetName: String? {
         self == .bubbles ? "HologramaBurbujas" : nil
@@ -4966,7 +4962,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .holoPersonaje: return "person.crop.rectangle.fill"
         case .pablo: return "drop.fill"
         case .gregg: return "g.square.fill"
-        case .borde: return "square.dashed"
         }
     }
 
@@ -4977,7 +4972,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .holoPersonaje: return "03"
         case .pablo: return "04"
         case .gregg: return "06"
-        case .borde: return "07"
         }
     }
 
@@ -4988,7 +4982,6 @@ private enum DRTHologramChoice: String, CaseIterable {
         case .holoPersonaje: return .holoPersonaje
         case .pablo: return .pablo
         case .gregg: return .holoRelieve
-        case .borde: return .holoBorde
         }
     }
 }
