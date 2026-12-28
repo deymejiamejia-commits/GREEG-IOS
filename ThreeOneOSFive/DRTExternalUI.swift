@@ -2369,45 +2369,81 @@ private struct NexusNativeHome: View {
     }
 
     private var homeActionDock: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Panel de control")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white.opacity(0.7))
+        let hayActivo = activeSlot != nil || activeHologramSlot != nil
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                Image(systemName: isWorking ? "arrow.triangle.2.circlepath" : "slider.horizontal.3")
+                    .font(.system(size: 12, weight: .black))
+                    .foregroundStyle(Color(red: 0.30, green: 0.95, blue: 0.52))
+                    .accessibilityHidden(true)
+                Text("PANEL DE CONTROL")
+                    .font(.system(size: 12, weight: .heavy))
+                    .tracking(1.8)
+                    .foregroundStyle(.white.opacity(0.85))
+                Spacer(minLength: 0)
+                Text(isWorking ? "PROCESANDO" : (hayActivo ? "ACTIVO" : "INACTIVO"))
+                    .font(.system(size: 10, weight: .black))
+                    .tracking(1.2)
+                    .foregroundStyle(hayActivo ? Color(red: 0.30, green: 0.95, blue: 0.52) : .white.opacity(0.55))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background((hayActivo ? Color(red: 0.30, green: 0.95, blue: 0.52) : .white).opacity(hayActivo ? 0.16 : 0.07),
+                                in: Capsule())
+            }
 
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Button(action: activateSelection) {
-                    Text(isWorking ? "APLICANDO…" : "ACTIVAR")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color(red: 0.10, green: 0.48, blue: 0.23),
-                                    in: RoundedRectangle(cornerRadius: 5))
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .accessibilityHidden(true)
+                        Text(isWorking ? "APLICANDO…" : "ACTIVAR")
+                            .font(.system(size: 13, weight: .heavy))
+                            .tracking(1.4)
+                    }
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(LinearGradient(
+                        colors: [Color(red: 0.36, green: 0.96, blue: 0.55), Color(red: 0.10, green: 0.58, blue: 0.30)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: Color(red: 0.18, green: 0.80, blue: 0.42).opacity(canActivate ? 0.35 : 0), radius: 12, y: 5)
                 }
-                .opacity(canActivate ? 1 : 0.52)
+                .buttonStyle(.plain)
+                .opacity(canActivate && !isWorking ? 1 : 0.42)
                 .disabled(isWorking || !canActivate)
+                .accessibilityLabel(isWorking ? "Aplicando" : "Activar")
 
                 Button(action: deactivateSelection) {
-                    Text(isWorking ? "RESTAURANDO…" : "DESACTIVAR")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color(white: 0.22), in: RoundedRectangle(cornerRadius: 5))
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.uturn.backward.circle.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .accessibilityHidden(true)
+                        Text(isWorking ? "RESTAURANDO…" : "DESACTIVAR")
+                            .font(.system(size: 13, weight: .heavy))
+                            .tracking(1.4)
+                    }
+                    .foregroundStyle(.white.opacity(0.92))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(.white.opacity(hayActivo ? 0.22 : 0.10)))
                 }
-                .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
-                .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
+                .buttonStyle(.plain)
+                .opacity(hayActivo && !isWorking ? 1 : 0.42)
+                .disabled(isWorking || !hayActivo)
+                .accessibilityLabel(isWorking ? "Restaurando" : "Desactivar")
             }
-            .buttonStyle(.plain)
 
             Text(isWorking ? "Procesando…" :
-                 (activeSlot == nil && activeHologramSlot == nil ? "Desactivado" : "Combinación activa"))
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.7))
+                 (hayActivo ? "Combinación activa en el juego" : "Nada aplicado: el juego esta intacto"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
                 .accessibilityLabel("Estado")
-                .accessibilityValue(isWorking ? "Procesando" :
-                    (activeSlot == nil && activeHologramSlot == nil ? "Desactivado" : "Combinación activa"))
         }
-        .padding(8)
-        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 6))
+        .padding(14)
+        .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.10)))
     }
 
     private var activeCombinationCard: some View {
