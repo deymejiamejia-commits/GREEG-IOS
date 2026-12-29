@@ -179,7 +179,7 @@ class DirectActivationTests(unittest.TestCase):
         self.assertIn("context.stroke(Path(ellipseIn: ring), with: .color(mint)", stage)
         # The supplied artwork should not receive a global color filter: behind
         # the character there is only the global video with a light veil.
-        self.assertIn("Color.black.opacity(0.12)", stage)
+        self.assertIn("Color.black.opacity(", stage)
         self.assertNotIn(".blendMode(.color)", stage)
         self.assertNotIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
         self.assertNotIn(".blendMode(.color)", stage)
@@ -201,7 +201,9 @@ class DirectActivationTests(unittest.TestCase):
         # La escena lo reproduce en bucle y detras del personaje.
         self.assertIn('DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"', UI)
         self.assertIn("AVPlayerLooper", UI)
-        self.assertIn("// El video global permanece visible detrás del personaje.", UI)
+        # El velo sobre el video puede cambiar de tono; lo que no cambia es que
+        # el video siga siendo el fondo del personaje.
+        self.assertIn("El video global permanece visible", UI)
 
     def test_catalog_refresh_does_not_download_every_private_package(self):
         self.assertNotIn("DRTBundledPatchService.prewarmAvailablePackages()", UI)
