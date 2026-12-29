@@ -109,6 +109,25 @@ class LocalVisualAssetsTests(unittest.TestCase):
         self.assertNotIn('BOLSA EXTERNAL', login)
         self.assertNotIn('ITunesLoginBackdrop', login)
 
+    def test_compass_gate_only_opens_the_key_part(self):
+        login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
+            "private var officialLinks:", 1
+        )[0]
+        # La brújula vive en la pantalla de la key y no abre nada mas.
+        self.assertIn("compassGate", login)
+        self.assertIn("compassGate.unlocked && !busy", login)
+        self.assertIn("if compassGate.unlocked {", login)
+        # Fuera del login no se instancia ni se usa la brújula.
+        resto = UI.replace(login, "")
+        self.assertNotIn("compassGate", resto)
+        self.assertNotIn("LucioCompassGateView(", resto)
+        self.assertEqual(UI.count("LucioCompassGate()"), 1)
+        # Se desbloquea a los 67 grados: margen de 5 y un momento de espera.
+        self.assertIn("value - 67", UI)
+        self.assertIn("distance <= 5", UI)
+        self.assertIn(">= 0.8", UI)
+        self.assertIn("GIRA EL IPHONE HASTA 67°", UI)
+
     def test_local_icon(self):
         icon = self.image_file("AppIcon", "appiconset").read_bytes()
         # El icono viaja dentro del IPA (PNG o JPEG), nunca se descarga.
