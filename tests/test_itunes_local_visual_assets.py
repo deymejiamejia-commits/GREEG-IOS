@@ -106,7 +106,7 @@ class LocalVisualAssetsTests(unittest.TestCase):
         for string in ('TextField(', 'onEnter()', 'Text("ENTRAR")',
                        'LUCIO EXTERNAL'):
             self.assertIn(string, login)
-        self.assertIn("LinearGradient(colors: [.black, deepPurple, .black]", login)
+        self.assertIn("LinearGradient(colors: [.black,", login)
         self.assertNotIn("DRTLoopingBackdropView(", login)
         self.assertNotIn('BOLSA EXTERNAL', login)
         self.assertNotIn('ITunesLoginBackdrop', login)

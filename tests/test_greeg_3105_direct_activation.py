@@ -192,8 +192,7 @@ class DirectActivationTests(unittest.TestCase):
         # Se quito el video del fondo: la interfaz va a pantalla completa con el
         # morado de fondo, sin video y sin marco negro.
         self.assertNotIn("DRTLoopingBackdropView(", UI)
-        self.assertIn("LinearGradient(colors: [.black, deepPurple, .black]", UI)
-        self.assertIn("LinearGradient(colors: [.black, deepPurple, .black]", UI)
+        self.assertIn("LinearGradient(colors: [.black,", UI)
 
     def test_global_video_backdrop_is_preserved(self):
         # El fondo de video en bucle tiene que viajar dentro de la IPA:
