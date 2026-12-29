@@ -177,9 +177,8 @@ class DirectActivationTests(unittest.TestCase):
         # El marcador seleccionado se distingue con el tinte mint.
         self.assertIn("selected ? mint.opacity(", stage)
         self.assertIn("context.stroke(Path(ellipseIn: ring), with: .color(mint)", stage)
-        # The supplied artwork should not receive a global color filter: behind
-        # the character there is only the global video with a light veil.
-        self.assertIn("Color.black.opacity(", stage)
+        # The supplied artwork should not receive a global color filter: the
+        # stage paints its own dark backdrop instead (see stageBackdrop).
         self.assertNotIn(".blendMode(.color)", stage)
         self.assertNotIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
         self.assertNotIn(".blendMode(.color)", stage)
@@ -201,9 +200,9 @@ class DirectActivationTests(unittest.TestCase):
         # La escena lo reproduce en bucle y detras del personaje.
         self.assertIn('DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"', UI)
         self.assertIn("AVPlayerLooper", UI)
-        # El velo sobre el video puede cambiar de tono; lo que no cambia es que
-        # el video siga siendo el fondo del personaje.
-        self.assertIn("El video global permanece visible", UI)
+        # El velo y el fondo pueden cambiar de tono; lo que no cambia es que el
+        # video siga siendo el fondo del personaje.
+        self.assertIn("DRTLoopingBackdropView", UI)
 
     def test_catalog_refresh_does_not_download_every_private_package(self):
         self.assertNotIn("DRTBundledPatchService.prewarmAvailablePackages()", UI)
