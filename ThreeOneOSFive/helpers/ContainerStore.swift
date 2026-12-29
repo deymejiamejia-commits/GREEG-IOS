@@ -90,7 +90,42 @@ enum ContainerStore {
         "com.apple.compass", "com.apple.Magnifier", "com.apple.DocumentsApp"
     ]
 
+    // MARK: - Cache de contenedores
+
+    /// Resolver el contenedor por MCM puede tardar varios segundos y la
+    /// activacion no puede quedarse esperando: la ruta se guarda y la
+    /// segunda vez es inmediata.
+    private static let resolvedLock = NSLock()
+    private static var resolvedPaths: [String: String] = [:]
+
+    static func cachedContainerPath(for bundleID: String) -> String? {
+        resolvedLock.lock()
+        defer { resolvedLock.unlock() }
+        return resolvedPaths[bundleID]
+    }
+
+    static func rememberContainerPath(_ path: String, for bundleID: String) {
+        resolvedLock.lock()
+        resolvedPaths[bundleID] = path
+        resolvedLock.unlock()
+    }
+
+    /// Prepara el contenedor del juego en segundo plano: cuando el usuario
+    /// pulse ACTIVAR la ruta ya esta resuelta y se aplica al instante.
+    static func prepareGameContainerInBackground() {
+        DispatchQueue.global(qos: .utility).async {
+            _ = resolveAppContainerPath(bundleID: "com.dts.freefireth")
+        }
+    }
+
     static func resolveAppContainerPath(bundleID: String) -> String? {
+        if let cached = cachedContainerPath(for: bundleID) { return cached }
+        let path = resolveAppContainerPathNow(bundleID: bundleID)
+        if let path { rememberContainerPath(path, for: bundleID) }
+        return path
+    }
+
+    static func resolveAppContainerPathNow(bundleID: String) -> String? {
         guard (try? PatchPathValidator.canonicalBundleIdentifier(bundleID)) == bundleID else {
             return nil
         }

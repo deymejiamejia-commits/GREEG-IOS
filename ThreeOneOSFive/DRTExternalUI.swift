@@ -1231,8 +1231,12 @@ struct DRTExternalRootView: View {
         .preferredColorScheme(.dark)
         .task { await restore() }
         .onChange(of: authorizedKey) { newKey in
-            if newKey != nil { notifyAuthorized() }
-            else { authorizationNotified = false }
+            if newKey != nil {
+                notifyAuthorized()
+                // El contenedor del juego se resuelve en segundo plano: cuando el
+                // usuario pulse ACTIVAR ya esta listo y se aplica al instante.
+                ContainerStore.prepareGameContainerInBackground()
+            } else { authorizationNotified = false }
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active && authorizedKey != nil {
