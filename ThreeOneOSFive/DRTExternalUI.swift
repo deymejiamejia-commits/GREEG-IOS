@@ -3087,18 +3087,9 @@ private struct NexusNativeHome: View {
 
     private func stageBackdrop(size: CGSize) -> some View {
         ZStack {
-            // El video de fondo vuelve a esta zona: es cuadrado (4096x4096) y
-            // con resizeAspect se ve el rayo entero, sin recortar, detras del
-            // personaje. El escenario no dibuja ningun marco: el personaje
-            // queda suelto sobre el fondo.
-            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                   isPlaying: scenePhase == .active, fit: true)
-                .blur(radius: 2)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            // Velo suave: el personaje tiene que leerse por encima del rayo.
-            LinearGradient(colors: [.black.opacity(0.58), .black.opacity(0.22), .black.opacity(0.66)],
-                           startPoint: .top, endPoint: .bottom)
+            // El escenario no pinta fondo propio: el personaje y sus opciones
+            // (Pecho, Cuello, Cabeza, Drag) flotan sobre el fondo electrico de
+            // la pantalla, sin recuadro ni marco.
             RadialGradient(colors: [ruby.opacity(0.48), deepPurple.opacity(0.30), .clear],
                            center: .init(x: 0.5, y: 0.78), startRadius: 10,
                            endRadius: size.width * 0.76)
@@ -4227,10 +4218,19 @@ private struct DRTExternalPanel: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            // Fondo morado a pantalla completa: sin video y sin marco negro.
-            LinearGradient(colors: [.black, Color(red: 0.12, green: 0.015, blue: 0.30), .black],
+            // Fondo electrico a pantalla completa: el video detras y el morado
+            // encima. No hay ningun cuadro: el personaje y sus opciones flotan
+            // sobre este fondo.
+            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
+                                   isPlaying: scenePhase == .active, fit: true)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            LinearGradient(colors: [.black.opacity(0.74),
+                                    Color(red: 0.12, green: 0.015, blue: 0.30).opacity(0.52),
+                                    .black.opacity(0.80)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
+                .allowsHitTesting(false)
             if let nativePage {
                 Group {
                     if nativePage == .status {
