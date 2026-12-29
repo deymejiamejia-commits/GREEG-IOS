@@ -12,6 +12,7 @@ import CoreImage
 import ImageIO
 import CoreVideo
 import UniformTypeIdentifiers
+import CoreLocation
 
 
 
@@ -303,6 +304,98 @@ private struct VMGoldVIPPanelBackground: View {
     }
 }
 
+/// El rumbo se mide con la brújula física del iPhone. No sustituye la validación de la key.
+private final class LucioCompassGate: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var heading: Double?
+    @Published var unlocked = false
+    @Published var unavailable = false
+    private let manager = CLLocationManager()
+    private var alignedSince: Date?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.headingFilter = 1
+    }
+
+    func start() {
+        guard CLLocationManager.headingAvailable() else {
+            unavailable = true
+            return
+        }
+        unavailable = false
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+        }
+        manager.startUpdatingHeading()
+    }
+
+    func stop() { manager.stopUpdatingHeading() }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        guard newHeading.headingAccuracy >= 0 else { return }
+        let value = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        heading = value
+        let distance = abs((value - 67 + 540).truncatingRemainder(dividingBy: 360) - 180)
+        if distance <= 5 {
+            if alignedSince == nil { alignedSince = Date() }
+            if let alignedSince, Date().timeIntervalSince(alignedSince) >= 0.8 {
+                unlocked = true
+                stop()
+            }
+        } else {
+            alignedSince = nil
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        unavailable = true
+    }
+}
+
+private struct LucioCompassGateView: View {
+    @ObservedObject var gate: LucioCompassGate
+    private let violet = Color(red: 0.68, green: 0.30, blue: 1.0)
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("GIRA EL IPHONE HASTA 67°")
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .tracking(1.2)
+            ZStack {
+                Circle().strokeBorder(.white.opacity(0.34), lineWidth: 2)
+                Circle().strokeBorder(violet.opacity(0.25), lineWidth: 12).padding(10)
+                ForEach(0..<12, id: \.self) { tick in
+                    Capsule().fill(.white.opacity(tick.isMultiple(of: 3) ? 0.8 : 0.35))
+                        .frame(width: 2, height: tick.isMultiple(of: 3) ? 12 : 6)
+                        .offset(y: -82)
+                        .rotationEffect(.degrees(Double(tick) * 30))
+                }
+                Text("N").offset(y: -59)
+                Text("E").offset(x: 60)
+                Text("S").offset(y: 59)
+                Text("O").offset(x: -60)
+                Image(systemName: "location.north.fill")
+                    .font(.system(size: 39, weight: .light))
+                    .foregroundStyle(violet)
+                    .rotationEffect(.degrees(gate.heading ?? 0))
+            }
+            .font(.system(size: 11, weight: .bold, design: .monospaced))
+            .frame(width: 190, height: 190)
+            Text(gate.unlocked ? "67° · LISTO" : gate.unavailable ? "BRÚJULA NO DISPONIBLE" : "\(Int((gate.heading ?? 0).rounded()))° / 67°")
+                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                .foregroundStyle(gate.unlocked ? .green : violet)
+            if gate.unavailable {
+                Text("Activa la ubicación y usa un iPhone con brújula para continuar.")
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Login nativo: fondo local y formulario SwiftUI con la validación existente.
 private struct VMExternalExactLoginView: View {
     @Binding var key: String
@@ -310,9 +403,10 @@ private struct VMExternalExactLoginView: View {
     let errorMessage: String?
     let onEnter: () -> Void
     @FocusState private var keyFocused: Bool
+    @StateObject private var compassGate = LucioCompassGate()
 
     private var canEnter: Bool {
-        !busy && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        compassGate.unlocked && !busy && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func submitKey() {
@@ -350,6 +444,8 @@ private struct VMExternalExactLoginView: View {
         .background(.black)
         .ignoresSafeArea(.container)
         .preferredColorScheme(.dark)
+        .onAppear { compassGate.start() }
+        .onDisappear { compassGate.stop() }
     }
 
     private func loginPanel(width: CGFloat) -> some View {
@@ -377,6 +473,11 @@ private struct VMExternalExactLoginView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if !compassGate.unlocked {
+                LucioCompassGateView(gate: compassGate)
+            }
+
+            if compassGate.unlocked {
             HStack(spacing: 12) {
                 Image(systemName: "key.horizontal")
                     .font(.system(size: 16, weight: .medium))
@@ -401,6 +502,7 @@ private struct VMExternalExactLoginView: View {
                 RoundedRectangle(cornerRadius: 13)
                     .strokeBorder(keyFocused ? red : .white.opacity(0.19), lineWidth: 1)
             }
+            }
 
             if busy {
                 HStack(spacing: 10) {
@@ -413,6 +515,7 @@ private struct VMExternalExactLoginView: View {
                 .accessibilityLabel("Verificando KEY")
             }
 
+            if compassGate.unlocked {
             Button(action: submitKey) {
                 HStack(spacing: 10) {
                     if busy {
@@ -438,6 +541,7 @@ private struct VMExternalExactLoginView: View {
             .buttonStyle(.plain)
             .disabled(!canEnter)
             .accessibilityLabel(busy ? "Verificando KEY" : "Activar")
+            }
 
             if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
@@ -2436,8 +2540,7 @@ private struct NexusNativeHome: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(RadialGradient(colors: [Color(red: 0.16, green: 0.025, blue: 0.28), .black],
-                                   center: .top, startRadius: 0, endRadius: 790).ignoresSafeArea())
+        .background(Color.clear)
         .onAppear {
             withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.20)) {
                 introVisible = true
@@ -2683,8 +2786,8 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                // Inicio sin imagen de fondo ni capas de iluminación.
-                Color.black
+                // El video global permanece visible detrás del personaje.
+                Color.black.opacity(0.12)
                 HStack(spacing: 8) {
                     Label("CHARACTER", systemImage: "person.crop.square")
                         .font(.system(size: 9, weight: .heavy))
@@ -3529,12 +3632,7 @@ private struct DRTExternalPanel: View {
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
         .buttonStyle(.plain)
-        .background {
-            RadialGradient(colors: [Color(red: 0.075, green: 0.10, blue: 0.15),
-                                    Color.black], center: .topLeading,
-                           startRadius: 10, endRadius: 500)
-                .ignoresSafeArea()
-        }
+        .background(Color.clear)
     }
 
     private func nativeSectionsPage(_ page: NexusHomePage) -> some View {
@@ -3914,11 +4012,10 @@ private struct DRTExternalPanel: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
+            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo", isPlaying: scenePhase == .active)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             if let nativePage {
-                if nativePage != .holograms && nativePage != .status {
-                    lucioAtmosphere.ignoresSafeArea()
-                    NexusSpaceBackdrop(dimming: 0.36).ignoresSafeArea()
-                }
                 Group {
                     if nativePage == .status {
                         compactStatusPage

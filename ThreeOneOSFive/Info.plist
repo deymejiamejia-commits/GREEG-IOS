@@ -2,6 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key><string>La brújula usa la orientación del iPhone para desbloquear el campo de acceso al llegar a 67 grados.</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>VM_STORE_LICENSE_URL</key><string>https://lucio-exclusive-keys-api.onrender.com/v1/keys/activate</string>
 	<key>CFBundleDisplayName</key><string>Brujula</string>
