@@ -189,10 +189,13 @@ class DirectActivationTests(unittest.TestCase):
         )[1].split("private func hologramCardArtwork(", 1)[0])
 
     def test_video_backdrop_covers_the_whole_interface(self):
-        # El rayo es el fondo de toda la interfaz. El clip es cuadrado (4096x4096):
-        # con fit (resizeAspect) se ve entero, sin la franja recortada.
+        # El clip es cuadrado (4096x4096). Aspect fill cubre el iPhone vertical;
+        # aspect fit dejaba el video en un cuadro con franjas negras.
         self.assertIn('DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"', UI)
-        self.assertIn("fit: true", UI)
+        self.assertIn("isPlaying: scenePhase == .active, fit: false", UI)
+
+    def test_private_catalog_build_targets_cloudflare(self):
+        self.assertIn("https://brujula.damiantorresmojica10.workers.dev", WORKFLOW)
 
     def test_global_video_backdrop_is_preserved(self):
         # El fondo de video en bucle tiene que viajar dentro de la IPA:
