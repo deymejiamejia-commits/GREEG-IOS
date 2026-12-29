@@ -53,6 +53,8 @@ class CatalogUIConfigTests(unittest.TestCase):
             self.assertNotIn(field, manifest, field)
 
     def test_hologram_entries_are_selectable(self):
+        self.assertNotIn("holo_fantasmas", self.slots)
+        self.assertNotIn("holo_marihuana", self.slots)
         holograms = {
             key: entry for key, entry in self.slots.items()
             if entry.get("category") == "hologram"

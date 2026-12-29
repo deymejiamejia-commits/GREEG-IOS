@@ -71,6 +71,7 @@ SLOT_SOURCES = {
 
 # El gateway solo entrega estos slots; cualquier otro se descarta al validar.
 ALLOWED_SLOTS = frozenset(SLOT_SOURCES)
+LUCIO_REMOVED_HOLOGRAMS = frozenset({"holo_fantasmas", "holo_marihuana"})
 
 # Los 8 paths AIM que el gateway exige en cualquier perfil.
 BASE_REQUIRED_SLOTS = frozenset({
@@ -124,10 +125,14 @@ def build(root: Path, app_id: str, staging: Path | None, profile: str = "legacy"
         raise ValueError("Faltan slots obligatorios: " + ", ".join(sorted(missing)))
     catalog = {"app_id": app_id, "version": 2, "slots": slots}
     if app_id == "LUCIO":
+        catalog["slots"] = {
+            slot: entry for slot, entry in slots.items()
+            if slot not in LUCIO_REMOVED_HOLOGRAMS
+        }
         catalog["ui_config"] = json.dumps(LUCIO_UI_CONFIG, separators=(",", ":"))
     if profile == "three_holograms":
         catalog["slots"] = {
-            slot: entry for slot, entry in slots.items()
+            slot: entry for slot, entry in catalog["slots"].items()
             if slot in THREE_HOLOGRAM_SLOTS or slot in BASE_REQUIRED_SLOTS
         }
         catalog["remote_assets"] = {"holo_image_borde": {"url": BORDE_ASSET_URL}}

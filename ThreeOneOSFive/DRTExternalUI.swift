@@ -1347,6 +1347,7 @@ private struct NexusPreviewHologram: Decodable, Identifiable {
 }
 
 private final class NexusInterfaceAppearance: ObservableObject {
+    private static let removedHologramIDs: Set<String> = ["holo_fantasmas", "holo_marihuana"]
     private struct Manifest: Decodable {
         let version: Int
         let revision: String
@@ -1450,6 +1451,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
         return catalogEntries.compactMap { key, entry in
             guard let category = entry.category,
                   ["control", "hologram"].contains(category),
+                  !Self.removedHologramIDs.contains(key.lowercased()),
                   entry.enabled != false, entry.deleted != true,
                   let title = entry.displayName, !title.isEmpty,
                   !hiddenLabels.contains(key.uppercased()),
@@ -1485,6 +1487,7 @@ private final class NexusInterfaceAppearance: ObservableObject {
               Set(cards.map(\.id)).count == cards.count else { return [] }
         return cards.filter {
             return $0.id.hasPrefix("holo_") &&
+                !Self.removedHologramIDs.contains($0.id.lowercased()) &&
                 !$0.title.isEmpty && $0.title.count <= 80 && artwork($0.id) != nil
         }
     }
