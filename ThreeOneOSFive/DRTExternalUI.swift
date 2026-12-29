@@ -2705,14 +2705,15 @@ private struct NexusNativeHome: View {
     }
 
     private var hologramPicker: some View {
-        let choices = appearance.hologramOptions
+        let remoteChoices = appearance.hologramOptions
+        let choices = remoteChoices.isEmpty ? localHologramPreviews : remoteChoices
         return VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Text("HOLOGRAMAS").font(.system(size: 19, weight: .black, design: .rounded))
                     .italic().tracking(0.8).foregroundStyle(.white)
                     .shadow(color: neonPink.opacity(0.85), radius: 7)
                 Spacer()
-                Text("\(choices.count) DISPONIBLES")
+                Text(remoteChoices.isEmpty ? "\(choices.count) VISTAS" : "\(choices.count) DISPONIBLES")
                     .font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.white)
                     .padding(.horizontal, 9).padding(.vertical, 6)
                     .background(deepPurple, in: Capsule())
@@ -2784,6 +2785,11 @@ private struct NexusNativeHome: View {
                     .padding(.horizontal, 2)
                 }
                 .frame(height: 204)
+                if remoteChoices.isEmpty {
+                    Text("Vista local. La activación requiere conexión con el catálogo privado.")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.72))
+                }
             }
         }
         .padding(13).background(deepPurple.opacity(0.88), in: RoundedRectangle(cornerRadius: 18))
@@ -2791,6 +2797,21 @@ private struct NexusNativeHome: View {
             .strokeBorder(LinearGradient(colors: [neonPink, ruby, blue],
                                          startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
         .shadow(color: ruby.opacity(0.55), radius: 13)
+    }
+
+    private var localHologramPreviews: [NexusRemoteOption] {
+        [
+            ("holo_borde", "HOLO BORDE"),
+            ("holo_calavera", "HOLO CALAVERA"),
+            ("holo_fuego", "HOLO FUEGO"),
+            ("holo_hallowen", "HOLO HALLOWEN"),
+            ("holo_sangre", "HOLO SANGRE"),
+            ("holo_relieve", "HOLO RELIEVE"),
+            ("holo_plasmatic", "HOLO PLASMATIC"),
+            ("holo_verde", "HOLO VERDE"),
+            ("holo_neblusa", "HOLO NEBLUSA"),
+            ("holo_tocino", "HOLO TOCINO")
+        ].map { NexusRemoteOption(id: $0.0, title: $0.1, category: "hologram") }
     }
 
     private func catalogFallbackArtwork(_ id: String) -> some View {
@@ -3079,7 +3100,6 @@ private struct NexusNativeHome: View {
                 }
             }
         }
-        .clipped()
     }
 
     private func stageTurnButton(_ symbol: String, angle: Double) -> some View {
@@ -3099,12 +3119,27 @@ private struct NexusNativeHome: View {
     }
 
     private func stageBackdrop(size: CGSize) -> some View {
-        // El escenario no pinta nada: el video de fondo de la pantalla es el
-        // fondo del personaje y de sus opciones (Cuello, Cabeza, Pecho, Drag).
-        // Sin degradado, sin rayas, sin elipse y sin recuadro.
-        Color.clear
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        ZStack {
+            Ellipse()
+                .fill(neonPink.opacity(0.62))
+                .frame(width: size.width * 0.82, height: 44)
+                .blur(radius: 25)
+                .position(x: size.width / 2, y: size.height * 0.88)
+            Ellipse()
+                .fill(LinearGradient(colors: [ruby.opacity(0.52), deepPurple, .black],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: size.width * 0.83, height: 48)
+                .overlay(Ellipse().strokeBorder(neonPink, lineWidth: 2.4)
+                    .shadow(color: neonPink, radius: 11))
+                .position(x: size.width / 2, y: size.height * 0.89)
+            Ellipse()
+                .strokeBorder(.white.opacity(0.78), lineWidth: 1.4)
+                .frame(width: size.width * 0.61, height: 24)
+                .shadow(color: ruby, radius: 9)
+                .position(x: size.width / 2, y: size.height * 0.85)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var profileCard: some View {
@@ -3146,6 +3181,39 @@ private struct NexusNativeHome: View {
         .overlay(RoundedRectangle(cornerRadius: 12)
             .strokeBorder(blue.opacity(active ? 0.65 : 0.22), lineWidth: 1))
         
+    }
+}
+
+private struct LucioNeonHomeBackground: View {
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            ZStack {
+                LinearGradient(colors: [.black,
+                                        Color(red: 0.07, green: 0.005, blue: 0.18),
+                                        Color(red: 0.13, green: 0.015, blue: 0.32),
+                                        .black],
+                               startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [Color(red: 0.72, green: 0.04, blue: 1).opacity(0.68), .clear],
+                               center: .init(x: 0.5, y: 0.47), startRadius: 4,
+                               endRadius: size.width * 0.75)
+                ForEach(0..<7, id: \.self) { index in
+                    let offset = CGFloat(index - 3)
+                    RoundedRectangle(cornerRadius: 90)
+                        .fill(LinearGradient(colors: [Color(red: 0.75, green: 0.07, blue: 1).opacity(0.38),
+                                                     .clear],
+                                             startPoint: .bottom, endPoint: .top))
+                        .frame(width: 22, height: size.height * 0.62)
+                        .blur(radius: 17)
+                        .rotationEffect(.degrees(Double(offset) * 12))
+                        .position(x: size.width * 0.5 + offset * size.width * 0.12,
+                                  y: size.height * 0.33)
+                }
+                RadialGradient(colors: [Color(red: 0.53, green: 0.03, blue: 0.86).opacity(0.30), .clear],
+                               center: .bottom, startRadius: 0, endRadius: size.width)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -4199,22 +4267,19 @@ private struct DRTExternalPanel: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            // Fondo electrico a pantalla completa: el video detras y el morado
-            // encima. No hay ningun cuadro: el personaje y sus opciones flotan
-            // sobre este fondo.
-            // El video (el rayo morado) es el fondo de toda la pantalla y el
-            // morado electrico va encima. El escenario no pinta nada encima:
-            // el personaje y sus opciones quedan sueltos sobre este fondo.
-            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                   isPlaying: scenePhase == .active, fit: true)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-            LinearGradient(colors: [.black.opacity(0.52),
-                                    Color(red: 0.12, green: 0.015, blue: 0.30).opacity(0.34),
-                                    .black.opacity(0.58)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+            if nativePage == nil {
+                LucioNeonHomeBackground()
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            } else {
+                DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
+                                       isPlaying: scenePhase == .active, fit: true)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                Color.black.opacity(0.45)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
             if let nativePage {
                 Group {
                     if nativePage == .status {
