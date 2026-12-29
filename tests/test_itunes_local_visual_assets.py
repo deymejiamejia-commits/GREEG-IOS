@@ -101,10 +101,9 @@ class LocalVisualAssetsTests(unittest.TestCase):
     def test_login_is_native(self):
         login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
             "private var officialLinks:", 1)[0]
-        # Brújula no es la app BOLSA: el login nativo es el suyo y no exige
-        # la marca de la otra generacion.
-        # El login es nativo, con su propia marca y sin nada de la otra generacion.
-        for string in ('TextField(', 'onEnter()', 'Text("ACTIVAR")', 'LUCIO CHEATS'):
+        # La brújula abre un formulario nativo con el video local de rayos.
+        for string in ('TextField(', 'onEnter()', 'Text("ENTRAR")',
+                       'LUCIO EXTERNAL', 'DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"'):
             self.assertIn(string, login)
         self.assertNotIn('BOLSA EXTERNAL', login)
         self.assertNotIn('ITunesLoginBackdrop', login)

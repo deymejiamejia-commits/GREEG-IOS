@@ -528,12 +528,30 @@ private struct VMExternalExactLoginView: View {
                     let height = geometry.size.height
                     ZStack {
                         Color.black
+                        DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
+                                               isPlaying: scenePhase == .active)
+                            .ignoresSafeArea()
+                            .allowsHitTesting(false)
+                        Color.black.opacity(0.30)
+                            .ignoresSafeArea()
+                            .allowsHitTesting(false)
 
                         ScrollView {
                             VStack(spacing: 0) {
                                 Color.clear
                                     .frame(height: keyFocused
-                                           ? 16 : max(16, min(height * 0.29, height - 420)))
+                                           ? 20 : max(72, min(height * 0.18, 170)))
+                                    .accessibilityHidden(true)
+                                Text("LUCIO EXTERNAL")
+                                    .font(.system(size: 34, weight: .black, design: .rounded))
+                                    .tracking(2.1)
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                                    .shadow(color: .black.opacity(0.80), radius: 12)
+                                    .accessibilityAddTraits(.isHeader)
+                                Color.clear
+                                    .frame(height: keyFocused ? 26 : 72)
                                     .accessibilityHidden(true)
                                 loginPanel(width: width)
                                 Spacer(minLength: 28)
@@ -565,26 +583,11 @@ private struct VMExternalExactLoginView: View {
         let panel = RoundedRectangle(cornerRadius: 24, style: .continuous)
         let red = Color(red: 0.68, green: 0.30, blue: 1.0)
 
-        return VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Capsule()
-                    .fill(red)
-                    .frame(width: 38, height: 3)
-                    .shadow(color: red.opacity(0.75), radius: 7)
-                    .accessibilityHidden(true)
-                Text("LUCIO CHEATS")
-                    .font(.system(size: 30, weight: .black, design: .rounded))
-                    .tracking(1.2)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Personaliza tu forma de jugar con Lucio Cheats")
-                    .font(.system(size: 13, weight: .medium))
-                    .tracking(0.15)
-                    .foregroundStyle(.white.opacity(0.72))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        return VStack(alignment: .leading, spacing: 18) {
+            Text("KEY DE ACCESO")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .tracking(1.6)
+                .foregroundStyle(.white.opacity(0.75))
 
             HStack(spacing: 12) {
                 Image(systemName: "key.horizontal")
@@ -627,7 +630,7 @@ private struct VMExternalExactLoginView: View {
                     if busy {
                         Text("VERIFICANDO")
                     } else {
-                        Text("ACTIVAR")
+                        Text("ENTRAR")
                         Image(systemName: "arrow.right")
                             .accessibilityHidden(true)
                     }
@@ -646,7 +649,7 @@ private struct VMExternalExactLoginView: View {
             }
             .buttonStyle(.plain)
             .disabled(!canEnter)
-            .accessibilityLabel(busy ? "Verificando KEY" : "Activar")
+            .accessibilityLabel(busy ? "Verificando KEY" : "Entrar")
 
             if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
