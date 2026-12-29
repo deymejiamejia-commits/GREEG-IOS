@@ -188,10 +188,12 @@ class DirectActivationTests(unittest.TestCase):
             "private func hologramTile(", 1
         )[1].split("private func hologramCardArtwork(", 1)[0])
 
-    def test_background_is_full_screen_without_video(self):
-        # Se quito el video del fondo: la interfaz va a pantalla completa con el
-        # morado de fondo, sin video y sin marco negro.
-        self.assertNotIn("DRTLoopingBackdropView(", UI)
+    def test_video_backdrop_is_the_stage_background(self):
+        # El video vuelve a ser el fondo del escenario: es cuadrado (4096x4096)
+        # y con resizeAspect (fit: true) se ve el rayo entero, sin recortar.
+        # El escenario no dibuja marco: el personaje queda suelto sobre el fondo.
+        self.assertIn('DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"', UI)
+        self.assertIn("fit: true", UI)
         self.assertIn("LinearGradient(colors: [.black,", UI)
 
     def test_global_video_backdrop_is_preserved(self):
@@ -203,9 +205,6 @@ class DirectActivationTests(unittest.TestCase):
         self.assertTrue((dataset / "background.mp4").exists(), "falta background.mp4")
         prepare = (ROOT / "scripts" / "prepare_greeg_3105_protected_build.py").read_text(encoding="utf-8")
         self.assertNotIn("LucioBackgroundVideo", prepare)
-        # El video ya no se usa como fondo: la interfaz va a pantalla completa
-        # con el morado, sin video y sin marco negro.
-        self.assertNotIn("DRTLoopingBackdropView(", UI)
 
     def test_catalog_refresh_does_not_download_every_private_package(self):
         self.assertNotIn("DRTBundledPatchService.prewarmAvailablePackages()", UI)

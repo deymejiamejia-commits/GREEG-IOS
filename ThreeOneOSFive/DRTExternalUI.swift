@@ -3087,9 +3087,17 @@ private struct NexusNativeHome: View {
 
     private func stageBackdrop(size: CGSize) -> some View {
         ZStack {
-            // El escenario comparte fondo con la pantalla: sin video y sin
-            // marco, el personaje queda sobre el morado de fondo.
-            LinearGradient(colors: [.black, deepPurple, .black],
+            // El video de fondo vuelve a esta zona: es cuadrado (4096x4096) y
+            // con resizeAspect se ve el rayo entero, sin recortar, detras del
+            // personaje. El escenario no dibuja ningun marco: el personaje
+            // queda suelto sobre el fondo.
+            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
+                                   isPlaying: scenePhase == .active, fit: true)
+                .blur(radius: 2)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            // Velo suave: el personaje tiene que leerse por encima del rayo.
+            LinearGradient(colors: [.black.opacity(0.58), .black.opacity(0.22), .black.opacity(0.66)],
                            startPoint: .top, endPoint: .bottom)
             RadialGradient(colors: [ruby.opacity(0.48), deepPurple.opacity(0.30), .clear],
                            center: .init(x: 0.5, y: 0.78), startRadius: 10,
