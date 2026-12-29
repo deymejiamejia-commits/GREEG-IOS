@@ -2715,9 +2715,13 @@ private struct NexusNativeHome: View {
                 Spacer()
                 Text(remoteChoices.isEmpty ? "\(choices.count) VISTAS" : "\(choices.count) DISPONIBLES")
                     .font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.white)
-                    .padding(.horizontal, 9).padding(.vertical, 6)
-                    .background(deepPurple, in: Capsule())
-                    .overlay(Capsule().strokeBorder(ruby.opacity(0.8)))
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(LinearGradient(colors: [deepPurple, ruby.opacity(0.45)], startPoint: .leading, endPoint: .trailing),
+                                in: Capsule())
+                    .overlay(Capsule().strokeBorder(LinearGradient(colors: [ruby.opacity(0.95), .white.opacity(0.5)],
+                                                     startPoint: .leading, endPoint: .trailing),
+                                                   lineWidth: 1.2))
+                    .shadow(color: ruby.opacity(0.75), radius: 8)
             }
             if choices.isEmpty {
                 VStack(spacing: 6) {
@@ -2761,7 +2765,12 @@ private struct NexusNativeHome: View {
                                             catalogFallbackArtwork(option.id)
                                         }
                                     }
-                                    .frame(height: 112).clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .frame(height: 132)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                                    .overlay(RoundedRectangle(cornerRadius: 14)
+                                        .strokeBorder(LinearGradient(colors: [ruby.opacity(0.75), .white.opacity(0.35), ruby.opacity(0.75)],
+                                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                                                      lineWidth: 1.4))
                                     Text(option.title.uppercased())
                                         .font(.system(size: 11, weight: .black, design: .rounded))
                                         .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.78)
