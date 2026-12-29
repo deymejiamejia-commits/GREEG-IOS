@@ -1394,6 +1394,9 @@ private final class NexusInterfaceAppearance: ObservableObject {
     @Published private var manifest: Manifest?
     @Published private var remoteAssets: [String: DRTPrivatePatchMetadata.RemoteAsset] = [:]
     @Published private var catalogEntries: [String: DRTPrivatePatchMetadata.Entry] = [:]
+    /// Ultimo error al pedir el catalogo: se muestra en pantalla si la lista
+    /// de hologramas sale vacia, para saber si es red, atestado o servidor.
+    @Published var lastCatalogError: String?
     @Published private var generatedModelURL: URL?
     @Published private var generatedModelAsset: DRTPrivatePatchMetadata.RemoteAsset?
     private var refreshing = false
@@ -1408,16 +1411,18 @@ private final class NexusInterfaceAppearance: ObservableObject {
         defer { refreshing = false }
         for attempt in 0..<2 {
             if Task.isCancelled { return }
-            let remotePayload = await Task.detached(priority: .utility) { () -> (Data?, Data?, Data?) in
+            let remotePayload = await Task.detached(priority: .utility) { () -> (Data?, Data?, Data?, String?) in
                 do {
                     try DRTBundledPatchService.refreshRemoteCatalogIfNeeded()
                     return (DRTPrivatePatchMetadata.remoteUIConfigData(),
                             DRTPrivatePatchMetadata.remoteAssetsData(),
-                            DRTPrivatePatchMetadata.entriesData())
+                            DRTPrivatePatchMetadata.entriesData(),
+                            nil)
                 } catch {
-                    return (nil, nil, nil)
+                    return (nil, nil, nil, String(describing: error))
                 }
             }.value
+            lastCatalogError = remotePayload.3
             if let data = remotePayload.0, data.count <= 64_000,
                let updated = try? JSONDecoder().decode(Manifest.self, from: data),
                ([1, 2].contains(updated.version)), !updated.revision.isEmpty,
@@ -2714,10 +2719,18 @@ private struct NexusNativeHome: View {
                     .overlay(Capsule().strokeBorder(ruby.opacity(0.8)))
             }
             if choices.isEmpty {
-                Text("No hay hologramas habilitados en el catálogo del servidor.")
-                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
-                    .frame(maxWidth: .infinity, minHeight: 76).multilineTextAlignment(.center)
-                    .background(glass, in: RoundedRectangle(cornerRadius: 15))
+                VStack(spacing: 6) {
+                    Text("No hay hologramas habilitados en el catálogo del servidor.")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
+                    if let error = appearance.lastCatalogError {
+                        Text(error)
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.45))
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 76).multilineTextAlignment(.center)
+                .background(glass, in: RoundedRectangle(cornerRadius: 15))
             } else {
                 // Carrusel horizontal: los hologramas se deslizan hacia los lados.
                 ScrollView(.horizontal) {
@@ -3087,9 +3100,17 @@ private struct NexusNativeHome: View {
 
     private func stageBackdrop(size: CGSize) -> some View {
         ZStack {
-            // El escenario no pinta fondo propio: el personaje y sus opciones
-            // (Pecho, Cuello, Cabeza, Drag) flotan sobre el fondo electrico de
-            // la pantalla, sin recuadro ni marco.
+            // El rayo del video va detras del personaje y de sus opciones, no
+            // detras de toda la app. Es cuadrado (4096x4096) y con resizeAspect
+            // se ve entero, sin recortar.
+            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
+                                   isPlaying: scenePhase == .active, fit: true)
+                .blur(radius: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            // Velo suave: el personaje tiene que leerse por encima del rayo.
+            LinearGradient(colors: [.black.opacity(0.40), .black.opacity(0.08), .black.opacity(0.50)],
+                           startPoint: .top, endPoint: .bottom)
             RadialGradient(colors: [ruby.opacity(0.48), deepPurple.opacity(0.30), .clear],
                            center: .init(x: 0.5, y: 0.78), startRadius: 10,
                            endRadius: size.width * 0.76)
@@ -4221,10 +4242,6 @@ private struct DRTExternalPanel: View {
             // Fondo electrico a pantalla completa: el video detras y el morado
             // encima. No hay ningun cuadro: el personaje y sus opciones flotan
             // sobre este fondo.
-            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                   isPlaying: scenePhase == .active, fit: true)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
             LinearGradient(colors: [.black.opacity(0.74),
                                     Color(red: 0.12, green: 0.015, blue: 0.30).opacity(0.52),
                                     .black.opacity(0.80)],
