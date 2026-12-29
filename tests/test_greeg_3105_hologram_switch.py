@@ -14,7 +14,8 @@ class HologramCatalogIntegration(unittest.TestCase):
             "private struct DRTExternalPanel:", 1
         )[0]
 
-        self.assertIn("let choices = appearance.hologramOptions", home)
+        self.assertIn("let remoteChoices = appearance.hologramOptions", home)
+        self.assertIn("let choices = remoteChoices.isEmpty ? localHologramPreviews : remoteChoices", home)
         self.assertIn("ForEach(choices) { option in", home)
         self.assertIn("selectHologram(option.id, option.title)", home)
         self.assertIn("selectedHologramTitle: String?", home)

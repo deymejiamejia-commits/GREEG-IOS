@@ -188,13 +188,11 @@ class DirectActivationTests(unittest.TestCase):
             "private func hologramTile(", 1
         )[1].split("private func hologramCardArtwork(", 1)[0])
 
-    def test_video_backdrop_is_the_stage_background(self):
-        # El video vuelve a ser el fondo del escenario: es cuadrado (4096x4096)
-        # y con resizeAspect (fit: true) se ve el rayo entero, sin recortar.
-        # El escenario no dibuja marco: el personaje queda suelto sobre el fondo.
+    def test_video_backdrop_covers_the_whole_interface(self):
+        # El rayo es el fondo de toda la interfaz. El clip es cuadrado (4096x4096):
+        # con fit (resizeAspect) se ve entero, sin la franja recortada.
         self.assertIn('DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"', UI)
         self.assertIn("fit: true", UI)
-        self.assertIn("LinearGradient(colors: [.black,", UI)
 
     def test_global_video_backdrop_is_preserved(self):
         # El fondo de video en bucle tiene que viajar dentro de la IPA:

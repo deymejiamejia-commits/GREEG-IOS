@@ -39,6 +39,21 @@ enum SandboxAccess {
         return .unsupported
     }
 
+    /// Motivo por el que el backend principal no pudo dar acceso.
+    static var lastFailureReason: String?
+
+    /// El grant de bad_query tambien sirve de respaldo cuando worse_query no
+    /// puede, por ejemplo porque la IPA no se firmo con un App Group.
+    static var hasBadQueryAccess: Bool {
+        var pathC = ContainerStore.appDataRoot.utf8CString.map { Int8($0) }
+        let handle = bad_query(&pathC, true, nil, false)
+        if handle >= 0 {
+            bad_query_release(handle)
+            return true
+        }
+        return false
+    }
+
     static var appGroup: String? {
         guard FFWorseQueryPrepare() else { return nil }
         return FFWorseQueryAppGroupName() as String?
@@ -145,7 +160,14 @@ enum SandboxAccess {
             var pathC = clean.utf8CString.map { Int8($0) }
             return bad_query(&pathC, true, nil, false)
         case .worseQuery:
-            return FFWorseQueryGrantPath(clean, false)
+            let handle = FFWorseQueryGrantPath(clean, false)
+            if handle >= 0 { return handle }
+            // worse_query necesita un App Group provisionado. bad_query no
+            // tiene filtro de version, asi que sirve de respaldo: con el
+            // paquete se puede escribir igual en el contenedor del juego.
+            lastFailureReason = FFWorseQueryFailureReason()
+            var pathC = clean.utf8CString.map { Int8($0) }
+            return bad_query(&pathC, true, nil, false)
         case .unsupported:
             return -1
         }

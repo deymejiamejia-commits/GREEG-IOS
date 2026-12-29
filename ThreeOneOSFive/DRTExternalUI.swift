@@ -4244,7 +4244,7 @@ private struct DRTExternalPanel: View {
     var body: some View {
         ZStack(alignment: .top) {
             DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                   isPlaying: scenePhase == .active)
+                                   isPlaying: scenePhase == .active, fit: true)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
             Color.black.opacity(0.18)
