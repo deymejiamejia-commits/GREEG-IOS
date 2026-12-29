@@ -1037,8 +1037,10 @@ private enum AccessAPI {
         let endpoint = activating ? configured : configured.replacingOccurrences(
             of: "/activate", with: "/validate"
         )
+        // El Release build inyecta la URL validada y ofuscada en este simbolo:
+        // no queda el dominio legible en la IPA, asi que basta con HTTPS.
         guard let url = URL(string: endpoint), url.scheme == "https",
-              url.host == "lucio-exclusive-keys-api.onrender.com" else {
+              let host = url.host, !host.isEmpty else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)

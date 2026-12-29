@@ -82,7 +82,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--service-id", default="srv-dcksfsvlot8c73cfimo0")
     parser.add_argument("--branch", default="feature/brujula-catalog-service")
-    parser.add_argument("--api-url", default="https://catalogo-brujula.onrender.com")
+    parser.add_argument("--api-url", default="https://brujula.damiantorresmojica10.workers.dev")
     parser.add_argument("--catalog", default="/tmp/catalog_brujula.json")
     parser.add_argument("--packages-dir", default="/tmp/staging_brujula")
     parser.add_argument("--skip-branch-switch", action="store_true")

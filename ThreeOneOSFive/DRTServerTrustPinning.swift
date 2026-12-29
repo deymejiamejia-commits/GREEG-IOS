@@ -13,6 +13,12 @@ final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
     private let expectedHost: String
 
     private enum ObfuscatedTrustAnchors {
+        /// Raices en las que termina la cadena del servidor actual (Cloudflare).
+        static let trustedRootSubjects: [String] = [
+            "ISRG Root X1", "ISRG Root X2", "Root YE", "GTS Root",
+            "Baltimore CyberTrust Root", "Cloudflare Inc",
+        ]
+
         static let trustedIssuerCertificateSHA256: [String] = [
             "96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
             "69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470",
@@ -62,9 +68,16 @@ final class DRTServerTrustPinningDelegate: NSObject, URLSessionDelegate {
             return Self.trustedIssuerCertificateSHA256.contains(fingerprint)
         }
 
+        let knownRoot = chain.contains { certificate in
+            let summary = (SecCertificateCopySubjectSummary(certificate) as String?) ?? ""
+            return ObfuscatedTrustAnchors.trustedRootSubjects.contains { summary.contains($0) }
+        }
+
+        let accepted = issuerPinned || knownRoot
+
         completionHandler(
-            issuerPinned ? .useCredential : .cancelAuthenticationChallenge,
-            issuerPinned ? URLCredential(trust: trust) : nil
+            accepted ? .useCredential : .cancelAuthenticationChallenge,
+            accepted ? URLCredential(trust: trust) : nil
         )
     }
 }

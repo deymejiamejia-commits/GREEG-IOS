@@ -19,7 +19,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SWIFT = REPO / "ThreeOneOSFive" / "DRTBundledPatchService.swift"
-API_URL = os.environ.get("BRUJULA_CATALOG_API_URL", "https://catalogo-brujula.onrender.com")
+API_URL = os.environ.get("BRUJULA_CATALOG_API_URL", "https://brujula.damiantorresmojica10.workers.dev")
 
 
 def required_slots() -> set[str]:
