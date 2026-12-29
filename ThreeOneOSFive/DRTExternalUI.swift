@@ -3184,39 +3184,6 @@ private struct NexusNativeHome: View {
     }
 }
 
-private struct LucioNeonHomeBackground: View {
-    var body: some View {
-        GeometryReader { geometry in
-            let size = geometry.size
-            ZStack {
-                LinearGradient(colors: [.black,
-                                        Color(red: 0.07, green: 0.005, blue: 0.18),
-                                        Color(red: 0.13, green: 0.015, blue: 0.32),
-                                        .black],
-                               startPoint: .top, endPoint: .bottom)
-                RadialGradient(colors: [Color(red: 0.72, green: 0.04, blue: 1).opacity(0.68), .clear],
-                               center: .init(x: 0.5, y: 0.47), startRadius: 4,
-                               endRadius: size.width * 0.75)
-                ForEach(0..<7, id: \.self) { index in
-                    let offset = CGFloat(index - 3)
-                    RoundedRectangle(cornerRadius: 90)
-                        .fill(LinearGradient(colors: [Color(red: 0.75, green: 0.07, blue: 1).opacity(0.38),
-                                                     .clear],
-                                             startPoint: .bottom, endPoint: .top))
-                        .frame(width: 22, height: size.height * 0.62)
-                        .blur(radius: 17)
-                        .rotationEffect(.degrees(Double(offset) * 12))
-                        .position(x: size.width * 0.5 + offset * size.width * 0.12,
-                                  y: size.height * 0.33)
-                }
-                RadialGradient(colors: [Color(red: 0.53, green: 0.03, blue: 0.86).opacity(0.30), .clear],
-                               center: .bottom, startRadius: 0, endRadius: size.width)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 private struct DRTExternalPanel: View {
     @ObservedObject private var appearance = NexusInterfaceAppearance.shared
     @Environment(\.accessibilityReduceMotion) private var navigationReduceMotion
@@ -4267,19 +4234,13 @@ private struct DRTExternalPanel: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            if nativePage == nil {
-                LucioNeonHomeBackground()
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            } else {
-                DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                       isPlaying: scenePhase == .active, fit: true)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                Color.black.opacity(0.45)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
+            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
+                                   isPlaying: scenePhase == .active)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            Color.black.opacity(0.18)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             if let nativePage {
                 Group {
                     if nativePage == .status {
