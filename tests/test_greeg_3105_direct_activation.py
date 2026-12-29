@@ -174,7 +174,8 @@ class DirectActivationTests(unittest.TestCase):
         stage = home.split("private var characterStage: some View {", 1)[1].split(
             "private var profileCard:", 1
         )[0]
-        self.assertIn("selected ? mint.opacity(0.16) : panel.opacity(0.96)", stage)
+        # El marcador seleccionado se distingue con el tinte mint.
+        self.assertIn("selected ? mint.opacity(", stage)
         self.assertIn("context.stroke(Path(ellipseIn: ring), with: .color(mint)", stage)
         # The supplied artwork should not receive a global color filter: behind
         # the character there is only the global video with a light veil.

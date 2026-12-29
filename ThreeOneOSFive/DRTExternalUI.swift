@@ -1347,7 +1347,10 @@ private struct NexusPreviewHologram: Decodable, Identifiable {
 }
 
 private final class NexusInterfaceAppearance: ObservableObject {
-    private static let removedHologramIDs: Set<String> = ["holo_fantasmas", "holo_marihuana"]
+    // Los hologramas retirados no aparecen ni aunque el catalogo los traiga.
+    private static let removedHologramIDs: Set<String> = [
+        "holo_fantasmas", "holo_fantasma", "holo_marihuana"
+    ]
     private struct Manifest: Decodable {
         let version: Int
         let revision: String
@@ -3027,22 +3030,28 @@ private struct NexusNativeHome: View {
         .overlay {
             let shape = RoundedRectangle(cornerRadius: 22)
             ZStack {
-                shape.stroke(ruby.opacity(0.95), lineWidth: 8)
-                    .blur(radius: 10)
+                // Halo violeta en dos capas: el borde brilla mas y con mas
+                // calidad sin que el trazo se queme.
+                shape.stroke(ruby.opacity(0.92), lineWidth: 16)
+                    .blur(radius: 18)
+                shape.stroke(ruby.opacity(1.0), lineWidth: 8)
+                    .blur(radius: 7)
+                // Borde con degradado violeta -> blanco -> azul.
                 shape.strokeBorder(
-                    LinearGradient(colors: [ruby, .white, blue, ruby],
+                    LinearGradient(colors: [ruby, .white.opacity(0.98), blue.opacity(0.95), ruby],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 2.8)
-                shape.strokeBorder(.white.opacity(0.55), lineWidth: 0.7)
-                    .padding(4)
+                    lineWidth: 3.4)
+                // Filete blanco fino por dentro.
+                shape.strokeBorder(.white.opacity(0.82), lineWidth: 1.0)
+                    .padding(5)
             }
-            .opacity(ambientPulse ? 1 : 0.80)
+            .opacity(ambientPulse ? 1 : 0.86)
             .animation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true),
                        value: ambientPulse)
             .allowsHitTesting(false)
         }
-        .shadow(color: ruby.opacity(0.68), radius: 20)
-        .shadow(color: blue.opacity(0.36), radius: 32)
+        .shadow(color: ruby.opacity(0.85), radius: 24)
+        .shadow(color: blue.opacity(0.50), radius: 38)
         
     }
 
