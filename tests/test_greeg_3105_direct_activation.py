@@ -188,6 +188,20 @@ class DirectActivationTests(unittest.TestCase):
             "private func hologramTile(", 1
         )[1].split("private func hologramCardArtwork(", 1)[0])
 
+    def test_global_video_backdrop_is_preserved(self):
+        # El fondo de video en bucle tiene que viajar dentro de la IPA:
+        # el build solo elimina los datasets de parches (DRTVault, DRTUpdated...)
+        # y el optimizador conserva el resto de recursos de la app.
+        dataset = ROOT / "ThreeOneOSFive/Assets.xcassets/LucioBackgroundVideo.dataset"
+        self.assertTrue(dataset.is_dir(), "falta el dataset del video de fondo")
+        self.assertTrue((dataset / "background.mp4").exists(), "falta background.mp4")
+        prepare = (ROOT / "scripts" / "prepare_greeg_3105_protected_build.py").read_text(encoding="utf-8")
+        self.assertNotIn("LucioBackgroundVideo", prepare)
+        # La escena lo reproduce en bucle y detras del personaje.
+        self.assertIn('DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"', UI)
+        self.assertIn("AVPlayerLooper", UI)
+        self.assertIn("// El video global permanece visible detrás del personaje.", UI)
+
     def test_catalog_refresh_does_not_download_every_private_package(self):
         self.assertNotIn("DRTBundledPatchService.prewarmAvailablePackages()", UI)
         self.assertIn("GREEGProtectedPatchDelivery.prefetchSelected(chosen)", UI)
