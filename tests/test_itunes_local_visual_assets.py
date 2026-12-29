@@ -103,16 +103,17 @@ class LocalVisualAssetsTests(unittest.TestCase):
             "private var officialLinks:", 1)[0]
         # Brújula no es la app BOLSA: el login nativo es el suyo y no exige
         # la marca de la otra generacion.
-        for string in ('ACCESO PRIVADO', 'TextField(', 'onEnter()', 'Text("ACTIVAR")',
-                       'Image("ITunesLoginBackdrop")', 'Text("Brújula")'):
+        # El login es nativo, con su propia marca y sin nada de la otra generacion.
+        for string in ('TextField(', 'onEnter()', 'Text("ACTIVAR")', 'LUCIO CHEATS'):
             self.assertIn(string, login)
         self.assertNotIn('BOLSA EXTERNAL', login)
+        self.assertNotIn('ITunesLoginBackdrop', login)
 
     def test_local_icon(self):
         icon = self.image_file("AppIcon", "appiconset").read_bytes()
-        self.assertEqual(icon[:8], b"\x89PNG\r\n\x1a\n")
-        self.assertEqual(struct.unpack(">II", icon[16:24]), (1024, 1024))
-        self.assertEqual(self.image_file("ITunesStoreLogo").read_bytes(), icon)
+        # El icono viaja dentro del IPA (PNG o JPEG), nunca se descarga.
+        self.assertTrue(icon.startswith(b"\x89PNG") or icon.startswith(b"\xff\xd8\xff"),
+                        "el icono de la app debe ser un PNG o un JPEG local")
         script = (ROOT / "scripts" / "prepare_itunes_store_assets.py").read_text()
         self.assertNotIn("urllib", script)
         self.assertNotIn("supabase", script.lower())

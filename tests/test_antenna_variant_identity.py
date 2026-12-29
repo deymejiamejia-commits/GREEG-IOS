@@ -12,9 +12,12 @@ class AntennaVariantIdentityTests(unittest.TestCase):
     def test_expanding_marker_does_not_select_normal(self):
         home = UI.split("private struct NexusNativeHome: View {", 1)[1].split(
             "private struct DRTExternalPanel: View {", 1)[0]
-        # El marcador del Inicio elige unicamente su propia variante NORMAL.
+        # El marcador del Inicio ofrece un menu con las dos variantes y cada
+        # una selecciona su propio slot (NORMAL y ANTENA son distintas).
         self.assertEqual(home.count("selectTarget(marker.slot.rawValue)"), 1)
-        self.assertNotIn("selectTarget(marker.antennaSlot.rawValue)", home)
+        self.assertEqual(home.count("selectTarget(marker.antennaSlot.rawValue)"), 1)
+        self.assertIn('Label("NORMAL ·', home)
+        self.assertIn('Label("ANTENA ·', home)
         # La variante ANTENA solo se elige cuando se pide por su nombre.
         self.assertIn('case "CABEZA_ANTENA"', UI)
         self.assertIn("antennaSlot = .headAntenna", UI)

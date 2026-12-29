@@ -176,9 +176,10 @@ class DirectActivationTests(unittest.TestCase):
         )[0]
         self.assertIn("selected ? mint.opacity(0.16) : panel.opacity(0.96)", stage)
         self.assertIn("context.stroke(Path(ellipseIn: ring), with: .color(mint)", stage)
-        # The supplied artwork should not receive a global color filter.
-        self.assertIn("// Inicio sin imagen de fondo ni capas de iluminación.", stage)
-        self.assertIn("Color.black", stage)
+        # The supplied artwork should not receive a global color filter: behind
+        # the character there is only the global video with a light veil.
+        self.assertIn("Color.black.opacity(0.12)", stage)
+        self.assertNotIn(".blendMode(.color)", stage)
         self.assertNotIn('NexusEditorialBackground(slot: "home", fallback: "NexusCharacterStudioBG")', stage)
         self.assertNotIn(".blendMode(.color)", stage)
         self.assertIn("Color.black", UI)
