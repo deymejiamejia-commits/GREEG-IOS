@@ -55,6 +55,13 @@ static NSArray<NSString *> *FFWQAppGroups(void) {
         }
     }
     if (task) CFRelease(task);
+    // Ultimo recurso: el grupo por defecto que crea el firmador para este
+    // bundle. Solo sirve si iOS abre su contenedor, asi que no da acceso falso.
+    NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
+    if (bundleID.length) {
+        NSString *porDefecto = [@"group." stringByAppendingString:bundleID];
+        if (![groups containsObject:porDefecto]) [groups addObject:porDefecto];
+    }
     return groups.array;
 }
 
