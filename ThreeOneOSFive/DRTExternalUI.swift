@@ -546,7 +546,7 @@ private struct VMExternalExactLoginView: View {
                     let width = geometry.size.width
                     let height = geometry.size.height
                     ZStack {
-                        LinearGradient(colors: [.black, deepPurple, .black],
+                        LinearGradient(colors: [.black, Color(red: 0.12, green: 0.015, blue: 0.30), .black],
                                        startPoint: .top, endPoint: .bottom)
                             .ignoresSafeArea()
                         Color.black.opacity(0.30)
@@ -1910,7 +1910,7 @@ final class DRTLoopingBackdropUIView: UIView {
             queue.preventsDisplaySleepDuringVideoPlayback = false
             let loop = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
             let playerLayer = layer as? AVPlayerLayer
-            playerLayer?.videoGravity = .resizeAspectFill
+            playerLayer?.videoGravity = fit ? .resizeAspect : .resizeAspectFill
             playerLayer?.player = queue
             queuePlayer = queue
             looper = loop
@@ -4220,7 +4220,7 @@ private struct DRTExternalPanel: View {
     var body: some View {
         ZStack(alignment: .top) {
             // Fondo morado a pantalla completa: sin video y sin marco negro.
-            LinearGradient(colors: [.black, deepPurple, .black],
+            LinearGradient(colors: [.black, Color(red: 0.12, green: 0.015, blue: 0.30), .black],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             if let nativePage {
