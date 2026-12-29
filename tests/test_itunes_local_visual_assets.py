@@ -109,14 +109,21 @@ class LocalVisualAssetsTests(unittest.TestCase):
         self.assertNotIn('BOLSA EXTERNAL', login)
         self.assertNotIn('ITunesLoginBackdrop', login)
 
-    def test_compass_gate_only_opens_the_key_part(self):
+    def test_compass_gate_opens_fullscreen_before_key(self):
         login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
             "private var officialLinks:", 1
         )[0]
-        # La brújula vive en la pantalla de la key y no abre nada mas.
+        compass = UI.split("private struct LucioCompassGateView:", 1)[1].split(
+            "/// Login nativo:", 1
+        )[0]
+        # La pantalla de brújula va primero y el campo de key después.
         self.assertIn("compassGate", login)
         self.assertIn("compassGate.unlocked && !busy", login)
         self.assertIn("if compassGate.unlocked {", login)
+        self.assertIn("LucioCompassGateView(gate: compassGate)", login)
+        self.assertIn("Color.black.ignoresSafeArea()", compass)
+        self.assertIn('Image(systemName: "triangle.fill")', compass)
+        self.assertNotIn("LUCIO CHEATS", compass)
         # Fuera del login no se instancia ni se usa la brújula.
         resto = UI.replace(login, "")
         self.assertNotIn("compassGate", resto)
@@ -126,7 +133,7 @@ class LocalVisualAssetsTests(unittest.TestCase):
         self.assertIn("value - 67", UI)
         self.assertIn("distance <= 5", UI)
         self.assertIn(">= 0.8", UI)
-        self.assertIn("GIRA EL IPHONE HASTA 67°", UI)
+        self.assertIn("Gira el iPhone hasta 67 grados", compass)
 
     def test_local_icon(self):
         icon = self.image_file("AppIcon", "appiconset").read_bytes()

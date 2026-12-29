@@ -309,8 +309,12 @@ private final class LucioCompassGate: NSObject, ObservableObject, CLLocationMana
     @Published var heading: Double?
     @Published var unlocked = false
     @Published var unavailable = false
+    @Published var location: CLLocation?
+    @Published var locality: String?
     private let manager = CLLocationManager()
+    private let geocoder = CLGeocoder()
     private var alignedSince: Date?
+    private var lastGeocodedLocation: CLLocation?
 
     override init() {
         super.init()
@@ -328,9 +332,37 @@ private final class LucioCompassGate: NSObject, ObservableObject, CLLocationMana
             manager.requestWhenInUseAuthorization()
         }
         manager.startUpdatingHeading()
+        if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
+            manager.startUpdatingLocation()
+        }
     }
 
-    func stop() { manager.stopUpdatingHeading() }
+    func stop() {
+        alignedSince = nil
+        manager.stopUpdatingHeading()
+        manager.stopUpdatingLocation()
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        if !unlocked && (manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways) {
+            manager.startUpdatingLocation()
+        } else {
+            manager.stopUpdatingLocation()
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let latest = locations.last, latest.horizontalAccuracy >= 0 else { return }
+        location = latest
+        if let previous = lastGeocodedLocation, latest.distance(from: previous) <= 1_000 { return }
+        guard !geocoder.isGeocoding else { return }
+        lastGeocodedLocation = latest
+        geocoder.reverseGeocodeLocation(latest) { [weak self] places, _ in
+            guard let self, let place = places?.first else { return }
+            self.locality = [place.locality, place.administrativeArea]
+                .compactMap { $0 }.joined(separator: ", ")
+        }
+    }
 
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
         guard newHeading.headingAccuracy >= 0 else { return }
@@ -338,7 +370,15 @@ private final class LucioCompassGate: NSObject, ObservableObject, CLLocationMana
         heading = value
         let distance = abs((value - 67 + 540).truncatingRemainder(dividingBy: 360) - 180)
         if distance <= 5 {
-            if alignedSince == nil { alignedSince = Date() }
+            if alignedSince == nil {
+                let started = Date()
+                alignedSince = started
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { [weak self] in
+                    guard let self, self.alignedSince == started, let current = self.heading else { return }
+                    let offset = abs((current - 67 + 540).truncatingRemainder(dividingBy: 360) - 180)
+                    if offset <= 5 { self.unlocked = true; self.stop() }
+                }
+            }
             if let alignedSince, Date().timeIntervalSince(alignedSince) >= 0.8 {
                 unlocked = true
                 stop()
@@ -349,55 +389,120 @@ private final class LucioCompassGate: NSObject, ObservableObject, CLLocationMana
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        unavailable = true
+        if !CLLocationManager.headingAvailable() { unavailable = true }
     }
 }
 
 private struct LucioCompassGateView: View {
     @ObservedObject var gate: LucioCompassGate
-    private let violet = Color(red: 0.68, green: 0.30, blue: 1.0)
+
+    private var bearing: Double { gate.heading ?? 0 }
+    private var direction: String {
+        let names = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
+        return names[Int((bearing / 45).rounded()) % names.count]
+    }
+
+    private func point(_ degrees: Double, radius: CGFloat, center: CGFloat) -> CGPoint {
+        let angle = (degrees - bearing) * .pi / 180
+        return CGPoint(x: center + CGFloat(sin(angle)) * radius,
+                       y: center - CGFloat(cos(angle)) * radius)
+    }
+
+    private func coordinate(_ value: CLLocationDegrees, positive: String, negative: String) -> String {
+        let absolute = abs(value)
+        let degrees = Int(absolute)
+        let minutesValue = (absolute - Double(degrees)) * 60
+        let minutes = Int(minutesValue)
+        let seconds = min(59, Int(((minutesValue - Double(minutes)) * 60).rounded()))
+        return "\(degrees)°\(minutes)′\(seconds)″ \(value >= 0 ? positive : negative)"
+    }
+
+    private func dial(size: CGFloat) -> some View {
+        let center = size / 2
+        let tickRadius = size * 0.385
+        return ZStack {
+            ForEach(0..<180, id: \.self) { index in
+                let degree = Double(index * 2)
+                let major = index.isMultiple(of: 15)
+                let medium = index.isMultiple(of: 5)
+                Rectangle()
+                    .fill(.white.opacity(major ? 0.98 : 0.82))
+                    .frame(width: major ? 1.6 : 0.9,
+                           height: major ? 19 : (medium ? 14 : 9))
+                    .rotationEffect(.degrees(degree - bearing))
+                    .position(point(degree, radius: tickRadius, center: center))
+            }
+            ForEach(0..<12, id: \.self) { index in
+                let degree = Double(index * 30)
+                Text("\(index * 30)")
+                    .font(.system(size: size * 0.045, weight: .light))
+                    .foregroundStyle(.white)
+                    .position(point(degree, radius: size * 0.475, center: center))
+            }
+            ForEach(["N", "E", "S", "O"], id: \.self) { letter in
+                let degrees: Double = letter == "E" ? 90 : (letter == "S" ? 180 : (letter == "O" ? 270 : 0))
+                Text(letter)
+                    .font(.system(size: size * 0.075, weight: .light))
+                    .foregroundStyle(.white)
+                    .position(point(degrees, radius: size * 0.265, center: center))
+            }
+            Image(systemName: "triangle.fill")
+                .font(.system(size: size * 0.035))
+                .foregroundStyle(.red)
+                .rotationEffect(.degrees(-90))
+                .position(point(0, radius: size * 0.445, center: center))
+            Circle().fill(Color(white: 0.13)).frame(width: size * 0.22)
+            Rectangle().fill(.white.opacity(0.55)).frame(width: 1, height: size * 0.36)
+            Rectangle().fill(.white.opacity(0.55)).frame(width: size * 0.36, height: 1)
+            Rectangle().fill(.white).frame(width: 1.5, height: size * 0.14)
+                .offset(y: -size * 0.47)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("GIRA EL IPHONE HASTA 67°")
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .tracking(1.2)
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let height = geometry.size.height
+            let size = min(min(width - 20, height * 0.45), 440)
             ZStack {
-                Circle().strokeBorder(.white.opacity(0.34), lineWidth: 2)
-                Circle().strokeBorder(violet.opacity(0.25), lineWidth: 12).padding(10)
-                ForEach(0..<12, id: \.self) { tick in
-                    Capsule().fill(.white.opacity(tick.isMultiple(of: 3) ? 0.8 : 0.35))
-                        .frame(width: 2, height: tick.isMultiple(of: 3) ? 12 : 6)
-                        .offset(y: -82)
-                        .rotationEffect(.degrees(Double(tick) * 30))
+                Color.black.ignoresSafeArea()
+                dial(size: size)
+                    .position(x: width / 2, y: height * 0.39)
+                Text("\(Int(bearing.rounded()))° \(direction)")
+                    .font(.system(size: min(width * 0.17, 82), weight: .ultraLight))
+                    .foregroundStyle(.white)
+                    .monospacedDigit()
+                    .position(x: width / 2, y: height * 0.70)
+                VStack(spacing: 8) {
+                    if let location = gate.location {
+                        Text(coordinate(location.coordinate.latitude, positive: "N", negative: "S") + "  " +
+                             coordinate(location.coordinate.longitude, positive: "E", negative: "O"))
+                        if let locality = gate.locality, !locality.isEmpty { Text(locality) }
+                        if location.verticalAccuracy >= 0 {
+                            Text("\(Int(location.altitude.rounded())) m de altitud")
+                        }
+                    } else if gate.unavailable {
+                        Text("Brújula no disponible")
+                    }
                 }
-                Text("N").offset(y: -59)
-                Text("E").offset(x: 60)
-                Text("S").offset(y: 59)
-                Text("O").offset(x: -60)
-                Image(systemName: "location.north.fill")
-                    .font(.system(size: 39, weight: .light))
-                    .foregroundStyle(violet)
-                    .rotationEffect(.degrees(gate.heading ?? 0))
-            }
-            .font(.system(size: 11, weight: .bold, design: .monospaced))
-            .frame(width: 190, height: 190)
-            Text(gate.unlocked ? "67° · LISTO" : gate.unavailable ? "BRÚJULA NO DISPONIBLE" : "\(Int((gate.heading ?? 0).rounded()))° / 67°")
-                .font(.system(size: 15, weight: .bold, design: .monospaced))
-                .foregroundStyle(gate.unlocked ? .green : violet)
-            if gate.unavailable {
-                Text("Activa la ubicación y usa un iPhone con brújula para continuar.")
-                    .font(.caption)
-                    .multilineTextAlignment(.center)
+                .font(.system(size: min(width * 0.052, 22), weight: .regular))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: width - 28)
+                .position(x: width / 2, y: height * 0.82)
             }
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Brújula, \(Int(bearing.rounded())) grados \(direction)")
+        .accessibilityHint("Gira el iPhone hasta 67 grados para abrir el ingreso de la key")
     }
 }
 
 /// Login nativo: fondo local y formulario SwiftUI con la validación existente.
 private struct VMExternalExactLoginView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Binding var key: String
     let busy: Bool
     let errorMessage: String?
@@ -416,36 +521,44 @@ private struct VMExternalExactLoginView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let height = geometry.size.height
-            ZStack {
-                Color.black
+        Group {
+            if compassGate.unlocked {
+                GeometryReader { geometry in
+                    let width = geometry.size.width
+                    let height = geometry.size.height
+                    ZStack {
+                        Color.black
 
-                ScrollView {
-                    VStack(spacing: 0) {
-                        Color.clear
-                            .frame(height: keyFocused
-                                   ? 16 : max(16, min(height * 0.29, height - 420)))
-                            .accessibilityHidden(true)
-                        // El arte de LUCIO forma parte del fondo completo;
-                        // el formulario nativo permanece superpuesto y conserva la validación.
-                        loginPanel(width: width)
-                        Spacer(minLength: 28)
+                        ScrollView {
+                            VStack(spacing: 0) {
+                                Color.clear
+                                    .frame(height: keyFocused
+                                           ? 16 : max(16, min(height * 0.29, height - 420)))
+                                    .accessibilityHidden(true)
+                                loginPanel(width: width)
+                                Spacer(minLength: 28)
+                            }
+                            .frame(minHeight: height, alignment: .top)
+                            .frame(maxWidth: .infinity)
+                        }
+                        .scrollIndicators(.hidden)
+                        .scrollDismissesKeyboard(.interactively)
                     }
-                    .frame(minHeight: height, alignment: .top)
-                    .frame(maxWidth: .infinity)
+                    .frame(width: width, height: height)
                 }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
+            } else {
+                LucioCompassGateView(gate: compassGate)
             }
-            .frame(width: width, height: height)
         }
         .background(.black)
         .ignoresSafeArea(.container)
         .preferredColorScheme(.dark)
         .onAppear { compassGate.start() }
         .onDisappear { compassGate.stop() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active && !compassGate.unlocked { compassGate.start() }
+            else { compassGate.stop() }
+        }
     }
 
     private func loginPanel(width: CGFloat) -> some View {
@@ -473,11 +586,6 @@ private struct VMExternalExactLoginView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !compassGate.unlocked {
-                LucioCompassGateView(gate: compassGate)
-            }
-
-            if compassGate.unlocked {
             HStack(spacing: 12) {
                 Image(systemName: "key.horizontal")
                     .font(.system(size: 16, weight: .medium))
@@ -502,7 +610,6 @@ private struct VMExternalExactLoginView: View {
                 RoundedRectangle(cornerRadius: 13)
                     .strokeBorder(keyFocused ? red : .white.opacity(0.19), lineWidth: 1)
             }
-            }
 
             if busy {
                 HStack(spacing: 10) {
@@ -515,7 +622,6 @@ private struct VMExternalExactLoginView: View {
                 .accessibilityLabel("Verificando KEY")
             }
 
-            if compassGate.unlocked {
             Button(action: submitKey) {
                 HStack(spacing: 10) {
                     if busy {
@@ -541,7 +647,6 @@ private struct VMExternalExactLoginView: View {
             .buttonStyle(.plain)
             .disabled(!canEnter)
             .accessibilityLabel(busy ? "Verificando KEY" : "Activar")
-            }
 
             if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
