@@ -1620,7 +1620,7 @@ private enum DRTCombinedSelectionError: LocalizedError {
 /// Aplica únicamente las categorías incluidas en la selección guardada.
 enum DRTCombinedPatchCoordinator {
     static func apply(_ slots: [DRTBundledPatchSlot]) throws {
-        // ACTIVAR en la app consulta el catálogo vigente de Render y valida
+        // ACTIVAR en la app consulta el catálogo vigente del servidor y valida
         // los paquetes remotos antes de escribir. DESACTIVAR sigue siendo local.
         try DRTBundledPatchService.recoverInterruptedTransactions(in: slots.map(\.group))
         let allowedHolograms: Set<DRTBundledPatchSlot> = [

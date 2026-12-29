@@ -548,7 +548,7 @@ private struct VMExternalExactLoginView: View {
                     ZStack {
                         Color.black
                         DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                               isPlaying: scenePhase == .active)
+                                               isPlaying: scenePhase == .active, fit: true)
                             .ignoresSafeArea()
                             .allowsHitTesting(false)
                         Color.black.opacity(0.44)
@@ -1880,8 +1880,15 @@ final class DRTLoopingBackdropUIView: UIView {
     private var queuePlayer: AVQueuePlayer?
     private var looper: AVPlayerLooper?
     private var shouldPlay = false
+    // El clip de fondo es cuadrado: con resizeAspectFill en vertical solo se
+    // ve una franja. Con fit se ve el video entero, sin recortar.
+    private var fit = false
 
-    func configure(videoName newName: String, isPlaying: Bool) {
+    func configure(videoName newName: String, isPlaying: Bool, fit: Bool = false) {
+        if self.fit != fit {
+            self.fit = fit
+            (layer as? AVPlayerLayer)?.videoGravity = fit ? .resizeAspect : .resizeAspectFill
+        }
         if videoName != newName {
             stop()
             // El video Estrellas de 3106 vive en Assets.xcassets como NSDataAsset.
@@ -1940,16 +1947,18 @@ final class DRTLoopingBackdropUIView: UIView {
 struct DRTLoopingBackdropView: UIViewRepresentable {
     let videoName: String
     let isPlaying: Bool
+    /// true = el video se ve entero (resizeAspect) en vez de recortarse.
+    var fit: Bool = false
 
     func makeUIView(context: Context) -> DRTLoopingBackdropUIView {
         let view = DRTLoopingBackdropUIView()
         view.isUserInteractionEnabled = true
-        view.configure(videoName: videoName, isPlaying: isPlaying)
+        view.configure(videoName: videoName, isPlaying: isPlaying, fit: fit)
         return view
     }
 
     func updateUIView(_ view: DRTLoopingBackdropUIView, context: Context) {
-        view.configure(videoName: videoName, isPlaying: isPlaying)
+        view.configure(videoName: videoName, isPlaying: isPlaying, fit: fit)
     }
 
     static func dismantleUIView(_ view: DRTLoopingBackdropUIView, coordinator: ()) {
@@ -2707,7 +2716,7 @@ private struct NexusNativeHome: View {
                     .overlay(Capsule().strokeBorder(ruby.opacity(0.8)))
             }
             if choices.isEmpty {
-                Text("No hay hologramas habilitados en el catálogo de Render.")
+                Text("No hay hologramas habilitados en el catálogo del servidor.")
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
                     .frame(maxWidth: .infinity, minHeight: 76).multilineTextAlignment(.center)
                     .background(glass, in: RoundedRectangle(cornerRadius: 15))
@@ -4211,7 +4220,7 @@ private struct DRTExternalPanel: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
-            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo", isPlaying: scenePhase == .active)
+            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo", isPlaying: scenePhase == .active, fit: true)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
             if let nativePage {
