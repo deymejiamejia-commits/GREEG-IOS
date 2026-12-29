@@ -1883,8 +1883,8 @@ final class DRTLoopingBackdropUIView: UIView {
     private var queuePlayer: AVQueuePlayer?
     private var looper: AVPlayerLooper?
     private var shouldPlay = false
-    // El clip de fondo es cuadrado: con resizeAspectFill en vertical solo se
-    // ve una franja. Con fit se ve el video entero, sin recortar.
+    // Aspect fill cubre pantallas verticales sin franjas; aspect fit conserva
+    // el cuadro completo cuando una vista lo solicite expresamente.
     private var fit = false
 
     func configure(videoName newName: String, isPlaying: Bool, fit: Bool = false) {
@@ -4244,10 +4244,10 @@ private struct DRTExternalPanel: View {
     var body: some View {
         ZStack(alignment: .top) {
             DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                   isPlaying: scenePhase == .active, fit: true)
+                                   isPlaying: scenePhase == .active, fit: false)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
-            Color.black.opacity(0.18)
+            Color.black.opacity(0.08)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
             if let nativePage {
