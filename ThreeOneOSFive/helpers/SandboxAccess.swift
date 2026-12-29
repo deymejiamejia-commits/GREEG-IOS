@@ -155,22 +155,35 @@ enum SandboxAccess {
         let clean = path.hasSuffix("/") && path.count > 1 ? String(path.dropLast()) : path
         switch backend {
         case .kernel:
+            // El kernel da acceso de sandbox sin token: no hace falta nada mas.
             return -1
         case .badQuery:
             var pathC = clean.utf8CString.map { Int8($0) }
-            return bad_query(&pathC, true, nil, false)
+            let handle = bad_query(&pathC, true, nil, false)
+            if handle >= 0 { return handle }
+            return otrasVias(path: clean)
         case .worseQuery:
             let handle = FFWorseQueryGrantPath(clean, false)
             if handle >= 0 { return handle }
-            // worse_query necesita un App Group provisionado. bad_query no
-            // tiene filtro de version, asi que sirve de respaldo: con el
-            // paquete se puede escribir igual en el contenedor del juego.
+            // worse_query necesita un App Group provisionado. Se recuerda el
+            // motivo para poder explicarlo en pantalla.
             lastFailureReason = FFWorseQueryFailureReason()
-            var pathC = clean.utf8CString.map { Int8($0) }
-            return bad_query(&pathC, true, nil, false)
+            return otrasVias(path: clean)
         case .unsupported:
-            return -1
+            return otrasVias(path: clean)
         }
+    }
+
+    /// Si la via de esta version no concede acceso se prueban las demas:
+    /// asi el contenedor del juego se abre tambien en versiones sin via
+    /// verificada, en vez de quedarse sin poder escribir nada.
+    private static func otrasVias(path: String) -> Int64 {
+        var pathC = path.utf8CString.map { Int8($0) }
+        let bad = bad_query(&pathC, true, nil, false)
+        if bad >= 0 { return bad }
+        let worse = FFWorseQueryGrantPath(path, false)
+        if worse >= 0 { return worse }
+        return -1
     }
 
     static func release(_ handle: Int64) {

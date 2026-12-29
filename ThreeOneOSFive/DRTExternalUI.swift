@@ -4967,8 +4967,8 @@ private struct DRTExternalPanel: View {
         if appState.kernelExploitRunning { return "PREPARÁNDOSE" }
         switch appState.exploitStatus {
         case .notStarted: return "NO INICIADO"
-        case .success: return "LISTO"
-        case .failed: return "FALLÓ LA PREPARACIÓN"
+        case .success: return "LISTO · " + SandboxAccess.backend.displayName
+        case .failed: return "FALLÓ LA PREPARACIÓN · " + SandboxAccess.backend.displayName
         case .unsupported:
             let version = AppInfo.versionTuple
             if ExploitSupportPolicy.isIOS27PublicTestVersion(
