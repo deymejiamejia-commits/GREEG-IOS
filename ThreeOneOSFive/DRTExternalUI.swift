@@ -532,7 +532,7 @@ private struct VMExternalExactLoginView: View {
                                                isPlaying: scenePhase == .active)
                             .ignoresSafeArea()
                             .allowsHitTesting(false)
-                        Color.black.opacity(0.30)
+                        Color.black.opacity(0.44)
                             .ignoresSafeArea()
                             .allowsHitTesting(false)
 
@@ -2593,11 +2593,13 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
+    // El violeta es el color principal: se mantiene puro y luminoso.
     private let ruby = Color(red: 0.84, green: 0.09, blue: 1.0)
     private let mint = Color(red: 0.30, green: 1.0, blue: 0.66)
-    private let glass = Color(red: 0.085, green: 0.025, blue: 0.14).opacity(0.91)
+    // Los vidrios y los paneles se oscurecen para que el violeta destaque.
+    private let glass = Color(red: 0.042, green: 0.012, blue: 0.072).opacity(0.95)
     private let blue = Color(red: 0.34, green: 0.84, blue: 1.0)
-    private let panel = Color(red: 0.075, green: 0.078, blue: 0.084)
+    private let panel = Color(red: 0.036, green: 0.038, blue: 0.046)
 
     private struct Marker {
         let title: String
@@ -2902,8 +2904,9 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                // El video global permanece visible detrás del personaje.
-                Color.black.opacity(0.12)
+                // El video global permanece visible detrás del personaje, pero
+                // con un velo mas oscuro para que el marco violeta resalte.
+                Color.black.opacity(0.38)
                 RadialGradient(colors: [ruby.opacity(0.20), ruby.opacity(0.06), .clear],
                                center: .init(x: 0.50, y: 0.43), startRadius: 15,
                                endRadius: size.width * 0.76)
@@ -3032,10 +3035,10 @@ private struct NexusNativeHome: View {
             ZStack {
                 // Halo violeta en dos capas: el borde brilla mas y con mas
                 // calidad sin que el trazo se queme.
-                shape.stroke(ruby.opacity(0.92), lineWidth: 16)
-                    .blur(radius: 18)
-                shape.stroke(ruby.opacity(1.0), lineWidth: 8)
-                    .blur(radius: 7)
+                shape.stroke(ruby.opacity(0.95), lineWidth: 18)
+                    .blur(radius: 22)
+                shape.stroke(ruby.opacity(1.0), lineWidth: 9)
+                    .blur(radius: 6)
                 // Borde con degradado violeta -> blanco -> azul.
                 shape.strokeBorder(
                     LinearGradient(colors: [ruby, .white.opacity(0.98), blue.opacity(0.95), ruby],
@@ -3050,8 +3053,8 @@ private struct NexusNativeHome: View {
                        value: ambientPulse)
             .allowsHitTesting(false)
         }
-        .shadow(color: ruby.opacity(0.85), radius: 24)
-        .shadow(color: blue.opacity(0.50), radius: 38)
+        .shadow(color: ruby.opacity(0.95), radius: 28)
+        .shadow(color: blue.opacity(0.55), radius: 42)
         
     }
 
