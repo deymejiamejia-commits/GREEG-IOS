@@ -117,7 +117,10 @@ enum DRTPrivatePatchMetadata {
                    let parsed = try? JSONDecoder().decode(Catalog.self, from: raw),
                    isValid(parsed) {
                     current = parsed
-                    refreshedAt = Date()
+                    // Un catálogo guardado puede venir de otra versión del
+                    // servidor: se usa para dibujar, pero no cuenta como fresco
+                    // para que la app lo vuelva a pedir antes de aplicar nada.
+                    refreshedAt = nil
                 }
             }
             guard current != nil, let refreshedAt else { return false }
@@ -226,8 +229,13 @@ enum DRTPrivatePatchMetadata {
                 insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
                 status = SecItemAdd(insert as CFDictionary, nil)
             }
-            guard status == errSecSuccess else {
-                throw DRTBundledPatchError.unexpectedContents
+            // Si el Keychain no deja guardar el catálogo (la app se re-firmó o
+            // el Keychain está bloqueado) no se pierde nada: el catálogo queda
+            // en memoria y se vuelve a pedir al servidor en la siguiente
+            // activación. Antes esto abortaba y la app se quedaba sin
+            // hologramas ni AIM aunque el servidor respondió bien.
+            if status != errSecSuccess {
+                NSLog("%@", "catalogo del servidor: no se pudo guardar en el Keychain (\(status))")
             }
             lock.lock()
             current = parsed
