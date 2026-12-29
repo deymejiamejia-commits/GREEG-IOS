@@ -3099,52 +3099,12 @@ private struct NexusNativeHome: View {
     }
 
     private func stageBackdrop(size: CGSize) -> some View {
-        ZStack {
-            // El rayo del video va detras del personaje y de sus opciones, no
-            // detras de toda la app. Es cuadrado (4096x4096) y con resizeAspect
-            // se ve entero, sin recortar.
-            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                   isPlaying: scenePhase == .active, fit: true)
-                .blur(radius: 1)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            // Velo suave: el personaje tiene que leerse por encima del rayo.
-            LinearGradient(colors: [.black.opacity(0.40), .black.opacity(0.08), .black.opacity(0.50)],
-                           startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [ruby.opacity(0.48), deepPurple.opacity(0.30), .clear],
-                           center: .init(x: 0.5, y: 0.78), startRadius: 10,
-                           endRadius: size.width * 0.76)
-            ForEach(0..<7, id: \.self) { index in
-                let shift = CGFloat(index - 3)
-                RoundedRectangle(cornerRadius: 90)
-                    .fill(LinearGradient(colors: [ruby.opacity(0.02), ruby.opacity(0.30), .clear],
-                                         startPoint: .bottom, endPoint: .top))
-                    .frame(width: 24, height: size.height * 0.75)
-                    .blur(radius: 16)
-                    .rotationEffect(.degrees(Double(shift) * 12))
-                    .position(x: size.width * 0.5 + shift * size.width * 0.12,
-                              y: size.height * 0.43)
-            }
-            Ellipse()
-                .fill(ruby.opacity(0.50)).blur(radius: 26)
-                .frame(width: size.width * 0.80, height: 35)
-                .position(x: size.width * 0.5, y: size.height * 0.87)
-            Ellipse()
-                .fill(LinearGradient(colors: [deepPurple, ruby.opacity(0.48), .black],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: size.width * 0.82, height: 52)
-                .overlay(Ellipse().strokeBorder(neonPink, lineWidth: 2)
-                    .shadow(color: neonPink, radius: 12))
-                .position(x: size.width * 0.5, y: size.height * 0.88)
-            Ellipse()
-                .strokeBorder(ruby.opacity(0.95), lineWidth: 2)
-                .frame(width: size.width * 0.61, height: 27)
-                .shadow(color: neonPink, radius: 10)
-                .position(x: size.width * 0.5, y: size.height * 0.85)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-
+        // El escenario no pinta nada: el video de fondo de la pantalla es el
+        // fondo del personaje y de sus opciones (Cuello, Cabeza, Pecho, Drag).
+        // Sin degradado, sin rayas, sin elipse y sin recuadro.
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private var profileCard: some View {
@@ -4242,9 +4202,16 @@ private struct DRTExternalPanel: View {
             // Fondo electrico a pantalla completa: el video detras y el morado
             // encima. No hay ningun cuadro: el personaje y sus opciones flotan
             // sobre este fondo.
-            LinearGradient(colors: [.black.opacity(0.74),
-                                    Color(red: 0.12, green: 0.015, blue: 0.30).opacity(0.52),
-                                    .black.opacity(0.80)],
+            // El video (el rayo morado) es el fondo de toda la pantalla y el
+            // morado electrico va encima. El escenario no pinta nada encima:
+            // el personaje y sus opciones quedan sueltos sobre este fondo.
+            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
+                                   isPlaying: scenePhase == .active, fit: true)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            LinearGradient(colors: [.black.opacity(0.52),
+                                    Color(red: 0.12, green: 0.015, blue: 0.30).opacity(0.34),
+                                    .black.opacity(0.58)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
