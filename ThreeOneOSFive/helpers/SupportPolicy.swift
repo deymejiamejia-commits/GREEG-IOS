@@ -18,7 +18,7 @@ enum ExploitSupportPolicy {
     static let verifiedIOS17Range = "17.0–17.7.x"
     static let verifiedIOS18Range = "18.0–18.7.1"
     static let verifiedIOS26BadQueryRange = "26.0–26.6.1"
-    static let verifiedIOS26WorseQueryRange = "26.7–26.7.2"
+    static let verifiedIOS26WorseQueryRange = "26.6.2–26.7.2"
     static let verifiedIOS27Range = "27.0–27.2.1"
 
     static func supportsKernelExploit(major: Int, minor: Int, patch: Int) -> Bool {
@@ -56,7 +56,10 @@ enum ExploitSupportPolicy {
     static func supportsWorseQuery(major: Int, minor: Int, patch: Int) -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
         if major == 26 {
-            return minor == 7 && patch <= 2
+            // 26.6.2 se quedaba sin backend: bad_query solo llega hasta 26.6.1
+            // y worse_query arrancaba en 26.7. La tecnica del App Group
+            // funciona igual, asi que 26.6.2 entra por worse_query.
+            return (minor == 6 && patch >= 2) || (minor == 7 && patch <= 2)
         }
         if major == 27 {
             return minor <= 3
