@@ -1978,30 +1978,30 @@ private struct VMCharacterModelView: UIViewRepresentable {
         let key = SCNNode()
         key.light = SCNLight()
         key.light?.type = .omni
-        key.light?.intensity = 550
+        key.light?.intensity = 620
         key.position = SCNVector3(2.3, 3.0, 4.0)
         scene.rootNode.addChildNode(key)
 
         let fill = SCNNode()
         fill.light = SCNLight()
         fill.light?.type = .omni
-        fill.light?.intensity = 180
+        fill.light?.intensity = 220
         fill.position = SCNVector3(-2.0, 1.2, 2.5)
         scene.rootNode.addChildNode(fill)
 
         let violetRim = SCNNode()
         violetRim.light = SCNLight()
         violetRim.light?.type = .omni
-        violetRim.light?.intensity = 0
-        violetRim.light?.color = UIColor(red: 0.55, green: 0.25, blue: 0.9, alpha: 1)
+        violetRim.light?.intensity = 210
+        violetRim.light?.color = UIColor(red: 0.82, green: 0.12, blue: 1.0, alpha: 1)
         violetRim.position = SCNVector3(-2.8, 1.4, -2.2)
         scene.rootNode.addChildNode(violetRim)
 
         let magentaRim = SCNNode()
         magentaRim.light = SCNLight()
         magentaRim.light?.type = .omni
-        magentaRim.light?.intensity = 0
-        magentaRim.light?.color = UIColor(red: 0.55, green: 0.25, blue: 0.9, alpha: 1)
+        magentaRim.light?.intensity = 145
+        magentaRim.light?.color = UIColor(red: 0.28, green: 0.82, blue: 1.0, alpha: 1)
         magentaRim.position = SCNVector3(2.6, 0.9, -2.0)
         scene.rootNode.addChildNode(magentaRim)
 
@@ -2590,10 +2590,10 @@ private struct NexusNativeHome: View {
     @State private var rotation = 0.0
     @GestureState private var dragOffset = 0.0
 
-    private let ruby = Color(red: 0.72, green: 0.28, blue: 1.0)
-    private let mint = Color(red: 0.68, green: 0.38, blue: 1.0)
-    private let glass = Color(red: 0.065, green: 0.025, blue: 0.095).opacity(0.88)
-    private let blue = Color(red: 0.78, green: 0.80, blue: 0.84)
+    private let ruby = Color(red: 0.84, green: 0.09, blue: 1.0)
+    private let mint = Color(red: 0.30, green: 1.0, blue: 0.66)
+    private let glass = Color(red: 0.085, green: 0.025, blue: 0.14).opacity(0.91)
+    private let blue = Color(red: 0.34, green: 0.84, blue: 1.0)
     private let panel = Color(red: 0.075, green: 0.078, blue: 0.084)
 
     private struct Marker {
@@ -2901,21 +2901,27 @@ private struct NexusNativeHome: View {
             ZStack {
                 // El video global permanece visible detrás del personaje.
                 Color.black.opacity(0.12)
+                RadialGradient(colors: [ruby.opacity(0.20), ruby.opacity(0.06), .clear],
+                               center: .init(x: 0.50, y: 0.43), startRadius: 15,
+                               endRadius: size.width * 0.76)
+                    .allowsHitTesting(false)
                 HStack(spacing: 8) {
                     Label("CHARACTER", systemImage: "person.crop.square")
                         .font(.system(size: 9, weight: .heavy))
                         .tracking(1)
-                        .foregroundStyle(Color(red: 0.70, green: 0.30, blue: 1.0))
+                        .foregroundStyle(ruby)
                         .padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(Color(red: 0.70, green: 0.30, blue: 1.0).opacity(0.08), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color(red: 0.70, green: 0.30, blue: 1.0).opacity(0.35)))
+                        .background(ruby.opacity(0.18), in: Capsule())
+                        .overlay(Capsule().strokeBorder(ruby.opacity(0.78), lineWidth: 1.2))
+                        .shadow(color: ruby.opacity(0.70), radius: 8)
                     Label("3D LIVE", systemImage: "cube.transparent")
                         .font(.system(size: 9, weight: .heavy))
                         .tracking(1)
                         .foregroundStyle(ruby)
                         .padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(ruby.opacity(0.08), in: Capsule())
-                        .overlay(Capsule().strokeBorder(ruby.opacity(0.35)))
+                        .background(blue.opacity(0.17), in: Capsule())
+                        .overlay(Capsule().strokeBorder(blue.opacity(0.75), lineWidth: 1.2))
+                        .shadow(color: blue.opacity(0.62), radius: 8)
                         .opacity(ambientPulse ? 1 : 0.88)
                         .animation(.easeInOut(duration: 1.35).repeatForever(autoreverses: true),
                                    value: ambientPulse)
@@ -2964,11 +2970,11 @@ private struct NexusNativeHome: View {
                         if selected {
                             line.addQuadCurve(to: target, control: CGPoint(x: canvasSize.width * 0.68, y: target.y))
                             let ring = CGRect(x: target.x - 8, y: target.y - 8, width: 16, height: 16)
-                            context.stroke(Path(ellipseIn: ring), with: .color(mint), lineWidth: 1.5)
-                            context.stroke(line, with: .color(mint.opacity(0.74)), lineWidth: 1.2)
+                            context.stroke(Path(ellipseIn: ring), with: .color(mint), lineWidth: 2)
+                            context.stroke(line, with: .color(mint.opacity(0.92)), lineWidth: 1.5)
                         } else {
                             line.addLine(to: target)
-                            context.stroke(line, with: .color(.white.opacity(0.18)), style: StrokeStyle(lineWidth: 0.8, dash: [4, 3]))
+                            context.stroke(line, with: .color(ruby.opacity(0.42)), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         }
                     }
                 }
@@ -2980,7 +2986,7 @@ private struct NexusNativeHome: View {
                         selection == marker.slot || selection == marker.antennaSlot
                     let x = marker.button.x * size.width
                     let y = max(58, marker.button.y * size.height)
-                    let color = selected ? mint : Color.white.opacity(0.48)
+                    let color = selected ? mint : Color.white.opacity(0.82)
                     Menu {
                         Button {
                             selectTarget(marker.slot.rawValue)
@@ -3004,8 +3010,8 @@ private struct NexusNativeHome: View {
                         .foregroundStyle(selected ? Color(red: 0.22, green: 0.84, blue: 0.44) : Color.white.opacity(0.9))
                         .padding(.horizontal, 11)
                         .frame(height: 27)
-                        .background(selected ? mint.opacity(0.16) : panel.opacity(0.96), in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? mint : Color.white.opacity(0.16), lineWidth: 1))
+                        .background(selected ? mint.opacity(0.22) : panel.opacity(0.96), in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? mint : ruby.opacity(0.52), lineWidth: selected ? 1.5 : 1))
                         .shadow(color: selected ? Color(red: 0.16, green: 0.98, blue: 0.43).opacity(0.48) : .black.opacity(0.20),
                                 radius: selected ? 10 : 2, y: 1)
                         .frame(minHeight: 44)
@@ -3019,16 +3025,24 @@ private struct NexusNativeHome: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay {
-            RoundedRectangle(cornerRadius: 22)
-                .strokeBorder(
-                    LinearGradient(colors: [
-                        Color(red: 0.70, green: 0.30, blue: 1.0).opacity(0.82),
-                        Color(red: 0.70, green: 0.30, blue: 1.0).opacity(0.48)
-                    ], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 1
-                )
-                .allowsHitTesting(false)
+            let shape = RoundedRectangle(cornerRadius: 22)
+            ZStack {
+                shape.stroke(ruby.opacity(0.95), lineWidth: 8)
+                    .blur(radius: 10)
+                shape.strokeBorder(
+                    LinearGradient(colors: [ruby, .white, blue, ruby],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 2.8)
+                shape.strokeBorder(.white.opacity(0.55), lineWidth: 0.7)
+                    .padding(4)
+            }
+            .opacity(ambientPulse ? 1 : 0.80)
+            .animation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true),
+                       value: ambientPulse)
+            .allowsHitTesting(false)
         }
+        .shadow(color: ruby.opacity(0.68), radius: 20)
+        .shadow(color: blue.opacity(0.36), radius: 32)
         
     }
 
