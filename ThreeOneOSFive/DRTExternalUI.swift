@@ -315,6 +315,10 @@ private final class LucioCompassGate: NSObject, ObservableObject, CLLocationMana
     private let geocoder = CLGeocoder()
     private var alignedSince: Date?
     private var lastGeocodedLocation: CLLocation?
+    private var latestHeading: Double?
+    private var lastRenderedHeading: Double?
+    private var lastRenderTime = 0.0
+    private var tracking = false
 
     override init() {
         super.init()
@@ -323,11 +327,13 @@ private final class LucioCompassGate: NSObject, ObservableObject, CLLocationMana
     }
 
     func start() {
+        guard !unlocked, !tracking else { return }
         guard CLLocationManager.headingAvailable() else {
             unavailable = true
             return
         }
         unavailable = false
+        tracking = true
         if manager.authorizationStatus == .notDetermined {
             manager.requestWhenInUseAuthorization()
         }
@@ -338,6 +344,7 @@ private final class LucioCompassGate: NSObject, ObservableObject, CLLocationMana
     }
 
     func stop() {
+        tracking = false
         alignedSince = nil
         manager.stopUpdatingHeading()
         manager.stopUpdatingLocation()
@@ -367,14 +374,23 @@ private final class LucioCompassGate: NSObject, ObservableObject, CLLocationMana
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
         guard newHeading.headingAccuracy >= 0 else { return }
         let value = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
-        heading = value
+        latestHeading = value
+        let now = Date().timeIntervalSinceReferenceDate
+        let change = lastRenderedHeading.map {
+            abs((value - $0 + 540).truncatingRemainder(dividingBy: 360) - 180)
+        } ?? 360
+        if change >= 1.5 && now - lastRenderTime >= 0.10 {
+            heading = value
+            lastRenderedHeading = value
+            lastRenderTime = now
+        }
         let distance = abs((value - 67 + 540).truncatingRemainder(dividingBy: 360) - 180)
         if distance <= 5 {
             if alignedSince == nil {
                 let started = Date()
                 alignedSince = started
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { [weak self] in
-                    guard let self, self.alignedSince == started, let current = self.heading else { return }
+                    guard let self, self.alignedSince == started, let current = self.latestHeading else { return }
                     let offset = abs((current - 67 + 540).truncatingRemainder(dividingBy: 360) - 180)
                     if offset <= 5 { self.unlocked = true; self.stop() }
                 }
@@ -418,39 +434,42 @@ private struct LucioCompassGateView: View {
     }
 
     private func dial(size: CGFloat) -> some View {
-        let center = size / 2
-        let tickRadius = size * 0.385
         return ZStack {
-            ForEach(0..<180, id: \.self) { index in
-                let degree = Double(index * 2)
-                let major = index.isMultiple(of: 15)
-                let medium = index.isMultiple(of: 5)
-                Rectangle()
-                    .fill(.white.opacity(major ? 0.98 : 0.82))
-                    .frame(width: major ? 1.6 : 0.9,
-                           height: major ? 19 : (medium ? 14 : 9))
-                    .rotationEffect(.degrees(degree - bearing))
-                    .position(point(degree, radius: tickRadius, center: center))
+            Canvas(opaque: false, rendersAsynchronously: true) { context, _ in
+                let center = size / 2
+                for index in 0..<180 {
+                    let angle = (Double(index * 2) - bearing) * .pi / 180
+                    let major = index.isMultiple(of: 15)
+                    let medium = index.isMultiple(of: 5)
+                    let outer = size * 0.405
+                    let inner = outer - (major ? 19 : (medium ? 14 : 9))
+                    var tick = Path()
+                    tick.move(to: CGPoint(x: center + CGFloat(sin(angle)) * inner,
+                                          y: center - CGFloat(cos(angle)) * inner))
+                    tick.addLine(to: CGPoint(x: center + CGFloat(sin(angle)) * outer,
+                                             y: center - CGFloat(cos(angle)) * outer))
+                    context.stroke(tick, with: .color(.white.opacity(major ? 0.98 : 0.82)),
+                                   lineWidth: major ? 1.6 : 0.9)
+                }
+                for index in 0..<12 {
+                    let label = Text("\(index * 30)")
+                        .font(.system(size: size * 0.045, weight: .light))
+                        .foregroundColor(.white)
+                    context.draw(label, at: point(Double(index * 30), radius: size * 0.475, center: center))
+                }
+                for (index, letter) in ["N", "E", "S", "O"].enumerated() {
+                    let label = Text(letter)
+                        .font(.system(size: size * 0.075, weight: .light))
+                        .foregroundColor(.white)
+                    context.draw(label, at: point(Double(index * 90), radius: size * 0.265, center: center))
+                }
             }
-            ForEach(0..<12, id: \.self) { index in
-                let degree = Double(index * 30)
-                Text("\(index * 30)")
-                    .font(.system(size: size * 0.045, weight: .light))
-                    .foregroundStyle(.white)
-                    .position(point(degree, radius: size * 0.475, center: center))
-            }
-            ForEach(["N", "E", "S", "O"], id: \.self) { letter in
-                let degrees: Double = letter == "E" ? 90 : (letter == "S" ? 180 : (letter == "O" ? 270 : 0))
-                Text(letter)
-                    .font(.system(size: size * 0.075, weight: .light))
-                    .foregroundStyle(.white)
-                    .position(point(degrees, radius: size * 0.265, center: center))
-            }
+            .frame(width: size, height: size)
             Image(systemName: "triangle.fill")
                 .font(.system(size: size * 0.035))
                 .foregroundStyle(.red)
                 .rotationEffect(.degrees(-90))
-                .position(point(0, radius: size * 0.445, center: center))
+                .position(point(0, radius: size * 0.445, center: size / 2))
             Circle().fill(Color(white: 0.13)).frame(width: size * 0.22)
             Rectangle().fill(.white.opacity(0.55)).frame(width: 1, height: size * 0.36)
             Rectangle().fill(.white.opacity(0.55)).frame(width: size * 0.36, height: 1)
