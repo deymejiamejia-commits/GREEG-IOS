@@ -2595,6 +2595,8 @@ private struct NexusNativeHome: View {
 
     // El violeta es el color principal: se mantiene puro y luminoso.
     private let ruby = Color(red: 0.84, green: 0.09, blue: 1.0)
+    private let neonPink = Color(red: 1.0, green: 0.18, blue: 0.98)
+    private let deepPurple = Color(red: 0.12, green: 0.015, blue: 0.30)
     private let mint = Color(red: 0.30, green: 1.0, blue: 0.66)
     // Los vidrios y los paneles se oscurecen para que el violeta destaque.
     private let glass = Color(red: 0.042, green: 0.012, blue: 0.072).opacity(0.95)
@@ -2641,18 +2643,15 @@ private struct NexusNativeHome: View {
     var body: some View {
         GeometryReader { viewport in
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 9) {
-                    header
-                        .offset(y: introVisible ? 0 : -12)
-                        .opacity(introVisible ? 1 : 0)
+                VStack(spacing: 12) {
                     characterStage
-                        .frame(height: min(650, max(320, (viewport.size.width - 24) * 1.04)))
+                        .frame(height: min(650, max(390, (viewport.size.width - 24) * 1.18)))
                         .scaleEffect(introVisible ? 1 : 0.96)
                         .opacity(introVisible ? 1 : 0)
                     hologramPicker
                     homeActionDock
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 8)
                 .padding(.vertical, 10)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
@@ -2678,11 +2677,15 @@ private struct NexusNativeHome: View {
         let choices = appearance.hologramOptions
         return VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Text("HOLOGRAMAS").font(.system(size: 12, weight: .black, design: .rounded))
-                    .tracking(1.1).foregroundStyle(.white)
+                Text("HOLOGRAMAS").font(.system(size: 19, weight: .black, design: .rounded))
+                    .italic().tracking(0.8).foregroundStyle(.white)
+                    .shadow(color: neonPink.opacity(0.85), radius: 7)
                 Spacer()
                 Text("\(choices.count) DISPONIBLES")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(ruby)
+                    .font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.white)
+                    .padding(.horizontal, 9).padding(.vertical, 6)
+                    .background(deepPurple, in: Capsule())
+                    .overlay(Capsule().strokeBorder(ruby.opacity(0.8)))
             }
             if choices.isEmpty {
                 Text("No hay hologramas habilitados en el catálogo de Render.")
@@ -2728,9 +2731,10 @@ private struct NexusNativeHome: View {
                                         .font(.system(size: 9, weight: .heavy, design: .monospaced))
                                         .foregroundStyle(selected ? ruby : .white.opacity(0.70))
                                 }
-                                .padding(8).background(glass, in: RoundedRectangle(cornerRadius: 16))
+                                .padding(8).background(deepPurple.opacity(0.94), in: RoundedRectangle(cornerRadius: 16))
                                 .overlay(RoundedRectangle(cornerRadius: 16)
-                                    .strokeBorder(selected ? ruby : Color.white.opacity(0.13), lineWidth: selected ? 1.8 : 1))
+                                    .strokeBorder(selected ? neonPink : ruby.opacity(0.60), lineWidth: selected ? 2.4 : 1.3))
+                                .shadow(color: selected ? neonPink.opacity(0.85) : ruby.opacity(0.25), radius: selected ? 14 : 5)
                                 .frame(width: 168)
                             }
                             .buttonStyle(.plain).disabled(isWorking)
@@ -2743,9 +2747,11 @@ private struct NexusNativeHome: View {
                 .frame(height: 204)
             }
         }
-        .padding(11).background(glass, in: RoundedRectangle(cornerRadius: 18))
+        .padding(13).background(deepPurple.opacity(0.88), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18)
-            .strokeBorder(ruby.opacity(0.38), lineWidth: 1))
+            .strokeBorder(LinearGradient(colors: [neonPink, ruby, blue],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
+        .shadow(color: ruby.opacity(0.55), radius: 13)
     }
 
     private func catalogFallbackArtwork(_ id: String) -> some View {
@@ -2770,8 +2776,8 @@ private struct NexusNativeHome: View {
         }
         .padding(9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.1)))
+        .background(Color.black.opacity(0.48), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(ruby.opacity(0.68), lineWidth: 1.2))
     }
 
     private var homeActionDock: some View {
@@ -2811,14 +2817,14 @@ private struct NexusNativeHome: View {
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(
                             LinearGradient(
-                                colors: [ruby,
-                                         Color(red: 0.52, green: 0.02, blue: 0.06)],
+                                colors: [neonPink, ruby, deepPurple],
                                 startPoint: .topLeading, endPoint: .bottomTrailing
                             ),
                             in: RoundedRectangle(cornerRadius: 15, style: .continuous)
                         )
                         .overlay(RoundedRectangle(cornerRadius: 15)
-                            .strokeBorder(ruby.opacity(0.55)))
+                            .strokeBorder(.white.opacity(0.75), lineWidth: 1.5))
+                        .shadow(color: neonPink.opacity(0.85), radius: 12)
                 }
                 .opacity(canActivate ? 1 : 0.52)
                 .disabled(isWorking || !canActivate)
@@ -2828,20 +2834,22 @@ private struct NexusNativeHome: View {
                         .tracking(0.3)
                         .foregroundStyle(.white.opacity(0.90))
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.white.opacity(0.06),
+                        .background(deepPurple.opacity(0.9),
                                     in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(.white.opacity(0.17)))
+                            .strokeBorder(ruby.opacity(0.62), lineWidth: 1.2))
                 }
                 .opacity(activeSlot == nil && activeHologramSlot == nil ? 0.52 : 1)
                 .disabled(isWorking || (activeSlot == nil && activeHologramSlot == nil))
             }
         }
         .padding(14)
-        .background(glass,
+        .background(deepPurple.opacity(0.88),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(ruby.opacity(0.26)))
+            .strokeBorder(LinearGradient(colors: [neonPink, ruby, blue],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
+        .shadow(color: ruby.opacity(0.52), radius: 13)
     }
 
     private var activeCombinationCard: some View {
@@ -2904,13 +2912,7 @@ private struct NexusNativeHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                // El video global permanece visible detrás del personaje, pero
-                // con un velo mas oscuro para que el marco violeta resalte.
-                Color.black.opacity(0.38)
-                RadialGradient(colors: [ruby.opacity(0.20), ruby.opacity(0.06), .clear],
-                               center: .init(x: 0.50, y: 0.43), startRadius: 15,
-                               endRadius: size.width * 0.76)
-                    .allowsHitTesting(false)
+                stageBackdrop(size: size)
                 HStack(spacing: 8) {
                     Label("CHARACTER", systemImage: "person.crop.square")
                         .font(.system(size: 9, weight: .heavy))
@@ -2939,6 +2941,7 @@ private struct NexusNativeHome: View {
                 .padding(11)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .allowsHitTesting(false)
+                .zIndex(2)
                 ZStack {
                     if !characterLoaded {
                         ProgressView().tint(blue)
@@ -2947,7 +2950,7 @@ private struct NexusNativeHome: View {
                         characterLoaded = true
                     }
                 }
-                .frame(width: size.width * 0.78, height: size.height * 0.78)
+                .frame(width: size.width * 0.88, height: size.height * 0.84)
                 .position(x: size.width / 2, y: size.height * 0.46)
                 .allowsHitTesting(false)
                 .accessibilityLabel("Personaje GREGG")
@@ -2963,6 +2966,14 @@ private struct NexusNativeHome: View {
                             rotation = (rotation + Double(value.translation.width) * 0.012)
                                 .truncatingRemainder(dividingBy: 2 * .pi)
                         })
+
+                HStack {
+                    stageTurnButton("chevron.left", angle: -.pi / 4)
+                    Spacer()
+                    stageTurnButton("chevron.right", angle: .pi / 4)
+                }
+                .padding(.horizontal, 5)
+                .position(x: size.width / 2, y: size.height * 0.63)
 
                 Canvas { context, canvasSize in
                     for marker in markers {
@@ -3029,33 +3040,63 @@ private struct NexusNativeHome: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay {
-            let shape = RoundedRectangle(cornerRadius: 22)
-            ZStack {
-                // Halo violeta en dos capas: el borde brilla mas y con mas
-                // calidad sin que el trazo se queme.
-                shape.stroke(ruby.opacity(0.95), lineWidth: 18)
-                    .blur(radius: 22)
-                shape.stroke(ruby.opacity(1.0), lineWidth: 9)
-                    .blur(radius: 6)
-                // Borde con degradado violeta -> blanco -> azul.
-                shape.strokeBorder(
-                    LinearGradient(colors: [ruby, .white.opacity(0.98), blue.opacity(0.95), ruby],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 3.4)
-                // Filete blanco fino por dentro.
-                shape.strokeBorder(.white.opacity(0.82), lineWidth: 1.0)
-                    .padding(5)
+        .clipped()
+    }
+
+    private func stageTurnButton(_ symbol: String, angle: Double) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.28)) {
+                rotation = (rotation + angle).truncatingRemainder(dividingBy: 2 * .pi)
             }
-            .opacity(ambientPulse ? 1 : 0.86)
-            .animation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true),
-                       value: ambientPulse)
-            .allowsHitTesting(false)
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 27, weight: .medium))
+                .foregroundStyle(neonPink)
+                .shadow(color: neonPink, radius: 9)
+                .frame(width: 38, height: 50)
         }
-        .shadow(color: ruby.opacity(0.95), radius: 28)
-        .shadow(color: blue.opacity(0.55), radius: 42)
-        
+        .buttonStyle(.plain)
+        .accessibilityLabel(angle < 0 ? "Girar personaje a la izquierda" : "Girar personaje a la derecha")
+    }
+
+    private func stageBackdrop(size: CGSize) -> some View {
+        ZStack {
+            LinearGradient(colors: [.black, deepPurple, .black],
+                           startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [ruby.opacity(0.48), deepPurple.opacity(0.30), .clear],
+                           center: .init(x: 0.5, y: 0.78), startRadius: 10,
+                           endRadius: size.width * 0.76)
+            ForEach(0..<7, id: \.self) { index in
+                let shift = CGFloat(index - 3)
+                RoundedRectangle(cornerRadius: 90)
+                    .fill(LinearGradient(colors: [ruby.opacity(0.02), ruby.opacity(0.30), .clear],
+                                         startPoint: .bottom, endPoint: .top))
+                    .frame(width: 24, height: size.height * 0.75)
+                    .blur(radius: 16)
+                    .rotationEffect(.degrees(Double(shift) * 12))
+                    .position(x: size.width * 0.5 + shift * size.width * 0.12,
+                              y: size.height * 0.43)
+            }
+            Ellipse()
+                .fill(ruby.opacity(0.50)).blur(radius: 26)
+                .frame(width: size.width * 0.80, height: 35)
+                .position(x: size.width * 0.5, y: size.height * 0.87)
+            Ellipse()
+                .fill(LinearGradient(colors: [deepPurple, ruby.opacity(0.48), .black],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: size.width * 0.82, height: 52)
+                .overlay(Ellipse().strokeBorder(neonPink, lineWidth: 2)
+                    .shadow(color: neonPink, radius: 12))
+                .position(x: size.width * 0.5, y: size.height * 0.88)
+            Ellipse()
+                .strokeBorder(ruby.opacity(0.95), lineWidth: 2)
+                .frame(width: size.width * 0.61, height: 27)
+                .shadow(color: neonPink, radius: 10)
+                .position(x: size.width * 0.5, y: size.height * 0.85)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+
     }
 
     private var profileCard: some View {
