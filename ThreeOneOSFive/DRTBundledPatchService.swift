@@ -867,9 +867,9 @@ enum DRTContainerAccessError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .containerNotResolved(let bundleID):
-            return "No se pudo identificar el contenedor autorizado para la aplicación (\\(bundleID)). Comprueba que la aplicación esté instalada y que el paquete use su identificador correcto."
+            return "No se pudo identificar el contenedor autorizado para la aplicación (\(bundleID)). Comprueba que la aplicación esté instalada y que el paquete use su identificador correcto."
         case .accessGrantDenied(let bundleID):
-            return "iOS no concedió permiso para acceder al contenedor de la aplicación (\\(bundleID)). Comprueba que el acceso de la app esté preparado para esta versión de iOS. No se modificó ningún archivo."
+            return "iOS no concedió permiso para acceder al contenedor de la aplicación (\(bundleID)). Comprueba que el acceso de la app esté preparado para esta versión de iOS. No se modificó ningún archivo."
         }
     }
 }

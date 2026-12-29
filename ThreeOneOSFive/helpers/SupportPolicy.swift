@@ -32,6 +32,14 @@ enum ExploitSupportPolicy {
             return minor < 7 || (minor == 7 && patch <= 1)
         }
 
+        // iOS 26.0: los offsets de kernel ya estan en offsets.m (la tabla
+        // llega hasta 26.1) y kexploit_opa334 tiene su rama para 26.x. Con
+        // bad_query el contenedor de Free Fire se deniega, asi que la cadena
+        // de kernel es la via que deja escribir en el juego.
+        if major == 26 {
+            return minor == 0
+        }
+
         return false
     }
 
