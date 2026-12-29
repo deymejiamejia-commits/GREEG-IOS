@@ -101,10 +101,13 @@ class LocalVisualAssetsTests(unittest.TestCase):
     def test_login_is_native(self):
         login = UI.split("private struct VMExternalExactLoginView:", 1)[1].split(
             "private var officialLinks:", 1)[0]
-        # La brújula abre un formulario nativo con el video local de rayos.
+        # La brújula abre un formulario nativo sobre el morado a pantalla
+        # completa: sin video de fondo.
         for string in ('TextField(', 'onEnter()', 'Text("ENTRAR")',
-                       'LUCIO EXTERNAL', 'DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"'):
+                       'LUCIO EXTERNAL'):
             self.assertIn(string, login)
+        self.assertIn("LinearGradient(colors: [.black, deepPurple, .black]", login)
+        self.assertNotIn("DRTLoopingBackdropView(", login)
         self.assertNotIn('BOLSA EXTERNAL', login)
         self.assertNotIn('ITunesLoginBackdrop', login)
 

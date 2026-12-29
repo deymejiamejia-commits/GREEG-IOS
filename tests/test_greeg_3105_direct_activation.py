@@ -188,6 +188,13 @@ class DirectActivationTests(unittest.TestCase):
             "private func hologramTile(", 1
         )[1].split("private func hologramCardArtwork(", 1)[0])
 
+    def test_background_is_full_screen_without_video(self):
+        # Se quito el video del fondo: la interfaz va a pantalla completa con el
+        # morado de fondo, sin video y sin marco negro.
+        self.assertNotIn("DRTLoopingBackdropView(", UI)
+        self.assertIn("LinearGradient(colors: [.black, deepPurple, .black]", UI)
+        self.assertIn("LinearGradient(colors: [.black, deepPurple, .black]", UI)
+
     def test_global_video_backdrop_is_preserved(self):
         # El fondo de video en bucle tiene que viajar dentro de la IPA:
         # el build solo elimina los datasets de parches (DRTVault, DRTUpdated...)
@@ -197,12 +204,9 @@ class DirectActivationTests(unittest.TestCase):
         self.assertTrue((dataset / "background.mp4").exists(), "falta background.mp4")
         prepare = (ROOT / "scripts" / "prepare_greeg_3105_protected_build.py").read_text(encoding="utf-8")
         self.assertNotIn("LucioBackgroundVideo", prepare)
-        # La escena lo reproduce en bucle y detras del personaje.
-        self.assertIn('DRTLoopingBackdropView(videoName: "LucioBackgroundVideo"', UI)
-        self.assertIn("AVPlayerLooper", UI)
-        # El velo y el fondo pueden cambiar de tono; lo que no cambia es que el
-        # video siga siendo el fondo del personaje.
-        self.assertIn("DRTLoopingBackdropView", UI)
+        # El video ya no se usa como fondo: la interfaz va a pantalla completa
+        # con el morado, sin video y sin marco negro.
+        self.assertNotIn("DRTLoopingBackdropView(", UI)
 
     def test_catalog_refresh_does_not_download_every_private_package(self):
         self.assertNotIn("DRTBundledPatchService.prewarmAvailablePackages()", UI)

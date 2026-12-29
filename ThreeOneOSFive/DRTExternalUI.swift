@@ -546,12 +546,10 @@ private struct VMExternalExactLoginView: View {
                     let width = geometry.size.width
                     let height = geometry.size.height
                     ZStack {
-                        Color.black
-                        DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                               isPlaying: scenePhase == .active, fit: true)
+                        LinearGradient(colors: [.black, deepPurple, .black],
+                                       startPoint: .top, endPoint: .bottom)
                             .ignoresSafeArea()
-                            .allowsHitTesting(false)
-                        Color.black.opacity(0.44)
+                        Color.black.opacity(0.30)
                             .ignoresSafeArea()
                             .allowsHitTesting(false)
 
@@ -3089,16 +3087,9 @@ private struct NexusNativeHome: View {
 
     private func stageBackdrop(size: CGSize) -> some View {
         ZStack {
-            // El video entra en el escenario: es cuadrado (4096x4096) y con
-            // resizeAspect se ve el rayo entero, sin recortar, centrado detras
-            // del personaje.
-            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo",
-                                   isPlaying: scenePhase == .active, fit: true)
-                .blur(radius: 2)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            // Velo oscuro: el personaje tiene que leerse por encima del rayo.
-            LinearGradient(colors: [.black.opacity(0.62), .black.opacity(0.28), .black.opacity(0.70)],
+            // El escenario comparte fondo con la pantalla: sin video y sin
+            // marco, el personaje queda sobre el morado de fondo.
+            LinearGradient(colors: [.black, deepPurple, .black],
                            startPoint: .top, endPoint: .bottom)
             RadialGradient(colors: [ruby.opacity(0.48), deepPurple.opacity(0.30), .clear],
                            center: .init(x: 0.5, y: 0.78), startRadius: 10,
@@ -4228,10 +4219,10 @@ private struct DRTExternalPanel: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color.black.ignoresSafeArea()
-            DRTLoopingBackdropView(videoName: "LucioBackgroundVideo", isPlaying: scenePhase == .active, fit: true)
+            // Fondo morado a pantalla completa: sin video y sin marco negro.
+            LinearGradient(colors: [.black, deepPurple, .black],
+                           startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
-                .allowsHitTesting(false)
             if let nativePage {
                 Group {
                     if nativePage == .status {
