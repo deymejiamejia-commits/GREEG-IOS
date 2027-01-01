@@ -3,13 +3,35 @@ import {OrbitControls} from './lib/OrbitControls.js';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {GLTFExporter} from './lib/GLTFExporter.js';
 const $=id=>document.getElementById(id), box=$('stage'), render=new T.WebGLRenderer({antialias:true,alpha:true}), scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.01,10);
-box.append(render.domElement);render.setPixelRatio(Math.min(2,devicePixelRatio));render.setClearColor(0x000000,0);scene.background=null;
+box.append(render.domElement);render.setClearColor(0x000000,0);scene.background=null;
+render.outputColorSpace=T.SRGBColorSpace;
+render.toneMapping=T.ACESFilmicToneMapping;
+render.toneMappingExposure=1.35;
 cam.position.set(0,.56,2.12);
 const ctrl=new OrbitControls(cam,render.domElement);ctrl.target.set(0,.5,0);ctrl.minDistance=.45;ctrl.maxDistance=4;ctrl.enablePan=false;ctrl.update();
-scene.add(new T.HemisphereLight(0xffffff,0xcad8fa,1.9));
-for(const [x,y,z] of [[2,4,3],[-2,2,-3]]){let l=new T.DirectionalLight(0xfff6ed,1.8);l.position.set(x,y,z);scene.add(l)}
+scene.add(new T.HemisphereLight(0xffffff,0x8e9ab0,1.25));
+for(const [color,intensity,x,y,z] of [
+ [0xffeee0,2.15,2,4,3],   // Key: folds and facial features.
+ [0xdcecff,.85,-3,2,2],   // Soft fill keeps the unlit side legible.
+ [0xe4dcff,1.3,-2,3,-3]  // Rim separates the silhouette from the background.
+]){const light=new T.DirectionalLight(color,intensity);light.position.set(x,y,z);scene.add(light)}
 function draw(){render.render(scene,cam)}
-ctrl.addEventListener('change',draw);new ResizeObserver(()=>{cam.aspect=box.clientWidth/box.clientHeight;cam.updateProjectionMatrix();render.setSize(box.clientWidth,box.clientHeight);draw()}).observe(box);
+ctrl.addEventListener('change',draw);new ResizeObserver(()=>{
+ const width=Math.max(1,box.clientWidth),height=Math.max(1,box.clientHeight);
+ // Keep small phone displays crisp without allocating an unbounded 4K framebuffer.
+ const pixelRatio=Math.min(window.devicePixelRatio||1,3,Math.sqrt(2400000/(width*height)));
+ cam.aspect=width/height;cam.updateProjectionMatrix();render.setPixelRatio(pixelRatio);
+ render.setSize(width,height);draw()
+}).observe(box);
+function configureTexture(map){
+ map.colorSpace=T.SRGBColorSpace;
+ map.anisotropy=Math.min(8,render.capabilities.getMaxAnisotropy());
+ map.minFilter=T.LinearMipmapLinearFilter;
+ map.magFilter=T.LinearFilter;
+ map.generateMipmaps=true;
+ map.needsUpdate=true;
+ return map
+}
 const slots={all:'Todas las partes',bag:'Mochila',helmet:'Casco',top:'Torso',bottom:'Piernas',shoe:'Calzado',head:'Cabeza',hair:'Pelo',mask:'Accesorio',paint:'Pintura facial'};
 for(const [id,label] of Object.entries(slots))$('slot').add(new Option(label,id));
 const loader=new GLTFLoader(),items=[],local=new Map(),cache=new Map();
@@ -57,7 +79,7 @@ async function painted(g,id){
   if(!mesh.isMesh||!mesh.material.map)return;
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   canvas.width=canvas.height=512;ctx.drawImage(mesh.material.map.image,0,0,512,512);ctx.drawImage(layer.image,0,0,512,512);
-  mesh.material=mesh.material.clone();const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;mesh.material.map=t
+  mesh.material=mesh.material.clone();mesh.material.map=configureTexture(new T.CanvasTexture(canvas))
  });layer.dispose()
 }
 const side=()=>$('side').value;
@@ -95,7 +117,7 @@ async function build(spec,slot){
    for(let x=-256;x<512;x+=52){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+70,0);ctx.lineTo(x+326,256);ctx.lineTo(x+256,256);ctx.fill()}
    map=new T.CanvasTexture(canvas)
   }else if(id)map=await imageLoader.loadAsync('armario/'+id+(id==='beard14'?'.png':'.jpg'));
-  if(map){map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping}
+  if(map){configureTexture(map);map.wrapS=map.wrapT=T.RepeatWrapping}
   return new T.MeshStandardMaterial({map,alphaTest:id==='beard14'?.28:0,side:T.DoubleSide,color:map?0xffffff:0xa2aabb,roughness:.8})
  }
  const main=await material(image);
