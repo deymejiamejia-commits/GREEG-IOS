@@ -68,16 +68,6 @@ const skinByMesh=await (await fetch('piel.json')).json();
 const corrections=await (await fetch('ajustes.json')).json();
 const approvedFits=await (await fetch('revisados.json')).json();
 const catalog=await (await fetch('mapa.json')).json();
-const texturedCatalog=Object.entries(catalog).flatMap(([id,variants])=>
- Object.entries(variants).filter(([,spec])=>Array.isArray(spec)&&spec[2]&&
-  !spec[2].startsWith('generated:')).map(([sex,spec])=>({id,sex,spec})));
-function approximateTexture(id,sex,meshKey){
- const family=id.slice(0,3);
- const candidates=texturedCatalog.filter(item=>item.sex===sex&&item.spec[0]===meshKey&&
-  item.id.slice(0,3)===family);
- candidates.sort((a,b)=>Math.abs(Number(a.id)-Number(id))-Math.abs(Number(b.id)-Number(id)));
- return candidates[0]?.spec[2]||null
-}
 Object.assign(catalog,await (await fetch('aproximadas.json')).json());
 catalog['211000168'].M[2]='9_-7791256287617503177';catalog['211000168'].M[3]='variante';
 const paints=await (await fetch('pintura.json')).json();
@@ -127,18 +117,17 @@ async function build(spec,slot){
  async function material(id){
   let map=null;
   if(id?.startsWith('generated:')){
+   const itemId=id.split(':')[1],hue=Number(itemId.slice(-4))%360;
    const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
-   const ctx=canvas.getContext('2d');ctx.fillStyle='#454c55';ctx.fillRect(0,0,256,256);
-   ctx.fillStyle='#515964';
+   const ctx=canvas.getContext('2d');ctx.fillStyle=`hsl(${hue} 28% 39%)`;ctx.fillRect(0,0,256,256);
+   ctx.fillStyle=`hsl(${hue} 22% 48%)`;
    for(let x=-256;x<512;x+=52){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+70,0);ctx.lineTo(x+326,256);ctx.lineTo(x+256,256);ctx.fill()}
    map=new T.CanvasTexture(canvas)
   }else if(id)map=await imageLoader.loadAsync('armario/'+id+(id==='beard14'?'.png':'.jpg'));
   if(map){configureTexture(map);map.wrapS=map.wrapT=T.RepeatWrapping}
   return new T.MeshStandardMaterial({map,alphaTest:id==='beard14'?.28:0,side:T.DoubleSide,color:map?0xffffff:0xa2aabb,roughness:.8})
  }
- const textureImage=image?.startsWith('generated:')
-  ? approximateTexture(image.split(':')[1],image.split(':')[2],key)||image : image;
- const main=await material(textureImage);
+ const main=await material(image);
  for(let j=0;j<groups.length;j++){
   const g=new T.BufferGeometry(),indices=idx.slice(start,start+groups[j]);start+=groups[j];
   let hi=-10,lo=10;
@@ -186,17 +175,8 @@ async function profile(){
   const x=items.find(x=>x.id===id);if(x&&x.key)w[x.s]=x
   else missing.push(id)
  }
- const mounted=await show(w);if(!mounted||worn!==w)return;
- if(supplied!==null){
-  const approximate=ids.filter(id=>{
-   const x=items.find(item=>item.id===id);
-   return ['generada','gris','variante'].includes(x?.spec?.[3])
-  });
-  info((query.get('uid')?'UID '+query.get('uid')+' · ':'')+
-   (missing.length?'Sin modelo para '+missing.join(', '):
-    approximate.length?'Ajuste aproximado para '+approximate.join(', '):
-    'Equipamiento cargado del perfil'))
- }
+ await show(w);if(worn!==w)return;info('UID 11807385 · Vista parcial de la última consulta. Pantalón y máscara con ajuste estimado. Pintura aplicada sobre Maxim.')
+ if(supplied!==null)info((query.get('uid')?'UID '+query.get('uid')+' · ':'')+(missing.length?'Sin modelo para '+missing.join(', '):'Equipamiento cargado del perfil'));
 }
 $('profile').onclick=profile;
 
@@ -205,8 +185,8 @@ function storage(action,...args){return new Promise((ok,no)=>{if(!db)return no(E
 if(db)for(let id of await storage('getAllKeys'))local.set(id,true);
 let worn={},figure,selected,limit=50,seq=0,comparisonMode='equipped';
 const base=(await loader.loadAsync('Maxim-base.glb')).scene;
-// Keep the stage clear until the outfit and its textures are ready.
-figure=new T.Group();scene.add(figure);draw();
+// Put the base body on screen while the outfit geometry and textures load.
+figure=new T.Group();figure.add(base.clone());scene.add(figure);draw();
 info('Cargando las prendas del perfil…');
 const fitDefaults=key=>approvedFits[key]?.slice()||[0,0,0,0,0,0,100];
 function loadFit(key){
@@ -449,8 +429,8 @@ async function show(w){
  const target=selected&&g.children.some(c=>c.name===selected.id)?selected.id:last;
  if(target&&g.children.some(c=>c.name===target))$('fitItem').value=target;
  fitPanel();applyComparison();list();info('Pulsa de nuevo una pieza para quitarla.');
- $('wear').textContent=Object.values(w).filter(x=>!(w.helmet&&x.s==='hair')).map(x=>x.name+(x.spec?" ("+desc(x)+")":"")).join(' • ')||'Maxim · Base sin texturas';return true
- }catch(e){info('No se pudo montar la pieza. '+e.message);return false}finally{if(token===seq)$('save').disabled=!figure}
+ $('wear').textContent=Object.values(w).filter(x=>!(w.helmet&&x.s==='hair')).map(x=>x.name+(x.spec?" ("+desc(x)+")":"")).join(' • ')||'Maxim · Base sin texturas'
+ }catch(e){info('No se pudo montar la pieza. '+e.message)}finally{if(token===seq)$('save').disabled=!figure}
 }
 $('file').onchange=async e=>{const x=selected,f=e.target.files[0];if(!x||!f)return;e.target.value='';
  try{const buf=await f.arrayBuffer(),obj=await parse(buf);await storage('put',buf,x.id);cache.set(x.spec?.[3]==='generada'?'local'+x.id:x.id,obj);local.set(x.id,true);$('forget').disabled=false;await show({...worn,[x.s]:x})}catch(err){info(err.message)}};
