@@ -24,9 +24,12 @@ export default {
         !/^armario\/[A-Za-z0-9._-]+\.(bin|jpg|png)$/.test(path)) {
       return new Response('No encontrado', { status: 404 });
     }
-    const ttl = path.startsWith('catalog-status') || path === 'complete-ids-v1.json' ||
-      path === 'revisados.json' ? 30 : 300;
-    const upstream = await fetch(catalog + path, {
+    const ttl = path === 'vestir.js' || path.startsWith('catalog-status') ||
+      path === 'complete-ids-v1.json' || path === 'revisados.json' ? 30 : 300;
+    const sourceURL = path === 'vestir.js'
+      ? 'https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/5c30f701/avatar-lab/vestir.js'
+      : catalog + path;
+    const upstream = await fetch(sourceURL, {
       cf: { cacheEverything: true, cacheTtl: ttl }
     });
     if (!upstream.ok) return new Response('Recurso no disponible', { status: upstream.status });
