@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import struct
 import zipfile
+from update_catalog_status import update_status
 
 ROOT = Path(__file__).resolve().parents[1] / 'avatar-lab'
 ID = re.compile(r'([0-9]{9})(?:-[MF])?\.glb$', re.I)
@@ -74,10 +75,7 @@ def main():
         pending = json.loads(pending_file.read_text())
         pending = [row for row in pending if row[0] not in changes]
         pending_file.write_text(json.dumps(pending, ensure_ascii=False) + '\n')
-        (ROOT / 'catalog-status.json').write_text(json.dumps({
-            'total': 9354, 'available': 9354 - len(pending),
-            'pending': len(pending), 'uploaded_glb': len(current)
-        }, indent=2) + '\n')
+        update_status(ROOT)
     print(f'{len(changes)} piezas incorporadas. Confirma el visor y publica la rama avatar-3d-lab.')
 
 

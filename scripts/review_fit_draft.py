@@ -19,12 +19,16 @@ def checked_pieces(draft):
         raise ValueError("Borrador inválido o versión desconocida")
     if len(draft["pieces"]) > 30:
         raise ValueError("Demasiadas piezas en un borrador")
+    known = set(json.loads((ROOT / "mapa.json").read_text()))
+    known.update(json.loads((ROOT / "aproximadas.json").read_text()))
     result = {}
     for piece in draft["pieces"]:
         item_id, variant, key = piece.get("id"), piece.get("variant"), piece.get("key")
         values = piece.get("values")
         if not isinstance(item_id, str) or not re.fullmatch(r"[A-Za-z0-9_]{1,64}", item_id):
             raise ValueError("ID de pieza inválido")
+        if item_id not in known:
+            raise ValueError(f"La pieza {item_id} no pertenece al catálogo publicado")
         if variant not in ("M", "F", "base") or key != f"ajuste10-{item_id}-{variant}":
             raise ValueError(f"Variante o clave inválida para {item_id}")
         if not isinstance(values, list) or len(values) != 7 or any(

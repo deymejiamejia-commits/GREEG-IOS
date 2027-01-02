@@ -19,11 +19,13 @@ export default {
     catch { return new Response('Ruta inválida', { status: 400 }); }
     if (!files.has(path) &&
         !/^lib\/[A-Za-z0-9._-]+\.js$/.test(path) &&
+        !/^parts\/[0-9]{9}\.glb$/.test(path) &&
         !/^armario\/[A-Za-z0-9._-]+\.(bin|jpg|png)$/.test(path)) {
       return new Response('No encontrado', { status: 404 });
     }
+    const ttl = path === 'catalog-status.json' || path === 'revisados.json' ? 30 : 300;
     const upstream = await fetch(catalog + path, {
-      cf: { cacheEverything: true, cacheTtl: 300 }
+      cf: { cacheEverything: true, cacheTtl: ttl }
     });
     if (!upstream.ok) return new Response('Recurso no disponible', { status: upstream.status });
     const headers = new Headers();
@@ -33,7 +35,7 @@ export default {
       path.endsWith('.glb') ? 'model/gltf-binary' :
       path.endsWith('.png') ? 'image/png' :
       path.endsWith('.jpg') ? 'image/jpeg' : 'application/octet-stream');
-    headers.set('Cache-Control', 'public, max-age=300');
+    headers.set('Cache-Control', `public, max-age=${ttl}`);
     headers.set('Access-Control-Allow-Origin', '*');
     headers.set('X-Content-Type-Options', 'nosniff');
     return new Response(request.method === 'HEAD' ? null : upstream.body,

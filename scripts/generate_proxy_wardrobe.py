@@ -8,6 +8,7 @@ from collections import Counter
 from copy import deepcopy
 import json
 from pathlib import Path
+from update_catalog_status import update_status
 
 ROOT = Path(__file__).resolve().parents[1] / "avatar-lab"
 catalog = json.loads((ROOT / "mapa.json").read_text())
@@ -72,5 +73,5 @@ status.update({
     "still_without_3d": status["pending"] - len(generated),
     "generated_by_slot": dict(counts),
 })
-(ROOT / "catalog-status.json").write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n")
+status = update_status(ROOT)
 print("generated", len(generated), "by_slot", dict(counts), "viewable", status["available_3d"])
