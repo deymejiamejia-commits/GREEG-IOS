@@ -3,6 +3,7 @@ import {OrbitControls} from './lib/OrbitControls.js';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {GLTFExporter} from './lib/GLTFExporter.js';
 const $=id=>document.getElementById(id), box=$('stage'), render=new T.WebGLRenderer({antialias:true,alpha:true}), scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.01,10);
+const graphicsQuality=new URLSearchParams(location.search).get('quality')==='max'?'max':'hd';
 box.append(render.domElement);render.setClearColor(0x000000,0);scene.background=null;
 render.outputColorSpace=T.SRGBColorSpace;
 render.toneMapping=T.ACESFilmicToneMapping;
@@ -18,14 +19,18 @@ for(const [color,intensity,x,y,z] of [
 function draw(){render.render(scene,cam)}
 ctrl.addEventListener('change',draw);new ResizeObserver(()=>{
  const width=Math.max(1,box.clientWidth),height=Math.max(1,box.clientHeight);
- // Keep small phone displays crisp without allocating an unbounded 4K framebuffer.
- const pixelRatio=Math.min(window.devicePixelRatio||1,3,Math.sqrt(2400000/(width*height)));
+ // Both presets are available on every iPhone. Bound the framebuffer to avoid
+ // exhausting WebGL memory on older devices; MAX still supersamples HD.
+ const density=window.devicePixelRatio||1;
+ const pixelRatio=graphicsQuality==='max'
+  ? Math.min(density*1.5,4,Math.sqrt(4200000/(width*height)))
+  : Math.min(density,3,Math.sqrt(2400000/(width*height)));
  cam.aspect=width/height;cam.updateProjectionMatrix();render.setPixelRatio(pixelRatio);
  render.setSize(width,height);draw()
 }).observe(box);
 function configureTexture(map){
  map.colorSpace=T.SRGBColorSpace;
- map.anisotropy=Math.min(8,render.capabilities.getMaxAnisotropy());
+ map.anisotropy=Math.min(graphicsQuality==='max'?16:8,render.capabilities.getMaxAnisotropy());
  map.minFilter=T.LinearMipmapLinearFilter;
  map.magFilter=T.LinearFilter;
  map.generateMipmaps=true;
