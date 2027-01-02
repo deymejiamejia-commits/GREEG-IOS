@@ -27,7 +27,7 @@ export default {
     const ttl = path === 'vestir.js' || path.startsWith('catalog-status') ||
       path === 'complete-ids-v1.json' || path === 'revisados.json' ? 30 : 300;
     const sourceURL = path === 'vestir.js'
-      ? 'https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/3865f3f0/avatar-lab/vestir.js'
+      ? 'https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/bdf54bfd/avatar-lab/vestir.js'
       : catalog + path;
     const upstream = await fetch(sourceURL, {
       cf: { cacheEverything: true, cacheTtl: ttl }
