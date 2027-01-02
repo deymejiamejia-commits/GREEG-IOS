@@ -5,7 +5,7 @@ const files = new Set([
   'probador.html', 'vestir.js', 'Maxim-base.glb', 'ajustes.json',
   'aproximadas.json', 'mapa.json', 'otras.json', 'piel.json',
   'pintura.json', 'ready.json', 'ropa.json', 'texturas.json',
-  'catalog-status.json', 'revisados.json'
+  'catalog-status.json', 'catalog-status-v2.json', 'revisados.json'
 ]);
 
 export default {
@@ -23,7 +23,7 @@ export default {
         !/^armario\/[A-Za-z0-9._-]+\.(bin|jpg|png)$/.test(path)) {
       return new Response('No encontrado', { status: 404 });
     }
-    const ttl = path === 'catalog-status.json' || path === 'revisados.json' ? 30 : 300;
+    const ttl = path.startsWith('catalog-status') || path === 'revisados.json' ? 30 : 300;
     const upstream = await fetch(catalog + path, {
       cf: { cacheEverything: true, cacheTtl: ttl }
     });

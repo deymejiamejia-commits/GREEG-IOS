@@ -31,9 +31,9 @@ def update_status(root=ROOT):
         "generated_approximate": len(generated_pending),
         "still_without_3d": len(pending) - len(generated_pending),
     })
-    (root / "catalog-status.json").write_text(
-        json.dumps(status, ensure_ascii=False, indent=2) + "\n"
-    )
+    payload = json.dumps(status, ensure_ascii=False, indent=2) + "\n"
+    (root / "catalog-status.json").write_text(payload)
+    (root / "catalog-status-v2.json").write_text(payload)
     return status
 
 
