@@ -18,6 +18,9 @@ def update_status(root=ROOT):
         if any(isinstance(spec, list) and len(spec) > 3 and spec[3] == "directa"
                for spec in variants.values())
     } | set(ready)
+    (root / "complete-ids-v1.json").write_text(
+        json.dumps(sorted(complete), separators=(",", ":")) + "\n"
+    )
     generated_pending = set(generated) & pending
     total = len({row[0] for row in inventory})
     status = read("catalog-status.json")
