@@ -1,6 +1,5 @@
-// Public 3D catalog proxy. A reviewed catalog commit on this branch becomes
-// visible without rebuilding the iOS app. Cache briefly to bound GitHub traffic.
-const catalog = 'https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/refs/heads/codex/wardrobe-site/avatar-lab/';
+// Catalog version paired with the iTunes Store app at bb88219.
+const catalog = 'https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/76a508b3/avatar-lab/';
 const files = new Set([
   'probador.html', 'vestir.js', 'Maxim-base.glb', 'ajustes.json',
   'aproximadas.json', 'mapa.json', 'otras.json', 'piel.json',
@@ -26,10 +25,7 @@ export default {
     }
     const ttl = path === 'vestir.js' || path.startsWith('catalog-status') ||
       path === 'complete-ids-v1.json' || path === 'revisados.json' ? 30 : 300;
-    const sourceURL = path === 'vestir.js'
-      ? 'https://raw.githubusercontent.com/deymejiamejia-commits/GREEG-IOS/bdf54bfd/avatar-lab/vestir.js'
-      : catalog + path;
-    const upstream = await fetch(sourceURL, {
+    const upstream = await fetch(catalog + path, {
       cf: { cacheEverything: true, cacheTtl: ttl }
     });
     if (!upstream.ok) return new Response('Recurso no disponible', { status: upstream.status });
