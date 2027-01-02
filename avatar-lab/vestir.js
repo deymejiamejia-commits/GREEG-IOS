@@ -4,6 +4,7 @@ import {GLTFLoader} from './lib/GLTFLoader.js';
 import {GLTFExporter} from './lib/GLTFExporter.js';
 const $=id=>document.getElementById(id), box=$('stage'), render=new T.WebGLRenderer({antialias:true,alpha:true}), scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.01,10);
 const graphicsQuality=new URLSearchParams(location.search).get('quality')==='max'?'max':'hd';
+if(new URLSearchParams(location.search).get('editor')==='1')$('fit').open=true;
 box.append(render.domElement);render.setClearColor(0x000000,0);scene.background=null;
 render.outputColorSpace=T.SRGBColorSpace;
 render.toneMapping=T.ACESFilmicToneMapping;
@@ -65,6 +66,7 @@ for(const [id,name,refs] of await (await fetch('ropa.json')).json()){
 const loose=await (await fetch('texturas.json')).json();
 const skinByMesh=await (await fetch('piel.json')).json();
 const corrections=await (await fetch('ajustes.json')).json();
+const approvedFits=await (await fetch('revisados.json')).json();
 const catalog=await (await fetch('mapa.json')).json();
 Object.assign(catalog,await (await fetch('aproximadas.json')).json());
 catalog['211000168'].M[2]='9_-7791256287617503177';catalog['211000168'].M[3]='variante';
@@ -186,9 +188,9 @@ const base=(await loader.loadAsync('Maxim-base.glb')).scene;
 // Put the base body on screen while the outfit geometry and textures load.
 figure=new T.Group();figure.add(base.clone());scene.add(figure);draw();
 info('Cargando las prendas del perfil…');
-const fitDefaults=()=>[0,0,0,0,0,0,100];
+const fitDefaults=key=>approvedFits[key]?.slice()||[0,0,0,0,0,0,100];
 function loadFit(key){
- try{return JSON.parse(localStorage.getItem(key))||fitDefaults()}catch{return fitDefaults()}
+ try{return JSON.parse(localStorage.getItem(key))||fitDefaults(key)}catch{return fitDefaults(key)}
 }
 function applyFit(a,values){
  const [x,y,z,yaw,pitch,roll,size]=values;
@@ -252,10 +254,33 @@ function fitPanel(){
  });
  const flip=document.createElement('button'),reset=document.createElement('button');
  flip.textContent='Girar 180°';flip.onclick=()=>{sliders[3](v[3]>0?v[3]-180:v[3]+180);update()};
- reset.textContent='Restaurar pieza';reset.onclick=()=>{fitDefaults().forEach((n,j)=>sliders[j](n));update()};
+ reset.textContent='Restaurar pieza';reset.onclick=()=>{
+  try{localStorage.removeItem(k)}catch{}
+  fitDefaults(k).forEach((n,j)=>sliders[j](n));applyFit(a,v);draw()
+ };
  panel.append(flip,reset)
 }
 $('fitItem').onchange=fitPanel;
+function fitDraft(){
+ const pieces=figure.children.slice(1).flatMap(node=>{
+  const key=node.userData.fitKey;if(!key)return[];
+  let raw;try{raw=localStorage.getItem(key)}catch{return[]}
+  if(!raw)return[];
+  const values=loadFit(key);
+  return [{id:node.name,variant:key.split('-').at(-1),key,values}]
+ });
+ return {schema:1,uid:new URLSearchParams(location.search).get('uid')||'',
+  createdAt:new Date().toISOString(),pieces};
+}
+$('fitDraft').onclick=()=>{
+ const draft=fitDraft();
+ if(!draft.pieces.length){info('Ajusta una prenda antes de guardar un borrador.');return}
+ const json=JSON.stringify(draft,null,2);
+ if(window.webkit?.messageHandlers?.fitDraft){window.webkit.messageHandlers.fitDraft.postMessage(json);return}
+ const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download='ajustes-vestuario.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000)
+};
 
 const retired=[];
 function releaseRetired(){
