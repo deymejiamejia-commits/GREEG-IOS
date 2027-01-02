@@ -176,7 +176,11 @@ $('profile').onclick=profile;
 const db=await new Promise(resolve=>{try{let r=indexedDB.open('armario1',1);r.onupgradeneeded=()=>r.result.createObjectStore('glb');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)}catch{resolve(null)}});
 function storage(action,...args){return new Promise((ok,no)=>{if(!db)return no(Error('Almacenamiento local bloqueado'));let r=db.transaction('glb','readwrite').objectStore('glb')[action](...args);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 if(db)for(let id of await storage('getAllKeys'))local.set(id,true);
+let worn={},figure,selected,limit=50,seq=0,comparisonMode='equipped';
 const base=(await loader.loadAsync('Maxim-base.glb')).scene;
+// Put the base body on screen while the outfit geometry and textures load.
+figure=new T.Group();figure.add(base.clone());scene.add(figure);draw();
+info('Cargando las prendas del perfil…');
 const fitDefaults=()=>[0,0,0,0,0,0,100];
 function loadFit(key){
  try{return JSON.parse(localStorage.getItem(key))||fitDefaults()}catch{return fitDefaults()}
@@ -248,7 +252,6 @@ function fitPanel(){
 }
 $('fitItem').onchange=fitPanel;
 
-let worn={},figure,selected,limit=50,seq=0;
 const retired=[];
 function releaseRetired(){
  const used=new Set();
@@ -273,6 +276,25 @@ function releaseRetired(){
   retired.splice(i,1)
  }
 }
+function applyComparison(){
+ if(!figure)return;
+ const baseBody=figure.children[0];
+ baseBody?.traverse(node=>{
+  if(node.isMesh)node.visible=comparisonMode==='base'?node.userData.baseVisible!==false:node.userData.equippedVisible!==false
+ });
+ for(const piece of figure.children.slice(1))piece.visible=comparisonMode!=='base';
+ draw()
+}
+window.wardrobeViewer={
+ setMode(mode){comparisonMode=mode==='base'?'base':'equipped';applyComparison()},
+ focus(part){
+  const views={all:[[0,.56,2.12],[0,.5,0]],head:[[0,.86,.78],[0,.83,0]],
+   torso:[[0,.53,1.05],[0,.55,0]],feet:[[0,.14,.72],[0,.10,0]],
+   back:[[0,.56,-2.12],[0,.5,0]]};
+  const [position,target]=views[part]||views.all;
+  cam.position.set(...position);ctrl.target.set(...target);ctrl.update();draw()
+ }
+};
 const ok=x=>x.key||local.has(x.id);
 function info(t){$('msg').textContent=t}
 function list(){
@@ -329,7 +351,7 @@ async function show(w){
  let token=++seq;$('save').disabled=true;info('Montando…');
  try{
  const g=new T.Group();let b=base.clone();g.add(b);
- b.traverse(o=>{if(o.isMesh){let s=o.name.replace(/[0-9]/g,'');if(w[s]||(s==='hair'&&(w.head||w.helmet))||(s==='shoe'&&w.bottom?.key==='icebottom'))o.visible=false}});
+ b.traverse(o=>{if(o.isMesh){o.userData.baseVisible=o.visible;let s=o.name.replace(/[0-9]/g,'');if(w[s]||(s==='hair'&&(w.head||w.helmet))||(s==='shoe'&&w.bottom?.key==='icebottom'))o.visible=false;o.userData.equippedVisible=o.visible}});
  for(const x of Object.values(w)){
   if(x.paint||(w.helmet&&x.s==='hair'))continue;
   const fromLocal=local.has(x.id)&&x.spec?.[3]==='generada';
@@ -376,7 +398,7 @@ async function show(w){
  $('fitItem').replaceChildren(...Array.from($('piece').options).slice(1).map(o=>new Option(o.text,o.value)));
  const target=selected&&g.children.some(c=>c.name===selected.id)?selected.id:last;
  if(target&&g.children.some(c=>c.name===target))$('fitItem').value=target;
- fitPanel();draw();list();info('Pulsa de nuevo una pieza para quitarla.');
+ fitPanel();applyComparison();list();info('Pulsa de nuevo una pieza para quitarla.');
  $('wear').textContent=Object.values(w).filter(x=>!(w.helmet&&x.s==='hair')).map(x=>x.name+(x.spec?" ("+desc(x)+")":"")).join(' • ')||'Maxim · Base sin texturas'
  }catch(e){info('No se pudo montar la pieza. '+e.message)}finally{if(token===seq)$('save').disabled=!figure}
 }
