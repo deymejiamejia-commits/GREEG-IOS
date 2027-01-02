@@ -117,10 +117,9 @@ async function build(spec,slot){
  async function material(id){
   let map=null;
   if(id?.startsWith('generated:')){
-   const itemId=id.split(':')[1],hue=Number(itemId.slice(-4))%360;
    const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
-   const ctx=canvas.getContext('2d');ctx.fillStyle=`hsl(${hue} 28% 39%)`;ctx.fillRect(0,0,256,256);
-   ctx.fillStyle=`hsl(${hue} 22% 48%)`;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#454c55';ctx.fillRect(0,0,256,256);
+   ctx.fillStyle='#515964';
    for(let x=-256;x<512;x+=52){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+70,0);ctx.lineTo(x+326,256);ctx.lineTo(x+256,256);ctx.fill()}
    map=new T.CanvasTexture(canvas)
   }else if(id)map=await imageLoader.loadAsync('armario/'+id+(id==='beard14'?'.png':'.jpg'));
@@ -175,8 +174,17 @@ async function profile(){
   const x=items.find(x=>x.id===id);if(x&&x.key)w[x.s]=x
   else missing.push(id)
  }
- await show(w);if(worn!==w)return;info('UID 11807385 · Vista parcial de la última consulta. Pantalón y máscara con ajuste estimado. Pintura aplicada sobre Maxim.')
- if(supplied!==null)info((query.get('uid')?'UID '+query.get('uid')+' · ':'')+(missing.length?'Sin modelo para '+missing.join(', '):'Equipamiento cargado del perfil'));
+ const mounted=await show(w);if(!mounted||worn!==w)return;
+ if(supplied!==null){
+  const approximate=ids.filter(id=>{
+   const x=items.find(item=>item.id===id);
+   return ['generada','gris','variante'].includes(x?.spec?.[3])
+  });
+  info((query.get('uid')?'UID '+query.get('uid')+' · ':'')+
+   (missing.length?'Sin modelo para '+missing.join(', '):
+    approximate.length?'Ajuste aproximado para '+approximate.join(', '):
+    'Equipamiento cargado del perfil'))
+ }
 }
 $('profile').onclick=profile;
 
@@ -185,8 +193,8 @@ function storage(action,...args){return new Promise((ok,no)=>{if(!db)return no(E
 if(db)for(let id of await storage('getAllKeys'))local.set(id,true);
 let worn={},figure,selected,limit=50,seq=0,comparisonMode='equipped';
 const base=(await loader.loadAsync('Maxim-base.glb')).scene;
-// Put the base body on screen while the outfit geometry and textures load.
-figure=new T.Group();figure.add(base.clone());scene.add(figure);draw();
+// Keep the stage clear until the outfit and its textures are ready.
+figure=new T.Group();scene.add(figure);draw();
 info('Cargando las prendas del perfil…');
 const fitDefaults=key=>approvedFits[key]?.slice()||[0,0,0,0,0,0,100];
 function loadFit(key){
@@ -429,8 +437,8 @@ async function show(w){
  const target=selected&&g.children.some(c=>c.name===selected.id)?selected.id:last;
  if(target&&g.children.some(c=>c.name===target))$('fitItem').value=target;
  fitPanel();applyComparison();list();info('Pulsa de nuevo una pieza para quitarla.');
- $('wear').textContent=Object.values(w).filter(x=>!(w.helmet&&x.s==='hair')).map(x=>x.name+(x.spec?" ("+desc(x)+")":"")).join(' • ')||'Maxim · Base sin texturas'
- }catch(e){info('No se pudo montar la pieza. '+e.message)}finally{if(token===seq)$('save').disabled=!figure}
+ $('wear').textContent=Object.values(w).filter(x=>!(w.helmet&&x.s==='hair')).map(x=>x.name+(x.spec?" ("+desc(x)+")":"")).join(' • ')||'Maxim · Base sin texturas';return true
+ }catch(e){info('No se pudo montar la pieza. '+e.message);return false}finally{if(token===seq)$('save').disabled=!figure}
 }
 $('file').onchange=async e=>{const x=selected,f=e.target.files[0];if(!x||!f)return;e.target.value='';
  try{const buf=await f.arrayBuffer(),obj=await parse(buf);await storage('put',buf,x.id);cache.set(x.spec?.[3]==='generada'?'local'+x.id:x.id,obj);local.set(x.id,true);$('forget').disabled=false;await show({...worn,[x.s]:x})}catch(err){info(err.message)}};
