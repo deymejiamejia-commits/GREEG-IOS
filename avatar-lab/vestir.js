@@ -68,6 +68,16 @@ const skinByMesh=await (await fetch('piel.json')).json();
 const corrections=await (await fetch('ajustes.json')).json();
 const approvedFits=await (await fetch('revisados.json')).json();
 const catalog=await (await fetch('mapa.json')).json();
+const texturedCatalog=Object.entries(catalog).flatMap(([id,variants])=>
+ Object.entries(variants).filter(([,spec])=>Array.isArray(spec)&&spec[2]&&
+  !spec[2].startsWith('generated:')).map(([sex,spec])=>({id,sex,spec})));
+function approximateTexture(id,sex,meshKey){
+ const family=id.slice(0,3);
+ const candidates=texturedCatalog.filter(item=>item.sex===sex&&item.spec[0]===meshKey&&
+  item.id.slice(0,3)===family);
+ candidates.sort((a,b)=>Math.abs(Number(a.id)-Number(id))-Math.abs(Number(b.id)-Number(id)));
+ return candidates[0]?.spec[2]||null
+}
 Object.assign(catalog,await (await fetch('aproximadas.json')).json());
 catalog['211000168'].M[2]='9_-7791256287617503177';catalog['211000168'].M[3]='variante';
 const paints=await (await fetch('pintura.json')).json();
@@ -126,7 +136,9 @@ async function build(spec,slot){
   if(map){configureTexture(map);map.wrapS=map.wrapT=T.RepeatWrapping}
   return new T.MeshStandardMaterial({map,alphaTest:id==='beard14'?.28:0,side:T.DoubleSide,color:map?0xffffff:0xa2aabb,roughness:.8})
  }
- const main=await material(image);
+ const textureImage=image?.startsWith('generated:')
+  ? approximateTexture(image.split(':')[1],image.split(':')[2],key)||image : image;
+ const main=await material(textureImage);
  for(let j=0;j<groups.length;j++){
   const g=new T.BufferGeometry(),indices=idx.slice(start,start+groups[j]);start+=groups[j];
   let hi=-10,lo=10;
